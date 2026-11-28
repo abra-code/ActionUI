@@ -14,6 +14,9 @@
  - labelsHidden hides the title; it still names the button for accessibility tools, which read the
    button and not the title beside it. In a Form the title is in the label column (FormLabeledLayout).
  - The swatch shows a translucent color over the button's background (no checkerboard).
+ - The flyout is a window of its own, as macOS's color panel is: in a small window the picker reaches
+   past the window's edges at its full size instead of scrolling inside it. It drops down below the
+   swatch, its left edge at the swatch's, and opens above when the screen has no room below.
 */
 
 import CWinUI

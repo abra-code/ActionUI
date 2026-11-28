@@ -173,6 +173,12 @@ ActionUIWinUIObject *actionUIWinUIColorButtonCreate(void) {
         picker.ColorChanged([fill](auto &&, muxc::ColorChangedEventArgs const &args) { fill.Color(args.NewColor()); });
         muxc::Flyout flyout;
         flyout.Content(picker);
+        // In a window of its own, so in a small window the picker reaches past the window's edges at its
+        // full size, as macOS's color panel is a window of its own, instead of fitting inside the window
+        // and scrolling; below the swatch, its left edge at the swatch's, as a menu drops down (WinUI
+        // opens it above when the screen has no room below).
+        flyout.ShouldConstrainToRootBounds(false);
+        flyout.Placement(muxc::Primitives::FlyoutPlacementMode::BottomEdgeAlignedLeft);
         button.Flyout(flyout);
         return toObject(button);
     });
