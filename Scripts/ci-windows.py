@@ -1385,6 +1385,8 @@ def check_demo(shim_out, bin_path, results, summary, env, msvc, webview2_license
         ("demo-richtext-empty", ["--resources", samples["demo-richtext-empty"], "--open", "Sample"], 0, True),
         ("demo-richtext-text", ["--resources", samples["demo-richtext-text"], "--open", "Sample"], 0, True),
         ("demo-diff", ["--open", "Diff"], 0, True),
+        # The demo's HostSurface client draws into the surface (a color and no trail at first).
+        ("demo-hostsurface", ["--open", "HostSurface"], 0, True),
         ("demo-alert-none", ["--open", "Alert"], 0, True),
         ("demo-alert", ["--open", "Alert", "--action", "demo.showAlert"], 0, True),
         ("demo-alert-confirmation", ["--open", "Alert", "--action", "demo.showConfirmation"], 0, True),
