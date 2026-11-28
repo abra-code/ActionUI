@@ -5,9 +5,12 @@
  control for switching between views of the same content (a Picker's segmented style uses it too); a
  WinUI TabView is a document's tabs, closed and reordered by the user, which a SwiftUI TabView is not.
 
- - Each child is a Tab: its title and its systemImage's symbol label the tab's item (an item without
-   a symbol, or with a name that has no Windows symbol, shows its title alone); its "content" is the
-   page. The bar is centered above the page, at its own width, as macOS centers its tab buttons.
+ - Each child is a Tab: its title and its image label the tab's item; its "content" is the page.
+   The image is the systemImage's symbol, else the assetImage's file in the app's Assets folder
+   (AppFolders), read by Image's rules (the trust policy, the decode cap) and shown in its own colors in
+   the symbol's 16-pixel square, as Apple's Tab takes systemImage before image. An item with neither, a
+   name that has no Windows symbol or an asset the app has no file for shows its title alone. The
+   bar is centered above the page, at its own width, as macOS centers its tab buttons.
  - The page is the selected tab's content, laid out as a ZStack's one child: centered at its own
    size, filling the room in an axis it expands in. The other tabs' contents keep their WinUI objects
    (their text, their scroll position) out of the window until chosen again, as SwiftUI keeps a tab's
@@ -19,8 +22,8 @@
    handler ignores (the index the renderer last selected).
  - style: every style looks the same here.
 
- Not yet: badge (a SelectorBarItem has no badge); assetImage (an image file or asset as a tab's
- icon); a tab's title as text appearance (the bar keeps the system's font).
+ Not yet: badge (a SelectorBarItem has no badge); a tab's title as text appearance (the bar keeps
+ the system's font).
 */
 
 import CWinUI
@@ -66,9 +69,9 @@ final class TabViewLayout {
 @MainActor
 final class TabViewState {
     let layout: TabViewLayout
-    /// The items' titles and symbol names, in order, as last given to the bar.
+    /// The items' titles and images, in order, as last given to the bar.
     var titles: [String]?
-    var symbols: [String?] = []
+    var icons: [ButtonContent.Icon?] = []
     /// The index the renderer last selected: a selection event reporting it is the renderer's own.
     var shownIndex = -1
 
@@ -118,24 +121,21 @@ extension TabView: ActionUIWinUIRenderer {
             node.windowModel.viewModels[tab.id].map { ActionUIRegistry.shared.currentProperties(element: tab, model: $0) } ?? tab.properties
         }
         let titles = tabProperties.enumerated().map { index, properties in properties["title"] as? String ?? "Tab \(index + 1)" }
-        let symbols = tabProperties.map { properties -> String? in
-            guard let name = properties["systemImage"] as? String, !name.isEmpty else { return nil }
-            return name
-        }
-        if titles != state.titles || symbols != state.symbols {
+        let icons = tabProperties.map { icon($0, node) }
+        if titles != state.titles || icons != state.icons {
             let set = Picker.withCStrings(titles) { actionUIWinUIChoiceSetItems(layout.bar.pointer, $0, Int32(titles.count)) }
             if !set {
                 ActionUIModel.shared.logger.log("TabView: \(WinUIError.last("setting the tabs"))", .error)
             }
-            for (index, name) in symbols.enumerated() where set {
-                guard let name, let symbol = ImageLayout.makeSymbol(name) else { continue }
-                if !actionUIWinUISymbolSetSize(symbol.pointer, Self.symbolSide)
-                    || !actionUIWinUIChoiceSetItemIcon(layout.bar.pointer, Int32(index), symbol.pointer) {
-                    ActionUIModel.shared.logger.log("TabView: \(WinUIError.last("showing a tab's symbol"))", .error)
+            for (index, icon) in icons.enumerated() where set {
+                guard let icon, let object = makeIcon(icon) else { continue }
+                if !actionUIWinUISymbolSetSize(object.pointer, Self.symbolSide)
+                    || !actionUIWinUIChoiceSetItemIcon(layout.bar.pointer, Int32(index), object.pointer) {
+                    ActionUIModel.shared.logger.log("TabView: \(WinUIError.last("showing a tab's image"))", .error)
                 }
             }
             state.titles = titles
-            state.symbols = symbols
+            state.icons = icons
             // The items are new: none is selected.
             state.shownIndex = -1
             layout.panel.invalidateLayout()
@@ -168,4 +168,33 @@ extension TabView: ActionUIWinUIRenderer {
 
     /// A tab's symbol side: Fluent's 16-pixel icon, the size a SelectorBarItem's icon is drawn at.
     static let symbolSide = 16.0
+
+    /// A tab's image: the systemImage, else the assetImage's file when the app's Assets folder has one the
+    /// content may read within the decode cap; nil when neither is given (an empty name is none) or the
+    /// asset has no such file.
+    static func icon(_ properties: [String: Any], _ node: RenderNode) -> ButtonContent.Icon? {
+        if let symbol = properties["systemImage"] as? String, !symbol.isEmpty {
+            return .symbol(symbol)
+        }
+        if let asset = properties["assetImage"] as? String, !asset.isEmpty,
+           case .file(let path) = Image.content(.assetName(asset), readsFile: { LinkTrust.readsLocalFile($0, node) }) {
+            return .asset(path)
+        }
+        return nil
+    }
+
+    /// The icon element showing a tab's image: a symbol, or an image icon of the asset's file (nil, with
+    /// the reason logged, when it cannot be made; a symbol name with no Windows symbol is nil too).
+    static func makeIcon(_ icon: ButtonContent.Icon) -> WinUIObject? {
+        switch icon {
+        case .symbol(let name):
+            return ImageLayout.makeSymbol(name)
+        case .asset(let path):
+            guard let object = WinUIObject(adopting: actionUIWinUIImageIconCreate(path)) else {
+                ActionUIModel.shared.logger.log("TabView: \(WinUIError.last("showing the asset image \(path)"))", .error)
+                return nil
+            }
+            return object
+        }
+    }
 }

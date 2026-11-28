@@ -219,6 +219,22 @@ bool decodedSize(IWICBitmapDecoder *decoder, uint32_t *width, uint32_t *height) 
     return true;
 }
 
+// The image source of the file at `path`: an .svg file as a vector image, anything else through WinUI's
+// bitmap decoders, read again each time, not taken from WinUI's cache (a host that rewrites an image
+// under the same name shows the new one).
+media::ImageSource fileImageSource(std::wstring const &path) {
+    wf::Uri uri = fileUri(path);
+    if (isSVG(path)) {
+        imaging::SvgImageSource source;
+        source.UriSource(uri);
+        return source;
+    }
+    imaging::BitmapImage source;
+    source.CreateOptions(imaging::BitmapCreateOptions::IgnoreImageCache);
+    source.UriSource(uri);
+    return source;
+}
+
 } // namespace
 
 extern "C" {
@@ -238,19 +254,22 @@ bool actionUIWinUIImageSetFile(ActionUIWinUIObject *image, const char *path) {
         if (!isRegularFile(wide)) {
             return fail("image set file", "the path names no regular file (a missing file, a folder, a device or a pipe)");
         }
-        wf::Uri uri = fileUri(wide);
-        if (isSVG(wide)) {
-            imaging::SvgImageSource source;
-            source.UriSource(uri);
-            typed.Source(source);
-        } else {
-            imaging::BitmapImage source;
-            // Read the file again: a host that rewrites an image under the same name shows the new one.
-            source.CreateOptions(imaging::BitmapCreateOptions::IgnoreImageCache);
-            source.UriSource(uri);
-            typed.Source(source);
-        }
+        typed.Source(fileImageSource(wide));
         return true;
+    });
+}
+
+ActionUIWinUIObject *actionUIWinUIImageIconCreate(const char *path) {
+    return guardedObject("image icon create", [&]() -> ActionUIWinUIObject * {
+        std::wstring wide(toHString(path));
+        if (!isRegularFile(wide)) {
+            fail("image icon create", "the path names no regular file (a missing file, a folder, a device or a pipe)");
+            return nullptr;
+        }
+        // An ImageIcon, not a BitmapIcon: the image keeps its colors, as an asset does on Apple.
+        muxc::ImageIcon icon;
+        icon.Source(fileImageSource(wide));
+        return toObject(icon);
     });
 }
 

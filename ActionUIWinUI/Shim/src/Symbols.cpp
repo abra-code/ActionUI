@@ -148,10 +148,11 @@ bool actionUIWinUISymbolSetFrameSize(ActionUIWinUIObject *symbol, double width, 
         if (!(width >= 0 && height >= 0 && std::isfinite(width) && std::isfinite(height))) {
             return fail("symbol set frame size", "the width or height is not a number of pixels");
         }
-        // An image in a symbol's place (a button's asset image) takes the box as its size.
-        if (muxc::Image image = objectAs<mux::FrameworkElement>(symbol, L"FrameworkElement").try_as<muxc::Image>(); image != nullptr) {
-            image.Width(width);
-            image.Height(height);
+        // An image in a symbol's place (a button's asset image, a tab's image icon) takes the box as its size.
+        mux::FrameworkElement element = objectAs<mux::FrameworkElement>(symbol, L"FrameworkElement");
+        if (element.try_as<muxc::Image>() != nullptr || element.try_as<muxc::ImageIcon>() != nullptr) {
+            element.Width(width);
+            element.Height(height);
             return true;
         }
         muxc::PathIcon icon = objectAs<muxc::PathIcon>(symbol, L"PathIcon");

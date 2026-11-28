@@ -438,8 +438,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIChoiceSetSelectedIndex(ActionUIWinUIObject 
 ACTIONUI_WINUI_API int32_t actionUIWinUIChoiceGetSelectedIndex(ActionUIWinUIObject *choice);
 // A radio group's number of columns (1: a column; the item count: a row). Ignored by the other kinds.
 ACTIONUI_WINUI_API bool actionUIWinUIChoiceSetColumns(ActionUIWinUIObject *choice, int32_t columns);
-// A SelectorBar item's icon (an icon element, such as actionUIWinUISymbolCreate's), shown before its
-// title; NULL removes it. Fails for the other kinds and for an index past the items.
+// A SelectorBar item's icon (an icon element: actionUIWinUISymbolCreate's or
+// actionUIWinUIImageIconCreate's), shown before its title; NULL removes it. Fails for the other kinds
+// and for an index past the items.
 ACTIONUI_WINUI_API bool actionUIWinUIChoiceSetItemIcon(ActionUIWinUIObject *choice, int32_t index, ActionUIWinUIObject *icon);
 // SelectionChanged: the selected item changed, by the user or by actionUIWinUIChoiceSetSelectedIndex
 // (callers compare the new selection with what they hold).
@@ -1458,6 +1459,10 @@ ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIImageCreate(void);
 // file (actionUIWinUIIsRegularFile).
 ACTIONUI_WINUI_API bool actionUIWinUIImageSetFile(ActionUIWinUIObject *image, const char *path);
 ACTIONUI_WINUI_API bool actionUIWinUIImageSetStretch(ActionUIWinUIObject *image, ActionUIWinUIImageStretch stretch);
+// A new icon element (an ImageIcon, for a SelectorBar item: actionUIWinUIChoiceSetItemIcon) showing the
+// image file at `path`, as actionUIWinUIImageSetFile reads it, in its own colors; its size is the box
+// actionUIWinUISymbolSetSize gives it. NULL (with an error) for a path that names no regular file.
+ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIImageIconCreate(const char *path);
 // Shows the image `url` (UTF-8, an absolute URI: http, https, file) names: one whose path ends in .svg
 // as a vector image, anything else through WinUI's bitmap decoders, loaded without blocking (WinUI
 // downloads it while the image is in the window). WinUI's image cache is used: a URL shown before
@@ -1888,11 +1893,12 @@ ACTIONUI_WINUI_API bool actionUIWinUISymbolExists(const char *name);
 // when the name has no outline.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUISymbolCreate(const char *name);
 // The side of the symbol's square, in effective pixels; the outline scales with it. Also an image
-// (actionUIWinUIImageCreate) shown in a symbol's place, which takes the square as its size.
+// (actionUIWinUIImageCreate) or an image icon (actionUIWinUIImageIconCreate) shown in a symbol's place,
+// which takes the square as its size.
 ACTIONUI_WINUI_API bool actionUIWinUISymbolSetSize(ActionUIWinUIObject *symbol, double size);
 // The symbol's box, in effective pixels, which need not be square: the outline is stretched to it on
-// each axis on its own (a resizable Image with no contentMode, as SwiftUI's .resizable()). An image in a
-// symbol's place takes the box as its size.
+// each axis on its own (a resizable Image with no contentMode, as SwiftUI's .resizable()). An image or an
+// image icon in a symbol's place takes the box as its size.
 ACTIONUI_WINUI_API bool actionUIWinUISymbolSetFrameSize(ActionUIWinUIObject *symbol, double width, double height);
 
 // MARK: - Rendering

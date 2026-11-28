@@ -8,7 +8,7 @@
     {
       "type": "Text",
       "properties": {
-        "text": "assetName PreviewAsset (Assets folder), resourceName PreviewResource.png (the program's folder), assetName NoSuchAsset (placeholder); buttons with assetImage PreviewAsset, and with a missing asset and a systemImage",
+        "text": "assetName PreviewAsset (Assets folder), resourceName PreviewResource.png (the program's folder), assetName NoSuchAsset (placeholder); buttons with assetImage PreviewAsset, and with a missing asset and a systemImage; tabs with assetImage PreviewAsset, with a systemImage and that asset (the symbol), and with a missing asset (the title alone)",
         "font": "caption"
       }
     },
@@ -63,6 +63,57 @@
             "title": "Fallback",
             "assetImage": "NoSuchAsset",
             "systemImage": "star.fill"
+          }
+        }
+      ]
+    },
+    {
+      "type": "TabView",
+      "id": 6,
+      "properties": {
+        "frame": {
+          "height": 90
+        }
+      },
+      "children": [
+        {
+          "type": "Tab",
+          "properties": {
+            "title": "Asset",
+            "assetImage": "PreviewAsset"
+          },
+          "content": {
+            "type": "Text",
+            "properties": {
+              "text": "The asset's image in the tab's square"
+            }
+          }
+        },
+        {
+          "type": "Tab",
+          "properties": {
+            "title": "Symbol",
+            "systemImage": "star.fill",
+            "assetImage": "PreviewAsset"
+          },
+          "content": {
+            "type": "Text",
+            "properties": {
+              "text": "The symbol, before the asset"
+            }
+          }
+        },
+        {
+          "type": "Tab",
+          "properties": {
+            "title": "Missing",
+            "assetImage": "NoSuchAsset"
+          },
+          "content": {
+            "type": "Text",
+            "properties": {
+              "text": "The title alone"
+            }
           }
         }
       ]
