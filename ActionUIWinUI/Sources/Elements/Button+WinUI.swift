@@ -1,10 +1,12 @@
 // Sources/Elements/Button+WinUI.swift
 /*
  Button on WinUI: a Button whose content follows the properties as SwiftUI's label does, as on Linux:
- the title alone as text; the symbol (systemImage) alone as an icon; both side by side, 8 apart
- (IconTitleLayout). The symbol is the one Image shows for the name (ImageLayout.symbolSide: the font
- size times 1.18, imageScale's 0.8 and 1.28), and it takes the button's text color, which follows the
- button's state. A click (pointer, keyboard, or an accessibility tool's invoke) runs Core's
+ the title alone as text; an image alone (assetImage, else systemImage) as an icon; both side by side,
+ 8 apart (IconTitleLayout). The symbol is the one Image shows for the name (ImageLayout.symbolSide: the
+ font size times 1.18, imageScale's 0.8 and 1.28), and it takes the button's text color, which follows
+ the button's state. An assetImage is the asset's image file in the app's Assets folder (AppFolders), shown
+ in the symbol's square, fit to it, in its own colors; an asset with no file there, or one the trust
+ policy keeps the content from reading, falls back to the systemImage. A click (pointer, keyboard, or an accessibility tool's invoke) runs Core's
  Button.userTapped (popover, sheet, cover, actionID), as a tap does on Apple and a click on Linux; an
  update never fires it (WinUI's Click comes from the user only).
 
@@ -19,7 +21,7 @@
  controlSize, the element's own or its nearest ancestor's: the label's font when it has none, its
  icon with it, and the box unless the button is plain (ControlSizing).
 
- Not yet: assetImage (a button with one shows its systemImage, where Apple shows the asset); an
+ Not yet: an
  accessible name for a button showing only a symbol (Apple names it after the symbol); role (a
  destructive button is drawn as any other); buttonStyle on ShareLink's button; a plain
  or borderless button whose style changes after it was first shown may keep the hover or disabled fill
@@ -30,10 +32,16 @@ import CWinUI
 
 /// What a Button shows, kept in its node's state.
 @MainActor final class ButtonContent {
+    /// An icon: a symbol's name, or the path of an asset's image file.
+    enum Icon: Equatable {
+        case symbol(String)
+        case asset(String)
+    }
+
     enum Kind: Equatable {
         case title(String)
-        case icon(String)
-        case iconAndTitle(String)
+        case icon(Icon)
+        case iconAndTitle(Icon)
     }
 
     var kind: Kind?
@@ -89,8 +97,8 @@ extension Button: ActionUIWinUIRenderer {
         let side = ImageLayout.symbolSide(node, scale: props.imageScale?.rawValue, appearance: appearance)
         let kind: ButtonContent.Kind
         // An empty name is no image, as on Apple and Linux.
-        if let symbol = props.systemImage, !symbol.isEmpty {
-            kind = props.title.isEmpty ? .icon(symbol) : .iconAndTitle(symbol)
+        if let icon = icon(props, node) {
+            kind = props.title.isEmpty ? .icon(icon) : .iconAndTitle(icon)
         } else {
             kind = .title(props.title)
         }
@@ -119,6 +127,36 @@ extension Button: ActionUIWinUIRenderer {
         }
     }
 
+    /// The button's icon: the assetImage's file when the app's Assets folder has one the content may read,
+    /// by Image's rules (a regular file within the decode cap), else the systemImage; nil when neither is
+    /// given (an empty name is none).
+    static func icon(_ props: Props, _ node: RenderNode) -> ButtonContent.Icon? {
+        if let asset = props.assetImage, !asset.isEmpty,
+           case .file(let path) = Image.content(.assetName(asset), readsFile: { LinkTrust.readsLocalFile($0, node) }) {
+            return .asset(path)
+        }
+        if let symbol = props.systemImage, !symbol.isEmpty {
+            return .symbol(symbol)
+        }
+        return nil
+    }
+
+    /// The object showing `icon`: a symbol, or an image of the asset's file fit to the symbol's square.
+    static func makeIcon(_ icon: ButtonContent.Icon) -> WinUIObject? {
+        switch icon {
+        case .symbol(let name):
+            return ImageLayout.makeSymbol(name)
+        case .asset(let path):
+            guard let image = WinUIObject(adopting: actionUIWinUIImageCreate()),
+                  actionUIWinUIImageSetFile(image.pointer, path),
+                  actionUIWinUIImageSetStretch(image.pointer, ActionUIWinUIImageStretchFit) else {
+                ActionUIModel.shared.logger.log("Button: \(WinUIError.last("showing the asset image \(path)"))", .error)
+                return nil
+            }
+            return image
+        }
+    }
+
     /// WinUI's style for SwiftUI's buttonStyle.
     static func windowsStyle(_ style: BaseModifiers.ButtonStyleName?) -> ActionUIWinUIButtonStyle {
         switch style {
@@ -139,14 +177,14 @@ extension Button: ActionUIWinUIRenderer {
         case .title(let title):
             content.layout = nil
             shown = actionUIWinUIButtonSetTitle(view.pointer, title)
-        case .icon(let name):
+        case .icon(let icon):
             content.layout = nil
-            content.icon = ImageLayout.makeSymbol(name)
+            content.icon = makeIcon(icon)
             shown = actionUIWinUIButtonSetContent(view.pointer, content.icon?.pointer)
-        case .iconAndTitle(let name):
+        case .iconAndTitle(let icon):
             do {
                 let layout = try IconTitleLayout()
-                layout.setIcon(ImageLayout.makeSymbol(name))
+                layout.setIcon(makeIcon(icon))
                 content.layout = layout
                 shown = actionUIWinUIButtonSetContent(view.pointer, layout.panel.object.pointer)
             } catch {

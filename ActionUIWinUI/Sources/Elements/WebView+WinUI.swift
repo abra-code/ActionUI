@@ -9,8 +9,8 @@
    answered with the html once), else about:blank. Only an http or https base is used (WebView2 answers
    no file: request with the html; another base is logged once and the html shown without one).
  - Before the first page: customUserAgent and the userScripts, each from its source, its filePath, or
-   its resourceName (a file of that name, with or without ".js", in the current folder: Windows has no
-   app bundle), injected at documentStart or documentEnd (when the document has been parsed, run as the
+   its resourceName (a file of that name, with ".js" first, then as it is, in the app's resource folders:
+   AppFolders), injected at documentStart or documentEnd (when the document has been parsed, run as the
    browser runs a page's script, so a page's security policy does not refuse it), into the main frame
    only or all frames (a documentEnd script reaches the main frame's frames, not frames within those).
    A script that cannot be read is skipped and logged.
@@ -18,8 +18,8 @@
    the host's trust policy, as on Apple and Linux: shows only http and https addresses (.webView), a
    "Blocked" page in place of another, first or set later; runs none of its user scripts
    (.webViewUserScripts), and when a host's policy lets it run them, reads a user script's file only inside
-   the app's resources (.webViewScriptFile), a script named by resource too, since Windows reads it
-   from the current folder; its html keeps a base address only on the origin its JSON came from
+   the app's resources (.webViewScriptFile), a script named by resource too (found in the app's
+   resource folders, AppFolders); its html keeps a base address only on the origin its JSON came from
    (.webViewBaseURL, Core's WebViewTrust.base), else about:blank, so it never runs as another site.
    Each navigation of its page (a link, a script, a form, a redirect, a frame) is decided as on Apple
    (WebViewTrust.navigation, for the element's origin at that moment): web addresses the policy shows
@@ -286,9 +286,8 @@ extension WebView: ActionUIWinUIRenderer {
     }
 
     /// A user script's JavaScript: its source, else its file, else its resource (a file of that name in
-    /// the current folder); nil, logged, when it cannot be read. A file, or a resource (which on
-    /// Windows is a file in the current folder, not in the app's resources), is read only when
-    /// `readsFile` allows its path (the element's trust: .webViewScriptFile).
+    /// the app's resource folders, AppFolders); nil, logged, when it cannot be read. A file or a resource
+    /// is read only when `readsFile` allows its path (the element's trust: .webViewScriptFile).
     static func scriptSource(_ script: Props.UserScript, readsFile: (String) -> Bool) -> String? {
         let logger = ActionUIModel.shared.logger
         // Only a regular file: a device or a named pipe the ActionUI JSON names would block the window.
@@ -308,7 +307,7 @@ extension WebView: ActionUIWinUIRenderer {
         }
         if let resourceName = script.resourceName {
             let name = resourceName.lowercased().hasSuffix(".js") ? resourceName : resourceName + ".js"
-            guard let source = read(name) ?? read(resourceName) else {
+            guard let source = AppFolders.resource(name).flatMap(read) ?? AppFolders.resource(resourceName).flatMap(read) else {
                 logger.log("WebView userScript: resource '\(resourceName)' not found", .warning)
                 return nil
             }

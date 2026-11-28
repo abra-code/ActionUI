@@ -36,8 +36,11 @@
    file is touched), as on Apple and Linux: another file shows the photo symbol. List and Table image
    cells and Canvas images follow the same rule.
 
- Not yet: assetName (Windows apps have no asset catalogs; shows the photo symbol) and resourceName
- (no app bundle on Windows yet; the photo symbol); the SF Symbols that neither map has; an SVG
+ - resourceName: a file of that name in the app's resource folders; assetName: an image file named
+   after the asset in the Assets folder at the app's root, Windows' counterpart of the asset catalog
+   (AppFolders). Not found, either shows the photo symbol.
+
+ Not yet: the SF Symbols that neither map has; an SVG
  file rewritten under the same name may show the cached picture; an SVG with a viewBox but no width
  or height, not resizable, may have no size; an image larger than its frame, not resizable, is
  cropped inside the frame where SwiftUI and Linux let it overflow, centered (WinUI's Image reports
@@ -355,8 +358,8 @@ extension Image: ActionUIWinUIRenderer {
             return content(ImageSource.resolve(path, interpretation: "path", lookup: lookup), readsFile: readsFile)
         case .resourceName(let name)?:
             return content(ImageSource.resolve(name, interpretation: "resourceName", lookup: lookup), readsFile: readsFile)
-        case .assetName?:
-            return .symbol(ImageSource.placeholderSymbol)
+        case .assetName(let name)?:
+            return content(.assetName(name), readsFile: readsFile)
         case .systemName(let name)?:
             return .symbol(name)
         case nil:
@@ -374,17 +377,20 @@ extension Image: ActionUIWinUIRenderer {
             return .file(path)
         case .systemName(let name):
             return .symbol(name)
-        case .assetName:
-            return .symbol(ImageSource.placeholderSymbol)
+        case .assetName(let name):
+            // An image file in the app's Assets folder, read as any other file.
+            guard let path = AppFolders.asset(name) else { return .symbol(ImageSource.placeholderSymbol) }
+            return content(.filePath(path), readsFile: readsFile)
         }
     }
 
-    /// ImageSource's platform checks on Windows: image files by extension; no resources or assets yet.
+    /// ImageSource's platform checks on Windows: image files by extension, resources in the app's
+    /// resource folders, assets in its Assets folder (AppFolders).
     static var lookup: ImageSource.Lookup {
         ImageSource.Lookup(
             isImageFile: { isImageFile($0) },
-            resourcePath: { _ in nil },
-            assetExists: { _ in false }
+            resourcePath: { AppFolders.resource($0) },
+            assetExists: { AppFolders.asset($0) != nil }
         )
     }
 

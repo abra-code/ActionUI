@@ -1,0 +1,71 @@
+{
+  "type": "VStack",
+  "properties": {
+    "spacing": 12,
+    "padding": 16
+  },
+  "children": [
+    {
+      "type": "Text",
+      "properties": {
+        "text": "assetName PreviewAsset (Assets folder), resourceName PreviewResource.png (the program's folder), assetName NoSuchAsset (placeholder); buttons with assetImage PreviewAsset, and with a missing asset and a systemImage",
+        "font": "caption"
+      }
+    },
+    {
+      "type": "HStack",
+      "properties": {
+        "spacing": 16,
+        "alignment": "center"
+      },
+      "children": [
+        {
+          "type": "Image",
+          "id": 1,
+          "properties": {
+            "assetName": "PreviewAsset"
+          }
+        },
+        {
+          "type": "Image",
+          "id": 2,
+          "properties": {
+            "resourceName": "PreviewResource.png"
+          }
+        },
+        {
+          "type": "Image",
+          "id": 3,
+          "properties": {
+            "assetName": "NoSuchAsset"
+          }
+        }
+      ]
+    },
+    {
+      "type": "HStack",
+      "properties": {
+        "spacing": 16
+      },
+      "children": [
+        {
+          "type": "Button",
+          "id": 4,
+          "properties": {
+            "title": "Asset",
+            "assetImage": "PreviewAsset"
+          }
+        },
+        {
+          "type": "Button",
+          "id": 5,
+          "properties": {
+            "title": "Fallback",
+            "assetImage": "NoSuchAsset",
+            "systemImage": "star.fill"
+          }
+        }
+      ]
+    }
+  ]
+}

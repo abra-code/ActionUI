@@ -666,14 +666,14 @@ final class CanvasPath {
 
     /// Draws the image an operation names, stretched to `frame` (at the context's opacity, which the
     /// caller sets to the image's). False when it names none that can
-    /// be drawn: a missing asset (Windows apps have no asset catalogs), a symbol with no outline.
+    /// be drawn: an asset or a resource with no file in the app's folders (AppFolders), a symbol with no
+    /// outline.
     private func drawImage(_ operation: [String: Any], in frame: Rect, transform: CanvasAffine) -> Bool {
         let source: ImageSource
         if let name = operation["systemName"] as? String {
             source = .systemName(name)
-        } else if operation["assetName"] is String {
-            // An asset that does not exist draws nothing, as SwiftUI's Image(name) draws it.
-            return false
+        } else if let name = operation["assetName"] as? String {
+            source = .assetName(name)
         } else if let name = operation["resourceName"] as? String {
             source = ImageSource.resolve(name, interpretation: "resourceName", lookup: Image.lookup)
         } else if let path = operation["filePath"] as? String {
@@ -681,8 +681,9 @@ final class CanvasPath {
         } else {
             return false
         }
-        // A resource Windows does not find (it has none yet) is read as an asset, as on Apple: nothing.
-        if case .assetName = source { return false }
+        // An asset with no file in the Assets folder (also a resource not found, read as an asset, as on
+        // Apple) draws nothing, as SwiftUI's Image(name) draws it.
+        if case .assetName(let name) = source, AppFolders.asset(name) == nil { return false }
         guard frame.width != 0, frame.height != 0 else { return true }
         guard transform.isFinite else { return true }
         guard actionUIWinUIDrawingSetTransform(drawing, transform.a, transform.b, transform.c, transform.d, transform.tx, transform.ty) else {

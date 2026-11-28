@@ -17,8 +17,8 @@
  - A new source loads again, replacing the sub-view and its view models (WindowModel drops the old
    ones); the same source is not loaded again.
  - name is a file of that name (with .json, else .plist, when it has no extension) in the folder of
-   the file an enclosing LoadableView loaded, else in the current folder (where a Windows host's
-   ActionUI JSON files are; Windows has no app bundle).
+   the file an enclosing LoadableView loaded, then in the app's resource folders (AppFolders), as on
+   Linux.
  - A source that a LoadableView around this one already shows, or one nested more than 16 deep, is
    refused with "Failed to load view: ..." by Core's nesting rule, as SwiftUI's LoadableNestingGuard.
  - Downloaded JSON is judged by the address it finally came from, after redirects (a trusted origin of
@@ -131,7 +131,7 @@ extension LoadableView: ActionUIWinUIRenderer {
         // it, even asking whether it is a folder (as URL(fileURLWithPath:) does), reaches the server with
         // the user's Windows credentials. Decided from the text, the current folders and the drive's type
         // (LinkTrust.networkPathReached), before anything below can touch the path.
-        if !trusted, let path = namedPath(value, folder: folder), let reached = LinkTrust.networkPathReached(path) {
+        if !trusted, let reached = namedPaths(value, folder: folder).lazy.compactMap({ LinkTrust.networkPathReached($0) }).first {
             refuseNetworkPath(reached, node, state)
             return
         }
@@ -141,8 +141,13 @@ extension LoadableView: ActionUIWinUIRenderer {
         } else {
             source = ActionUIContentLoader.source(for: value, bundleURL: { name, ext in
                 let file = "\(name).\(ext)"
-                let url = folder?.appending(path: file, directoryHint: .notDirectory) ?? LinkTrust.fileURL(path: file)
-                return ActionUIContentLoader.regularFilePath(url) != nil ? url : nil
+                if let folder {
+                    let url = folder.appending(path: file, directoryHint: .notDirectory)
+                    if ActionUIContentLoader.regularFilePath(url) != nil {
+                        return url
+                    }
+                }
+                return AppFolders.resource(file).map { LinkTrust.fileURL(path: $0) }
             }, logger: logger)
         }
         let windowUUID = node.windowModel.windowUUID
@@ -299,19 +304,22 @@ extension LoadableView: ActionUIWinUIRenderer {
         return characters.count == 2 && characters[1] == ":" && characters[0].isASCII && characters[0].isLetter
     }
 
-    /// The local path `value` names, from its text alone (nothing here touches the file system), or nil
+    /// The local paths `value` may name, from its text alone (nothing here touches the file system); none
     /// for an http or https address or a file URL that does not parse: a path as written; a file URL's
-    /// path, a share for one with a host ("file://server/share/a.json"); a name, in `folder` (the
-    /// folder of the file an enclosing LoadableView loaded), else in the current folder.
-    static func namedPath(_ value: String, folder: URL?) -> String? {
+    /// path, a share for one with a host ("file://server/share/a.json"); a name, as written (in the
+    /// current folder), in `folder` (the folder of the file an enclosing LoadableView loaded), then in
+    /// each of the app's resource folders, where the load looks for it.
+    static func namedPaths(_ value: String, folder: URL?) -> [String] {
         let lowercased = value.lowercased()
-        if lowercased.hasPrefix("http://") || lowercased.hasPrefix("https://") { return nil }
+        if lowercased.hasPrefix("http://") || lowercased.hasPrefix("https://") { return [] }
         if lowercased.hasPrefix("file://") {
-            return URL(string: value).map { LinkTrust.filePath(of: $0) }
+            return URL(string: value).map { [LinkTrust.filePath(of: $0)] } ?? []
         }
-        if isPathText(value) { return value }
-        let base = folder.map { LinkTrust.filePath(of: $0) } ?? FileManager.default.currentDirectoryPath
-        return base.hasSuffix("\\") || base.hasSuffix("/") ? base + value : base + "\\" + value
+        if isPathText(value) { return [value] }
+        let inFolder = folder.map { AppFolders.join(LinkTrust.filePath(of: $0), value) }
+        // The name as written too: Core reads its extension with URL(fileURLWithPath:), which asks the file
+        // system about it in the current folder (a share, or a device for "COM1").
+        return [value] + (inFolder.map { [$0] } ?? []) + AppFolders.resourceCandidates(value)
     }
 
     /// Shows and logs the refusal of a file on a share or a device for less-trusted content.
@@ -336,7 +344,8 @@ extension LoadableView: ActionUIWinUIRenderer {
         return label
     }
 
-    /// The folder of the file the nearest enclosing LoadableView loaded; nil: the current folder.
+    /// The folder of the file the nearest enclosing LoadableView loaded; nil when there is none (the
+    /// app's resource folders only).
     private static func contentFolder(of node: RenderNode) -> URL? {
         var ancestor = node.parent
         while let current = ancestor {

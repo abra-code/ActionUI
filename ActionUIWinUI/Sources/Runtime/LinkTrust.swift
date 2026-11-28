@@ -9,8 +9,8 @@
  trusted.
 
  The app's own resources, whose ActionUI JSON is trusted: the folder the host names
- (ActionUIResourceFolder), else the running program's folder, which an installed Windows app's
- files ship in (resourceFolders).
+ (ActionUIResourceFolder) alone, else the running program's Resources folder when it has one and the
+ program's folder, which an installed Windows app's files ship in (AppFolders).
 */
 
 #if canImport(FoundationEssentials)
@@ -260,22 +260,9 @@ enum LinkTrust {
 
     // MARK: The app's resources
 
-    /// The folders of the app's own resources (ActionUIRendererHooks.resourceFolders): the host's
-    /// (ActionUIResourceFolder), else the running program's; none when neither is known.
+    /// The folders of the app's own resources (ActionUIRendererHooks.resourceFolders): the folders
+    /// resources are looked up in (AppFolders); none when neither the host's nor the program's is known.
     static func resourceFolders() -> [String] {
-        if let host = ActionUIResourceFolder.path {
-            return [host]
-        }
-        return programFolder.map { [$0] } ?? []
+        AppFolders.resourceFolders()
     }
-
-    /// The folder of the running program (nil only when Windows cannot tell it).
-    private static let programFolder: String? = {
-        guard let copy = actionUIWinUICopyProgramFolder() else {
-            ActionUIModel.shared.logger.log("LinkTrust: \(WinUIError.last("finding the program's folder")); only the host's resource folder is trusted", .warning)
-            return nil
-        }
-        defer { actionUIWinUIFreeString(copy) }
-        return String(cString: copy)
-    }()
 }

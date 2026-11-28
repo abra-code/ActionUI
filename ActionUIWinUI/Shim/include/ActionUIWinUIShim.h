@@ -1887,10 +1887,12 @@ ACTIONUI_WINUI_API bool actionUIWinUISymbolExists(const char *name);
 // or Fluent glyph's em box: the glyph sits inside it with the font's margins). NULL (with an error)
 // when the name has no outline.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUISymbolCreate(const char *name);
-// The side of the symbol's square, in effective pixels; the outline scales with it.
+// The side of the symbol's square, in effective pixels; the outline scales with it. Also an image
+// (actionUIWinUIImageCreate) shown in a symbol's place, which takes the square as its size.
 ACTIONUI_WINUI_API bool actionUIWinUISymbolSetSize(ActionUIWinUIObject *symbol, double size);
 // The symbol's box, in effective pixels, which need not be square: the outline is stretched to it on
-// each axis on its own (a resizable Image with no contentMode, as SwiftUI's .resizable()).
+// each axis on its own (a resizable Image with no contentMode, as SwiftUI's .resizable()). An image in a
+// symbol's place takes the box as its size.
 ACTIONUI_WINUI_API bool actionUIWinUISymbolSetFrameSize(ActionUIWinUIObject *symbol, double width, double height);
 
 // MARK: - Rendering

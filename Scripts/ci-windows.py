@@ -293,13 +293,15 @@ PREVIEW_OPTIONS = {
                       "--expect-automation", "2", "accelerator", "Ctrl+S"],
     "Shares": [],
     # JSON from a server: a WebView shows the "Blocked" page for a file: address and reads no script file.
-    # --allow-user-scripts: a host policy that lets it run user scripts, so only their files are refused.
+    # --allow-user-scripts: a host policy that lets it run user scripts, so only their files are refused. A script's
+    # resourceName is looked for in the app's resource folders only (AppFolders), not the current folder:
+    # LessTrustedWebViews.json is not there.
     "LessTrustedWebViews": ["--allow-user-scripts", "--delay", "8000",
                             "--set-value", "601", "file:///C:/Windows/system.ini", "--delay", "1000",
                             "--expect-log", "WebView not showing file:///C:/Windows/system.ini: the trust policy refuses it",
                             "--expect-log", "WebView not showing file:///C:/Windows/win.ini: the trust policy refuses it",
                             "--expect-log", "Not reading Loadable/Child.json for element 602: the trust policy refuses it",
-                            "--expect-log", "for element 603: the trust policy refuses it"],
+                            "--expect-log", "WebView userScript: resource 'LessTrustedWebViews.json' not found"],
     # JSON from a server: its WebView runs none of its user scripts (the page keeps its own title).
     "LessTrustedWebScripts": ["--delay", "10000", "--expect-state", "901", "title", "page",
                               "--expect-log", "WebView not running its 1 user script(s): the trust policy refuses them"],
@@ -390,6 +392,9 @@ PREVIEW_OPTIONS = {
     # "see more" flyout, above Export, and still work there.
     "ToolbarOverflow": ["320", "200", "--delay", "500", "--expect-width", "1", "320", "--invoke", "18", "--invoke", "25",
                         "--expect-action", "toolbar.sort", "--expect-action", "toolbar.export"],
+    # An asset found in the program's Assets folder and a resource beside the program, each the 160 by 100 sample
+    # image (100 high, where the photo placeholder is a symbol's size).
+    "AppFolders": ["--expect-height", "1", "100", "--expect-height", "2", "100"],
     # Controls in frames smaller than they are keep their own height (Fluent's button, check box and text box are 32
     # high), centered in the room inside the padding and overflowing it, as on macOS. Delete: 12 of padding, 20 of
     # room, so 12 - 6; Cancel: 10 - 6; the toggle and the text field in 12-high frames: -10.
@@ -1354,6 +1359,14 @@ def check_demo(shim_out, bin_path, results, summary, env):
     for name in ["RichText.json", "RichText.remoteImages.json", "CachedImage.json", "Diff.json", "DiffSampleOld.txt",
                  "DiffSampleNew.txt", "HostSurface.json"]:
         shutil.copy2(add_on_resources / name, resources / name)
+    # The test app's asset images in the folder's Assets folder, each named after its asset (Orb.imageset/orb.png:
+    # Assets/Orb.png), Windows' counterpart of the asset catalog (Image assetName, Button assetImage).
+    assets = resources / "Assets"
+    assets.mkdir()
+    for imageset in sorted((REPO_DIR / "ActionUISwiftTestApp" / "Assets.xcassets").glob("*.imageset")):
+        images = sorted(path for path in imageset.iterdir() if path.suffix.lower() in (".png", ".svg", ".jpg", ".jpeg"))
+        if images:
+            shutil.copy2(images[0], assets / (imageset.stem + images[0].suffix.lower()))
     bad = results / "demo-bad"
     bad.mkdir(exist_ok=True)
     (bad / "Bad.json").write_text("{", encoding="utf-8")
@@ -2077,6 +2090,11 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
     # ActionUI JSON shipped with the program (TrustedResources.json loads it from there).
     for source in sorted((REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "Bundled").glob("*.json")):
         shutil.copy2(source, bin_path / source.name)
+    # An image as a resource beside the program and as an asset in its Assets folder (AppFolders.json).
+    sample = REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles" / "Images" / "sample_image.png"
+    shutil.copy2(sample, bin_path / "PreviewResource.png")
+    (bin_path / "Assets").mkdir(exist_ok=True)
+    shutil.copy2(sample, bin_path / "Assets" / "PreviewAsset.png")
     # One manifest for the three programs (supported OS, per-monitor DPI).
     manifest = REPO_DIR / "ActionUIWinUI" / "Apps" / "Smoke" / "ActionUIWinUISmoke.exe.manifest"
     for name in ["ActionUIWinUISmoke.exe.manifest", "ActionUIWinUIPreview.exe.manifest",
