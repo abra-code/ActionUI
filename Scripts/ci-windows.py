@@ -24,8 +24,10 @@ Usage:
       package (ActionUIWinUI/Library) in .build/ci-windows-library, runs the C, C++ and language
       binding checks against the DLL, and renders each test file in ActionUIWinUI/Apps/Preview/TestFiles/AddOns
       with ActionUIWinUIAddOnPreview (the add-ons the DLL links) into DIR/add-on-preview-<name>.png.
+      It makes the demo's folder, which runs without the Swift toolchain, and runs the demo from it:
+      .build/ci-windows-package/actionui-demo-windows-<arch>/ and its .zip.
       --quick builds the same, runs the smoke tests and the MCP server's tests, and makes the library
-      package, without the previews and the language and app checks: for trying a change, not a check.
+      package, without the previews, the demo, and the language and app checks: for trying a change, not a check.
       --mcp-package also builds the MCP server for release and makes its package once its tests
       passed: .build/ci-windows-package/actionui-mcp-<version>-windows-<arch>/ and its .zip.
 
@@ -1323,11 +1325,11 @@ def check_viewer(shim_out, bin_path, results, summary, env):
     return passed
 
 
-def check_demo(shim_out, bin_path, results, summary, env):
+def check_demo(shim_out, bin_path, results, summary, env, msvc, webview2_license):
     """Builds ActionUIWinUI/Apps/Demo's program, the test app's counterpart (its own package, as on Linux), with
-    the shim's import library, puts the shim's DLL, the bootstrapper, WebView2's Core DLL and the programs'
-    manifest beside it, gathers its resources (the test app's JSON files and those of the add-ons that work on
-    Windows) in one folder, and runs it as the Linux demo's tests do: the launcher, JSON files with and without an
+    the shim's import library, makes its folder (make_demo_package: the program, the DLLs it loads, and its resources
+    and assets where a Windows app keeps them), and runs it from that folder, with only the folder and Windows' own
+    on PATH and an empty current folder, as the Linux demo's tests do: the launcher, JSON files with and without an
     action (which must change the window; an alert, a confirmation dialog, a modal and a toast must show), add-on
     elements (RichText must be registered: its Markdown changes the window), JSON that cannot be loaded, and bad
     arguments. True when each run answered as expected."""
@@ -1342,31 +1344,21 @@ def check_demo(shim_out, bin_path, results, summary, env):
         return False
     shown = capture(["swift", "build"] + package + scratch + ["--show-bin-path"]).splitlines()
     demo_bin = Path(shown[-1].strip()) if shown else Path()
-    demo = demo_bin / "ActionUIWinUIDemo.exe"
-    if not demo.is_file():
+    built = demo_bin / "ActionUIWinUIDemo.exe"
+    if not built.is_file():
         summary["findings"].append(f"demo: no ActionUIWinUIDemo.exe in {demo_bin}")
         return False
-    for name in ["ActionUIWinUIShim.dll", "Microsoft.WindowsAppRuntime.Bootstrap.dll", WEBVIEW2_CORE]:
-        shutil.copy2(bin_path / name, demo_bin / name)
-    shutil.copy2(REPO_DIR / "ActionUIWinUI" / "Apps" / "Smoke" / "ActionUIWinUISmoke.exe.manifest",
-                 demo_bin / "ActionUIWinUIDemo.exe.manifest")
-    resources = REPO_DIR / ".build" / "ci-windows-demo" / "Resources"
-    shutil.rmtree(resources, ignore_errors=True)
-    shutil.copytree(REPO_DIR / "ActionUISwiftTestApp" / "Resources", resources)
-    # The JSON files of the add-ons that work on Windows, as the Linux bundle has them: the others show only a
-    # placeholder.
-    add_on_resources = REPO_DIR / "Add-ons" / "ActionUIAddOnTestApp" / "Resources"
-    for name in ["RichText.json", "RichText.remoteImages.json", "CachedImage.json", "Diff.json", "DiffSampleOld.txt",
-                 "DiffSampleNew.txt", "HostSurface.json"]:
-        shutil.copy2(add_on_resources / name, resources / name)
-    # The test app's asset images in the folder's Assets folder, each named after its asset (Orb.imageset/orb.png:
-    # Assets/Orb.png), Windows' counterpart of the asset catalog (Image assetName, Button assetImage).
-    assets = resources / "Assets"
-    assets.mkdir()
-    for imageset in sorted((REPO_DIR / "ActionUISwiftTestApp" / "Assets.xcassets").glob("*.imageset")):
-        images = sorted(path for path in imageset.iterdir() if path.suffix.lower() in (".png", ".svg", ".jpg", ".jpeg"))
-        if images:
-            shutil.copy2(images[0], assets / (imageset.stem + images[0].suffix.lower()))
+    folder = make_demo_package(built, bin_path, summary, msvc, webview2_license)
+    if folder is None:
+        return False
+    demo = folder / "ActionUIWinUIDemo.exe"
+    # The folder's own DLLs, not the toolchain's: the Swift runtime is not on PATH.
+    system_root = os.environ.get("SystemRoot", r"C:\Windows")
+    run_env = {key: value for key, value in env.items() if key.upper() != "PATH"}
+    run_env["PATH"] = f"{folder};{system_root}\\System32;{system_root}"
+    run_folder = results / "demo-run"
+    shutil.rmtree(run_folder, ignore_errors=True)
+    run_folder.mkdir(parents=True)
     bad = results / "demo-bad"
     bad.mkdir(exist_ok=True)
     (bad / "Bad.json").write_text("{", encoding="utf-8")
@@ -1382,25 +1374,26 @@ def check_demo(shim_out, bin_path, results, summary, env):
             '{"type": "RichText", "id": 1, "properties": {"markdown": "' + markdown + '", "frame": {"width": 320, "height": 200}}}',
             encoding="utf-8")
     # (name, arguments, expected exit status, whether a PNG is expected)
+    # Without --resources the demo finds its JSON files in its folder's Resources folder and its images in the Assets
+    # folder beside the program (demo-button shows the Orb asset).
     runs = [
-        ("demo-launcher", ["--resources", resources], 0, True),
-        ("demo-button", ["--resources", resources, "--open", "Button"], 0, True),
-        ("demo-list-empty", ["--resources", resources, "--open", "List"], 0, True),
-        ("demo-list", ["--resources", resources, "--open", "List", "--action", "list.demo.load"], 0, True),
-        ("demo-richtext", ["--resources", resources, "--open", "RichText"], 0, True),
+        ("demo-launcher", [], 0, True),
+        ("demo-button", ["--open", "Button"], 0, True),
+        ("demo-list-empty", ["--open", "List"], 0, True),
+        ("demo-list", ["--open", "List", "--action", "list.demo.load"], 0, True),
+        ("demo-richtext", ["--open", "RichText"], 0, True),
         ("demo-richtext-empty", ["--resources", samples["demo-richtext-empty"], "--open", "Sample"], 0, True),
         ("demo-richtext-text", ["--resources", samples["demo-richtext-text"], "--open", "Sample"], 0, True),
-        ("demo-diff", ["--resources", resources, "--open", "Diff"], 0, True),
-        ("demo-alert-none", ["--resources", resources, "--open", "Alert"], 0, True),
-        ("demo-alert", ["--resources", resources, "--open", "Alert", "--action", "demo.showAlert"], 0, True),
-        ("demo-alert-confirmation", ["--resources", resources, "--open", "Alert", "--action", "demo.showConfirmation"],
-         0, True),
-        ("demo-sheet-none", ["--resources", resources, "--open", "Sheet"], 0, True),
-        ("demo-modal", ["--resources", resources, "--open", "Sheet", "--action", "sheet.demo.presentModal.sheet"], 0, True),
-        ("demo-toast-none", ["--resources", resources, "--open", "Toast"], 0, True),
-        ("demo-toast", ["--resources", resources, "--open", "Toast", "--action", "demo.showToastUndo"], 0, True),
+        ("demo-diff", ["--open", "Diff"], 0, True),
+        ("demo-alert-none", ["--open", "Alert"], 0, True),
+        ("demo-alert", ["--open", "Alert", "--action", "demo.showAlert"], 0, True),
+        ("demo-alert-confirmation", ["--open", "Alert", "--action", "demo.showConfirmation"], 0, True),
+        ("demo-sheet-none", ["--open", "Sheet"], 0, True),
+        ("demo-modal", ["--open", "Sheet", "--action", "sheet.demo.presentModal.sheet"], 0, True),
+        ("demo-toast-none", ["--open", "Toast"], 0, True),
+        ("demo-toast", ["--open", "Toast", "--action", "demo.showToastUndo"], 0, True),
         ("demo-bad", ["--resources", bad, "--open", "Bad"], 65, True),
-        ("demo-unknown", ["--resources", resources, "--open", "NoSuchSample"], 66, False),
+        ("demo-unknown", ["--open", "NoSuchSample"], 66, False),
         ("demo-empty", ["--resources", empty], 66, False),
         ("demo-arguments", ["--frobnicate"], 64, False),
         ("demo-action-alone", ["--action", "list.demo.load"], 64, False),
@@ -1409,8 +1402,8 @@ def check_demo(shim_out, bin_path, results, summary, env):
     for name, arguments, expected, wants_png in runs:
         png = results / f"{name}.png"
         png.unlink(missing_ok=True)
-        step = run_step(name, [demo] + arguments + (["--screenshot", png] if wants_png else []), results, env,
-                        cwd=demo_bin, timeout=SMOKE_TIMEOUT_SECONDS)
+        step = run_step(name, [demo] + arguments + (["--screenshot", png] if wants_png else []), results, run_env,
+                        cwd=run_folder, timeout=SMOKE_TIMEOUT_SECONDS)
         summary["steps"].append(step)
         answered = step["status"] == expected and (not wants_png or (png.is_file() and png.stat().st_size > 0))
         summary["findings"].append(f"demo {name}: exit {step['status']}"
@@ -1433,6 +1426,116 @@ def check_demo(shim_out, bin_path, results, summary, env):
             summary["findings"].append(f"demo: {first}.png and {second}.png are the same: {meaning}")
             passed = False
     return passed
+
+
+def make_demo_package(demo, bin_path, summary, msvc, webview2_license):
+    """The demo as a Windows app's folder, which runs on a machine without the Swift toolchain, and its zip:
+
+        actionui-demo-windows-<arch>/
+          ActionUIWinUIDemo.exe and its manifest, and every DLL it loads that Windows does not have: the WinUI shim,
+                          the Windows App SDK bootstrapper, the Swift runtime; and WebView2's WinRT component
+          Resources/      the test app's JSON files and those of the add-ons that work on Windows (the program's
+                          Resources folder, where ActionUI looks for an app's resources)
+          Assets/         the test app's asset images, each named after its asset (Orb.imageset/orb.png: Orb.png), at
+                          the top level, Windows' counterpart of the asset catalog
+          LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
+          LICENSE-WebView2.txt, LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
+          SHA256SUMS.txt  every other file's SHA-256
+        actionui-demo-windows-<arch>.zip and .zip.sha256
+
+    The program is the debug build the checks run. The folder can be copied or unpacked anywhere; it needs the
+    Windows App Runtime on the machine, and WebView2's runtime for web pages. Returns the folder, or None (with
+    findings)."""
+    findings = summary["findings"]
+    swift_runtime = swift_runtime_folder(msvc)
+    if swift_runtime is None:
+        findings.append("demo package: no folder on PATH holds swiftCore.dll")
+        return None
+    # DLLs from three places only: the demo's build folder, the shim's (the shim, the bootstrapper and WebView2's
+    # component, checked there) and the Swift runtime's. Earlier runs copied those three beside the program, and the
+    # build folder is searched first: a copy left there would be shipped in place of this run's.
+    for stale in ["ActionUIWinUIShim.dll", "Microsoft.WindowsAppRuntime.Bootstrap.dll", WEBVIEW2_CORE]:
+        (demo.parent / stale).unlink(missing_ok=True)
+    dlls, missing = dll_closure(demo, [demo.parent, bin_path, swift_runtime], msvc)
+    system32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+    unknown = [name for name in missing if name not in WINDOWS_APP_RUNTIME_DLLS and not (system32 / name).is_file()]
+    if unknown:
+        findings.append("demo package: not in the build, the Swift runtime, Windows or the Windows App Runtime: "
+                        f"{', '.join(unknown)}")
+        return None
+    checkouts = REPO_DIR / ".build" / "ci-windows-demo" / "checkouts"
+    absent = [name for name in MCP_LINKED_PACKAGES if not (checkouts / name / "LICENSE").is_file()]
+    if absent:
+        findings.append(f"demo package: no license of {', '.join(absent)} in {checkouts}")
+        return None
+    name = f"actionui-demo-windows-{windows_arch()}"
+    output = REPO_DIR / ".build" / "ci-windows-package"
+    package = output / name
+    archive = output / f"{name}.zip"
+    if not remove_package(package, archive, "demo package", findings):
+        return None
+    package.mkdir(parents=True)
+    # The program is among the DLLs' closure (its first entry).
+    for path in dlls + [bin_path / WEBVIEW2_CORE]:
+        shutil.copy2(path, package / path.name)
+    shutil.copy2(REPO_DIR / "ActionUIWinUI" / "Apps" / "Smoke" / "ActionUIWinUISmoke.exe.manifest",
+                 package / "ActionUIWinUIDemo.exe.manifest")
+    resources = package / "Resources"
+    shutil.copytree(REPO_DIR / "ActionUISwiftTestApp" / "Resources", resources)
+    # The JSON files of the add-ons that work on Windows, as the Linux bundle has them: the others show only a
+    # placeholder.
+    add_on_resources = REPO_DIR / "Add-ons" / "ActionUIAddOnTestApp" / "Resources"
+    for file in ["RichText.json", "RichText.remoteImages.json", "CachedImage.json", "Diff.json", "DiffSampleOld.txt",
+                 "DiffSampleNew.txt", "HostSurface.json"]:
+        shutil.copy2(add_on_resources / file, resources / file)
+    # The first image of each image set, named after its asset (Image assetName, Button assetImage).
+    assets = package / "Assets"
+    assets.mkdir()
+    for imageset in sorted((REPO_DIR / "ActionUISwiftTestApp" / "Assets.xcassets").glob("*.imageset")):
+        images = sorted(path for path in imageset.iterdir() if path.suffix.lower() in (".png", ".svg", ".jpg", ".jpeg"))
+        if images:
+            shutil.copy2(images[0], assets / (imageset.stem + images[0].suffix.lower()))
+    shutil.copy2(REPO_DIR / "LICENSE.txt", package / "LICENSE.txt")
+    shutil.copy2(webview2_license, package / "LICENSE-WebView2.txt")
+    for linked in MCP_LINKED_PACKAGES:
+        # The text only: SwiftPM's checkouts are read-only, and a read-only copy could not be replaced.
+        shutil.copyfile(checkouts / linked / "LICENSE", package / f"LICENSE-{linked}.txt")
+    if not write_symbol_licenses(package, "demo package", summary):
+        return None
+    names = sorted(path.name for path in package.iterdir() if path.is_file())
+    findings.append(f"demo package: {len(names)} files beside Resources and Assets: {', '.join(names)}")
+    write_checksums(package, "demo package", summary)
+    zip_package(package, archive, "demo package", findings)
+    return package
+
+
+def remove_package(package, archive, what, findings):
+    """Removes an earlier package folder, read-only files included (os.remove refuses those on Windows), and its zip
+    and checksum: a file left from it would be shipped again. True when nothing of it is left."""
+    try:
+        if package.exists():
+            for path in package.rglob("*"):
+                os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+            shutil.rmtree(package)
+        for old in [archive, archive.with_name(archive.name + ".sha256")]:
+            old.unlink(missing_ok=True)
+    except OSError as error:
+        findings.append(f"{what}: the earlier package could not be removed (a program from it may be running): {error}")
+        return False
+    return True
+
+
+def zip_package(package, archive, what, findings):
+    """`package` zipped into `archive`, the folder inside it as the Linux tarballs have it, with `archive`.sha256
+    beside it. Returns the zip's SHA-256."""
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as packed:
+        for path in sorted(package.rglob("*")):
+            if path.is_file():
+                packed.write(path, f"{package.name}/{path.relative_to(package).as_posix()}")
+    digest = sha256_of(archive)
+    archive.with_name(archive.name + ".sha256").write_bytes(f"{digest}  {archive.name}\n".encode("utf-8"))
+    findings.append(f"{what}: {archive} ({archive.stat().st_size} bytes), SHA-256 {digest}")
+    return digest
 
 
 # MARK: - The Windows library package and the language bindings
@@ -2119,7 +2222,7 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
         passed = check_c_app(bin_path, results, summary, msvc, env) and passed
         passed = check_host_app(bin_path, results, summary, msvc, env, host_build) and passed
     passed = check_viewer(shim_out, bin_path, results, summary, env) and passed
-    passed = check_demo(shim_out, bin_path, results, summary, env) and passed
+    passed = check_demo(shim_out, bin_path, results, summary, env, msvc, host_build["webview2_license"]) and passed
     passed = check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp_package) and passed
     if library_built:
         package = make_library_package(bin_path, results, summary, msvc, host_build["webview2_license"])
@@ -2371,17 +2474,7 @@ def make_mcp_package(shim_out, results, summary, msvc, env, webview2_license):
     output = REPO_DIR / ".build" / "ci-windows-package"
     package = output / name
     archive = output / f"{name}.zip"
-    # A file left from an earlier package would be shipped again: the old package goes first,
-    # read-only files included (os.remove refuses those on Windows).
-    try:
-        if package.exists():
-            for path in package.rglob("*"):
-                os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
-            shutil.rmtree(package)
-        for old in [archive, output / f"{name}.zip.sha256"]:
-            old.unlink(missing_ok=True)
-    except OSError as error:
-        findings.append(f"MCP package: the earlier package could not be removed (a program from it may be running): {error}")
+    if not remove_package(package, archive, "MCP package", findings):
         return None
     (package / "bin").mkdir(parents=True)
     for dll in dlls + [shim_out / WEBVIEW2_CORE]:
@@ -2412,14 +2505,7 @@ def make_mcp_package(shim_out, results, summary, msvc, env, webview2_license):
     write_checksums(package, "MCP package", summary)
     if not check_packaged_mcp(package / "bin" / "actionui-mcp.exe", results, summary):
         return None
-    # The folder inside the zip, as the Linux tarball has it.
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as packed:
-        for path in sorted(package.rglob("*")):
-            if path.is_file():
-                packed.write(path, f"{name}/{path.relative_to(package).as_posix()}")
-    digest = sha256_of(archive)
-    (output / f"{name}.zip.sha256").write_bytes(f"{digest}  {archive.name}\n".encode("utf-8"))
-    findings.append(f"MCP package: {archive} ({archive.stat().st_size} bytes), SHA-256 {digest}")
+    zip_package(package, archive, "MCP package", findings)
     return archive
 
 

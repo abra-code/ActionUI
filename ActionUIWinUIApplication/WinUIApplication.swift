@@ -156,6 +156,11 @@ public final class WinUIApplication {
         set { ActionUIResourceFolder.path = newValue }
     }
 
+    /// The folders the app's resources are looked up in, in order: the resourceFolder alone when one is
+    /// set; else the program's Resources folder when it has one, then the program's folder. The same
+    /// folders hold the app's trusted files. Empty only when Windows cannot tell the program's folder.
+    public var resourceFolders: [String] { AppFolders.resourceFolders() }
+
     /// One window on screen: its WinUI window and the tree of its ActionUI JSON.
     private final class Shown {
         let window: WinUIObject

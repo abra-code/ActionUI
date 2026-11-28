@@ -10,6 +10,7 @@ The renderer has two parts:
 ## Requirements
 
 - **Windows 11**, x64 or Arm64.
+- **Microsoft's Visual C++ Redistributable** (2015-2022) on the machine that runs the program (Visual Studio installs it on a build machine).
 - **Windows App SDK runtime 2.7** on the machine that runs the program (Microsoft's Windows App SDK runtime installer installs it; `Scripts/ci-windows.py --install-runtime` installs it for the current user from the NuGet package's MSIX files).
 - To build:
   - a **Swift 6.4** toolchain for Windows from swift.org;
@@ -30,7 +31,7 @@ It builds the shim (`.build\winui-shim\<arch>\ActionUIWinUIShim.dll`), compiles 
 
 ActionUIWinUIPreview renders one ActionUI JSON file into a PNG of the window's content: `ActionUIWinUIPreview UI.json OUT.png [WIDTH HEIGHT] [options]`; without a size, the window opens at the size its content asks for, as an application's window does. Its options operate elements as a user or an accessibility tool would (invoke, toggle, select, type, scroll, drag with the real mouse), change the model as a host does (rows, values, properties), wait for network loads, and check what must follow (actions fired, widths, states); `Apps/PreviewSupport/Preview.swift` lists them. **ActionUIWinUIAddOnPreview** (`Library`) is the same tool with the add-ons `ActionUI.dll` links; the script renders `Apps/Preview/TestFiles/AddOns` with it. The GitHub workflow `.github/workflows/windows.yml` runs the same script on GitHub's x64 and Arm64 Windows runners.
 
-**ActionUIWinUIDemo** (`Apps/Demo`, a package of its own that links the add-ons) is the Windows counterpart of ActionUISwiftTestApp, as ActionUIAdwaitaDemo is on Linux: a launcher of the test app's JSON files and those of the add-ons that work on Windows, with the test app's own action handlers. `--resources <folder>` names the folder of the JSON files (else the program's own folder), `--open <Name>` also opens one at launch, `--action <actionID>` fires an action on it, and `--screenshot <file.png>` saves it and quits. The script builds it in `.build\ci-windows-demo` and runs it on a folder holding `ActionUISwiftTestApp/Resources` and the files of the add-ons that work on Windows from `Add-ons/ActionUIAddOnTestApp/Resources`, saving `ci-results\demo-<name>.png`.
+**ActionUIWinUIDemo** (`Apps/Demo`, a package of its own that links the add-ons) is the Windows counterpart of ActionUISwiftTestApp, as ActionUIAdwaitaDemo is on Linux: a launcher of the test app's JSON files and those of the add-ons that work on Windows, with the test app's own action handlers. It finds its JSON files and images as any app does (below, "An app's own files"); `--resources <folder>` names another folder for them, `--open <Name>` also opens one at launch, `--action <actionID>` fires an action on it, and `--screenshot <file.png>` saves it and quits. The script builds it in `.build\ci-windows-demo`, makes its folder, `.build\ci-windows-package\actionui-demo-windows-<arch>\` (and a `.zip` of it), and runs it from there with only that folder and Windows' own on PATH, saving `ci-results\demo-<name>.png`. The folder holds the program and every DLL it needs, the Swift runtime's included, the test app's JSON files and those of the add-ons that work on Windows in `Resources\`, and the test app's images in `Assets\`: copied to a Windows 11 machine with the Windows App SDK runtime and the Visual C++ Redistributable, it runs without the Swift toolchain.
 
 ## What a program ships
 
@@ -42,8 +43,37 @@ An unpackaged Windows program that shows ActionUI UIs carries, beside its `.exe`
 | `Microsoft.WindowsAppRuntime.Bootstrap.dll` | NuGet `microsoft.windowsappsdk.foundation`, `runtimes/win-<arch>/native/` | always: it attaches the Windows App SDK runtime (`actionUIWinUIInitialize`) |
 | `<program>.exe.manifest` | as `Apps/Smoke/ActionUIWinUISmoke.exe.manifest` | always: the Windows versions tested and per-monitor DPI awareness |
 | `Microsoft.Web.WebView2.Core.dll` | NuGet `microsoft.web.webview2`, `runtimes/win-<arch>/native_uap/` | only when the ActionUI JSON shows a WebView (below) |
+| the Swift runtime's DLLs (`swiftCore.dll`, Foundation's and the others the program loads) | the Swift toolchain's runtime folder (the one on PATH that holds `swiftCore.dll`), or the library package's `bin` | always: ActionUI is written in Swift |
 
-And on the machine: the Windows App SDK runtime 2.7, and for WebView the WebView2 runtime.
+And on the machine: the Windows App SDK runtime 2.7; Microsoft's Visual C++ Redistributable (2015-2022, the machine's architecture), which the Swift runtime and the shim load (`vcruntime140.dll`, `msvcp140.dll`) and which a new Windows installation may not have; and for WebView the WebView2 runtime. The library package's `bin` folder holds all of these for a program that loads `ActionUI.dll`; the demo's folder (above) is a complete example for a program written in Swift.
+
+## An app's own files: resources and assets
+
+Windows has no app bundle and no asset catalog. An app installed from an installer or as an MSIX package is rooted at the folder of its program (the `.exe`), with its DLLs and data files there or in folders under it, so ActionUI looks for an app's own files from there, never in the current folder:
+
+```
+MyApp\
+  MyApp.exe, MyApp.exe.manifest, the DLLs (above)
+  Resources\     the app's resources (optional; without it they are beside MyApp.exe)
+    Main.json, Settings.json, sheet.html, userscript.js, photo.png ...
+  Assets\        the app's asset images, each file named after its asset
+    Orb.png, Logo.svg ...   (named in the JSON as "Orb", "Logo")
+```
+
+- **Resources** are named in the JSON by their whole file name, extension included, as on Apple and Linux: a LoadableView's `"name": "Settings.json"`, an Image's `"resourceName": "photo.png"`. A WebView user script's `resourceName` is the one exception: as on Apple, `.js` may be left out (`"resourceName": "userscript"` finds `userscript.js`). Resources are looked up in the program's `Resources` folder when it has one, then in the program's folder.
+- **Assets** are named in the JSON without an extension, as an asset in an Xcode asset catalog is: an Image's `"assetName": "Orb"`, a Button's or a Tab's `"assetImage": "Orb"`. On Windows the asset is the image file of that name with an image extension in the `Assets` folder: `Assets\Orb.png`, or `Orb.svg`, `Orb.jpg`... (`.png` is tried first, and the case of the name does not matter). The `Assets` folder is at the top level of the app's folder, whether or not there is a `Resources` folder; it is where Visual Studio's and MSIX's templates keep an app's images. (A name that already ends in an image extension, `"assetName": "Orb.png"`, is taken as the file's name; JSON shared with Apple leaves the extension out.)
+- A name with a folder in it (`a\b.json`, `..\b.json`), or a Windows device name (`CON`, `NUL`, `COM1`...), finds nothing.
+- These folders are also the app's own files for the trust policy: ActionUI JSON loaded from them is trusted, as the app's own.
+
+**A host that names its resource folder.** A program whose files are elsewhere, or a host whose program is an interpreter (`python.exe`, `node.exe`, whose folder must never be searched or trusted), names the folder itself, before the first window loads. That folder is then used alone, and its `Assets` folder holds the assets:
+
+| Host | How it names the folder |
+|---|---|
+| Swift | `WinUIApplication.shared.resourceFolder = path`; `WinUIApplication.shared.resourceFolders` tells the folders in use |
+| C, C++ | `actionUIAppSetResourceFolder(path)` (`ActionUIApp.h`), or `actionUISetConfigurationJSON("{\"resourceFolder\": ...}")` (`ActionUIC.h`) |
+| Python | `actionui.Application(resource_folder="ui")`; without it, the main script's folder |
+| Node.js | `new actionui.Application({ resourceFolder: path.join(__dirname, 'ui') })`, or `actionui.configure({ resourceFolder })`; without it, the main script's folder |
+| Rust | `app.set_resource_folder(Some(path))` (`App`) |
 
 ## WebView and its DLL
 

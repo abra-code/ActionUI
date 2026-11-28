@@ -7,7 +7,10 @@
 
  Usage: ActionUIWinUIDemo [--resources <folder>] [--open <Name> [--action <actionID>]] [--dark] [--screenshot <file.png>]
 
- - --resources: the folder of the JSON files; else the folder the program is in.
+ - --resources: the folder of the JSON files, which is then the app's resource folder (and its
+   Assets folder is the one in it); else the app's own, as a Windows app is laid out: the program's
+   Resources folder when it has one, else the program's folder, with the asset images in the
+   Assets folder beside the program (WinUIApplication.resourceFolders).
  - --open: also opens the JSON file Name (Name.json) at launch.
  - --action: fires the action on that JSON once it is shown, from the element whose actionID
    it is (0 when none), as clicking it would (for screenshots of what a handler does).
@@ -21,7 +24,6 @@
  The Mac app's menu commands (DefaultWindow.json's) are in each window's menu bar.
 */
 
-import CWinUI
 import Dispatch
 import FoundationEssentials
 import ucrt
@@ -81,13 +83,6 @@ let launcherJSON = """
      "frame": {"minWidth": 260, "idealWidth": 320, "minHeight": 360, "idealHeight": 640}}}
     """
 
-/// The folder of the running program; nil only when Windows cannot tell it.
-func programFolder() -> String? {
-    guard let copy = actionUIWinUICopyProgramFolder() else { return nil }
-    defer { actionUIWinUIFreeString(copy) }
-    return String(cString: copy)
-}
-
 /// The JSON files in `folder`, by name without ".json", sorted as the Mac app sorts them; as on the
 /// Mac, DefaultWindow (the app's own window group) is left out, and so are hidden files.
 func jsonNames(in folder: String) -> [String] {
@@ -114,11 +109,13 @@ MainActor.assumeIsolated {
     ActionUIHostSurface.register()
     let app = WinUIApplication.shared
     app.name = "ActionUI Demo"
-    guard let folder = resourcesArgument.map({ URL(fileURLWithPath: $0).standardizedFileURL.path }) ?? programFolder() else {
+    if let resourcesArgument {
+        app.resourceFolder = URL(fileURLWithPath: resourcesArgument).standardizedFileURL.path
+    }
+    guard let folder = app.resourceFolders.first else {
         print("ActionUIDemo: no JSON files: Windows did not tell the program's folder; give --resources <folder>")
         exit(66)
     }
-    app.resourceFolder = folder
     let names = jsonNames(in: folder)
     guard !names.isEmpty else {
         print("ActionUIDemo: no .json files in \(folder)")
