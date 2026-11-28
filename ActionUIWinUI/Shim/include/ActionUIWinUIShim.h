@@ -1680,6 +1680,50 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementOnPointerExited(ActionUIWinUIObject 
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnTapped(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
                                                      ActionUIWinUICallback destroyContext);
 
+// MARK: - Drop targets
+
+// The kinds of dragged data a drop target takes (a mask).
+typedef enum ActionUIWinUIDropKinds {
+    // Text (StandardDataFormats.Text).
+    ActionUIWinUIDropText = 1,
+    // Files and folders (StorageItems): from Explorer, by their paths.
+    ActionUIWinUIDropFiles = 2,
+    // A web link (WebLink): from a browser's address or a link, as its URI.
+    ActionUIWinUIDropLinks = 4,
+} ActionUIWinUIDropKinds;
+
+typedef enum ActionUIWinUIDropEventKind {
+    // A drag of a kind the element takes came over it, and left it (or was dropped: Left comes first).
+    ActionUIWinUIDropEventEntered = 0,
+    ActionUIWinUIDropEventLeft = 1,
+    // It was dropped: `items` is the text (one item), the files' and folders' paths (an item with no path,
+    // such as a file in a compressed folder, by its name), or the link; none when the data could not be read.
+    ActionUIWinUIDropEventDropped = 2,
+} ActionUIWinUIDropEventKind;
+
+typedef struct ActionUIWinUIDropEvent {
+    ActionUIWinUIDropEventKind kind;
+    // Where the drag is in the `relativeTo` element, in effective pixels (Dropped and Entered).
+    double x;
+    double y;
+    // UTF-8, valid during the call only.
+    const char *const *items;
+    int32_t count;
+} ActionUIWinUIDropEvent;
+
+// Called on the UI thread.
+typedef void (*ActionUIWinUIDropCallback)(void *context, const ActionUIWinUIDropEvent *event);
+
+// Makes `element` a drop target for the data of `kinds` (ActionUIWinUIDropKinds) until it is gone
+// (destroyContext then, on the UI thread; at once when this fails). A drag offering one of them is accepted
+// as a copy, others are refused; when it offers several, files come first, then a link, then text (a file
+// drag also offers its paths as text). The drop is read without blocking and reported once read.
+// `relativeTo` (usually the element itself or one around it, held weakly) gives the coordinates. A panel
+// with no background gets a transparent one, so its whole area takes drops.
+ACTIONUI_WINUI_API bool actionUIWinUIElementSetDropTarget(ActionUIWinUIObject *element, ActionUIWinUIObject *relativeTo,
+                                                          int32_t kinds, ActionUIWinUIDropCallback handler, void *context,
+                                                          ActionUIWinUICallback destroyContext);
+
 // MARK: - Web view (WinUI's WebView2)
 
 // What a web view's command does to its page.

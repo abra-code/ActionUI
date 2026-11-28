@@ -158,8 +158,9 @@ public final class RenderNode {
         appearance = NodeAppearance.watch(self)
         makeDecorations()
         presentations = NodePresentations.make(for: self)
-        // After the decorations: the overlay view is tracked too.
+        // After the decorations: the overlay view is tracked too, and takes drops.
         NodeHover.watch(self)
+        NodeDrop.watch(self)
     }
 
     /// The element's background and overlay views (its "background" and "overlay" subviews), made as
