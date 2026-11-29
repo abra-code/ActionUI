@@ -176,8 +176,8 @@ public final class AdwaitaApplication {
     /// The copyright line the About dialog shows (Info.plist's NSHumanReadableCopyright when
     /// unset); nil: none. Set before run.
     public var copyright: String?
-    /// The windows' icon: an icon theme name (an image of that name in the app's bundle counts),
-    /// or the path of an image file.
+    /// The windows' icon: an icon theme name (an image of that name in the Assets folder of the
+    /// app's bundle counts), or the path of an image file.
     public var icon: String? {
         didSet { applyIcon() }
     }
@@ -497,7 +497,7 @@ public final class AdwaitaApplication {
     private func applyIcon() {
         guard let icon, let display = gdk_display_get_default() else { return }
         guard icon.contains("/") || g_file_test(icon, fileTestIsRegular) != 0 else {
-            // A theme name, or an image of that name in the app's bundle.
+            // A theme name, or an image of that name in the Assets folder of the app's bundle.
             AppBundle.addToIconTheme()
             gtk_window_set_default_icon_name(icon)
             return

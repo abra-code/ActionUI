@@ -126,6 +126,37 @@ final class TabViewRendererTests: XCTestCase {
         XCTAssertTrue(children(of: parts.box).first == parts.switcher)
     }
 
+    func testATabsAssetImageIsItsIconWhenItHasNoSystemImage() throws {
+        // An assetImage is found as Image's assetName is: an icon of the theme ("folder"), the
+        // bundle's Assets folder included; one the app lacks is the missing-image symbol. A
+        // systemImage wins over it.
+        let node = try render(#"""
+            {"type": "TabView", "id": 1, "children": [
+                {"type": "Tab", "id": 2, "properties": {"title": "Asset", "assetImage": "folder"},
+                 "content": {"type": "Text", "id": 20, "properties": {"text": "Asset page"}}},
+                {"type": "Tab", "id": 3, "properties": {"title": "Missing", "assetImage": "no-such-asset"},
+                 "content": {"type": "Text", "id": 30, "properties": {"text": "Missing page"}}},
+                {"type": "Tab", "id": 4, "properties": {"title": "Both", "systemImage": "gear", "assetImage": "folder"},
+                 "content": {"type": "Text", "id": 40, "properties": {"text": "Both page"}}}
+            ]}
+            """#)
+        let parts = try parts(node)
+        XCTAssertTrue(parts.showsSymbols, "an asset image is an image")
+        XCTAssertEqual(swiftString(adw_view_stack_page_get_icon_name(try XCTUnwrap(parts.pages[20]))), "folder")
+        XCTAssertEqual(swiftString(adw_view_stack_page_get_icon_name(try XCTUnwrap(parts.pages[30]))), SymbolNames.missing)
+        XCTAssertEqual(swiftString(adw_view_stack_page_get_icon_name(try XCTUnwrap(parts.pages[40]))), SymbolNames.iconName("gear"))
+    }
+
+    func testAnAssetImageAloneMakesTheSymbolSwitcher() throws {
+        let node = try render(Self.titlesOnly)
+        let parts = try parts(node)
+        XCTAssertFalse(parts.showsSymbols)
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 3, propertyName: "assetImage", value: "folder")
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertTrue(parts.showsSymbols)
+        XCTAssertEqual(swiftString(adw_view_stack_page_get_icon_name(try XCTUnwrap(parts.pages[30]))), "folder")
+    }
+
     func testTheSelectionPicksThePageAndAHostsWriteSwitchesIt() throws {
         let node = try render(Self.json)
         let parts = try parts(node)

@@ -7,7 +7,7 @@
 #     ActionUIDemo        the ActionUIAdwaitaDemo program
 #     *.json, *.png ...   ActionUISwiftTestApp/Resources, copied
 #     RichText.json ...   the documents of the add-ons the program links (and the Diff document's two text files), from the add-ons' test app
-#     Orb.png ...         the test app's asset images, named after their assets (Image assetName)
+#     Assets/Orb.png ...  the test app's asset images, named after their assets (Image assetName)
 #     Info.plist          the app's ID, name and icon (ActionUIAdwaita/DemoBundle, copied)
 #     ActionUIDemo.svg    the app's icon (ActionUIAdwaita/DemoBundle)
 #     LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt   ActionUI's license, and its symbol icons'
@@ -171,7 +171,15 @@ for document in RichText.json RichText.remoteImages.json CachedImage.json Diff.j
     fi
 done
 
-# Each asset image as a file named after its asset (Orb.imageset/orb.png -> Orb.png).
+# Each asset image as a file named after its asset in the Assets folder (Orb.imageset/orb.png ->
+# Assets/Orb.png).
+/bin/mkdir -p "$bundle/Assets"
+status=$?
+if [ "$status" -ne 0 ]; then
+    printf 'make-linux-demo-bundle: could not make %s\n' "$bundle/Assets" >&2
+    discard_bundle
+    exit 1
+fi
 for imageset in "$assets"/*.imageset; do
     name="$(/usr/bin/basename "$imageset" .imageset)"
     for image in "$imageset"/*; do
@@ -180,7 +188,7 @@ for imageset in "$assets"/*.imageset; do
             continue
         fi
         extension="${file##*.}"
-        /bin/cp "$image" "$bundle/$name.$extension"
+        /bin/cp "$image" "$bundle/Assets/$name.$extension"
         status=$?
         if [ "$status" -ne 0 ]; then
             printf 'make-linux-demo-bundle: could not copy the asset image %s\n' "$image" >&2

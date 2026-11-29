@@ -12,8 +12,11 @@
    LoadableView (the file an enclosing LoadableView loaded, else the window's JSON), then in
    the bundle.
  - Image `resourceName`: a file of that name in the bundle.
- - Image `assetName`: the bundle is on the icon theme's search path, so an image file named after
-   the asset (Orb.png) at the bundle's top level is found.
+ - Image `assetName` (and a Button's, Label's or Tab's assetImage, and the app's icon given by
+   name): the `Assets` folder in the bundle's folder (its top level in the flat layout, beside the
+   resources in the macOS one), Linux's counterpart of the asset catalog, as on Windows, is on the
+   icon theme's search path, so an image file named after the asset in it (Orb.png, Orb.svg) is
+   found by the asset's name, without the extension. The icon theme reads PNG, SVG and XPM files.
  - `Info.plist` describes the app (AppInfo), as on Apple: its application ID, name and icon
    (CFBundleIdentifier, CFBundleDisplayName or CFBundleName, CFBundleIconFile), and the version
    and copyright line its About dialog shows (CFBundleShortVersionString or CFBundleVersion,
@@ -39,8 +42,11 @@ package enum AppBundle {
 
     /// The folder of each window's JSON, by window, when it came from a file.
     private static var contentFolders: [String: String] = [:]
-    /// The bundle folders put on the icon theme's search path (GTK has no way to take one off).
+    /// The bundles' Assets folders put on the icon theme's search path (GTK has no way to take one
+    /// off).
     private static var iconFoldersAdded: Set<String> = []
+    /// The name of the assets folder in the bundle's folder.
+    static let assetsName = "Assets"
 
     /// The running program's folder (nil only when it cannot be found).
     static func defaultFolder() -> String? {
@@ -119,11 +125,13 @@ package enum AppBundle {
 
     // MARK: Icon theme
 
-    /// Puts the bundle on the icon theme's search path, once per folder.
+    /// Puts the bundle's Assets folder on the icon theme's search path, once per bundle.
     package static func addToIconTheme() {
-        guard let folder, !iconFoldersAdded.contains(folder), let display = gdk_display_get_default() else { return }
-        iconFoldersAdded.insert(folder)
-        gtk_icon_theme_add_search_path(gtk_icon_theme_get_for_display(display), folder)
+        guard let folder, let display = gdk_display_get_default() else { return }
+        let assets = URL(fileURLWithPath: folder).appendingPathComponent(assetsName).path
+        guard !iconFoldersAdded.contains(assets) else { return }
+        iconFoldersAdded.insert(assets)
+        gtk_icon_theme_add_search_path(gtk_icon_theme_get_for_display(display), assets)
     }
 }
 

@@ -1,14 +1,17 @@
 // Sources/Elements/TabView+Adwaita.swift
 /*
  TabView on GTK: an AdwViewStack under a switcher, libadwaita's tabs (the switcher above the
- pages, where macOS draws its tab buttons). Each child is a Tab: its title, its systemImage
- (SymbolNames) and its badge label the switcher's button; its "content" is the page.
+ pages, where macOS draws its tab buttons). Each child is a Tab: its title, its image and its
+ badge label the switcher's button; its "content" is the page. The image is the systemImage's
+ symbol (SymbolNames), else the assetImage's icon, found as Image's assetName is (an image file
+ named after the asset in the Assets folder of the app's bundle, AppBundle; the missing-image
+ symbol when there is none).
 
- - The switcher: when no tab has a systemImage, an AdwInlineViewSwitcher showing the titles only
+ - The switcher: when no tab has an image, an AdwInlineViewSwitcher showing the titles only
    (libadwaita 1.7), as macOS draws a TabView's tabs, which shrinks its labels when the row is too
-   narrow; when any tab has one, an AdwViewSwitcher with each tab's symbol beside its title (a tab
+   narrow; when any tab has one, an AdwViewSwitcher with each tab's image beside its title (a tab
    without one gets a question mark, Apple's placeholder for a tab item with no image). The kind
-   follows the tabs when their systemImage properties change.
+   follows the tabs when their systemImage and assetImage properties change.
 
  - The value, as on Apple, is the selected tab's index (initially the selection property); the
    user's choice stores it and fires actionID with the index as context; a host's write switches.
@@ -69,13 +72,26 @@ extension TabView: ActionUIAdwaitaRenderer {
     /// The page name of the tab at `index`.
     static func pageName(_ index: Int) -> String { "tab-\(index)" }
 
-    /// Whether any of the TabView's tabs has a systemImage (the current value of the property).
+    /// Whether any of the TabView's tabs has an image, a systemImage or an assetImage (the current
+    /// values of the properties).
     private static func tabsHaveSymbols(_ node: RenderNode) -> Bool {
         let tabs = node.effectiveElement.subviews?["children"] as? [any ActionUIElementBase] ?? []
         return tabs.contains { tab in
             let properties = node.windowModel.viewModels[tab.id].map { ActionUIRegistry.shared.currentProperties(element: tab, model: $0) } ?? tab.properties
-            return !((properties["systemImage"] as? String) ?? "").isEmpty
+            return tabIcon(properties) != nil
         }
+    }
+
+    /// The icon of a tab's image: its systemImage's symbol, else its assetImage's icon (the
+    /// missing-image symbol when the app has no such image); nil when it has neither.
+    static func tabIcon(_ properties: [String: Any]) -> String? {
+        if let symbol = properties["systemImage"] as? String, !symbol.isEmpty {
+            return SymbolNames.iconName(symbol)
+        }
+        if let asset = properties["assetImage"] as? String, !asset.isEmpty {
+            return Image.iconName(.themeIcon(asset))
+        }
+        return nil
     }
 
     /// The switcher for `stack`: symbols and titles, or the titles only (see the header).
@@ -142,9 +158,9 @@ extension TabView: ActionUIAdwaitaRenderer {
             if swiftString(adw_view_stack_page_get_title(page)) != title {
                 adw_view_stack_page_set_title(page, title)
             }
-            // Without a symbol, a question mark, as Apple's placeholder (libadwaita would show its
-            // full-color broken-image icon); assetImage has no Linux image.
-            let icon = SymbolNames.iconName(properties["systemImage"] as? String ?? "questionmark")
+            // Without an image, a question mark, as Apple's placeholder (libadwaita would show its
+            // full-color broken-image icon).
+            let icon = tabIcon(properties) ?? SymbolNames.iconName("questionmark")
             if swiftString(adw_view_stack_page_get_icon_name(page)) != icon {
                 adw_view_stack_page_set_icon_name(page, icon)
             }
