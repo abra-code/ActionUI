@@ -106,6 +106,8 @@ public final class RenderNode {
     private(set) var toolbar: NodeToolbar?
     /// The element's sheet, full-screen cover and popover (NodePresentations).
     package private(set) var presentations: NodePresentations?
+    /// The context menu the element declares (its "contextMenu" items), on its frame and overlay view.
+    private var contextMenu: NodeContextMenu?
     /// Children made since the last sync, synced at the end of it.
     private var unsyncedChildren: [RenderNode] = []
 
@@ -158,9 +160,10 @@ public final class RenderNode {
         appearance = NodeAppearance.watch(self)
         makeDecorations()
         presentations = NodePresentations.make(for: self)
-        // After the decorations: the overlay view is tracked too, and takes drops.
+        // After the decorations: the overlay view is tracked too, takes drops and opens the context menu.
         NodeHover.watch(self)
         NodeDrop.watch(self)
+        contextMenu = NodeContextMenu.make(for: self)
     }
 
     /// The element's background and overlay views (its "background" and "overlay" subviews), made as
@@ -361,6 +364,8 @@ public final class RenderNode {
             renderer.update(view, self)
             toolbar?.update()
             applyStates(to: view)
+            // After isDisabled: a disabled view opens no context menu.
+            contextMenu?.update()
             applyAccessibility(AccessibilityTexts(modifiers), to: view)
             appliedShortcut = Self.applyShortcut(modifiers.keyboardShortcut, to: renderer.accessibleObject(view, self),
                                                  applied: appliedShortcut)

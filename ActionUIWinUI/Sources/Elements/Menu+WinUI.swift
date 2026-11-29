@@ -165,7 +165,7 @@ extension Menu: ActionUIWinUIRenderer {
     // MARK: Building
 
     /// Makes the menu's items `entries` again.
-    private static func rebuild(_ state: MenuState, _ entries: [MenuEntry], _ node: RenderNode) {
+    static func rebuild(_ state: MenuState, _ entries: [MenuEntry], _ node: RenderNode) {
         state.toggleItems = [:]
         state.radioItems = [:]
         state.items = []
@@ -267,7 +267,7 @@ extension Menu: ActionUIWinUIRenderer {
     }
 
     /// Whether `entries` add an item to a menu (Dividers and empty Sections without a header add none).
-    private static func showsItems(_ entries: [MenuEntry]) -> Bool {
+    static func showsItems(_ entries: [MenuEntry]) -> Bool {
         entries.contains { entry in
             switch entry {
             case .divider: false
@@ -278,7 +278,7 @@ extension Menu: ActionUIWinUIRenderer {
     }
 
     /// Shows each Toggle's state on its check item and each Picker's choice on its radio items.
-    private static func showStates(_ state: MenuState, _ node: RenderNode) {
+    static func showStates(_ state: MenuState, _ node: RenderNode) {
         for (id, item) in state.toggleItems {
             guard let model = node.windowModel.viewModels[id] else { continue }
             let on = Toggle.initialValue(model) as? Bool ?? false

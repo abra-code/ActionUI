@@ -303,6 +303,15 @@ typedef enum ActionUIWinUIMenuItemKind {
 // content is set as a Button's (actionUIWinUIButtonSetTitle, actionUIWinUIButtonSetContent). NULL on
 // failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIMenuButtonCreate(void);
+// A new menu (a MenuFlyout) with no items, for actionUIWinUIElementSetContextMenu; NULL on failure.
+ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIMenuCreate(void);
+// Makes `menu` (from actionUIWinUIMenuCreate) `element`'s context menu (ContextFlyout): Windows opens it
+// on a right click (at the pointer), a touch long press, and Shift+F10 or the Menu key while focus is
+// inside the element; the innermost element with one opens its own. One menu can serve several elements.
+// NULL takes it away. `hitAnywhere`: a panel with no background gets a clear one, so a click anywhere on it
+// reaches it (else only what is drawn in it does).
+ACTIONUI_WINUI_API bool actionUIWinUIElementSetContextMenu(ActionUIWinUIObject *element, ActionUIWinUIObject *menu,
+                                                         bool hitAnywhere);
 // The button's menu (a MenuFlyout), a new reference; NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIMenuButtonCopyMenu(ActionUIWinUIObject *button);
 // Removes every item of `menu` (a menu, a submenu or a menu bar's menu).

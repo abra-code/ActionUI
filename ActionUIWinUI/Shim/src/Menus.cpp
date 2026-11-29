@@ -1,10 +1,12 @@
 // Menus.cpp - a DropDownButton and its MenuFlyout for ActionUI's Menu: items, check items, radio items,
 // separators, submenus and headers, and the click that chooses an item; and the MenuBar that shows the
-// application's menus across the top of a window.
+// application's menus across the top of a window; and a MenuFlyout as an element's context menu.
 
 #include "ShimInternal.h"
 
+#include <winrt/Windows.UI.h>  // Color
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>  // FlyoutBase
+#include <winrt/Microsoft.UI.Xaml.Media.h>  // SolidColorBrush
 
 using namespace actionui_winui;
 
@@ -34,6 +36,31 @@ ActionUIWinUIObject *actionUIWinUIMenuButtonCreate(void) {
         muxc::DropDownButton button;
         button.Flyout(muxc::MenuFlyout());
         return toObject(button);
+    });
+}
+
+ActionUIWinUIObject *actionUIWinUIMenuCreate(void) {
+    return guardedObject("menu create", []() {
+        return toObject(muxc::MenuFlyout());
+    });
+}
+
+bool actionUIWinUIElementSetContextMenu(ActionUIWinUIObject *element, ActionUIWinUIObject *menu, bool hitAnywhere) {
+    return guarded("element set context menu", [&]() {
+        mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
+        if (menu == nullptr) {
+            typed.ClearValue(mux::UIElement::ContextFlyoutProperty());
+        } else {
+            muxc::MenuFlyout flyout = objectAs<muxc::MenuFlyout>(menu, L"MenuFlyout");
+            // A panel with no background hit-tests only what is drawn in it: a clear one takes a click anywhere.
+            if (muxc::Panel panel = typed.try_as<muxc::Panel>(); hitAnywhere && panel != nullptr && panel.Background() == nullptr) {
+                panel.Background(mux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
+            }
+            if (typed.ContextFlyout() != flyout) {
+                typed.ContextFlyout(flyout);
+            }
+        }
+        return true;
     });
 }
 
