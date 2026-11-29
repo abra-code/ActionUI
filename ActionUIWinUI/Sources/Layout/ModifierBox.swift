@@ -50,6 +50,8 @@
    shadow, applied after it, stay unfaded).
  - hidden keeps the element's space, as SwiftUI's .hidden() does: the box draws nothing and lets the
    pointer through. Its controls lose keyboard focus and accessibility tools skip it (RenderNode).
+ - animation moves the opacity, offset, rotation, scale and shadow to their new values with the
+   element's curve, a frame at a time (BoxAnimation); the rest changes at once.
 
  - shadow: a drop shadow in the shape of what the frame draws (background and content), not of the
    box, as SwiftUI's: its color (else black at 0.33, SwiftUI's), blurred as SwiftUI blurs it (its
@@ -304,6 +306,14 @@ final class ModifierBox {
     private var appliedClip: (shape: BaseModifiers.ClipShape, width: Double, height: Double)?
     /// The empty element behind the frame that draws its shadow, made at the first shadow and kept.
     private var shadowHost: WinUIObject?
+    /// What the box draws now: the geometry's visuals, or part of the way to them while an animation runs.
+    private var drawn = BoxVisuals()
+    /// The opacity last given to the outer box (WinUI's default at first).
+    private var appliedOpacity = 1.0
+    /// The running animation, made at the first one.
+    private var animator: BoxAnimator?
+    /// The animation's trigger at the last update; nil without an animation.
+    private var animationTrigger: AnyHashable?
 
     /// A background or overlay view: its box, and its node's expansion (it fills the frame in the
     /// axes it expands in).
@@ -389,9 +399,16 @@ final class ModifierBox {
 
     /// Applies new padding, frame, background, corner radius, offset, border, opacity, z-index and hidden state;
     /// asks for a layout when the padding or the frame changed, and an arrange when the corner radius
-    /// or the border did.
-    func update(_ newGeometry: BoxGeometry) {
+    /// or the border did. With an `animation` whose `trigger` differs from the one at the update before,
+    /// what the box draws moves to its new values with the animation's curve (BoxAnimation).
+    func update(_ newGeometry: BoxGeometry, animation: BaseModifiers.Animation? = nil, trigger: AnyHashable? = nil) {
+        let previousTrigger = animationTrigger
+        animationTrigger = animation == nil ? nil : trigger
         guard newGeometry != geometry else { return }
+        var timing: AnimationTiming?
+        if let animation, let previousTrigger, let trigger, previousTrigger != trigger {
+            timing = AnimationTiming(animation)
+        }
         var moved = false
         if newGeometry.cornerRadius != nil, rounded == nil {
             moved = makeRounded()
@@ -400,16 +417,12 @@ final class ModifierBox {
             let paint = newGeometry.background ?? (rounded == nil ? unpaintedGroupBackground : nil)
             Paint.apply(paint, ActionUIWinUIBrushBackground, to: frameView, what: "a background")
         }
-        let effectsChanged = newGeometry.offset != geometry.offset || newGeometry.rotation != geometry.rotation
-            || newGeometry.scale != geometry.scale || newGeometry.scaleAnchor != geometry.scaleAnchor
-            || newGeometry.clipShape != geometry.clipShape || newGeometry.shadow != geometry.shadow
+        // The visuals (opacity, transform, shadow) are drawn by show below.
+        let effectsChanged = newGeometry.scaleAnchor != geometry.scaleAnchor || newGeometry.clipShape != geometry.clipShape
+        let previousVisuals = BoxVisuals(geometry)
+        let hiddenChanged = newGeometry.hidden != geometry.hidden
         if newGeometry.border != geometry.border {
             updateBorder(newGeometry.border)
-        }
-        if newGeometry.opacity != geometry.opacity || newGeometry.hidden != geometry.hidden {
-            if !actionUIWinUIElementSetOpacity(panel.object.pointer, newGeometry.hidden ? 0 : newGeometry.opacity) {
-                ActionUIModel.shared.logger.log("ModifierBox: \(WinUIError.last("setting the opacity"))", .error)
-            }
         }
         if newGeometry.zIndex != geometry.zIndex, !actionUIWinUIElementSetZIndex(panel.object.pointer, newGeometry.zIndex) {
             ActionUIModel.shared.logger.log("ModifierBox: \(WinUIError.last("setting the z-index"))", .error)
@@ -421,6 +434,13 @@ final class ModifierBox {
         // The corner radius is clamped to the frame, and the border placed on it, at each arrange.
         let rearrange = newGeometry.cornerRadius != geometry.cornerRadius || newGeometry.border != geometry.border
         geometry = newGeometry
+        let visuals = BoxVisuals(newGeometry)
+        // The same visuals as before leave a running animation alone (a change of the background only);
+        // hidden changing ends it (its opacity is drawn at once, as on Linux).
+        if visuals != previousVisuals || hiddenChanged {
+            show(visuals, timing: timing, hiddenChanged: hiddenChanged)
+        }
+        applyOpacity()
         if effectsChanged || moved {
             applyEffects()
         }
@@ -430,6 +450,61 @@ final class ModifierBox {
         } else if rearrange {
             panel.invalidateLayout()
         }
+    }
+
+    /// Draws `visuals`: at once without `timing`, else animated from what the box shows. Hidden changing
+    /// with them moves the opacity at once (hidden also stops input at once).
+    private func show(_ visuals: BoxVisuals, timing: AnimationTiming?, hiddenChanged: Bool) {
+        animator?.stop()
+        guard let timing, visuals != drawn else {
+            draw(visuals)
+            return
+        }
+        var start = drawn
+        if hiddenChanged {
+            start.opacity = visuals.opacity
+        }
+        guard start != visuals else {
+            draw(visuals)
+            return
+        }
+        if animator == nil {
+            animator = BoxAnimator { [weak self] visuals in self?.draw(visuals) }
+        }
+        animator?.run(from: start, to: visuals, timing: timing)
+    }
+
+    /// Draws `visuals` on the box: its opacity, and the frame's transform and shadow.
+    private func draw(_ visuals: BoxVisuals) {
+        var moves = drawn
+        moves.opacity = visuals.opacity
+        let effectsChanged = moves != visuals
+        drawn = visuals
+        applyOpacity()
+        if effectsChanged {
+            applyEffects()
+        }
+    }
+
+    /// Gives the outer box the opacity drawn, none while hidden.
+    private func applyOpacity() {
+        let opacity = geometry.hidden ? 0 : drawn.opacity
+        guard opacity != appliedOpacity else { return }
+        appliedOpacity = opacity
+        if !actionUIWinUIElementSetOpacity(panel.object.pointer, opacity) {
+            ActionUIModel.shared.logger.log("ModifierBox: \(WinUIError.last("setting the opacity"))", .error)
+        }
+    }
+
+    /// The geometry with what the box draws now (part of the way through an animation): its transform.
+    private var drawnGeometry: BoxGeometry {
+        var shown = geometry
+        shown.opacity = drawn.opacity
+        shown.offset = (drawn.offsetX, drawn.offsetY)
+        shown.rotation = drawn.rotation
+        shown.scale = (drawn.scaleX, drawn.scaleY)
+        shown.shadow = drawn.shadow
+        return shown
     }
 
     /// Puts the group in a new rounded box, which takes its place in the outer box; true when it did
@@ -476,7 +551,7 @@ final class ModifierBox {
     private func applyEffects() {
         let logger = ActionUIModel.shared.logger
         let (width, height) = frameSize
-        let m = geometry.transform(width: width, height: height)
+        let m = drawnGeometry.transform(width: width, height: height)
         if !actionUIWinUIElementSetRenderMatrix(frameView.pointer, m.m11, m.m12, m.m21, m.m22, m.dx, m.dy) {
             logger.log("ModifierBox: \(WinUIError.last("moving an element"))", .error)
         }
@@ -521,7 +596,7 @@ final class ModifierBox {
     /// the shadow covers the bounds of the frame moved by it.
     private func applyShadow(_ m: (m11: Double, m12: Double, m21: Double, m22: Double, dx: Double, dy: Double)) {
         let logger = ActionUIModel.shared.logger
-        if geometry.shadow != nil, shadowHost == nil {
+        if drawn.shadow != nil, shadowHost == nil {
             do {
                 let host = try LayoutPanel()
                 try panel.insert(host.object, at: 0)
@@ -538,7 +613,7 @@ final class ModifierBox {
         }
         guard let host = shadowHost else { return }
         let shown: Bool
-        if let shadow = geometry.shadow {
+        if let shadow = drawn.shadow {
             // Not before the frame has a size: WinUI draws no surface under half a pixel; the arrange
             // that gives it one draws the shadow.
             guard frameSize.width > 0, frameSize.height > 0 else { return }
@@ -724,7 +799,7 @@ final class ModifierBox {
         // The transform's center and anchor, the clip shape and the shadow follow the frame's size.
         if frameSize != (frame.width, frame.height) {
             frameSize = (frame.width, frame.height)
-            if geometry.hasTransform || geometry.clipShape != nil || geometry.shadow != nil {
+            if drawnGeometry.hasTransform || geometry.clipShape != nil || drawn.shadow != nil {
                 applyEffects()
             }
         }

@@ -1,0 +1,73 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "alignment": "leading", "padding": 16, "spacing": 12 },
+  "children": [
+    {
+      "type": "HStack",
+      "id": 10,
+      "properties": { "spacing": 24, "alignment": "top" },
+      "children": [
+        {
+          "type": "VStack",
+          "id": 11,
+          "properties": { "spacing": 16 },
+          "children": [
+            { "type": "Rectangle", "id": 2, "properties": { "foregroundStyle": "red", "frame": { "width": 60, "height": 60 }, "rotationEffect": 0, "animation": { "curve": "linear", "duration": 4 } } },
+            { "type": "Text", "id": 12, "properties": { "text": "linear 4 s\nto 90 degrees" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 13,
+          "properties": { "spacing": 16 },
+          "children": [
+            { "type": "Rectangle", "id": 3, "properties": { "foregroundStyle": "blue", "frame": { "width": 60, "height": 60 }, "opacity": 1, "animation": { "curve": "linear", "duration": 4 } } },
+            { "type": "Text", "id": 14, "properties": { "text": "linear 4 s\nto opacity 0" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 15,
+          "properties": { "spacing": 16 },
+          "children": [
+            { "type": "Rectangle", "id": 4, "properties": { "foregroundStyle": "green", "frame": { "width": 60, "height": 60 }, "scaleEffect": 1, "animation": "spring" } },
+            { "type": "Text", "id": 16, "properties": { "text": "spring\nto scale 0.5" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 17,
+          "properties": { "spacing": 16 },
+          "children": [
+            { "type": "Rectangle", "id": 5, "properties": { "foregroundStyle": "orange", "frame": { "width": 60, "height": 60 }, "rotationEffect": 0 } },
+            { "type": "Text", "id": 18, "properties": { "text": "no animation\nto 45 degrees" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 19,
+          "properties": { "spacing": 16 },
+          "children": [
+            { "type": "Rectangle", "id": 6, "properties": { "foregroundStyle": "purple", "frame": { "width": 60, "height": 60 }, "rotationEffect": 0, "opacity": 1, "animation": { "curve": "linear", "duration": 4, "value": "opacity" } } },
+            { "type": "Text", "id": 20, "properties": { "text": "watches opacity\nto 45 degrees" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 21,
+          "properties": { "spacing": 16 },
+          "children": [
+            { "type": "Rectangle", "id": 7, "properties": { "foregroundStyle": "teal", "frame": { "width": 60, "height": 60 }, "opacity": 1, "animation": { "curve": "linear", "duration": 0.3, "delay": 30 } } },
+            { "type": "Text", "id": 22, "properties": { "text": "delay 30 s\nto opacity 0.2" } }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Text",
+      "id": 30,
+      "properties": { "text": "Captured about 2 s after the changes: red and blue part of the way, green, orange and purple at their new values, teal not yet changed." }
+    }
+  ]
+}

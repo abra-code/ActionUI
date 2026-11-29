@@ -372,7 +372,7 @@ public final class RenderNode {
             let geometry = boxGeometry(modifiers)
             box?.contentExpansion = renderer.expansion(self)
             box?.contentCompression = renderer.compression(self)
-            box?.update(geometry)
+            box?.update(geometry, animation: modifiers.animation, trigger: modifiers.animation?.trigger(self))
             let newExpansion = Self.expansion(renderer.expansion(self), geometry: geometry)
             let newCaps = (geometry.frame.horizontal.cap, geometry.frame.vertical.cap)
             let newCompression = Self.compression(renderer.compression(self), geometry: geometry)

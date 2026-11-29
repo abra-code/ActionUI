@@ -235,6 +235,11 @@ PREVIEW_OPTIONS = {
     "CanvasImages": [],
     "CanvasEffects": [],
     "ScrollReaders": ["--set-property", "4", "scrollTo", "230", "--wait"],
+    # The animation modifier: rendered about 2 s after the changes (the delay, then the preview's settle), two 4-second animations part of the way.
+    "Animations": ["--set-property", "2", "rotationEffect", "90", "--set-property", "3", "opacity", "0",
+                   "--set-property", "4", "scaleEffect", "0.5", "--set-property", "5", "rotationEffect", "45",
+                   "--set-property", "6", "rotationEffect", "45", "--set-property", "7", "opacity", "0.2",
+                   "--delay", "1500"],
     "GeometryReaders": [],
     # The test files folder as the app's resources, so the files it loads are the app's own and load the files
     # beside them (content from a file elsewhere loads no local files).

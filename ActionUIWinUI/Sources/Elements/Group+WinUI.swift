@@ -46,9 +46,14 @@ extension Group: ActionUIWinUIRenderer {
         return stack.panel.object
     }
 
+    /// The Group's own modifiers, which it gives each child. A tracked read.
+    static func groupModifiers(_ node: RenderNode) -> BaseModifiers {
+        BaseModifiers(ActionUIRegistry.shared.baseModifierProperties(node.properties, forElementType: node.element.type))
+    }
+
     /// The box geometry the Group gives each child: its own modifiers. A tracked read.
     static func childGeometry(_ node: RenderNode) -> BoxGeometry {
-        BoxGeometry(BaseModifiers(ActionUIRegistry.shared.baseModifierProperties(node.properties, forElementType: node.element.type)))
+        BoxGeometry(groupModifiers(node))
     }
 
     /// How a child grows in its box of `geometry`, as a node grows in its own box: the box's frame
@@ -93,7 +98,11 @@ extension Group: ActionUIWinUIRenderer {
         guard let state = node.state as? GroupState else { return }
         let arrangement = StackViews.parentArrangement(node)
         StackViews.configure(state.stack, spacing: arrangement.spacing, alignment: arrangement.alignment)
-        let geometry = childGeometry(node)
+        let base = groupModifiers(node)
+        let geometry = BoxGeometry(base)
+        // The Group's animation moves each child's box, as its other modifiers apply to each child.
+        let animation = base.animation
+        let trigger = animation?.trigger(node)
         var boxes: [ObjectIdentifier: ModifierBox] = [:]
         var items: [StackLayout.Item] = []
         for child in state.stack.templateRows.contentNodes(of: node) where !child.takesNoPlace {
@@ -116,7 +125,7 @@ extension Group: ActionUIWinUIRenderer {
             }
             guard let box else { continue }
             box.contentExpansion = child.expansion
-            box.update(geometry)
+            box.update(geometry, animation: animation, trigger: trigger)
             boxes[key] = box
             let grows = boxed(child, geometry)
             let spacerMinimum = child.element.type == "Spacer" ? (Spacer.Props(child.properties).minLength ?? Spacer.defaultMinLength) : nil
