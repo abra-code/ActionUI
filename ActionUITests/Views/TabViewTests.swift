@@ -170,4 +170,14 @@ final class TabViewTests: XCTestCase {
         let props = TabView.Props(properties)
         XCTAssertNil(props.style, "Non-string style should be ignored")
     }
+
+    func testTabImagesReadSystemImageAndAssetImage() {
+        let asset = TabView.tabImages(["title": "Home", "assetImage": "HomeIcon"])
+        XCTAssertNil(asset.systemImage)
+        XCTAssertEqual(asset.assetImage, "HomeIcon", "assetImage is read with the documented spelling")
+        let both = TabView.tabImages(["systemImage": "house", "assetImage": "HomeIcon"])
+        XCTAssertEqual(both.systemImage, "house")
+        XCTAssertEqual(both.assetImage, "HomeIcon")
+        XCTAssertNil(TabView.tabImages(["assetimage": "HomeIcon"]).assetImage, "the lower-case key is not a tab's key")
+    }
 }
