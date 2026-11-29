@@ -225,6 +225,11 @@ public final class RenderNode {
                 let boxModifiers = renderer.boxModifiers(modifiers)
                 let childOf = parent.flatMap { $0.childNodes[element.id] === self ? $0 : nil }
                 ModifierBox.update(outerWidget, self, childOf.map { $0.renderer.childBoxModifiers(boxModifiers) } ?? boxModifiers)
+                // A changed zIndex sorts the parent's children again (ZOrder); a background or
+                // overlay view's is not applied.
+                if decoration == nil, ZOrder.record(boxModifiers.zIndex, on: outerWidget), let parent {
+                    SyncScheduler.shared.markDirty(parent)
+                }
             } onChange: { [weak self] in
                 // The model is main-actor isolated, so changes, and this call, happen on the
                 // main thread, before the new value is stored.

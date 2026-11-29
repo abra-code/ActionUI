@@ -69,6 +69,18 @@ final class ControlGroupRendererTests: XCTestCase {
         XCTAssertEqual(widgets[2][0], boxes[2][0] - 1)
     }
 
+    func testAChildsZIndexLeavesTheButtonsInOrder() throws {
+        // The linked corners follow sibling order (:first-child, :last-child), so a zIndex does
+        // not move a button among them.
+        let group = try render(#"""
+            {"type": "ControlGroup", "id": 1, "children": [
+              {"type": "Button", "id": 2, "properties": {"title": "Bold", "zIndex": 1}},
+              {"type": "Button", "id": 3, "properties": {"title": "Italic"}}]}
+            """#)
+        let first = try XCTUnwrap(group.childNodes[2])
+        XCTAssertEqual(gtk_widget_get_first_child(group.widget), first.outerWidget)
+    }
+
     func testAChildsPaddingAndFrameDoNotApplyAsOnMacOS() throws {
         let root = try render(#"""
             {"type": "VStack", "id": 1, "children": [

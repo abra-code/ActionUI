@@ -85,7 +85,7 @@ enum GridLayout {
     /// EmptyView's box) takes no cell, and a row left without cells is no row, as in SwiftUI
     /// (measured: grid-emptyview-takes-no-cell, grid-emptyview-row-takes-no-row).
     private static func rows(_ widget: WidgetPointer, _ configuration: GridConfiguration) -> [[WidgetPointer]] {
-        let children = Gtk.Widget(widget).children.map(\.pointer)
+        let children = ZOrder.elementOrder(widget)
         var rows: [[WidgetPointer]] = []
         var start = 0
         for length in configuration.rowLengths {
