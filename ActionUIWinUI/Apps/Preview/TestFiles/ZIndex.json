@@ -1,0 +1,174 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": {
+    "alignment": "leading",
+    "padding": 16,
+    "spacing": 14
+  },
+  "children": [
+    {
+      "type": "HStack",
+      "id": 2,
+      "properties": {
+        "spacing": 24
+      },
+      "children": [
+        {
+          "type": "ZStack",
+          "id": 3,
+          "children": [
+            {
+              "type": "Capsule",
+              "id": 4,
+              "properties": {
+                "fill": "green",
+                "zIndex": 2,
+                "frame": {
+                  "width": 60,
+                  "height": 40
+                }
+              }
+            },
+            {
+              "type": "Circle",
+              "id": 5,
+              "properties": {
+                "fill": "red",
+                "zIndex": 1,
+                "frame": {
+                  "width": 80,
+                  "height": 80
+                }
+              }
+            },
+            {
+              "type": "Rectangle",
+              "id": 6,
+              "properties": {
+                "fill": "blue",
+                "frame": {
+                  "width": 100,
+                  "height": 100
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "ZStack",
+          "id": 7,
+          "children": [
+            {
+              "type": "Color",
+              "id": 8,
+              "properties": {
+                "color": "orange",
+                "zIndex": 0.5,
+                "frame": {
+                  "width": 50,
+                  "height": 50
+                },
+                "offset": {
+                  "x": -12,
+                  "y": -12
+                }
+              }
+            },
+            {
+              "type": "Color",
+              "id": 9,
+              "properties": {
+                "color": "purple",
+                "zIndex": 0.4,
+                "frame": {
+                  "width": 50,
+                  "height": 50
+                },
+                "offset": {
+                  "x": 12,
+                  "y": 12
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "HStack",
+          "id": 10,
+          "properties": {
+            "spacing": 0
+          },
+          "children": [
+            {
+              "type": "Color",
+              "id": 11,
+              "properties": {
+                "color": "yellow",
+                "zIndex": 1,
+                "frame": {
+                  "width": 50,
+                  "height": 50
+                }
+              }
+            },
+            {
+              "type": "Color",
+              "id": 12,
+              "properties": {
+                "color": "teal",
+                "frame": {
+                  "width": 50,
+                  "height": 50
+                },
+                "offset": {
+                  "x": -20,
+                  "y": 0
+                }
+              }
+            },
+            {
+              "type": "Color",
+              "id": 13,
+              "properties": {
+                "color": "pink",
+                "zIndex": -1,
+                "frame": {
+                  "width": 50,
+                  "height": 50
+                },
+                "offset": {
+                  "x": -40,
+                  "y": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "id": 15,
+          "properties": {
+            "text": "Behind",
+            "padding": 14
+          },
+          "background": {
+            "type": "Color",
+            "id": 16,
+            "properties": {
+              "color": "mint",
+              "zIndex": 5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "Text",
+      "id": 14,
+      "properties": {
+        "text": "zIndex orders siblings over their order: a green capsule (2) over a red circle (1) over a blue square (none), listed in that order; an orange square (0.5) over a purple one (0.4) listed after it; in an HStack, drawn moved by offsets to overlap, yellow (1) over teal (none) over pink (-1). A mint background view with zIndex 5 stays behind its text."
+      }
+    }
+  ]
+}

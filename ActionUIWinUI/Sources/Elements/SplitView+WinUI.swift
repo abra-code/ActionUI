@@ -43,6 +43,11 @@ import CWinUI
         if !actionUIWinUIPanelSetResizeCursor(hitArea.object.pointer, true, horizontal) {
             ActionUIModel.shared.logger.log("SplitView: \(WinUIError.last("setting the resize cursor"))", .error)
         }
+        // Over the panes whatever their zIndex (WinUI draws and hit-tests a panel's children by it), so a
+        // pane with one does not cover the part of the hit area over it.
+        if !actionUIWinUIElementSetZIndex(hitArea.object.pointer, BoxGeometry.maximumZIndex) {
+            ActionUIModel.shared.logger.log("SplitView: \(WinUIError.last("putting a divider over its panes"))", .error)
+        }
         hitArea.measure = { [unowned self] _ in
             // Measured all the same: WinUI arranges only children measured in this pass.
             _ = line.object.measure(ActionUIWinUISize(width: 0, height: 0))

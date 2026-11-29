@@ -127,12 +127,19 @@ struct BoxGeometry: Equatable {
     var opacity = 1.0
     /// Hidden: the box keeps its space but draws nothing and lets the pointer through.
     var hidden = false
+    /// Where the box lies among its siblings (zIndex), in hundredths so that fractions keep their order:
+    /// higher over lower, equal ones in the order of the children. At most `maximumZIndex` either way.
+    var zIndex: Int32 = 0
+    /// The largest Canvas.ZIndex WinUI takes (XCP_MAX_ZINDEX_VALUE; a larger one is refused): a zIndex of
+    /// 10000 in hundredths. Larger ones (and infinity) tie at it.
+    static let maximumZIndex: Int32 = 1_000_000
 
     static func == (left: BoxGeometry, right: BoxGeometry) -> Bool {
         left.padding.horizontal == right.padding.horizontal && left.padding.vertical == right.padding.vertical
             && left.frame.horizontal == right.frame.horizontal && left.frame.vertical == right.frame.vertical
             && left.alignment.horizontal == right.alignment.horizontal && left.alignment.vertical == right.alignment.vertical
             && left.background == right.background && left.opacity == right.opacity && left.hidden == right.hidden
+            && left.zIndex == right.zIndex
             && left.cornerRadius == right.cornerRadius && left.offset == right.offset && left.border == right.border
             && left.rotation == right.rotation && left.scale == right.scale && left.scaleAnchor == right.scaleAnchor
             && left.clipShape == right.clipShape && left.shadow == right.shadow
@@ -161,6 +168,10 @@ struct BoxGeometry: Equatable {
             opacity = min(max(value, 0), 1)
         }
         hidden = modifiers.hidden
+        if let value = modifiers.zIndex, !value.isNaN {
+            let limit = Double(Self.maximumZIndex)
+            zIndex = Int32(min(max((value * 100).rounded(), -limit), limit))
+        }
         if let radius = modifiers.cornerRadius, radius.isFinite, radius > 0 {
             cornerRadius = radius
         }
@@ -192,11 +203,12 @@ struct BoxGeometry: Equatable {
         }
     }
 
-    /// Whether the layout depends on what changed between `self` and `other` (opacity and hidden do not).
+    /// Whether the layout depends on what changed between `self` and `other` (opacity, hidden and the z-index do not).
     func sameLayout(as other: BoxGeometry) -> Bool {
         var drawn = other
         drawn.opacity = opacity
         drawn.hidden = hidden
+        drawn.zIndex = zIndex
         drawn.background = background
         drawn.cornerRadius = cornerRadius
         drawn.offset = offset
@@ -375,7 +387,7 @@ final class ModifierBox {
         group.arrange = { [unowned self] finalSize in arrangeGroup(finalSize) }
     }
 
-    /// Applies new padding, frame, background, corner radius, offset, border, opacity and hidden state;
+    /// Applies new padding, frame, background, corner radius, offset, border, opacity, z-index and hidden state;
     /// asks for a layout when the padding or the frame changed, and an arrange when the corner radius
     /// or the border did.
     func update(_ newGeometry: BoxGeometry) {
@@ -398,6 +410,9 @@ final class ModifierBox {
             if !actionUIWinUIElementSetOpacity(panel.object.pointer, newGeometry.hidden ? 0 : newGeometry.opacity) {
                 ActionUIModel.shared.logger.log("ModifierBox: \(WinUIError.last("setting the opacity"))", .error)
             }
+        }
+        if newGeometry.zIndex != geometry.zIndex, !actionUIWinUIElementSetZIndex(panel.object.pointer, newGeometry.zIndex) {
+            ActionUIModel.shared.logger.log("ModifierBox: \(WinUIError.last("setting the z-index"))", .error)
         }
         if newGeometry.hidden != geometry.hidden, !actionUIWinUIElementSetHitTestVisible(panel.object.pointer, !newGeometry.hidden) {
             ActionUIModel.shared.logger.log("ModifierBox: \(WinUIError.last("hiding an element"))", .error)

@@ -1040,6 +1040,10 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetFont(ActionUIWinUIObject *element
 
 // How opaque `element` and everything in it is drawn, from 0 (invisible, still laid out) to 1.
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetOpacity(ActionUIWinUIObject *element, double opacity);
+// Where `element` lies among its siblings, drawn and hit in order (Canvas.ZIndex, which every panel
+// follows): higher over lower, siblings at the same value in the order of the children (0 at first).
+// At most 1000000: WinUI refuses a larger one (false).
+ACTIONUI_WINUI_API bool actionUIWinUIElementSetZIndex(ActionUIWinUIObject *element, int32_t zIndex);
 // Whether the pointer reaches `element` and everything in it (false: clicks and hovering pass through).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetHitTestVisible(ActionUIWinUIObject *element, bool visible);
 // Whether `element` is collapsed (Visibility.Collapsed: not drawn, no keyboard focus, not seen by

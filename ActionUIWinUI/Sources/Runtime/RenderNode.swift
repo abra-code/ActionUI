@@ -192,13 +192,21 @@ public final class RenderNode {
     }
 
     /// The box geometry for `base`, the element's base modifiers: without its padding and frame in a
-    /// ControlGroup, none for a Group.
+    /// ControlGroup, none but the zIndex for a Group, none of the zIndex for a background or overlay view.
     private func boxGeometry(_ base: BaseModifiers) -> BoxGeometry {
-        // A Group's modifiers apply to each child, in the boxes it puts them in (Group+WinUI.swift).
+        // A Group's modifiers apply to each child, in the boxes it puts them in (Group+WinUI.swift); its
+        // zIndex orders it among its own siblings, which its children's boxes are not.
         if element.type == "Group" {
-            return BoxGeometry()
+            var own = BoxGeometry()
+            own.zIndex = BoxGeometry(base).zIndex
+            return own
         }
         var modifiers = base
+        // A background or overlay view lies behind or over the element whatever its zIndex (its box is a
+        // sibling of the element's content and border, not of the element's siblings), as on Apple.
+        if isDecoration {
+            modifiers.zIndex = nil
+        }
         // In a ControlGroup a child's padding and frame do not apply: macOS draws the group from its
         // buttons' titles (measured on macOS 27: padded buttons are as wide as without, a button framed
         // 100 wide keeps its own width), so the buttons stay joined.

@@ -278,6 +278,18 @@ bool actionUIWinUIElementSetOpacity(ActionUIWinUIObject *element, double opacity
     });
 }
 
+bool actionUIWinUIElementSetZIndex(ActionUIWinUIObject *element, int32_t zIndex) {
+    return guarded("element set z-index", [&]() {
+        mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
+        if (zIndex == 0) {
+            typed.ClearValue(muxc::Canvas::ZIndexProperty());
+        } else if (muxc::Canvas::GetZIndex(typed) != zIndex) {
+            muxc::Canvas::SetZIndex(typed, zIndex);
+        }
+        return true;
+    });
+}
+
 bool actionUIWinUIElementSetHitTestVisible(ActionUIWinUIObject *element, bool visible) {
     return guarded("element set hit test visible", [&]() {
         mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
