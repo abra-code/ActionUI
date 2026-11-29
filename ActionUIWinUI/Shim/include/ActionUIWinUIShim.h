@@ -1051,6 +1051,11 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetBrush(ActionUIWinUIObject *elemen
 // resources. Controls look them up when their templates are applied, so set it before they are
 // shown. NULL takes them away (the system accent again).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetAccent(ActionUIWinUIObject *element, const ActionUIWinUIColor *color);
+// Draws `button`'s text (a standard button's: its title and what follows its text color) in `color`, at
+// rest, pointed at (90 percent opaque) and pressed (80 percent), as a tinted button; disabled stays the
+// theme's. Only this button: not the buttons in its content. Read when its template is applied, so set it
+// before it is shown. NULL takes it away (the theme's text colors).
+ACTIONUI_WINUI_API bool actionUIWinUIButtonSetTextTint(ActionUIWinUIObject *button, const ActionUIWinUIColor *color);
 
 // The font of a text block's or a control's text: `family` (NULL: the theme's, Segoe UI), `size` in
 // effective pixels (0 or less: the theme's) and `weight` from 1 to 999 (400 regular, 600 semibold,

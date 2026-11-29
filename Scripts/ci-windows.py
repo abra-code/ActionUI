@@ -1389,6 +1389,8 @@ def check_demo(shim_out, bin_path, results, summary, env, msvc, webview2_license
         ("demo-hostsurface", ["--open", "HostSurface"], 0, True),
         # listStyle and the row styling: the rows' background, lines, insets and the card.
         ("demo-list-styling", ["--open", "List.styling"], 0, True),
+        # tint: a tinted bordered button's title in the tint, a prominent one filled with it.
+        ("demo-tint", ["--open", "View.tint"], 0, True),
         ("demo-alert-none", ["--open", "Alert"], 0, True),
         ("demo-alert", ["--open", "Alert", "--action", "demo.showAlert"], 0, True),
         ("demo-alert-confirmation", ["--open", "Alert", "--action", "demo.showConfirmation"], 0, True),

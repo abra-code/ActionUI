@@ -21,6 +21,12 @@
  controlSize, the element's own or its nearest ancestor's: the label's font when it has none, its
  icon with it, and the box unless the button is plain (ControlSizing).
 
+ tint, the element's own or its nearest ancestor's: a borderedProminent button is filled with it (RenderNode's
+ accent); bordered, automatic and borderless draw their title and symbol in it, as macOS draws a tinted bordered
+ button; plain keeps its text color, as SwiftUI's plain style does. A tint that changes after the button is
+ shown reaches its text when pointed at and pressed, not at rest (WinUI reads the text color when it styles
+ the button).
+
  Not yet: an
  accessible name for a button showing only a symbol (Apple names it after the symbol); role (a
  destructive button is drawn as any other); buttonStyle on ShareLink's button; a plain
@@ -45,6 +51,8 @@ import CWinUI
     }
 
     var kind: Kind?
+    /// The tint last given to the button's text; nil: none.
+    var textTint: ActionUIWinUIColor?
     /// The style last given to the button; nil before the first.
     var style: ActionUIWinUIButtonStyle?
     /// The label's appearance and the control size's box last applied (nil: the button's own).
@@ -58,6 +66,35 @@ import CWinUI
 }
 
 extension Button: ActionUIWinUIRenderer {
+    /// Draws the text of a bordered, automatic or borderless button in the tint, its own or an ancestor's, as
+    /// macOS draws a tinted bordered button's title (and a borderless one's). A plain button keeps its text
+    /// color, as SwiftUI's plain style does (measured on macOS 27); a borderedProminent one is filled with the
+    /// tint (RenderNode's accent) and keeps the text drawn on it. A semantic tint (a theme brush) is not
+    /// applied to the text, as RenderNode's accent takes only a color.
+    private static func updateTextTint(_ view: WinUIObject, _ node: RenderNode, _ content: ButtonContent,
+                                       style: ActionUIWinUIButtonStyle) {
+        var tint: ActionUIWinUIColor?
+        if style == ActionUIWinUIButtonStyleStandard || style == ActionUIWinUIButtonStyleBorderless,
+           case let .color(color)? = Paint.parse(node.textAppearance.tint, role: .foreground) {
+            tint = color
+        }
+        let same: Bool
+        switch (tint, content.textTint) {
+        case (nil, nil): same = true
+        case let (a?, b?): same = a.red == b.red && a.green == b.green && a.blue == b.blue && a.alpha == b.alpha
+        default: same = false
+        }
+        guard !same else { return }
+        let set = withUnsafePointer(to: tint ?? ActionUIWinUIColor()) { pointer in
+            actionUIWinUIButtonSetTextTint(view.pointer, tint == nil ? nil : pointer)
+        }
+        if set {
+            content.textTint = tint
+        } else {
+            ActionUIModel.shared.logger.log("Button: \(WinUIError.last("tinting a Button's text"))", .error)
+        }
+    }
+
     static func makeView(_ node: RenderNode) throws(WinUIError) -> WinUIObject {
         guard let button = WinUIObject(adopting: actionUIWinUIButtonCreate()) else {
             throw WinUIError.last("creating a Button")
@@ -87,6 +124,7 @@ extension Button: ActionUIWinUIRenderer {
             // The style sets the button's padding and minimum size again.
             content.box = nil
         }
+        updateTextTint(view, node, content, style: style)
         // A plain button is its label alone: the size changes only its font.
         let box = style == ActionUIWinUIButtonStylePlain ? nil : ControlSizing.box(ControlSizing.button, node, appearance: appearance)
         if box != content.box {

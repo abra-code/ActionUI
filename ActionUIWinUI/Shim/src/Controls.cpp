@@ -364,6 +364,38 @@ bool actionUIWinUIButtonSetStyle(ActionUIWinUIObject *button, ActionUIWinUIButto
     });
 }
 
+bool actionUIWinUIButtonSetTextTint(ActionUIWinUIObject *button, const ActionUIWinUIColor *color) {
+    return guarded("button set text tint", [&]() {
+        muxc::Button typed = objectAs<muxc::Button>(button, L"Button");
+        mux::ResourceDictionary resources = typed.Resources();
+        // The standard button's text keys (WinUI's lightweight styling), with the share of the color's opacity
+        // each takes: the accent's at rest, pointed at (90 percent) and pressed (80 percent).
+        struct TextKey {
+            const wchar_t *key;
+            double opacity;
+        };
+        static const TextKey keys[] = {
+            {L"ButtonForeground", 1.0}, {L"ButtonForegroundPointerOver", 0.9}, {L"ButtonForegroundPressed", 0.8},
+        };
+        for (TextKey const &entry : keys) {
+            wf::IInspectable key = winrt::box_value(entry.key);
+            if (resources.HasKey(key)) {
+                resources.Remove(key);
+            }
+            if (color != nullptr) {
+                auto channel = [](double value) {
+                    double clamped = std::isfinite(value) ? (value < 0 ? 0.0 : (value > 1 ? 1.0 : value)) : 0.0;
+                    return static_cast<uint8_t>(clamped * 255.0 + 0.5);
+                };
+                resources.Insert(key, media::SolidColorBrush(winrt::Windows::UI::Color{
+                                          channel(color->alpha * entry.opacity), channel(color->red), channel(color->green),
+                                          channel(color->blue)}));
+            }
+        }
+        return true;
+    });
+}
+
 bool actionUIWinUIButtonOnClick(ActionUIWinUIObject *button, ActionUIWinUICallback handler, void *context,
                                 ActionUIWinUICallback destroyContext) {
     return registerHandler("button on click", handler, context, destroyContext,
