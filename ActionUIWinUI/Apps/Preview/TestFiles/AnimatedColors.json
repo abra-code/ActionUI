@@ -1,0 +1,73 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "alignment": "leading", "padding": 16, "spacing": 12 },
+  "children": [
+    {
+      "type": "HStack",
+      "id": 10,
+      "properties": { "spacing": 24, "alignment": "top" },
+      "children": [
+        {
+          "type": "VStack",
+          "id": 11,
+          "properties": { "spacing": 8 },
+          "children": [
+            { "type": "Rectangle", "id": 2, "properties": { "foregroundStyle": "red", "frame": { "width": 60, "height": 60 }, "animation": { "curve": "linear", "duration": 4 } } },
+            { "type": "Text", "id": 12, "properties": { "text": "shape, linear 4 s\nred to blue" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 13,
+          "properties": { "spacing": 8 },
+          "children": [
+            { "type": "Text", "id": 3, "properties": { "text": "Background", "padding": 20, "background": "yellow", "animation": { "curve": "linear", "duration": 4 } } },
+            { "type": "Text", "id": 14, "properties": { "text": "background, linear 4 s\nyellow to blue" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 15,
+          "properties": { "spacing": 8 },
+          "children": [
+            { "type": "Text", "id": 5, "properties": { "text": "Text", "font": "largeTitle", "foregroundStyle": "red", "animation": { "curve": "linear", "duration": 4 } } },
+            { "type": "Text", "id": 16, "properties": { "text": "text, linear 4 s\nred to blue" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 17,
+          "properties": { "spacing": 8 },
+          "children": [
+            { "type": "Rectangle", "id": 4, "properties": { "foregroundStyle": "red", "frame": { "width": 60, "height": 60 } } },
+            { "type": "Text", "id": 18, "properties": { "text": "no animation\nred to blue" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 19,
+          "properties": { "spacing": 8 },
+          "children": [
+            { "type": "Rectangle", "id": 6, "properties": { "foregroundStyle": "red", "frame": { "width": 60, "height": 60 }, "animation": { "curve": "linear", "duration": 0.3, "delay": 30 } } },
+            { "type": "Text", "id": 20, "properties": { "text": "delay 30 s\nred to blue" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "id": 21,
+          "properties": { "spacing": 8 },
+          "children": [
+            { "type": "Rectangle", "id": 7, "properties": { "foregroundStyle": "red", "frame": { "width": 60, "height": 60 }, "animation": { "curve": "linear", "duration": 4 } } },
+            { "type": "Text", "id": 22, "properties": { "text": "linear 4 s, red to\nsecondary (a theme color)" } }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Text",
+      "id": 30,
+      "properties": { "text": "Captured about 2 s after the changes: the first three half way (purple; a gray between yellow and blue; purple), the no-animation one and the theme one at their new colors at once, the delayed one still red." }
+    }
+  ]
+}

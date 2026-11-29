@@ -90,6 +90,13 @@ struct AnimationTiming: Equatable {
         }
     }
 
+    /// The curve's progress at evenly spaced times from the start to the end, 60 a second (at most 601,
+    /// at least the two ends), for an animation WinUI runs from them (Paint: colors).
+    var samples: [Double] {
+        let count = min(max(Int((duration * 60).rounded(.up)) + 1, 2), 601)
+        return (0..<count).map { progress(at: duration * Double($0) / Double(count - 1)) }
+    }
+
     // MARK: Springs
 
     /// How far a spring released at rest one unit from its target is from it `time` seconds later (1 at

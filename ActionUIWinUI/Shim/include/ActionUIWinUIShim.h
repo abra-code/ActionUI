@@ -1044,6 +1044,15 @@ typedef enum ActionUIWinUIBrushProperty {
 // Fails when the element has no such property or the theme no such brush.
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetBrush(ActionUIWinUIObject *element, ActionUIWinUIBrushProperty property,
                                                      const ActionUIWinUIColor *color, const char *themeBrush);
+// Paints as actionUIWinUIElementSetBrush does, but a new `color` where the element paints a solid color
+// now (its own or the theme's; part of the way through an earlier change too) moves to it: after `delay`
+// seconds, over `duration` seconds, `progress[i]` of the way at i * duration / (count - 1), the samples
+// of a curve (a value past 1 passes the new color; each channel stays in 0...1). A theme brush, no paint,
+// the same color, or fewer than 2 samples: at once. Main thread.
+ACTIONUI_WINUI_API bool actionUIWinUIElementAnimateBrush(ActionUIWinUIObject *element, ActionUIWinUIBrushProperty property,
+                                                         const ActionUIWinUIColor *color, const char *themeBrush,
+                                                         double delay, double duration, const double *progress,
+                                                         uint32_t count);
 // Makes `color` the accent of `element` (a FrameworkElement) and the controls in it: brushes for the
 // theme resources WinUI's controls take their accent from (the accent fills and text, a switch's,
 // check box's, radio button's, slider's, accent button's, hyperlink button's, progress bar's and

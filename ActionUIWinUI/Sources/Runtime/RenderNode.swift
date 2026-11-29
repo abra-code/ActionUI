@@ -73,6 +73,9 @@ public final class RenderNode {
     private var appearance: AppearanceWatch?
     /// The keyboard shortcut last given to the accessible object (KeyboardShortcut+WinUI.swift).
     private var appliedShortcut: WindowsShortcut?
+    /// The animation's trigger at the last sync, for the colors the sync paints (the box keeps its own);
+    /// nil without an animation.
+    private var paintTrigger: AnyHashable?
     /// The states last applied to the WinUI object (applyStates).
     private var appliedEnabled: Bool?
     private var appliedAccessibilityHidden: Bool?
@@ -361,7 +364,15 @@ public final class RenderNode {
             // a control takes its built-in style, and that style's setters their brushes, as it is
             // put in.
             applyTint(modifiers.tint, to: view)
-            renderer.update(view, self)
+            // A sync whose animation's trigger changed moves the colors it paints (Paint.animation).
+            let animationTrigger = modifiers.animation?.trigger(self)
+            let previousTrigger = paintTrigger
+            paintTrigger = modifiers.animation == nil ? nil : animationTrigger
+            var paintTiming: AnimationTiming?
+            if let animation = modifiers.animation, let previousTrigger, let animationTrigger, previousTrigger != animationTrigger {
+                paintTiming = AnimationTiming(animation)
+            }
+            Paint.animating(paintTiming) { renderer.update(view, self) }
             toolbar?.update()
             applyStates(to: view)
             // After isDisabled: a disabled view opens no context menu.
@@ -372,7 +383,9 @@ public final class RenderNode {
             let geometry = boxGeometry(modifiers)
             box?.contentExpansion = renderer.expansion(self)
             box?.contentCompression = renderer.compression(self)
-            box?.update(geometry, animation: modifiers.animation, trigger: modifiers.animation?.trigger(self))
+            Paint.animating(paintTiming) {
+                box?.update(geometry, animation: modifiers.animation, trigger: animationTrigger)
+            }
             let newExpansion = Self.expansion(renderer.expansion(self), geometry: geometry)
             let newCaps = (geometry.frame.horizontal.cap, geometry.frame.vertical.cap)
             let newCompression = Self.compression(renderer.compression(self), geometry: geometry)

@@ -240,6 +240,11 @@ PREVIEW_OPTIONS = {
                    "--set-property", "4", "scaleEffect", "0.5", "--set-property", "5", "rotationEffect", "45",
                    "--set-property", "6", "rotationEffect", "45", "--set-property", "7", "opacity", "0.2",
                    "--delay", "1500"],
+    # Colors with the animation modifier, rendered about 2 s after the changes: three 4-second ones half way.
+    "AnimatedColors": ["--set-property", "2", "foregroundStyle", "blue", "--set-property", "3", "background", "blue",
+                       "--set-property", "5", "foregroundStyle", "blue", "--set-property", "4", "foregroundStyle", "blue",
+                       "--set-property", "6", "foregroundStyle", "blue", "--set-property", "7", "foregroundStyle", "secondary",
+                       "--delay", "1500"],
     "GeometryReaders": [],
     # The test files folder as the app's resources, so the files it loads are the app's own and load the files
     # beside them (content from a file elsewhere loads no local files).

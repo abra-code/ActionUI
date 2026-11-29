@@ -17,9 +17,12 @@
 #include <winrt/Microsoft.UI.Xaml.Input.h>     // KeyboardAccelerator
 #include <winrt/Windows.System.h>              // VirtualKey
 #include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 #include <winrt/Microsoft.UI.Xaml.Shapes.h>
+#include <winrt/Windows.Foundation.Collections.h>
 
 namespace media = winrt::Microsoft::UI::Xaml::Media;
+namespace animation = winrt::Microsoft::UI::Xaml::Media::Animation;
 
 using namespace actionui_winui;
 
@@ -58,15 +61,59 @@ media::Brush actionui_winui::brushFor(const ActionUIWinUIColor *color, const cha
 
 namespace {
 
-// Whether `current` already paints what `wanted` would (the same solid color, or the same brush).
+// A solid brush's color without a running animation's (actionUIWinUIElementAnimateBrush): the color it moves to.
+winrt::Windows::UI::Color restingColor(media::SolidColorBrush const &brush) {
+    wf::IInspectable base = brush.GetAnimationBaseValue(media::SolidColorBrush::ColorProperty());
+    return winrt::unbox_value_or<winrt::Windows::UI::Color>(base, brush.Color());
+}
+
+// Whether `current` already paints what `wanted` would (the same solid color, or the same brush). A color
+// moving to the wanted one counts as it, so painting it again does not cut its animation short.
 bool samePaint(media::Brush const &current, media::Brush const &wanted) {
     if (current == wanted) {
         return true;
     }
     media::SolidColorBrush currentSolid = current != nullptr ? current.try_as<media::SolidColorBrush>() : nullptr;
     media::SolidColorBrush wantedSolid = wanted != nullptr ? wanted.try_as<media::SolidColorBrush>() : nullptr;
-    return currentSolid != nullptr && wantedSolid != nullptr && currentSolid.Color() == wantedSolid.Color()
+    return currentSolid != nullptr && wantedSolid != nullptr && restingColor(currentSolid) == wantedSolid.Color()
         && currentSolid.Opacity() == wantedSolid.Opacity();
+}
+
+// The brush `property` of `typed` paints with now (nullptr: none, or no such property), as
+// actionUIWinUIElementSetBrush finds the property.
+media::Brush elementBrush(mux::UIElement const &typed, ActionUIWinUIBrushProperty property) {
+    if (property == ActionUIWinUIBrushBackground) {
+        if (muxc::Panel panel = typed.try_as<muxc::Panel>(); panel != nullptr) {
+            return panel.Background();
+        }
+        if (muxc::Control control = typed.try_as<muxc::Control>(); control != nullptr) {
+            return control.Background();
+        }
+        if (muxc::Border border = typed.try_as<muxc::Border>(); border != nullptr) {
+            return border.Background();
+        }
+        return nullptr;
+    }
+    if (property == ActionUIWinUIBrushForeground) {
+        if (muxc::TextBlock text = typed.try_as<muxc::TextBlock>(); text != nullptr) {
+            return text.Foreground();
+        }
+        if (muxc::Control control = typed.try_as<muxc::Control>(); control != nullptr) {
+            return control.Foreground();
+        }
+        if (muxc::IconElement icon = typed.try_as<muxc::IconElement>(); icon != nullptr) {
+            return icon.Foreground();
+        }
+        return nullptr;
+    }
+    if (property == ActionUIWinUIBrushFill || property == ActionUIWinUIBrushStroke) {
+        winrt::Microsoft::UI::Xaml::Shapes::Shape shape = typed.try_as<winrt::Microsoft::UI::Xaml::Shapes::Shape>();
+        if (shape == nullptr) {
+            return nullptr;
+        }
+        return property == ActionUIWinUIBrushFill ? shape.Fill() : shape.Stroke();
+    }
+    return nullptr;
 }
 
 } // namespace
@@ -215,6 +262,86 @@ bool actionUIWinUIElementSetBrush(ActionUIWinUIObject *element, ActionUIWinUIBru
             return true;
         }
         return fail("element set brush", "unknown brush property");
+    });
+}
+
+bool actionUIWinUIElementAnimateBrush(ActionUIWinUIObject *element, ActionUIWinUIBrushProperty property,
+                                      const ActionUIWinUIColor *color, const char *themeBrush, double delay,
+                                      double duration, const double *progress, uint32_t count) {
+    // The color it paints now, before it changes: an animated one where it is now.
+    media::SolidColorBrush before{nullptr};
+    bool animates = false;
+    winrt::Windows::UI::Color from{};
+    // Inside guarded, as every projection call here: a getter can throw too.
+    bool read = guarded("element animate brush", [&]() {
+        mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
+        media::Brush current = elementBrush(typed, property);
+        before = current != nullptr ? current.try_as<media::SolidColorBrush>() : nullptr;
+        animates = color != nullptr && before != nullptr && progress != nullptr && count >= 2 && std::isfinite(delay)
+            && delay >= 0 && std::isfinite(duration) && duration > 0;
+        if (animates) {
+            from = before.Color();
+            // A brush's opacity is part of what it paints (the theme's brushes have none of their own).
+            double opacity = before.Opacity();
+            from.A = static_cast<uint8_t>(std::lround(from.A * (std::isfinite(opacity) ? std::fmin(std::fmax(opacity, 0.0), 1.0) : 1.0)));
+        }
+        return true;
+    });
+    if (!read) {
+        return false;
+    }
+    // The new brush, in the new color: the color it rests at once its animation ends.
+    if (!actionUIWinUIElementSetBrush(element, property, color, themeBrush)) {
+        return false;
+    }
+    if (!animates) {
+        return true;
+    }
+    return guarded("element animate brush", [&]() {
+        mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
+        media::Brush current = elementBrush(typed, property);
+        media::SolidColorBrush brush = current != nullptr ? current.try_as<media::SolidColorBrush>() : nullptr;
+        // The same color as before: nothing was painted, and nothing moves.
+        if (brush == nullptr || brush == before) {
+            return true;
+        }
+        winrt::Windows::UI::Color to = brush.Color();
+        if (to == from) {
+            return true;
+        }
+        auto mix = [](uint8_t a, uint8_t b, double share) {
+            double value = a + (static_cast<double>(b) - a) * share;
+            return static_cast<uint8_t>(std::lround(std::fmin(std::fmax(value, 0.0), 255.0)));
+        };
+        auto at = [](double seconds) {
+            return animation::KeyTimeHelper::FromTimeSpan(
+                wf::TimeSpan{static_cast<int64_t>(std::llround(seconds * 10'000'000.0))});
+        };
+        animation::ColorAnimationUsingKeyFrames frames;
+        // Allowed to run on the UI thread, should WinUI not hand a brush's color to the compositor.
+        frames.EnableDependentAnimation(true);
+        wf::Collections::IVector<animation::ColorKeyFrame> keys = frames.KeyFrames();
+        // The old color through the delay.
+        animation::DiscreteColorKeyFrame start;
+        start.KeyTime(at(0));
+        start.Value(from);
+        keys.Append(start);
+        for (uint32_t index = 0; index < count; ++index) {
+            double share = std::isfinite(progress[index]) ? progress[index] : 1.0;
+            animation::LinearColorKeyFrame key;
+            key.KeyTime(at(delay + duration * index / (count - 1)));
+            key.Value(winrt::Windows::UI::Color{mix(from.A, to.A, share), mix(from.R, to.R, share), mix(from.G, to.G, share),
+                                                mix(from.B, to.B, share)});
+            keys.Append(key);
+        }
+        animation::Storyboard board;
+        animation::Storyboard::SetTarget(frames, brush);
+        animation::Storyboard::SetTargetProperty(frames, L"Color");
+        board.Children().Append(frames);
+        // At the end the brush shows its own color again, the new one.
+        board.FillBehavior(animation::FillBehavior::Stop);
+        board.Begin();
+        return true;
     });
 }
 

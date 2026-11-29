@@ -51,7 +51,8 @@
  - hidden keeps the element's space, as SwiftUI's .hidden() does: the box draws nothing and lets the
    pointer through. Its controls lose keyboard focus and accessibility tools skip it (RenderNode).
  - animation moves the opacity, offset, rotation, scale and shadow to their new values with the
-   element's curve, a frame at a time (BoxAnimation); the rest changes at once.
+   element's curve, a frame at a time (BoxAnimation), and a new background or border color moves
+   from the old one (Paint.animating); the rest changes at once.
 
  - shadow: a drop shadow in the shape of what the frame draws (background and content), not of the
    box, as SwiftUI's: its color (else black at 0.33, SwiftUI's), blurred as SwiftUI blurs it (its
@@ -536,8 +537,11 @@ final class ModifierBox {
         }
         panel.adoptThroughWrapper(group.object)
         rounded = box
-        // The group's own background, transform and clip go: the box paints, moves and clips them now.
-        Paint.apply(unpaintedGroupBackground, ActionUIWinUIBrushBackground, to: group.object, what: "a background")
+        // The group's own background, transform and clip go: the box paints, moves and clips them now. At once,
+        // in a sync that animates too: the rounded box shows the background from now on.
+        Paint.animating(nil) {
+            Paint.apply(unpaintedGroupBackground, ActionUIWinUIBrushBackground, to: group.object, what: "a background")
+        }
         _ = actionUIWinUIElementSetRenderMatrix(group.object.pointer, 1, 0, 0, 1, 0, 0)
         // Only when it had one: asking for the group's composition visual makes WinUI keep it.
         if appliedClip != nil {

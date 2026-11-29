@@ -84,8 +84,22 @@ enum Paint: Equatable {
         }
     }
 
+    /// The animation the colors painted now move with: set by RenderNode for the sync of an element whose
+    /// animation runs (BoxAnimation), around its renderer's update and its box's; nil: they change at once.
+    @MainActor private(set) static var animation: AnimationTiming?
+
+    /// Runs `body` with `timing` as the animation the colors it paints move with.
+    @MainActor @discardableResult
+    static func animating<Result>(_ timing: AnimationTiming?, _ body: () -> Result) -> Result {
+        let outer = animation
+        animation = timing
+        defer { animation = outer }
+        return body()
+    }
+
     /// Paints `property` of `view`; nil for the element's own default. False (logged) when the shim
-    /// refused.
+    /// refused. During an animation (`animation`), a color replacing a solid one moves to it with the
+    /// animation's curve; a theme brush or no paint still changes at once.
     @MainActor @discardableResult
     static func apply(_ paint: Paint?, _ property: ActionUIWinUIBrushProperty, to view: WinUIObject, what: String) -> Bool {
         let set: Bool
@@ -93,7 +107,14 @@ enum Paint: Equatable {
         case nil:
             set = actionUIWinUIElementSetBrush(view.pointer, property, nil, nil)
         case var .color(color)?:
-            set = actionUIWinUIElementSetBrush(view.pointer, property, &color, nil)
+            if let timing = animation {
+                set = timing.samples.withUnsafeBufferPointer { buffer in
+                    actionUIWinUIElementAnimateBrush(view.pointer, property, &color, nil, timing.delay, timing.duration,
+                                                     buffer.baseAddress, UInt32(buffer.count))
+                }
+            } else {
+                set = actionUIWinUIElementSetBrush(view.pointer, property, &color, nil)
+            }
         case let .theme(name)?:
             set = actionUIWinUIElementSetBrush(view.pointer, property, nil, name)
         }

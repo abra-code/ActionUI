@@ -16,11 +16,15 @@
  not animate. A spring can pass its target and come back, as SwiftUI's does; opacity stays in 0...1
  and a shadow's blur at 0 or more. A new animation starts from rest where the last one was (SwiftUI's
  carries the speed on), as on Linux.
+ The colors the element's sync paints (its background, border, foregroundStyle on a shape or text, a
+ fill or stroke) move from the solid color painted before to the new one with the same curve, through
+ a WinUI storyboard on the element's brush sampled from the curve (Paint.animating,
+ actionUIWinUIElementAnimateBrush); a theme brush as the new paint, or none, changes at once.
  At once: hidden (whose opacity change is not animated, as hidden also stops input), a shadow that
  appears or goes, the scale anchor and the clip shape.
- Not animated yet: colors (background, foregroundStyle, border) and corner radius, which the GTK
- renderer animates; layout (a changed frame, padding or alignment, and what moves in a stack because
- of it, which SwiftUI animates too, and Linux does not); the transition modifier's insertion.
+ Not animated yet: corner radius, which the GTK renderer animates; layout (a changed frame, padding or
+ alignment, and what moves in a stack because of it, which SwiftUI animates too, and Linux does not);
+ the transition modifier's insertion.
 */
 
 import CWinUI
