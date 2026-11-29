@@ -35,8 +35,15 @@
  the user's, and the renderer ignores the one it made (ListState.shownIndex), so actionID fires only
  for the user's.
 
- Not yet: itemType's AsyncImage cell (text for now); the inherited buttonStyle on Button cells; listStyle and the row styling (listRowBackground, listRowSeparator,
- listRowSeparatorTint, listRowInsets); pull to refresh (desktops have none). A change of any text row
+ Styles and row styling, for the rows of every form, on WinUI's own rows (rounded, no lines between
+ them): automatic, plain, inset and sidebar keep them; grouped and insetGrouped draw the list on WinUI's
+ card. listRowBackground fills a row that is not selected or pointed at; listRowInsets replaces WinUI's
+ padding around a row's content (leading is the left side), the row as tall as its content and insets.
+ listRowSeparator and listRowSeparatorTint draw nothing: WinUI's lists have no lines between rows, and
+ WinUI 3's rounded rows do not draw a row's border (measured), so visible cannot add them.
+
+ Not yet: itemType's AsyncImage cell (text for now); the inherited buttonStyle on Button cells; pull to
+ refresh (desktops have none); grouped and insetGrouped look the same. A change of any text row
  makes every text row again; an Image cell reads its file when its row is made (a file rewritten
  under the same name shows the old picture until the row is made again). A template row's name for
  accessibility tools includes an Image's symbol name as written, where VoiceOver reads the symbol's own
@@ -71,6 +78,8 @@ import CWinUI
     var made: [(element: WinUIObject, instance: RenderNode?)] = []
     /// The row the renderer last selected: a selection event reporting it is the renderer's own.
     var shownIndex: Int32 = -1
+    /// The look last given to the rows and the list (nil: none yet).
+    var shownLook: List.Look?
 
     /// The rows an element source shows: element cells (Button or Image) of the content's texts, or
     /// the template's instances of the content rows. Text rows and children are the ListView's own items.
@@ -90,6 +99,24 @@ import CWinUI
 
 extension List: ActionUIWinUIRenderer {
     static var defaultExpansion: Expansion { .both }
+
+    /// The look listStyle and the row styling give the rows and the list.
+    struct Look: Equatable {
+        var background: Paint?
+        /// Top, leading, bottom, trailing; nil: WinUI's padding.
+        var insets: [Double]?
+        var card = false
+
+        init(_ props: Props) {
+            background = Paint.parse(props.rowBackground, role: .background)
+            switch props.rowInsets {
+            case .uniform(let n)?: insets = [n, n, n, n]
+            case let .edges(top, leading, bottom, trailing)?: insets = [top, leading, bottom, trailing]
+            case nil: insets = nil
+            }
+            card = props.listStyle == .grouped || props.listStyle == .insetGrouped
+        }
+    }
 
     static func makeView(_ node: RenderNode) throws(WinUIError) -> WinUIObject {
         guard let list = WinUIObject(adopting: actionUIWinUIListCreate()) else {
@@ -128,6 +155,7 @@ extension List: ActionUIWinUIRenderer {
             leave(view, node, state)
             state.mode = mode
         }
+        applyLook(view, state, Look(props))
         switch mode {
         case .rows:
             setSelectable(view, state, true)
@@ -166,6 +194,36 @@ extension List: ActionUIWinUIRenderer {
         state.shownCell = nil
         state.childIDs = nil
         state.shownBoxes = nil
+    }
+
+    /// Gives the rows and the list `look` when it changed.
+    private static func applyLook(_ view: WinUIObject, _ state: ListState, _ look: Look) {
+        guard look != state.shownLook else { return }
+        let logger = ActionUIModel.shared.logger
+        let none = ActionUIWinUIColor(red: 0, green: 0, blue: 0, alpha: 0)
+        var backgroundColor = none
+        var hasBackgroundColor = false
+        var backgroundTheme: String?
+        switch look.background {
+        case let .color(color)?: (backgroundColor, hasBackgroundColor) = (color, true)
+        case let .theme(name)?: backgroundTheme = name
+        case nil: break
+        }
+        let insets = look.insets ?? [0, 0, 0, 0]
+        let styled = withUnsafePointer(to: backgroundColor) { background in
+            actionUIWinUIListSetRowStyle(view.pointer, hasBackgroundColor ? background : nil, backgroundTheme,
+                                         look.insets != nil, insets[0], insets[1], insets[2], insets[3])
+        }
+        if !styled {
+            logger.log("List: \(WinUIError.last("styling the rows"))", .error)
+        }
+        var carded = true
+        if look.card != state.shownLook?.card ?? false, !actionUIWinUIListSetCard(view.pointer, look.card) {
+            carded = false
+            logger.log("List: \(WinUIError.last("drawing the list on a card"))", .error)
+        }
+        // Tried again at the next update when it failed.
+        state.shownLook = styled && carded ? look : nil
     }
 
     private static func setSelectable(_ view: WinUIObject, _ state: ListState, _ selectable: Bool) {

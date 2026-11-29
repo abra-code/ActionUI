@@ -558,6 +558,19 @@ ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIListCopyItemElement(ActionU
 ACTIONUI_WINUI_API bool actionUIWinUIListTruncate(ActionUIWinUIObject *list, int32_t count);
 // Whether the user can select a row (false: rows show their content and take no selection).
 ACTIONUI_WINUI_API bool actionUIWinUIListSetSelectable(ActionUIWinUIObject *list, bool selectable);
+// A color, defined with the styling functions below.
+struct ActionUIWinUIColor;
+// The rows' look, for every row (text, element and element source rows), as WinUI's own rows with these
+// changes: `background` (else the theme brush `backgroundTheme`; neither: the theme's) fills a row in its
+// normal state (selected and pointed-at rows show the theme's look); with `hasInsets`, the space around a
+// row's content (leading is the left side) replaces WinUI's padding, and the row is as tall as its content
+// and insets (no theme minimum). Nothing given: WinUI's rows. (No lines between rows: WinUI 3's rounded rows
+// do not draw a row's border.)
+ACTIONUI_WINUI_API bool actionUIWinUIListSetRowStyle(ActionUIWinUIObject *list, const struct ActionUIWinUIColor *background,
+                                                     const char *backgroundTheme, bool hasInsets, double top,
+                                                     double leading, double bottom, double trailing);
+// Draws the list on WinUI's card (its card fill and stroke, rounded), or not.
+ACTIONUI_WINUI_API bool actionUIWinUIListSetCard(ActionUIWinUIObject *list, bool card);
 // Selects the item at `index` (from 0); -1, or an index past the items, selects none.
 ACTIONUI_WINUI_API bool actionUIWinUIListSetSelectedIndex(ActionUIWinUIObject *list, int32_t index);
 // The selected item's index, -1 when none is (or on failure).

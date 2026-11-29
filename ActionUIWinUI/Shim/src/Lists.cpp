@@ -1,8 +1,10 @@
 // Lists.cpp - WinUI's ListView for ActionUI's List: rows of text or of elements, single selection, the
-// double click or Return that activates a row, and rows made as they come into view (an element source).
+// double click or Return that activates a row, rows made as they come into view (an element source), and
+// the rows' look (background, insets) and the card the grouped styles draw.
 
 #include "ShimInternal.h"
 
+#include <cmath>    // isfinite
 #include <cstdlib>  // malloc
 #include <cstring>  // memcpy
 
@@ -13,9 +15,12 @@
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>  // VisualTreeHelper
+#include <winrt/Windows.UI.Xaml.Interop.h>  // xaml_typename
 #include <winrt/Windows.System.h>
 
 using namespace actionui_winui;
+
+namespace media = winrt::Microsoft::UI::Xaml::Media;
 
 namespace {
 
@@ -169,6 +174,67 @@ bool actionUIWinUIListSetSelectable(ActionUIWinUIObject *list, bool selectable) 
         if (typed.SelectionMode() != wanted) {
             typed.SelectionMode(wanted);
         }
+        return true;
+    });
+}
+
+bool actionUIWinUIListSetRowStyle(ActionUIWinUIObject *list, const ActionUIWinUIColor *background,
+                                  const char *backgroundTheme, bool hasInsets, double top, double leading, double bottom,
+                                  double trailing) {
+    return guarded("list set row style", [&]() {
+        muxc::ListView typed = objectAs<muxc::ListView>(list, L"ListView");
+        media::Brush backgroundBrush = brushFor(background, backgroundTheme);
+        if (backgroundBrush == nullptr && !hasInsets) {
+            typed.ClearValue(muxc::ItemsControl::ItemContainerStyleProperty());
+            return true;
+        }
+        // Setters on WinUI's own ListViewItem style: what is not set here stays as the theme has it. An
+        // item container style replaces the theme's (XamlControlsResources' DefaultListViewItemStyle), and
+        // what is left under it, the framework's built-in default, is the older look (left-aligned content,
+        // other padding), so the style is based on the theme's.
+        mux::Style style{winrt::xaml_typename<muxc::ListViewItem>()};
+        try {
+            wf::IInspectable found =
+                mux::Application::Current().Resources().Lookup(winrt::box_value(L"DefaultListViewItemStyle"));
+            if (mux::Style base = found != nullptr ? found.try_as<mux::Style>() : nullptr; base != nullptr) {
+                style.BasedOn(base);
+            }
+        } catch (winrt::hresult_error const &) {
+        }
+        wf::Collections::IVector<mux::SetterBase> setters = style.Setters();
+        if (backgroundBrush != nullptr) {
+            // The presenter draws it in the normal state; a selected or pointed-at row shows the theme's look.
+            setters.Append(mux::Setter(muxc::Control::BackgroundProperty(), backgroundBrush));
+        }
+        if (hasInsets) {
+            auto length = [](double value) { return std::isfinite(value) && value > 0 ? (value < 100000 ? value : 100000.0) : 0.0; };
+            setters.Append(mux::Setter(muxc::Control::PaddingProperty(),
+                                       winrt::box_value(mux::Thickness{length(leading), length(top), length(trailing), length(bottom)})));
+            // The insets make the row's height, not the theme's minimum.
+            setters.Append(mux::Setter(mux::FrameworkElement::MinHeightProperty(), winrt::box_value(0.0)));
+        }
+        typed.ItemContainerStyle(style);
+        return true;
+    });
+}
+
+bool actionUIWinUIListSetCard(ActionUIWinUIObject *list, bool card) {
+    return guarded("list set card", [&]() {
+        muxc::ListView typed = objectAs<muxc::ListView>(list, L"ListView");
+        if (!card) {
+            typed.ClearValue(muxc::Control::BackgroundProperty());
+            typed.ClearValue(muxc::Control::BorderBrushProperty());
+            typed.ClearValue(muxc::Control::BorderThicknessProperty());
+            typed.ClearValue(muxc::Control::CornerRadiusProperty());
+            typed.ClearValue(muxc::Control::PaddingProperty());
+            return true;
+        }
+        // WinUI's card: the card fill and stroke, rounded as an overlay is.
+        typed.Background(brushFor(nullptr, "CardBackgroundFillColorDefaultBrush"));
+        typed.BorderBrush(brushFor(nullptr, "CardStrokeColorDefaultBrush"));
+        typed.BorderThickness(mux::Thickness{1, 1, 1, 1});
+        typed.CornerRadius(mux::CornerRadius{8, 8, 8, 8});
+        typed.Padding(mux::Thickness{0, 4, 0, 4});
         return true;
     });
 }

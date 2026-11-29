@@ -1,0 +1,47 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "alignment": "leading", "padding": 16, "spacing": 12 },
+  "children": [
+    {
+      "type": "HStack",
+      "id": 2,
+      "properties": { "spacing": 16, "frame": { "height": 200 } },
+      "children": [
+        {
+          "type": "List",
+          "id": 3,
+          "properties": { "listStyle": "grouped", "frame": { "width": 220 } },
+          "children": [
+            { "type": "Text", "id": 4, "properties": { "text": "Grouped one" } },
+            { "type": "Text", "id": 5, "properties": { "text": "Grouped two" } },
+            { "type": "Text", "id": 6, "properties": { "text": "Grouped three" } }
+          ]
+        },
+        {
+          "type": "List",
+          "id": 7,
+          "properties": { "listStyle": "plain", "listRowInsets": 20, "listRowBackground": "yellow", "frame": { "width": 220 } },
+          "children": [
+            { "type": "Text", "id": 8, "properties": { "text": "Insets 20" } },
+            { "type": "Text", "id": 9, "properties": { "text": "Insets 20" } }
+          ]
+        },
+        {
+          "type": "List",
+          "id": 10,
+          "properties": { "listStyle": "automatic", "frame": { "width": 220 } },
+          "children": [
+            { "type": "Text", "id": 11, "properties": { "text": "Automatic one" } },
+            { "type": "Text", "id": 12, "properties": { "text": "Automatic two" } }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Text",
+      "id": 13,
+      "properties": { "text": "List styles: grouped on a card; plain with listRowInsets 20 on yellow rows; automatic, WinUI's own rows." }
+    }
+  ]
+}
