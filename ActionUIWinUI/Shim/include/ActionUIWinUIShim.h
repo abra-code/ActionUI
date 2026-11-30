@@ -725,6 +725,10 @@ typedef enum ActionUIWinUICursor {
 // `cursor` while the pointer is over `panel`, one of actionUIWinUIPanelCreate's, until the next call.
 // Fails for any other element and for a value that is not an ActionUIWinUICursor.
 ACTIONUI_WINUI_API bool actionUIWinUIPanelSetCursor(ActionUIWinUIObject *panel, ActionUIWinUICursor cursor);
+// How a child added to `panel` from now on comes in: with Windows' entrance animation (EntranceThemeTransition, its
+// curve and duration, none when the user turned Windows' animation effects off), sliding in from `fromX` points
+// beside its place (positive: from the right) as it fades in; 0 adds children at once. A child removed goes at once.
+ACTIONUI_WINUI_API bool actionUIWinUIPanelSetEntrance(ActionUIWinUIObject *panel, double fromX);
 
 typedef enum ActionUIWinUIPointerEventKind {
     // The primary button, a pen or a finger went down on the element.

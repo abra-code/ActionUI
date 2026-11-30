@@ -33,7 +33,12 @@
  SwiftUI's toolbar moves the items that do not fit into an overflow menu (this header has none); the
  title does not, and is cut before the trailing items.
 
- Not yet: the window's title; the slide of a push and a pop (the screens switch at once); going back
+ A screen that comes on top slides in as a Windows app's page does (Windows' entrance animation, its
+ curve and timing, none when the user turned animation effects off): from the trailing side when
+ pushed, from the leading side when the screen above it is popped; the screen it replaces goes at once.
+ The first screen shows at once.
+
+ Not yet: the window's title; leading and trailing mirrored in a right-to-left layout; going back
  with Alt+Left or the mouse's back button; the title as a heading for accessibility tools; searchable;
  persistentToolbar items inserted or removed at run time (the persistent toolbar is made from the
  stack's first sync); a screen's toolbar items appear one main-queue turn after the screen is first
@@ -90,6 +95,13 @@ final class NavigationStackLayout {
     /// column: a header too narrow for its items does not draw over the next column).
     var clipsToBounds = false
     private var clippedSelf = ActionUIWinUISize(width: -1, height: -1)
+    /// Whether the page's entrance (setEntrance) is set, and which setting it is. WinUI plays a
+    /// child's entrance when the child is first laid out after entering the tree, so the page's would
+    /// also play for a screen re-added for another reason (its outer view changed) and for the top
+    /// screen each time the stack itself comes back (a TabView's tab chosen again): it is cleared
+    /// one main-queue turn after the page is laid out, when the screen's entrance has started.
+    private var entranceSet = false
+    private var entranceSetting = 0
 
     /// Around the header's parts, and between the back button and the title.
     static let headerInset = 4.0
@@ -110,6 +122,16 @@ final class NavigationStackLayout {
         try panel.append(page.panel.object)
         panel.measure = { [unowned self] available in measure(available) }
         panel.arrange = { [unowned self] finalSize in arrange(finalSize) }
+    }
+
+    /// The next screen added to the page slides in from `fromX` points beside its place; 0 adds it at once.
+    func setEntrance(_ fromX: Double) {
+        guard actionUIWinUIPanelSetEntrance(page.panel.object.pointer, fromX) else {
+            ActionUIModel.shared.logger.log("NavigationStack: \(WinUIError.last("setting the page's slide"))", .error)
+            return
+        }
+        entranceSet = fromX != 0
+        entranceSetting += 1
     }
 
     /// Shows the back button, the title and `items` (out of the panel, a part takes no keyboard focus
@@ -271,6 +293,17 @@ final class NavigationStackLayout {
         }
         let pageSize = ActionUIWinUISize(width: finalSize.width, height: max(finalSize.height - header - measuredBottom.height, 0))
         page.panel.object.arrange(ActionUIWinUIRect(x: 0, y: header, width: pageSize.width, height: pageSize.height))
+        if entranceSet {
+            // Not now: the screen may be laid out again in this pass, and without the entrance then
+            // WinUI drops the one it registered. A newer setting (another push) waits for its own pass.
+            let setting = entranceSetting
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.entranceSet, self.entranceSetting == setting else { return }
+                    self.setEntrance(0)
+                }
+            }
+        }
         if pageSize.width != clippedPage.width || pageSize.height != clippedPage.height {
             if actionUIWinUIElementSetClipSize(page.panel.object.pointer, pageSize.width, pageSize.height) {
                 clippedPage = pageSize
@@ -340,6 +373,9 @@ final class NavigationStackState {
     var entries: [NavigationEntry] = []
     /// The title last given to the title block.
     var shownTitle: String?
+    /// The screen on top as last shown, and how many screens there were then: a new top slides in.
+    var shownTop: ObjectIdentifier?
+    var shownDepth = 0
     /// Each screen's toolbar items, by the screen's node; the stack's persistent toolbar and its items.
     private var screenBars: [ObjectIdentifier: (screen: RenderNode, bar: NavigationScreenBar)] = [:]
     private(set) var persistentBar: NavigationScreenBar?
@@ -388,6 +424,9 @@ extension NavigationStack: ActionUIWinUIRenderer {
 
     /// As its screens can be made smaller (a ScrollView screen in a column), as a TabView's.
     static func compression(_ node: RenderNode) -> Expansion { StackViews.childrenCompression(node) }
+
+    /// How far beside its place a screen starts sliding in, in points.
+    static let slideDistance = 120.0
 
     static func makeView(_ node: RenderNode) throws(WinUIError) -> WinUIObject {
         guard let back = WinUIObject(adopting: actionUIWinUIBackButtonCreate()) else {
@@ -502,6 +541,16 @@ extension NavigationStack: ActionUIWinUIRenderer {
             node.applyAccessibilityHidden(to: overflowButton)
         }
 
+        // A screen that comes on top by navigating slides in, as a Windows app's page does: from the trailing
+        // side when pushed (or the path replaced), from the leading side when the one above it was popped. The
+        // first screen shows at once.
+        let topID = top.map(ObjectIdentifier.init)
+        if topID != state.shownTop {
+            let fromX = state.shownTop == nil ? 0 : (nodes.count >= state.shownDepth ? Self.slideDistance : -Self.slideDistance)
+            layout.setEntrance(fromX)
+            state.shownTop = topID
+            state.shownDepth = nodes.count
+        }
         layout.page.setItems(top.flatMap { screen in
             screen.outerView.map { [ZStackLayout.Item(view: $0, expansion: screen.expansion, cap: screen.caps)] }
         } ?? [])

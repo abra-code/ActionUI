@@ -17,6 +17,7 @@
 #include <winrt/Microsoft.UI.Input.h>  // InputSystemCursor
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>  // RectangleGeometry, SolidColorBrush
+#include <winrt/Microsoft.UI.Xaml.Media.Animation.h>  // EntranceThemeTransition
 #include <winrt/Windows.UI.h>  // Color
 
 namespace actionui_winui {
@@ -399,6 +400,24 @@ bool actionUIWinUIPanelInsertChild(ActionUIWinUIObject *panel, int32_t index, Ac
             return fail("panel insert child", "the index is out of range");
         }
         children.InsertAt(static_cast<uint32_t>(index), elementFrom(child));
+        return true;
+    });
+}
+
+bool actionUIWinUIPanelSetEntrance(ActionUIWinUIObject *panel, double fromX) {
+    return guarded("panel set entrance", [&]() {
+        muxc::Panel typed = panelFrom(panel);
+        if (!std::isfinite(fromX) || fromX == 0) {
+            typed.ClearValue(muxc::Panel::ChildrenTransitionsProperty());
+            return true;
+        }
+        winrt::Microsoft::UI::Xaml::Media::Animation::EntranceThemeTransition entrance;
+        entrance.FromHorizontalOffset(fromX);
+        entrance.FromVerticalOffset(0);
+        entrance.IsStaggeringEnabled(false);
+        winrt::Microsoft::UI::Xaml::Media::Animation::TransitionCollection transitions;
+        transitions.Append(entrance);
+        typed.ChildrenTransitions(transitions);
         return true;
     });
 }
