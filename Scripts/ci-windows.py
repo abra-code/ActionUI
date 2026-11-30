@@ -235,11 +235,11 @@ PREVIEW_OPTIONS = {
     "CanvasImages": [],
     "CanvasEffects": [],
     "ScrollReaders": ["--set-property", "4", "scrollTo", "230", "--wait"],
-    # The animation modifier: rendered about 2 s after the changes (the delay, then the preview's settle), two 4-second animations part of the way.
+    # The animation modifier: rendered about 2 s after the changes (the delay, then the preview's settle), three 4-second animations part of the way.
     "Animations": ["--set-property", "2", "rotationEffect", "90", "--set-property", "3", "opacity", "0",
                    "--set-property", "4", "scaleEffect", "0.5", "--set-property", "5", "rotationEffect", "45",
                    "--set-property", "6", "rotationEffect", "45", "--set-property", "7", "opacity", "0.2",
-                   "--delay", "1500"],
+                   "--set-property", "8", "cornerRadius", "30", "--delay", "1500"],
     # Colors with the animation modifier, rendered about 2 s after the changes: three 4-second ones half way.
     "AnimatedColors": ["--set-property", "2", "foregroundStyle", "blue", "--set-property", "3", "background", "blue",
                        "--set-property", "5", "foregroundStyle", "blue", "--set-property", "4", "foregroundStyle", "blue",

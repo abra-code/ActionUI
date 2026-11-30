@@ -10,27 +10,28 @@
  changes do not animate.
 
  What moves, with SwiftUI's curves (AnimationTiming): what the box draws itself (ModifierBox), its
- opacity, offset, rotation, scale and shadow, from what the box shows (part of the way through an
- earlier animation too) to the new values, a frame at a time before WinUI draws each frame
+ opacity, offset, rotation, scale, shadow and corner radius, from what the box shows (part of the way
+ through an earlier animation too) to the new values, a frame at a time before WinUI draws each frame
  (CompositionTarget.Rendering), the frame's matrix computed in SwiftUI's order as for a value that does
- not animate. A spring can pass its target and come back, as SwiftUI's does; opacity stays in 0...1
- and a shadow's blur at 0 or more. A new animation starts from rest where the last one was (SwiftUI's
- carries the speed on), as on Linux.
+ not animate. A spring can pass its target and come back, as SwiftUI's does; opacity stays in 0...1,
+ a shadow's blur and a corner radius at 0 or more (and the radius at most half the frame's shorter
+ side, as at rest). No radius is a radius of 0: a corner radius that appears or goes moves too. A
+ new animation starts from rest where the last one was (SwiftUI's carries the speed on), as on Linux.
  The colors the element's sync paints (its background, border, foregroundStyle on a shape or text, a
  fill or stroke) move from the solid color painted before to the new one with the same curve, through
  a WinUI storyboard on the element's brush sampled from the curve (Paint.animating,
  actionUIWinUIElementAnimateBrush); a theme brush as the new paint, or none, changes at once.
  At once: hidden (whose opacity change is not animated, as hidden also stops input), a shadow that
  appears or goes, the scale anchor and the clip shape.
- Not animated yet: corner radius, which the GTK renderer animates; layout (a changed frame, padding or
- alignment, and what moves in a stack because of it, which SwiftUI animates too, and Linux does not);
+ Not animated yet: layout (a changed frame, padding or alignment, and what moves in a stack because of
+ it, which SwiftUI animates too, and Linux does not); a RoundedRectangle's own cornerRadius property;
  the transition modifier's insertion.
 */
 
 import CWinUI
 
 /// What a box draws that an animation moves: opacity, offset, then rotation in degrees, then scale
-/// (BoxGeometry.transform), and the shadow.
+/// (BoxGeometry.transform), the shadow, and the corner radius (0 for square).
 struct BoxVisuals: Equatable {
     var opacity = 1.0
     var offsetX = 0.0
@@ -39,10 +40,12 @@ struct BoxVisuals: Equatable {
     var scaleX = 1.0
     var scaleY = 1.0
     var shadow: BoxGeometry.Shadow?
+    var cornerRadius = 0.0
 
     init() {}
 
     init(_ geometry: BoxGeometry) {
+        cornerRadius = geometry.cornerRadius ?? 0
         opacity = geometry.opacity
         offsetX = geometry.offset.x
         offsetY = geometry.offset.y
@@ -64,6 +67,7 @@ struct BoxVisuals: Equatable {
         result.rotation = mix(from.rotation, to.rotation)
         result.scaleX = mix(from.scaleX, to.scaleX)
         result.scaleY = mix(from.scaleY, to.scaleY)
+        result.cornerRadius = max(mix(from.cornerRadius, to.cornerRadius), 0)
         if let start = from.shadow, let end = to.shadow {
             let color = ActionUIWinUIColor(red: unit(mix(start.color.red, end.color.red)),
                                            green: unit(mix(start.color.green, end.color.green)),

@@ -61,13 +61,22 @@
             { "type": "Rectangle", "id": 7, "properties": { "foregroundStyle": "teal", "frame": { "width": 60, "height": 60 }, "opacity": 1, "animation": { "curve": "linear", "duration": 0.3, "delay": 30 } } },
             { "type": "Text", "id": 22, "properties": { "text": "delay 30 s\nto opacity 0.2" } }
           ]
+        },
+        {
+          "type": "VStack",
+          "id": 23,
+          "properties": { "spacing": 16 },
+          "children": [
+            { "type": "Rectangle", "id": 8, "properties": { "foregroundStyle": "brown", "frame": { "width": 60, "height": 60 }, "animation": { "curve": "linear", "duration": 4 } } },
+            { "type": "Text", "id": 24, "properties": { "text": "linear 4 s\nto corner radius 30" } }
+          ]
         }
       ]
     },
     {
       "type": "Text",
       "id": 30,
-      "properties": { "text": "Captured about 2 s after the changes: red and blue part of the way, green, orange and purple at their new values, teal not yet changed." }
+      "properties": { "text": "Captured about 2 s after the changes: red, blue and brown part of the way, green, orange and purple at their new values, teal not yet changed." }
     }
   ]
 }

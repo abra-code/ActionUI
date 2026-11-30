@@ -50,9 +50,9 @@
    shadow, applied after it, stay unfaded).
  - hidden keeps the element's space, as SwiftUI's .hidden() does: the box draws nothing and lets the
    pointer through. Its controls lose keyboard focus and accessibility tools skip it (RenderNode).
- - animation moves the opacity, offset, rotation, scale and shadow to their new values with the
-   element's curve, a frame at a time (BoxAnimation), and a new background or border color moves
-   from the old one (Paint.animating); the rest changes at once.
+ - animation moves the opacity, offset, rotation, scale, shadow and corner radius to their new
+   values with the element's curve, a frame at a time (BoxAnimation), and a new background or border
+   color moves from the old one (Paint.animating); the rest changes at once.
 
  - shadow: a drop shadow in the shape of what the frame draws (background and content), not of the
    box, as SwiftUI's: its color (else black at 0.33, SwiftUI's), blurred as SwiftUI blurs it (its
@@ -475,15 +475,31 @@ final class ModifierBox {
         animator?.run(from: start, to: visuals, timing: timing)
     }
 
-    /// Draws `visuals` on the box: its opacity, and the frame's transform and shadow.
+    /// Draws `visuals` on the box: its opacity, the corner radius, and the frame's transform and shadow.
     private func draw(_ visuals: BoxVisuals) {
         var moves = drawn
         moves.opacity = visuals.opacity
+        moves.cornerRadius = visuals.cornerRadius
         let effectsChanged = moves != visuals
+        let radiusChanged = drawn.cornerRadius != visuals.cornerRadius
         drawn = visuals
         applyOpacity()
+        if radiusChanged {
+            applyCornerRadius()
+        }
         if effectsChanged {
             applyEffects()
+        }
+    }
+
+    /// Rounds the rounded box's corners by the radius drawn, at most half the frame's shorter side, as
+    /// SwiftUI's rounded rectangle (WinUI clamps each axis on its own, which would make the corners
+    /// elliptical).
+    private func applyCornerRadius() {
+        guard let rounded else { return }
+        let radius = min(drawn.cornerRadius, min(frameSize.width, frameSize.height) / 2)
+        if !actionUIWinUIRoundedBoxSetCornerRadius(rounded.pointer, max(radius, 0)) {
+            ActionUIModel.shared.logger.log("ModifierBox: \(WinUIError.last("rounding an element's corners"))", .error)
         }
     }
 
@@ -786,14 +802,9 @@ final class ModifierBox {
         let frame = ActionUIWinUIRect(x: Double(StackSolver.centeredStart(length: width, available: boxWidth)),
                                       y: Double(StackSolver.centeredStart(length: height, available: boxHeight)),
                                       width: Double(width), height: Double(height))
-        if let rounded {
-            // At most half the shorter side, as SwiftUI's rounded rectangle (WinUI clamps each axis on
-            // its own, which would make the corners elliptical).
-            let radius = min(geometry.cornerRadius ?? 0, Double(min(width, height)) / 2)
-            if !actionUIWinUIRoundedBoxSetCornerRadius(rounded.pointer, max(radius, 0)) {
-                ActionUIModel.shared.logger.log("ModifierBox: \(WinUIError.last("rounding an element's corners"))", .error)
-            }
-        }
+        let resized = frameSize != (frame.width, frame.height)
+        frameSize = (frame.width, frame.height)
+        applyCornerRadius()
         frameView.arrange(frame)
         shadowHost?.arrange(frame)
         borderShape?.arrange(frame)
@@ -801,11 +812,8 @@ final class ModifierBox {
             overlay.view.arrange(decorationRect(overlay, desired: overlayDesired, in: frame, alignment: geometry.overlayAlignment))
         }
         // The transform's center and anchor, the clip shape and the shadow follow the frame's size.
-        if frameSize != (frame.width, frame.height) {
-            frameSize = (frame.width, frame.height)
-            if drawnGeometry.hasTransform || geometry.clipShape != nil || drawn.shadow != nil {
-                applyEffects()
-            }
+        if resized, drawnGeometry.hasTransform || geometry.clipShape != nil || drawn.shadow != nil {
+            applyEffects()
         }
     }
 
