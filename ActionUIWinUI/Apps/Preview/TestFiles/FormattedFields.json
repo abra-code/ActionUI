@@ -1,0 +1,13 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "alignment": "leading", "padding": 16, "spacing": 10, "frame": { "width": 360 } },
+  "children": [
+    { "type": "TextField", "id": 2, "properties": { "title": "Decimal", "format": "decimal", "value": 1234.5 } },
+    { "type": "TextField", "id": 3, "properties": { "title": "Currency", "format": "currency", "currencyCode": "USD", "value": 9.99 } },
+    { "type": "TextField", "id": 4, "properties": { "title": "Percent", "format": "percent", "value": 0.25 } },
+    { "type": "TextField", "id": 5, "properties": { "title": "Integer", "format": "integer", "value": 42, "valueChangeActionID": "integer.changed" } },
+    { "type": "TextField", "id": 6, "properties": { "title": "Rounded", "format": "currency", "currencyCode": "EUR", "fractionLength": 2, "value": 19.999 } },
+    { "type": "Text", "id": 7, "properties": { "text": "Expected (en-US): 1,234.5; $9.99; 25%; 77abc typed into the integer field (value 77); 19.999 in euros shown as 20.00 with the euro sign." } }
+  ]
+}

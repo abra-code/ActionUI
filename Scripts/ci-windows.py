@@ -171,6 +171,10 @@ PREVIEW_OPTIONS = {
                  "--expect-action", "count.changed", "--on-action", "count.changed", "7", "Stepped up three times"],
     "ContentUnavailable": [],
     "Gauges": ["--set-value", "7", "80"],
+    # Number formats: each value as the locale writes it; text typed into the integer field sets the value from the
+    # number it starts with; a value is shown rounded to the format.
+    "FormattedFields": ["--set-text", "5", "77abc", "--expect-action", "integer.changed",
+                        "--wait"],
     "SecureFields": ["--set-text", "4", "hunter2", "--expect-action", "typed.changed",
                      "--on-action", "typed.changed", "5", "The field's text changed",
                      "--forbid-action", "empty.changed", "--forbid-action", "filled.changed"],

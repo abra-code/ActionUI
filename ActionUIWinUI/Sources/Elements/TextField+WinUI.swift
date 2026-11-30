@@ -19,7 +19,9 @@
    on Linux (measured on macOS); a title labelsHidden hides makes it a row without a title. Being in a
    Form is read when the element is made.
 
- Not yet: axis vertical (several lines), number formats, textContentType, multilineTextAlignment
+ A number format shows the value as the user's locale writes it (FormattedTextField).
+
+ Not yet: axis vertical (several lines), textContentType, multilineTextAlignment
  (SwiftUI lines up a field's text with it; Linux neither); Preview's UI Automation
  operations reach a field in a Form only through its layout (none does yet). Leaving the field is
  WinUI's LostFocus; whether it also comes when the window is deactivated or a context menu opens
@@ -57,12 +59,26 @@ extension TextField: ActionUIWinUIRenderer {
                     return
                 }
             }
+            let props = Props(node.properties)
+            if let format = props.format {
+                FormattedTextField.userChanged(box, node, format: format)
+                return
+            }
             TextField.userEditedText(text, element: node.element, model: node.model, windowUUID: node.windowModel.windowUUID,
-                                     props: Props(node.properties))
+                                     props: props)
         }
-        WinUIEvents.connect(box, actionUIWinUITextBoxOnSubmit, "a TextBox's submit") { [weak node] in
-            guard let node, node.isAttached else { return }
-            TextField.userSubmitted(element: node.element, model: node.model, windowUUID: node.windowModel.windowUUID, props: Props(node.properties))
+        WinUIEvents.connect(box, actionUIWinUITextBoxOnSubmit, "a TextBox's submit") { [weak node, weak box] in
+            guard let node, let box, node.isAttached else { return }
+            let props = Props(node.properties)
+            if let format = props.format {
+                FormattedTextField.commit(box, node, format: format)
+            }
+            TextField.userSubmitted(element: node.element, model: node.model, windowUUID: node.windowModel.windowUUID, props: props)
+        }
+        // A formatted field takes the value its text shows when editing begins, as SwiftUI's.
+        WinUIEvents.connect(box, actionUIWinUIElementOnFocusChanged, "a TextBox's focus") { [weak node, weak box] in
+            guard let node, let box, node.isAttached, let format = Props(node.properties).format else { return }
+            FormattedTextField.focusChanged(box, node, format: format)
         }
         return try inFormLayout(node, box)
     }
@@ -107,7 +123,9 @@ extension TextField: ActionUIWinUIRenderer {
         // Set only when it differs (the shim compares too): setting it moves the caret, and WinUI
         // reports the change, which the handler then knows to skip.
         var ok = true
-        if currentText(view) != text {
+        if let format = props.format {
+            FormattedTextField.update(view, node, format: format)
+        } else if currentText(view) != text {
             ok = actionUIWinUITextBoxSetText(view.pointer, text)
             if ok {
                 state?.pendingSet = text
@@ -135,6 +153,12 @@ extension TextField: ActionUIWinUIRenderer {
 @MainActor final class TextFieldState: TitledControlHolder {
     var placeholder: String?
     var pendingSet: String?
+    /// A formatted field's value (the model's String) as it last showed or wrote it: an update that finds
+    /// another comes from the program and replaces the text, also while the user edits
+    /// (FormattedTextField). And whether the focus is in the field: a window that becomes active again
+    /// gives the focus back to the field that kept it, which is no new editing.
+    var formattedValue: String?
+    var editing = false
     /// A TextField or SecureField in a Form: its title before it, in the Form's label column.
     var layout: TitledControlLayout?
     var titledControl: WinUIObject? { layout?.control }
