@@ -4,6 +4,7 @@
 #include "ShimInternal.h"
 
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -254,6 +255,41 @@ bool actionUIWinUITextBoxSetMultiline(ActionUIWinUIObject *textBox) {
     });
 }
 
+bool actionUIWinUITextBoxSetFieldLines(ActionUIWinUIObject *textBox, uint32_t minLines, uint32_t maxLines, double lineHeight) {
+    return guarded("text box set field lines", [&]() {
+        muxc::TextBox typed = objectAs<muxc::TextBox>(textBox, L"TextBox");
+        if (!(std::isfinite(lineHeight) && lineHeight > 0 && lineHeight < 10000)) {
+            return fail("text box set field lines", "the line height must be a positive number");
+        }
+        typed.AcceptsReturn(true);
+        typed.TextWrapping(mux::TextWrapping::Wrap);
+        // Scrolled by the wheel and the caret, without a scroll bar, as a macOS text field scrolls its lines.
+        muxc::ScrollViewer::SetVerticalScrollBarVisibility(typed, muxc::ScrollBarVisibility::Hidden);
+        // The box around the lines: the theme's text control padding and border (WinUI's 10,5,6,6 and 1).
+        mux::Thickness padding{10, 5, 6, 6};
+        mux::Thickness border{1, 1, 1, 1};
+        try {
+            mux::ResourceDictionary resources = mux::Application::Current().Resources();
+            if (auto found = resources.Lookup(winrt::box_value(L"TextControlThemePadding")).try_as<mux::Thickness>()) {
+                padding = *found;
+            }
+            if (auto found = resources.Lookup(winrt::box_value(L"TextControlBorderThemeThickness")).try_as<mux::Thickness>()) {
+                border = *found;
+            }
+        } catch (winrt::hresult_error const &) {
+        }
+        double chrome = padding.Top + padding.Bottom + border.Top + border.Bottom;
+        uint32_t least = minLines > 0 ? minLines : 1;
+        typed.MinHeight(least * lineHeight + chrome);
+        if (maxLines > 0) {
+            typed.MaxHeight((maxLines > least ? maxLines : least) * lineHeight + chrome);
+        } else {
+            typed.ClearValue(mux::FrameworkElement::MaxHeightProperty());
+        }
+        return true;
+    });
+}
+
 bool actionUIWinUITextBoxSetReadOnly(ActionUIWinUIObject *textBox, bool readOnly) {
     return guarded("text box set read only", [&]() {
         muxc::TextBox typed = objectAs<muxc::TextBox>(textBox, L"TextBox");
@@ -284,11 +320,37 @@ bool actionUIWinUITextBoxOnSubmit(ActionUIWinUIObject *textBox, ActionUIWinUICal
                            [&](std::shared_ptr<EventHandler> const &holder) {
                                // A TextBox or a PasswordBox: both are Controls with these events.
                                muxc::Control typed = objectAs<muxc::Control>(textBox, L"TextBox or PasswordBox");
-                               typed.KeyDown([holder](auto &&, mux::Input::KeyRoutedEventArgs const &args) {
-                                   if (args.Key() == winrt::Windows::System::VirtualKey::Enter) {
-                                       holder->fire();
+                               typed.KeyDown([holder](wf::IInspectable const &sender, mux::Input::KeyRoutedEventArgs const &args) {
+                                   if (args.Key() != winrt::Windows::System::VirtualKey::Enter) {
+                                       return;
                                    }
+                                   // A field of several lines submits from PreviewKeyDown below only: a modified
+                                   // Return it does not take for a new line must not submit here.
+                                   if (muxc::TextBox box = sender.try_as<muxc::TextBox>(); box != nullptr && box.AcceptsReturn()) {
+                                       return;
+                                   }
+                                   holder->fire();
                                });
+                               // A field of several lines (actionUIWinUITextBoxSetFieldLines) takes Return for a new
+                               // line itself, so KeyDown never sees it: Return alone submits before it does, as in a
+                               // one-line field; Shift, Control or Alt with Return inserts the new line, as Option and
+                               // Control with Return do in a macOS text field.
+                               if (muxc::TextBox box = typed.try_as<muxc::TextBox>(); box != nullptr) {
+                                   winrt::weak_ref<muxc::TextBox> weak = box;
+                                   box.PreviewKeyDown([holder, weak](auto &&, mux::Input::KeyRoutedEventArgs const &args) {
+                                       muxc::TextBox strong = weak.get();
+                                       if (strong == nullptr || !strong.AcceptsReturn()
+                                           || args.Key() != winrt::Windows::System::VirtualKey::Enter) {
+                                           return;
+                                       }
+                                       bool modified = (GetKeyState(VK_SHIFT) & 0x8000) != 0 || (GetKeyState(VK_CONTROL) & 0x8000) != 0
+                                           || (GetKeyState(VK_MENU) & 0x8000) != 0;
+                                       if (!modified) {
+                                           args.Handled(true);
+                                           holder->fire();
+                                       }
+                                   });
+                               }
                                typed.LostFocus([holder](auto &&, auto &&) { holder->fire(); });
                            });
 }

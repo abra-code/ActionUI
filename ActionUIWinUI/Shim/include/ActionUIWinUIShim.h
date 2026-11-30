@@ -611,6 +611,12 @@ ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetPlaceholder(ActionUIWinUIObject *
 // Makes the box an editor of several lines: Return starts a new line, lines wrap at words, and a
 // vertical scroll bar shows when the text is taller than the box.
 ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetMultiline(ActionUIWinUIObject *textBox);
+// Makes the box a text field of several lines (SwiftUI's TextField with axis vertical): lines wrap at words and the
+// box grows with them from `minLines` (at least 1) to `maxLines` (0: no most), each `lineHeight` points, inside the
+// theme's padding and border; past the most, the text scrolls without a scroll bar. Return alone still submits
+// (actionUIWinUITextBoxOnSubmit); Shift, Control or Alt with Return starts a new line.
+ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetFieldLines(ActionUIWinUIObject *textBox, uint32_t minLines, uint32_t maxLines,
+                                                          double lineHeight);
 // Whether the text can only be read, selected and copied (the caret stays, for selecting).
 ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetReadOnly(ActionUIWinUIObject *textBox, bool readOnly);
 // TextChanged: the text changed, by the user and also by actionUIWinUITextBoxSetText (WinUI reports

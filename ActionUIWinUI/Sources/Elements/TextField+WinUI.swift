@@ -21,7 +21,17 @@
 
  A number format shows the value as the user's locale writes it (FormattedTextField).
 
- Not yet: axis vertical (several lines), textContentType, multilineTextAlignment
+ axis vertical makes a field of several lines, as SwiftUI's TextField(axis: .vertical) on macOS: its
+ lines wrap and it grows with them, between the fewest and most lines lineLimit gives (a line being one
+ of the field's font), and past the most its text scrolls without a scroll bar. Return alone submits, as
+ in a one-line field; Shift, Control or Alt with Return starts a new line (Option or Control with
+ Return on macOS). Its line breaks are read as "\n", as TextEditor reads them (a TextBox keeps "\r").
+ A number format keeps a field to one line, as on Apple.
+
+ Not yet: in a field of several lines without an actionID, Return presses no default button (the field
+ takes the key before WinUI's accelerators see it; the GTK renderer activates the window's default);
+ the axis and a format changed at run time (a field keeps the kind it was made as); textContentType,
+ multilineTextAlignment
  (SwiftUI lines up a field's text with it; Linux neither); Preview's UI Automation
  operations reach a field in a Form only through its layout (none does yet). Leaving the field is
  WinUI's LostFocus; whether it also comes when the window is deactivated or a context menu opens
@@ -48,9 +58,14 @@ extension TextField: ActionUIWinUIRenderer {
         guard let box = WinUIObject(adopting: actionUIWinUITextBoxCreate()) else {
             throw WinUIError.last("creating a TextBox")
         }
-        node.state = TextFieldState()
+        let state = TextFieldState()
+        // Read when the field is made, as being in a Form is: nothing undoes a field's lines.
+        let props = Props(node.properties)
+        state.severalLines = props.axis == .vertical && props.format == nil
+        node.state = state
         WinUIEvents.connect(box, actionUIWinUITextBoxOnTextChanged, "a TextBox's text change") { [weak node, weak box] in
-            guard let node, let box, node.isAttached, let text = currentText(box) else { return }
+            // With "\n" for each line break: a TextBox keeps them as "\r" (a field of several lines).
+            guard let node, let box, node.isAttached, let text = TextEditor.editorText(box) else { return }
             // The report of an update's own change (WinUI reports it later, maybe merged with a
             // second one: the text is then the last set): not the user's.
             if let state = node.state as? TextFieldState, let pending = state.pendingSet {
@@ -114,6 +129,9 @@ extension TextField: ActionUIWinUIRenderer {
         // In a Form the view is the layout; the field is its control.
         let view = state?.layout?.control ?? view
         node.applyTextAppearance(to: view, what: "a TextField")
+        if state?.severalLines == true {
+            showLines(view, node, props, state)
+        }
         let text = node.model.value as? String ?? props.initialValue
         var placeholder = props.prompt ?? props.title
         if let layout = state?.layout {
@@ -125,10 +143,10 @@ extension TextField: ActionUIWinUIRenderer {
         var ok = true
         if let format = props.format {
             FormattedTextField.update(view, node, format: format)
-        } else if currentText(view) != text {
+        } else if TextEditor.editorText(view) != TextEditor.lineFeeds(text) {
             ok = actionUIWinUITextBoxSetText(view.pointer, text)
             if ok {
-                state?.pendingSet = text
+                state?.pendingSet = TextEditor.lineFeeds(text)
             }
         }
         let placed = state?.placeholder == placeholder || actionUIWinUITextBoxSetPlaceholder(view.pointer, placeholder)
@@ -137,6 +155,43 @@ extension TextField: ActionUIWinUIRenderer {
         }
         if !(ok && placed) {
             ActionUIModel.shared.logger.log("TextField: \(WinUIError.last("showing a TextField"))", .error)
+        }
+    }
+
+    /// Makes `box` a field of several lines, its height between the fewest and most lines lineLimit gives
+    /// (lineRange), a line being the height of a line of the field's font.
+    static func showLines(_ box: WinUIObject, _ node: RenderNode, _ props: Props, _ state: TextFieldState?) {
+        let range = lineRange(props.lineLimit)
+        let font = TextAppearance.winUIFont(node.textAppearance.font)
+        var width = 0.0
+        var height = 0.0
+        guard actionUIWinUIMeasureText("Ag", font.size > 0 ? font.size : 14, font.weight > 0 ? font.weight : 400, &width, &height),
+              height.isFinite, height > 0 else {
+            ActionUIModel.shared.logger.log("TextField: \(WinUIError.last("measuring a line"))", .error)
+            return
+        }
+        let lines = FieldLines(min: range.min, max: range.max, lineHeight: height)
+        guard state?.lines != lines else { return }
+        // At most 1000 lines either way: a huge lineLimit would make a box too tall to lay out.
+        if actionUIWinUITextBoxSetFieldLines(box.pointer, UInt32(min(range.min, 1000)), UInt32(min(range.max ?? 0, 1000)), height) {
+            state?.lines = lines
+        } else {
+            ActionUIModel.shared.logger.log("TextField: \(WinUIError.last("making a field of several lines"))", .error)
+        }
+    }
+
+    /// The fewest and most lines `lineLimit` shows on a vertical field, as SwiftUI reads it (as the GTK
+    /// renderer's VerticalTextField): lineLimit n is at most n lines, from 1 (SwiftUI reserves no space
+    /// without reservesSpace); a range at least its min and at most its max; none, from 1 without a most.
+    static func lineRange(_ lineLimit: Props.LineLimit?) -> (min: Int, max: Int?) {
+        switch lineLimit {
+        case .exact(let lines):
+            return (1, max(lines, 1))
+        case .range(let lower, let upper):
+            let least = max(lower ?? 1, 1)
+            return (least, upper.map { max($0, least) })
+        case nil:
+            return (1, nil)
         }
     }
 
@@ -159,7 +214,18 @@ extension TextField: ActionUIWinUIRenderer {
     /// gives the focus back to the field that kept it, which is no new editing.
     var formattedValue: String?
     var editing = false
+    /// A field of several lines (axis vertical without a format, read when it is made), and its lines as
+    /// last set.
+    var severalLines = false
+    var lines: FieldLines?
     /// A TextField or SecureField in a Form: its title before it, in the Form's label column.
     var layout: TitledControlLayout?
     var titledControl: WinUIObject? { layout?.control }
+}
+
+/// The fewest and most lines of a field of several lines, and a line's height.
+struct FieldLines: Equatable {
+    var min: Int
+    var max: Int?
+    var lineHeight: Double
 }

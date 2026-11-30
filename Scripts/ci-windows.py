@@ -175,6 +175,10 @@ PREVIEW_OPTIONS = {
     # number it starts with; a value is shown rounded to the format.
     "FormattedFields": ["--set-text", "5", "77abc", "--expect-action", "integer.changed",
                         "--wait"],
+    # Fields of several lines (axis vertical): their heights between lineLimit's fewest and most lines, a field
+    # that grows with three typed lines, and a text with a line break that is no change (the TextBox keeps it as "\r").
+    "VerticalFields": ["--set-text", "5", "one\rtwo\rthree", "--expect-action", "typed.changed",
+                       "--forbid-action", "loaded.changed", "--wait"],
     "SecureFields": ["--set-text", "4", "hunter2", "--expect-action", "typed.changed",
                      "--on-action", "typed.changed", "5", "The field's text changed",
                      "--forbid-action", "empty.changed", "--forbid-action", "filled.changed"],

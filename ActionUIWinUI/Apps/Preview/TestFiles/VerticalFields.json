@@ -1,0 +1,14 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "alignment": "leading", "padding": 16, "spacing": 10, "frame": { "width": 320 } },
+  "children": [
+    { "type": "TextField", "id": 2, "properties": { "prompt": "Grows from one line", "axis": "vertical" } },
+    { "type": "TextField", "id": 3, "properties": { "prompt": "At least 3 lines", "axis": "vertical", "lineLimit": { "min": 3 } } },
+    { "type": "TextField", "id": 4, "properties": { "axis": "vertical", "lineLimit": 2, "text": "At most two lines: this text is long enough to wrap onto a third line and a fourth, which scroll." } },
+    { "type": "TextField", "id": 5, "properties": { "prompt": "Typed into", "axis": "vertical", "valueChangeActionID": "typed.changed" } },
+    { "type": "TextField", "id": 6, "properties": { "prompt": "A number format keeps one line", "axis": "vertical", "format": "decimal", "value": 2.5 } },
+    { "type": "TextField", "id": 8, "properties": { "axis": "vertical", "text": "A first line\nand a second", "valueChangeActionID": "loaded.changed" } },
+    { "type": "Text", "id": 7, "properties": { "text": "Expected: one line; three lines; two lines of wrapped text; three typed lines; 2.5 on one line; two lines of text." } }
+  ]
+}
