@@ -61,6 +61,8 @@
 //   --wait                   lets the changes the operations before it made reach the screen before
 //                            the next operation on screen (a screen pushed by an invoke, then its
 //                            back button)
+//   --theme THEME            shows the window's content in THEME from then on: "dark", "light" or
+//                            "default" (the app's), as the system's mode switched while running
 //   --max-instances ID N     fails when element ID holds more than N template instances when the
 //                            window is rendered (a lazy stack made rows out of view)
 //   --expect-action ACTION   fails unless the action ACTION fired; repeatable
@@ -115,7 +117,7 @@ final class Preview {
     enum Operation {
         case invoke(Int), invokeRow(Int, Int), invokePart(Int, Int), selectPart(Int, Int), toggle(Int), setText(Int, String), scroll(Int, Double, Double), scrollRow(Int, Int), expectRowName(Int, Int, String), invokeMenuItem(Int, Int), toggleMenuItem(Int, Int),
              drag(Int, Double, Double, Double, Double), wheel(Int, Double, Double, Double, Double), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), delay(Int), expectState(Int, String, String), expectAutomation(Int, String, String),
-             setProperty(Int, String, String), setValue(Int, String), addRow(Int, String), addRows(Int, Int, String), setPath(Int, [Int]), setState(Int, String, String), wait
+             setProperty(Int, String, String), setValue(Int, String), addRow(Int, String), addRows(Int, Int, String), setPath(Int, [Int]), setState(Int, String, String), wait, theme(ActionUIWinUITheme)
 
         var viewID: Int {
             switch self {
@@ -123,7 +125,7 @@ final class Preview {
                  .drag(let id, _, _, _, _), .wheel(let id, _, _, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectState(let id, _, _), .expectAutomation(let id, _, _),
                  .addRow(let id, _), .addRows(let id, _, _), .setPath(let id, _), .setState(let id, _, _):
                 return id
-            case .wait, .delay:
+            case .wait, .delay, .theme:
                 return 0
             }
         }
@@ -132,7 +134,7 @@ final class Preview {
         /// input as the UI thread takes it), so an operation on screen after it waits.
         var showsLater: Bool {
             switch self {
-            case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .wheel, .delay: true
+            case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .wheel, .delay, .theme: true
             case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectState, .expectAutomation: false
             }
         }
@@ -268,6 +270,15 @@ final class Preview {
             }
             if case .wait = operation {
                 say("waiting for the changes to be shown")
+                continue
+            }
+            if case .theme(let theme) = operation {
+                guard let window, actionUIWinUIWindowSetTheme(window.pointer, theme) else {
+                    say(WinUIError.last("setting the window's theme").description)
+                    invocationsWorked = false
+                    continue
+                }
+                say("set the window's theme to \(theme == ActionUIWinUIThemeDark ? "dark" : theme == ActionUIWinUIThemeLight ? "light" : "the app's")")
                 continue
             }
             if case .delay(let milliseconds) = operation {
@@ -440,7 +451,7 @@ final class Preview {
                 let value: Any = text == "true" ? true : text == "false" ? false : (Double(text).map { $0 as Any } ?? text)
                 worked = ActionUIModel.shared.setElementState(windowUUID: "preview", viewID: viewID, key: key, value: value)
                 what = "set the state \(key) to \(text) of"
-            case .wait, .delay:
+            case .wait, .delay, .theme:
                 continue
             case .addRow(_, let text):
                 let columns = text.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
@@ -786,6 +797,10 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
         } else if option == "--wait" {
             preview.invocations.append(.wait)
             index += 1
+        } else if option == "--theme", index + 1 < arguments.count,
+                  let theme = ["dark": ActionUIWinUIThemeDark, "light": ActionUIWinUIThemeLight, "default": ActionUIWinUIThemeDefault][arguments[index + 1]] {
+            preview.invocations.append(.theme(theme))
+            index += 2
         } else if option == "--add-rows", index + 3 < arguments.count, let viewID = Int(arguments[index + 1]),
                   let count = Int(arguments[index + 2]), count >= 0 {
             preview.invocations.append(.addRows(viewID, count, arguments[index + 3]))

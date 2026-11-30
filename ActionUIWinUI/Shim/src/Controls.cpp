@@ -119,16 +119,16 @@ mux::FrameworkElement namedDescendant(mux::DependencyObject const &node, wchar_t
     return nullptr;
 }
 
-// The swatch's outline: the theme's control stroke, else a light gray.
-media::Brush swatchStroke() {
+// Outlines the swatch with the theme's control stroke, following the theme (light, dark); else a light gray.
+void outlineSwatch(muxc::Border const &swatch) {
+    constexpr wchar_t const *key = L"ControlStrokeColorDefaultBrush";
     try {
-        wf::IInspectable found = mux::Application::Current().Resources().Lookup(winrt::box_value(L"ControlStrokeColorDefaultBrush"));
-        if (media::Brush brush = found.try_as<media::Brush>()) {
-            return brush;
-        }
+        swatch.BorderBrush(themeBrushFor(swatch, key));
+        followThemeBrush(swatch, muxc::Border::BorderBrushProperty(), key);
+        return;
     } catch (winrt::hresult_error const &) {
     }
-    return media::SolidColorBrush(winrt::Windows::UI::Color{0x40, 0, 0, 0});
+    swatch.BorderBrush(media::SolidColorBrush(winrt::Windows::UI::Color{0x40, 0, 0, 0}));
 }
 
 // A color button's picker, in its flyout.
@@ -161,7 +161,7 @@ ActionUIWinUIObject *actionUIWinUIColorButtonCreate(void) {
         swatch.Height(16);
         swatch.CornerRadius(mux::CornerRadius{2, 2, 2, 2});
         swatch.BorderThickness(mux::Thickness{1, 1, 1, 1});
-        swatch.BorderBrush(swatchStroke());
+        outlineSwatch(swatch);
         media::SolidColorBrush fill(winrt::Windows::UI::Color{0, 0, 0, 0});
         swatch.Background(fill);
         button.Content(swatch);

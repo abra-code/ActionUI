@@ -8,6 +8,8 @@
 #include <cstdlib>  // malloc
 #include <cstring>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Text.h>
@@ -20,6 +22,8 @@
 #include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 #include <winrt/Microsoft.UI.Xaml.Shapes.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.UI.ViewManagement.h>  // AccessibilitySettings: high contrast
+#include <winrt/Windows.UI.Xaml.Interop.h>     // xaml_typename
 
 namespace media = winrt::Microsoft::UI::Xaml::Media;
 namespace animation = winrt::Microsoft::UI::Xaml::Media::Animation;
@@ -61,6 +65,170 @@ media::Brush actionui_winui::brushFor(const ActionUIWinUIColor *color, const cha
 
 namespace {
 
+// `key` in `dictionary` for the first of the theme dictionaries named `themes` that has it: in its theme
+// dictionaries, then in its merged dictionaries (the last merged first, as XAML looks them up), then among its
+// own keys; nullptr when none has it. WinUI's own resources (XamlControlsResources) keep each brush's light,
+// dark ("Default") and high contrast versions in theme dictionaries.
+wf::IInspectable findForTheme(mux::ResourceDictionary const &dictionary, wf::IInspectable const &key,
+                              std::vector<winrt::hstring> const &themes, int depth) {
+    if (depth > 8) {
+        return nullptr;
+    }
+    wf::Collections::IMap<wf::IInspectable, wf::IInspectable> themeDictionaries = dictionary.ThemeDictionaries();
+    for (winrt::hstring const &theme : themes) {
+        wf::IInspectable name = winrt::box_value(theme);
+        if (!themeDictionaries.HasKey(name)) {
+            continue;
+        }
+        if (mux::ResourceDictionary themed = themeDictionaries.Lookup(name).try_as<mux::ResourceDictionary>(); themed != nullptr) {
+            if (wf::IInspectable found = findForTheme(themed, key, themes, depth + 1); found != nullptr) {
+                return found;
+            }
+        }
+    }
+    wf::Collections::IVector<mux::ResourceDictionary> merged = dictionary.MergedDictionaries();
+    for (uint32_t index = merged.Size(); index > 0; index--) {
+        if (wf::IInspectable found = findForTheme(merged.GetAt(index - 1), key, themes, depth + 1); found != nullptr) {
+            return found;
+        }
+    }
+    return dictionary.HasKey(key) ? dictionary.Lookup(key) : nullptr;
+}
+
+// The theme dictionaries `element`'s theme reads, in order: high contrast, dark or light, then "Default" (the
+// one XAML falls back to; WinUI's dark one).
+std::vector<winrt::hstring> themeNames(mux::FrameworkElement const &element) {
+    bool highContrast = false;
+    try {
+        highContrast = winrt::Windows::UI::ViewManagement::AccessibilitySettings().HighContrast();
+    } catch (winrt::hresult_error const &) {
+    }
+    if (highContrast) {
+        return {L"HighContrast", L"Default"};
+    }
+    return {element.ActualTheme() == mux::ElementTheme::Dark ? L"Dark" : L"Light", L"Default"};
+}
+
+// The theme brushes an element follows (followThemeBrush), as property, key, property, key... in an attached
+// property of the shim's own. Never freed: XAML may still read it while the process ends.
+mux::DependencyProperty followedThemeBrushes() {
+    // In a struct of its own: C++/WinRT's projected types cannot be made with new.
+    struct Holder {
+        mux::DependencyProperty property;
+    };
+    static Holder *holder = new Holder{mux::DependencyProperty::RegisterAttached(
+        L"ActionUIFollowedThemeBrushes", winrt::xaml_typename<wf::IInspectable>(), winrt::xaml_typename<mux::FrameworkElement>(),
+        mux::PropertyMetadata{nullptr})};
+    return holder->property;
+}
+
+// What `element` follows (followThemeBrush), nullptr when nothing.
+wf::Collections::IVector<wf::IInspectable> followedBy(mux::FrameworkElement const &element) {
+    wf::IInspectable value = element.GetValue(followedThemeBrushes());
+    return value != nullptr ? value.try_as<wf::Collections::IVector<wf::IInspectable>>() : nullptr;
+}
+
+// Paints what `element` follows again, as its theme has it now.
+void paintFollowedThemeBrushes(mux::FrameworkElement const &element) {
+    wf::Collections::IVector<wf::IInspectable> followed = followedBy(element);
+    if (followed == nullptr) {
+        return;
+    }
+    for (uint32_t index = 0; index + 1 < followed.Size(); index += 2) {
+        mux::DependencyProperty property = followed.GetAt(index).as<mux::DependencyProperty>();
+        winrt::hstring key = winrt::unbox_value<winrt::hstring>(followed.GetAt(index + 1));
+        element.SetValue(property, themeBrushFor(element, key));
+    }
+}
+
+} // namespace
+
+namespace {
+
+// The key of the color a theme brush paints with in WinUI's theme resources: the brush's key without "Brush"
+// ("TextFillColorSecondaryBrush" paints "TextFillColorSecondary"), or the page background's color. Empty when the
+// key does not end in "Brush".
+winrt::hstring colorKeyOf(winrt::hstring const &brushKey) {
+    if (brushKey == L"ApplicationPageBackgroundThemeBrush") {
+        return L"SolidBackgroundFillColorBase";
+    }
+    std::wstring_view view = brushKey;
+    constexpr std::wstring_view suffix = L"Brush";
+    if (view.size() > suffix.size() && view.substr(view.size() - suffix.size()) == suffix) {
+        return winrt::hstring(view.substr(0, view.size() - suffix.size()));
+    }
+    return {};
+}
+
+} // namespace
+
+media::Brush actionui_winui::themeBrushFor(mux::FrameworkElement const &element, winrt::hstring const &key) {
+    mux::ResourceDictionary resources = mux::Application::Current().Resources();
+    std::vector<winrt::hstring> themes = themeNames(element);
+    // The brush's color as the element's theme has it, in a brush of its own. Looked up from code, a brush in the
+    // theme dictionary of a theme other than the app's came back in the app theme's color for most keys (a brush
+    // whose color is a StaticResource; measured on Windows 11 with the Windows App SDK 2.7: TextFillColorSecondary,
+    // SolidBackgroundFillColorSecondary and the card fills stayed light in a dark subtree, TextFillColorPrimary and
+    // the accent did not). A color is a plain value in each theme dictionary.
+    if (winrt::hstring colorKey = colorKeyOf(key); !colorKey.empty()) {
+        if (wf::IInspectable color = findForTheme(resources, winrt::box_value(colorKey), themes, 0); color != nullptr) {
+            if (auto value = color.try_as<winrt::Windows::UI::Color>()) {
+                return media::SolidColorBrush(*value);
+            }
+        }
+    }
+    wf::IInspectable found = findForTheme(resources, winrt::box_value(key), themes, 0);
+    if (found == nullptr) {
+        // Not in a theme dictionary the shim can read: the app theme's.
+        std::string utf8 = winrt::to_string(key);
+        return brushFor(nullptr, utf8.c_str());
+    }
+    media::Brush brush = found.try_as<media::Brush>();
+    if (brush == nullptr) {
+        throw winrt::hresult_invalid_argument(L"the theme resource " + key + L" is not a brush");
+    }
+    return brush;
+}
+
+void actionui_winui::followThemeBrush(mux::FrameworkElement const &element, mux::DependencyProperty const &property,
+                                      winrt::hstring const &key) {
+    wf::Collections::IVector<wf::IInspectable> followed = followedBy(element);
+    uint32_t position = UINT32_MAX;
+    for (uint32_t index = 0; followed != nullptr && index + 1 < followed.Size(); index += 2) {
+        if (followed.GetAt(index) == property) {
+            position = index;
+            break;
+        }
+    }
+    if (key.empty()) {
+        if (position != UINT32_MAX) {
+            followed.RemoveAt(position + 1);
+            followed.RemoveAt(position);
+        }
+        return;
+    }
+    if (followed == nullptr) {
+        followed = winrt::single_threaded_vector<wf::IInspectable>();
+        element.SetValue(followedThemeBrushes(), followed);
+        // No capture: the element is the sender, so the handler it holds does not hold it.
+        element.ActualThemeChanged([](mux::FrameworkElement const &sender, wf::IInspectable const &) {
+            // An event handler must not throw into XAML: a failure is recorded as the last error.
+            guarded("following the theme", [&]() {
+                paintFollowedThemeBrushes(sender);
+                return true;
+            });
+        });
+    }
+    if (position == UINT32_MAX) {
+        followed.Append(property);
+        followed.Append(winrt::box_value(key));
+    } else {
+        followed.SetAt(position + 1, winrt::box_value(key));
+    }
+}
+
+namespace {
+
 // A solid brush's color without a running animation's (actionUIWinUIElementAnimateBrush): the color it moves to.
 winrt::Windows::UI::Color restingColor(media::SolidColorBrush const &brush) {
     wf::IInspectable base = brush.GetAnimationBaseValue(media::SolidColorBrush::ColorProperty());
@@ -79,41 +247,57 @@ bool samePaint(media::Brush const &current, media::Brush const &wanted) {
         && currentSolid.Opacity() == wantedSolid.Opacity();
 }
 
-// The brush `property` of `typed` paints with now (nullptr: none, or no such property), as
-// actionUIWinUIElementSetBrush finds the property.
-media::Brush elementBrush(mux::UIElement const &typed, ActionUIWinUIBrushProperty property) {
+// The property `property` names on `typed`: a panel's, a control's or a rounded box's background; a text block's,
+// a control's or a symbol's (an icon element's) foreground; a shape's fill or stroke. nullptr when it has none,
+// with why in `why`.
+mux::DependencyProperty brushProperty(mux::UIElement const &typed, ActionUIWinUIBrushProperty property, const char **why) {
     if (property == ActionUIWinUIBrushBackground) {
-        if (muxc::Panel panel = typed.try_as<muxc::Panel>(); panel != nullptr) {
-            return panel.Background();
+        if (typed.try_as<muxc::Panel>() != nullptr) {
+            return muxc::Panel::BackgroundProperty();
         }
-        if (muxc::Control control = typed.try_as<muxc::Control>(); control != nullptr) {
-            return control.Background();
+        if (typed.try_as<muxc::Control>() != nullptr) {
+            return muxc::Control::BackgroundProperty();
         }
-        if (muxc::Border border = typed.try_as<muxc::Border>(); border != nullptr) {
-            return border.Background();
+        // A rounded box (actionUIWinUIRoundedBoxCreate), which paints its rounded shape.
+        if (typed.try_as<muxc::Border>() != nullptr) {
+            return muxc::Border::BackgroundProperty();
         }
+        *why = "the element has no background";
         return nullptr;
     }
     if (property == ActionUIWinUIBrushForeground) {
-        if (muxc::TextBlock text = typed.try_as<muxc::TextBlock>(); text != nullptr) {
-            return text.Foreground();
+        if (typed.try_as<muxc::TextBlock>() != nullptr) {
+            return muxc::TextBlock::ForegroundProperty();
         }
-        if (muxc::Control control = typed.try_as<muxc::Control>(); control != nullptr) {
-            return control.Foreground();
+        if (typed.try_as<muxc::Control>() != nullptr) {
+            return muxc::Control::ForegroundProperty();
         }
-        if (muxc::IconElement icon = typed.try_as<muxc::IconElement>(); icon != nullptr) {
-            return icon.Foreground();
+        // A symbol (a PathIcon): without its own, it draws in the inherited text color.
+        if (typed.try_as<muxc::IconElement>() != nullptr) {
+            return muxc::IconElement::ForegroundProperty();
         }
+        *why = "the element has no foreground";
         return nullptr;
     }
     if (property == ActionUIWinUIBrushFill || property == ActionUIWinUIBrushStroke) {
-        winrt::Microsoft::UI::Xaml::Shapes::Shape shape = typed.try_as<winrt::Microsoft::UI::Xaml::Shapes::Shape>();
-        if (shape == nullptr) {
+        if (typed.try_as<winrt::Microsoft::UI::Xaml::Shapes::Shape>() == nullptr) {
+            *why = "the element is not a shape";
             return nullptr;
         }
-        return property == ActionUIWinUIBrushFill ? shape.Fill() : shape.Stroke();
+        return property == ActionUIWinUIBrushFill ? winrt::Microsoft::UI::Xaml::Shapes::Shape::FillProperty()
+                                                  : winrt::Microsoft::UI::Xaml::Shapes::Shape::StrokeProperty();
     }
+    *why = "unknown brush property";
     return nullptr;
+}
+
+// The brush `property` of `typed` paints with now (nullptr: none, or no such property), as
+// actionUIWinUIElementSetBrush finds the property.
+media::Brush elementBrush(mux::UIElement const &typed, ActionUIWinUIBrushProperty property) {
+    const char *why = nullptr;
+    mux::DependencyProperty target = brushProperty(typed, property, &why);
+    wf::IInspectable value = target != nullptr ? typed.GetValue(target) : nullptr;
+    return value != nullptr ? value.try_as<media::Brush>() : nullptr;
 }
 
 } // namespace
@@ -187,81 +371,28 @@ bool actionUIWinUIElementSetBrush(ActionUIWinUIObject *element, ActionUIWinUIBru
                                   const ActionUIWinUIColor *color, const char *themeBrush) {
     return guarded("element set brush", [&]() {
         mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
-        media::Brush wanted = brushFor(color, themeBrush);
-        if (property == ActionUIWinUIBrushBackground) {
-            // No paint clears the local value, as for the foreground: a control's default
-            // background comes from its style, which a null local value would hide.
-            if (muxc::Panel panel = typed.try_as<muxc::Panel>(); panel != nullptr) {
-                if (wanted == nullptr) {
-                    panel.ClearValue(muxc::Panel::BackgroundProperty());
-                } else if (!samePaint(panel.Background(), wanted)) {
-                    panel.Background(wanted);
-                }
-                return true;
-            }
-            if (muxc::Control control = typed.try_as<muxc::Control>(); control != nullptr) {
-                if (wanted == nullptr) {
-                    control.ClearValue(muxc::Control::BackgroundProperty());
-                } else if (!samePaint(control.Background(), wanted)) {
-                    control.Background(wanted);
-                }
-                return true;
-            }
-            // A rounded box (actionUIWinUIRoundedBoxCreate), which paints its rounded shape.
-            if (muxc::Border border = typed.try_as<muxc::Border>(); border != nullptr) {
-                if (wanted == nullptr) {
-                    border.ClearValue(muxc::Border::BackgroundProperty());
-                } else if (!samePaint(border.Background(), wanted)) {
-                    border.Background(wanted);
-                }
-                return true;
-            }
-            return fail("element set brush", "the element has no background");
+        const char *why = nullptr;
+        mux::DependencyProperty target = brushProperty(typed, property, &why);
+        if (target == nullptr) {
+            return fail("element set brush", why);
         }
-        if (property == ActionUIWinUIBrushForeground) {
-            if (muxc::TextBlock text = typed.try_as<muxc::TextBlock>(); text != nullptr) {
-                if (wanted == nullptr) {
-                    text.ClearValue(muxc::TextBlock::ForegroundProperty());
-                } else if (!samePaint(text.Foreground(), wanted)) {
-                    text.Foreground(wanted);
-                }
-                return true;
-            }
-            if (muxc::Control control = typed.try_as<muxc::Control>(); control != nullptr) {
-                if (wanted == nullptr) {
-                    control.ClearValue(muxc::Control::ForegroundProperty());
-                } else if (!samePaint(control.Foreground(), wanted)) {
-                    control.Foreground(wanted);
-                }
-                return true;
-            }
-            // A symbol (a PathIcon): without its own, it draws in the inherited text color.
-            if (muxc::IconElement icon = typed.try_as<muxc::IconElement>(); icon != nullptr) {
-                if (wanted == nullptr) {
-                    icon.ClearValue(muxc::IconElement::ForegroundProperty());
-                } else if (!samePaint(icon.Foreground(), wanted)) {
-                    icon.Foreground(wanted);
-                }
-                return true;
-            }
-            return fail("element set brush", "the element has no foreground");
+        // A theme brush as the element's theme has it, followed when that changes (light, dark).
+        mux::FrameworkElement framework = typed.try_as<mux::FrameworkElement>();
+        bool themed = color == nullptr && themeBrush != nullptr && themeBrush[0] != '\0';
+        winrt::hstring key = themed ? toHString(themeBrush) : winrt::hstring{};
+        media::Brush wanted = themed && framework != nullptr ? themeBrushFor(framework, key) : brushFor(color, themeBrush);
+        bool shape = property == ActionUIWinUIBrushFill || property == ActionUIWinUIBrushStroke;
+        if (wanted == nullptr && !shape) {
+            // No paint clears the local value: a control's default background and foreground come from its
+            // style, which a null local value would hide. A shape has none: it paints nothing.
+            typed.ClearValue(target);
+        } else if (!samePaint(elementBrush(typed, property), wanted)) {
+            typed.SetValue(target, wanted);
         }
-        if (property == ActionUIWinUIBrushFill || property == ActionUIWinUIBrushStroke) {
-            winrt::Microsoft::UI::Xaml::Shapes::Shape shape = typed.try_as<winrt::Microsoft::UI::Xaml::Shapes::Shape>();
-            if (shape == nullptr) {
-                return fail("element set brush", "the element is not a shape");
-            }
-            media::Brush current = property == ActionUIWinUIBrushFill ? shape.Fill() : shape.Stroke();
-            if (!samePaint(current, wanted)) {
-                if (property == ActionUIWinUIBrushFill) {
-                    shape.Fill(wanted);
-                } else {
-                    shape.Stroke(wanted);
-                }
-            }
-            return true;
+        if (framework != nullptr) {
+            followThemeBrush(framework, target, key);
         }
-        return fail("element set brush", "unknown brush property");
+        return true;
     });
 }
 

@@ -25,22 +25,23 @@ constexpr double barLine = 4;
 constexpr double barDot = 8;
 constexpr double ringLine = 6;
 
-// The theme's accent brush (a fixed blue when the theme has none).
-media::Brush accentBrush() {
-    wf::IInspectable found{nullptr};
+constexpr wchar_t const *accentKey = L"AccentFillColorDefaultBrush";
+
+// Paints `property` of `shape` with the accent of its theme, following the theme (light, dark); a fixed blue
+// when the theme has none.
+void paintAccent(shapes::Shape const &shape, mux::DependencyProperty const &property) {
     try {
-        found = mux::Application::Current().Resources().Lookup(winrt::box_value(L"AccentFillColorDefaultBrush"));
+        shape.SetValue(property, themeBrushFor(shape, accentKey));
+        followThemeBrush(shape, property, accentKey);
+        return;
     } catch (winrt::hresult_error const &) {
     }
-    if (media::Brush brush = found != nullptr ? found.try_as<media::Brush>() : nullptr) {
-        return brush;
-    }
-    return media::SolidColorBrush(winrt::Windows::UI::Color{255, 0, 103, 192});
+    shape.SetValue(property, media::SolidColorBrush(winrt::Windows::UI::Color{255, 0, 103, 192}));
 }
 
-shapes::Path strokePath(media::Brush const &brush, double thickness, double opacity) {
+shapes::Path strokePath(double thickness, double opacity) {
     shapes::Path path;
-    path.Stroke(brush);
+    paintAccent(path, shapes::Shape::StrokeProperty());
     path.StrokeThickness(thickness);
     path.StrokeStartLineCap(media::PenLineCap::Round);
     path.StrokeEndLineCap(media::PenLineCap::Round);
@@ -163,16 +164,15 @@ ActionUIWinUIObject *actionUIWinUIGaugeDrawingCreate(ActionUIWinUIGaugeShape sha
         state.Insert(L"shape", winrt::box_value(static_cast<int32_t>(shape)));
         state.Insert(L"fraction", winrt::box_value(0.0));
         canvas.Tag(state);
-        media::Brush accent = accentBrush();
         double thickness = shape == ActionUIWinUIGaugeBar ? barLine : ringLine;
-        canvas.Children().Append(strokePath(accent, thickness, 0.2));
-        canvas.Children().Append(strokePath(accent, thickness, 1));
+        canvas.Children().Append(strokePath(thickness, 0.2));
+        canvas.Children().Append(strokePath(thickness, 1));
         if (shape != ActionUIWinUIGaugeRing) {
             shapes::Ellipse dot;
             double diameter = shape == ActionUIWinUIGaugeBar ? barDot : 2 * ringLine;
             dot.Width(diameter);
             dot.Height(diameter);
-            dot.Fill(accent);
+            paintAccent(dot, shapes::Shape::FillProperty());
             canvas.Children().Append(dot);
         }
         // Drawn again at each size; weak, so the handler does not keep the canvas alive.

@@ -768,6 +768,24 @@ ActionUIWinUIColor actionUIWinUIThemeTextColor(void) {
     return ActionUIWinUIColor{color.r, color.g, color.b, color.a};
 }
 
+ActionUIWinUIColor actionUIWinUIElementThemeTextColor(ActionUIWinUIObject *element) {
+    try {
+        wf::IInspectable inspectable{nullptr};
+        winrt::copy_from_abi(inspectable, element);
+        mux::FrameworkElement typed = inspectable != nullptr ? inspectable.try_as<mux::FrameworkElement>() : nullptr;
+        if (typed != nullptr) {
+            media::Brush brush = themeBrushFor(typed, L"TextFillColorPrimaryBrush");
+            if (media::SolidColorBrush solid = brush.try_as<media::SolidColorBrush>(); solid != nullptr) {
+                winrt::Windows::UI::Color color = solid.Color();
+                return ActionUIWinUIColor{color.R / 255.0, color.G / 255.0, color.B / 255.0,
+                                          color.A / 255.0 * solid.Opacity()};
+            }
+        }
+    } catch (...) {
+    }
+    return actionUIWinUIThemeTextColor();
+}
+
 bool actionUIWinUIDrawingImageFile(ActionUIWinUIDrawing *drawing, const char *path, double x, double y, double width,
                                    double height, double opacity) {
     return guarded("drawing image file", [&]() {

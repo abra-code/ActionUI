@@ -388,17 +388,17 @@ void followUserLocation(std::shared_ptr<MapData> const &data) {
     }
 }
 
-// The theme's accent brush (a fixed blue when the theme has none).
-mux::Media::Brush accentBrush() {
-    wf::IInspectable found{nullptr};
+// Fills `dot` with the accent of its theme, following the theme (light, dark); a fixed blue when the theme has
+// none.
+void fillWithAccent(mux::Shapes::Ellipse const &dot) {
+    constexpr wchar_t const *key = L"AccentFillColorDefaultBrush";
     try {
-        found = mux::Application::Current().Resources().Lookup(winrt::box_value(L"AccentFillColorDefaultBrush"));
+        dot.Fill(themeBrushFor(dot, key));
+        followThemeBrush(dot, mux::Shapes::Shape::FillProperty(), key);
+        return;
     } catch (winrt::hresult_error const &) {
     }
-    if (mux::Media::Brush brush = found != nullptr ? found.try_as<mux::Media::Brush>() : nullptr) {
-        return brush;
-    }
-    return mux::Media::SolidColorBrush(winrt::Windows::UI::Color{255, 0, 103, 192});
+    dot.Fill(mux::Media::SolidColorBrush(winrt::Windows::UI::Color{255, 0, 103, 192}));
 }
 
 // Shows the tiles that cover the view at the camera, fetching the missing ones.
@@ -626,7 +626,7 @@ ActionUIWinUIObject *actionUIWinUIMapCreate(const char *userAgent) {
         data->userDot = mux::Shapes::Ellipse();
         data->userDot.Width(userDotSize);
         data->userDot.Height(userDotSize);
-        data->userDot.Fill(accentBrush());
+        fillWithAccent(data->userDot);
         data->userDot.Stroke(mux::Media::SolidColorBrush(winrt::Windows::UI::Color{0xFF, 0xFF, 0xFF, 0xFF}));
         data->userDot.StrokeThickness(3);
         data->userDot.Visibility(mux::Visibility::Collapsed);

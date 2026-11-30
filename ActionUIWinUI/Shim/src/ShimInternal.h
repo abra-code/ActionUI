@@ -159,4 +159,13 @@ std::string locationStatus();
 // default). Throws when the theme has no such brush. (Styling.cpp)
 winrt::Microsoft::UI::Xaml::Media::Brush brushFor(const ActionUIWinUIColor *color, const char *themeBrush);
 
+// The theme resource `key` (a brush) as `element`'s theme has it: light, dark or high contrast, which an
+// ancestor's RequestedTheme can make differ from the app's. Throws as brushFor does. (Styling.cpp)
+winrt::Microsoft::UI::Xaml::Media::Brush themeBrushFor(mux::FrameworkElement const &element, winrt::hstring const &key);
+
+// Paints `property` of `element` with the theme brush `key` (themeBrushFor) again each time the element's theme
+// changes (the caller paints it now), until it is called for `property` with an empty key (painted otherwise).
+// (Styling.cpp)
+void followThemeBrush(mux::FrameworkElement const &element, mux::DependencyProperty const &property, winrt::hstring const &key);
+
 } // namespace actionui_winui

@@ -235,6 +235,10 @@ PREVIEW_OPTIONS = {
     "CanvasImages": [],
     "CanvasEffects": [],
     "ScrollReaders": ["--set-property", "4", "scrollTo", "230", "--wait"],
+    # The theme switched while running: shown light, then dark; what was painted from the theme (secondary text, a
+    # shape's default fill, a semantic background, the accent, a gauge, a color swatch, a divider, a GroupBox's and a
+    # grouped List's card, the window's background) is rendered in the dark theme.
+    "ThemeSwitch": ["--theme", "light", "--delay", "500", "--theme", "dark", "--delay", "500"],
     # The animation modifier: rendered about 2 s after the changes (the delay, then the preview's settle), three 4-second animations part of the way.
     "Animations": ["--set-property", "2", "rotationEffect", "90", "--set-property", "3", "opacity", "0",
                    "--set-property", "4", "scaleEffect", "0.5", "--set-property", "5", "rotationEffect", "45",

@@ -264,7 +264,7 @@ extension Chart: ActionUIWinUIRenderer {
             ActionUIModel.shared.logger.log("Chart: \(WinUIError.last("starting a drawing of \(size.width) x \(size.height)"))", .error)
             return
         }
-        let painter = ChartDrawing(drawing: drawing, text: text, foreground: actionUIWinUIThemeTextColor(),
+        let painter = ChartDrawing(drawing: drawing, text: text, foreground: actionUIWinUIElementThemeTextColor(state.image.pointer),
                                    origin: ChartPoint(x: margin, y: margin))
         for primitive in primitives {
             painter.draw(primitive)

@@ -115,6 +115,15 @@ ACTIONUI_WINUI_API bool actionUIWinUIWindowSetTitle(ActionUIWinUIObject *window,
 // The size of the window's content area (inside its frame and title bar).
 ACTIONUI_WINUI_API bool actionUIWinUIWindowSetContentSize(ActionUIWinUIObject *window, double width,
                                                           double height);
+typedef enum ActionUIWinUITheme {
+    // The app's (the system's light or dark mode).
+    ActionUIWinUIThemeDefault = 0,
+    ActionUIWinUIThemeLight = 1,
+    ActionUIWinUIThemeDark = 2,
+} ActionUIWinUITheme;
+// The theme the window's content is shown in (RequestedTheme on what holds it): what it paints from the
+// theme follows (actionUIWinUIElementSetBrush).
+ACTIONUI_WINUI_API bool actionUIWinUIWindowSetTheme(ActionUIWinUIObject *window, ActionUIWinUITheme theme);
 // Whether the user can resize (and maximize) the window; a window is resizable when made.
 ACTIONUI_WINUI_API bool actionUIWinUIWindowSetResizable(ActionUIWinUIObject *window, bool resizable);
 // The least size the user can resize the window's content area to (0 on a side: none on that side), at the
@@ -1040,7 +1049,8 @@ typedef enum ActionUIWinUIBrushProperty {
 
 // Paints `property` of `element` with `color`; when `color` is NULL, with the theme's brush named
 // `themeBrush` (a WinUI theme resource: "TextFillColorSecondaryBrush", "AccentFillColorDefaultBrush",
-// ...), as the theme has it when this is called; when both are NULL, the element's own default.
+// ...), as the element's theme (light, dark or high contrast) has it, and again whenever the element's
+// theme changes until the property is painted otherwise; when both are NULL, the element's own default.
 // Fails when the element has no such property or the theme no such brush.
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetBrush(ActionUIWinUIObject *element, ActionUIWinUIBrushProperty property,
                                                      const ActionUIWinUIColor *color, const char *themeBrush);
@@ -1657,6 +1667,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIDrawingText(ActionUIWinUIDrawing *drawing, 
 ACTIONUI_WINUI_API bool actionUIWinUIMeasureText(const char *text, double fontSize, int32_t weight, double *width, double *height);
 // The theme's primary text color, as text and symbols draw by default (black when the theme has none).
 ACTIONUI_WINUI_API ActionUIWinUIColor actionUIWinUIThemeTextColor(void);
+// The primary text color of `element`'s theme (light, dark or high contrast); the app theme's, as
+// actionUIWinUIThemeTextColor, when `element` is no FrameworkElement. Sets no error.
+ACTIONUI_WINUI_API ActionUIWinUIColor actionUIWinUIElementThemeTextColor(ActionUIWinUIObject *element);
 // Draws the image file at `path` (absolute, or relative to the current folder) stretched to the
 // frame (x, y, width, height) at `opacity` (0 to 1), under the transform set. Fails, drawing nothing,
 // for a path that names no regular file (actionUIWinUIIsRegularFile) and for a file the system's

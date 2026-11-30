@@ -43,24 +43,22 @@ mux::Window windowFrom(ActionUIWinUIObject *window) {
     return objectAs<mux::Window>(window, L"Window");
 }
 
-// What every window's content sits on: a Grid with the theme's page background, as a WinUI page has
-// (the brush of the theme in effect when the host is made: a later light/dark switch does not reach
-// it yet).
+// What every window's content sits on: a Grid with the theme's page background, as a WinUI page has,
+// following the theme (light, dark).
 // The background also makes the whole content area render (RenderTargetBitmap draws only what has
 // pixels: without it, a window's empty space is cut off).
 constexpr wchar_t const *hostName = L"ActionUIWindowHost";
 
-mux::Media::Brush pageBackground() {
+// Gives `host` the theme's page background, followed when its theme changes; white when the theme has none.
+void paintPageBackground(muxc::Grid const &host) {
+    constexpr wchar_t const *key = L"ApplicationPageBackgroundThemeBrush";
     try {
-        wf::IInspectable found =
-            mux::Application::Current().Resources().Lookup(winrt::box_value(L"ApplicationPageBackgroundThemeBrush"));
-        mux::Media::Brush brush = found.try_as<mux::Media::Brush>();
-        if (brush != nullptr) {
-            return brush;
-        }
-    } catch (...) {
+        host.Background(themeBrushFor(host, key));
+        followThemeBrush(host, muxc::Panel::BackgroundProperty(), key);
+        return;
+    } catch (winrt::hresult_error const &) {
     }
-    return mux::Media::SolidColorBrush(winrt::Windows::UI::Color{255, 255, 255, 255});
+    host.Background(mux::Media::SolidColorBrush(winrt::Windows::UI::Color{255, 255, 255, 255}));
 }
 
 // The window's host Grid, made and set as its content the first time. It holds one Grid, the content
@@ -75,7 +73,7 @@ muxc::Grid windowHost(mux::Window const &window) {
     }
     host = muxc::Grid();
     host.Name(hostName);
-    host.Background(pageBackground());
+    paintPageBackground(host);
     muxc::Grid area;
     area.SizeChanged([](wf::IInspectable const &sender, mux::SizeChangedEventArgs const &args) {
         mux::Media::RectangleGeometry clip;
@@ -588,6 +586,20 @@ bool actionUIWinUIWindowSetResizable(ActionUIWinUIObject *window, bool resizable
     });
 }
 
+bool actionUIWinUIWindowSetTheme(ActionUIWinUIObject *window, ActionUIWinUITheme theme) {
+    return guarded("window set theme", [&]() {
+        mux::ElementTheme requested = mux::ElementTheme::Default;
+        switch (theme) {
+        case ActionUIWinUIThemeDefault: requested = mux::ElementTheme::Default; break;
+        case ActionUIWinUIThemeLight: requested = mux::ElementTheme::Light; break;
+        case ActionUIWinUIThemeDark: requested = mux::ElementTheme::Dark; break;
+        default: return fail("window set theme", "unknown theme");
+        }
+        windowHost(windowFrom(window)).RequestedTheme(requested);
+        return true;
+    });
+}
+
 bool actionUIWinUIWindowSetMinimumContentSize(ActionUIWinUIObject *window, double width, double height) {
     return guarded("window set minimum content size", [&]() {
         if (!(width >= 0 && width < 1000000.0 && height >= 0 && height < 1000000.0)) {
@@ -882,7 +894,10 @@ bool actionUIWinUIWindowMakeNotice(ActionUIWinUIObject *window) {
         appWindow.IsShownInSwitchers(false);
         // Acrylic, as Windows' own notifications: the host's page background would hide it.
         typed.SystemBackdrop(mux::Media::DesktopAcrylicBackdrop());
-        windowHost(typed).Background(mux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
+        muxc::Grid host = windowHost(typed);
+        // No longer the theme's page background: a light/dark switch must not paint it over the acrylic.
+        followThemeBrush(host, muxc::Panel::BackgroundProperty(), winrt::hstring{});
+        host.Background(mux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
         return true;
     });
 }

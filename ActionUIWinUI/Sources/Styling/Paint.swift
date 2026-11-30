@@ -8,8 +8,9 @@
  A style that depends on where it paints (primary is a text color, accentColor fills differently
  as text and as a background) takes the role: foreground or background.
 
- Theme brushes are looked up when applied: a light/dark switch while running does not reach a
- painted element yet.
+ Theme brushes are the element's theme's (light, dark or high contrast, which an ancestor's requested
+ theme can make differ from the app's), and the shim paints them again when that theme changes (the
+ system's light or dark mode switched while running), until the element is painted otherwise.
 */
 
 import CWinUI

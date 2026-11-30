@@ -222,6 +222,8 @@ bool actionUIWinUIListSetCard(ActionUIWinUIObject *list, bool card) {
     return guarded("list set card", [&]() {
         muxc::ListView typed = objectAs<muxc::ListView>(list, L"ListView");
         if (!card) {
+            followThemeBrush(typed, muxc::Control::BackgroundProperty(), winrt::hstring{});
+            followThemeBrush(typed, muxc::Control::BorderBrushProperty(), winrt::hstring{});
             typed.ClearValue(muxc::Control::BackgroundProperty());
             typed.ClearValue(muxc::Control::BorderBrushProperty());
             typed.ClearValue(muxc::Control::BorderThicknessProperty());
@@ -229,9 +231,11 @@ bool actionUIWinUIListSetCard(ActionUIWinUIObject *list, bool card) {
             typed.ClearValue(muxc::Control::PaddingProperty());
             return true;
         }
-        // WinUI's card: the card fill and stroke, rounded as an overlay is.
-        typed.Background(brushFor(nullptr, "CardBackgroundFillColorDefaultBrush"));
-        typed.BorderBrush(brushFor(nullptr, "CardStrokeColorDefaultBrush"));
+        // WinUI's card: the card fill and stroke, rounded as an overlay is, following the theme (light, dark).
+        typed.Background(themeBrushFor(typed, L"CardBackgroundFillColorDefaultBrush"));
+        followThemeBrush(typed, muxc::Control::BackgroundProperty(), L"CardBackgroundFillColorDefaultBrush");
+        typed.BorderBrush(themeBrushFor(typed, L"CardStrokeColorDefaultBrush"));
+        followThemeBrush(typed, muxc::Control::BorderBrushProperty(), L"CardStrokeColorDefaultBrush");
         typed.BorderThickness(mux::Thickness{1, 1, 1, 1});
         typed.CornerRadius(mux::CornerRadius{8, 8, 8, 8});
         typed.Padding(mux::Thickness{0, 4, 0, 4});
