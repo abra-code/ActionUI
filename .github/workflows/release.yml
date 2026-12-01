@@ -1,0 +1,453 @@
+# Release: builds ActionUI's release files on every platform and checks them, started by hand (Actions, Release,
+# Run workflow), as replay's Release workflow does. A release is for trying ActionUI out: its demos, and the MCP
+# server on the desktop platforms, which is a tool of its own. ActionUI itself is built from source: no library
+# binaries are released. The build scripts come from the ref, so an older tag is built as it was.
+#   Windows, x64 and Arm64 (Scripts/ci-windows.py, its smoke and MCP checks included): the ActionUI package (the
+#     demo, the viewer and the verifier, with its installer) actionui-<version>-windows-<arch>.zip and the MCP
+#     server's actionui-mcp-<mcp version>-windows-<arch>.zip, each installed and uninstalled once as it is made.
+#     Not code-signed.
+#   Linux, x86_64 and aarch64, built in the Ubuntu 26.04 container the Linux workflow uses, with the Swift runtime
+#     linked in: the demo actionui-demo-<version>-linux-<arch>.tar.gz and the MCP server
+#     actionui-mcp-<mcp version>-linux-<arch>.tar.gz.
+#   macOS: Scripts/release-macos.sh without its signing steps (the demo apps, the viewer and the agent skill in
+#     ActionUI-Demo_<version>_macos_unsigned.zip, the browser demo in ActionUIWeb-Web_<version>.zip), and the MCP
+#     server staged as for its installer, actionui-mcp-<mcp version>-macos-unsigned.zip. The signed and notarized
+#     macOS files are made on a Mac with release-macos.sh and a Developer ID, and the MCP installer documents.
+#   Android: the demo apps as debug-signed APKs, installable for trying them (the add-on demo with AsyncImageCache
+#     and RichText checked out beside, at the revisions Add-ons/ActionUIRichText/Package.resolved pins).
+# Every file comes with a .sha256 file. Each part is kept as an artifact of the run, release-<version>-<platform>,
+# and everything with a SHA256SUMS file as release-<version>-all.
+# The ref is a tag such as v0.9.0, whose version must be ActionUIVersion.swift's; a branch builds a trial, which
+# cannot be attached. "attach" uploads the files to the GitHub release of the tag, which must exist (create it
+# first, as a draft if it is not to be seen yet); files of the same name are replaced.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag to build, such as v0.9.0 (it must match ActionUIVersion.swift), or a branch for a trial'
+        required: true
+        type: string
+      attach:
+        description: 'Upload to the GitHub release of the tag'
+        required: true
+        type: choice
+        default: none
+        options:
+          - none
+          - all but macOS
+          - all, macOS unsigned too
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Read the ref
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        # Without -e: every command's status is checked where it runs (|| exit 1).
+        shell: bash --noprofile --norc {0}
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      mcp: ${{ steps.read.outputs.mcp }}
+      commit: ${{ steps.read.outputs.commit }}
+    steps:
+      # Actions are named by commit, which cannot be moved as a tag can; the comment names its release.
+      # The other jobs check out the commit read here (a full hash), so all of them build what was checked.
+      - name: Check out the ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Read the versions and the commit
+        id: read
+        env:
+          REF: ${{ inputs.ref }}
+          ATTACH: ${{ inputs.attach }}
+        run: |
+          version="$(/usr/bin/sed -n 's/^.*static let string = "\([0-9][0-9.]*\)".*$/\1/p' ActionUI/Core/Common/ActionUIVersion.swift | /usr/bin/head -n 1)"
+          mcp="$(/usr/bin/sed -n 's/^let serverVersion = "\([0-9][0-9.]*\)".*$/\1/p' Apps/ActionUIMCP/Sources/ActionUIMCP/main.swift | /usr/bin/head -n 1)"
+          commit="$(/usr/bin/git rev-parse HEAD)"
+          if [ -z "$version" ] || [ -z "$mcp" ] || [ -z "$commit" ]; then
+            echo "::error::cannot read ActionUI's version ('$version'), the MCP server's ('$mcp') or the commit ('$commit')"
+            exit 1
+          fi
+          /usr/bin/git show-ref --verify --quiet "refs/tags/$REF"
+          tagged=$?
+          if [ "$tagged" -eq 0 ] && [ "$REF" != "v$version" ]; then
+            echo "::error::the tag $REF does not match the version $version in ActionUIVersion.swift (expected v$version)"
+            exit 1
+          fi
+          if [ "$tagged" -ne 0 ] && [ "$ATTACH" != none ]; then
+            echo "::error::$REF is not a tag: only a tag's files can be attached to a release"
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "mcp=$mcp"
+            echo "commit=$commit"
+          } >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows (${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2025
+            swift_arch: amd64
+          - arch: arm64
+            runner: windows-11-arm
+            swift_arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Keep line endings and allow long paths
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - name: Check out the ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+
+      - name: Install Swift
+        uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        # As the Windows workflow: the installer's cache in runner.temp restores on either drive.
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        with:
+          swift-version: swift-6.4.2-release
+          swift-build: 6.4.2-RELEASE
+          build_arch: ${{ matrix.swift_arch }}
+          cache: true
+
+      # --quick: the smoke and MCP checks, not the previews; the packages are built for release, checked from
+      # their own folders, and installed and uninstalled once.
+      - name: Build, check and pack
+        run: python Scripts/ci-windows.py winui --install-runtime --quick --mcp-package --actionui-package --results "${{ runner.temp }}/results"
+
+      - name: Gather the files
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          MCP: ${{ needs.prepare.outputs.mcp }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          $packages = '.build/ci-windows-package'
+          $dist = Join-Path $env:RUNNER_TEMP 'dist'
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          foreach ($name in "actionui-$env:VERSION-windows-$env:ARCH", "actionui-mcp-$env:MCP-windows-$env:ARCH") {
+            Copy-Item -LiteralPath "$packages/$name.zip", "$packages/$name.zip.sha256" -Destination $dist
+          }
+          Get-ChildItem -LiteralPath $dist | Format-Table Name, Length
+
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.prepare.outputs.version }}-windows-${{ matrix.arch }}-logs
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore
+
+      - name: Keep the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.prepare.outputs.version }}-windows-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  linux:
+    name: Linux (${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # As the Linux workflow: the renderer targets Ubuntu 26.04's GTK and libadwaita.
+    container: ubuntu:26.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        # Without -e: every command's status is checked where it runs (|| exit 1).
+        shell: bash --noprofile --norc {0}
+    env:
+      ACTIONUI_CI_SWIFT: '6.4.2'
+    steps:
+      # The image has no git; without it actions/checkout downloads an archive instead of cloning.
+      - name: Install git
+        run: |
+          apt-get -q -y -o Dpkg::Use-Pty=0 update || exit 1
+          DEBIAN_FRONTEND=noninteractive apt-get -q -y -o Dpkg::Use-Pty=0 install --no-install-recommends git ca-certificates || exit 1
+
+      - name: Check out the ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+
+      - name: Install Swift and the GTK development packages
+        run: Scripts/ci-linux.sh install
+
+      - name: Compile the symbol outlines
+        run: Scripts/prepare-linux-symbols.sh
+
+      # Release builds with the Swift runtime linked in, as the package scripts require.
+      - name: Build
+        run: |
+          swift build -c release --static-swift-stdlib --package-path Apps/ActionUIMCP --only-use-versions-from-resolved-file --manifest-cache none || exit 1
+          swift build -c release --static-swift-stdlib --package-path ActionUIAdwaita/Apps --product ActionUIAdwaitaDemo || exit 1
+
+      - name: Pack
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          dist="$RUNNER_TEMP/dist"
+          stage="$RUNNER_TEMP/stage"
+          /bin/mkdir -p "$dist" "$stage" || exit 1
+          Scripts/make-linux-mcp-package.sh Apps/ActionUIMCP/.build/release "$dist" || exit 1
+          # The demo bundle is a folder: packed here, in a folder named as the tarball.
+          name="actionui-demo-${VERSION}-linux-${ARCH}"
+          /bin/mkdir -p "$stage/$name" || exit 1
+          Scripts/make-linux-demo-bundle.sh ActionUIAdwaita/Apps/.build/release "$stage/$name" || exit 1
+          /bin/tar -C "$stage" -czf "$dist/$name.tar.gz" "$name" || exit 1
+          (cd "$dist" && /usr/bin/sha256sum "$name.tar.gz" > "$name.tar.gz.sha256") || exit 1
+          # Only the tarballs and their checksums (the scripts also leave their folders there).
+          /usr/bin/find "$dist" -mindepth 1 -maxdepth 1 -type d -exec /bin/rm -rf {} + || exit 1
+          /bin/ls -l "$dist"
+
+      - name: Keep the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.prepare.outputs.version }}-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  macos:
+    name: macOS and the web demo (unsigned)
+    needs: prepare
+    # As the macOS workflow: macOS 27 with Xcode 27 (a preview image until GitHub names a macos-27 one), Xcode pinned.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    defaults:
+      run:
+        # Without -e: every command's status is checked where it runs (|| exit 1).
+        shell: bash --noprofile --norc {0}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Check out the ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+
+      # release-macos.sh's steps but sign, notarize, staple and verify, which need a Developer ID and a notary
+      # profile (the linker's ad hoc signature only).
+      - name: Build the apps, the skill and the web demo
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ACTIONUI_DIST_ROOT: ${{ runner.temp }}/make-release
+        run: Scripts/release-macos.sh "$VERSION" build skill assemble web zip
+
+      - name: Stage the MCP server
+        run: Apps/ActionUIMCP/installer/stage-artifacts.sh
+
+      - name: Pack
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          MCP: ${{ needs.prepare.outputs.mcp }}
+        run: |
+          dist="$RUNNER_TEMP/dist"
+          made="$RUNNER_TEMP/make-release/$VERSION"
+          /bin/mkdir -p "$dist" || exit 1
+          /bin/cp "$made/ActionUI-Demo_$VERSION.zip" "$dist/ActionUI-Demo_${VERSION}_macos_unsigned.zip" || exit 1
+          /bin/cp "$made/ActionUIWeb-Web_$VERSION.zip" "$dist/" || exit 1
+          # The MCP server and its resource bundles, as its installer would put them in place (without the dSYM).
+          name="actionui-mcp-${MCP}-macos-unsigned"
+          stage="$RUNNER_TEMP/stage/$name"
+          /bin/mkdir -p "$stage" || exit 1
+          /usr/bin/rsync -a --exclude '*.dSYM' Apps/ActionUIMCP/installer/artifacts/ "$stage/" || exit 1
+          /bin/cp LICENSE.txt "$stage/LICENSE.txt" || exit 1
+          # The licenses of the packages it links, as its Linux and Windows packages carry them.
+          for checkout in Apps/ActionUIMCP/.build/checkouts/*; do
+            if [ -f "$checkout/LICENSE" ]; then
+              /bin/cp "$checkout/LICENSE" "$stage/LICENSE-$(/usr/bin/basename "$checkout").txt" || exit 1
+            fi
+          done
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$stage" "$dist/$name.zip" || exit 1
+          cd "$dist" || exit 1
+          for file in *.zip; do
+            /usr/bin/shasum -a 256 "$file" > "$file.sha256" || exit 1
+          done
+          /bin/ls -l
+
+      - name: Keep the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.prepare.outputs.version }}-macos
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  android:
+    name: Android
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        # Without -e: every command's status is checked where it runs (|| exit 1).
+        shell: bash --noprofile --norc {0}
+    steps:
+      # ActionUIAndroid finds AsyncImageCache's and RichText's Android code two folders above it: the three
+      # checkouts side by side.
+      - name: Check out the ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          path: ActionUI
+          persist-credentials: false
+
+      - name: Read the add-ons' pins
+        id: pins
+        run: |
+          image="$(/usr/bin/jq -r '.pins[] | select(.identity == "asyncimagecache") | .state.revision' ActionUI/Add-ons/ActionUIRichText/Package.resolved)"
+          text="$(/usr/bin/jq -r '.pins[] | select(.identity == "richtext") | .state.revision' ActionUI/Add-ons/ActionUIRichText/Package.resolved)"
+          if [ -z "$image" ] || [ "$image" = null ] || [ -z "$text" ] || [ "$text" = null ]; then
+            echo "::error::cannot read AsyncImageCache's ('$image') or RichText's ('$text') pinned revision"
+            exit 1
+          fi
+          {
+            echo "asyncimagecache=$image"
+            echo "richtext=$text"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out AsyncImageCache
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: abra-code/AsyncImageCache
+          ref: ${{ steps.pins.outputs.asyncimagecache }}
+          path: AsyncImageCache
+          persist-credentials: false
+
+      - name: Check out RichText
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: abra-code/RichText
+          ref: ${{ steps.pins.outputs.richtext }}
+          path: RichText
+          persist-credentials: false
+
+      # JDK 21 as Gradle's daemon asks; the platform and the NDK the modules pin.
+      - name: Install the Android platform and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "ndk;29.0.14206865" > /dev/null || exit 1
+
+      - name: Build
+        working-directory: ActionUI/ActionUIAndroid
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --no-daemon :demoApp:assembleDebug :addon-testapp:assembleDebug
+
+      - name: Pack
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        working-directory: ActionUI/ActionUIAndroid
+        run: |
+          dist="$RUNNER_TEMP/dist"
+          /bin/mkdir -p "$dist" || exit 1
+          /bin/cp demoApp/build/outputs/apk/debug/demoApp-debug.apk "$dist/actionui-demo-$VERSION-android-debug.apk" || exit 1
+          /bin/cp addon-testapp/build/outputs/apk/debug/addon-testapp-debug.apk "$dist/actionui-addon-demo-$VERSION-android-debug.apk" || exit 1
+          cd "$dist" || exit 1
+          for file in *.apk; do
+            /usr/bin/sha256sum "$file" > "$file.sha256" || exit 1
+          done
+          /bin/ls -l
+
+      - name: Keep the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.prepare.outputs.version }}-android
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  collect:
+    name: Collect${{ inputs.attach != 'none' && ' and attach' || '' }}
+    needs: [prepare, windows, linux, macos, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        # Without -e: every command's status is checked where it runs (|| exit 1).
+        shell: bash --noprofile --norc {0}
+    permissions:
+      contents: write
+    steps:
+      - name: Get the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          # Only this run's parts: not a re-run's earlier release-<version>-all, nor the Windows logs.
+          pattern: release-${{ needs.prepare.outputs.version }}-*
+          path: ${{ runner.temp }}/parts
+
+      - name: Gather them with SHA256SUMS
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          release="$RUNNER_TEMP/release"
+          /bin/mkdir -p "$release" || exit 1
+          for part in "$RUNNER_TEMP/parts/release-$VERSION-"*; do
+            case "$part" in
+              */release-"$VERSION"-all|*-logs) continue ;;
+            esac
+            /bin/cp "$part"/* "$release/" || exit 1
+          done
+          cd "$release" || exit 1
+          /usr/bin/sha256sum -c ./*.sha256 || exit 1
+          /bin/ls | /usr/bin/grep -v '\.sha256$' | /usr/bin/xargs /usr/bin/sha256sum > SHA256SUMS || exit 1
+          /bin/cat SHA256SUMS
+
+      - name: Keep the release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.prepare.outputs.version }}-all
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+
+      - name: Attach to the GitHub release
+        if: ${{ inputs.attach != 'none' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.ref }}
+          ATTACH: ${{ inputs.attach }}
+        run: |
+          cd "$RUNNER_TEMP/release" || exit 1
+          if [ "$ATTACH" = "all but macOS" ]; then
+            # The macOS files of a release are the signed ones made on a Mac; SHA256SUMS lists only what is attached.
+            /bin/rm -f ./*macos_unsigned* ./*macos-unsigned* || exit 1
+            /usr/bin/grep -v 'macos[_-]unsigned' SHA256SUMS > SHA256SUMS.attached && /bin/mv SHA256SUMS.attached SHA256SUMS || exit 1
+          fi
+          /usr/bin/gh release upload "$TAG" ./* --clobber -R "$GITHUB_REPOSITORY"
