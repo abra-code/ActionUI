@@ -17,9 +17,9 @@
 #     and RichText checked out beside, at the revisions Add-ons/ActionUIRichText/Package.resolved pins).
 # Every file comes with a .sha256 file. Each part is kept as an artifact of the run, release-<version>-<platform>,
 # and everything with a SHA256SUMS file as release-<version>-all.
-# The ref is a tag such as v0.9.0, whose version must be ActionUIVersion.swift's; a branch builds a trial, which
-# cannot be attached. "attach" uploads the files to the GitHub release of the tag, which must exist (create it
-# first, as a draft if it is not to be seen yet); files of the same name are replaced.
+# The ref is a tag such as 0.9.0 (the version alone, no "v"), which must be ActionUIVersion.swift's version; a
+# branch builds a trial, which cannot be attached. "attach" uploads the files to the GitHub release of the tag,
+# which must exist (create it first, as a draft if it is not to be seen yet); files of the same name are replaced.
 
 name: Release
 
@@ -27,7 +27,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Tag to build, such as v0.9.0 (it must match ActionUIVersion.swift), or a branch for a trial'
+        description: 'Tag to build, such as 0.9.0 (it must match ActionUIVersion.swift), or a branch for a trial'
         required: true
         type: string
       attach:
@@ -84,8 +84,8 @@ jobs:
           fi
           /usr/bin/git show-ref --verify --quiet "refs/tags/$REF"
           tagged=$?
-          if [ "$tagged" -eq 0 ] && [ "$REF" != "v$version" ]; then
-            echo "::error::the tag $REF does not match the version $version in ActionUIVersion.swift (expected v$version)"
+          if [ "$tagged" -eq 0 ] && [ "$REF" != "$version" ]; then
+            echo "::error::the tag $REF does not match the version $version in ActionUIVersion.swift (expected $version)"
             exit 1
           fi
           if [ "$tagged" -ne 0 ] && [ "$ATTACH" != none ]; then
