@@ -19,6 +19,10 @@
    only its own provider. GTK parses a whole provider on every load, in time that grows faster
    than its length (measured: 1000 rules 11.5 ms, 4000 rules 140 ms), so one big provider made
    every new look slower than the last.
+
+ A provider of its own defines the CSS variables of the named colors libadwaita has no color for
+ (ColorCSS.appleHues), with their light or dark values as libadwaita's mode is, before the first
+ rule loads, and again when the mode changes.
 */
 
 import CAdwaita
@@ -186,7 +190,32 @@ final class StyleSheet {
         return groups.count - 1
     }
 
+    // MARK: Named colors
+
+    private var appleHueProvider: OpaquePointer?
+
+    /// Defines ColorCSS.appleHues' variables for the display, with their light or dark values as libadwaita's
+    /// style manager is dark now, and again whenever that changes. Once, before the first rule is loaded.
+    private func installAppleHues() {
+        guard appleHueProvider == nil, let display = gdk_display_get_default() else { return }
+        let provider = gtk_css_provider_new()!
+        appleHueProvider = opaque(provider)
+        gtk_style_context_add_provider_for_display(display, opaque(provider), guint(GTK_STYLE_PROVIDER_PRIORITY_APPLICATION))
+        loadAppleHues()
+        // The sheet lives as long as the process: the handler is never disconnected.
+        _ = connectSignal(UnsafeMutableRawPointer(adw_style_manager_get_default()!), "notify::dark", .instanceAndArgument) { [weak self] in
+            self?.loadAppleHues()
+        }
+    }
+
+    private func loadAppleHues() {
+        guard let provider = appleHueProvider else { return }
+        let dark = adw_style_manager_get_dark(adw_style_manager_get_default()) != 0
+        gtk_css_provider_load_from_string(typed(provider), ColorCSS.appleHueVariables(dark: dark))
+    }
+
     private func reload(_ group: Int) {
+        installAppleHues()
         if !groups[group].installed, let display = gdk_display_get_default() {
             gtk_style_context_add_provider_for_display(display, groups[group].provider,
                                                        guint(GTK_STYLE_PROVIDER_PRIORITY_APPLICATION))

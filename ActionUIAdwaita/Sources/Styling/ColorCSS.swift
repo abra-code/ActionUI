@@ -2,10 +2,12 @@
 /*
  Colors and shape styles (Core's ColorSpec and ShapeStyleSpec) as GTK CSS values. Named colors
  use libadwaita's CSS variables: var(--accent-color) and the window colors follow light and dark
- mode, the palette colors (var(--blue-3), ...) are the same in both, as libadwaita's palette is;
- names libadwaita has no counterpart for use Apple's light-mode system color. Semantic styles
- (fill, separator, the foreground levels) are the current text color at an opacity, so dark mode
- follows.
+ mode, the palette colors (var(--blue-3), ...) are the same in both, as libadwaita's palette is.
+ Names libadwaita has no counterpart for (pink, mint, teal, cyan, indigo, gray) are Apple's system
+ colors as macOS 27 has them, light and dark (measured: SwiftUI's Color.pink resolved in each
+ color scheme), in CSS variables of ActionUI's own (--actionui-pink, ...) that StyleSheet defines
+ with the values of the current mode. Semantic styles (fill, separator, the foreground levels) are
+ the current text color at an opacity, so dark mode follows.
 
  Every value is built from parsed numbers and fixed names, never from ActionUI JSON text, so it cannot
  carry other CSS.
@@ -38,15 +40,44 @@ enum ColorCSS {
         case .blue: return "var(--blue-3)"
         case .purple: return "var(--purple-3)"
         case .brown: return "var(--brown-3)"
-        case .gray: return "#8e8e93"
-        case .pink: return "#ff2d55"
-        case .mint: return "#00c7be"
-        case .teal: return "#30b0c7"
-        case .cyan: return "#32ade6"
-        case .indigo: return "#5856d6"
+        case .gray, .pink, .mint, .teal, .cyan, .indigo: return "var(\(variable(name)))"
         case .black: return "#000000"
         case .white: return "#ffffff"
         }
+    }
+
+    /// The named colors libadwaita's palette has no counterpart for: Apple's values, light and dark (sRGB, as
+    /// 0xRRGGBB), measured on macOS 27.2.
+    static let appleHues: [ColorName: (light: UInt32, dark: UInt32)] = [
+        .pink: (0xff2d55, 0xff375f),
+        .mint: (0x00c8b3, 0x00dac3),
+        .teal: (0x00c3d0, 0x00d2e0),
+        .cyan: (0x00c0e8, 0x3cd3fe),
+        .indigo: (0x6155f5, 0x6d7cff),
+        .gray: (0x8e8e93, 0x98989d),
+    ]
+
+    /// `name`'s light and dark values, one of appleHues: a name missing there stops a debug build, and is black.
+    static func appleHue(_ name: ColorName) -> (light: UInt32, dark: UInt32) {
+        guard let pair = appleHues[name] else {
+            assertionFailure("\(name) is not in ColorCSS.appleHues")
+            return (0, 0)
+        }
+        return pair
+    }
+
+    /// The CSS variable that holds `name`, one of appleHues.
+    static func variable(_ name: ColorName) -> String {
+        "--actionui-\(name.rawValue)"
+    }
+
+    /// The rule that defines appleHues' variables with their dark or light values, for StyleSheet.
+    static func appleHueVariables(dark: Bool) -> String {
+        let lines = appleHues.sorted { $0.key.rawValue < $1.key.rawValue }.map { name, pair in
+            let digits = String(dark ? pair.dark : pair.light, radix: 16)
+            return "  \(variable(name)): #\(String(repeating: "0", count: max(0, 6 - digits.count)))\(digits);"
+        }
+        return ":root {\n" + lines.joined(separator: "\n") + "\n}"
     }
 
     /// The CSS value of a shape style (a background or foreground style).
@@ -83,8 +114,8 @@ enum ColorCSS {
     }
 
     /// A color as red, green, blue and alpha in 0...1, for drawing calls that take components (a
-    /// shadow). Named colors take Apple's light-mode values; primary is black and secondary black
-    /// at half opacity, and the accent color is blue.
+    /// shadow). Named colors take Apple's light-mode values as macOS 27 has them; primary is black
+    /// and secondary black at half opacity, and the accent color is blue.
     static func components(_ color: ColorSpec) -> (red: Double, green: Double, blue: Double, alpha: Double) {
         switch color {
         case let .rgba(red, green, blue, alpha):
@@ -96,19 +127,17 @@ enum ColorCSS {
         case let .named(name):
             let bytes: (Double, Double, Double, Double)
             switch name {
-            case .red: bytes = (255, 59, 48, 1)
-            case .orange: bytes = (255, 149, 0, 1)
+            case .red: bytes = (255, 56, 60, 1)
+            case .orange: bytes = (255, 141, 40, 1)
             case .yellow: bytes = (255, 204, 0, 1)
             case .green: bytes = (52, 199, 89, 1)
-            case .blue, .accentColor: bytes = (0, 122, 255, 1)
-            case .purple: bytes = (175, 82, 222, 1)
-            case .pink: bytes = (255, 45, 85, 1)
-            case .mint: bytes = (0, 199, 190, 1)
-            case .teal: bytes = (48, 176, 199, 1)
-            case .cyan: bytes = (50, 173, 230, 1)
-            case .indigo: bytes = (88, 86, 214, 1)
-            case .brown: bytes = (162, 132, 94, 1)
-            case .gray: bytes = (142, 142, 147, 1)
+            case .blue, .accentColor: bytes = (0, 136, 255, 1)
+            case .purple: bytes = (203, 48, 224, 1)
+            case .brown: bytes = (172, 127, 94, 1)
+            case .pink, .mint, .teal, .cyan, .indigo, .gray:
+                // The light values the CSS has (appleHues), so the two cannot drift apart.
+                let light = appleHue(name).light
+                bytes = (Double((light >> 16) & 0xff), Double((light >> 8) & 0xff), Double(light & 0xff), 1)
             case .black, .primary: bytes = (0, 0, 0, 1)
             case .secondary: bytes = (0, 0, 0, 0.5)
             case .white: bytes = (255, 255, 255, 1)

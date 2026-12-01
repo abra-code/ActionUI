@@ -2,8 +2,9 @@
 /*
  Colors (Core's ColorSpec) as GDK colors, for what draws them itself (Canvas) rather than through
  CSS: the same colors ColorCSS gives the CSS-styled elements. Named colors are libadwaita's
- palette (the same in light and dark mode), Apple's light-mode system color where libadwaita has
- none, and primary, secondary and the accent color as libadwaita shows them in the current mode.
+ palette (the same in light and dark mode), Apple's system color in the current mode where
+ libadwaita has none (ColorCSS.appleHues), and primary, secondary and the accent color as
+ libadwaita shows them in the current mode.
  A test compares every named color with what GTK resolves from ColorCSS's value.
 */
 
@@ -50,12 +51,9 @@ enum ColorRGBA {
         case .blue: return hex(0x3584e4)
         case .purple: return hex(0x9141ac)
         case .brown: return hex(0x986a44)
-        case .gray: return hex(0x8e8e93)
-        case .pink: return hex(0xff2d55)
-        case .mint: return hex(0x00c7be)
-        case .teal: return hex(0x30b0c7)
-        case .cyan: return hex(0x32ade6)
-        case .indigo: return hex(0x5856d6)
+        case .gray, .pink, .mint, .teal, .cyan, .indigo:
+            let pair = ColorCSS.appleHue(name)
+            return hex(dark ? pair.dark : pair.light)
         case .black: return hex(0x000000)
         case .white: return hex(0xffffff)
         }
