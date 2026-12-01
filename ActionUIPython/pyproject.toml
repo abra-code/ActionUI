@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "actionui"
-version = "0.9.0"
+version = "0.10.0"
 description = "Python bindings for ActionUI: native GUI from Python, SwiftUI on macOS and GTK 4 with libadwaita on Linux"
 requires-python = ">=3.8"
 
