@@ -109,8 +109,9 @@ std::vector<winrt::hstring> themeNames(mux::FrameworkElement const &element) {
     return {element.ActualTheme() == mux::ElementTheme::Dark ? L"Dark" : L"Light", L"Default"};
 }
 
-// The theme brushes an element follows (followThemeBrush), as property, key, property, key... in an attached
-// property of the shim's own. Never freed: XAML may still read it while the process ends.
+// The theme brushes an element follows, as target, key, target, key... in an attached property of the shim's own: a
+// target is a property of the element painted with the brush (followThemeBrush) or a brush of the shim's own given
+// the brush's color (followedThemeColor). Never freed: XAML may still read it while the process ends.
 mux::DependencyProperty followedThemeBrushes() {
     // In a struct of its own: C++/WinRT's projected types cannot be made with new.
     struct Holder {
@@ -128,6 +129,16 @@ wf::Collections::IVector<wf::IInspectable> followedBy(mux::FrameworkElement cons
     return value != nullptr ? value.try_as<wf::Collections::IVector<wf::IInspectable>>() : nullptr;
 }
 
+// A solid brush's color with the brush's opacity in its alpha.
+winrt::Windows::UI::Color colorWithOpacity(media::SolidColorBrush const &brush) {
+    winrt::Windows::UI::Color color = brush.Color();
+    double opacity = brush.Opacity();
+    if (opacity < 1) {
+        color.A = static_cast<uint8_t>(std::lround(color.A * (opacity > 0 ? opacity : 0.0)));
+    }
+    return color;
+}
+
 // Paints what `element` follows again, as its theme has it now.
 void paintFollowedThemeBrushes(mux::FrameworkElement const &element) {
     wf::Collections::IVector<wf::IInspectable> followed = followedBy(element);
@@ -135,10 +146,35 @@ void paintFollowedThemeBrushes(mux::FrameworkElement const &element) {
         return;
     }
     for (uint32_t index = 0; index + 1 < followed.Size(); index += 2) {
-        mux::DependencyProperty property = followed.GetAt(index).as<mux::DependencyProperty>();
+        wf::IInspectable target = followed.GetAt(index);
         winrt::hstring key = winrt::unbox_value<winrt::hstring>(followed.GetAt(index + 1));
-        element.SetValue(property, themeBrushFor(element, key));
+        if (mux::DependencyProperty property = target.try_as<mux::DependencyProperty>(); property != nullptr) {
+            element.SetValue(property, themeBrushFor(element, key));
+        } else if (media::SolidColorBrush own = target.try_as<media::SolidColorBrush>(); own != nullptr) {
+            if (media::SolidColorBrush now = themeBrushFor(element, key).try_as<media::SolidColorBrush>(); now != nullptr) {
+                own.Color(colorWithOpacity(now));
+            }
+        }
     }
+}
+
+// What `element` follows, made (with the handler that paints it again) when it follows nothing yet.
+wf::Collections::IVector<wf::IInspectable> followedMadeFor(mux::FrameworkElement const &element) {
+    wf::Collections::IVector<wf::IInspectable> followed = followedBy(element);
+    if (followed != nullptr) {
+        return followed;
+    }
+    followed = winrt::single_threaded_vector<wf::IInspectable>();
+    element.SetValue(followedThemeBrushes(), followed);
+    // No capture: the element is the sender, so the handler it holds does not hold it.
+    element.ActualThemeChanged([](mux::FrameworkElement const &sender, wf::IInspectable const &) {
+        // An event handler must not throw into XAML: a failure is recorded as the last error.
+        guarded("following the theme", [&]() {
+            paintFollowedThemeBrushes(sender);
+            return true;
+        });
+    });
+    return followed;
 }
 
 } // namespace
@@ -207,24 +243,35 @@ void actionui_winui::followThemeBrush(mux::FrameworkElement const &element, mux:
         }
         return;
     }
-    if (followed == nullptr) {
-        followed = winrt::single_threaded_vector<wf::IInspectable>();
-        element.SetValue(followedThemeBrushes(), followed);
-        // No capture: the element is the sender, so the handler it holds does not hold it.
-        element.ActualThemeChanged([](mux::FrameworkElement const &sender, wf::IInspectable const &) {
-            // An event handler must not throw into XAML: a failure is recorded as the last error.
-            guarded("following the theme", [&]() {
-                paintFollowedThemeBrushes(sender);
-                return true;
-            });
-        });
-    }
+    followed = followedMadeFor(element);
     if (position == UINT32_MAX) {
         followed.Append(property);
         followed.Append(winrt::box_value(key));
     } else {
         followed.SetAt(position + 1, winrt::box_value(key));
     }
+}
+
+media::Brush actionui_winui::followedThemeColor(mux::FrameworkElement const &element, winrt::hstring const &key) {
+    wf::Collections::IVector<wf::IInspectable> followed = followedBy(element);
+    for (uint32_t index = 0; followed != nullptr && index + 1 < followed.Size(); index += 2) {
+        media::SolidColorBrush own = followed.GetAt(index).try_as<media::SolidColorBrush>();
+        if (own != nullptr && winrt::unbox_value<winrt::hstring>(followed.GetAt(index + 1)) == key) {
+            return own;
+        }
+    }
+    media::Brush brush = themeBrushFor(element, key);
+    media::SolidColorBrush solid = brush.try_as<media::SolidColorBrush>();
+    if (solid == nullptr) {
+        return brush;
+    }
+    // A brush of the shim's own even when the theme's brush is solid: recoloring the theme's own would repaint
+    // everything else painted with it.
+    media::SolidColorBrush own{colorWithOpacity(solid)};
+    followed = followedMadeFor(element);
+    followed.Append(own);
+    followed.Append(winrt::box_value(key));
+    return own;
 }
 
 namespace {

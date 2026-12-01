@@ -168,4 +168,10 @@ winrt::Microsoft::UI::Xaml::Media::Brush themeBrushFor(mux::FrameworkElement con
 // (Styling.cpp)
 void followThemeBrush(mux::FrameworkElement const &element, mux::DependencyProperty const &property, winrt::hstring const &key);
 
+// A brush for what `element` holds but does not paint with a property of its own (a style's setter, a text run):
+// a solid brush in the color of theme brush `key` as `element`'s theme has it, given its new color each time that
+// theme changes. One per element and key, so what shares it follows together. When the theme brush is no plain
+// color, that brush itself, which does not follow. Throws as brushFor does. (Styling.cpp)
+winrt::Microsoft::UI::Xaml::Media::Brush followedThemeColor(mux::FrameworkElement const &element, winrt::hstring const &key);
+
 } // namespace actionui_winui

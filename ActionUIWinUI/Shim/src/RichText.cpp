@@ -278,7 +278,10 @@ bool actionUIWinUIRichTextBlockAddRun(ActionUIWinUIObject *block, const char *te
         docs::Run run;
         run.Text(toHString(text));
         applyStyle(run, style, fontSize);
-        media::Brush brush = brushFor(color, themeBrush);
+        // A theme brush is the block's theme's, shared by its runs of that brush and recolored when the theme changes.
+        media::Brush brush = color == nullptr && themeBrush != nullptr && themeBrush[0] != '\0'
+                                 ? followedThemeColor(objectAs<muxc::RichTextBlock>(block, L"RichTextBlock"), toHString(themeBrush))
+                                 : brushFor(color, themeBrush);
         if (brush != nullptr) {
             run.Foreground(brush);
         }

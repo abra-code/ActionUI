@@ -1680,6 +1680,11 @@ ACTIONUI_WINUI_API ActionUIWinUIColor actionUIWinUIThemeTextColor(void);
 // The primary text color of `element`'s theme (light, dark or high contrast); the app theme's, as
 // actionUIWinUIThemeTextColor, when `element` is no FrameworkElement. Sets no error.
 ACTIONUI_WINUI_API ActionUIWinUIColor actionUIWinUIElementThemeTextColor(ActionUIWinUIObject *element);
+// The color the theme brush `themeBrush` (a WinUI theme resource's name, as actionUIWinUIElementSetBrush
+// takes) paints with in `element`'s theme (light, dark or high contrast), into `color`. False, with an error,
+// when `element` is no FrameworkElement, the theme has no such brush or the brush is no plain color.
+ACTIONUI_WINUI_API bool actionUIWinUIElementThemeColor(ActionUIWinUIObject *element, const char *themeBrush,
+                                                       ActionUIWinUIColor *color);
 // Draws the image file at `path` (absolute, or relative to the current folder) stretched to the
 // frame (x, y, width, height) at `opacity` (0 to 1), under the transform set. Fails, drawing nothing,
 // for a path that names no regular file (actionUIWinUIIsRegularFile) and for a file the system's

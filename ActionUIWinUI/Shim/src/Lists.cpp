@@ -183,7 +183,10 @@ bool actionUIWinUIListSetRowStyle(ActionUIWinUIObject *list, const ActionUIWinUI
                                   double trailing) {
     return guarded("list set row style", [&]() {
         muxc::ListView typed = objectAs<muxc::ListView>(list, L"ListView");
-        media::Brush backgroundBrush = brushFor(background, backgroundTheme);
+        // A theme brush is the list's theme's, recolored when it changes (a setter's value is not painted again).
+        media::Brush backgroundBrush = background == nullptr && backgroundTheme != nullptr && backgroundTheme[0] != '\0'
+                                           ? followedThemeColor(typed, toHString(backgroundTheme))
+                                           : brushFor(background, backgroundTheme);
         if (backgroundBrush == nullptr && !hasInsets) {
             typed.ClearValue(muxc::ItemsControl::ItemContainerStyleProperty());
             return true;

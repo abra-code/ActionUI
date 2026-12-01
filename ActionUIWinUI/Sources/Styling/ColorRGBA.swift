@@ -4,7 +4,8 @@
  SwiftUI's light-mode values, as the GTK renderer uses them where its own palette has none: Windows
  has no named palette of its own. A translucent color (.opacity) multiplies the alpha. What follows
  the system (primary, secondary, accentColor, and the semantic styles) is the WinUI theme's brush
- instead (Paint); the values below for those are only a fallback.
+ instead (Paint); the values below for those are only a fallback. What draws its own pixels (Canvas,
+ Chart) resolves them through ThemeColors: the theme brush's color in the element's theme.
 
  Not yet: dark-mode values of the named hues.
 */
@@ -57,5 +58,52 @@ enum ColorRGBA {
         case .primary: return rgb(0, 0, 0, 0.85)
         case .secondary: return rgb(0, 0, 0, 0.5)
         }
+    }
+}
+
+/// Colors for what one element draws itself (a Canvas's or a Chart's drawing): the named colors that follow
+/// the system (primary, secondary, accentColor) as the element's theme has them (light, dark or high
+/// contrast), the rest as ColorRGBA gives them. Each theme color is looked up once; make one per drawing, as
+/// the theme may change between drawings.
+@MainActor final class ThemeColors {
+    private let element: OpaquePointer
+    /// Each theme brush's color, nil for one that could not be read (logged once).
+    private var found: [String: ActionUIWinUIColor?] = [:]
+
+    init(element: OpaquePointer) {
+        self.element = element
+    }
+
+    /// The theme's primary text color: what text and symbols draw in by default.
+    private(set) lazy var text: ActionUIWinUIColor = actionUIWinUIElementThemeTextColor(element)
+
+    /// `color` as drawn in the role `role` (accentColor is a text color as a foreground, a fill as a
+    /// background).
+    func resolve(_ color: ColorSpec, role: Paint.Role = .background) -> ActionUIWinUIColor {
+        if case let .withOpacity(base, opacity) = color {
+            var resolved = resolve(base, role: role)
+            resolved.alpha *= opacity
+            return resolved
+        }
+        switch Paint.paint(color, role: role) {
+        case let .color(resolved):
+            return resolved
+        case let .theme(key):
+            return theme(key) ?? ColorRGBA.resolve(color)
+        }
+    }
+
+    private func theme(_ key: String) -> ActionUIWinUIColor? {
+        if let known = found[key] {
+            return known
+        }
+        var color = ActionUIWinUIColor()
+        guard actionUIWinUIElementThemeColor(element, key, &color) else {
+            ActionUIModel.shared.logger.log("No theme color: \(WinUIError.last("reading the theme brush \(key)"))", .warning)
+            found[key] = .some(nil)
+            return nil
+        }
+        found[key] = color
+        return color
     }
 }

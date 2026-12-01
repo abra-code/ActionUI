@@ -30,7 +30,10 @@
  - An image is stretched to its frame, at its opacity: a file (only a regular file is opened), else
    the photo symbol when it cannot be read (an SVG file among them: the system's decoders have no
    SVG); a symbol in the theme's text color; an asset draws nothing (Windows apps have none), as a
-   missing asset draws nothing on Apple. Drawn again when the theme turns light or dark.
+   missing asset draws nothing on Apple.
+ - primary, secondary and accentColor are the canvas's theme's colors (light, dark or high contrast,
+   which an ancestor's requested theme can make differ from the app's), and a symbol is its text color:
+   drawn again when the theme turns light or dark.
  - shadow and blur apply to each drawing operation after them in their context, in the order given;
    a shadow's blend mode is not drawn and it is always under the drawing, as Apple's code draws it. A
    blur's radius is its deviation; a shadow's radius is twice its deviation (measured by the Linux
@@ -41,7 +44,7 @@
 
  Not yet: not drawn again when the window moves to a monitor with another scale until its size or
  properties change; an image file is read again at each drawing (no cache); an SVG file draws the photo symbol;
- a symbol takes the app's theme, not a subtree's own (RequestedTheme).
+ the named hues (red, blue, ...) keep their light-mode values in a dark theme.
 */
 
 #if canImport(FoundationEssentials)
@@ -95,7 +98,7 @@ extension Canvas: ActionUIWinUIRenderer {
         // Hit-testable everywhere, also where nothing is drawn.
         Paint.apply(.color(ActionUIWinUIColor(red: 0, green: 0, blue: 0, alpha: 0)), ActionUIWinUIBrushBackground,
                     to: fill.panel.object, what: "a Canvas")
-        // A symbol's color is the theme's text color: drawn again in the new theme.
+        // The theme's colors (primary, secondary, accentColor, a symbol's): drawn again in the new theme.
         WinUIEvents.connect(fill.panel.object, actionUIWinUIElementOnActualThemeChanged, "a Canvas's theme") { [weak state] in
             guard let state else { return }
             state.needsDrawing = true
@@ -133,7 +136,7 @@ extension Canvas: ActionUIWinUIRenderer {
         }
         let canvas = CanvasDrawing(drawing: drawing, state: state, points: state.props.coordinateMode == .points)
         if let background = state.props.backgroundColor.flatMap(ColorSpec.parse) {
-            let color = ColorRGBA.resolve(background)
+            let color = canvas.colors.resolve(background)
             if color.alpha > 0 {
                 let path = CanvasPath()
                 path.addRect(x: 0, y: 0, width: size.width, height: size.height)
@@ -343,12 +346,15 @@ final class CanvasPath {
     let drawing: OpaquePointer
     let state: CanvasState
     let points: Bool
+    /// The colors in the canvas's theme, for this drawing.
+    let colors: ThemeColors
     private var logger: any ActionUILogger { ActionUIModel.shared.logger }
 
     init(drawing: OpaquePointer, state: CanvasState, points: Bool) {
         self.drawing = drawing
         self.state = state
         self.points = points
+        colors = ThemeColors(element: state.image.pointer)
     }
 
     func draw(_ operations: [[String: Any]], size: CanvasSize, transform: inout CanvasAffine) {
@@ -363,7 +369,7 @@ final class CanvasPath {
                 if let gradient = operation["gradient"] as? [String: Any], let shading = shading(gradient, size: size) {
                     fill(path, shading, transform: transform)
                 } else if let color = (operation["color"] as? String).flatMap(ColorSpec.parse) {
-                    fill(path, ColorRGBA.resolve(color), transform: transform)
+                    fill(path, colors.resolve(color), transform: transform)
                 } else {
                     logger.log("No valid color or gradient for fill", .warning)
                 }
@@ -374,7 +380,7 @@ final class CanvasPath {
                     logger.log("Missing/invalid path or color for stroke", .warning)
                     continue
                 }
-                stroke(path, ColorRGBA.resolve(color), operation, transform: transform)
+                stroke(path, colors.resolve(color), operation, transform: transform)
 
             case "clip":
                 if let path = makePath(operation["path"] as? [String: Any], size: size), transform.isFinite, path.isFinite {
@@ -413,7 +419,7 @@ final class CanvasPath {
 
             case "shadow":
                 // SwiftUI's default shadow color: black at 33% opacity.
-                let color = (operation["color"] as? String).flatMap(ColorSpec.parse).map(ColorRGBA.resolve)
+                let color = (operation["color"] as? String).flatMap(ColorSpec.parse).map { colors.resolve($0) }
                     ?? ActionUIWinUIColor(red: 0, green: 0, blue: 0, alpha: 0.33)
                 filters.append(ActionUIWinUIDrawingFilter(kind: ActionUIWinUIDrawingFilterShadow, color: color,
                                                           radius: operation.double(forKey: "radius") ?? 0.005,
@@ -568,7 +574,7 @@ final class CanvasPath {
             logger.log("Invalid gradient: missing type or colors", .warning)
             return nil
         }
-        let colors = names.compactMap(ColorSpec.parse).map(ColorRGBA.resolve)
+        let colors = names.compactMap(ColorSpec.parse).map { self.colors.resolve($0) }
         guard let last = colors.last else { return nil }
         // Evenly spaced, as SwiftUI's Gradient(colors:); one color is a plain fill.
         let spaced = colors.count == 1 ? [colors[0], colors[0]] : colors
@@ -653,7 +659,8 @@ final class CanvasPath {
         let weight = (operation["fontWeight"] as? String).flatMap { name in
             FontWeight.allCases.first { $0.rawValue.lowercased() == name.lowercased() }
         }.map(TextAppearance.numericWeight) ?? 400
-        let color = (operation["color"] as? String).flatMap(ColorSpec.parse).map(ColorRGBA.resolve)
+        // Text without a color is black, as Apple's code draws it (not the theme's text color).
+        let color = (operation["color"] as? String).flatMap(ColorSpec.parse).map { colors.resolve($0, role: .foreground) }
             ?? ActionUIWinUIColor(red: 0, green: 0, blue: 0, alpha: 1)
         guard actionUIWinUIDrawingSetTransform(drawing, transform.a, transform.b, transform.c, transform.d, transform.tx, transform.ty),
               actionUIWinUIDrawingText(drawing, text, frame.x, frame.y, frame.width, size, weight, color) else {
@@ -711,7 +718,8 @@ final class CanvasPath {
             logger.log("Canvas: no Windows symbol for \"\(name)\"", .warning)
             return false
         }
-        if !actionUIWinUIDrawingSymbol(drawing, name, frame.x, frame.y, frame.width, frame.height, nil, 1) {
+        var color = colors.text
+        if !actionUIWinUIDrawingSymbol(drawing, name, frame.x, frame.y, frame.width, frame.height, &color, 1) {
             logger.log("Canvas: \(WinUIError.last("drawing the symbol \(name)"))", .error)
         }
         return true

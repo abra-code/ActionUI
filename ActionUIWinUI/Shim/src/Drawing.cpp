@@ -768,6 +768,22 @@ ActionUIWinUIColor actionUIWinUIThemeTextColor(void) {
     return ActionUIWinUIColor{color.r, color.g, color.b, color.a};
 }
 
+bool actionUIWinUIElementThemeColor(ActionUIWinUIObject *element, const char *themeBrush, ActionUIWinUIColor *color) {
+    return guarded("element theme color", [&]() {
+        if (themeBrush == nullptr || themeBrush[0] == '\0' || color == nullptr) {
+            return fail("element theme color", "a theme brush name and a color to fill are needed");
+        }
+        mux::FrameworkElement typed = objectAs<mux::FrameworkElement>(element, L"FrameworkElement");
+        media::SolidColorBrush solid = themeBrushFor(typed, toHString(themeBrush)).try_as<media::SolidColorBrush>();
+        if (solid == nullptr) {
+            return fail("element theme color", "the theme brush is not a plain color");
+        }
+        winrt::Windows::UI::Color found = solid.Color();
+        *color = ActionUIWinUIColor{found.R / 255.0, found.G / 255.0, found.B / 255.0, found.A / 255.0 * solid.Opacity()};
+        return true;
+    });
+}
+
 ActionUIWinUIColor actionUIWinUIElementThemeTextColor(ActionUIWinUIObject *element) {
     try {
         wf::IInspectable inspectable{nullptr};

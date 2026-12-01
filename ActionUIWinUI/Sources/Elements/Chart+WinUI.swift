@@ -4,7 +4,8 @@
  drawn with Direct2D into a bitmap at the window's scale (the shim's Drawing API, as Canvas draws)
  and shown by a WinUI Image that fills the chart. Greedy in both axes with Color's ideal size, as
  Canvas is. Drawn again when the chart, the rows or the value change, when its size or the window's
- scale changes, and when the theme turns light or dark.
+ scale changes, and when the theme turns light or dark: primary, secondary and accentColor in a style
+ are the chart's theme's colors (light, dark or high contrast), as the axes' text is.
 
  The description is stored cleaned (Core/Elements/Chart.swift), and its warnings were logged then, so
  it parses without a logger here. Marks are read when the description, the rows or the value change.
@@ -264,7 +265,7 @@ extension Chart: ActionUIWinUIRenderer {
             ActionUIModel.shared.logger.log("Chart: \(WinUIError.last("starting a drawing of \(size.width) x \(size.height)"))", .error)
             return
         }
-        let painter = ChartDrawing(drawing: drawing, text: text, foreground: actionUIWinUIElementThemeTextColor(state.image.pointer),
+        let painter = ChartDrawing(drawing: drawing, text: text, colors: ThemeColors(element: state.image.pointer),
                                    origin: ChartPoint(x: margin, y: margin))
         for primitive in primitives {
             painter.draw(primitive)
@@ -732,7 +733,8 @@ private let releaseChartInput: ActionUIWinUICallback = { context in
 @MainActor private final class ChartDrawing {
     let drawing: OpaquePointer
     let text: ChartAxisText
-    let foreground: ActionUIWinUIColor
+    /// The colors in the chart's theme (primary, secondary, accentColor, the axes' text), for this drawing.
+    let colors: ThemeColors
     /// The translation of what is drawn now (the effects' offsets), and what each open effect or plot
     /// layer pushed: how many layers to end.
     private var offsets: [ChartPoint]
@@ -741,11 +743,11 @@ private let releaseChartInput: ActionUIWinUICallback = { context in
     private var failed = false
 
     /// `origin`: where the chart's (0, 0) is in the drawing.
-    init(drawing: OpaquePointer, text: ChartAxisText, foreground: ActionUIWinUIColor, origin: ChartPoint) {
+    init(drawing: OpaquePointer, text: ChartAxisText, colors: ThemeColors, origin: ChartPoint) {
         offsets = [origin]
         self.drawing = drawing
         self.text = text
-        self.foreground = foreground
+        self.colors = colors
     }
 
     /// Ends what a layout left open, and logs the first failure of the drawing.
@@ -769,13 +771,13 @@ private let releaseChartInput: ActionUIWinUICallback = { context in
     private func color(_ ink: ChartInk) -> ActionUIWinUIColor {
         switch ink {
         case .color(let color):
-            return ColorRGBA.resolve(color)
+            return colors.resolve(color)
         case .text(let opacity):
-            var color = foreground
+            var color = colors.text
             color.alpha *= opacity
             return color
         case let .blend(colors, share):
-            return blend(colors.map(ColorRGBA.resolve), at: share)
+            return blend(colors.map { self.colors.resolve($0) }, at: share)
         }
     }
 
@@ -1106,7 +1108,7 @@ private let releaseChartInput: ActionUIWinUICallback = { context in
 
     private func gradient(_ rect: ChartRect, _ stops: [ChartGradientStop], _ vertical: Bool) {
         guard !stops.isEmpty else { return }
-        let colors = stops.map { ColorRGBA.resolve($0.color) }
+        let colors = stops.map { self.colors.resolve($0.color) }
         let offsets = stops.map { min(max($0.offset, 0), 1) }
         let end = vertical ? (rect.x, rect.y + rect.height) : (rect.x + rect.width, rect.y)
         let filled = begin() && send(Self.rectangle(rect)) && colors.withUnsafeBufferPointer { colorBuffer in
@@ -1145,7 +1147,7 @@ private let releaseChartInput: ActionUIWinUICallback = { context in
         offsets.append(ChartPoint(x: offset.x + effect.offset.x, y: offset.y + effect.offset.y))
         var filters: [ActionUIWinUIDrawingFilter] = []
         if let shadow = effect.shadow {
-            let color = shadow.color.map(ColorRGBA.resolve) ?? ActionUIWinUIColor(red: 0, green: 0, blue: 0, alpha: 0.33)
+            let color = shadow.color.map { colors.resolve($0) } ?? ActionUIWinUIColor(red: 0, green: 0, blue: 0, alpha: 0.33)
             filters.append(ActionUIWinUIDrawingFilter(kind: ActionUIWinUIDrawingFilterShadow, color: color, radius: shadow.radius,
                                                       x: shadow.x, y: shadow.y))
         }

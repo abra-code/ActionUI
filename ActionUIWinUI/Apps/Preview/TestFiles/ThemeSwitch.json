@@ -39,6 +39,52 @@
           ]
         }
       ]
+    },
+    {
+      "type": "HStack",
+      "id": 17,
+      "properties": { "spacing": 16, "alignment": "top" },
+      "children": [
+        {
+          "type": "Canvas",
+          "id": 18,
+          "properties": {
+            "frame": { "width": 180, "height": 90 },
+            "coordinateMode": "points",
+            "operations": [
+              { "type": "fill", "path": { "type": "rect", "x": 4, "y": 4, "width": 40, "height": 40 }, "color": "primary" },
+              { "type": "stroke", "path": { "type": "circle", "center": [76, 24], "radius": 18 }, "color": "accentColor", "lineWidth": 4 },
+              { "type": "image", "frame": [108, 6, 36, 36], "systemName": "star.fill" },
+              { "type": "text", "text": "secondary text", "frame": [4, 56, 170, 24], "color": "secondary" }
+            ]
+          }
+        },
+        {
+          "type": "Chart",
+          "id": 19,
+          "properties": {
+            "frame": { "width": 200, "height": 110 },
+            "chart": {
+              "columns": ["kind", { "name": "count", "type": "number" }],
+              "data": [["one", 3], ["two", 5]],
+              "content": [
+                { "type": "ForEach", "content": [
+                  { "type": "BarMark", "x": { "label": "Kind", "value": "$kind" }, "y": { "label": "Count", "value": "$count" }, "foregroundStyle": "primary" }
+                ] }
+              ]
+            }
+          }
+        },
+        {
+          "type": "List",
+          "id": 20,
+          "properties": { "listStyle": "plain", "listRowBackground": "background.secondary", "frame": { "width": 160, "height": 90 } },
+          "children": [
+            { "type": "Text", "id": 21, "properties": { "text": "Row one" } },
+            { "type": "Text", "id": 22, "properties": { "text": "Row two" } }
+          ]
+        }
+      ]
     }
   ]
 }
