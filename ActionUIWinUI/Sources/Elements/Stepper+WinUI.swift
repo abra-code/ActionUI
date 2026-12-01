@@ -18,8 +18,11 @@
    of the range, as SwiftUI disables an arrow there. The label keeps its color when the Stepper is
    disabled, as a Picker's title.
 
- Not yet: accessible names (the group after its label, the buttons Decrement and Increment, as VoiceOver
- names them); controlSize.
+ Accessibility tools read the label, then the buttons, named Decrement and Increment as VoiceOver and the
+ Linux renderer name them. The label carries the element's name (accessibilityLabel, else the label's text):
+ WinUI's panels have no automation peer to be the named group macOS and Linux make.
+
+ Not yet: controlSize.
 */
 
 import CWinUI
@@ -43,6 +46,20 @@ import CWinUI
 }
 
 extension Stepper: ActionUIWinUIRenderer {
+    /// The label, which accessibility tools read just before the two buttons: WinUI's panels have no automation
+    /// peer to be the group VoiceOver and the Linux renderer name after the label, so the label carries the
+    /// element's name (accessibilityLabel, else the label's text), hint and identifier, also when labelsHidden
+    /// leaves it no room.
+    static func accessibleObject(_ view: WinUIObject, _ node: RenderNode) -> WinUIObject {
+        (node.state as? StepperState)?.layout.title ?? view
+    }
+
+    /// Named after the label it shows, also when labelsHidden hides it, as on Linux.
+    static func defaultAccessibleName(_ node: RenderNode) -> String? {
+        let props = Props(node.properties)
+        return labelText(props, value: Stepper.initialValue(node.model) as? Double ?? props.initialValue)
+    }
+
     /// The gap between the two buttons (none: they are joined), and their padding (WinUI's Button has
     /// 11, 5, 11, 6).
     static let buttonSpacing = 0.0
@@ -82,6 +99,10 @@ extension Stepper: ActionUIWinUIRenderer {
                 let value = Stepper.initialValue(node.model) as? Double ?? props.initialValue
                 Stepper.userSetValue(stepped(value, by: direction, props), element: node.element, model: node.model,
                                      windowUUID: node.windowModel.windowUUID, props: props)
+            }
+            // Named as VoiceOver and the Linux renderer name a stepper's two buttons (the symbol has no text).
+            if !actionUIWinUIElementSetAccessibleName(button.pointer, direction < 0 ? "Decrement" : "Increment") {
+                ActionUIModel.shared.logger.log("Stepper: \(WinUIError.last("naming a button"))", .error)
             }
             buttons.append(button)
         }

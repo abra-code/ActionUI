@@ -174,8 +174,12 @@ PREVIEW_OPTIONS = {
     "Sliders": ["--set-text", "10", "0.75", "--expect-action", "moved.changed",
                 "--on-action", "moved.changed", "12", "Moved through UI Automation",
                 "--forbid-action", "plain.changed", "--forbid-action", "stepped.changed", "--forbid-action", "outside.changed"],
-    "ProgressViews": ["--set-property", "7", "value", "0.8"],
-    "Steppers": ["--invoke-part", "6", "1", "--invoke-part", "6", "1", "--invoke-part", "6", "1",
+    # The bar or ring carries the element's name (the title): accessibility tools do not see its panel.
+    "ProgressViews": ["--set-property", "7", "value", "0.8", "--expect-automation", "2", "name", "A known progress",
+                      "--expect-automation", "6", "name", "Circular"],
+    # The label carries the element's name (no group peer on WinUI): the label's text, a format's too.
+    "Steppers": ["--expect-automation", "2", "name", "Quantity", "--expect-automation", "3", "name", "Rating: 2.5",
+                 "--invoke-part", "6", "1", "--invoke-part", "6", "1", "--invoke-part", "6", "1",
                  "--expect-action", "count.changed", "--on-action", "count.changed", "7", "Stepped up three times"],
     "ContentUnavailable": [],
     "Gauges": ["--set-value", "7", "80"],
@@ -187,7 +191,8 @@ PREVIEW_OPTIONS = {
     # that grows with three typed lines, and a text with a line break that is no change (the TextBox keeps it as "\r").
     "VerticalFields": ["--set-text", "5", "one\rtwo\rthree", "--expect-action", "typed.changed",
                        "--forbid-action", "loaded.changed", "--wait"],
-    "SecureFields": ["--set-text", "4", "hunter2", "--expect-action", "typed.changed",
+    "SecureFields": ["--expect-automation", "2", "name", "Password",
+                     "--set-text", "4", "hunter2", "--expect-action", "typed.changed",
                      "--on-action", "typed.changed", "5", "The field's text changed",
                      "--forbid-action", "empty.changed", "--forbid-action", "filled.changed"],
     "FormSections": [],

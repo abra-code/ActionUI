@@ -18,8 +18,10 @@
  - The style is read when the element is made (a later change of style keeps the first control), and
    so is being in a Form.
 
- Not yet: style "button"; the title hidden by labelsHidden outside a Form; an accessible name for a
- switch in a Form (its text is the label column's); controlSize.
+ Its accessible name is accessibilityLabel, else the title, given to the switch also in a Form (where the
+ title is the label column's text).
+
+ Not yet: style "button"; the title hidden by labelsHidden outside a Form; controlSize.
 */
 
 import CWinUI

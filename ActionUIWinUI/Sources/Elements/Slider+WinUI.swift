@@ -15,7 +15,9 @@
  - Moving it runs Core's Slider.userSetValue (the value, then valueChangeActionID). The Slider also
    reports the renderer's own changes, during the call: those are skipped.
 
- Not yet: an accessible name; the step's snapping of a value a host sets (WinUI shows it on the nearest
+ Its accessible name is accessibilityLabel: Slider has no title (as on Linux).
+
+ Not yet: the step's snapping of a value a host sets (WinUI shows it on the nearest
  step, the value keeps what the host set); controlSize.
 */
 

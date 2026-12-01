@@ -14,7 +14,9 @@
  - The progress is Core's ProgressView.determinateProgress: states["progress"], else the value, out of
    total (1.0 when not given); none, or more than the total, is an unknown progress.
 
- Not yet: a tap running actionID; an accessible name from the title; controlSize.
+ The bar or ring carries the accessible name: accessibilityLabel, else the title, as on Linux.
+
+ Not yet: a tap running actionID; controlSize.
 */
 
 import CWinUI
@@ -129,6 +131,17 @@ import CWinUI
 }
 
 extension ProgressView: ActionUIWinUIRenderer {
+    /// The bar or ring, which accessibility tools read as the element (its panel, which also holds the title, is
+    /// not seen by them), as the Linux renderer names its indicator.
+    static func accessibleObject(_ view: WinUIObject, _ node: RenderNode) -> WinUIObject {
+        (node.state as? ProgressLayout)?.indicator ?? view
+    }
+
+    /// Named after its title, as on Linux.
+    static func defaultAccessibleName(_ node: RenderNode) -> String? {
+        Props(node.properties).title
+    }
+
     static func expansion(_ node: RenderNode) -> Expansion {
         // The bar takes the width offered; the ring keeps its size.
         kind(node, Props(node.properties)) == .bar ? .horizontal : []

@@ -68,6 +68,10 @@ public final class RenderNode {
     /// The accessibility texts and tooltip last applied (applyAccessibility), the name with the
     /// renderer's default; each nil: none applied.
     private var appliedAccessibility = AccessibilityTexts()
+    /// The accessible object those texts and the shortcut were given to: a renderer can replace it (a
+    /// ProgressView's indicator, when its progress becomes known or unknown), and the new one gets them all
+    /// (applyAccessibility).
+    private var appliedAccessibleTarget: WinUIObject?
     /// Whether the box appeared, when the element declares onAppearActionID or onDisappearActionID
     /// (NodeAppearance+WinUI.swift).
     private var appearance: AppearanceWatch?
@@ -253,12 +257,23 @@ public final class RenderNode {
     /// itself (an Expander's title) in the renderer's update before this; WinUI skips a write of the
     /// name it has. The others only when they changed. With neither a label nor a default name, the
     /// control's own (from its content) is left, or restored once when one is taken away. Not yet: an
-    /// element drawn in ActionUI's own panels with no single control to read (a Label, a Stepper, a
+    /// element drawn in ActionUI's own panels with no single control to read (a Label, a
     /// DatePicker) gets them on its panel, which accessibility tools do not see (only the tooltip
     /// shows).
     private func applyAccessibility(_ texts: AccessibilityTexts, to view: WinUIObject) {
         let logger = ActionUIModel.shared.logger
         let target = renderer.accessibleObject(view, self)
+        // By pointer: an add-on's accessibleObject is a new wrapper on each call. The old one is kept, so its
+        // pointer is not reused meanwhile.
+        if target.pointer != appliedAccessibleTarget?.pointer {
+            // A new accessible object has none of them yet (the shortcut is applied after this, to the same object);
+            // the tooltip stays on the view.
+            appliedAccessibleTarget = target
+            var none = AccessibilityTexts()
+            none.help = appliedAccessibility.help
+            appliedAccessibility = none
+            appliedShortcut = nil
+        }
         var texts = texts
         texts.label = texts.label ?? renderer.defaultAccessibleName(self).flatMap { $0.isEmpty ? nil : $0 }
         let applied = appliedAccessibility

@@ -21,9 +21,10 @@
    and a menu's combo box sized as a button (ControlSizing); a segmented or radio group Picker takes
    the font only. The title keeps its font, as on macOS (measured).
 
- Not yet: sections and dividers (a menu's headers and lines); the title as the control's accessible
- name when labelsHidden hides it; the dropdown as wide as its widest item (a ComboBox takes its
- selected item's width).
+ Its accessible name is accessibilityLabel, else the title, also when labelsHidden hides it.
+
+ Not yet: sections and dividers (a menu's headers and lines); the dropdown as wide as its widest item (a
+ ComboBox takes its selected item's width).
 */
 
 import CWinUI

@@ -12,12 +12,21 @@
  - typing runs Core's TextField.userEditedText (the value, then valueChangeActionID); Return and leaving
    the field run TextField.userSubmitted (actionID), as on macOS and Linux.
 
- Not yet: textContentType (ignored on macOS too); an accessible name from the title.
+ Its accessible name is accessibilityLabel, else the title, as on Linux.
+
+ Not yet: textContentType (ignored on macOS too).
 */
 
 import CWinUI
 
 extension SecureField: ActionUIWinUIRenderer {
+    /// The title, as SwiftUI names a SecureField and the Linux renderer does (the field has no title of its own:
+    /// it is the placeholder, or in a Form the separate text in the label column, where the default
+    /// accessibleObject gives the name to the field, not its panel).
+    static func defaultAccessibleName(_ node: RenderNode) -> String? {
+        Props(node.properties).title
+    }
+
     static var defaultExpansion: Expansion { .horizontal }
 
     static func makeView(_ node: RenderNode) throws(WinUIError) -> WinUIObject {
