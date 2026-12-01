@@ -4,6 +4,7 @@
 
 #include "ShimInternal.h"
 
+#include <algorithm>  // find, remove_if
 #include <charconv>  // from_chars
 #include <cmath>
 #include <cstdlib>  // malloc
@@ -439,6 +440,31 @@ const AccentKey accentKeys[] = {
     {L"CalendarViewTodayPressedBackground", 0.8},
 };
 
+namespace {
+
+// The elements given an accelerator (elementsWithShortcuts), weakly. Main thread; never freed.
+std::vector<winrt::weak_ref<mux::UIElement>> &shortcutElements() {
+    static auto *elements = new std::vector<winrt::weak_ref<mux::UIElement>>();
+    return *elements;
+}
+
+} // namespace
+
+std::vector<mux::UIElement> actionui_winui::elementsWithShortcuts() {
+    std::vector<mux::UIElement> alive;
+    std::vector<winrt::weak_ref<mux::UIElement>> &elements = shortcutElements();
+    // The ones gone are dropped as they are found.
+    elements.erase(std::remove_if(elements.begin(), elements.end(), [&](winrt::weak_ref<mux::UIElement> const &weak) {
+        mux::UIElement element = weak.get();
+        if (element == nullptr) {
+            return true;
+        }
+        alive.push_back(element);
+        return false;
+    }), elements.end());
+    return alive;
+}
+
 extern "C" {
 
 bool actionUIWinUIElementSetAccent(ActionUIWinUIObject *element, const ActionUIWinUIColor *color) {
@@ -807,6 +833,10 @@ bool actionUIWinUIElementSetKeyboardShortcut(ActionUIWinUIObject *element, int32
         accelerator.Key(static_cast<winrt::Windows::System::VirtualKey>(key));
         accelerator.Modifiers(static_cast<winrt::Windows::System::VirtualKeyModifiers>(modifiers));
         typed.KeyboardAccelerators().Append(accelerator);
+        std::vector<mux::UIElement> known = elementsWithShortcuts();
+        if (std::find(known.begin(), known.end(), typed) == known.end()) {
+            shortcutElements().push_back(winrt::make_weak(typed));
+        }
         // A menu item shows its shortcut beside its title already: no tooltip repeating it.
         if (typed.try_as<muxc::MenuFlyoutItemBase>() != nullptr) {
             typed.KeyboardAcceleratorPlacementMode(mux::Input::KeyboardAcceleratorPlacementMode::Hidden);

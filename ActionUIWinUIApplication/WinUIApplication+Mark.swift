@@ -13,6 +13,8 @@
    content has nothing to focus); a pointer, UI Automation and screen readers press them, and a button
    with a Ctrl key (Save's Ctrl+S) presses from the keyboard wherever the focus is in the window, except
    inside a web page (WinUI's WebView2 passes no keys to the window's accelerators).
+ - closeKey gives the window a Ctrl key that closes it as its close button does (actionui-mcp's Ctrl+W, as
+   Command-W and Ctrl+W close its windows on macOS and Linux), unless a control in the content has that key.
  - The row counts in the window's least width: a window is never narrower than its buttons, its time and
    a little of its source need (WinUIWindow.fit's minimumWidth).
  - WinUIApplication.revealInFileExplorer and copyToClipboard are what a host's buttons usually do.
@@ -86,10 +88,15 @@ extension WinUIApplication {
         public var kind: Kind
         /// A strip's row; nil: the plain strip.
         public var row: Row?
+        /// A letter (A to Z) that with Ctrl closes the window as its close button does ("W": Ctrl+W), wherever
+        /// the focus is in it except inside a web page or a popup; a control in the window's content that has
+        /// the same key keeps it. nil: none.
+        public var closeKey: Character?
 
-        public init(kind: Kind, row: Row? = nil) {
+        public init(kind: Kind, row: Row? = nil, closeKey: Character? = nil) {
             self.kind = kind
             self.row = row
+            self.closeKey = closeKey
         }
 
         static let stripHeight = 12.0

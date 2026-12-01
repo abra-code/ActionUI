@@ -48,8 +48,8 @@
 //   --set-value ID VALUE     sets element ID's value through the model, as an adapter does (VALUE a
 //                            number when it reads as one, else a string)
 //   --set-property ID NAME VALUE  sets element ID's property NAME through the model, as an adapter
-//                            does (VALUE an Int when it reads as a whole number, else a number when
-//                            it reads as one, else a string)
+//                            does (VALUE a Bool when it is "true" or "false", an Int when it reads as a
+//                            whole number, else a number when it reads as one, else a string)
 //   --set-path ID IDS        sets NavigationStack ID's navigationPath state through the model, as an
 //                            adapter does (IDS the destination ids, comma separated; "-" for none)
 //   --set-state ID KEY VALUE sets element ID's state KEY through the model, as an adapter does
@@ -91,6 +91,9 @@
 //                            browser or other app starts)
 //   --windowed-popovers      popovers in windows of their own, as in an application (else kept inside the
 //                            window's content, so the rendering includes them; this rendering does not)
+//   --close-key LETTER       Ctrl+LETTER closes the window as its close button does (actionui-mcp's Ctrl+W);
+//                            the window stays open and each request is logged ("the window was asked to
+//                            close (N)"), so --expect-log and --forbid-log count them
 // Every action that fires is printed. Prints "preview:" lines; exit status 0 when the JSON
 // loaded and rendered, the PNG is not empty, every operation worked, every expected action fired
 // at least once, every expected log message was logged and no element held more template instances
@@ -116,6 +119,10 @@ final class Preview {
     /// The content size asked for; nil: the content's own (as an application's window opens).
     var contentSize: ActionUIWinUISize?
     var window: WinUIObject?
+    /// The letter of --close-key; nil: none.
+    var closeKey: Character?
+    /// How often the window was asked to close (--close-key).
+    var closeRequests = 0
     var tree: WinUIWindow?
     var rendered = false
     /// The --invoke, --toggle, --set-text, --scroll and --set-property operations, in order.
@@ -215,6 +222,21 @@ final class Preview {
                 say(WinUIError.last("setting up the window").description)
                 finish()
                 return
+            }
+            if let closeKey, let scalar = closeKey.unicodeScalars.first {
+                guard actionUIWinUIWindowSetCloseKey(window.pointer, Int32(scalar.value), 1),
+                      actionUIWinUIWindowOnClosing(window.pointer, { _ in
+                          MainActor.assumeIsolated {
+                              Preview.shared.closeRequests += 1
+                              // Through ActionUI's logger, which --expect-log and --forbid-log read.
+                              ActionUIModel.shared.logger.log("the window was asked to close (\(Preview.shared.closeRequests))", .info)
+                          }
+                          return false
+                      }, nil, nil) else {
+                    say(WinUIError.last("giving the window Ctrl+\(closeKey)").description)
+                    finish()
+                    return
+                }
             }
             // At the size asked for, or larger when the content needs more, once it has loaded (as a
             // window of WinUIApplication): the rendering then shows all of it, at a size that tells.
@@ -464,9 +486,12 @@ final class Preview {
                 }
                 what = "\(toggles ? "toggled" : "invoked") menu item \(index) of"
             case .setProperty(_, let name, let text):
-                // A whole number as an Int, as a host's JSON gives it (scrollTo is read as an Int).
+                // A whole number as an Int, as a host's JSON gives it (scrollTo is read as an Int); true and
+                // false as a Bool (disabled, hidden).
                 let value: Any
-                if let integer = Int(text) {
+                if text == "true" || text == "false" {
+                    value = text == "true"
+                } else if let integer = Int(text) {
                     value = integer
                 } else if let number = Double(text) {
                     value = number
@@ -717,7 +742,7 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
 
     let arguments = CommandLine.arguments
 
-    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --delay MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
+    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --delay MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--close-key LETTER] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
     guard arguments.count >= 3 else {
         print(usage)
         exit(64)
@@ -898,6 +923,10 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
             // (ActionUICapability.playMedia).
             ActionUIModel.shared.trustPolicy = RefusingMedia()
             index += 1
+        } else if option == "--close-key", index + 1 < arguments.count, arguments[index + 1].count == 1,
+                  let letter = arguments[index + 1].uppercased().first, ("A"..."Z").contains(letter) {
+            preview.closeKey = letter
+            index += 2
         } else if option == "--windowed-popovers" {
             NodePresentations.popoversKeptInWindow = false
             index += 1

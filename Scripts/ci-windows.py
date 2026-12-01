@@ -246,6 +246,8 @@ PREVIEW_OPTIONS = {
     "CanvasImages": [],
     "CanvasEffects": [],
     "ScrollReaders": ["--set-property", "4", "scrollTo", "230", "--wait"],
+    # The window's Ctrl+W (actionui-mcp's close key); the key presses themselves are real input (x64).
+    "CloseKey": ["--close-key", "W"],
     # The theme switched while running: shown light, then dark; what was painted from the theme (secondary text, a
     # shape's default fill, a semantic background, the accent, a gauge, a color swatch, a divider, a GroupBox's and a
     # grouped List's card, the window's background) is rendered in the dark theme.
@@ -768,6 +770,11 @@ REAL_INPUT_EXPECTATIONS = {
     "NavigationStacks": ["--mouse-back", "1", "60", "80", "--delay", "500",
                          "--mouse-back", "40", "60", "80", "--delay", "500", "--expect-state", "40", "navigationPath", "[]",
                          "--key", "20", "37", "2", "--delay", "500", "--expect-state", "20", "navigationPath", "[]"],
+    # Ctrl+W (W is virtual key 87, Control modifier 1) presses the button that has it, and the window is not asked to
+    # close; with the button disabled, the next Ctrl+W asks the window to close, once.
+    "CloseKey": ["--key", "4", "87", "1", "--delay", "400", "--set-property", "3", "disabled", "true", "--delay", "400",
+                 "--key", "4", "87", "1", "--delay", "400", "--expect-action", "closekey.button",
+                 "--expect-log", "the window was asked to close (1)", "--forbid-log", "the window was asked to close (2)"],
     "Maps": ["--expect-action", "map.moved", "--expect-action", "map.changed"],
     "Hovers": ["--expect-action", "hover.changed"],
     "ChartSelection": ["--expect-action", "chart.selection.changed"],

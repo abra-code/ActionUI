@@ -25,7 +25,8 @@
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.Graphics.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>  // Popup
-#include <winrt/Microsoft.UI.Xaml.Input.h>  // Tapped
+#include <winrt/Microsoft.UI.Xaml.Input.h>  // Tapped, KeyboardAccelerator
+#include <winrt/Windows.System.h>  // VirtualKey
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Windows.Graphics.Imaging.h>
 #include <winrt/Windows.Storage.Streams.h>
@@ -745,6 +746,134 @@ bool actionUIWinUIWindowSetTopBar(ActionUIWinUIObject *window, ActionUIWinUIObje
             bar = objectAs<mux::FrameworkElement>(topBar, L"FrameworkElement");
         }
         setBar(windowHost(windowFrom(window)), 1, bar);
+        return true;
+    });
+}
+
+namespace {
+
+// Whether a control under `host`, shown and enabled all the way up to it, has an enabled accelerator of ActionUI's
+// (elementsWithShortcuts) for `key` with `modifiers`: the window's content keeps such a key. Only a control, as only
+// a control has something the accelerator presses: a shortcut on a text does nothing, and leaves the key to the
+// close, as on Linux.
+bool contentHasShortcut(muxc::Grid const &host, winrt::Windows::System::VirtualKey key,
+                        winrt::Windows::System::VirtualKeyModifiers modifiers) {
+    for (mux::UIElement const &element : elementsWithShortcuts()) {
+        if (element.try_as<muxc::Control>() == nullptr) {
+            continue;
+        }
+        bool matches = false;
+        for (mux::Input::KeyboardAccelerator const &accelerator : element.KeyboardAccelerators()) {
+            matches = matches || (accelerator.IsEnabled() && accelerator.Key() == key && accelerator.Modifiers() == modifiers);
+        }
+        if (!matches) {
+            continue;
+        }
+        mux::DependencyObject current = element;
+        for (int depth = 0; current != nullptr && depth < 512; ++depth) {
+            if (current == host) {
+                return true;
+            }
+            if (mux::UIElement typed = current.try_as<mux::UIElement>(); typed != nullptr && typed.Visibility() != mux::Visibility::Visible) {
+                break;
+            }
+            if (muxc::Control control = current.try_as<muxc::Control>(); control != nullptr && !control.IsEnabled()) {
+                break;
+            }
+            current = mux::Media::VisualTreeHelper::GetParent(current);
+        }
+    }
+    return false;
+}
+
+// Whether the focus is in one of the window's open popups (a sheet or an alert, which are dialogs, a menu, a
+// flyout). WinUI routes a popup's keys on to the window's content, so the close key would see them; it leaves
+// them to the popup, whose own Ctrl+W control then gets the key in WinUI's search of the whole window.
+bool focusInPopup(muxc::Grid const &host) {
+    mux::XamlRoot root = host.XamlRoot();
+    if (root == nullptr) {
+        return false;
+    }
+    mux::DependencyObject focused = mux::Input::FocusManager::GetFocusedElement(root).try_as<mux::DependencyObject>();
+    if (focused == nullptr) {
+        return false;
+    }
+    for (auto const &popup : mux::Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(root)) {
+        mux::UIElement child = popup.Child();
+        if (child == nullptr) {
+            continue;
+        }
+        mux::DependencyObject current = focused;
+        for (int depth = 0; current != nullptr && depth < 512; ++depth) {
+            if (current == child) {
+                return true;
+            }
+            current = mux::Media::VisualTreeHelper::GetParent(current);
+        }
+    }
+    return false;
+}
+
+// The window's close key (actionUIWinUIWindowSetCloseKey): its accelerators are the host's, scoped to it.
+bool isCloseKey(mux::Input::KeyboardAccelerator const &accelerator, muxc::Grid const &host) {
+    return accelerator.ScopeOwner() == host;
+}
+
+} // namespace
+
+bool actionUIWinUIWindowSetCloseKey(ActionUIWinUIObject *window, int32_t key, uint32_t modifiers) {
+    return guarded("window set close key", [&]() {
+        if (key < 0 || key > 254 || (modifiers & ~7u) != 0) {
+            return fail("window set close key", "not a virtual key with Control, Alt and Shift");
+        }
+        mux::Window typed = windowFrom(window);
+        muxc::Grid host = windowHost(typed);
+        wf::Collections::IVector<mux::Input::KeyboardAccelerator> accelerators = host.KeyboardAccelerators();
+        for (uint32_t index = accelerators.Size(); index > 0; --index) {
+            if (isCloseKey(accelerators.GetAt(index - 1), host)) {
+                accelerators.RemoveAt(index - 1);
+            }
+        }
+        if (key == 0) {
+            return true;
+        }
+        HWND hwnd = nullptr;
+        winrt::check_hresult(typed.as<::IWindowNative>()->get_WindowHandle(&hwnd));
+        mux::Input::KeyboardAccelerator accelerator;
+        accelerator.Key(static_cast<winrt::Windows::System::VirtualKey>(key));
+        accelerator.Modifiers(static_cast<winrt::Windows::System::VirtualKeyModifiers>(modifiers));
+        // Scoped to the host, which holds everything in the window: WinUI tries it on the focused element's way
+        // to the root, and leaves it out of its search of the whole window, which stops at the first accelerator
+        // of the key even when that one declines. So a control's own accelerator of the key is always reached:
+        // before this one when it is on the focus's way, else in that search after this one declines.
+        accelerator.ScopeOwner(host);
+        // WinUI gives the element holding an accelerator a tooltip naming its key ("Ctrl+W"), shown on hover and
+        // on keyboard focus anywhere under it: on the host, over the whole window. It goes instead to an element
+        // in no window, which never shows it. The placement target is a weak reference: the handler keeps it.
+        muxc::Border toolTipTarget;
+        host.KeyboardAcceleratorPlacementTarget(toolTipTarget);
+        winrt::weak_ref<muxc::Grid> weakHost = host;
+        winrt::weak_ref<mux::Input::KeyboardAccelerator> weakSelf = accelerator;
+        accelerator.Invoked([weakHost, weakSelf, hwnd, toolTipTarget](mux::Input::KeyboardAccelerator const &,
+                                                                      mux::Input::KeyboardAcceleratorInvokedEventArgs const &args) {
+            // An event handler must not throw into XAML: a failure is recorded as the last error.
+            guarded("closing a window by its key", [&]() {
+                muxc::Grid owner = weakHost.get();
+                mux::Input::KeyboardAccelerator self = weakSelf.get();
+                if (owner == nullptr || self == nullptr) {
+                    return true;
+                }
+                if (focusInPopup(owner) || contentHasShortcut(owner, self.Key(), self.Modifiers())) {
+                    // Not handled: the content's own accelerator gets the key.
+                    return true;
+                }
+                // The close button's command, so the window's closing decider is asked as for the user's close.
+                PostMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
+                args.Handled(true);
+                return true;
+            });
+        });
+        accelerators.Append(accelerator);
         return true;
     });
 }

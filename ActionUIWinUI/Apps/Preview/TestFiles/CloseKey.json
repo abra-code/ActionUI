@@ -1,0 +1,14 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "alignment": "leading", "padding": 16, "spacing": 12 },
+  "children": [
+    { "type": "Text", "id": 2, "properties": { "text": "Ctrl+W closes the window, except while a control in it has Ctrl+W: the button below, until it is disabled." } },
+    {
+      "type": "Button",
+      "id": 3,
+      "properties": { "title": "Has Ctrl+W", "actionID": "closekey.button", "keyboardShortcut": { "key": "w", "modifiers": ["control"] } }
+    },
+    { "type": "TextField", "id": 4, "properties": { "title": "Field", "prompt": "The focus can be here" } }
+  ]
+}

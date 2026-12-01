@@ -377,6 +377,12 @@ ACTIONUI_WINUI_API double actionUIWinUIWindowMenuBarHeight(ActionUIWinUIObject *
 // the one shown before; NULL removes it. The content keeps the rest of the window. It is outside the
 // content's tree, so nothing the content does reaches it.
 ACTIONUI_WINUI_API bool actionUIWinUIWindowSetTopBar(ActionUIWinUIObject *window, ActionUIWinUIObject *topBar);
+// Makes `key` (a virtual key) with `modifiers` (1 Control, 2 Alt, 4 Shift, combined) close `window` as its close
+// button does (the user's close: actionUIWinUIWindowOnClosing's decider is asked), wherever the focus is in the
+// window, except inside a web page (WebView2 keeps its keys) or a popup (a sheet, an alert, a menu). A control in the window
+// that has the same key itself, enabled and shown, keeps it: the key then does what that control's shortcut does.
+// key 0 takes it away.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowSetCloseKey(ActionUIWinUIObject *window, int32_t key, uint32_t modifiers);
 // The height of everything above `window`'s content (its menu bar and its top bar), in effective pixels,
 // 0 with neither; -1 on failure.
 ACTIONUI_WINUI_API double actionUIWinUIWindowHeightAboveContent(ActionUIWinUIObject *window);

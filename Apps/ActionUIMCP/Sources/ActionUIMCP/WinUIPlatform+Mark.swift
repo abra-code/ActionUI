@@ -23,10 +23,14 @@ import MCPStdio
 
 @MainActor
 enum WinUIWindowMarks {
+    /// The key that closes every actionui-mcp window, kept ones too, as its close button does: Ctrl+W, as
+    /// Command-W on macOS and Ctrl+W on Linux. A `show_ui` window's own Ctrl+W control keeps it.
+    static let closeKey: Character = "W"
+
     /// The mark for a window: the bar for a `show` window's `footer`, else the strip or the line.
     static func mark(_ mark: WindowMark, footer: ShowFooter?, windowID: String) -> WinUIApplication.WindowMark {
         guard mark == .strip, let footer else {
-            return WinUIApplication.WindowMark(kind: mark == .line ? .line : .strip)
+            return WinUIApplication.WindowMark(kind: mark == .line ? .line : .strip, closeKey: closeKey)
         }
         // A file's path as Windows writes it (Foundation gives "C:/a/b").
         let path = footer.path.map { String($0.map { $0 == "/" ? "\\" : $0 }) }
@@ -57,7 +61,8 @@ enum WinUIWindowMarks {
             }
         }
         return WinUIApplication.WindowMark(kind: .strip, row: .init(source: source, reveal: reveal, time: shownTime(footer.shownAt),
-                                                                    timeToolTip: "When the window was shown", button: button))
+                                                                    timeToolTip: "When the window was shown", button: button),
+                                           closeKey: closeKey)
     }
 
     /// The date and time in the user's locale, short forms, as Windows writes them.

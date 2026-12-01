@@ -8,6 +8,8 @@
 
 #include "ActionUIWinUIShim.h"
 
+#include <vector>
+
 namespace actionui_winui {
 
 namespace wf = winrt::Windows::Foundation;
@@ -173,5 +175,11 @@ void followThemeBrush(mux::FrameworkElement const &element, mux::DependencyPrope
 // theme changes. One per element and key, so what shares it follows together. When the theme brush is no plain
 // color, that brush itself, which does not follow. Throws as brushFor does. (Styling.cpp)
 winrt::Microsoft::UI::Xaml::Media::Brush followedThemeColor(mux::FrameworkElement const &element, winrt::hstring const &key);
+
+// The elements actionUIWinUIElementSetKeyboardShortcut gave an accelerator, those still alive: what a window's
+// close key looks at before it closes the window (Window.cpp). Nothing scans a tree for accelerators instead:
+// reading KeyboardAccelerators on an element makes it a collection, empty when it had none, that WinUI then
+// walks on every key pressed in the window. (Styling.cpp)
+std::vector<mux::UIElement> elementsWithShortcuts();
 
 } // namespace actionui_winui

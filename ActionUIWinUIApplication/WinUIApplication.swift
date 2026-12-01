@@ -518,6 +518,11 @@ public final class WinUIApplication {
             releaseCommands(commandsKey)
             return
         }
+        if let letter = options?.mark?.closeKey.map({ $0.uppercased() }), letter.unicodeScalars.count == 1,
+           let scalar = letter.unicodeScalars.first, ("A"..."Z").contains(scalar),
+           !actionUIWinUIWindowSetCloseKey(window.pointer, Int32(scalar.value), 1) {
+            logger.log("WinUIApplication: \(WinUIError.last("giving \(windowUUID) Ctrl+\(letter) to close it"))", .warning)
+        }
         if options?.isResizable == false, !actionUIWinUIWindowSetResizable(window.pointer, false) {
             logger.log("WinUIApplication: \(WinUIError.last("fixing the size of \(windowUUID)"))", .warning)
         }
