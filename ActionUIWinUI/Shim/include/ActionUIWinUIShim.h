@@ -200,6 +200,17 @@ ACTIONUI_WINUI_API bool actionUIWinUIShareLink(ActionUIWinUIObject *element, con
 // over the points; the element sees the drag as the UI thread runs after this returns.
 ACTIONUI_WINUI_API bool actionUIWinUIWindowSendDrag(ActionUIWinUIObject *window, ActionUIWinUIObject *element, double fromX,
                                                     double fromY, double toX, double toY);
+// Presses and releases the real mouse's back button (XButton1), as a user does, for tests: moves the pointer
+// to (x, y) in `element`'s coordinates through Windows' input queue, then clicks the button there. It moves
+// the user's pointer; `window` is brought to the front as actionUIWinUIWindowSendDrag brings it.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowSendMouseBack(ActionUIWinUIObject *window, ActionUIWinUIObject *element, double x,
+                                                         double y);
+// Types a key on the real keyboard, as a user does, for tests: brings `window`, which shows `element`, to
+// the front as actionUIWinUIWindowSendDrag does, then through Windows' input queue holds `modifiers`
+// (VirtualKeyModifiers: Control 1, Menu (Alt) 2, Shift 4), presses and releases `key` (a Windows virtual
+// key, 1 to 254) and lets the modifiers go, all in one sequence no other input comes between.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowSendKey(ActionUIWinUIObject *window, ActionUIWinUIObject *element, int32_t key,
+                                                   uint32_t modifiers);
 // Turns the real mouse wheel, as a user does, for tests: moves the pointer to (x, y) in `element`'s
 // coordinates through Windows' input queue, then turns the wheel `notchesY` notches toward the bottom
 // (a wheel turned toward the user; negative: toward the top) and the tilt wheel `notchesX` notches toward
@@ -284,6 +295,14 @@ ACTIONUI_WINUI_API bool actionUIWinUIButtonOnClick(ActionUIWinUIObject *button, 
 // style, the same glyph on a borderless button of that size; named "Back" for accessibility tools and
 // with a "Back" tooltip. Its click is a Button's (actionUIWinUIButtonOnClick). NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIBackButtonCreate(void);
+// Makes `button` (a back button) also go back the other ways a Windows app does, each doing what its click
+// does, while the button is shown and enabled: Alt+Left and the keyboard's Back key with the focus in
+// `area` (the part of the window it goes back in, around the button), Alt+Left also with the focus in no
+// area whose button is shown, and the mouse's back button pressed over `area`, also over a control in it
+// that handled the press. Of areas one inside another, the innermost whose button is shown takes them. A
+// panel `area` with no background gets a transparent one, so its whole area takes the press. Once per
+// button.
+ACTIONUI_WINUI_API bool actionUIWinUIBackButtonGoesBackFrom(ActionUIWinUIObject *button, ActionUIWinUIObject *area);
 // A new button that shows and hides a sidebar, as NavigationView's pane toggle: WinUI's
 // PaneToggleButtonStyle (the GlobalNavigationButton glyph, three lines, on a button with no fill until the
 // pointer is over it), or, when the theme has no such style, the same glyph on a borderless button 40 by

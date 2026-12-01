@@ -1036,6 +1036,81 @@ bool actionUIWinUIWindowSendDrag(ActionUIWinUIObject *window, ActionUIWinUIObjec
     });
 }
 
+bool actionUIWinUIWindowSendMouseBack(ActionUIWinUIObject *window, ActionUIWinUIObject *element, double x, double y) {
+    return guarded("window send mouse back", [&]() {
+        if (!std::isfinite(x) || !std::isfinite(y)) {
+            return fail("window send mouse back", "the point is not finite");
+        }
+        std::function<INPUT(double, double, DWORD)> inputAt;
+        if (!realPointerInput("window send mouse back", window, element, inputAt)) {
+            return false;
+        }
+        // Moved there first, as a hand moves before it clicks, then pressed and released apart.
+        INPUT down = inputAt(x, y, MOUSEEVENTF_XDOWN);
+        down.mi.mouseData = XBUTTON1;
+        INPUT up = inputAt(x, y, MOUSEEVENTF_XUP);
+        up.mi.mouseData = XBUTTON1;
+        std::vector<std::vector<INPUT>> batches{{inputAt(x, y, 0)}, {down}, {up}};
+        // The button is not left down.
+        return sendInputBatches("window send mouse back", batches, &up);
+    });
+}
+
+bool actionUIWinUIWindowSendKey(ActionUIWinUIObject *window, ActionUIWinUIObject *element, int32_t key, uint32_t modifiers) {
+    return guarded("window send key", [&]() {
+        if (key < 1 || key > 254) {
+            return fail("window send key", "not a virtual key");
+        }
+        if ((modifiers & ~7u) != 0) {
+            return fail("window send key", "a modifier other than Control, Alt and Shift");
+        }
+        // The pointer's input is not used: only the window brought to the front, with its checks.
+        std::function<INPUT(double, double, DWORD)> inputAt;
+        if (!realPointerInput("window send key", window, element, inputAt)) {
+            return false;
+        }
+        auto keyInput = [](WORD virtualKey, DWORD flags) {
+            INPUT input{};
+            input.type = INPUT_KEYBOARD;
+            input.ki.wVk = virtualKey;
+            input.ki.wScan = static_cast<WORD>(MapVirtualKeyW(virtualKey, MAPVK_VK_TO_VSC));
+            // The arrows and the keys beside them are the extended ones, not the number pad's.
+            switch (virtualKey) {
+            case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN: case VK_HOME: case VK_END: case VK_PRIOR:
+            case VK_NEXT: case VK_INSERT: case VK_DELETE:
+                flags |= KEYEVENTF_EXTENDEDKEY;
+                break;
+            default:
+                break;
+            }
+            input.ki.dwFlags = flags;
+            return input;
+        };
+        std::vector<WORD> held;
+        if ((modifiers & 1u) != 0) {
+            held.push_back(VK_CONTROL);
+        }
+        if ((modifiers & 2u) != 0) {
+            held.push_back(VK_MENU);
+        }
+        if ((modifiers & 4u) != 0) {
+            held.push_back(VK_SHIFT);
+        }
+        std::vector<INPUT> inputs;
+        for (WORD modifier : held) {
+            inputs.push_back(keyInput(modifier, 0));
+        }
+        inputs.push_back(keyInput(static_cast<WORD>(key), 0));
+        inputs.push_back(keyInput(static_cast<WORD>(key), KEYEVENTF_KEYUP));
+        for (auto modifier = held.rbegin(); modifier != held.rend(); ++modifier) {
+            inputs.push_back(keyInput(*modifier, KEYEVENTF_KEYUP));
+        }
+        // One batch: SendInput puts it in the queue whole, so no key is left down by a part that did not go.
+        std::vector<std::vector<INPUT>> batches{inputs};
+        return sendInputBatches("window send key", batches, nullptr);
+    });
+}
+
 bool actionUIWinUIWindowSendWheel(ActionUIWinUIObject *window, ActionUIWinUIObject *element, double x, double y,
                                   double notchesX, double notchesY) {
     return guarded("window send wheel", [&]() {

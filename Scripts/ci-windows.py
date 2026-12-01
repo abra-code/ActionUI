@@ -749,9 +749,17 @@ def windows_arch():
 # Real mouse input (--drag, and the --expect-width checks that follow one) needs the preview's window in
 # front. On the Arm64 runner a system window (Windows.UI.Core.CoreWindow, in another program) stays in
 # front and Windows refuses to bring another one there, so those options run on x64 only.
-REAL_INPUT_OPTIONS = {"--drag": 5, "--wheel": 5, "--expect-width": 2}
-# What a test file's --drag must cause, checked only where the drag runs (x64).
+REAL_INPUT_OPTIONS = {"--drag": 5, "--wheel": 5, "--mouse-back": 3, "--key": 3, "--expect-width": 2}
+# What runs only where real input runs (x64), after a test file's other options: what its --drag must cause, and
+# steps of real input with their checks.
 REAL_INPUT_EXPECTATIONS = {
+    # Going back with the mouse's back button and Alt+Left, after the file's options leave stack 1 on an inline
+    # screen, stack 20 on [30] and stack 40 on [51]: the back button over stack 1's page and then over stack 40's
+    # page pops them, and Alt+Left then pops stack 20, the only stack left that can go back (stack 1's inline screen
+    # is in no path: had the mouse not popped it, Alt+Left could have).
+    "NavigationStacks": ["--mouse-back", "1", "60", "80", "--delay", "500",
+                         "--mouse-back", "40", "60", "80", "--delay", "500", "--expect-state", "40", "navigationPath", "[]",
+                         "--key", "20", "37", "2", "--delay", "500", "--expect-state", "20", "navigationPath", "[]"],
     "Maps": ["--expect-action", "map.moved", "--expect-action", "map.changed"],
     "Hovers": ["--expect-action", "hover.changed"],
     "ChartSelection": ["--expect-action", "chart.selection.changed"],
@@ -826,7 +834,7 @@ ADD_ON_PREVIEW_OPTIONS = {
 
 
 def without_real_input(options):
-    """The preview options with --drag, --wheel and --expect-width (and their values) left out."""
+    """The preview options with the real input ones (REAL_INPUT_OPTIONS, and their values) left out."""
     kept = []
     position = 0
     while position < len(options):

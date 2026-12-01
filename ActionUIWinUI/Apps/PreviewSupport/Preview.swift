@@ -26,6 +26,10 @@
 //   --wheel ID X Y DX DY     turns the real mouse wheel over (X, Y) in element ID's coordinates, DY
 //                            notches toward the bottom (a wheel turned toward the user) and the tilt
 //                            wheel DX notches toward the right, as a user does (it moves the pointer)
+//   --mouse-back ID X Y      clicks the real mouse's back button at (X, Y) in element ID's coordinates, as
+//                            a user does (it moves the pointer)
+//   --key ID KEY MODIFIERS   types KEY (a Windows virtual key, 37 Left) on the real keyboard holding
+//                            MODIFIERS (Control 1, Alt 2, Shift 4), the window of element ID in front
 //   --expect-width ID W      fails unless element ID (its frame in its parent) is W wide, within half a
 //                            point (a split view's pane after a drag)
 //   --expect-height ID H     the same for its height (a Diff's rows)
@@ -116,13 +120,13 @@ final class Preview {
 
     enum Operation {
         case invoke(Int), invokeRow(Int, Int), invokePart(Int, Int), selectPart(Int, Int), toggle(Int), setText(Int, String), scroll(Int, Double, Double), scrollRow(Int, Int), expectRowName(Int, Int, String), invokeMenuItem(Int, Int), toggleMenuItem(Int, Int),
-             drag(Int, Double, Double, Double, Double), wheel(Int, Double, Double, Double, Double), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), delay(Int), expectState(Int, String, String), expectAutomation(Int, String, String),
+             drag(Int, Double, Double, Double, Double), wheel(Int, Double, Double, Double, Double), mouseBack(Int, Double, Double), key(Int, Int32, UInt32), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), delay(Int), expectState(Int, String, String), expectAutomation(Int, String, String),
              setProperty(Int, String, String), setValue(Int, String), addRow(Int, String), addRows(Int, Int, String), setPath(Int, [Int]), setState(Int, String, String), wait, theme(ActionUIWinUITheme)
 
         var viewID: Int {
             switch self {
             case .invoke(let id), .invokeRow(let id, _), .invokePart(let id, _), .selectPart(let id, _), .toggle(let id), .setText(let id, _), .scroll(let id, _, _), .scrollRow(let id, _), .expectRowName(let id, _, _), .invokeMenuItem(let id, _), .toggleMenuItem(let id, _), .setProperty(let id, _, _), .setValue(let id, _),
-                 .drag(let id, _, _, _, _), .wheel(let id, _, _, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectState(let id, _, _), .expectAutomation(let id, _, _),
+                 .drag(let id, _, _, _, _), .wheel(let id, _, _, _, _), .mouseBack(let id, _, _), .key(let id, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectState(let id, _, _), .expectAutomation(let id, _, _),
                  .addRow(let id, _), .addRows(let id, _, _), .setPath(let id, _), .setState(let id, _, _):
                 return id
             case .wait, .delay, .theme:
@@ -134,7 +138,7 @@ final class Preview {
         /// input as the UI thread takes it), so an operation on screen after it waits.
         var showsLater: Bool {
             switch self {
-            case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .wheel, .delay, .theme: true
+            case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .wheel, .mouseBack, .key, .delay, .theme: true
             case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectState, .expectAutomation: false
             }
         }
@@ -143,7 +147,7 @@ final class Preview {
         /// drag does both: it reads where the element is now, and its input reaches the screen later.
         var operatesOnScreen: Bool {
             switch self {
-            case .drag, .wheel:
+            case .drag, .wheel, .mouseBack, .key:
                 return true
             default:
                 break
@@ -388,6 +392,12 @@ final class Preview {
             case .wheel(_, let x, let y, let notchesX, let notchesY):
                 worked = window.map { actionUIWinUIWindowSendWheel($0.pointer, view.pointer, x, y, notchesX, notchesY) } ?? false
                 what = "turned the wheel (\(notchesX), \(notchesY)) notches at (\(x), \(y)) in"
+            case .mouseBack(_, let x, let y):
+                worked = window.map { actionUIWinUIWindowSendMouseBack($0.pointer, view.pointer, x, y) } ?? false
+                what = "clicked the mouse's back button at (\(x), \(y)) in"
+            case .key(_, let key, let modifiers):
+                worked = window.map { actionUIWinUIWindowSendKey($0.pointer, view.pointer, key, modifiers) } ?? false
+                what = "typed key \(key) with modifiers \(modifiers) in the window of"
             case .expectWidth(_, let expected):
                 let width = node.outerView?.layoutFrame.width ?? 0
                 // A wrong width is reported here: the shim has no error for it.
@@ -680,7 +690,7 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
 
     let arguments = CommandLine.arguments
 
-    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --wheel ID X Y DX DY | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-automation ID FIELD TEXT | --delay MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
+    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-automation ID FIELD TEXT | --delay MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
     guard arguments.count >= 3 else {
         print(usage)
         exit(64)
@@ -751,6 +761,14 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
                   let notchesX = Double(arguments[index + 4]), let notchesY = Double(arguments[index + 5]) {
             preview.invocations.append(.wheel(viewID, x, y, notchesX, notchesY))
             index += 6
+        } else if option == "--mouse-back", index + 3 < arguments.count, let viewID = Int(arguments[index + 1]),
+                  let x = Double(arguments[index + 2]), let y = Double(arguments[index + 3]) {
+            preview.invocations.append(.mouseBack(viewID, x, y))
+            index += 4
+        } else if option == "--key", index + 3 < arguments.count, let viewID = Int(arguments[index + 1]),
+                  let key = Int32(arguments[index + 2]), let modifiers = UInt32(arguments[index + 3]) {
+            preview.invocations.append(.key(viewID, key, modifiers))
+            index += 4
         } else if option == "--expect-width", index + 2 < arguments.count, let viewID = Int(arguments[index + 1]),
                   let width = Double(arguments[index + 2]) {
             preview.invocations.append(.expectWidth(viewID, width))

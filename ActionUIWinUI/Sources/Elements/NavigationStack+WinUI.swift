@@ -38,8 +38,13 @@
  pushed, from the leading side when the screen above it is popped; the screen it replaces goes at once.
  The first screen shows at once.
 
- Not yet: the window's title; leading and trailing mirrored in a right-to-left layout; going back
- with Alt+Left or the mouse's back button; the title as a heading for accessibility tools; searchable;
+ Going back, as in a Windows app: the back button, Alt+Left or the keyboard's Back key with the focus
+ in the stack (Alt+Left also with the focus in no stack that can go back), and the mouse's back button
+ over the stack, each as a click of the back button while it shows. Of stacks one inside another, the
+ innermost that can go back does.
+
+ Not yet: the window's title; leading and trailing mirrored in a right-to-left layout; the title as a
+ heading for accessibility tools; searchable;
  persistentToolbar items inserted or removed at run time (the persistent toolbar is made from the
  stack's first sync); a screen's toolbar items appear one main-queue turn after the screen is first
  shown (its views sync after the stack).
@@ -444,6 +449,10 @@ extension NavigationStack: ActionUIWinUIRenderer {
         WinUIEvents.connect(back, actionUIWinUIButtonOnClick, "a NavigationStack's back button") { [weak node] in
             guard let node, node.isAttached else { return }
             userWentBack(node)
+        }
+        // Alt+Left, the keyboard's Back key and the mouse's back button click it, as in a Windows app.
+        if !actionUIWinUIBackButtonGoesBackFrom(back.pointer, state.layout.panel.object.pointer) {
+            ActionUIModel.shared.logger.log("NavigationStack: \(WinUIError.last("letting the keyboard and the mouse go back"))", .error)
         }
         return state.layout.panel.object
     }

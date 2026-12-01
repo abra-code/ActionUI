@@ -8,11 +8,13 @@
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>  // ButtonBase: Click
 #include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
-#include <winrt/Microsoft.UI.Xaml.Input.h>  // Tapped, KeyUp
+#include <winrt/Microsoft.UI.Input.h>  // PointerPoint, PointerUpdateKind
+#include <winrt/Microsoft.UI.Xaml.Input.h>  // Tapped, KeyUp, KeyboardAccelerator
 #include <winrt/Microsoft.UI.Xaml.Media.h>  // VisualTreeHelper
 #include <winrt/Windows.System.h>          // VirtualKey
 
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace automation = winrt::Microsoft::UI::Xaml::Automation;
@@ -432,6 +434,91 @@ ActionUIWinUIObject *actionUIWinUIBackButtonCreate(void) {
         automation::AutomationProperties::SetName(button, L"Back");
         muxc::ToolTipService::SetToolTip(button, winrt::box_value(L"Back"));
         return toObject(button);
+    });
+}
+
+bool actionUIWinUIBackButtonGoesBackFrom(ActionUIWinUIObject *button, ActionUIWinUIObject *area) {
+    return guarded("back button goes back from", [&]() {
+        muxc::Button typed = objectAs<muxc::Button>(button, L"Button");
+        mux::UIElement within = objectAs<mux::UIElement>(area, L"UIElement");
+        // Clicks the button when it is shown (in the window: a NavigationStack takes it out with nothing to go
+        // back to) and enabled, as the user would; whether it did. Held weakly: the area holds the handlers.
+        winrt::weak_ref<muxc::Button> weakButton = typed;
+        auto goBack = [weakButton]() {
+            muxc::Button shown = weakButton.get();
+            if (shown == nullptr || !shown.IsLoaded() || !shown.IsEnabled()) {
+                return false;
+            }
+            // As actionUIWinUIAutomationInvoke: the button's own peer clicks it.
+            automation::Peers::AutomationPeer peer = automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(shown);
+            automation::Provider::IInvokeProvider invoker = peer != nullptr ? peer.try_as<automation::Provider::IInvokeProvider>() : nullptr;
+            if (invoker == nullptr) {
+                return false;
+            }
+            invoker.Invoke();
+            return true;
+        };
+        // Alt+Left on the area, scoped to it: WinUI looks for an accelerator on the focused element and the ones
+        // around it first, so the innermost area takes the key, and one that cannot go back leaves it to the next.
+        // Scoped, because WinUI's last search, over the whole window, stops at the first accelerator for the key
+        // even when it goes nowhere. That search finds the button's own Alt+Left instead (no handler: WinUI clicks
+        // the button), which only a button in the window and enabled has: a stack that can go back takes the key
+        // when the focus is in no stack that can. The button reads out Alt+Left as its key.
+        using winrt::Windows::System::VirtualKey;
+        using winrt::Windows::System::VirtualKeyModifiers;
+        mux::Input::KeyboardAccelerator scoped;
+        scoped.Key(VirtualKey::Left);
+        scoped.Modifiers(VirtualKeyModifiers::Menu);
+        scoped.ScopeOwner(within);
+        scoped.Invoked([goBack](mux::Input::KeyboardAccelerator const &,
+                                mux::Input::KeyboardAcceleratorInvokedEventArgs const &arguments) {
+            arguments.Handled(goBack());
+        });
+        within.KeyboardAccelerators().Append(scoped);
+        mux::Input::KeyboardAccelerator global;
+        global.Key(VirtualKey::Left);
+        global.Modifiers(VirtualKeyModifiers::Menu);
+        typed.KeyboardAccelerators().Append(global);
+        // The tooltip WinUI makes naming the key goes to the button, whose own "Back" tooltip (as
+        // NavigationView's) hides it, rather than to the whole area. Not KeyboardAcceleratorPlacementMode
+        // Hidden: the area's descendants inherit it, and their keyboard shortcuts would lose their tooltips.
+        within.KeyboardAcceleratorPlacementTarget(typed);
+        automation::AutomationProperties::SetAcceleratorKey(typed, L"Alt+Left");
+        // The keyboard's Back key from the focus outward, the innermost area that can go back first. Not an
+        // accelerator: WinUI takes no accelerator for it (only letters, digits, the number pad, F1 to F24,
+        // punctuation, and Enter, Esc, Backspace, Space, the arrows and the keys beside them).
+        within.KeyDown([goBack](wf::IInspectable const &, mux::Input::KeyRoutedEventArgs const &arguments) {
+            if (arguments.Key() == VirtualKey::GoBack && goBack()) {
+                arguments.Handled(true);
+            }
+        });
+        // A panel hit-tests only what is drawn in it unless it has a background: its whole area takes the press.
+        if (muxc::Panel panel = within.try_as<muxc::Panel>(); panel != nullptr && panel.Background() == nullptr) {
+            panel.Background(media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
+        }
+        // Also a press a control under the pointer handled (a list's row): the press bubbles to every area around
+        // it, the innermost first, so the first that goes back marks the press (the pointer and its timestamp),
+        // and the areas around it leave that press alone. One UI thread's areas share the mark.
+        within.AddHandler(mux::UIElement::PointerPressedEvent(),
+                          winrt::box_value(mux::Input::PointerEventHandler(
+                              [goBack](wf::IInspectable const &, mux::Input::PointerRoutedEventArgs const &arguments) {
+                                  winrt::Microsoft::UI::Input::PointerPoint point = arguments.GetCurrentPoint(nullptr);
+                                  if (point.Properties().PointerUpdateKind() !=
+                                      winrt::Microsoft::UI::Input::PointerUpdateKind::XButton1Pressed) {
+                                      return;
+                                  }
+                                  static thread_local std::pair<uint32_t, uint64_t> taken{0, 0};
+                                  std::pair<uint32_t, uint64_t> press{point.PointerId(), point.Timestamp()};
+                                  if (press == taken) {
+                                      return;
+                                  }
+                                  if (goBack()) {
+                                      taken = press;
+                                      arguments.Handled(true);
+                                  }
+                              })),
+                          true);
+        return true;
     });
 }
 
