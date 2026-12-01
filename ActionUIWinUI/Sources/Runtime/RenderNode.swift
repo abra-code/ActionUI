@@ -135,6 +135,8 @@ public final class RenderNode {
         self.windowModel = windowModel
         self.parent = parent
         self.depth = parent.map { $0.depth + 1 } ?? 0
+        // The named hues' theme brushes, before anything paints with them (once per process).
+        ColorRGBA.registerThemeColors()
         self.renderer = ActionUIRegistry.shared.winUIRenderer(forElementType: element.type)
         do {
             view = try renderer.makeView(self)
@@ -298,10 +300,8 @@ public final class RenderNode {
     /// color (a semantic style) is the system accent. Descendants need none of their own: WinUI
     /// looks the brushes up through the tree.
     private func applyTint(_ tint: String?, to view: WinUIObject) {
-        var color: ActionUIWinUIColor?
-        if case let .color(value)? = Paint.parse(tint, role: .background) {
-            color = value
-        }
+        // A named hue in the element's theme at the time: the accent is one color per brush.
+        let color = Paint.color(of: Paint.parse(tint, role: .background), in: view.pointer)
         let same: Bool
         switch (color, appliedTint) {
         case (nil, nil): same = true

@@ -4,11 +4,14 @@
 
 #include "ShimInternal.h"
 
+#include <charconv>  // from_chars
 #include <cmath>
 #include <cstdlib>  // malloc
 #include <cstring>
+#include <map>
 #include <string>
 #include <string_view>
+#include <utility>   // move
 #include <vector>
 
 #include <winrt/Windows.UI.h>
@@ -181,6 +184,21 @@ wf::Collections::IVector<wf::IInspectable> followedMadeFor(mux::FrameworkElement
 
 namespace {
 
+// A color with one value in the light theme and another in the dark one (actionUIWinUIAddThemeColors).
+struct AddedThemeColor {
+    winrt::Windows::UI::Color light;
+    winrt::Windows::UI::Color dark;
+};
+
+// The colors actionUIWinUIAddThemeColors added, by name. In the shim, not in the application's resources: a
+// dictionary with theme dictionaries appended to Application.Resources while a window was open stopped WinUI's own
+// theme resources (a control's template brushes, the page and card backgrounds) from following that window's switch
+// to dark (measured on Windows 11 with the Windows App SDK 2.7). Main thread; never freed.
+std::map<std::wstring, AddedThemeColor> &addedThemeColors() {
+    static auto *colors = new std::map<std::wstring, AddedThemeColor>();
+    return *colors;
+}
+
 // The key of the color a theme brush paints with in WinUI's theme resources: the brush's key without "Brush"
 // ("TextFillColorSecondaryBrush" paints "TextFillColorSecondary"), or the page background's color. Empty when the
 // key does not end in "Brush".
@@ -199,6 +217,28 @@ winrt::hstring colorKeyOf(winrt::hstring const &brushKey) {
 } // namespace
 
 media::Brush actionui_winui::themeBrushFor(mux::FrameworkElement const &element, winrt::hstring const &key) {
+    // "<brush>@<opacity>": the brush's color at `opacity` (0...1) of its alpha, in a brush of its own (a translucent
+    // named color, "blue.opacity(0.1)", that still follows the theme).
+    std::wstring_view whole = key;
+    if (size_t at = whole.rfind(L'@'); at != std::wstring_view::npos) {
+        // The number as ASCII, read by from_chars: not by the C runtime's locale, which could take "," for the point.
+        std::string number;
+        for (wchar_t character : whole.substr(at + 1)) {
+            number.push_back(character < 0x80 ? static_cast<char>(character) : '?');
+        }
+        double opacity = 0;
+        std::from_chars_result read = std::from_chars(number.data(), number.data() + number.size(), opacity);
+        if (number.empty() || read.ec != std::errc() || read.ptr != number.data() + number.size() || !std::isfinite(opacity)) {
+            throw winrt::hresult_invalid_argument(L"the theme brush " + key + L" has no opacity after its @");
+        }
+        media::SolidColorBrush solid = themeBrushFor(element, winrt::hstring(whole.substr(0, at))).try_as<media::SolidColorBrush>();
+        if (solid == nullptr) {
+            throw winrt::hresult_invalid_argument(L"the theme brush " + key + L" is no plain color, so it takes no opacity");
+        }
+        winrt::Windows::UI::Color color = colorWithOpacity(solid);
+        color.A = static_cast<uint8_t>(std::lround(color.A * std::fmin(std::fmax(opacity, 0.0), 1.0)));
+        return media::SolidColorBrush(color);
+    }
     mux::ResourceDictionary resources = mux::Application::Current().Resources();
     std::vector<winrt::hstring> themes = themeNames(element);
     // The brush's color as the element's theme has it, in a brush of its own. Looked up from code, a brush in the
@@ -207,6 +247,12 @@ media::Brush actionui_winui::themeBrushFor(mux::FrameworkElement const &element,
     // SolidBackgroundFillColorSecondary and the card fills stayed light in a dark subtree, TextFillColorPrimary and
     // the accent did not). A color is a plain value in each theme dictionary.
     if (winrt::hstring colorKey = colorKeyOf(key); !colorKey.empty()) {
+        // One of the shim's own (a named color): the light value in the light theme, else the dark one (high
+        // contrast too).
+        std::map<std::wstring, AddedThemeColor> const &added = addedThemeColors();
+        if (auto found = added.find(std::wstring(colorKey)); found != added.end()) {
+            return media::SolidColorBrush(themes.front() == L"Light" ? found->second.light : found->second.dark);
+        }
         if (wf::IInspectable color = findForTheme(resources, winrt::box_value(colorKey), themes, 0); color != nullptr) {
             if (auto value = color.try_as<winrt::Windows::UI::Color>()) {
                 return media::SolidColorBrush(*value);
@@ -439,6 +485,49 @@ bool actionUIWinUIElementSetBrush(ActionUIWinUIObject *element, ActionUIWinUIBru
         if (framework != nullptr) {
             followThemeBrush(framework, target, key);
         }
+        return true;
+    });
+}
+
+bool actionUIWinUIElementBrushColor(ActionUIWinUIObject *element, ActionUIWinUIBrushProperty property, ActionUIWinUIColor *color) {
+    return guarded("element brush color", [&]() {
+        if (color == nullptr) {
+            return fail("element brush color", "a color to fill is needed");
+        }
+        mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
+        const char *why = nullptr;
+        if (brushProperty(typed, property, &why) == nullptr) {
+            return fail("element brush color", why);
+        }
+        media::Brush brush = elementBrush(typed, property);
+        media::SolidColorBrush solid = brush != nullptr ? brush.try_as<media::SolidColorBrush>() : nullptr;
+        if (solid == nullptr) {
+            return fail("element brush color", "the element paints no plain color there");
+        }
+        winrt::Windows::UI::Color found = restingColor(solid);
+        double opacity = solid.Opacity();
+        *color = ActionUIWinUIColor{found.R / 255.0, found.G / 255.0, found.B / 255.0,
+                                    found.A / 255.0 * (std::isfinite(opacity) ? std::fmin(std::fmax(opacity, 0.0), 1.0) : 1.0)};
+        return true;
+    });
+}
+
+bool actionUIWinUIAddThemeColors(const ActionUIWinUIThemeColor *colors, uint32_t count) {
+    return guarded("add theme colors", [&]() {
+        if (colors == nullptr && count > 0) {
+            return fail("add theme colors", "no colors given");
+        }
+        auto value = [](ActionUIWinUIColor const &color) {
+            return winrt::Windows::UI::Color{channel(color.alpha), channel(color.red), channel(color.green), channel(color.blue)};
+        };
+        std::map<std::wstring, AddedThemeColor> added;
+        for (uint32_t index = 0; index < count; index++) {
+            if (colors[index].name == nullptr || colors[index].name[0] == '\0') {
+                return fail("add theme colors", "a color has no name");
+            }
+            added[std::wstring(toHString(colors[index].name))] = AddedThemeColor{value(colors[index].light), value(colors[index].dark)};
+        }
+        addedThemeColors() = std::move(added);
         return true;
     });
 }

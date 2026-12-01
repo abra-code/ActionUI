@@ -1080,6 +1080,8 @@ typedef enum ActionUIWinUIBrushProperty {
 // `themeBrush` (a WinUI theme resource: "TextFillColorSecondaryBrush", "AccentFillColorDefaultBrush",
 // ...), as the element's theme (light, dark or high contrast) has it, and again whenever the element's
 // theme changes until the property is painted otherwise; when both are NULL, the element's own default.
+// A theme brush name followed by "@" and a number from 0 to 1 ("TextFillColorPrimaryBrush@0.5") paints that
+// brush's color at that share of its alpha, wherever the shim takes a theme brush name.
 // Fails when the element has no such property or the theme no such brush.
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetBrush(ActionUIWinUIObject *element, ActionUIWinUIBrushProperty property,
                                                      const ActionUIWinUIColor *color, const char *themeBrush);
@@ -1092,6 +1094,24 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementAnimateBrush(ActionUIWinUIObject *el
                                                          const ActionUIWinUIColor *color, const char *themeBrush,
                                                          double delay, double duration, const double *progress,
                                                          uint32_t count);
+// The color `property` of `element` paints with now, into `color`: its solid brush's, the color it moves to
+// while it animates (actionUIWinUIElementAnimateBrush). Fails when the element has no such property, or paints
+// nothing or no plain color there. For checks.
+ACTIONUI_WINUI_API bool actionUIWinUIElementBrushColor(ActionUIWinUIObject *element, ActionUIWinUIBrushProperty property,
+                                                       ActionUIWinUIColor *color);
+// A color that has one value in the light theme and another in the dark one (actionUIWinUIAddThemeColors).
+typedef struct ActionUIWinUIThemeColor {
+    // Its name among the theme resources; the theme brush that paints it is the name followed by "Brush".
+    const char *name;
+    ActionUIWinUIColor light;
+    ActionUIWinUIColor dark;
+} ActionUIWinUIThemeColor;
+// Adds `colors` to the theme colors the shim knows besides WinUI's: "<name>Brush" is then a theme brush as WinUI's
+// own are (actionUIWinUIElementSetBrush, actionUIWinUIElementThemeColor, a List's row background and RichText
+// runs paint it in the element's theme, and again when that theme changes), in its light value in the light theme
+// and its dark value in the dark one and in high contrast. Replaces the colors an earlier call added. They are not
+// XAML resources: {ThemeResource} and Application.Resources do not know them. Main thread.
+ACTIONUI_WINUI_API bool actionUIWinUIAddThemeColors(const ActionUIWinUIThemeColor *colors, uint32_t count);
 // Makes `color` the accent of `element` (a FrameworkElement) and the controls in it: brushes for the
 // theme resources WinUI's controls take their accent from (the accent fills and text, a switch's,
 // check box's, radio button's, slider's, accent button's, hyperlink button's, progress bar's and

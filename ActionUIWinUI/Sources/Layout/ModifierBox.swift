@@ -194,7 +194,8 @@ struct BoxGeometry: Equatable {
         if let value = modifiers.shadow, value.radius.isFinite, value.x.isFinite, value.y.isFinite {
             // Its color when it is one, else SwiftUI's default shadow color.
             var color = ActionUIWinUIColor(red: 0, green: 0, blue: 0, alpha: 0.33)
-            if case let .color(given)? = Paint.parse(value.color, role: .foreground) {
+            // A named hue's light value: the shadow is one color, set where no element's theme is known.
+            if let given = Paint.fixedColor(of: Paint.parse(value.color, role: .foreground)) {
                 color = given
             }
             shadow = Shadow(color: color, radius: max(value.radius, 0), x: value.x, y: value.y)

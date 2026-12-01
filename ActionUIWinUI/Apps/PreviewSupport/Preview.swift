@@ -57,6 +57,9 @@
 //                            sheetVisible false closes a sheet
 //   --expect-state ID KEY VALUE  fails unless element ID's state KEY reads VALUE (as text: "true",
 //                            "0.5", a string) at that point (a WebView's title after a --delay)
+//   --expect-brush ID PART COLOR  fails unless element ID paints PART ("foreground", "background",
+//                            "fill" or "stroke") with COLOR, "#RRGGBB" (or "#RRGGBBAA" when not opaque),
+//                            at that point (a named color after a --theme switch)
 //   --expect-automation ID FIELD TEXT  fails unless an accessibility tool reads TEXT as element ID's
 //                            FIELD ("name", "help", "id" or "accelerator", its keyboard shortcut),
 //                            through its UI Automation peer
@@ -120,13 +123,13 @@ final class Preview {
 
     enum Operation {
         case invoke(Int), invokeRow(Int, Int), invokePart(Int, Int), selectPart(Int, Int), toggle(Int), setText(Int, String), scroll(Int, Double, Double), scrollRow(Int, Int), expectRowName(Int, Int, String), invokeMenuItem(Int, Int), toggleMenuItem(Int, Int),
-             drag(Int, Double, Double, Double, Double), wheel(Int, Double, Double, Double, Double), mouseBack(Int, Double, Double), key(Int, Int32, UInt32), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), delay(Int), expectState(Int, String, String), expectAutomation(Int, String, String),
+             drag(Int, Double, Double, Double, Double), wheel(Int, Double, Double, Double, Double), mouseBack(Int, Double, Double), key(Int, Int32, UInt32), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), delay(Int), expectState(Int, String, String), expectBrush(Int, ActionUIWinUIBrushProperty, String), expectAutomation(Int, String, String),
              setProperty(Int, String, String), setValue(Int, String), addRow(Int, String), addRows(Int, Int, String), setPath(Int, [Int]), setState(Int, String, String), wait, theme(ActionUIWinUITheme)
 
         var viewID: Int {
             switch self {
             case .invoke(let id), .invokeRow(let id, _), .invokePart(let id, _), .selectPart(let id, _), .toggle(let id), .setText(let id, _), .scroll(let id, _, _), .scrollRow(let id, _), .expectRowName(let id, _, _), .invokeMenuItem(let id, _), .toggleMenuItem(let id, _), .setProperty(let id, _, _), .setValue(let id, _),
-                 .drag(let id, _, _, _, _), .wheel(let id, _, _, _, _), .mouseBack(let id, _, _), .key(let id, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectState(let id, _, _), .expectAutomation(let id, _, _),
+                 .drag(let id, _, _, _, _), .wheel(let id, _, _, _, _), .mouseBack(let id, _, _), .key(let id, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectState(let id, _, _), .expectBrush(let id, _, _), .expectAutomation(let id, _, _),
                  .addRow(let id, _), .addRows(let id, _, _), .setPath(let id, _), .setState(let id, _, _):
                 return id
             case .wait, .delay, .theme:
@@ -139,7 +142,7 @@ final class Preview {
         var showsLater: Bool {
             switch self {
             case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .wheel, .mouseBack, .key, .delay, .theme: true
-            case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectState, .expectAutomation: false
+            case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectState, .expectBrush, .expectAutomation: false
             }
         }
 
@@ -364,6 +367,30 @@ final class Preview {
                 }
                 worked = true
                 what = "found state \(key) \"\(shown)\" in"
+            case .expectBrush(_, let property, let expected):
+                var color = ActionUIWinUIColor()
+                guard actionUIWinUIElementBrushColor(view.pointer, property, &color) else {
+                    say("element \(viewID): \(WinUIError.last("reading the color it paints"))")
+                    invocationsWorked = false
+                    continue
+                }
+                let byte = { (value: Double) in Int((min(max(value, 0), 1) * 255).rounded()) }
+                let hex = { (value: Double) -> String in
+                    let digits = String(byte(value), radix: 16, uppercase: true)
+                    return digits.count < 2 ? "0" + digits : digits
+                }
+                var shown = "#" + [color.red, color.green, color.blue].map(hex).joined()
+                if byte(color.alpha) < 255 {
+                    shown += hex(color.alpha)
+                }
+                // A wrong color is reported here: the shim has no error for it.
+                guard shown == expected.uppercased() else {
+                    say("element \(viewID): paints \(shown), not \(expected)")
+                    invocationsWorked = false
+                    continue
+                }
+                worked = true
+                what = "found it painting \(shown) in"
             case .expectAutomation(_, let field, let expected):
                 let which: ActionUIWinUIAutomationText
                 switch field {
@@ -690,7 +717,7 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
 
     let arguments = CommandLine.arguments
 
-    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-automation ID FIELD TEXT | --delay MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
+    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --delay MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
     guard arguments.count >= 3 else {
         print(usage)
         exit(64)
@@ -804,6 +831,11 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
             index += 4
         } else if option == "--expect-state", index + 3 < arguments.count, let viewID = Int(arguments[index + 1]) {
             preview.invocations.append(.expectState(viewID, arguments[index + 2], arguments[index + 3]))
+            index += 4
+        } else if option == "--expect-brush", index + 3 < arguments.count, let viewID = Int(arguments[index + 1]),
+                  let property = ["foreground": ActionUIWinUIBrushForeground, "background": ActionUIWinUIBrushBackground,
+                                  "fill": ActionUIWinUIBrushFill, "stroke": ActionUIWinUIBrushStroke][arguments[index + 2]] {
+            preview.invocations.append(.expectBrush(viewID, property, arguments[index + 3]))
             index += 4
         } else if option == "--expect-automation", index + 3 < arguments.count, let viewID = Int(arguments[index + 1]),
                   ["name", "help", "id", "accelerator"].contains(arguments[index + 2]) {

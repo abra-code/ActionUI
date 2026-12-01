@@ -74,9 +74,8 @@ extension Button: ActionUIWinUIRenderer {
     private static func updateTextTint(_ view: WinUIObject, _ node: RenderNode, _ content: ButtonContent,
                                        style: ActionUIWinUIButtonStyle) {
         var tint: ActionUIWinUIColor?
-        if style == ActionUIWinUIButtonStyleStandard || style == ActionUIWinUIButtonStyleBorderless,
-           case let .color(color)? = Paint.parse(node.textAppearance.tint, role: .foreground) {
-            tint = color
+        if style == ActionUIWinUIButtonStyleStandard || style == ActionUIWinUIButtonStyleBorderless {
+            tint = Paint.color(of: Paint.parse(node.textAppearance.tint, role: .foreground), in: view.pointer)
         }
         let same: Bool
         switch (tint, content.textTint) {

@@ -249,7 +249,12 @@ PREVIEW_OPTIONS = {
     # The theme switched while running: shown light, then dark; what was painted from the theme (secondary text, a
     # shape's default fill, a semantic background, the accent, a gauge, a color swatch, a divider, a GroupBox's and a
     # grouped List's card, the window's background) is rendered in the dark theme.
-    "ThemeSwitch": ["--theme", "light", "--delay", "500", "--theme", "dark", "--delay", "500"],
+    # The named colors (red, blue, blue at half) in each theme: SwiftUI's light and dark values (macOS 27.2).
+    "ThemeSwitch": ["--theme", "light", "--delay", "500", "--expect-brush", "24", "foreground", "#FF383C",
+                    "--expect-brush", "25", "foreground", "#0088FF", "--expect-brush", "31", "foreground", "#0088FF80",
+                    "--theme", "dark", "--delay", "500", "--expect-brush", "24", "foreground", "#FF4245",
+                    "--expect-brush", "25", "foreground", "#0091FF", "--expect-brush", "31", "foreground", "#0091FF80",
+                    "--delay", "300"],
     # The animation modifier: rendered about 2 s after the changes (the delay, then the preview's settle), three 4-second animations part of the way.
     "Animations": ["--set-property", "2", "rotationEffect", "90", "--set-property", "3", "opacity", "0",
                    "--set-property", "4", "scaleEffect", "0.5", "--set-property", "5", "rotationEffect", "45",

@@ -20,7 +20,8 @@
  The colors the element's sync paints (its background, border, foregroundStyle on a shape or text, a
  fill or stroke) move from the solid color painted before to the new one with the same curve, through
  a WinUI storyboard on the element's brush sampled from the curve (Paint.animating,
- actionUIWinUIElementAnimateBrush); a theme brush as the new paint, or none, changes at once.
+ actionUIWinUIElementAnimateBrush), a named color or a translucent theme color too (to its value in the
+ element's theme); one of WinUI's theme brushes as the new paint, or none, changes at once.
  At once: hidden (whose opacity change is not animated, as hidden also stops input), a shadow that
  appears or goes, the scale anchor and the clip shape.
  Not animated yet: layout (a changed frame, padding or alignment, and what moves in a stack because of
