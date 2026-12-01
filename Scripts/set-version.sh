@@ -14,7 +14,7 @@
 #   ActionUIRust/actionui/Cargo.toml    the version its actionui-sys dependency asks for (cargo
 #                                       refuses the workspace when it is not met)
 #   ActionUIWeb/package.json            version
-# A release: Scripts/set-version.sh 0.9.1, commit, then tag the commit v0.9.1.
+# A release: Scripts/set-version.sh 0.9.1, commit, then tag the commit 0.9.1 (no "v").
 #
 # Usage: Scripts/set-version.sh <major.minor.patch>   writes it into all of them
 #        Scripts/set-version.sh --check                 lists every file that differs from

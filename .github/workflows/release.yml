@@ -82,6 +82,14 @@ jobs:
             echo "::error::cannot read ActionUI's version ('$version'), the MCP server's ('$mcp') or the commit ('$commit')"
             exit 1
           fi
+          # The project files state the version too (release-macos.sh refuses to build when they differ): checked
+          # here, before the platform jobs start, with the list of files that differ in the log.
+          Scripts/set-version.sh --check
+          agree=$?
+          if [ "$agree" -ne 0 ]; then
+            echo "::error::the files stating ActionUI's version disagree with ActionUIVersion.swift ($version): run Scripts/set-version.sh $version, commit, and tag that commit"
+            exit 1
+          fi
           /usr/bin/git show-ref --verify --quiet "refs/tags/$REF"
           tagged=$?
           if [ "$tagged" -eq 0 ] && [ "$REF" != "$version" ]; then
