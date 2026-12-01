@@ -1622,8 +1622,17 @@ def dll_closure(start, folders, msvc):
 def symbol_license(title, commit_file, url, lead):
     """A symbol font's notice: what the icons are, from which commit, then its license text."""
     commit = commit_file.read_text(encoding="utf-8").strip()
-    with urllib.request.urlopen(url.format(commit=commit), timeout=120) as response:
-        text = response.read().decode("utf-8")
+    # Three tries, 5 seconds apart: a network that drops a TLS connection now and then ("UNEXPECTED_EOF_WHILE_READING",
+    # seen on a network away from home) should not fail the package.
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url.format(commit=commit), timeout=120) as response:
+                text = response.read().decode("utf-8")
+            break
+        except (OSError, urllib.error.URLError):
+            if attempt == 2:
+                raise
+            time.sleep(5)
     return f"{title}\n\n{lead.format(commit=commit)}\n\n{text}"
 
 
