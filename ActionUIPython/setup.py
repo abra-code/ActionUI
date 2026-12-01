@@ -63,7 +63,8 @@ library's licenses go beside it, as libActionUI-LICENSE.txt,
 libActionUI-LICENSE-MaterialSymbols.txt and libActionUI-LICENSE-FluentSystemIcons.txt
 (the Material Symbols and Fluent System Icons icons in the library),
 libActionUI-LICENSE-RichText.txt, libActionUI-LICENSE-AsyncImageCache.txt and
-libActionUI-LICENSE-DiffView.txt (the packages linked into it).
+libActionUI-LICENSE-DiffView.txt (the packages linked into it), and
+libActionUI-LICENSE-Swift.txt (the Swift runtime linked into it).
 
 On Windows
 ----------
@@ -76,10 +77,14 @@ the Microsoft C compiler (Visual Studio's Build Tools).
 The build copies every DLL in bin/ beside the extension (_actionui.*.pyd), where
 Python's loader finds them (it does not search PATH for an extension's DLLs). The
 licenses go beside them, as ActionUI-LICENSE.txt, ActionUI-LICENSE-MaterialSymbols.txt
-and ActionUI-LICENSE-FluentSystemIcons.txt (the symbol icons in the shim DLL) and
-ActionUI-LICENSE-WebView2.txt (Microsoft.Web.WebView2.Core.dll). The Windows App SDK
-runtime must be installed on the machine; WinUI starts when the application runs.
-Not on Windows yet: the menu bar and the remote server.
+and ActionUI-LICENSE-FluentSystemIcons.txt (the symbol icons in the shim DLL),
+ActionUI-LICENSE-WebView2.txt (Microsoft.Web.WebView2.Core.dll),
+ActionUI-LICENSE-WindowsAppSDK.txt (the Windows App SDK bootstrapper),
+ActionUI-LICENSE-CppWinRT.txt (C++/WinRT, compiled into the shim DLL),
+ActionUI-LICENSE-Swift.txt (the Swift runtime DLLs), and ActionUI-LICENSE-RichText.txt,
+ActionUI-LICENSE-AsyncImageCache.txt and ActionUI-LICENSE-DiffView.txt (the packages
+linked into ActionUI.dll). The Windows App SDK runtime must be installed on the machine;
+WinUI starts when the application runs.
 
 Building
 --------
@@ -261,6 +266,7 @@ class build_ext_with_library(build_ext):
         ('LICENSE-RichText.txt', 'libActionUI-LICENSE-RichText.txt'),
         ('LICENSE-AsyncImageCache.txt', 'libActionUI-LICENSE-AsyncImageCache.txt'),
         ('LICENSE-DiffView.txt', 'libActionUI-LICENSE-DiffView.txt'),
+        ('LICENSE-Swift.txt', 'libActionUI-LICENSE-Swift.txt'),
     ]
 
     def run(self):
@@ -289,6 +295,12 @@ class build_ext_with_windows_library(build_ext):
         ('LICENSE-MaterialSymbols.txt', 'ActionUI-LICENSE-MaterialSymbols.txt'),
         ('LICENSE-FluentSystemIcons.txt', 'ActionUI-LICENSE-FluentSystemIcons.txt'),
         ('LICENSE-WebView2.txt', 'ActionUI-LICENSE-WebView2.txt'),
+        ('LICENSE-WindowsAppSDK.txt', 'ActionUI-LICENSE-WindowsAppSDK.txt'),
+        ('LICENSE-CppWinRT.txt', 'ActionUI-LICENSE-CppWinRT.txt'),
+        ('LICENSE-Swift.txt', 'ActionUI-LICENSE-Swift.txt'),
+        ('LICENSE-RichText.txt', 'ActionUI-LICENSE-RichText.txt'),
+        ('LICENSE-AsyncImageCache.txt', 'ActionUI-LICENSE-AsyncImageCache.txt'),
+        ('LICENSE-DiffView.txt', 'ActionUI-LICENSE-DiffView.txt'),
     ]
 
     def run(self):

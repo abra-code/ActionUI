@@ -244,7 +244,7 @@ with it, as `libActionUI-LICENSE.txt`, `libActionUI-LICENSE-MaterialSymbols.txt`
 Symbols icons compiled into the library, Apache 2.0), `libActionUI-LICENSE-FluentSystemIcons.txt`
 (the Fluent System Icons ones for the SF Symbols Material lacks, MIT), `libActionUI-LICENSE-RichText.txt`,
 `libActionUI-LICENSE-AsyncImageCache.txt` and `libActionUI-LICENSE-DiffView.txt` (the packages
-linked into it, Apache 2.0); a wheel or a copy of the module for others to use should keep them.
+linked into it, Apache 2.0), and `libActionUI-LICENSE-Swift.txt` (the Swift runtime linked into it); a wheel or a copy of the module for others to use should keep them.
 
 Differences from macOS:
 

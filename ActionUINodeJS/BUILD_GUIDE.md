@@ -161,7 +161,7 @@ through its `$ORIGIN` rpath, with the library's licenses: `LICENSE.txt`,
 `LICENSE-MaterialSymbols.txt` (the Material Symbols icons compiled into the library, Apache 2.0),
 `LICENSE-FluentSystemIcons.txt` (the Fluent System Icons ones for the SF Symbols Material lacks, MIT),
 `LICENSE-RichText.txt`, `LICENSE-AsyncImageCache.txt` and `LICENSE-DiffView.txt` (the packages
-linked into it, Apache 2.0). A copy of the addon for others to use should keep them.
+linked into it, Apache 2.0), and `LICENSE-Swift.txt` (the Swift runtime linked into it). A copy of the addon for others to use should keep them.
 
 While `appRun()` blocks in the GTK main loop, a GLib source keeps Node's event loop running: it
 watches libuv's backend file descriptor and wakes for libuv's timers, as the CFRunLoop observer,

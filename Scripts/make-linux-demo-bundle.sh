@@ -12,6 +12,7 @@
 #     ActionUIDemo.svg    the app's icon (ActionUIAdwaita/DemoBundle)
 #     LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt   ActionUI's license, and its symbol icons'
 #     LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt   the packages the add-ons link
+#     LICENSE-Swift.txt   the Swift runtime, Foundation and Dispatch linked into the program (Licenses/, copied)
 #
 # The program finds its documents in the folder it runs from. The bundle is self-contained: the
 # program must be built with the Swift runtime linked in, and then needs only the system's GTK 4,
@@ -208,9 +209,14 @@ if [ "$status" -ne 0 ]; then
     exit 1
 fi
 
-# The program carries ActionUI and its Material Symbols icons (Apache 2.0): both licenses go with it.
+# The program carries ActionUI, the Swift runtime linked in, and its Material Symbols icons (Apache 2.0):
+# their licenses go with it.
 /bin/cp "$repo/LICENSE.txt" "$bundle/LICENSE.txt"
 status=$?
+if [ "$status" -eq 0 ]; then
+    /bin/cp "$repo/Licenses/LICENSE-Swift.txt" "$bundle/LICENSE-Swift.txt"
+    status=$?
+fi
 if [ "$status" -eq 0 ]; then
     /bin/bash "$repo/Tools/material_symbols/write-material-symbols-license.sh" "$bundle/LICENSE-MaterialSymbols.txt"
     status=$?

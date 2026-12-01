@@ -6,9 +6,10 @@
 #     demo, the viewer and the verifier, with its installer) actionui-<version>-windows-<arch>.zip and the MCP
 #     server's actionui-mcp-<mcp version>-windows-<arch>.zip, each installed and uninstalled once as it is made.
 #     Not code-signed.
-#   Linux, x86_64 and aarch64, built in the Ubuntu 26.04 container the Linux workflow uses, with the Swift runtime
-#     linked in: the demo actionui-demo-<version>-linux-<arch>.tar.gz and the MCP server
-#     actionui-mcp-<mcp version>-linux-<arch>.tar.gz.
+#   Linux, x86_64 and aarch64, built in a Debian 13 container, the oldest system ActionUI supports (GNOME 48),
+#     with the Swift runtime linked in: the demo actionui-demo-<version>-linux-<arch>.tar.gz and the MCP server
+#     actionui-mcp-<mcp version>-linux-<arch>.tar.gz. Scripts/check-linux-glibc-floor.sh checks that they need
+#     no newer C library than Debian 13's (glibc 2.41).
 #   macOS: Scripts/release-macos.sh without its signing steps (the demo apps, the viewer and the agent skill in
 #     ActionUI-Demo_<version>_macos_unsigned.zip, the browser demo in ActionUIWeb-Web_<version>.zip), and the MCP
 #     server staged as for its installer, actionui-mcp-<mcp version>-macos-unsigned.zip. The signed and notarized
@@ -194,8 +195,11 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    # As the Linux workflow: the renderer targets Ubuntu 26.04's GTK and libadwaita.
-    container: ubuntu:26.04
+    # Debian 13, not the Linux workflow's Ubuntu 26.04: a program records the newest C library version of
+    # each function it calls, and one linked on Ubuntu 26.04 (glibc 2.43, which gave float math functions
+    # new versions) does not start on Debian 13 (glibc 2.41), although Debian 13 has every library
+    # ActionUI needs (GTK 4.18, libadwaita 1.7). Built on the oldest supported system, it runs on all.
+    container: debian:13
     timeout-minutes: 90
     defaults:
       run:
@@ -246,6 +250,10 @@ jobs:
           # Only the tarballs and their checksums (the scripts also leave their folders there).
           /usr/bin/find "$dist" -mindepth 1 -maxdepth 1 -type d -exec /bin/rm -rf {} + || exit 1
           /bin/ls -l "$dist"
+
+      # Fails when a program would not start on Debian 13 (see the container's comment above).
+      - name: Check the C library floor
+        run: Scripts/check-linux-glibc-floor.sh 2.41 "$RUNNER_TEMP"/dist/*.tar.gz
 
       - name: Keep the files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

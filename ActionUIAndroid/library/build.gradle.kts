@@ -362,3 +362,13 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(generateSymbolFonts, GenerateSymbolFonts::outputDir)
     }
 }
+
+// -- License notices ----------------------------------------------------------------
+// ActionUI's license, and the notice of the AndroidX and Kotlin libraries the library brings with it
+// (Apache License 2.0), into assets/licenses/ of every app that includes the library, beside the
+// symbol fonts' licenses above. See ../actionui-licenses.gradle.
+extra["actionUILicenseFiles"] = mapOf(
+    "ActionUI-LICENSE.txt" to rootDir.resolve("../LICENSE.txt"),
+    "AndroidX-Kotlin-NOTICE.txt" to layout.projectDirectory.file("licenses/AndroidX-Kotlin-NOTICE.txt").asFile,
+)
+apply(from = "../actionui-licenses.gradle")

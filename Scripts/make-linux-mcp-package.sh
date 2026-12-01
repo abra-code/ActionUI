@@ -12,6 +12,7 @@
 #     LICENSE-MaterialSymbols.txt               the license of the symbol icons in the server
 #     LICENSE-FluentSystemIcons.txt             the license of the Fluent ones among them
 #     LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt   the licenses of the packages the add-ons link
+#     LICENSE-Swift.txt                         the Swift runtime, Foundation and Dispatch linked into the server
 #   actionui-mcp-<version>-linux-<arch>.tar.gz  the folder, packed
 #
 # The server finds the schemas and the documentation from its own place, so the folder stays together; unpack it
@@ -198,6 +199,8 @@ copy_docs() {
 
 copy_into_package "$server" bin || exit 1
 copy_into_package "$repo/LICENSE.txt" . || exit 1
+# The Swift runtime is linked into the server: its license goes with it.
+copy_into_package "$repo/Licenses/LICENSE-Swift.txt" . || exit 1
 # The add-ons' packages and the Material Symbols icons are in the server (Apache 2.0): their licenses go with it.
 for dependency in $dependencies; do
     /bin/cp "$checkouts/$dependency/LICENSE" "$package/LICENSE-$dependency.txt"

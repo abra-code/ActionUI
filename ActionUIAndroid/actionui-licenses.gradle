@@ -1,0 +1,79 @@
+/*
+ * ActionUI license notices build step. Apply from an Android module whose code or assets carry something
+ * under a license that asks for its text to ship with the app (ActionUI's own, the AndroidX and Kotlin
+ * libraries' Apache License 2.0, a linked package's):
+ *
+ *   Kotlin DSL:
+ *     extra["actionUILicenseFiles"] = mapOf(
+ *         "ActionUI-LICENSE.txt" to rootDir.resolve("../LICENSE.txt"),
+ *     )
+ *     apply(from = "../actionui-licenses.gradle")
+ *
+ * Each entry maps a file name to a license file. For each variant a task copies the files, under those
+ * names, into licenses/ of a generated assets folder, so every app that includes the module carries
+ * them in its APK's assets/licenses/ (beside the symbol fonts' licenses the library makes). A missing
+ * file fails the build: a notice must not drop out silently.
+ */
+
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+
+abstract class CopyActionUILicensesTask extends DefaultTask {
+
+    /** The license files, in the order of [names]. */
+    @InputFiles
+    @PathSensitive(PathSensitivity.NONE)
+    abstract ConfigurableFileCollection getSources()
+
+    /** The name each source gets in licenses/, in the order of [sources]. */
+    @Input
+    abstract ListProperty<String> getNames()
+
+    /** The generated assets directory (wired by AGP via addGeneratedSourceDirectory). */
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void copyLicenses() {
+        def files = sources.files as List
+        def targetNames = names.get()
+        if (files.size() != targetNames.size()) {
+            throw new GradleException("${name}: ${files.size()} license files for ${targetNames.size()} names")
+        }
+        def folder = new File(outputDir.get().asFile, 'licenses')
+        folder.deleteDir()
+        folder.mkdirs()
+        files.eachWithIndex { File source, int index ->
+            if (!source.isFile()) {
+                throw new GradleException("${name}: no license file at ${source} (for ${targetNames[index]})")
+            }
+            new File(folder, targetNames[index]).bytes = source.bytes
+        }
+    }
+}
+
+def licenseFiles = project.ext.actionUILicenseFiles as Map
+def components = project.extensions.getByName('androidComponents')
+components.onVariants(components.selector().all()) { variant ->
+    def taskName = 'copyActionUILicenses' + variant.name.capitalize()
+    def taskProvider = project.tasks.register(taskName, CopyActionUILicensesTask) {
+        licenseFiles.each { String fileName, Object source ->
+            it.sources.from(source)
+            it.names.add(fileName)
+        }
+        it.description = 'Copies the license notices this module ships into its generated assets.'
+    }
+    variant.sources.assets.addGeneratedSourceDirectory(
+        taskProvider,
+        { task -> task.outputDir },
+    )
+}

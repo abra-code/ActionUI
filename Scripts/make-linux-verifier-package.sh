@@ -7,7 +7,7 @@
 #     bin/actionui-verify                  the tool, stripped
 #     share/actionui/schemas/              the element schemas, where the tool looks for them
 #     share/actionui/schemas/add-ons/<AddOn>/   the add-ons' schemas, each add-on's documents being checkable
-#     LICENSE.txt
+#     LICENSE.txt, LICENSE-Swift.txt     ActionUI's license, and that of the Swift runtime linked into the tool
 #   actionui-verify-<version>-linux-<arch>.tar.gz   the folder, packed
 #
 # The tool is self-contained: it must be built with the Swift runtime linked in, and then needs only the C and C++
@@ -130,6 +130,7 @@ copy_into_package() {
 
 copy_into_package "$tool" bin || exit 1
 copy_into_package "$repo/LICENSE.txt" . || exit 1
+copy_into_package "$repo/Licenses/LICENSE-Swift.txt" . || exit 1
 for schema in "$repo"/ActionUIVerifier/Schemas/*.json; do
     copy_into_package "$schema" share/actionui/schemas || exit 1
 done

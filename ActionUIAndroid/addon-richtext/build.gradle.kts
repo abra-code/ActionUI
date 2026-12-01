@@ -35,3 +35,10 @@ dependencies {
 
     testImplementation(libs.junit)
 }
+
+// The RichText package's license (Apache License 2.0), into assets/licenses/ of every app that includes
+// this add-on, from the checkout beside ActionUI that settings.gradle.kts builds it from.
+extra["actionUILicenseFiles"] = mapOf(
+    "RichText-LICENSE.txt" to rootDir.resolve("../../RichText/LICENSE"),
+)
+apply(from = "../actionui-licenses.gradle")

@@ -108,7 +108,7 @@ Requirements: Rust 1.85 or later, a C linker (`cc`, as for any Rust program), an
    ACTIONUI_LIBRARY_DIR=/path/to/actionui-0.9.0-linux-aarch64 cargo run --example temperature_converter
    ```
 
-The program links `libActionUI.so` dynamically. `cargo run` and `cargo test` find the build's copy of it by themselves. To run the program anywhere else, put a copy of `libActionUI.so` in the same folder as the executable (and, when you give the program to others, the package's `LICENSE.txt`, `LICENSE-MaterialSymbols.txt`, `LICENSE-FluentSystemIcons.txt`, `LICENSE-RichText.txt`, `LICENSE-AsyncImageCache.txt` and `LICENSE-DiffView.txt`, the licenses of the library and of the Material Symbols and Fluent System Icons icons compiled into it): `.cargo/config.toml` gives Linux programs an `$ORIGIN` rpath, so they look for it there. A program of your own needs the same setting in its `.cargo/config.toml` (cargo reads that file from the folder it is started in and the folders above it, not from the dependency's):
+The program links `libActionUI.so` dynamically. `cargo run` and `cargo test` find the build's copy of it by themselves. To run the program anywhere else, put a copy of `libActionUI.so` in the same folder as the executable (and, when you give the program to others, the package's `LICENSE.txt`, `LICENSE-MaterialSymbols.txt`, `LICENSE-FluentSystemIcons.txt`, `LICENSE-RichText.txt`, `LICENSE-AsyncImageCache.txt`, `LICENSE-DiffView.txt` and `LICENSE-Swift.txt`, the licenses of the library and of the icons, packages and Swift runtime compiled into it): `.cargo/config.toml` gives Linux programs an `$ORIGIN` rpath, so they look for it there. A program of your own needs the same setting in its `.cargo/config.toml` (cargo reads that file from the folder it is started in and the folders above it, not from the dependency's):
 
 ```toml
 [target.'cfg(target_os = "linux")']
@@ -162,7 +162,8 @@ HostSurface on Windows: the `host-surface` feature needs nothing more (the eleme
 
 Differences from macOS:
 
-- There is no menu bar and no remote server on Windows yet.
+- The menu bar is a row across the top of every window (File, Edit, Format, View, the program's own menus, Tools, Window and Help, each only when it has items), placed by the same rules as on Linux.
+- `App::start_remote_server` listens on a named pipe (`\\.\pipe\...`), not a socket, and exports nothing to child processes: give a child the endpoint and a token of its own (`App::mint_remote_token`) in `ACTIONUI_REMOTE_ENDPOINT` and `ACTIONUI_REMOTE_TOKEN` (`ActionUIRemote/PROTOCOL.md`, section 12).
 - `actionui::running_from_bundle` returns false, and `make_app_bundle.sh` is for macOS.
 
 ## HostSurface on Android

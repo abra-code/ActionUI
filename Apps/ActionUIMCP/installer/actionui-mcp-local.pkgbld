@@ -156,7 +156,7 @@
     "RESOURCES" : {
       "README" : "",
       "CONCLUSION" : "",
-      "LICENSE" : "${PROJECT_DIR}\/..\/..\/..\/LICENSE.txt",
+      "LICENSE" : "${PROJECT_DIR}\/artifacts\/LICENSES.txt",
       "WELCOME" : "${PROJECT_DIR}\/resources\/welcome.txt",
       "BACKGROUND" : ""
     }

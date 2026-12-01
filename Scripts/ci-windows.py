@@ -1326,8 +1326,8 @@ def check_shim(results, install, swift=False, quick=False, mcp_package=False, ac
     host_build = {"includes": includes,
                   "libraries": ["windowsapp.lib", "user32.lib", "ole32.lib",
                                 foundation / "lib" / "native" / arch / "Microsoft.WindowsAppRuntime.Bootstrap.lib"],
-                  # For the library package's notices.
-                  "webview2_license": folders["microsoft.web.webview2"] / "LICENSE.txt"}
+                  # For every package's notices.
+                  "licenses": third_party_licenses(folders)}
     return finish(check_swift_smoke(out, bootstrap, results, summary, msvc, host_build, quick, mcp_package,
                                     actionui_package, part))
 
@@ -1378,7 +1378,7 @@ def check_viewer(shim_out, bin_path, results, summary, env):
     return passed
 
 
-def check_demo(shim_out, bin_path, results, summary, env, msvc, webview2_license):
+def check_demo(shim_out, bin_path, results, summary, env, msvc, licenses):
     """Builds ActionUIWinUI/Apps/Demo's program, the test app's counterpart (its own package, as on Linux), with
     the shim's import library, makes its folder (make_demo_package: the program, the DLLs it loads, and its resources
     and assets where a Windows app keeps them), and runs it from that folder, with only the folder and Windows' own
@@ -1401,7 +1401,7 @@ def check_demo(shim_out, bin_path, results, summary, env, msvc, webview2_license
     if not built.is_file():
         summary["findings"].append(f"demo: no ActionUIWinUIDemo.exe in {demo_bin}")
         return False
-    folder = make_demo_package(built, bin_path, summary, msvc, webview2_license)
+    folder = make_demo_package(built, bin_path, summary, msvc, licenses)
     if folder is None:
         return False
     demo = folder / "ActionUIWinUIDemo.exe"
@@ -1487,7 +1487,7 @@ def check_demo(shim_out, bin_path, results, summary, env, msvc, webview2_license
     return passed
 
 
-def make_demo_package(demo, bin_path, summary, msvc, webview2_license):
+def make_demo_package(demo, bin_path, summary, msvc, licenses):
     """The demo as a Windows app's folder, which runs on a machine without the Swift toolchain, and its zip:
 
         actionui-demo-windows-<arch>/
@@ -1498,7 +1498,8 @@ def make_demo_package(demo, bin_path, summary, msvc, webview2_license):
           Assets/         the test app's asset images, each named after its asset (Orb.imageset/orb.png: Orb.png), at
                           the top level, Windows' counterpart of the asset catalog
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
-          LICENSE-WebView2.txt, LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
+          LICENSE-WebView2.txt, LICENSE-WindowsAppSDK.txt, LICENSE-CppWinRT.txt, LICENSE-Swift.txt (third_party_licenses),
+          LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
           SHA256SUMS.txt  every other file's SHA-256
         actionui-demo-windows-<arch>.zip and .zip.sha256
 
@@ -1541,7 +1542,8 @@ def make_demo_package(demo, bin_path, summary, msvc, webview2_license):
                  package / "ActionUIWinUIDemo.exe.manifest")
     copy_demo_resources(package)
     shutil.copy2(REPO_DIR / "LICENSE.txt", package / "LICENSE.txt")
-    shutil.copy2(webview2_license, package / "LICENSE-WebView2.txt")
+    if not copy_licenses(licenses, package, "demo package", findings):
+        return None
     for linked in MCP_LINKED_PACKAGES:
         # The text only: SwiftPM's checkouts are read-only, and a read-only copy could not be replaced.
         shutil.copyfile(checkouts / linked / "LICENSE", package / f"LICENSE-{linked}.txt")
@@ -1926,6 +1928,31 @@ def symbol_license(title, commit_file, url, lead):
     return f"{title}\n\n{lead.format(commit=commit)}\n\n{text}"
 
 
+def third_party_licenses(folders):
+    """The licenses of what every Windows package carries besides ActionUI and the linked Swift packages, as (source,
+    name in the package): WebView2's WinRT component (Microsoft.Web.WebView2.Core.dll), the Windows App SDK's
+    bootstrapper (Microsoft.WindowsAppRuntime.Bootstrap.dll, under Microsoft's terms), the C++/WinRT projection
+    compiled into the shim (MIT), and the Swift runtime DLLs (Apache 2.0 with the Runtime Library Exception). The
+    NuGet packages' files are the ones their .nuspec names as the license. The Visual C++ runtime DLLs need no notice."""
+    return [(folders["microsoft.web.webview2"] / "LICENSE.txt", "LICENSE-WebView2.txt"),
+            (folders["microsoft.windowsappsdk.foundation"] / "license.txt", "LICENSE-WindowsAppSDK.txt"),
+            (folders["microsoft.windows.cppwinrt"] / "LICENSE", "LICENSE-CppWinRT.txt"),
+            (REPO_DIR / "Licenses" / "LICENSE-Swift.txt", "LICENSE-Swift.txt")]
+
+
+def copy_licenses(licenses, package, what, findings):
+    """Each (source, name) of `licenses` into `package`. True when every source was there; else a finding names
+    `what` and the missing files."""
+    absent = [str(source) for source, _ in licenses if not source.is_file()]
+    if absent:
+        findings.append(f"{what}: no license file at {', '.join(absent)}")
+        return False
+    for source, name in licenses:
+        # The text only: a read-only source would make a read-only copy that could not be replaced.
+        shutil.copyfile(source, package / name)
+    return True
+
+
 def write_symbol_licenses(package, what, summary):
     """The notices of the symbol outlines in the shim, LICENSE-MaterialSymbols.txt and LICENSE-FluentSystemIcons.txt,
     into `package`. True when both were written; else a finding names `what`."""
@@ -1958,7 +1985,7 @@ def write_checksums(package, what, summary):
     return sha256_of(sums)
 
 
-def make_library_package(bin_path, results, summary, msvc, webview2_license):
+def make_library_package(bin_path, results, summary, msvc, licenses):
     """The Windows library package, the counterpart of Scripts/make-linux-library-package.sh's: what
     the language bindings (Python, Node.js, Rust) and C programs build against and ship.
 
@@ -1970,7 +1997,9 @@ def make_library_package(bin_path, results, summary, msvc, webview2_license):
           include/   ActionUICAdapter/ActionUIC.h, ActionUIAppKitApplication/ActionUIApp.h,
                      ActionUIHostSurface/ActionUIHostSurface.h
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in
-          the shim), LICENSE-WebView2.txt (Microsoft.Web.WebView2.Core.dll)
+          the shim), LICENSE-WebView2.txt, LICENSE-WindowsAppSDK.txt, LICENSE-CppWinRT.txt, LICENSE-Swift.txt
+          (third_party_licenses), LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt (the
+          packages the add-ons in ActionUI.dll link)
           SHA256SUMS.txt: every other file's SHA-256
 
     A program copies bin/ beside itself (Windows finds a program's DLLs in its own folder). Returns the
@@ -2006,9 +2035,16 @@ def make_library_package(bin_path, results, summary, msvc, webview2_license):
             (REPO_DIR / "ActionUIAppKitApplication" / "include" / "ActionUIApp.h", "include/ActionUIAppKitApplication/ActionUIApp.h"),
             (REPO_DIR / "Add-ons" / "ActionUIHostSurface" / "Sources" / "CActionUIHostSurface" / "include" / "ActionUIHostSurface.h",
              "include/ActionUIHostSurface/ActionUIHostSurface.h"),
-            (REPO_DIR / "LICENSE.txt", "LICENSE.txt"),
-            (webview2_license, "LICENSE-WebView2.txt")]:
+            (REPO_DIR / "LICENSE.txt", "LICENSE.txt")]:
         shutil.copy2(source, package / destination)
+    if not copy_licenses(licenses, package, "library package", summary["findings"]):
+        return None
+    # ActionUI.dll links the add-ons, and with them RichText, AsyncImageCache and DiffView: their licenses, from the
+    # versions the library was built with.
+    checkouts = REPO_DIR / ".build" / "ci-windows-library" / "checkouts"
+    linked = [(checkouts / name / "LICENSE", f"LICENSE-{name}.txt") for name in MCP_LINKED_PACKAGES]
+    if not copy_licenses(linked, package, "library package", summary["findings"]):
+        return None
     if not write_symbol_licenses(package, "library package", summary):
         return None
     names = sorted(dll.name for dll in (package / "bin").iterdir())
@@ -2547,10 +2583,10 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
         # What trying a change needs: the MCP server and the library package (its DLLs and the scripts' PATH).
         passed = check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp_package) and passed
         if actionui_package:
-            made = make_actionui_package(shim_out, results, summary, msvc, env, host_build["webview2_license"])
+            made = make_actionui_package(shim_out, results, summary, msvc, env, host_build["licenses"])
             passed = made is not None and passed
         if library_built:
-            passed = make_library_package(bin_path, results, summary, msvc, host_build["webview2_license"]) is not None and passed
+            passed = make_library_package(bin_path, results, summary, msvc, host_build["licenses"]) is not None and passed
         summary["findings"].append("quick: the previews and the language and app checks were not run")
         return passed
     # The programs that load ActionUI.dll, and the library package, need it built.
@@ -2560,13 +2596,13 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
         passed = check_host_app(bin_path, results, summary, msvc, env, host_build) and passed
     if apps:
         passed = check_viewer(shim_out, bin_path, results, summary, env) and passed
-        passed = check_demo(shim_out, bin_path, results, summary, env, msvc, host_build["webview2_license"]) and passed
+        passed = check_demo(shim_out, bin_path, results, summary, env, msvc, host_build["licenses"]) and passed
         passed = check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp_package) and passed
         if actionui_package:
-            made = make_actionui_package(shim_out, results, summary, msvc, env, host_build["webview2_license"])
+            made = make_actionui_package(shim_out, results, summary, msvc, env, host_build["licenses"])
             passed = made is not None and passed
     if hosts and library_built:
-        package = make_library_package(bin_path, results, summary, msvc, host_build["webview2_license"])
+        package = make_library_package(bin_path, results, summary, msvc, host_build["licenses"])
         passed = package is not None and passed
         if package is not None:
             passed = check_python(package, results, summary, msvc) and passed
@@ -2636,7 +2672,7 @@ def check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp
     if not check_mcp(shim_out, results, summary, env):
         return False
     return not mcp_package or make_mcp_package(shim_out, results, summary, msvc, env,
-                                               host_build["webview2_license"]) is not None
+                                               host_build["licenses"]) is not None
 
 
 def check_packaged_mcp(server, results, summary):
@@ -2746,7 +2782,7 @@ def check_packaged_mcp(server, results, summary):
     return status == 0 and all(passed for _, passed in checks)
 
 
-def make_mcp_package(shim_out, results, summary, msvc, env, webview2_license):
+def make_mcp_package(shim_out, results, summary, msvc, env, licenses):
     """The MCP server for Windows as a folder and a zip, the counterpart of Scripts/make-linux-mcp-package.sh's:
 
         actionui-mcp-<version>-windows-<arch>/
@@ -2758,7 +2794,8 @@ def make_mcp_package(shim_out, results, summary, msvc, env, webview2_license):
           share/actionui/schemas/add-ons/<AddOn>/   the schemas of the add-ons the Windows server has
           share/actionui/docs/<Name>/   the element reference it serves as MCP resources
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
-          LICENSE-WebView2.txt, LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
+          LICENSE-WebView2.txt, LICENSE-WindowsAppSDK.txt, LICENSE-CppWinRT.txt, LICENSE-Swift.txt,
+          LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
           Install.cmd, Install.ps1, Uninstall.ps1, ActionUIInstall.psm1, install.json   the installer (add_installer):
                                         installs it for the user, its bin folder on the user's PATH
           SHA256SUMS.txt                every other file's SHA-256
@@ -2843,7 +2880,8 @@ def make_mcp_package(shim_out, results, summary, msvc, env, webview2_license):
             shutil.copy2(schema, target / schema.name)
         copy_mcp_docs(REPO_DIR / "Add-ons" / add_on / "Documentation", share / "docs" / add_on)
     shutil.copy2(REPO_DIR / "LICENSE.txt", package / "LICENSE.txt")
-    shutil.copy2(webview2_license, package / "LICENSE-WebView2.txt")
+    if not copy_licenses(licenses, package, "MCP package", findings):
+        return None
     for linked in MCP_LINKED_PACKAGES:
         # The text only: SwiftPM's checkouts are read-only, and a read-only copy could not be replaced.
         shutil.copyfile(checkouts / linked / "LICENSE", package / f"LICENSE-{linked}.txt")
@@ -2897,7 +2935,7 @@ def actionui_version():
     return found.group(1)
 
 
-def make_actionui_package(shim_out, results, summary, msvc, env, webview2_license):
+def make_actionui_package(shim_out, results, summary, msvc, env, licenses):
     """ActionUI for Windows as a folder and a zip: the demo app, the viewer and the verifier, release builds, for people
     who try ActionUI or check their ActionUI JSON without building it:
 
@@ -2913,7 +2951,8 @@ def make_actionui_package(shim_out, results, summary, msvc, env, webview2_licens
           share/actionui/schemas/       the element schemas the verifier checks with, found from its own place
           share/actionui/schemas/add-ons/<AddOn>/   the add-ons' schemas, each add-on's JSON being checkable
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
-          LICENSE-WebView2.txt, LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
+          LICENSE-WebView2.txt, LICENSE-WindowsAppSDK.txt, LICENSE-CppWinRT.txt, LICENSE-Swift.txt,
+          LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
           README.txt, Install.cmd, Install.ps1, Uninstall.ps1, ActionUIInstall.psm1, install.json   the installer
                                         (add_installer): bin on the user's PATH, the demo in the Start menu
           SHA256SUMS.txt                every other file's SHA-256
@@ -3006,7 +3045,8 @@ def make_actionui_package(shim_out, results, summary, msvc, env, webview2_licens
             for schema in files:
                 shutil.copy2(schema, target / schema.name)
     shutil.copy2(REPO_DIR / "LICENSE.txt", package / "LICENSE.txt")
-    shutil.copy2(webview2_license, package / "LICENSE-WebView2.txt")
+    if not copy_licenses(licenses, package, "ActionUI package", findings):
+        return None
     for linked in MCP_LINKED_PACKAGES:
         # The text only: SwiftPM's checkouts are read-only, and a read-only copy could not be replaced.
         shutil.copyfile(licenses_from / linked / "LICENSE", package / f"LICENSE-{linked}.txt")

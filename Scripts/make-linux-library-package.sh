@@ -14,6 +14,7 @@
 #     LICENSE-MaterialSymbols.txt                the license of the symbol icons in the library
 #     LICENSE-FluentSystemIcons.txt              the license of the Fluent ones among them
 #     LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt   the licenses of the packages linked into it
+#     LICENSE-Swift.txt                          the Swift runtime, Foundation and Dispatch linked into the library
 #   actionui-<version>-linux-<arch>.tar.gz       the folder, packed
 #
 # The headers sit at the include paths the Apple frameworks give them (<ActionUICAdapter/ActionUIC.h>,
@@ -176,6 +177,7 @@ copy_into_package "$remote_header" "$package/include/ActionUIRemote/ActionUIRemo
 copy_into_package "$repo/Add-ons/ActionUIHostSurface/Sources/CActionUIHostSurface/include/ActionUIHostSurface.h" \
     "$package/include/ActionUIHostSurface/ActionUIHostSurface.h" || exit 1
 copy_into_package "$repo/LICENSE.txt" "$package/LICENSE.txt" || exit 1
+copy_into_package "$repo/Licenses/LICENSE-Swift.txt" "$package/LICENSE-Swift.txt" || exit 1
 
 # The library carries RichText, AsyncImageCache and DiffView (Apache 2.0), through the add-ons: their licenses go with it,
 # from the versions it was built with.

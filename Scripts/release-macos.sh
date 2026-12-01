@@ -329,6 +329,56 @@ archive_product() {
     return 0
 }
 
+# Where the archive of product $1 keeps the Swift packages it was built with (xcodebuild's
+# -clonedSourcePackagesDirPath): beside the archive, so the licenses of the packages linked into it can
+# be read from the revisions it used.
+product_packages() {
+    printf '%s' "$ARCHIVE_DIR/$1.packages"
+}
+
+# Copies the license of every Swift package checked out for product $1 (name, project) into the staged
+# folder as LICENSE-<package>.txt. A product whose project pins packages but has no checkouts was archived
+# before the build kept them: the script stops and asks for --force.
+stage_package_licenses() {
+    local _name="$1"
+    local _project="$2"
+    local _resolved="$REPO_ROOT/$_project/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+    local _checkouts="$(product_packages "$_name")/checkouts"
+    if [ ! -f "$_resolved" ]; then
+        return 0
+    fi
+    local _pins
+    _pins="$(/usr/bin/jq -r '.pins | length' "$_resolved")"
+    local _jq_status=$?
+    if [ $_jq_status -ne 0 ] || [ -z "$_pins" ]; then
+        die "$_name: could not read the package pins in $_resolved"
+    fi
+    if [ "$_pins" = "0" ]; then
+        return 0
+    fi
+    if [ ! -d "$_checkouts" ]; then
+        die "$_name: no package checkouts at $_checkouts (archived before the build kept them) - rebuild with --force"
+    fi
+    local _package
+    for _package in "$_checkouts"/*; do
+        if [ ! -d "$_package" ]; then
+            continue
+        fi
+        local _license=""
+        local _candidate
+        for _candidate in LICENSE LICENSE.txt LICENSE.md; do
+            if [ -z "$_license" ] && [ -f "$_package/$_candidate" ]; then
+                _license="$_package/$_candidate"
+            fi
+        done
+        if [ -z "$_license" ]; then
+            die "$_name: the package ${_package##*/} has no LICENSE file in $_package"
+        fi
+        run_step /bin/cp "$_license" "$STAGE_DIR/LICENSE-${_package##*/}.txt"
+    done
+    return 0
+}
+
 # -- steps -----------------------------------------------------------------------------------------
 
 step_build() {
@@ -371,6 +421,7 @@ step_build() {
             -configuration Release \
             -destination 'generic/platform=macOS' \
             -archivePath "$archive" \
+            -clonedSourcePackagesDirPath "$(product_packages "$name")" \
             ARCHS="arm64 x86_64" \
             ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -457,7 +508,12 @@ step_assemble() {
         fi
         info "$name <- ${src#$ARCHIVE_DIR/}"
         run_step /bin/cp -R "$src" "$STAGE_DIR/"
+        stage_package_licenses "$name" "$(field "$line" 2)"
     done <<< "$(products)"
+
+    # ActionUI's license, beside the licenses of the packages the apps link (stage_package_licenses).
+    # The Swift runtime is the system's on macOS, so it needs no notice here.
+    run_step /bin/cp "$REPO_ROOT/LICENSE.txt" "$STAGE_DIR/LICENSE.txt"
 
     info "Skill"
     if [ ! -d "$REPO_ROOT/Skill/dist" ] && [ "$DRY_RUN" != "yes" ]; then
@@ -577,6 +633,10 @@ step_web() {
         --exclude 'node_modules/' \
         --exclude 'package.json' \
         "$REPO_ROOT/ActionUIWeb/" "$WEB_DIR/"
+    # ActionUI's license. The Fluent symbol font, when it was made (scripts/make-symbol-fonts.sh), brought
+    # its own in assets/licenses with the rsync above; the Material Symbols font and the map libraries
+    # are loaded from their own servers, not shipped.
+    run_step /bin/cp "$REPO_ROOT/LICENSE.txt" "$WEB_DIR/LICENSE.txt"
 
     if [ "$DRY_RUN" = "yes" ]; then
         info "[dry-run] write $WEB_DIR/index.html (landing page)"

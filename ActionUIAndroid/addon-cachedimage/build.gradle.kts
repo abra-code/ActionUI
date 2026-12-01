@@ -36,3 +36,10 @@ dependencies {
 
     testImplementation(libs.junit)
 }
+
+// The AsyncImageCache package's license (Apache License 2.0), into assets/licenses/ of every app that
+// includes this add-on, from the checkout beside ActionUI that settings.gradle.kts builds it from.
+extra["actionUILicenseFiles"] = mapOf(
+    "AsyncImageCache-LICENSE.txt" to rootDir.resolve("../../AsyncImageCache/LICENSE"),
+)
+apply(from = "../actionui-licenses.gradle")

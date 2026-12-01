@@ -55,7 +55,8 @@
             "<(lib_dir)/LICENSE-FluentSystemIcons.txt",
             "<(lib_dir)/LICENSE-RichText.txt",
             "<(lib_dir)/LICENSE-AsyncImageCache.txt",
-            "<(lib_dir)/LICENSE-DiffView.txt"
+            "<(lib_dir)/LICENSE-DiffView.txt",
+            "<(lib_dir)/LICENSE-Swift.txt"
           ]
         }]
       }],
@@ -77,7 +78,13 @@
             "<(lib_dir)/LICENSE.txt",
             "<(lib_dir)/LICENSE-MaterialSymbols.txt",
             "<(lib_dir)/LICENSE-FluentSystemIcons.txt",
-            "<(lib_dir)/LICENSE-WebView2.txt"
+            "<(lib_dir)/LICENSE-WebView2.txt",
+            "<(lib_dir)/LICENSE-WindowsAppSDK.txt",
+            "<(lib_dir)/LICENSE-CppWinRT.txt",
+            "<(lib_dir)/LICENSE-Swift.txt",
+            "<(lib_dir)/LICENSE-RichText.txt",
+            "<(lib_dir)/LICENSE-AsyncImageCache.txt",
+            "<(lib_dir)/LICENSE-DiffView.txt"
           ]
         }]
       }],

@@ -179,6 +179,38 @@ for path in "$bin_dir"/*.bundle; do
     fi
 done
 
+# The installer's license pane (LICENSE in both installer documents): ActionUI's license, then the
+# license of each Swift package linked into the server (the add-ons' RichText, AsyncImageCache and
+# DiffView), from the revisions this build checked out. The Swift runtime is the system's on macOS.
+checkouts="$package_dir/.build/checkouts"
+licenses="$artifacts_dir/LICENSES.txt"
+/bin/cp "$repo_dir/LICENSE.txt" "$licenses"
+status=$?
+if [ "$status" -ne 0 ]; then
+    printf 'error: cannot copy %s/LICENSE.txt into %s\n' "$repo_dir" "$licenses" >&2
+    exit 1
+fi
+linked=0
+for checkout in "$checkouts"/*; do
+    [ -d "$checkout" ] || continue
+    if [ ! -f "$checkout/LICENSE" ]; then
+        printf 'error: the package %s has no LICENSE file in %s\n' "${checkout##*/}" "$checkout" >&2
+        exit 1
+    fi
+    printf '\n\n==============================================================================\n%s\n\nactionui-mcp links the Swift package %s, used under this license:\n\n' "${checkout##*/}" "${checkout##*/}" >> "$licenses"
+    /bin/cat "$checkout/LICENSE" >> "$licenses"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        printf 'error: cannot append the license of %s to %s\n' "${checkout##*/}" "$licenses" >&2
+        exit 1
+    fi
+    linked=$((linked + 1))
+done
+if [ "$linked" -eq 0 ]; then
+    printf 'error: no package checkouts in %s; the server links RichText, AsyncImageCache and DiffView\n' "$checkouts" >&2
+    exit 1
+fi
+
 if [ -n "$identity" ]; then
     /usr/bin/codesign --force --options runtime --timestamp --sign "$identity" "$artifacts_dir/actionui-mcp"
     status=$?
