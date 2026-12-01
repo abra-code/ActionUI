@@ -538,9 +538,9 @@ positive right and down) with `scrollUnit` and `scrollPhase`, `pressure`, `tiltX
 
 What a surface is:
 
-- `"kind": "sink"` in the ActionUI JSON: a frame sink (`SurfaceKind.FRAME_SINK`) on macOS and Linux alike. Render at
+- `"kind": "sink"` in the ActionUI JSON: a frame sink (`SurfaceKind.FRAME_SINK`) on macOS, Linux and Windows alike. Render at
   the pixel size anywhere (a typed array, a canvas library, WebGPU offscreen) and hand the frames to
-  `presentPixels`, from any thread. A script that uses it runs unchanged on both platforms.
+  `presentPixels`, from any thread. A script that uses it runs unchanged on all three platforms.
 - No kind (or `"native"`): a frame sink on Linux too; on macOS a Metal layer (`SurfaceKind.METAL_LAYER`,
   `handle` is the `CAMetalLayer` pointer) for a native module that draws with Metal, where `presentPixels`
   returns false.

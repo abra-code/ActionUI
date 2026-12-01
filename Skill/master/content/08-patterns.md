@@ -8,7 +8,7 @@ flavors: [claude, capable]
 
 ### Window size
 
-Put `minWidth`/`minHeight` and `idealWidth`/`idealHeight` on the root view's `frame`. A window opens at its ideal size, but on macOS and Linux no wider than 900 points unless the minimum is wider.
+Put `minWidth`/`minHeight` and `idealWidth`/`idealHeight` on the root view's `frame`. A window opens at its ideal size, but on macOS, Linux and Windows no wider than 900 points unless the minimum is wider.
 
 ```json
 "frame": { "minWidth": 720, "minHeight": 480, "idealWidth": 860, "idealHeight": 600 }

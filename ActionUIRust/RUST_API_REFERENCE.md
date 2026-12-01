@@ -1,6 +1,6 @@
 # ActionUI for Rust - API Reference
 
-The `actionui` crate: native windows described in ActionUI JSON, driven from Rust, on macOS and Linux. Where Linux differs, the entry says so.
+The `actionui` crate: native windows described in ActionUI JSON, driven from Rust, on macOS, Linux and Windows. Where Linux differs, the entry says so.
 
 For building and packaging see [BUILD_GUIDE.md](BUILD_GUIDE.md). The same text, method by method, is in the crate's doc comments (`cargo doc --open`).
 
@@ -558,7 +558,7 @@ actionui::configure(&serde_json::json!({
 
 ## `actionui::host_surface`
 
-With the `host-surface` feature (macOS, Linux, and Android, where a Rust library is a client of the Kotlin library's element; see BUILD_GUIDE.md): the `HostSurface` element, a part of a window that the program draws with its own renderer while ActionUI draws the rest. `App::new` registers the element on macOS; on Linux `libActionUI.so` registers it itself. ActionUI JSON places it and names it:
+With the `host-surface` feature (macOS, Linux, Windows, and Android, where a Rust library is a client of the Kotlin library's element; see BUILD_GUIDE.md): the `HostSurface` element, a part of a window that the program draws with its own renderer while ActionUI draws the rest. `App::new` registers the element on macOS; on Linux `libActionUI.so` registers it itself. ActionUI JSON places it and names it:
 
 ```json
 { "type": "HostSurface", "id": 20, "properties": { "surfaceName": "canvas", "idealWidth": 640, "idealHeight": 480 } }
@@ -573,7 +573,7 @@ With the `host-surface` feature (macOS, Linux, and Android, where a Rust library
 
 | Method | When | What the delegate does |
 |---|---|---|
-| `created(&SurfaceInfo)` | The surface has a window, a size and this delegate. | Build the renderer on `info.handle`, sized in pixels: `SurfaceHandle::MetalLayer` on macOS; `SurfaceHandle::FrameSink` on Linux, and on every platform for `"kind": "sink"`, where the program renders anywhere and presents the pixels; `SurfaceHandle::NativeWindow` (an `ANativeWindow`) on Android; `SurfaceHandle::GlArea` on Linux for `"kind": "gl"`. |
+| `created(&SurfaceInfo)` | The surface has a window, a size and this delegate. | Build the renderer on `info.handle`, sized in pixels: `SurfaceHandle::MetalLayer` on macOS; `SurfaceHandle::FrameSink` on Linux and Windows, and on every platform for `"kind": "sink"`, where the program renders anywhere and presents the pixels; `SurfaceHandle::NativeWindow` (an `ANativeWindow`) on Android; `SurfaceHandle::GlArea` on Linux for `"kind": "gl"`. |
 | `changed(&SurfaceInfo)` | The size or the scale changed. | Resize before the next frame. |
 | `suspended(&SurfaceInfo)`, `resumed(&SurfaceInfo)` | The surface left the screen (hidden, an occluded window, zero size) or came back. | Ask for no drawable while suspended. |
 | `destroyed(&SurfaceInfo)` | The element went away, its window closed, or the delegate was replaced. | Stop all use of the handle before returning: drop the swapchain, join a render thread. |

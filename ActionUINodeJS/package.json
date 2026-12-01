@@ -22,7 +22,7 @@
     "prebuildify": "^6.0.1"
   },
   "keywords": ["actionui", "swiftui", "macos", "native", "gui", "napi"],
-  "license": "MIT",
+  "license": "PolyForm-Small-Business-1.0.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/abra-code/ActionUI"

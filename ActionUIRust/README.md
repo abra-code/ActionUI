@@ -1,13 +1,13 @@
 # ActionUI for Rust
 
-Native user interfaces described in ActionUI JSON, with the program's logic in Rust: SwiftUI windows on macOS, GTK and libadwaita windows on Linux.
+Native user interfaces described in ActionUI JSON, with the program's logic in Rust: SwiftUI windows on macOS, GTK and libadwaita windows on Linux, WinUI 3 windows on Windows.
 
 Two crates:
 
 - `actionui-sys` - the raw C declarations and the link setup. No logic.
 - `actionui` - the safe API: `App`, `Window`, action and lifecycle handlers, element values, rows, properties, dialogs, file panels, the menu bar.
 
-The Rust program links ActionUI's application layer (`ActionUIAppKitApplication` on macOS, its GTK counterpart on Linux), the same one the Python and Node.js modules use. That layer creates the windows and the menu bar and runs the event loop; the Rust code describes the interface in JSON and reacts to named actions.
+The Rust program links ActionUI's application layer (`ActionUIAppKitApplication` on macOS, its GTK counterpart on Linux, its WinUI counterpart on Windows), the same one the Python and Node.js modules use. That layer creates the windows and the menu bar and runs the event loop; the Rust code describes the interface in JSON and reacts to named actions.
 
 Documentation:
 

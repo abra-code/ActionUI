@@ -1,14 +1,14 @@
 # ActionUI Python Bridge vs tkinter
 
-> **Scope note:** This comparison covers desktop use on macOS and Linux. tkinter is a
+> **Scope note:** This comparison covers desktop use on macOS, Linux and Windows. tkinter is a
 > desktop UI toolkit (macOS, Windows, Linux via Tk) with no mobile or web
-> support. ActionUI's Python module runs on macOS (SwiftUI) and on Linux (GTK 4 and
-> libadwaita); there is no ActionUI renderer for Windows. ActionUI also targets iOS,
+> support. ActionUI's Python module runs on macOS (SwiftUI), on Linux (GTK 4 and
+> libadwaita) and on Windows (WinUI 3). ActionUI also targets iOS,
 > Android, and the browser (a zero-dependency DOM/CSS renderer) from the same JSON;
 > for those platforms, tkinter is not a relevant alternative — see `Comparison-vs-ReactNative.md`
 > for the cross-platform perspective.
 
-A comparison of ActionUI's Python module with Python's built-in tkinter for building desktop applications on macOS and Linux.
+A comparison of ActionUI's Python module with Python's built-in tkinter for building desktop applications on macOS, Linux and Windows.
 
 ## Architectural Differences
 
@@ -74,6 +74,6 @@ tkinter offers `geometry()`, `minsize()`, `maxsize()`. ActionUI sets window prop
 
 ## Summary
 
-ActionUI is not a tkinter replacement for all use cases. It targets a specific and common pattern: **macOS and Linux applets and tools where the UI is a form/dashboard that displays data and collects user input**. For this pattern, ActionUI is simpler, produces better-looking results, and integrates deeply with macOS and GNOME.
+ActionUI is not a tkinter replacement for all use cases. It targets a specific and common pattern: **macOS, Linux and Windows applets and tools where the UI is a form/dashboard that displays data and collects user input**. For this pattern, ActionUI is simpler, produces better-looking results, and integrates deeply with macOS and GNOME.
 
-tkinter remains appropriate when Windows must be covered, for highly dynamic widget construction, or for interactive canvas applications (drawing tools, diagram editors). But on macOS and Linux, tkinter's non-native appearance and limited platform integration make ActionUI the better choice for most applet-style applications.
+tkinter remains appropriate on older Windows versions or where nothing may be installed besides Python (it ships with Python, while ActionUI on Windows needs Windows 11 and the Windows App SDK runtime), for highly dynamic widget construction, or for interactive canvas applications (drawing tools, diagram editors). But on macOS, Linux and Windows 11, tkinter's non-native appearance and limited platform integration make ActionUI the better choice for most applet-style applications.

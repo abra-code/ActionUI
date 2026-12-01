@@ -109,11 +109,11 @@ ActionUI's core is a Swift framework. Language adapters provide bindings for dif
 
 ## Remote Binding
 
-Every adapter above runs inside the process that owns the UI. `ActionUIRemote` (macOS) serves the same verb set to other processes: a host embedding ActionUI starts `ActionUIRemoteServer` on a Unix domain socket, and any process of the same user speaks newline-delimited JSON-RPC 2.0 to it, with the same value encoding as the C adapter and the same `(windowUUID, viewID, viewPartID)` addressing. Requests run on the main actor against `ActionUIModel`; hosts add their own namespaced methods. The wire contract is `ActionUIRemote/PROTOCOL.md`; a stdlib-only Python client ships in `ActionUIRemote/Python/`. This is the path OMC applets use from their out-of-process script handlers.
+Every adapter above runs inside the process that owns the UI. `ActionUIRemote` (macOS, Linux and Windows) serves the same verb set to other processes: a host embedding ActionUI starts `ActionUIRemoteServer` on a Unix domain socket (a named pipe on Windows), and any process of the same user speaks newline-delimited JSON-RPC 2.0 to it, with the same value encoding as the C adapter and the same `(windowUUID, viewID, viewPartID)` addressing. Requests run on the main actor against `ActionUIModel`; hosts add their own namespaced methods. The wire contract is `ActionUIRemote/PROTOCOL.md`; a stdlib-only Python client ships in `ActionUIRemote/Python/`. This is the path OMC applets use from their out-of-process script handlers.
 
 ## Python Bridge
 
-The `actionui` Python module provides a complete API for building macOS applications:
+The `actionui` Python module provides a complete API for building macOS, Linux and Windows applications:
 
 ```python
 import actionui
@@ -147,7 +147,7 @@ The Python module is built from `ActionUIPython/` using `build_and_install.sh`, 
 
 ## Rust Bridge
 
-The `actionui` crate pairs a native macOS interface described in JSON with program logic written in Rust. It is built on the C adapter and on `ActionUIAppKitApplication`, the application layer the Python and Node.js modules also use: that layer creates the windows and the menu bar and runs the event loop, and the Rust code opens windows from JSON and reacts to named actions.
+The `actionui` crate pairs a native macOS, Linux or Windows interface described in JSON with program logic written in Rust. It is built on the C adapter and on `ActionUIAppKitApplication`, the application layer the Python and Node.js modules also use: that layer creates the windows and the menu bar and runs the event loop, and the Rust code opens windows from JSON and reacts to named actions.
 
 ```rust
 use actionui::App;
@@ -168,6 +168,7 @@ fn main() -> actionui::Result<()> {
 - Two crates in `ActionUIRust/`: `actionui-sys` (the C declarations and the link setup) and `actionui` (the safe API).
 - The ActionUI frameworks are linked statically, so the result is one executable that depends only on macOS itself.
 - On Linux the same crates link `libActionUI.so` from the library package and its GTK application layer; the program finds a copy of the library beside it through an `$ORIGIN` rpath.
+- On Windows the same crates link `ActionUI.dll` through its import library; `ActionUIRust/BUILD_GUIDE.md` has the details.
 - `App` exists only on the main thread; a `Window` can be used from any thread, so a worker thread updates the interface directly.
 - A panic in a handler is caught and logged, and the application keeps running.
 - `make_app_bundle.sh` wraps the executable in an `.app` bundle.
@@ -183,6 +184,7 @@ See `ActionUIRust/README.md`, `ActionUIRust/RUST_API_REFERENCE.md` and `ActionUI
 - tvOS 17.6+
 - visionOS 2.6+
 - Linux: GNOME 48 and later (GTK 4.18, libadwaita 1.7); see Linux Architecture below
+- Windows 11 (x64, Arm64) with the Windows App SDK 2.7 runtime; see Windows Architecture below
 
 Platform-specific views (e.g., Table on macOS) are conditionally available. Unsupported features degrade gracefully: they are ignored, never a crash.
 
@@ -239,9 +241,13 @@ The Linux renderer targets **GNOME 48 and later** (GTK 4.18, libadwaita 1.7) and
 
 **Swift programs on Linux** use ActionUI as a Swift package dependency: its code is compiled into the program, which uses the toolchain's Swift runtime. They do not load `libActionUI.so`, which would bring a second Swift runtime into the process. The viewer (`Apps/ActionUIViewer`) and `ActionUIAdwaitaDemo` (`ActionUIAdwaita/Apps`) are built this way, in packages that link the add-ons as well. `AdwaitaApplication` (in `ActionUIAdwaitaApplication`) is the public Swift API for running an application and presenting documents; there is no public API yet for showing ActionUI content in the windows of an application that has its own `GtkApplication`.
 
+## Windows Architecture
+
+The Windows renderer targets **Windows 11** (x64 and Arm64) and needs the **Windows App SDK 2.7** runtime. The renderer itself is written in **Swift**, with **WinUI 3** as the native UI layer in place of SwiftUI, and is built from the same Swift package as the Apple frameworks and the Linux renderer. A small C++ DLL, `ActionUIWinUIShim.dll`, uses Microsoft's C++/WinRT projection and puts the parts of WinUI 3 that ActionUI uses behind plain C functions. As on Linux, each element gets one retained WinUI object, SwiftUI's layout is reproduced in ActionUI's own panels, and the portable core (`ActionUI/Core`) is shared with every platform. `ActionUI.dll` exports the C adapter and the application functions, with the RichText, CachedImage, Diff and HostSurface add-ons linked in. See `ActionUIWinUI/README.md` for the requirements, the build and the package.
+
 ## Tools
 
 - **ActionUIViewer** — Preview JSON files, take screenshots for sharing or AI feedback (`--screenshot out.png`; add `--hide-window` to render in-process without showing a window, which also works with the screen locked)
 - **ActionUIVerifier** — Validate JSON files before deployment
 - **ActionUISwiftTestApp** — Test app with examples of all supported view types
-- **ActionUIViewer** on Linux - Opens a JSON file in a window; `--dark` for the dark style, `--screenshot out.png` to save the window as an image and quit (drawn by the window itself, so no screen capture is needed)
+- **ActionUIViewer** on Linux and Windows - Opens a JSON file in a window; `--dark` for the dark style, `--screenshot out.png` to save the window as an image and quit (drawn by the window itself, so no screen capture is needed)

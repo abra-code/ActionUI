@@ -1,7 +1,7 @@
 ---
 name: actionui
 description: >
-  Generate and validate ActionUI JSON for native UI on Apple platforms, Linux, Android and the web. Use when the user asks to design, create, edit, fix, or verify ActionUI JSON files, or asks about ActionUI elements, properties, or layout.
+  Generate and validate ActionUI JSON for native UI on Apple platforms, Linux, Windows, Android and the web. Use when the user asks to design, create, edit, fix, or verify ActionUI JSON files, or asks about ActionUI elements, properties, or layout.
 version: "1.2"
 ---
 
@@ -111,7 +111,7 @@ The validator does not catch every mistake that matters: the element notes below
 
 The validator catches schema errors, not clipped labels, wrapped titles or controls squeezed out of view. After validating, render the ActionUI JSON and look at the image:
 
-- With the ActionUI MCP server connected: its `screenshot` tool (macOS and Linux).
+- With the ActionUI MCP server connected: its `screenshot` tool (macOS, Linux and Windows).
 - Otherwise ActionUIViewer: `ActionUIViewer <file.json> --screenshot out.png`, adding `--hide-window` on macOS (renders off screen: no window on the desktop, no Screen Recording permission, works with the screen locked; the Linux viewer has no such flag). Add `--screenshot-delay 5` for WebView or VideoPlayer content.
 
 Look for truncated or wrapping text, controls clipped at the window edge, overlaps, and empty space where an element should be. Panes the app fills at run time are empty in a preview; judge layout, not colors or tint. The viewer needs a logged-in GUI session: a run that prints nothing and never exits is usually a sandbox blocking the window server.
@@ -161,7 +161,7 @@ A `Table`'s rows and a `template`'s rows are never in the ActionUI JSON: the app
 
 ### Window size
 
-Put `minWidth`/`minHeight` and `idealWidth`/`idealHeight` on the root view's `frame`. A window opens at its ideal size, but on macOS and Linux no wider than 900 points unless the minimum is wider.
+Put `minWidth`/`minHeight` and `idealWidth`/`idealHeight` on the root view's `frame`. A window opens at its ideal size, but on macOS, Linux and Windows no wider than 900 points unless the minimum is wider.
 
 ```json
 "frame": { "minWidth": 720, "minHeight": 480, "idealWidth": 860, "idealHeight": 600 }
@@ -220,7 +220,7 @@ A `TextEditor` with `"readOnly": true`, `"font": {"size": 11, "design": "monospa
 
 ## ActionUI MCP Server
 
-When the `actionui` MCP server is connected you can open native windows on the user's desktop (macOS or Linux). The tool descriptions explain each tool; pick the lightest that fits: `ask_user` (a question with a few fields, no ActionUI syntax), `pick_path`, `show` (a report, a file shown by its type, image, diff, table or chart, without waiting), `notify`, and `show_ui` only for a layout you write.
+When the `actionui` MCP server is connected you can open native windows on the user's desktop (macOS, Linux or Windows). The tool descriptions explain each tool; pick the lightest that fits: `ask_user` (a question with a few fields, no ActionUI syntax), `pick_path`, `show` (a report, a file shown by its type, image, diff, table or chart, without waiting), `notify`, and `show_ui` only for a layout you write.
 
 For `show_ui`:
 

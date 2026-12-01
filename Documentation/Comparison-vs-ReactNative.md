@@ -1,6 +1,6 @@
 # ActionUI vs React Native
 
-A comparison of ActionUI with React Native, focusing on architecture, philosophy, and trade-offs. ActionUI now drives **four native renderers from one JSON schema**: SwiftUI on Apple platforms (iOS, macOS, and the rest), GTK 4 and libadwaita on Linux, Jetpack Compose on Android, and DOM/CSS in the browser. React Native additionally targets Windows (react-native-windows). The two frameworks are now direct cross-platform competitors for iOS + Android + Web, with different architecture trade-offs; on the Linux desktop ActionUI has a native renderer of its own.
+A comparison of ActionUI with React Native, focusing on architecture, philosophy, and trade-offs. ActionUI now drives **five native renderers from one JSON schema**: SwiftUI on Apple platforms (iOS, macOS, and the rest), GTK 4 and libadwaita on Linux, WinUI 3 on Windows, Jetpack Compose on Android, and DOM/CSS in the browser. React Native targets Windows too (react-native-windows). The two frameworks are now direct cross-platform competitors for iOS + Android + Web, with different architecture trade-offs; on the Linux desktop ActionUI has a native renderer of its own, and on the Windows desktop both do.
 
 ## Architectural Differences
 
@@ -23,7 +23,7 @@ ActionUI has no runtime, no virtual DOM, no reconciliation, no bridge. JSON goes
 React Native requires understanding JSX, component lifecycle, hooks (useState, useEffect, useMemo, useCallback), the bridge architecture, and typically a state management library. The mental model is significantly more complex.
 
 ### True Native Rendering
-ActionUI produces actual native views with full platform behavior on every target — SwiftUI on Apple platforms, GTK 4 and libadwaita on Linux, Jetpack Compose on Android, and real DOM/CSS in the browser. It doesn't abstract away the platform; it embraces each one. The same JSON key drives a `NavigationBar` on Android and a `TabView` on iOS without any client code change. Where platforms genuinely differ (e.g. a macOS-only Table or an Android-specific Material style), ActionUI lets JSON express that with a `:android` / `:ios` / `:linux` suffix rather than forcing a fake cross-platform abstraction.
+ActionUI produces actual native views with full platform behavior on every target — SwiftUI on Apple platforms, GTK 4 and libadwaita on Linux, WinUI 3 on Windows, Jetpack Compose on Android, and real DOM/CSS in the browser. It doesn't abstract away the platform; it embraces each one. The same JSON key drives a `NavigationBar` on Android and a `TabView` on iOS without any client code change. Where platforms genuinely differ (e.g. a macOS-only Table or an Android-specific Material style), ActionUI lets JSON express that with a `:android` / `:ios` / `:linux` / `:windows` suffix rather than forcing a fake cross-platform abstraction.
 
 Even the Web renderer avoids the usual abstraction tax: it emits plain DOM and CSS with no framework runtime, no virtual DOM, and no build step. React Native, by contrast, bridges to UIKit and Android's native views, and its Web target (React Native Web) re-implements native primitives on top of the DOM. The JS bridge means some platform behaviors are approximated or require manual native modules. macOS support is maintained by Microsoft (react-native-macos), not first-class.
 
@@ -51,15 +51,15 @@ React Native locks you into JavaScript/TypeScript for app logic.
 LoadableView loads new JSON UI definitions at runtime from local files or network URLs. This is a production feature — deployed apps can reconfigure their UI dynamically. This is comparable to React Native's hot reload but available in shipping apps, not just during development.
 
 ### Zero-Dependency Web Renderer
-ActionUI's browser renderer emits plain DOM and CSS from the same JSON that drives Apple, Linux and Android — no framework runtime, no virtual DOM, no bundler, no npm install. It is served as static ES modules straight from a URL ([live demo](https://abracode.com/ActionUIWeb/demo/)), works from any path prefix, and includes touch/mobile adaptation (bottom sheets, collapsing navigation, swipe-back, pull-to-refresh). React Native's browser story (React Native Web) re-implements native primitives on top of the DOM and still ships a JS bundle and build toolchain. For a lightweight embeddable UI on the web, ActionUI's output is dramatically smaller and simpler.
+ActionUI's browser renderer emits plain DOM and CSS from the same JSON that drives Apple, Linux, Windows and Android — no framework runtime, no virtual DOM, no bundler, no npm install. It is served as static ES modules straight from a URL ([live demo](https://abracode.com/ActionUIWeb/demo/)), works from any path prefix, and includes touch/mobile adaptation (bottom sheets, collapsing navigation, swipe-back, pull-to-refresh). React Native's browser story (React Native Web) re-implements native primitives on top of the DOM and still ships a JS bundle and build toolchain. For a lightweight embeddable UI on the web, ActionUI's output is dramatically smaller and simpler.
 
 ## Where React Native Excels
 
 ### Broader Platform Reach
-Web and Linux are no longer React Native advantages — ActionUI ships its own browser renderer (see "Zero-Dependency Web Renderer" above) and a native GNOME renderer for Linux (GTK 4 and libadwaita). What React Native still reaches that ActionUI does not is the Windows desktop, via react-native-windows. For apps that must run natively on Windows, React Native remains the practical choice; ActionUI's Windows story is the browser.
+Web, Linux and Windows are no longer React Native advantages - ActionUI ships its own browser renderer (see "Zero-Dependency Web Renderer" above), a native GNOME renderer for Linux (GTK 4 and libadwaita) and a native WinUI 3 renderer for Windows. ActionUI on Windows needs Windows 11 and the Windows App SDK runtime; for apps that must also run natively on older Windows versions, React Native (react-native-windows) remains the practical choice.
 
 ### Ecosystem Maturity on Android
-Both frameworks now cover iOS, Android, and Web. React Native's Android ecosystem is older and deeper — more battle-tested third-party libraries, more Stack Overflow answers, more edge cases already hit and fixed. ActionUI's Android renderer (Jetpack Compose) reached feature parity with the Apple renderer this release, sharing the same JSON across platforms, but it is younger and its community is smaller. A handful of add-on element types (e.g. the Chat element) are Apple-only for now; on Linux, RichText, CachedImage, Diff and HostSurface are there too. For apps within the shared element set, the JSON is identical across platforms with no code changes.
+Both frameworks now cover iOS, Android, and Web. React Native's Android ecosystem is older and deeper — more battle-tested third-party libraries, more Stack Overflow answers, more edge cases already hit and fixed. ActionUI's Android renderer (Jetpack Compose) reached feature parity with the Apple renderer this release, sharing the same JSON across platforms, but it is younger and its community is smaller. A handful of add-on element types (e.g. the Chat element) are Apple-only for now; on Linux and Windows, RichText, CachedImage, Diff and HostSurface are there too. For apps within the shared element set, the JSON is identical across platforms with no code changes.
 
 ### Dynamic UI Construction
 React Native's core model is dynamic — every render cycle can produce a completely different component tree based on state. Conditional rendering, lists of dynamic length, and component composition are natural.
@@ -102,7 +102,7 @@ This is not a limitation — it's a deliberate design choice. For applet-style a
 | iOS + Android with no JS runtime | ActionUI |
 | Lightweight web UI with no build step or JS bundle | ActionUI |
 | Native Linux (GNOME) desktop | ActionUI |
-| Native Windows desktop | React Native |
+| Native Windows 11 desktop | Either |
 | Deep/mature Android third-party ecosystem | React Native |
 | AI-generated UIs | ActionUI |
 | Complex animations and gesture-driven interactions | React Native |
@@ -111,4 +111,4 @@ This is not a limitation — it's a deliberate design choice. For applet-style a
 | Minimal toolchain and dependencies | ActionUI |
 | Third-party component ecosystem | React Native |
 | Language-agnostic client code (Python, C, Swift, C++, Rust) | ActionUI |
-| Same JSON drives Apple, Linux, Android, and the Web | ActionUI |
+| Same JSON drives Apple, Linux, Windows, Android, and the Web | ActionUI |

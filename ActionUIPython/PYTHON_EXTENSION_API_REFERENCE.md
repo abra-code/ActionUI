@@ -880,9 +880,9 @@ positive right and down) with their unit and phase, pressure, tilt, and for keys
 
 What a surface is:
 
-- `"kind": "sink"` in the ActionUI JSON: a frame sink (`SurfaceKind.FRAME_SINK`) on macOS and Linux alike. Render at
+- `"kind": "sink"` in the ActionUI JSON: a frame sink (`SurfaceKind.FRAME_SINK`) on macOS, Linux and Windows alike. Render at
   the pixel size anywhere (NumPy, Pillow, Cairo, wgpu-py offscreen) and hand the frames to `present_pixels`,
-  from any thread. A script that uses it runs unchanged on both platforms.
+  from any thread. A script that uses it runs unchanged on all three platforms.
 - No kind (or `"native"`): a frame sink on Linux too; on macOS a Metal layer (`SurfaceKind.METAL_LAYER`,
   `handle` is the `CAMetalLayer` pointer) for a Metal binding (PyObjC's Metal framework, for example), where
   `present_pixels` returns False.

@@ -1,6 +1,6 @@
 [package]
 name = "actionui"
-description = "Native macOS user interfaces described in JSON, driven from Rust, through ActionUI"
+description = "Native macOS, Linux and Windows user interfaces described in JSON, driven from Rust, through ActionUI"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -5,7 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "actionui"
 version = "0.10.0"
-description = "Python bindings for ActionUI: native GUI from Python, SwiftUI on macOS and GTK 4 with libadwaita on Linux"
+description = "Python bindings for ActionUI: native GUI from Python, SwiftUI on macOS, GTK 4 with libadwaita on Linux and WinUI 3 on Windows"
+# ActionUI's license as its SPDX identifier; the text is ../LICENSE.txt. The table form, which every
+# setuptools from 64 reads (the plain-string form needs setuptools 77, which needs Python 3.9).
+license = {text = "PolyForm-Small-Business-1.0.0"}
 requires-python = ">=3.8"
 
 # ActionUI and ActionUICAdapter are statically linked into the extension .so.
@@ -14,6 +17,8 @@ requires-python = ">=3.8"
 # .framework bundles, or place them in ./frameworks/ next to this file.
 # On Linux the extension links to libActionUI.so from the ActionUI library package
 # (ACTIONUI_LIBRARY_DIR, or ./library/), and the build copies the library beside it.
+# On Windows it links to ActionUI.dll from the Windows library package (found the same way), and the
+# build copies the package's DLLs beside it.
 
 [tool.setuptools]
 # Only actionui.py is the installable module; test_native.py is not packaged.

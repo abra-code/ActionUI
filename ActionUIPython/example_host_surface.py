@@ -9,7 +9,7 @@ speed 0 the script turns that off and asks for single frames only when the pictu
 surface, a new size), so a still canvas costs no CPU. This is the pattern to follow for content that changes
 only now and then.
 
-The element asks for "kind": "sink", a frame sink on macOS and Linux alike, so the same script draws on both.
+The element asks for "kind": "sink", a frame sink on macOS, Linux and Windows alike, so the same script draws on all three.
 
 Plain Python, no NumPy: each frame builds one row of pixels and repeats it, which bytes do in C.
 
