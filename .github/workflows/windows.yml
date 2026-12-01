@@ -9,12 +9,65 @@
 name: Windows
 
 on:
+  # A later pattern overrides an earlier one: the ! ones leave out what cannot change a Windows build.
   push:
     branches: [main]
-    paths-ignore: ["**/*.md", "Documentation/**"]
+    paths:
+      - '**'
+      - '!**.md'
+      - '!Documentation/**'
+      # What only the other platforms build: Linux's renderer, the Android and browser renderers (but the symbol
+      # map and its font pin, which the shim's symbols come from), the SwiftUI renderer and the Xcode project,
+      # and the other platforms' workflows and scripts.
+      - '!ActionUIAdwaita/**'
+      - '!ActionUIAdwaitaApplication/**'
+      - '!ActionUIAndroid/**'
+      - 'ActionUIAndroid/library/material-symbols-font.commit'
+      - 'ActionUIAndroid/library/src/main/assets/symbols/**'
+      # The AsyncImages preview downloads this image from main on GitHub.
+      - 'ActionUIAndroid/demoApp/src/main/assets/sample_image.png'
+      - '!ActionUIWeb/**'
+      - '!ActionUI/Common/**'
+      - '!ActionUI/Helpers/**'
+      - '!ActionUI/Scenes/**'
+      - '!ActionUI/Views/**'
+      - '!ActionUI.xcodeproj/**'
+      - '!.github/workflows/linux.yml'
+      - '!.github/workflows/macos.yml'
+      - '!.github/workflows/release.yml'
+      - '!Scripts/ci-linux.sh'
+      - '!Scripts/ci-macos.sh'
+      - '!Scripts/make-linux-*'
+      - '!Scripts/prepare-linux-symbols.sh'
   pull_request:
     branches: [main]
-    paths-ignore: ["**/*.md", "Documentation/**"]
+    paths:
+      - '**'
+      - '!**.md'
+      - '!Documentation/**'
+      # What only the other platforms build: Linux's renderer, the Android and browser renderers (but the symbol
+      # map and its font pin, which the shim's symbols come from), the SwiftUI renderer and the Xcode project,
+      # and the other platforms' workflows and scripts.
+      - '!ActionUIAdwaita/**'
+      - '!ActionUIAdwaitaApplication/**'
+      - '!ActionUIAndroid/**'
+      - 'ActionUIAndroid/library/material-symbols-font.commit'
+      - 'ActionUIAndroid/library/src/main/assets/symbols/**'
+      # The AsyncImages preview downloads this image from main on GitHub.
+      - 'ActionUIAndroid/demoApp/src/main/assets/sample_image.png'
+      - '!ActionUIWeb/**'
+      - '!ActionUI/Common/**'
+      - '!ActionUI/Helpers/**'
+      - '!ActionUI/Scenes/**'
+      - '!ActionUI/Views/**'
+      - '!ActionUI.xcodeproj/**'
+      - '!.github/workflows/linux.yml'
+      - '!.github/workflows/macos.yml'
+      - '!.github/workflows/release.yml'
+      - '!Scripts/ci-linux.sh'
+      - '!Scripts/ci-macos.sh'
+      - '!Scripts/make-linux-*'
+      - '!Scripts/prepare-linux-symbols.sh'
   workflow_dispatch:
 
 # The jobs only read the repository; artifacts and the toolchain cache use the runner's own token.
@@ -77,10 +130,14 @@ jobs:
           path: ci-results
           if-no-files-found: warn
 
+  # In three parts on three machines at once, each after the same shared builds (the shim and the Swift package):
+  # the previews; the viewer, the demo and the MCP server; ActionUI.dll and what loads it (ci-windows.py --part).
   winui:
     strategy:
       fail-fast: false
       matrix:
+        arch: [x64, arm64]
+        part: [previews, apps, hosts]
         include:
           - arch: x64
             runner: windows-2025
@@ -88,7 +145,7 @@ jobs:
           - arch: arm64
             runner: windows-11-arm
             swift_arch: arm64
-    name: winui (${{ matrix.arch }})
+    name: winui ${{ matrix.part }} (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     continue-on-error: ${{ github.ref_name == 'WinUI-CI' }}
     timeout-minutes: 45
@@ -116,13 +173,13 @@ jobs:
           cache: true
 
       # Installs the Windows App SDK runtime for the runner's user (the smoke tests need it).
-      - name: Build the shim and the renderer and run their smoke tests
-        run: python Scripts/ci-windows.py winui --install-runtime --results ci-results
+      - name: Build the shim and the renderer and run their smoke tests and the part's checks
+        run: python Scripts/ci-windows.py winui --install-runtime --part ${{ matrix.part }} --results ci-results
 
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-winui-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: windows-winui-${{ matrix.part }}-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ci-results
           if-no-files-found: warn

@@ -15,7 +15,7 @@ Usage:
       renders a window's content into DIR/shim-smoke.png. Everything goes to .build/winui-shim.
       --install-runtime first installs the Windows App SDK runtime from the package's MSIX files
       for the current user (the smoke test needs it; CI machines do not have it).
-  python Scripts/ci-windows.py winui [--results DIR] [--install-runtime] [--quick] [--mcp-package] [--actionui-package]
+  python Scripts/ci-windows.py winui [--results DIR] [--install-runtime] [--quick] [--part PART] [--mcp-package] [--actionui-package]
       What shim does, then builds the Swift package for Windows (windowsPackage in Package.swift)
       with the shim's import library on the linker path, in .build/ci-windows-winui, runs its
       smoke test ActionUIWinUISmoke, which renders DIR/swift-smoke.png, and renders each test file
@@ -33,6 +33,11 @@ Usage:
       --actionui-package also builds the demo, the viewer and the verifier for release and makes the ActionUI
       package for users: .build/ci-windows-package/actionui-<version>-windows-<arch>/ and its .zip.
       Each package carries its installer (ActionUIWinUI/Install) and is installed and uninstalled once made.
+      --part previews|apps|hosts runs one of three parts of the checks after the shared builds (the shim and the
+      Swift package), so they can run on three machines at once (the Windows workflow): previews renders the test
+      files (and checks what less-trusted content reaches); apps checks the viewer, the demo and the MCP server;
+      hosts builds ActionUI.dll and runs what loads it (the C, C++, Python, Node.js and Rust checks, the add-on
+      previews). The default, all, runs the three.
 
 The shim's objects and precompiled header (ShimPrecompiled.h) are kept in the work folder between runs:
 a run compiles the sources whose text, local includes or shared headers changed (by content).
@@ -1185,7 +1190,7 @@ def build_shim_objects(objects, flags, msvc, results, summary):
     return step
 
 
-def check_shim(results, install, swift=False, quick=False, mcp_package=False, actionui_package=False):
+def check_shim(results, install, swift=False, quick=False, mcp_package=False, actionui_package=False, part="all"):
     """The shim and its C smoke test; with `swift`, then the Swift package (windowsPackage) and its
     smoke test, ActionUIWinUISmoke, linked against the shim just built (with `quick`, only the builds and
     the smoke and MCP tests; with `mcp_package` and `actionui_package`, also those packages: check_swift_smoke)."""
@@ -1194,6 +1199,8 @@ def check_shim(results, install, swift=False, quick=False, mcp_package=False, ac
             else "WinUI shim builds and drives a window from C")
     if quick:
         name += " (quick: no previews, no language or app checks)"
+    elif swift and part != "all":
+        name += f" ({part})"
     summary = {"name": name, "environment": environment_facts(), "steps": [], "findings": [], "passed": False}
     findings = summary["findings"]
 
@@ -1322,7 +1329,7 @@ def check_shim(results, install, swift=False, quick=False, mcp_package=False, ac
                   # For the library package's notices.
                   "webview2_license": folders["microsoft.web.webview2"] / "LICENSE.txt"}
     return finish(check_swift_smoke(out, bootstrap, results, summary, msvc, host_build, quick, mcp_package,
-                                    actionui_package))
+                                    actionui_package, part))
 
 
 def check_viewer(shim_out, bin_path, results, summary, env):
@@ -2481,14 +2488,15 @@ def render_previews(program, folder, options_by_name, real_input_by_name, prefix
 
 
 def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, quick=False, mcp_package=False,
-                      actionui_package=False):
+                      actionui_package=False, part="all"):
     """Builds the Swift package for Windows (ActionUIWinUISmoke, ActionUIWinUIPreview) and ActionUI.dll's
     package (build_library) with the shim's import library on the linker path, places the shim DLL, the
     bootstrapper DLL and the programs' manifests beside them, runs the smoke test and the C adapter's check, then
     renders each test file in ActionUIWinUI/Apps/Preview/TestFiles with the preview and each in
     ActionUIWinUI/Apps/Preview/TestFiles/AddOns with the add-on preview; with `mcp_package`, makes the MCP server's
     package once its tests passed (make_mcp_package); with `actionui_package`, makes the ActionUI package
-    (make_actionui_package). True when all of them passed."""
+    (make_actionui_package). `part` (previews, apps, hosts; all: the three) picks the checks after the builds,
+    and only hosts and all (and `quick`) build ActionUI.dll. True when all of them passed."""
     # --manifest-cache none: the package's exclude lists come from the folder listing (Package.swift).
     scratch = ["--scratch-path", str(REPO_DIR / ".build" / "ci-windows-winui"), "--manifest-cache", "none"]
     env = dict(os.environ)
@@ -2508,7 +2516,11 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
         if not expected.is_file():
             summary["findings"].append(f"no {expected.name} in {bin_path}")
             return False
-    library_built = build_library(shim_out, bin_path, results, summary, msvc, env)
+    previews = part in ("all", "previews")
+    apps = part in ("all", "apps")
+    hosts = part in ("all", "hosts")
+    # Only what loads ActionUI.dll needs it built (the quick run makes the library package).
+    library_built = build_library(shim_out, bin_path, results, summary, msvc, env) if quick or hosts else False
     # The checked copies in the shim's folder (check_shim), not the NuGet folders.
     for source in [shim_out / "ActionUIWinUIShim.dll", shim_out / bootstrap.name, shim_out / WEBVIEW2_CORE]:
         shutil.copy2(source, bin_path / source.name)
@@ -2530,7 +2542,7 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
     summary["steps"].append(step)
     summary["findings"] += [line for line in (results / step["log"]).read_text(encoding="utf-8", errors="replace")
                             .splitlines() if line.startswith("smoke:")]
-    passed = step["status"] == 0 and png.is_file() and png.stat().st_size > 0 and library_built
+    passed = step["status"] == 0 and png.is_file() and png.stat().st_size > 0 and (library_built or not (quick or hosts))
     if quick:
         # What trying a change needs: the MCP server and the library package (its DLLs and the scripts' PATH).
         passed = check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp_package) and passed
@@ -2542,33 +2554,38 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
         summary["findings"].append("quick: the previews and the language and app checks were not run")
         return passed
     # The programs that load ActionUI.dll, and the library package, need it built.
-    if library_built:
+    if hosts and library_built:
         passed = check_c_adapter(bin_path, results, summary, msvc, env) and passed
         passed = check_c_app(bin_path, results, summary, msvc, env) and passed
         passed = check_host_app(bin_path, results, summary, msvc, env, host_build) and passed
-    passed = check_viewer(shim_out, bin_path, results, summary, env) and passed
-    passed = check_demo(shim_out, bin_path, results, summary, env, msvc, host_build["webview2_license"]) and passed
-    passed = check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp_package) and passed
-    if actionui_package:
-        made = make_actionui_package(shim_out, results, summary, msvc, env, host_build["webview2_license"])
-        passed = made is not None and passed
-    if library_built:
+    if apps:
+        passed = check_viewer(shim_out, bin_path, results, summary, env) and passed
+        passed = check_demo(shim_out, bin_path, results, summary, env, msvc, host_build["webview2_license"]) and passed
+        passed = check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp_package) and passed
+        if actionui_package:
+            made = make_actionui_package(shim_out, results, summary, msvc, env, host_build["webview2_license"])
+            passed = made is not None and passed
+    if hosts and library_built:
         package = make_library_package(bin_path, results, summary, msvc, host_build["webview2_license"])
         passed = package is not None and passed
         if package is not None:
             passed = check_python(package, results, summary, msvc) and passed
             passed = check_node(package, results, summary, msvc) and passed
             passed = check_rust(package, results, summary, msvc) and passed
-    passed = render_previews(preview, REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles", PREVIEW_OPTIONS,
-                             REAL_INPUT_EXPECTATIONS, "preview", bin_path, results, summary, env) and passed
-    if library_built:
+    if previews:
+        passed = render_previews(preview, REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles", PREVIEW_OPTIONS,
+                                 REAL_INPUT_EXPECTATIONS, "preview", bin_path, results, summary, env) and passed
+    if hosts and library_built:
         passed = render_previews(bin_path / "ActionUIWinUIAddOnPreview.exe",
                                  REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles" / "AddOns", ADD_ON_PREVIEW_OPTIONS,
                                  {}, "add-on-preview", bin_path, results, summary, env) and passed
         passed = check_diff_files(bin_path / "ActionUIWinUIAddOnPreview.exe", results, summary, env) and passed
-    passed = check_share_reads(preview, bin_path / "ActionUIWinUIAddOnPreview.exe" if library_built else None,
-                               bin_path, results, summary, env) and passed
-    passed = check_ambient_identity(preview, bin_path, results, summary, env) and passed
+        # With the add-on preview, as the shares reach the add-ons' content too.
+        passed = check_share_reads(preview, bin_path / "ActionUIWinUIAddOnPreview.exe", bin_path, results, summary, env) and passed
+    elif hosts:
+        passed = check_share_reads(preview, None, bin_path, results, summary, env) and passed
+    if previews:
+        passed = check_ambient_identity(preview, bin_path, results, summary, env) and passed
     return passed
 
 
@@ -3516,6 +3533,10 @@ def main():
                         help="winui: build everything and run the smoke tests and the MCP server's tests only, "
                              "without the previews and the language and app checks (for trying a change; not a "
                              "full check)")
+    parser.add_argument("--part", choices=["all", "previews", "apps", "hosts"], default="all",
+                        help="winui: run only one part of the checks after the shared builds: previews (the test "
+                             "files and what less-trusted content reaches), apps (the viewer, the demo, the MCP server) "
+                             "or hosts (ActionUI.dll and what loads it); all (the default) runs the three")
     parser.add_argument("--mcp-package", action="store_true",
                         help="winui: also build the MCP server for release and make its package (a folder and a "
                              "zip in .build/ci-windows-package) once its tests passed")
@@ -3523,6 +3544,11 @@ def main():
                         help="winui: also build the demo, the viewer and the verifier for release and make the "
                              "ActionUI package (a folder and a zip in .build/ci-windows-package)")
     arguments = parser.parse_args()
+    # What a part would silently leave out: the quick run has no parts, and the packages are made by the apps part.
+    if arguments.part != "all" and arguments.quick:
+        parser.error("--part goes with the full run, not with --quick")
+    if arguments.part not in ("all", "apps") and (arguments.mcp_package or arguments.actionui_package):
+        parser.error("--mcp-package and --actionui-package are made by --part apps (or all)")
     # Piped stdout on Windows uses the ANSI code page; a log line it cannot encode (a test
     # fixture's text in an assertion message) must not end the run with a traceback.
     sys.stdout.reconfigure(errors="backslashreplace")
@@ -3542,7 +3568,8 @@ def main():
                   file=sys.stderr)
             return 1
         return check_shim(results, arguments.install_runtime, swift=True, quick=arguments.quick,
-                          mcp_package=arguments.mcp_package, actionui_package=arguments.actionui_package)
+                          mcp_package=arguments.mcp_package, actionui_package=arguments.actionui_package,
+                          part=arguments.part)
     return 2
 
 

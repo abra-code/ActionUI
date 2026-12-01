@@ -4,23 +4,60 @@
 # steps are in Scripts/ci-macos.sh, which also runs by hand on a Mac. The job uploads its logs and
 # summary as an artifact and adds the summary to the run page.
 #
-# Runs on pushes to main and on pull requests into main, except when only documentation changed;
-# other branches do not run it, but can start it by hand.
+# Runs on pushes to main and on pull requests into main, except when only documentation, or only what other
+# platforms build, changed; other branches do not run it, but can start it by hand.
 
 name: macOS
 
 on:
   # Branches only: a tag push would run it too, and GitHub applies no path filter to tags.
+  # A later pattern overrides an earlier one: the ! ones leave out what cannot change a macOS build. Files of the
+  # other platforms inside packages macOS builds (the MCP server's WinUIPlatform*.swift, the add-ons' +WinUI and
+  # +Adwaita files) stay in: Swift parses their inactive #if branches too.
   push:
     branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'Documentation/**'
+    paths:
+      - '**'
+      - '!**.md'
+      - '!Documentation/**'
+      # What only the other platforms build: the WinUI and GTK renderers and their application layers, the
+      # Android renderer, and the other platforms' workflows and scripts. The browser renderer (ActionUIWeb) stays in:
+      # ActionUITests' WebLayoutParityTests renders the layout fixtures with it in a web view.
+      - '!ActionUIWinUI/**'
+      - '!ActionUIWinUIApplication/**'
+      - '!ActionUIAdwaita/**'
+      - '!ActionUIAdwaitaApplication/**'
+      - '!ActionUIAndroid/**'
+      - '!.github/workflows/windows.yml'
+      - '!.github/workflows/linux.yml'
+      - '!.github/workflows/release.yml'
+      - '!Scripts/ci-windows.py'
+      - '!Scripts/prepare-windows-symbols.py'
+      - '!Scripts/ci-linux.sh'
+      - '!Scripts/make-linux-*'
+      - '!Scripts/prepare-linux-symbols.sh'
   pull_request:
     branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'Documentation/**'
+    paths:
+      - '**'
+      - '!**.md'
+      - '!Documentation/**'
+      # What only the other platforms build: the WinUI and GTK renderers and their application layers, the
+      # Android renderer, and the other platforms' workflows and scripts. The browser renderer (ActionUIWeb) stays in:
+      # ActionUITests' WebLayoutParityTests renders the layout fixtures with it in a web view.
+      - '!ActionUIWinUI/**'
+      - '!ActionUIWinUIApplication/**'
+      - '!ActionUIAdwaita/**'
+      - '!ActionUIAdwaitaApplication/**'
+      - '!ActionUIAndroid/**'
+      - '!.github/workflows/windows.yml'
+      - '!.github/workflows/linux.yml'
+      - '!.github/workflows/release.yml'
+      - '!Scripts/ci-windows.py'
+      - '!Scripts/prepare-windows-symbols.py'
+      - '!Scripts/ci-linux.sh'
+      - '!Scripts/make-linux-*'
+      - '!Scripts/prepare-linux-symbols.sh'
   workflow_dispatch:
 
 permissions:

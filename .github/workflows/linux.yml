@@ -4,21 +4,64 @@
 # runner images are older than. The steps are in Scripts/ci-linux.sh.
 #
 # Runs on pushes to every branch (branches that merge main run it too) and on pull requests,
-# except when only documentation changed.
+# except when only documentation, or only what other platforms build, changed.
 
 name: Linux
 
 on:
   # Branches only: a tag push would run it too, and GitHub applies no path filter to tags.
+  # A later pattern overrides an earlier one: the ! ones leave out what cannot change a Linux build.
   push:
     branches: ['**']
-    paths-ignore:
-      - '**.md'
-      - 'Documentation/**'
+    paths:
+      - '**'
+      - '!**.md'
+      - '!Documentation/**'
+      # What only the other platforms build: the WinUI renderer, the Android and browser renderers (but the symbol
+      # map and its font pin, which the GTK symbols come from), the SwiftUI renderer and the Xcode project, and the
+      # other platforms' workflows and scripts.
+      - '!ActionUIWinUI/**'
+      - '!ActionUIWinUIApplication/**'
+      - '!ActionUIAndroid/**'
+      - 'ActionUIAndroid/library/material-symbols-font.commit'
+      - 'ActionUIAndroid/library/src/main/assets/symbols/**'
+      - '!ActionUIWeb/**'
+      - '!ActionUI/Common/**'
+      - '!ActionUI/Helpers/**'
+      - '!ActionUI/Scenes/**'
+      - '!ActionUI/Views/**'
+      - '!ActionUI.xcodeproj/**'
+      - '!.github/workflows/windows.yml'
+      - '!.github/workflows/macos.yml'
+      - '!.github/workflows/release.yml'
+      - '!Scripts/ci-windows.py'
+      - '!Scripts/ci-macos.sh'
+      - '!Scripts/prepare-windows-symbols.py'
   pull_request:
-    paths-ignore:
-      - '**.md'
-      - 'Documentation/**'
+    paths:
+      - '**'
+      - '!**.md'
+      - '!Documentation/**'
+      # What only the other platforms build: the WinUI renderer, the Android and browser renderers (but the symbol
+      # map and its font pin, which the GTK symbols come from), the SwiftUI renderer and the Xcode project, and the
+      # other platforms' workflows and scripts.
+      - '!ActionUIWinUI/**'
+      - '!ActionUIWinUIApplication/**'
+      - '!ActionUIAndroid/**'
+      - 'ActionUIAndroid/library/material-symbols-font.commit'
+      - 'ActionUIAndroid/library/src/main/assets/symbols/**'
+      - '!ActionUIWeb/**'
+      - '!ActionUI/Common/**'
+      - '!ActionUI/Helpers/**'
+      - '!ActionUI/Scenes/**'
+      - '!ActionUI/Views/**'
+      - '!ActionUI.xcodeproj/**'
+      - '!.github/workflows/windows.yml'
+      - '!.github/workflows/macos.yml'
+      - '!.github/workflows/release.yml'
+      - '!Scripts/ci-windows.py'
+      - '!Scripts/ci-macos.sh'
+      - '!Scripts/prepare-windows-symbols.py'
   workflow_dispatch:
 
 permissions:
