@@ -61,17 +61,12 @@ extension WinUIPlatform {
         }
         let notice = WinUINotice(window: window, windowID: windowID)
         notices.append(notice)
-        // Older notices past the top of the work area would never be seen.
-        while notices.count > Self.maxNotices || (notices.count > 1 && !noticesFit) {
-            dismiss(notices[0])
-        }
+        dismissOldestNotices()
         // Placed at its first size, then again once it has its content's size (before it shows).
         layOutNotices()
         window.show { [weak self] in
             guard let self else { return }
-            while self.notices.count > 1 && !self.noticesFit {
-                self.dismiss(self.notices[0])
-            }
+            self.dismissOldestNotices()
             self.layOutNotices()
         }
         window.onTapped { [weak self, weak notice] in
@@ -82,6 +77,16 @@ extension WinUIPlatform {
             try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
             guard !Task.isCancelled, let notice else { return }
             self?.dismiss(notice)
+        }
+    }
+
+    /// The oldest notices go while more than `maxNotices` are shown or, with more than one, while they would not fit:
+    /// older notices past the top of the work area would never be seen. It takes `notices.first`, not `notices[0]`:
+    /// Swift 6.4.2's optimizer (BoundsCheckOpts) failed SIL verification on the subscript in this loop, which stopped
+    /// the release build.
+    private func dismissOldestNotices() {
+        while let oldest = notices.first, notices.count > Self.maxNotices || (notices.count > 1 && !noticesFit) {
+            dismiss(oldest)
         }
     }
 
