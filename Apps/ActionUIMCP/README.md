@@ -1,6 +1,6 @@
 # actionui-mcp
 
-A local MCP (Model Context Protocol) server that lets an AI agent open native windows through ActionUI, on macOS, on Linux (GTK 4 and libadwaita; see Linux for what differs there) and on Windows (WinUI 3; see Windows). The client starts it and talks JSON-RPC over stdin and stdout; windows live as long as the client session, except those opened with `keep: true` (see Kept windows). On macOS it installs from an installer package into `/usr/local/libexec/actionui-mcp/` (see Build), on Linux from a tarball (see Install on Linux), on Windows from a zip (see Install on Windows); Configure a client shows how to add it to Claude Code, Codex, opencode and others.
+A local MCP (Model Context Protocol) server that lets an AI agent open native windows through ActionUI, on macOS, on Linux (GTK 4 and libadwaita; see Linux for what differs there) and on Windows (WinUI 3; see Windows). The client starts it and talks JSON-RPC over stdin and stdout; windows live as long as the client session, except those opened with `keep: true` (see Kept windows). On macOS it installs from an installer package into `/usr/local/libexec/actionui-mcp/` (see Build), on Linux from a tarball (see Install on Linux), on Windows from a zip with an installer (see Install on Windows); Configure a client shows how to add it to Claude Code, Codex, opencode and others.
 
 Tools:
 
@@ -113,24 +113,21 @@ The same server runs on Windows 11 with ActionUI's WinUI 3 renderer (`ActionUIWi
 
 ### Install on Windows
 
-The Windows package is a folder and a zip: `bin\actionui-mcp.exe` with its manifest and the DLLs it needs (the WinUI shim, the Windows App SDK bootstrapper, the Swift runtime and WebView2's component), the element schemas in `share\actionui\schemas\` and the element reference in `share\actionui\docs\`, which the server finds from its own place, and the licenses. Build it on Windows from the repository root, with the tools that `ActionUIWinUI/README.md` lists (Requirements):
+The Windows package is a folder and a zip: `bin\actionui-mcp.exe` with its manifest and the DLLs it needs (the WinUI shim, the Windows App SDK bootstrapper, the Swift runtime, the Visual C++ runtime and WebView2's component), the element schemas in `share\actionui\schemas\` and the element reference in `share\actionui\docs\`, which the server finds from its own place, the licenses, and an installer. Build it on Windows from the repository root, with the tools that `ActionUIWinUI/README.md` lists (Requirements):
 
 ```bat
 python Scripts\ci-windows.py winui --install-runtime --quick --mcp-package --results ci-results
 ```
 
-It builds and tests the renderer and the server, builds the server for release, checks the package by starting its server from an empty folder, and writes `.build\ci-windows-package\actionui-mcp-<version>-windows-<arch>.zip` with its `.zip.sha256`. `--install-runtime` is needed once per user.
+It builds and tests the renderer and the server, builds the server for release, checks the package by starting its server from an empty folder, installs and uninstalls it, and writes `.build\ci-windows-package\actionui-mcp-<version>-windows-<arch>.zip` with its `.zip.sha256`. `--install-runtime` is needed once per user.
 
-The machine needs Windows 11 (x64 or Arm64) and the Windows App SDK runtime 2.7 (Microsoft's Windows App SDK runtime installer, or `--install-runtime` above); web pages need the WebView2 runtime, which Windows 11 has. Install per user, with no administrator rights: unpack the zip into `%LOCALAPPDATA%\Programs\ActionUI MCP` and register the server with its full path. In PowerShell:
+The machine needs Windows 11 (x64 or Arm64) and the Windows App SDK runtime 2.7; web pages need the WebView2 runtime, which Windows 11 has. Unpack the zip and double-click `Install.cmd` in its folder: it installs the server for the current user, with no administrator rights, in `%LOCALAPPDATA%\Programs\ActionUI MCP`, adds its `bin` folder to the user's PATH and an entry in Settings > Apps > Installed apps (uninstall from there), and offers Microsoft's installer when the Windows App SDK runtime is missing. Then register the server with its full path. In PowerShell:
 
 ```powershell
-$zip = ".build\ci-windows-package\actionui-mcp-<version>-windows-<arch>.zip"
-(Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()    # compare with the .zip.sha256 file
-Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs\ActionUI MCP"
-claude mcp add --scope user actionui -- "$env:LOCALAPPDATA\Programs\ActionUI MCP\actionui-mcp-<version>-windows-<arch>\bin\actionui-mcp.exe"
+claude mcp add --scope user actionui -- "$env:LOCALAPPDATA\Programs\ActionUI MCP\bin\actionui-mcp.exe"
 ```
 
-Each version unpacks into a folder of its own. To update, unpack the new version beside the old one, register the new path (`claude mcp remove --scope user actionui`, then the add command above), and remove the old folder once no kept window of the old version is open: Windows does not let a program's files be deleted while it runs.
+To update, quit the clients that use the server and close its kept windows (Windows does not let a running program's files be replaced; the installer says which programs run), then run the new version's `Install.cmd`: it updates the installation in place, at the same path. The programs are not code-signed: `ActionUIWinUI/README.md` (Unsigned programs: what to expect) tells what Windows does about that, and how Smart App Control, when it is on, blocks them.
 
 The client setup below is the same on Windows with that path.
 

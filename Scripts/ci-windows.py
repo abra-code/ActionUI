@@ -15,7 +15,7 @@ Usage:
       renders a window's content into DIR/shim-smoke.png. Everything goes to .build/winui-shim.
       --install-runtime first installs the Windows App SDK runtime from the package's MSIX files
       for the current user (the smoke test needs it; CI machines do not have it).
-  python Scripts/ci-windows.py winui [--results DIR] [--install-runtime] [--quick] [--mcp-package]
+  python Scripts/ci-windows.py winui [--results DIR] [--install-runtime] [--quick] [--mcp-package] [--actionui-package]
       What shim does, then builds the Swift package for Windows (windowsPackage in Package.swift)
       with the shim's import library on the linker path, in .build/ci-windows-winui, runs its
       smoke test ActionUIWinUISmoke, which renders DIR/swift-smoke.png, and renders each test file
@@ -30,6 +30,9 @@ Usage:
       package, without the previews, the demo, and the language and app checks: for trying a change, not a check.
       --mcp-package also builds the MCP server for release and makes its package once its tests
       passed: .build/ci-windows-package/actionui-mcp-<version>-windows-<arch>/ and its .zip.
+      --actionui-package also builds the demo, the viewer and the verifier for release and makes the ActionUI
+      package for users: .build/ci-windows-package/actionui-<version>-windows-<arch>/ and its .zip.
+      Each package carries its installer (ActionUIWinUI/Install) and is installed and uninstalled once made.
 
 The shim's objects and precompiled header (ShimPrecompiled.h) are kept in the work folder between runs:
 a run compiles the sources whose text, local includes or shared headers changed (by content).
@@ -1170,10 +1173,10 @@ def build_shim_objects(objects, flags, msvc, results, summary):
     return step
 
 
-def check_shim(results, install, swift=False, quick=False, mcp_package=False):
+def check_shim(results, install, swift=False, quick=False, mcp_package=False, actionui_package=False):
     """The shim and its C smoke test; with `swift`, then the Swift package (windowsPackage) and its
     smoke test, ActionUIWinUISmoke, linked against the shim just built (with `quick`, only the builds and
-    the smoke and MCP tests; with `mcp_package`, also the MCP server's package: check_swift_smoke)."""
+    the smoke and MCP tests; with `mcp_package` and `actionui_package`, also those packages: check_swift_smoke)."""
     arch = windows_arch()
     name = ("WinUI shim and renderer build and drive a window from C and Swift" if swift
             else "WinUI shim builds and drives a window from C")
@@ -1306,7 +1309,8 @@ def check_shim(results, install, swift=False, quick=False, mcp_package=False):
                                 foundation / "lib" / "native" / arch / "Microsoft.WindowsAppRuntime.Bootstrap.lib"],
                   # For the library package's notices.
                   "webview2_license": folders["microsoft.web.webview2"] / "LICENSE.txt"}
-    return finish(check_swift_smoke(out, bootstrap, results, summary, msvc, host_build, quick, mcp_package))
+    return finish(check_swift_smoke(out, bootstrap, results, summary, msvc, host_build, quick, mcp_package,
+                                    actionui_package))
 
 
 def check_viewer(shim_out, bin_path, results, summary, env):
@@ -1516,21 +1520,7 @@ def make_demo_package(demo, bin_path, summary, msvc, webview2_license):
         shutil.copy2(path, package / path.name)
     shutil.copy2(REPO_DIR / "ActionUIWinUI" / "Apps" / "Smoke" / "ActionUIWinUISmoke.exe.manifest",
                  package / "ActionUIWinUIDemo.exe.manifest")
-    resources = package / "Resources"
-    shutil.copytree(REPO_DIR / "ActionUISwiftTestApp" / "Resources", resources)
-    # The JSON files of the add-ons that work on Windows, as the Linux bundle has them: the others show only a
-    # placeholder.
-    add_on_resources = REPO_DIR / "Add-ons" / "ActionUIAddOnTestApp" / "Resources"
-    for file in ["RichText.json", "RichText.remoteImages.json", "CachedImage.json", "Diff.json", "DiffSampleOld.txt",
-                 "DiffSampleNew.txt", "HostSurface.json"]:
-        shutil.copy2(add_on_resources / file, resources / file)
-    # The first image of each image set, named after its asset (Image assetName, Button assetImage).
-    assets = package / "Assets"
-    assets.mkdir()
-    for imageset in sorted((REPO_DIR / "ActionUISwiftTestApp" / "Assets.xcassets").glob("*.imageset")):
-        images = sorted(path for path in imageset.iterdir() if path.suffix.lower() in (".png", ".svg", ".jpg", ".jpeg"))
-        if images:
-            shutil.copy2(images[0], assets / (imageset.stem + images[0].suffix.lower()))
+    copy_demo_resources(package)
     shutil.copy2(REPO_DIR / "LICENSE.txt", package / "LICENSE.txt")
     shutil.copy2(webview2_license, package / "LICENSE-WebView2.txt")
     for linked in MCP_LINKED_PACKAGES:
@@ -1543,6 +1533,27 @@ def make_demo_package(demo, bin_path, summary, msvc, webview2_license):
     write_checksums(package, "demo package", summary)
     zip_package(package, archive, "demo package", findings)
     return package
+
+
+def copy_demo_resources(folder):
+    """The demo's JSON files into folder/Resources and its images into folder/Assets, `folder` being the program's:
+    the test app's JSON files and those of the add-ons that work on Windows, and the first image of each of the test
+    app's image sets, named after its asset (Windows' counterpart of the asset catalog)."""
+    resources = folder / "Resources"
+    shutil.copytree(REPO_DIR / "ActionUISwiftTestApp" / "Resources", resources)
+    # The JSON files of the add-ons that work on Windows, as the Linux bundle has them: the others show only a
+    # placeholder.
+    add_on_resources = REPO_DIR / "Add-ons" / "ActionUIAddOnTestApp" / "Resources"
+    for file in ["RichText.json", "RichText.remoteImages.json", "CachedImage.json", "Diff.json", "DiffSampleOld.txt",
+                 "DiffSampleNew.txt", "HostSurface.json"]:
+        shutil.copy2(add_on_resources / file, resources / file)
+    # The first image of each image set, named after its asset (Image assetName, Button assetImage).
+    assets = folder / "Assets"
+    assets.mkdir()
+    for imageset in sorted((REPO_DIR / "ActionUISwiftTestApp" / "Assets.xcassets").glob("*.imageset")):
+        images = sorted(path for path in imageset.iterdir() if path.suffix.lower() in (".png", ".svg", ".jpg", ".jpeg"))
+        if images:
+            shutil.copy2(images[0], assets / (imageset.stem + images[0].suffix.lower()))
 
 
 def remove_package(package, archive, what, findings):
@@ -1572,6 +1583,258 @@ def zip_package(package, archive, what, findings):
     archive.with_name(archive.name + ".sha256").write_bytes(f"{digest}  {archive.name}\n".encode("utf-8"))
     findings.append(f"{what}: {archive} ({archive.stat().st_size} bytes), SHA-256 {digest}")
     return digest
+
+
+# MARK: - Installing a package
+
+# The scripts every package for users carries (ActionUIWinUI/Install): Install.cmd runs Install.ps1, which installs
+# the package for the user from its install.json; Uninstall.ps1, installed with it, removes it; ActionUIInstall.psm1
+# is what the two share.
+INSTALL_FOLDER = REPO_DIR / "ActionUIWinUI" / "Install"
+INSTALL_SCRIPTS = ["Install.cmd", "Install.ps1", "Uninstall.ps1", "ActionUIInstall.psm1"]
+# Microsoft's installer of the Windows App Runtime, the latest of the pinned version's major.minor channel, which
+# Install.ps1 offers when the runtime is missing.
+WINDOWS_APP_RUNTIME_INSTALLER = "https://aka.ms/windowsappsdk/{channel}/latest/windowsappruntimeinstall-{arch}.exe"
+# Where Settings lists the current user's installed apps (Install.ps1 adds the package's entry there).
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+# The Visual C++ runtime DLLs the programs import (vcruntime140.dll, msvcp140.dll, ...), which a Windows that never
+# had Visual Studio or a program that installed them lacks: each package carries them beside its programs, from
+# Visual Studio's redistributable folder, as Microsoft allows (app-local deployment).
+CRT_PREFIXES = ("vcruntime", "msvcp", "concrt")
+
+
+def add_installer(package, description, contents):
+    """The install scripts, install.json and README.txt in `package`: `description` (id, name, folder, version, path,
+    shortcuts, icon, notes) with the architecture, the publisher and the Windows App Runtime the programs need added;
+    `contents`, lines telling what the package holds, start the README."""
+    for name in INSTALL_SCRIPTS:
+        shutil.copy2(INSTALL_FOLDER / name, package / name)
+    readme = [f"{description['name']} {description['version']} for Windows ({windows_arch()})", ""] + contents + [
+        "",
+        "To install it for yourself (no administrator rights needed), double-click Install.cmd. It copies the",
+        f"programs to %LOCALAPPDATA%\\Programs\\{description['folder']}, puts their folder on your PATH, and adds an entry",
+        "to Settings > Apps > Installed apps, from which you can uninstall it. Run it again to update.",
+        "Install.ps1 tells the options (a folder of your own, no PATH change): Get-Help .\\Install.ps1 -Detailed",
+        "",
+        "The programs need the Windows App Runtime "
+        + WINUI_PACKAGES["microsoft.windowsappsdk.runtime"].rsplit(".", 1)[0]
+        + " (Install.cmd offers Microsoft's installer when it is",
+        "missing), and Microsoft Edge WebView2 Runtime for web pages, which Windows 11 has.",
+        "",
+        "The folder also runs where it is, without installing.",
+        "",
+        "The programs, DLLs and scripts are not code-signed, so Windows treats them as coming from an unknown",
+        "publisher:",
+        "- To keep Windows from asking about them, unblock the zip before you unpack it: right-click it,",
+        "  Properties, check Unblock, OK (or in PowerShell: Unblock-File <the zip>).",
+        "- Otherwise Windows may stop Install.cmd with \"Windows protected your PC\": click More info, then",
+        "  Run anyway. The installed copies then start without asking; programs run from this folder may ask.",
+        "- Smart App Control (Windows Security > App & browser control) blocks unsigned programs, with no",
+        "  exception for one program: while it is on, these programs do not run. It is off on most",
+        "  development machines; turning it off lets them run, and Windows 11 lets you turn it on again.",
+        "- A company-managed machine may block unsigned programs by its own policy: ask its administrators.",
+        "- SHA256SUMS.txt, which Install.cmd checks, finds a damaged or partly unpacked package, not a",
+        "  deliberately changed one. Compare the zip with the .zip.sha256 published beside it:",
+        "  (Get-FileHash -Algorithm SHA256 <the zip>).Hash.ToLower()",
+    ]
+    # Windows line endings: Notepad shows them either way, other viewers only these.
+    (package / "README.txt").write_bytes(("\r\n".join(readme) + "\r\n").encode("utf-8"))
+    runtime = WINUI_PACKAGES["microsoft.windowsappsdk.runtime"]
+    parts = runtime.split(".")
+    full = dict(description)
+    full.update({
+        "architecture": windows_arch(),
+        "publisher": "Abracode",
+        # The framework package's version, four parts (2.7.0: 2.7.0.0).
+        "windowsAppRuntime": ".".join((parts + ["0", "0", "0"])[:4]),
+        "windowsAppRuntimeInstaller": WINDOWS_APP_RUNTIME_INSTALLER.format(channel=f"{parts[0]}.{parts[1]}",
+                                                                           arch=windows_arch()),
+    })
+    (package / "install.json").write_bytes((json.dumps(full, indent=2) + "\n").encode("utf-8"))
+
+
+def copy_crt(programs, folder, msvc, what, findings):
+    """The Visual C++ runtime DLLs `programs` (paths) import, directly or through one another, copied into `folder`
+    from the Visual Studio redistributable folder of the build's architecture. False (with a finding) when one is
+    not there."""
+    redist = msvc.get("VCToolsRedistDir")
+    crt = sorted(Path(redist, windows_arch()).glob("Microsoft.VC*.CRT")) if redist else []
+    if not crt:
+        findings.append(f"{what}: no Visual C++ runtime to carry (no Microsoft.VC*.CRT in {redist}\\{windows_arch()})")
+        return False
+    available = {path.name.lower(): path for path in crt[-1].iterdir() if path.suffix.lower() == ".dll"}
+    copied = {}
+    pending = list(programs)
+    while pending:
+        for name in dll_dependencies(pending.pop(), msvc):
+            key = name.lower()
+            if not key.startswith(CRT_PREFIXES) or key in copied:
+                continue
+            if key not in available:
+                findings.append(f"{what}: {name} is not in {crt[-1]}")
+                return False
+            copied[key] = folder / available[key].name
+            shutil.copy2(available[key], copied[key])
+            pending.append(available[key])
+    findings.append(f"{what}: the Visual C++ runtime from {crt[-1]}: {', '.join(sorted(path.name for path in copied.values()))}")
+    return True
+
+
+def user_path():
+    """The current user's PATH as stored (its %NAMES% not expanded) and its registry type, or (None, None)."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+            return winreg.QueryValueEx(key, "Path")
+    except OSError:
+        return None, None
+
+
+def settings_entry_exists(entry_id):
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, f"{UNINSTALL_KEY}\\{entry_id}"):
+            return True
+    except OSError:
+        return False
+
+
+def settings_entry_location(entry_id):
+    """The InstallLocation of the current user's Settings entry `entry_id`, or None."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, f"{UNINSTALL_KEY}\\{entry_id}") as key:
+            return str(winreg.QueryValueEx(key, "InstallLocation")[0])
+    except OSError:
+        return None
+
+
+# The NTFS stream Windows marks a downloaded file with (Mark of the Web).
+ZONE_STREAM = "Zone.Identifier"
+
+
+def has_zone_mark(path):
+    """Whether the file `path` carries the downloaded-from-the-internet mark."""
+    try:
+        with open(f"{path}:{ZONE_STREAM}", "rb"):
+            return True
+    except OSError:
+        return False
+
+
+def check_install(package, what, probe, results, summary, accepted=(0,)):
+    """Installs `package` with its Install.ps1 for the user running the checks, as a user does but into
+    results/install-<package>/, runs `probe` (a program's path in the installation and its arguments; it must exit
+    with a status in `accepted`) from there with only the installation's PATH folders and Windows' own on PATH, and
+    uninstalls it with the installed Uninstall.ps1: the user's PATH must then be as it was, the Settings entry and the
+    folder gone. It installs from a copy whose files carry the downloaded-from-the-internet mark, which the installed
+    files must not. First, a copy of the package with one file changed must not install.
+
+    An installation an earlier check left (it stopped before uninstalling; its folder is named install-<package>) is
+    removed first: with its Uninstall.ps1, or, when its results folder is gone (each VM run starts a new one), its
+    Settings entry and PATH entries directly. Not run (a finding) where this user has an installation of the package
+    of their own: its Settings entry is the one Install.ps1 would replace. True when each step went as expected."""
+    findings = summary["findings"]
+    description = json.loads((package / "install.json").read_text(encoding="utf-8"))
+    run = [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]
+    # Without PSModulePath, as in microsoft_signature: under PowerShell 7 (as on CI), Windows PowerShell would inherit
+    # 7's module folders and fail to load 7's copies of the modules the scripts use.
+    ps_env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
+    left = settings_entry_location(description["id"])
+    if left is not None and Path(left).name.lower() == f"install-{package.name}".lower():
+        if (Path(left) / "Uninstall.ps1").is_file():
+            step = run_step(f"uninstall-left-{package.name}", run + [Path(left) / "Uninstall.ps1"], results, ps_env,
+                            cwd=results, timeout=300)
+        else:
+            # The installation's record is gone with its folder: its PATH folders are the package's, under that folder.
+            quoted = [str(Path(left) / folder).replace("'", "''") for folder in description.get("path", [])]
+            commands = [f"Import-Module '{str(INSTALL_FOLDER / 'ActionUIInstall.psm1').replace(chr(39), chr(39) * 2)}'"]
+            commands += [f"Remove-UserPathEntry '{folder}'" for folder in quoted]
+            commands.append(f"Remove-Item -LiteralPath 'HKCU:\\{UNINSTALL_KEY}\\{description['id']}' -Recurse -Force")
+            step = run_step(f"remove-left-{package.name}", [POWERSHELL, "-NoProfile", "-NonInteractive",
+                                                            "-ExecutionPolicy", "Bypass", "-Command", "; ".join(commands)],
+                            results, ps_env, cwd=results, timeout=120)
+        summary["steps"].append(step)
+        findings.append(f"{what}: removed an installation an earlier check left in {left}: status {step['status']}")
+    if settings_entry_exists(description["id"]):
+        findings.append(f"{what}: install check not run: this user has {description['name']} installed")
+        return True
+    passed = True
+
+    # A changed file: refused before anything is installed.
+    changed = results / f"install-changed-{package.name}"
+    shutil.rmtree(changed, ignore_errors=True)
+    shutil.copytree(package, changed)
+    with open(changed / "LICENSE.txt", "ab") as license_file:
+        license_file.write(b"\n")
+    refused_into = results / f"install-refused-{package.name}"
+    shutil.rmtree(refused_into, ignore_errors=True)
+    step = run_step(f"install-changed-{package.name}", run + [changed / "Install.ps1", "-Destination", refused_into],
+                    results, ps_env, cwd=results, timeout=300)
+    summary["steps"].append(step)
+    refused = step["status"] == 1 and not refused_into.exists() and not settings_entry_exists(description["id"])
+    findings.append(f"{what}: a package with a changed file {'is refused' if refused else 'was NOT refused'}")
+    step["status"] = 0 if refused else (step["status"] or 1)
+    passed = passed and refused
+    shutil.rmtree(changed, ignore_errors=True)
+
+    # Installed from a copy marked as downloaded, as Explorer marks every file it takes out of a downloaded zip: the
+    # installed files must not carry the mark.
+    marked = results / f"install-marked-{package.name}"
+    shutil.rmtree(marked, ignore_errors=True)
+    shutil.copytree(package, marked)
+    for file in marked.rglob("*"):
+        if file.is_file():
+            with open(f"{file}:{ZONE_STREAM}", "w", encoding="ascii", newline="\r\n") as stream:
+                stream.write("[ZoneTransfer]\nZoneId=3\n")
+    path_before = user_path()
+    destination = results / f"install-{package.name}"
+    shutil.rmtree(destination, ignore_errors=True)
+    step = run_step(f"install-{package.name}", run + [marked / "Install.ps1", "-Destination", destination], results,
+                    ps_env, cwd=results, timeout=600)
+    summary["steps"].append(step)
+    installed = step["status"] == 0 and (destination / "install-record.json").is_file()
+    record = json.loads((destination / "install-record.json").read_text(encoding="utf-8")) if installed else {}
+    added = record.get("path") or []
+    findings.append(f"{what}: installed {len(record.get('files', []))} files, PATH entries added: {added or 'none'}, "
+                    f"Settings entry: {'yes' if settings_entry_exists(description['id']) else 'NO'}"
+                    if installed else f"{what}: Install.ps1 failed (status {step['status']})")
+    passed = passed and installed and settings_entry_exists(description["id"])
+    if installed:
+        still = [name for name in record.get("files", []) if has_zone_mark(destination / name)]
+        findings.append(f"{what}: installed files marked as downloaded: {still[:5] if still else 'none'}"
+                        + (f" and {len(still) - 5} more" if len(still) > 5 else ""))
+        source_kept = has_zone_mark(marked / "LICENSE.txt")
+        if not source_kept:
+            findings.append(f"{what}: the package's own LICENSE.txt LOST its mark")
+        passed = passed and not still and source_kept
+    if installed:
+        system_root = os.environ.get("SystemRoot", r"C:\Windows")
+        probe_env = dict(os.environ, PATH=";".join(added + [f"{system_root}\\System32", system_root]))
+        step = run_step(f"installed-{package.name}", [destination / probe[0]] + probe[1:], results, probe_env,
+                        cwd=results, timeout=120)
+        summary["steps"].append(step)
+        findings.append(f"{what}: the installed {probe[0]} {' '.join(probe[1:])}: status {step['status']}")
+        answered = step["status"] in accepted
+        # The exit code is the answer, not the step's failure.
+        step["status"] = 0 if answered else (step["status"] or 1)
+        passed = passed and answered
+    if (destination / "Uninstall.ps1").is_file():
+        step = run_step(f"uninstall-{package.name}", run + [destination / "Uninstall.ps1"], results, ps_env,
+                        cwd=results, timeout=300)
+        summary["steps"].append(step)
+        restored = user_path() == path_before
+        shortcuts = [link for link in record.get("shortcuts", []) if Path(link).exists()]
+        clean = (step["status"] == 0 and restored and not destination.exists() and not shortcuts
+                 and not settings_entry_exists(description["id"]))
+        findings.append(f"{what}: uninstalled: PATH {'as before' if restored else 'NOT as before'}, folder "
+                        f"{'gone' if not destination.exists() else 'LEFT'}, Settings entry "
+                        f"{'gone' if not settings_entry_exists(description['id']) else 'LEFT'}"
+                        + (f", shortcuts LEFT: {shortcuts}" if shortcuts else ""))
+        step["status"] = 0 if clean else (step["status"] or 1)
+        passed = passed and clean
+    shutil.rmtree(marked, ignore_errors=True)
+    return passed
 
 
 # MARK: - The Windows library package and the language bindings
@@ -2205,13 +2468,15 @@ def render_previews(program, folder, options_by_name, real_input_by_name, prefix
     return passed
 
 
-def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, quick=False, mcp_package=False):
+def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, quick=False, mcp_package=False,
+                      actionui_package=False):
     """Builds the Swift package for Windows (ActionUIWinUISmoke, ActionUIWinUIPreview) and ActionUI.dll's
     package (build_library) with the shim's import library on the linker path, places the shim DLL, the
     bootstrapper DLL and the programs' manifests beside them, runs the smoke test and the C adapter's check, then
     renders each test file in ActionUIWinUI/Apps/Preview/TestFiles with the preview and each in
     ActionUIWinUI/Apps/Preview/TestFiles/AddOns with the add-on preview; with `mcp_package`, makes the MCP server's
-    package once its tests passed (make_mcp_package). True when all of them passed."""
+    package once its tests passed (make_mcp_package); with `actionui_package`, makes the ActionUI package
+    (make_actionui_package). True when all of them passed."""
     # --manifest-cache none: the package's exclude lists come from the folder listing (Package.swift).
     scratch = ["--scratch-path", str(REPO_DIR / ".build" / "ci-windows-winui"), "--manifest-cache", "none"]
     env = dict(os.environ)
@@ -2257,6 +2522,9 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
     if quick:
         # What trying a change needs: the MCP server and the library package (its DLLs and the scripts' PATH).
         passed = check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp_package) and passed
+        if actionui_package:
+            made = make_actionui_package(shim_out, results, summary, msvc, env, host_build["webview2_license"])
+            passed = made is not None and passed
         if library_built:
             passed = make_library_package(bin_path, results, summary, msvc, host_build["webview2_license"]) is not None and passed
         summary["findings"].append("quick: the previews and the language and app checks were not run")
@@ -2269,6 +2537,9 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
     passed = check_viewer(shim_out, bin_path, results, summary, env) and passed
     passed = check_demo(shim_out, bin_path, results, summary, env, msvc, host_build["webview2_license"]) and passed
     passed = check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp_package) and passed
+    if actionui_package:
+        made = make_actionui_package(shim_out, results, summary, msvc, env, host_build["webview2_license"])
+        passed = made is not None and passed
     if library_built:
         package = make_library_package(bin_path, results, summary, msvc, host_build["webview2_license"])
         passed = package is not None and passed
@@ -2452,18 +2723,22 @@ def make_mcp_package(shim_out, results, summary, msvc, env, webview2_license):
         actionui-mcp-<version>-windows-<arch>/
           bin/                          actionui-mcp.exe (a release build) and its manifest, and every DLL it loads
                                         that Windows does not have: the WinUI shim, the Windows App SDK bootstrapper,
-                                        the Swift runtime; and WebView2's WinRT component (web pages)
+                                        the Swift runtime, the Visual C++ runtime; and WebView2's WinRT component
+                                        (web pages)
           share/actionui/schemas/       the element schemas the server checks ActionUI JSON with
           share/actionui/schemas/add-ons/<AddOn>/   the schemas of the add-ons the Windows server has
           share/actionui/docs/<Name>/   the element reference it serves as MCP resources
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
           LICENSE-WebView2.txt, LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
+          Install.cmd, Install.ps1, Uninstall.ps1, ActionUIInstall.psm1, install.json   the installer (add_installer):
+                                        installs it for the user, its bin folder on the user's PATH
           SHA256SUMS.txt                every other file's SHA-256
         actionui-mcp-<version>-windows-<arch>.zip and .zip.sha256
 
     The server finds its schemas and documentation from its own place (share\\actionui beside bin), so the folder
-    stays together; unpack it anywhere. It needs the Windows App Runtime on the machine, and WebView2's runtime for
-    web pages. The package's server is then started from its own folder (check_packaged_mcp). Returns the zip, or
+    stays together; unpack it anywhere, or install it with Install.cmd. It needs the Windows App Runtime on the
+    machine (Install.ps1 offers Microsoft's installer), and WebView2's runtime for web pages. The package's server is
+    then started from its own folder (check_packaged_mcp), and the package installed and uninstalled (check_install). Returns the zip, or
     None (with findings)."""
     findings = summary["findings"]
     # Not --only-use-versions-from-resolved-file, as on Linux: Apps/ActionUIMCP/Package.resolved pins the versions the
@@ -2545,13 +2820,263 @@ def make_mcp_package(shim_out, results, summary, msvc, env, webview2_license):
         shutil.copyfile(checkouts / linked / "LICENSE", package / f"LICENSE-{linked}.txt")
     if not write_symbol_licenses(package, "MCP package", summary):
         return None
+    if not copy_crt(sorted((package / "bin").glob("*.*")), package / "bin", msvc, "MCP package", findings):
+        return None
+    add_installer(package, {
+        "id": "ActionUI MCP",
+        "name": "ActionUI MCP server",
+        "folder": "ActionUI MCP",
+        "version": version,
+        "path": ["bin"],
+        "shortcuts": [],
+        "icon": "bin\\actionui-mcp.exe",
+        "notes": ["Add it to an MCP client by its path, \"{install}\\bin\\actionui-mcp.exe\" (no arguments); for "
+                  "Claude Code: claude mcp add actionui -- \"{install}\\bin\\actionui-mcp.exe\""],
+    }, [
+        "The ActionUI MCP server: an MCP client (Claude Code, Claude Desktop, ...) starts bin\\actionui-mcp.exe, which",
+        "shows native windows and dialogs for it. Add it to the client by its path, with no arguments; for Claude Code:",
+        "    claude mcp add actionui -- \"<the installed folder>\\bin\\actionui-mcp.exe\"",
+    ])
     names = sorted(path.name for path in (package / "bin").iterdir())
     findings.append(f"MCP package: {len(names)} files in bin: {', '.join(names)}")
     write_checksums(package, "MCP package", summary)
     if not check_packaged_mcp(package / "bin" / "actionui-mcp.exe", results, summary):
         return None
+    if not check_install(package, "MCP package", ["bin\\actionui-mcp.exe", "--version"], results, summary):
+        return None
     zip_package(package, archive, "MCP package", findings)
     return archive
+
+
+
+# The programs of the ActionUI package: (what, its SwiftPM package, scratch folder, product, whether it links the WinUI
+# shim, the package folder it goes in). The demo has a folder of its own: its JSON files and images, in its Resources
+# and Assets folders, would be the viewer's own app resources (trusted, and found by name) in a shared one.
+ACTIONUI_PACKAGE_PROGRAMS = [
+    ("demo", REPO_DIR / "ActionUIWinUI" / "Apps" / "Demo", "ci-windows-demo", "ActionUIWinUIDemo", True, "demo"),
+    ("viewer", REPO_DIR / "Apps" / "ActionUIViewer", "ci-windows-viewer", "ActionUIViewer", True, "bin"),
+    ("verifier", REPO_DIR / "Apps" / "ActionUIVerifier", "ci-windows-verifier", "actionui-verify", False, "bin"),
+]
+
+
+def actionui_version():
+    """The version ActionUI states (ActionUIVersion.string), checked to be fit for a file name, or None."""
+    text = (REPO_DIR / "ActionUI" / "Core" / "Common" / "ActionUIVersion.swift").read_text(encoding="utf-8")
+    found = re.search(r'public static let string = "([^"]*)"', text)
+    if found is None or not re.fullmatch(r"[A-Za-z0-9+-][A-Za-z0-9.+-]*", found.group(1)):
+        return None
+    return found.group(1)
+
+
+def make_actionui_package(shim_out, results, summary, msvc, env, webview2_license):
+    """ActionUI for Windows as a folder and a zip: the demo app, the viewer and the verifier, release builds, for people
+    who try ActionUI or check their ActionUI JSON without building it:
+
+        actionui-<version>-windows-<arch>/
+          demo/                         ActionUIWinUIDemo.exe (the test app's counterpart) and its manifest, its
+                                        Resources and Assets folders (its JSON files and images, where a Windows
+                                        program keeps them), and every DLL it loads that Windows does not have: the
+                                        WinUI shim, the Windows App SDK bootstrapper, the Swift runtime, the Visual C++
+                                        runtime; and WebView2's WinRT component (web pages)
+          bin/                          ActionUIViewer.exe (shows a JSON file in a window) and its manifest,
+                                        actionui-verify.exe (checks one), and one copy of the DLLs the two load, as for
+                                        the demo
+          share/actionui/schemas/       the element schemas the verifier checks with, found from its own place
+          share/actionui/schemas/add-ons/<AddOn>/   the add-ons' schemas, each add-on's JSON being checkable
+          LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
+          LICENSE-WebView2.txt, LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
+          README.txt, Install.cmd, Install.ps1, Uninstall.ps1, ActionUIInstall.psm1, install.json   the installer
+                                        (add_installer): bin on the user's PATH, the demo in the Start menu
+          SHA256SUMS.txt                every other file's SHA-256
+        actionui-<version>-windows-<arch>.zip and .zip.sha256
+
+    The viewer and the verifier share bin, so its DLLs are carried once there; a DLL name the two would load from
+    different files stops the package. The programs then run from the package (check_packaged_actionui), and the
+    package is installed and uninstalled (check_install). Returns the zip, or None (with findings)."""
+    findings = summary["findings"]
+    version = actionui_version()
+    if version is None:
+        findings.append("ActionUI package: could not read a version fit for a file name from ActionUIVersion.swift")
+        return None
+    swift_runtime = swift_runtime_folder(msvc)
+    if swift_runtime is None:
+        findings.append("ActionUI package: no folder on PATH holds swiftCore.dll")
+        return None
+    system32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+    # Each package folder's DLLs by lowercase name, and the programs going in it.
+    folders = {}
+    licenses_from = None
+    for what, package_path, scratch_name, product, links_shim, folder_name in ACTIONUI_PACKAGE_PROGRAMS:
+        scratch = ["--package-path", str(package_path), "--scratch-path", str(REPO_DIR / ".build" / scratch_name),
+                   "--manifest-cache", "none", "-c", "release"]
+        build = run_step(f"actionui-package-{what}-build", ["swift", "build", "--product", product] + scratch
+                         + (["-Xswiftc", f"-L{shim_out}"] if links_shim else []), results, env)
+        summary["steps"].append(build)
+        if build["status"] != 0:
+            summary["errors"] = first_errors(results / build["log"])
+            return None
+        if fails_on_warnings(build, results, summary):
+            return None
+        shown = capture(["swift", "build"] + scratch + ["--show-bin-path"]).splitlines()
+        program = Path(shown[-1].strip()) / f"{product}.exe" if shown else Path()
+        if not program.is_file():
+            findings.append(f"ActionUI package: no {product}.exe in {program.parent}")
+            return None
+        # The shim's DLLs come from the shim's folder: a copy left beside the program would be found first and shipped
+        # in place of this run's.
+        for stale in ["ActionUIWinUIShim.dll", "Microsoft.WindowsAppRuntime.Bootstrap.dll", WEBVIEW2_CORE]:
+            (program.parent / stale).unlink(missing_ok=True)
+        closure, missing = dll_closure(program, [program.parent, shim_out, swift_runtime], msvc)
+        unknown = [name for name in missing if name not in WINDOWS_APP_RUNTIME_DLLS and not (system32 / name).is_file()]
+        if unknown:
+            findings.append(f"ActionUI package: {program.name} needs what is not in the build, the Swift runtime, Windows "
+                            f"or the Windows App Runtime: {', '.join(unknown)}")
+            return None
+        # One copy of each name in a folder: two programs needing different files of one name cannot share it.
+        dlls = folders.setdefault(folder_name, {})
+        for path in closure:
+            key = path.name.lower()
+            if key in dlls and dlls[key] != path and sha256_of(dlls[key]) != sha256_of(path):
+                findings.append(f"ActionUI package: {path.name} differs between {dlls[key]} and {path}: the programs "
+                                f"cannot share {folder_name}")
+                return None
+            dlls.setdefault(key, path)
+        if links_shim:
+            dlls.setdefault(WEBVIEW2_CORE.lower(), shim_out / WEBVIEW2_CORE)
+        if what == "demo":
+            licenses_from = REPO_DIR / ".build" / scratch_name / "checkouts"
+    absent = [name for name in MCP_LINKED_PACKAGES if not (licenses_from / name / "LICENSE").is_file()]
+    if absent:
+        findings.append(f"ActionUI package: no license of {', '.join(absent)} in {licenses_from}")
+        return None
+    name = f"actionui-{version}-windows-{windows_arch()}"
+    output = REPO_DIR / ".build" / "ci-windows-package"
+    package = output / name
+    archive = output / f"{name}.zip"
+    if not remove_package(package, archive, "ActionUI package", findings):
+        return None
+    for folder_name, dlls in folders.items():
+        (package / folder_name).mkdir(parents=True)
+        for path in dlls.values():
+            shutil.copy2(path, package / folder_name / path.name)
+    # The windowed programs' manifest (supported Windows versions, per-monitor DPI), as the preview tools have.
+    manifest = REPO_DIR / "ActionUIWinUI" / "Apps" / "Smoke" / "ActionUIWinUISmoke.exe.manifest"
+    shutil.copy2(manifest, package / "demo" / "ActionUIWinUIDemo.exe.manifest")
+    shutil.copy2(manifest, package / "bin" / "ActionUIViewer.exe.manifest")
+    copy_demo_resources(package / "demo")
+    schemas = package / "share" / "actionui" / "schemas"
+    schemas.mkdir(parents=True)
+    for schema in sorted((REPO_DIR / "ActionUIVerifier" / "Schemas").glob("*.json")):
+        shutil.copy2(schema, schemas / schema.name)
+    # Every add-on's schemas, as the Linux verifier package has them.
+    for add_on_schemas in sorted((REPO_DIR / "Add-ons").glob("*/Schemas")):
+        files = sorted(add_on_schemas.glob("*.json"))
+        if files:
+            target = schemas / "add-ons" / add_on_schemas.parent.name
+            target.mkdir(parents=True)
+            for schema in files:
+                shutil.copy2(schema, target / schema.name)
+    shutil.copy2(REPO_DIR / "LICENSE.txt", package / "LICENSE.txt")
+    shutil.copy2(webview2_license, package / "LICENSE-WebView2.txt")
+    for linked in MCP_LINKED_PACKAGES:
+        # The text only: SwiftPM's checkouts are read-only, and a read-only copy could not be replaced.
+        shutil.copyfile(licenses_from / linked / "LICENSE", package / f"LICENSE-{linked}.txt")
+    if not write_symbol_licenses(package, "ActionUI package", summary):
+        return None
+    for folder_name in folders:
+        folder = package / folder_name
+        if not copy_crt(sorted(folder.glob("*.*")), folder, msvc, f"ActionUI package ({folder_name})", findings):
+            return None
+    add_installer(package, {
+        "id": "ActionUI",
+        "name": "ActionUI",
+        "folder": "ActionUI",
+        "version": version,
+        "path": ["bin"],
+        "shortcuts": [{"name": "ActionUI Demo", "target": "demo\\ActionUIWinUIDemo.exe"}],
+        "icon": "demo\\ActionUIWinUIDemo.exe",
+        "notes": ["Try it: ActionUI Demo in the Start menu. In a terminal opened from now on: ActionUIViewer <file.json> "
+                  "shows ActionUI JSON in a window, and actionui-verify <file.json> checks it."],
+    }, [
+        "ActionUI: native Windows UI described in JSON.",
+        "    demo\\ActionUIWinUIDemo.exe   the demo: every element, from the demo's own JSON files",
+        "    bin\\ActionUIViewer.exe       shows an ActionUI JSON file in a window: ActionUIViewer <file.json>",
+        "    bin\\actionui-verify.exe      checks ActionUI JSON against the element schemas: actionui-verify <file.json>",
+    ])
+    for folder_name in folders:
+        names = sorted(path.name for path in (package / folder_name).iterdir() if path.is_file())
+        findings.append(f"ActionUI package: {len(names)} files in {folder_name}: {', '.join(names)}")
+    write_checksums(package, "ActionUI package", summary)
+    if not check_packaged_actionui(package, results, summary, env):
+        return None
+    if not check_install(package, "ActionUI package",
+                         ["bin\\actionui-verify.exe",
+                          str(REPO_DIR / "ActionUIVerifierTests" / "Parity" / "fixtures" / "good-chart-nested.json")],
+                         results, summary, accepted=(0, 2)):
+        return None
+    zip_package(package, archive, "ActionUI package", findings)
+    return archive
+
+
+def check_packaged_actionui(package, results, summary, env):
+    """Runs the ActionUI package's programs from their folders, with only that folder and Windows' own on PATH and an
+    empty current folder: the demo's launcher and the viewer on a test file each make a screenshot, and the verifier
+    accepts a valid file (exit 0, or 2 for warnings only) and refuses an invalid one (exit 1). Then, in a copy of the
+    package's bin and share with one more schema, of a type no checkout has, the verifier accepts that type: it found
+    the package's schemas from its own place (share\\actionui beside bin), not those of the checkout it was built from,
+    which it falls back to and which are on this machine. True when each answered as expected."""
+    system_root = os.environ.get("SystemRoot", r"C:\Windows")
+
+    def env_for(folder):
+        run_env = {key: value for key, value in env.items() if key.upper() != "PATH"}
+        run_env["PATH"] = f"{folder};{system_root}\\System32;{system_root}"
+        return run_env
+
+    work = results / "actionui-package-run"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    # The package's bin and share with a schema of its own: what the verifier accepts shows which schemas it read.
+    probe = results / "actionui-package-probe"
+    shutil.rmtree(probe, ignore_errors=True)
+    shutil.copytree(package / "bin", probe / "bin")
+    shutil.copytree(package / "share", probe / "share")
+    spacer = json.loads((REPO_DIR / "ActionUIVerifier" / "Schemas" / "Spacer.json").read_text(encoding="utf-8"))
+    spacer["type"] = "ActionUIPackageProbe"
+    (probe / "share" / "actionui" / "schemas" / "ActionUIPackageProbe.json").write_text(json.dumps(spacer, indent=2),
+                                                                                        encoding="utf-8")
+    probe_json = work / "probe.json"
+    probe_json.write_text('{"type": "ActionUIPackageProbe", "id": 1}\n', encoding="utf-8")
+    fixtures = REPO_DIR / "ActionUIVerifierTests" / "Parity" / "fixtures"
+    demo, bin_folder = package / "demo", package / "bin"
+    # (name, command, its folder, accepted exit codes, whether it makes a screenshot)
+    runs = [
+        ("actionui-package-demo", [demo / "ActionUIWinUIDemo.exe"], demo, (0,), True),
+        ("actionui-package-viewer", [bin_folder / "ActionUIViewer.exe",
+                                     REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles" / "Controls.json"],
+         bin_folder, (0,), True),
+        ("actionui-package-verify-good", [bin_folder / "actionui-verify.exe", fixtures / "good-chart-nested.json"],
+         bin_folder, (0, 2), False),
+        ("actionui-package-verify-bad", [bin_folder / "actionui-verify.exe", fixtures / "bad-view.json"], bin_folder,
+         (1,), False),
+        ("actionui-package-verify-own-schemas", [probe / "bin" / "actionui-verify.exe", probe_json], probe / "bin",
+         (0, 2), False),
+    ]
+    passed = True
+    for name, command, folder, accepted, wants_png in runs:
+        png = results / f"{name}.png"
+        png.unlink(missing_ok=True)
+        step = run_step(name, command + (["--screenshot", png] if wants_png else []), results, env_for(folder),
+                        cwd=work, timeout=SMOKE_TIMEOUT_SECONDS)
+        summary["steps"].append(step)
+        answered = step["status"] in accepted and (not wants_png or (png.is_file() and png.stat().st_size > 0))
+        summary["findings"].append(f"ActionUI package: {name}: exit {step['status']}"
+                                   + (f", {'a PNG' if png.is_file() else 'no PNG'}" if wants_png else "")
+                                   + f" ({'as expected' if answered else 'NOT as expected'})")
+        # The exit code is the answer, not the step's failure.
+        step["status"] = 0 if answered else (step["status"] or 1)
+        passed = passed and answered
+    shutil.rmtree(probe, ignore_errors=True)
+    return passed
 
 
 def check_diff_files(add_on_preview, results, summary, env):
@@ -2982,6 +3507,9 @@ def main():
     parser.add_argument("--mcp-package", action="store_true",
                         help="winui: also build the MCP server for release and make its package (a folder and a "
                              "zip in .build/ci-windows-package) once its tests passed")
+    parser.add_argument("--actionui-package", action="store_true",
+                        help="winui: also build the demo, the viewer and the verifier for release and make the "
+                             "ActionUI package (a folder and a zip in .build/ci-windows-package)")
     arguments = parser.parse_args()
     # Piped stdout on Windows uses the ANSI code page; a log line it cannot encode (a test
     # fixture's text in an assertion message) must not end the run with a traceback.
@@ -3002,7 +3530,7 @@ def main():
                   file=sys.stderr)
             return 1
         return check_shim(results, arguments.install_runtime, swift=True, quick=arguments.quick,
-                          mcp_package=arguments.mcp_package)
+                          mcp_package=arguments.mcp_package, actionui_package=arguments.actionui_package)
     return 2
 
 
