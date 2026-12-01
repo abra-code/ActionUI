@@ -8,8 +8,8 @@ import Testing
 import MCPStdio
 @testable import ActionUIMCP
 
-private func document(_ value: JSONValue) throws -> AgentDocument {
-    try AgentDocument(arguments: ["document": value])
+private func agentUI(_ value: JSONValue) throws -> AgentUI {
+    try AgentUI(arguments: ["ui": value])
 }
 
 @Test func lazyHGridRowsArePropertiesNotChildren() throws {
@@ -17,19 +17,19 @@ private func document(_ value: JSONValue) throws -> AgentDocument {
     let grid: JSONValue = ["type": "LazyHGrid", "id": 1,
                            "properties": ["rows": [["flexible": true], ["minimum": 40]], "spacing": 6],
                            "children": [["type": "Text", "properties": ["text": "One"]]]]
-    #expect(throws: Never.self) { try document(grid) }
+    #expect(throws: Never.self) { try agentUI(grid) }
 }
 
 @Test func lazyHGridRowsCanBeSetAsAProperty() {
-    // update_window: the same exemption as in a document.
+    // update_window: the same exemption as in a show_ui description.
     let rows: JSONValue = [["flexible": true], ["minimum": 40]]
-    #expect(AgentDocument.checkProperty(type: "LazyHGrid", id: 1, name: "rows", value: rows).refusal == nil)
-    #expect(AgentDocument.checkProperty(type: "Grid", id: 1, name: "rows", value: rows).refusal != nil)
+    #expect(AgentUI.checkProperty(type: "LazyHGrid", id: 1, name: "rows", value: rows).refusal == nil)
+    #expect(AgentUI.checkProperty(type: "Grid", id: 1, name: "rows", value: rows).refusal != nil)
 }
 
 @Test func childKeysInsidePropertiesAreStillRefused() {
     let grid: JSONValue = ["type": "Grid", "id": 1, "properties": ["rows": [[["type": "Text", "properties": ["text": "One"]]]]]]
-    #expect(throws: (any Error).self) { try document(grid) }
+    #expect(throws: (any Error).self) { try agentUI(grid) }
     let stack: JSONValue = ["type": "VStack", "id": 1, "properties": ["children": [["type": "Text", "properties": ["text": "One"]]]]]
-    #expect(throws: (any Error).self) { try document(stack) }
+    #expect(throws: (any Error).self) { try agentUI(stack) }
 }

@@ -5,7 +5,7 @@
 # summary as an artifact and adds the summary to the run page.
 #
 # Runs on pushes to main and on pull requests into main, except when only documentation changed;
-# other branches (WinUI, which merges main) do not run it, but can start it by hand.
+# other branches do not run it, but can start it by hand.
 
 name: macOS
 
