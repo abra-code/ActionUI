@@ -54,14 +54,16 @@ extension Group: ActionUIAdwaitaRenderer {
     static func syncChildBoxes(_ widget: WidgetPointer, _ node: RenderNode, after first: WidgetPointer?) {
         let modifiers = BaseModifiers(node.properties)
         let trigger = BoxAnimation.trigger(node, modifiers.animation)
-        var previous = first
+        var boxes: [(widget: WidgetPointer, zIndex: Double)] = []
         syncContent(node, rowsOwner: widget, insert: { child, _ in
             let box = childBox(of: child, in: widget) ?? makeChildBox(child)
-            // Already in place: nothing to do (gtk_widget_insert_after would still relayout).
-            if gtk_widget_get_parent(box) != widget || gtk_widget_get_prev_sibling(box) != previous {
-                gtk_widget_insert_after(box, widget, previous)
+            // A new box goes in at once, as the modifiers below are applied to a box in the Group;
+            // ZOrder.place puts every box in its place after.
+            if gtk_widget_get_parent(box) != widget {
+                gtk_widget_insert_after(box, widget, boxes.last?.widget ?? first)
             }
-            previous = box
+            // A child's box sorts by the child's zIndex (the child box takes the Group's).
+            boxes.append((box, ZOrder.zIndex(of: child)))
             // Each child box keeps the trigger it saw, so a child shown for the first time does not
             // animate.
             ModifierBox.applyBoxModifiers(box, modifiers, timing: BoxAnimation.timing(modifiers.animation, trigger: trigger, box: box))
@@ -72,6 +74,7 @@ extension Group: ActionUIAdwaitaRenderer {
                 gtk_widget_unparent(box)
             }
         })
+        ZOrder.place(boxes, in: widget, after: first)
     }
 
     /// The Group's own box applies none of what its child boxes do, except hidden: on the Group's
@@ -160,7 +163,7 @@ extension Group: ActionUIAdwaitaRenderer {
     /// in order; nil for another widget.
     static func childBoxes(of widget: WidgetPointer) -> [WidgetPointer]? {
         guard attached(on: widget, key: groupMarkerKey) != nil else { return nil }
-        return Gtk.Widget(widget).children.map(\.pointer).filter { attached(on: $0, key: groupChildBoxMarkerKey) != nil }
+        return ZOrder.elementOrder(widget).filter { attached(on: $0, key: groupChildBoxMarkerKey) != nil }
     }
 
     /// The child box around `child`'s box, when it is in `widget`.

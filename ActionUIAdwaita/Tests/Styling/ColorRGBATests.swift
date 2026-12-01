@@ -1,8 +1,8 @@
 // Tests/Styling/ColorRGBATests.swift
 /*
  Tests for ColorRGBA: every named color is the one GTK resolves from ColorCSS's value for it, in a
- shown window (where libadwaita's CSS variables are defined), so the two tables cannot drift
- apart; rgba components and opacities carry over.
+ shown window (where libadwaita's CSS variables are defined), in light and in dark mode, so the two
+ tables cannot drift apart; rgba components and opacities carry over.
 */
 
 import XCTest
@@ -18,6 +18,27 @@ final class ColorRGBATests: XCTestCase {
     }
 
     func testNamedColorsAreWhatTheCSSResolves() throws {
+        try checkNamedColors(mode: "light")
+    }
+
+    func testNamedColorsAreWhatTheCSSResolvesInDarkMode() throws {
+        let manager = adw_style_manager_get_default()!
+        let scheme = adw_style_manager_get_color_scheme(manager)
+        adw_style_manager_set_color_scheme(manager, ADW_COLOR_SCHEME_FORCE_DARK)
+        defer {
+            adw_style_manager_set_color_scheme(manager, scheme)
+            AdwaitaTestHost.drainMainLoop()
+        }
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertNotEqual(adw_style_manager_get_dark(manager), 0)
+        try checkNamedColors(mode: "dark")
+        // A hue of Apple's has its dark value there.
+        let window = gtk_window_new()!
+        defer { gtk_window_destroy(typed(window)) }
+        XCTAssertEqual(ColorRGBA.resolve(.indigo, for: window).blue, 1, "indigo's dark value, 0x6d7cff")
+    }
+
+    private func checkNamedColors(mode: String) throws {
         let window = gtk_window_new()!
         defer { gtk_window_destroy(typed(window)) }
         let parent = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)!
@@ -40,7 +61,7 @@ final class ColorRGBATests: XCTestCase {
             let drawn = ColorRGBA.resolve(name, for: parent)
             let close = abs(css.red - drawn.red) < 0.01 && abs(css.green - drawn.green) < 0.01
                 && abs(css.blue - drawn.blue) < 0.01 && abs(css.alpha - drawn.alpha) < 0.01
-            XCTAssertTrue(close, "\(name): CSS \(css), drawn \(drawn)")
+            XCTAssertTrue(close, "\(name) (\(mode)): CSS \(css), drawn \(drawn)")
         }
     }
 

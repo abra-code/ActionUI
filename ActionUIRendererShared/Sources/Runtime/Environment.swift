@@ -2,7 +2,7 @@
 /*
  The base modifiers SwiftUI passes down to descendants through its environment, resolved for one
  node from its own properties and its ancestors', the nearest setting winning:
- multilineTextAlignment, textSelection, buttonStyle, labelsHidden and controlSize; and whether it
+ multilineTextAlignment, textSelection, buttonStyle, labelsHidden, controlSize and tint; and whether it
  is inside a Form, which a Form sets for its descendants (ActionUIAdwaitaRenderer.environment), as
  SwiftUI's Form passes its style down: its controls show their titles in its label column.
 
@@ -25,6 +25,8 @@ struct Environment: Equatable {
     var labelsHidden = false
     /// How large controls are (ControlSizeCSS); nil for regular, GNOME's own size.
     var controlSize: BaseModifiers.ControlSizeName?
+    /// The tint (a color or shape style, as written); nil: none, the platform's accent.
+    var tint: String?
     /// Inside a Form: a TextField or SecureField shows its title before it, for the label column
     /// (FormFieldTitle), where it is the placeholder elsewhere; a LabeledContent puts its title on
     /// the content's first text baseline.
@@ -51,6 +53,11 @@ struct Environment: Equatable {
         }
         if let size = modifiers.controlSize {
             environment.controlSize = size
+        }
+        // A tint that is no color is left out, as Apple's renderer leaves it out: one from further
+        // up stays.
+        if let tint = modifiers.tint, ShapeStyleSpec.parse(tint) != nil {
+            environment.tint = tint
         }
         return environment
     }

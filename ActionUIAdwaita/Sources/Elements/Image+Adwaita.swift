@@ -22,10 +22,10 @@
    GTK cannot decode shows nothing (Apple: the photo symbol), since telling would mean decoding it
    on every sync. A PDF is not an image on Linux.
  - An assetName names an icon of the icon theme, where Linux programs install their own images;
-   Linux has no asset catalogs. The app's bundle (AppBundle) is on the theme's search path, so an
-   image file named after the asset at its top level (Orb.png) is found. A runtime value is a theme
-   icon only when SymbolNames does not know the name: the theme has full-color icons for many symbol
-   names ("folder"). resourceName is a file of that name in the app's bundle.
+   Linux has no asset catalogs. The Assets folder of the app's bundle (AppBundle) is on the theme's
+   search path, so an image file named after the asset in it (Assets/Orb.png) is found. A runtime
+   value is a theme icon only when SymbolNames does not know the name: the theme has full-color
+   icons for many symbol names ("folder"). resourceName is a file of that name in the app's bundle.
 
  The three kinds are three widget types, so a value that turns a symbol into a file replaces the
  widget (widgetKind).

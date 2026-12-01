@@ -79,18 +79,15 @@ nonisolated(unsafe) private var containerParentWidgetClass: UnsafeMutablePointer
 }
 
 /// Makes `container`'s children the boxes of what `node` shows (syncContent): its children, or one
-/// template instance per content row.
+/// template instance per content row, in z order (ZOrder).
 @MainActor func syncContainerContent(_ node: RenderNode, _ container: WidgetPointer) {
-    var previous: WidgetPointer?
+    var children: [(widget: WidgetPointer, zIndex: Double)] = []
     syncContent(node, rowsOwner: container, insert: { child, _ in
-        let widget: WidgetPointer = child.outerWidget
-        if gtk_widget_get_parent(widget) != container || gtk_widget_get_prev_sibling(widget) != previous {
-            gtk_widget_insert_after(widget, container, previous)
-        }
-        previous = widget
+        children.append((child.outerWidget, ZOrder.zIndex(of: child)))
     }, remove: { child in
         gtk_widget_unparent(child.outerWidget)
     })
+    ZOrder.place(children, in: container)
 }
 
 private let templateRowsKey = AttachKey<TemplateRows>("actionui-template-rows")
@@ -121,24 +118,22 @@ private let templateRowsKey = AttachKey<TemplateRows>("actionui-template-rows")
     }
 }
 
-/// Makes `container`'s children the boxes of `elements`' nodes, in order: new ones are added,
-/// moved ones moved, removed ones taken out.
+/// Makes `container`'s children the boxes of `elements`' nodes, in z order (ZOrder), or in the
+/// elements' order when `sortsByZIndex` is false: new ones are added, moved ones moved, removed
+/// ones taken out.
 @MainActor func syncContainerChildren(_ node: RenderNode, _ container: WidgetPointer,
-                                      _ elements: [any ActionUIElementBase]) {
-    var previous: WidgetPointer?
+                                      _ elements: [any ActionUIElementBase], sortsByZIndex: Bool = true) {
+    var children: [(widget: WidgetPointer, zIndex: Double)] = []
     node.syncChildren(elements, insert: { child, _ in
-        let widget: WidgetPointer = child.outerWidget
-        // Already in place: nothing to do (gtk_widget_insert_after would still relayout).
-        if gtk_widget_get_parent(widget) != container || gtk_widget_get_prev_sibling(widget) != previous {
-            gtk_widget_insert_after(widget, container, previous)
-        }
-        previous = widget
+        children.append((child.outerWidget, sortsByZIndex ? ZOrder.zIndex(of: child) : 0))
     }, remove: { child in
         gtk_widget_unparent(child.outerWidget)
     })
+    ZOrder.place(children, in: container)
 }
 
-/// The visible children of a container widget, in order: the ones its layout places.
+/// The visible children of a container widget, in the elements' order (ZOrder.elementOrder, not
+/// the z order they draw in): the ones its layout places.
 @MainActor func layoutChildren(_ widget: WidgetPointer) -> [WidgetPointer] {
-    Gtk.Widget(widget).children.map(\.pointer).filter { gtk_widget_should_layout($0) != 0 }
+    ZOrder.elementOrder(widget).filter { gtk_widget_should_layout($0) != 0 }
 }

@@ -18,6 +18,10 @@
    size or hover background, as large as its content, as SwiftUI's plain button is.
  - The inherited controlSize makes it mini, small, large or extra large in macOS's proportions to
    GNOME's regular button (ControlSizeCSS); an icon without an imageScale scales with its font.
+ - The inherited tint: a bordered, automatic or borderless button draws its title and symbol in
+   it, as macOS draws a tinted bordered button's title; a borderedProminent one is filled with it
+   (the accent color, ModifierBox); a plain one keeps its text color, as SwiftUI's plain style
+   does. Not a destructive button's text, nor over the button's own foregroundStyle.
 */
 
 import CAdwaita
@@ -75,6 +79,7 @@ extension Button: ActionUIAdwaitaRenderer {
             ?? ControlSizeCSS.iconSize(node.environment.controlSize).map { ["-gtk-icon-size: \($0)px;"] } ?? []
         StyleSheet.shared.apply(iconSize, to: widget, slot: "iconSize")
         applyStyle(widget, node.environment.buttonStyle, role: props.role)
+        applyTextTint(widget, node, role: props.role)
         let content: ControlSizeCSS.ButtonContent = icon == nil ? .title : props.title.isEmpty ? .icon : .iconAndTitle
         StyleSheet.shared.apply(ControlSizeCSS.button(node.environment.controlSize, content: content,
                                                       plain: node.environment.buttonStyle == .plain,
@@ -109,6 +114,26 @@ extension Button: ActionUIAdwaitaRenderer {
         case .medium: return .medium
         case .large: return .large
         }
+    }
+
+    /// Draws the title and symbol of a bordered, automatic or borderless button in the tint, its own
+    /// or an ancestor's, as macOS draws a tinted bordered button's title (and a borderless one's).
+    /// A plain button keeps its text color, as SwiftUI's plain style does; a borderedProminent one is
+    /// filled with the tint (the accent, ModifierBox) and keeps the text drawn on it. The button's own
+    /// foregroundStyle wins: it sets the same widget's color (ModifierBox's "foreground" slot). A
+    /// destructive button is libadwaita's red one, its text drawn on the red.
+    static func applyTextTint(_ widget: WidgetPointer, _ node: RenderNode, role: Props.Role?) {
+        var declarations: [String] = []
+        switch node.environment.buttonStyle {
+        case .bordered?, .automatic?, .borderless?, nil:
+            if role != .destructive, BaseModifiers(node.properties).foregroundStyle.flatMap(ShapeStyleSpec.parse) == nil,
+               let tint = node.environment.tint.flatMap(ShapeStyleSpec.parse) {
+                declarations = ["color: \(ColorCSS.value(tint));"]
+            }
+        case .plain?, .borderedProminent?:
+            break
+        }
+        StyleSheet.shared.apply(declarations, to: widget, slot: "textTint")
     }
 
     /// libadwaita's style classes for the style and role, and plain's own CSS.

@@ -2,8 +2,8 @@
 /*
  Tests for resource lookup on Linux (AppBundle): the running program's folder as the bundle,
  whatever its name; a LoadableView name found beside the window's ActionUI JSON, beside the file an
- enclosing LoadableView loaded, and in the bundle; Image resourceName and assetName found in the
- bundle; the bundle's Info.plist read (flat, or in the macOS Contents layout), with its icon found in the resources,
+ enclosing LoadableView loaded, and in the bundle; Image resourceName found in the bundle and
+ assetName in its Assets folder, not at its top level; the bundle's Info.plist read (flat, or in the macOS Contents layout), with its icon found in the resources,
  its version and its copyright line.
 */
 
@@ -104,13 +104,19 @@ final class AppBundleTests: XCTestCase {
         let bundle = try folder()
         let png = TestImages.png(width: 12, height: 8)
         try Data(png).write(to: URL(fileURLWithPath: bundle).appendingPathComponent("photo.png"))
-        try Data(png).write(to: URL(fileURLWithPath: bundle).appendingPathComponent("BundleOrb.png"))
+        let assets = URL(fileURLWithPath: bundle).appendingPathComponent("Assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        try Data(png).write(to: assets.appendingPathComponent("BundleOrb.png"))
+        // An image at the bundle's top level is a resource, not an asset.
+        try Data(png).write(to: URL(fileURLWithPath: bundle).appendingPathComponent("TopLevelOrb.png"))
         ActionUIConfiguration.updateForTesting { $0.resourceFolder = bundle }
-        let node = try render(#"{"type": "HStack", "id": 1, "children": [{"type": "Image", "id": 2, "properties": {"resourceName": "photo.png"}}, {"type": "Image", "id": 3, "properties": {"assetName": "BundleOrb"}}]}"#)
+        let node = try render(#"{"type": "HStack", "id": 1, "children": [{"type": "Image", "id": 2, "properties": {"resourceName": "photo.png"}}, {"type": "Image", "id": 3, "properties": {"assetName": "BundleOrb"}}, {"type": "Image", "id": 4, "properties": {"assetName": "TopLevelOrb"}}]}"#)
         let resource = try XCTUnwrap(node.childNodes[2])
         XCTAssertEqual(typeName(resource.widget), "GtkPicture")
         let asset = try XCTUnwrap(node.childNodes[3])
-        XCTAssertEqual(swiftString(gtk_image_get_icon_name(opaque(asset.widget))), "BundleOrb", "the bundle's image, not the missing-image icon")
+        XCTAssertEqual(swiftString(gtk_image_get_icon_name(opaque(asset.widget))), "BundleOrb", "the Assets folder's image, not the missing-image icon")
+        let topLevel = try XCTUnwrap(node.childNodes[4])
+        XCTAssertEqual(swiftString(gtk_image_get_icon_name(opaque(topLevel.widget))), SymbolNames.missing, "not an asset outside the Assets folder")
     }
 
     /// An Info.plist of these keys (string values), with the DOCTYPE line Xcode and plutil write.

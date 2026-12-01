@@ -26,10 +26,23 @@ final class ColorCSSTests: XCTestCase {
         XCTAssertEqual(ColorCSS.value(.named(.accentColor)), "var(--accent-color)")
         XCTAssertEqual(ColorCSS.value(.named(.blue)), "var(--blue-3)")
         XCTAssertEqual(ColorCSS.value(.named(.clear)), "transparent")
-        XCTAssertEqual(ColorCSS.value(.named(.indigo)), "#5856d6")
+        XCTAssertEqual(ColorCSS.value(.named(.indigo)), "var(--actionui-indigo)")
         // Every name has a value.
         for name in ColorName.allCases {
             XCTAssertFalse(ColorCSS.value(.named(name)).isEmpty, "\(name)")
+        }
+    }
+
+    func testAppleHueVariables() {
+        let light = ColorCSS.appleHueVariables(dark: false)
+        let dark = ColorCSS.appleHueVariables(dark: true)
+        XCTAssertTrue(light.hasPrefix(":root {"))
+        XCTAssertTrue(light.contains("--actionui-indigo: #6155f5;"), light)
+        XCTAssertTrue(dark.contains("--actionui-indigo: #6d7cff;"), dark)
+        // Leading zeros kept.
+        XCTAssertTrue(light.contains("--actionui-mint: #00c8b3;"), light)
+        for name in ColorCSS.appleHues.keys {
+            XCTAssertTrue(light.contains("\(ColorCSS.variable(name)): #"), "\(name)")
         }
     }
 

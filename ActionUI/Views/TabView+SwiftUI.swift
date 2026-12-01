@@ -42,9 +42,10 @@ extension TabView: ActionUISwiftUIRenderer {
                     let tabConfig = child.properties
                     let title = tabConfig["title"] as? String ?? "Tab \(index + 1)"
                     
-                    let assetImage = tabConfig["assetimage"] as? String
+                    let images = Self.tabImages(tabConfig)
+                    let assetImage = images.assetImage
                     // one of them is expected to be non-nil. fall back to something
-                    let systemImage = tabConfig["systemImage"] as? String ?? ((assetImage == nil) ? "questionmark.square.dashed" : nil)
+                    let systemImage = images.systemImage ?? ((assetImage == nil) ? "questionmark.square.dashed" : nil)
                     
                     let badge = tabConfig["badge"]
                     
@@ -88,7 +89,7 @@ extension TabView: ActionUISwiftUIRenderer {
                     // Extract tab metadata
                     let tabConfig = child.properties
                     let title = tabConfig["title"] as? String ?? "Tab \(index + 1)"
-                    let systemImage = tabConfig["systemImage"] as? String
+                    let images = Self.tabImages(tabConfig)
                     let badge = tabConfig["badge"]
                     
                     // Extract content element
@@ -97,11 +98,7 @@ extension TabView: ActionUISwiftUIRenderer {
                         
                         ActionUIView(element: contentElement, model: contentModel, windowUUID: windowUUID)
                             .tabItem {
-                                if let systemImage = systemImage {
-                                    SwiftUI.Label(title, systemImage: systemImage)
-                                } else {
-                                    SwiftUI.Text(title)
-                                }
+                                tabItemLabel(title, images)
                             }
                             .applyBadge(badge)
                             .tag(index)
@@ -109,11 +106,7 @@ extension TabView: ActionUISwiftUIRenderer {
                         // Fallback if no content is provided
                         SwiftUI.EmptyView()
                             .tabItem {
-                                if let systemImage = systemImage {
-                                    SwiftUI.Label(title, systemImage: systemImage)
-                                } else {
-                                    SwiftUI.Text(title)
-                                }
+                                tabItemLabel(title, images)
                             }
                             .applyBadge(badge)
                             .tag(index)
@@ -123,6 +116,12 @@ extension TabView: ActionUISwiftUIRenderer {
         }
     }
     
+    /// A tab's images: its "systemImage" and its "assetImage" (an image in the app's asset
+    /// catalog). A tab with both shows the system image.
+    static func tabImages(_ tabConfig: [String: Any]) -> (systemImage: String?, assetImage: String?) {
+        (tabConfig["systemImage"] as? String, tabConfig["assetImage"] as? String)
+    }
+
     static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, element, windowUUID, properties, logger in
         var modifiedView = view
         let props = Props(properties)
@@ -184,6 +183,19 @@ private extension SwiftUI.View {
         } else {
             self
         }
+    }
+}
+
+/// A legacy tab item's label: the title with the tab's system image, else its asset image, else
+/// the title alone.
+@ViewBuilder
+private func tabItemLabel(_ title: String, _ images: (systemImage: String?, assetImage: String?)) -> some SwiftUI.View {
+    if let systemImage = images.systemImage {
+        SwiftUI.Label(title, systemImage: systemImage)
+    } else if let assetImage = images.assetImage {
+        SwiftUI.Label(title, image: assetImage)
+    } else {
+        SwiftUI.Text(title)
     }
 }
 

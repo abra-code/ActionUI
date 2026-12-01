@@ -32,6 +32,19 @@
           "text": "Settings"
         }
       }
+    },
+    {
+      "type": "Tab",
+      "properties": {
+        "title": "Orb",
+        "assetImage": "Orb"
+      },
+      "content": {
+        "type": "Text",
+        "properties": {
+          "text": "This tab's icon in the sidebar is the Orb image from the app's asset catalog (assetImage)."
+        }
+      }
     }
   ]
 }

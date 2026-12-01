@@ -223,6 +223,75 @@ final class ButtonRendererTests: XCTestCase {
         XCTAssertEqual(classes(ok), [], "a changed style takes its classes away")
     }
 
+    /// True when `node`'s button and its label are drawn in a strong blue (the tint below).
+    private func drawnBlue(_ node: RenderNode) throws -> Bool {
+        var color = GdkRGBA()
+        gtk_widget_get_color(node.widget, &color)
+        var label = GdkRGBA()
+        gtk_widget_get_color(try XCTUnwrap(gtk_button_get_child(button(node))), &label)
+        return color.blue > 0.7 && color.red < 0.4 && label.blue > 0.7 && label.red < 0.4
+    }
+
+    func testAnInheritedTintColorsTheTextOfBorderedAndBorderlessButtonsOnly() throws {
+        let root = try render(#"""
+            {"type": "VStack", "id": 1, "properties": {"tint": "blue"}, "children": [
+              {"type": "Button", "id": 2, "properties": {"title": "Bordered", "buttonStyle": "bordered"}},
+              {"type": "Button", "id": 3, "properties": {"title": "Default"}},
+              {"type": "Button", "id": 4, "properties": {"title": "Borderless", "buttonStyle": "borderless"}},
+              {"type": "Button", "id": 5, "properties": {"title": "Plain", "buttonStyle": "plain"}},
+              {"type": "Button", "id": 6, "properties": {"title": "Prominent", "buttonStyle": "borderedProminent"}},
+              {"type": "Button", "id": 7, "properties": {"title": "Delete", "role": "destructive"}},
+              {"type": "Button", "id": 8, "properties": {"title": "Own", "foregroundStyle": "green"}}]}
+            """#)
+        let node = { (id: Int) in try XCTUnwrap(root.childNodes[id]) }
+        XCTAssertTrue(try drawnBlue(node(2)), "bordered: the title in the tint")
+        XCTAssertTrue(try drawnBlue(node(3)), "the default style is bordered")
+        XCTAssertTrue(try drawnBlue(node(4)), "borderless too")
+        XCTAssertFalse(try drawnBlue(node(5)), "plain keeps its text color")
+        XCTAssertFalse(try drawnBlue(node(6)), "prominent: filled with the tint, its text drawn on it")
+        XCTAssertFalse(try drawnBlue(node(7)), "a destructive button's text is drawn on its red")
+        XCTAssertFalse(try drawnBlue(node(8)), "its own foregroundStyle wins")
+
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "tint", value: "red")
+        AdwaitaTestHost.drainMainLoop()
+        var color = GdkRGBA()
+        gtk_widget_get_color(try node(2).widget, &color)
+        XCTAssertTrue(color.red > 0.7 && color.blue < 0.4, "a changed tint reaches the title")
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 3, propertyName: "tint", value: "blue")
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertTrue(try drawnBlue(node(3)), "the button's own tint")
+    }
+
+    func testTheAccentColorAsATintDrawsTheTitleInTheAccent() throws {
+        // tint accentColor sets the accent variables to themselves (ModifierBox); the title must
+        // still be drawn in the accent, not lose its color.
+        let root = try render(#"""
+            {"type": "VStack", "id": 1, "children": [
+              {"type": "VStack", "id": 2, "properties": {"tint": "accentColor"}, "children": [
+                {"type": "Button", "id": 3, "properties": {"title": "Accent"}}]},
+              {"type": "Button", "id": 4, "properties": {"title": "Theme"}},
+              {"type": "Button", "id": 5, "properties": {"title": "Prominent", "buttonStyle": "borderedProminent"}}]}
+            """#)
+        var tinted = GdkRGBA()
+        gtk_widget_get_color(try XCTUnwrap(root.childNodes[2]?.childNodes[3]).widget, &tinted)
+        var theme = GdkRGBA()
+        gtk_widget_get_color(try XCTUnwrap(root.childNodes[4]).widget, &theme)
+        XCTAssertTrue(abs(tinted.red - theme.red) > 0.1 || abs(tinted.green - theme.green) > 0.1 || abs(tinted.blue - theme.blue) > 0.1,
+                      "drawn in the accent, not the theme's text color: \(tinted) vs \(theme)")
+    }
+
+    func testATintOrForegroundStyleThatIsNoColorIsLeftOut() throws {
+        let root = try render(#"""
+            {"type": "VStack", "id": 1, "properties": {"tint": "blue"}, "children": [
+              {"type": "VStack", "id": 2, "properties": {"tint": "notAColor"}, "children": [
+                {"type": "Button", "id": 3, "properties": {"title": "Inner"}}]},
+              {"type": "Button", "id": 4, "properties": {"title": "Own", "foregroundStyle": "notAColor"}}]}
+            """#)
+        let inner = try XCTUnwrap(root.childNodes[2]?.childNodes[3])
+        XCTAssertTrue(try drawnBlue(inner), "the tint from further up stays")
+        XCTAssertTrue(try drawnBlue(try XCTUnwrap(root.childNodes[4])), "a foregroundStyle that is no color does not win")
+    }
+
     func testAPlainButtonIsAsLargeAsItsContent() throws {
         let root = try render(#"""
             {"type": "HStack", "id": 1, "children": [

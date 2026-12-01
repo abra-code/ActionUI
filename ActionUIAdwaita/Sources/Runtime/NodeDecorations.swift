@@ -137,9 +137,10 @@ final class NodeDecorations {
     /// parent's, with only the element's settings SwiftUI applies after the view
     /// (View.applyModifiers' order): textSelection and multilineTextAlignment come after the
     /// background and before the overlay and the inset, buttonStyle and labelsHidden after all
-    /// three. A tracked read of the element's properties.
+    /// three. Not tint, which comes before all three. A tracked read of the element's properties.
     static func environment(for place: DecorationMarker.Place, of element: RenderNode) -> Environment {
         var modifiers = BaseModifiers(element.properties)
+        modifiers.tint = nil
         if place != .background {
             modifiers.multilineTextAlignment = nil
             modifiers.textSelection = nil

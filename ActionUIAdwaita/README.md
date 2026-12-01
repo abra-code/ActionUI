@@ -53,7 +53,45 @@ Scripts/make-linux-demo-bundle.sh ActionUIAdwaita/Apps/.build/release /tmp     #
 Scripts/linux-app-entry.py install /tmp/ActionUIDemo.app  # optional: the demo in the desktop's app list
 ```
 
-`ActionUIDemo.app` is a plain folder: the program, stripped (about 17 MB), beside its documents and images, its `Info.plist` and its icon (both from `ActionUIAdwaita/DemoBundle`). The program finds its documents in the folder it runs from.
+`ActionUIDemo.app` is a plain folder: the program, stripped (about 17 MB), beside its documents and images, its `Info.plist` and its icon (both from `ActionUIAdwaita/DemoBundle`), and the test app's asset images in `Assets/`. The program finds its documents in the folder it runs from (below, "An app's own files").
+
+## An app's own files: resources and assets
+
+Linux has no app bundles and no asset catalogs. An ActionUI app ships as a plain folder holding its program and its files, named `MyApp.app` by the convention carried over from Apple (the name is not required), and ActionUI looks for the app's own files there, never in the current folder:
+
+```
+MyApp.app/
+  MyApp            the program (or, for Python and Node.js, the main script)
+  Info.plist       the app's ID, name, icon, version (below, "Info.plist")
+  MyApp.svg        the icon Info.plist names
+  Main.json, Settings.json, sheet.html, userscript.js, photo.png ...   the resources
+  Assets/          the app's asset images, each file named after its asset
+    Orb.png, Logo.svg ...   (named in the JSON as "Orb", "Logo")
+```
+
+- **Resources** are named in the JSON by their whole file name, extension included, as on Apple and Windows: a LoadableView's `"name": "Settings.json"`, an Image's `"resourceName": "photo.png"`. A WebView user script's `resourceName` is the one exception: as on Apple, `.js` may be left out (`"resourceName": "userscript"` finds `userscript.js`). A LoadableView's name is looked for first beside the JSON that holds it (the file an enclosing LoadableView loaded, else the window's own file), then in the app's folder; other resources only in the app's folder.
+- **Assets** are named in the JSON without an extension, as an asset in an Xcode asset catalog is: an Image's `"assetName": "Orb"`, a Button's, Label's or Tab's `"assetImage": "Orb"`, a Canvas image's `assetName`. On Linux the asset is the image file of that name in the `Assets` folder, `Assets/Orb.png` or `Assets/Orb.svg`, the same folder Windows uses. The `Assets` folder is put on GTK's icon theme search path, so an asset is an icon of the theme:
+  - The icon theme reads PNG, SVG and XPM files; a JPEG or another format in `Assets` is not found on Linux, though Windows shows it.
+  - The name is matched with its case (`"orb"` does not find `Orb.png`), where Windows ignores case; and it is given without the extension (`"Orb.png"` finds nothing).
+  - An asset is drawn as an icon, at the size of a symbol in the same place, whatever its pixel size: in an Image, 1.1 em of its font (0.9 and 1.4 em with imageScale small and large), in a button 16 pixels, in a tab the switcher's size. On Apple an asset image is drawn at its own size, so an Image showing a larger picture from `Assets` is `resizable` with a `frame` on Linux, which scales it to the frame; or the picture is a resource (`resourceName`), which is drawn at its pixel size.
+  - A file whose name ends in `-symbolic` (`Assets/Star-symbolic.svg`, named `"Star-symbolic"`) is recolored with the text color, as GTK recolors symbolic icons; other files keep their colors.
+  - A name the app has no image for is an icon of the desktop's icon theme when the theme has one (`"folder"` shows the theme's folder), else the missing-image symbol; a Canvas draws nothing for it, and a tab shows the missing-image symbol.
+  - An image file at the app's top level is a resource, not an asset: `"assetName": "photo"` does not find `photo.png` there.
+  - The app's icon given in code by name (`actionUIAppSetIcon("MyApp")` and its counterparts) is looked up as an asset, in `Assets`, then in the desktop's icon theme; `CFBundleIconFile` in `Info.plist` names a file beside it instead.
+- A name with a folder in it (`a/b.json`, `../b.json`) finds nothing.
+- These folders are also the app's own files for the trust policy: ActionUI JSON loaded from the app's folder is trusted, as the app's own, and its WindowGroup commands join the menu.
+
+**The macOS layout.** An app folder may also have the macOS bundle layout, one folder for both systems: the Linux program in `Contents/Linux`, the resources in `Contents/Resources`, and `Info.plist` in `Contents`, which is found there by itself. The resources are not: the program names `Contents/Resources` as its resource folder (below), and the assets are then in `Contents/Resources/Assets`. Without that, both are looked for in `Contents/Linux`, the program's folder.
+
+**A host that names its resource folder.** A program whose files are elsewhere, or a host whose program is an interpreter (`python3`, `node`, whose folder must never be searched or trusted), names the folder itself, before the first window loads. That folder is then used alone, in place of the program's, and its `Assets` folder holds the assets:
+
+| Host | How it names the folder |
+|---|---|
+| Swift | `AdwaitaApplication.shared.resourceFolder = path` |
+| C, C++ | `actionUIAppSetResourceFolder(path)` (`ActionUIApp.h`), or `actionUISetConfigurationJSON("{\"resourceFolder\": ...}")` (`ActionUIC.h`) |
+| Python | `actionui.Application(resource_folder="ui")`; without it, the main script's folder |
+| Node.js | `new actionui.Application({ resourceFolder: path.join(__dirname, 'ui') })`, or `actionui.configure({ resourceFolder })`; without it, the main script's folder |
+| Rust | `app.set_resource_folder(Some(path))` (`App`) |
 
 ## Info.plist
 

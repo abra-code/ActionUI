@@ -143,6 +143,20 @@ final class NodeDecorationsTests: XCTestCase {
         XCTAssertEqual(gtk_label_get_justify(OpaquePointer(overlay.widget)), GTK_JUSTIFY_LEFT)
     }
 
+    func testTheElementsTintDoesNotReachAnOverlayButton() throws {
+        // SwiftUI applies tint before the overlay, so a bordered Button there keeps its text color.
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "children": [
+              {"type": "Text", "id": 2, "properties": {"text": "Main", "tint": "blue"},
+               "overlay": {"type": "Button", "id": 6, "properties": {"title": "Over"}}}]}
+            """#)
+        let node = try XCTUnwrap(root.childNodes[2])
+        let overlay = try XCTUnwrap(node.decorations?.overlay)
+        var color = GdkRGBA()
+        gtk_widget_get_color(overlay.widget, &color)
+        XCTAssertFalse(color.blue > 0.7 && color.red < 0.4, "not the element's tint")
+    }
+
     func testAChangeToTheElementsParentReachesTheViews() throws {
         // The overlay view inherits the parent's multilineTextAlignment, not the element's (applied
         // before it), so a change on the parent reaches it though the element's environment stays.

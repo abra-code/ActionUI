@@ -102,6 +102,27 @@
           }
         ]
       }
+    },
+    {
+      "type": "Tab",
+      "properties": {
+        "title": "Orb",
+        "assetImage": "Orb"
+      },
+      "content": {
+        "type": "VStack",
+        "properties": { "spacing": 20, "padding": "default" },
+        "children": [
+          {
+            "type": "Text",
+            "properties": { "text": "Asset Image Tab", "font": "headline" }
+          },
+          {
+            "type": "Text",
+            "properties": { "text": "This tab's icon is the Orb image from the app's asset catalog (assetImage), with no systemImage. macOS shows tab icons only in the overflow menu (and in the sidebar of TabView.sidebarAdaptable); iOS shows them in the tab bar." }
+          }
+        ]
+      }
     }
   ]
 }

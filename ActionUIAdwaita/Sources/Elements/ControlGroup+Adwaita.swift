@@ -9,6 +9,8 @@
    each element sits in its ModifierBox; fixed rules (StyleSheet.installFixedRules) apply the same
    corners and 1-pixel overlap to the buttons inside the boxes: a Button, a toggle button, and a
    menubutton or dropdown that is an element's own widget.
+ - The children stay in the elements' order whatever their zIndex (syncContainerChildren), as
+   the linked corners follow sibling order and the joined buttons never overlap.
  - The title is not shown, as macOS shows none for a control group outside a menu or toolbar.
  - A child's padding and frame are left out (childBoxModifiers): macOS draws the group from its
    buttons' titles and ignores both (measured: three buttons with padding are 198 x 24 points, as
@@ -55,6 +57,8 @@ extension ControlGroup: ActionUIAdwaitaRenderer {
 
     static func update(_ widget: WidgetPointer, _ node: RenderNode) {
         StackLayout.configure(widget, spacing: 0, alignment: .center)
-        syncContainerChildren(node, widget, node.subviews("children"))
+        // In the elements' order whatever their zIndex: the linked style's corners follow the
+        // siblings (:first-child, :last-child), and the joined buttons never overlap.
+        syncContainerChildren(node, widget, node.subviews("children"), sortsByZIndex: false)
     }
 }
