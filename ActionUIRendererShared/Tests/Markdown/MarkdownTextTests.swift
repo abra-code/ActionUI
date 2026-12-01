@@ -1,8 +1,9 @@
 // Tests/Markdown/MarkdownTextTests.swift
 /*
- Tests for markdown as SwiftUI's Text shows it on Linux: the characters and inline styles of the
- AttributedString, against what Apple's AttributedString(markdown:) gives on macOS 27 for the same
- source (measured), and the Pango markup the GtkLabel draws. No display is needed.
+ Tests for markdown as SwiftUI's Text shows it on Linux and Windows: the characters and inline styles
+ of the AttributedString, against what Apple's AttributedString(markdown:) gives on macOS 27 for the
+ same source (measured). The Pango markup GTK draws it from is tested in
+ ActionUIAdwaita/Tests/Markdown/MarkdownPangoTests.swift. No display is needed.
 */
 
 import XCTest
@@ -49,18 +50,12 @@ final class MarkdownTextTests: XCTestCase {
         ])
     }
 
-    func testPangoMarkup() {
-        XCTAssertNil(MarkdownText.pangoMarkup(MarkdownText.attributedString(markdown: "just text, a < b")),
-                     "no styles: the label shows plain text")
-        XCTAssertEqual(MarkdownText.pangoMarkup(MarkdownText.attributedString(markdown: "**a** *b* ~~c~~ `d` <e>")),
-                       "<b>a</b> <i>b</i> <s>c</s> <tt>d</tt> &lt;e&gt;")
-        XCTAssertEqual(MarkdownText.pangoMarkup(MarkdownText.attributedString(markdown: "[go **now**](https://e.com/?a=1&b='2') x")),
-                       "<a href=\"https://e.com/?a=1&amp;b=&#39;2&#39;\">go <b>now</b></a> x",
-                       "one <a> around the runs of a link, its URL escaped")
-    }
-
-    func testEscapingFollowsGMarkup() {
-        XCTAssertEqual(MarkdownText.escaped("a&b<c>d\"e'f\u{1}g\u{7F}h\u{85}i\u{9F}j\tk"),
-                       "a&amp;b&lt;c&gt;d&quot;e&#39;f&#x1;g&#x7f;h\u{85}i&#x9f;j\tk")
+    func testStylesOrLinksDecideBetweenRunsAndPlainText() {
+        XCTAssertFalse(MarkdownText.hasStylesOrLinks(MarkdownText.attributedString(markdown: "just text, a < b")),
+                       "no styles: a renderer shows plain text")
+        XCTAssertFalse(MarkdownText.hasStylesOrLinks(AttributedString("a plain value")))
+        XCTAssertTrue(MarkdownText.hasStylesOrLinks(MarkdownText.attributedString(markdown: "plain and **bold**")))
+        XCTAssertTrue(MarkdownText.hasStylesOrLinks(MarkdownText.attributedString(markdown: "see https://example.com")),
+                      "an autolink alone counts")
     }
 }

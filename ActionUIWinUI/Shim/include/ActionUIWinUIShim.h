@@ -239,6 +239,21 @@ typedef enum ActionUIWinUITextAlignment {
 } ActionUIWinUITextAlignment;
 // How the lines of a wrapping text line up in its width (left to right only: leading is the left).
 ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetAlignment(ActionUIWinUIObject *textBlock, ActionUIWinUITextAlignment alignment);
+// Removes the TextBlock's text, for the runs added next (a Text's markdown); actionUIWinUITextBlockSetText
+// replaces the runs again with its plain text.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockClearRuns(ActionUIWinUIObject *textBlock);
+// Adds `text` (UTF-8) after the TextBlock's runs, in `style` (ActionUIWinUIRunStyle flags, below), in the
+// TextBlock's own font, size and color otherwise.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockAddRun(ActionUIWinUIObject *textBlock, const char *text, uint32_t style);
+// Adds a line break after the TextBlock's runs: the next run starts a new line.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockAddLineBreak(ActionUIWinUIObject *textBlock);
+// Adds `text` as a link after the TextBlock's runs, in `style`, in the theme's link color and underlined:
+// handler(context) runs when the user clicks it or invokes it from the keyboard, and opens nothing itself
+// (the caller judges and opens the address). destroyContext as for the events below: when the link goes
+// (actionUIWinUITextBlockClearRuns, actionUIWinUITextBlockSetText or the TextBlock's end).
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockAddLink(ActionUIWinUIObject *textBlock, const char *text, uint32_t style,
+                                                      ActionUIWinUICallback handler, void *context,
+                                                      ActionUIWinUICallback destroyContext);
 
 // MARK: - Events
 
@@ -660,7 +675,8 @@ ACTIONUI_WINUI_API bool actionUIWinUITextBoxOnSubmit(ActionUIWinUIObject *textBo
 // when the element has no peer or the peer cannot be invoked.
 ACTIONUI_WINUI_API bool actionUIWinUIAutomationInvoke(ActionUIWinUIObject *element);
 // Invokes the `index`th element (from 0) inside `element` that can be invoked, in the visual tree's order
-// (a Stepper's minus, then plus); fails when there is none at that index.
+// (a Stepper's minus, then plus; the links in a TextBlock's or RichTextBlock's text, for one of those); fails when
+// there is none at that index.
 ACTIONUI_WINUI_API bool actionUIWinUIAutomationInvokePart(ActionUIWinUIObject *element, int32_t index);
 // Selects the `index`th element (from 0) inside `element` that can be selected (UI Automation's
 // SelectionItem pattern: a selector bar's items, a list's rows, in the visual tree's order), as a user's

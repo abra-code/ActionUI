@@ -12,7 +12,7 @@
 //   --toggle ID              the same with UI Automation's Toggle (a Toggle turns over)
 //   --invoke-row ID ROW      the same with the element List ID shows in row ROW (from 0; a Button cell)
 //   --invoke-part ID N       the same with the Nth part (from 0) of element ID that can be invoked (a
-//                            Stepper's minus is 0, its plus 1)
+//                            Stepper's minus is 0, its plus 1; a Text's Nth link in its markdown)
 //   --select-part ID N       the same with UI Automation's SelectionItem and the Nth part (from 0) of
 //                            element ID that can be selected (a TabView's tab, a List's row)
 //   --set-text ID TEXT       the same with UI Automation's SetValue (a TextField's text, as typed; a

@@ -34,8 +34,34 @@ automation::Provider::IInvokeProvider invokerFor(mux::UIElement const &element) 
     return pattern != nullptr ? pattern.try_as<automation::Provider::IInvokeProvider>() : nullptr;
 }
 
-// The elements under `node` (not itself) that can be invoked, in the visual tree's order, depth first; the
-// inside of one that can is not searched.
+// Adds the links in `element`'s text when it is a TextBlock or a RichTextBlock (a Text's markdown, a RichText), in
+// the text's order, and returns true; false for any other element. A link is a text element, not in the visual
+// tree: its automation peer is one of the block's peer's children.
+bool collectTextLinkInvokers(mux::UIElement const &element, std::vector<automation::Provider::IInvokeProvider> &found) {
+    if (element.try_as<muxc::TextBlock>() == nullptr && element.try_as<muxc::RichTextBlock>() == nullptr) {
+        return false;
+    }
+    automation::Peers::AutomationPeer peer = automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(element);
+    if (peer == nullptr) {
+        return true;
+    }
+    auto children = peer.GetChildren();
+    if (children == nullptr) {
+        return true;
+    }
+    for (automation::Peers::AutomationPeer const &child : children) {
+        wf::IInspectable pattern = child.GetPattern(automation::Peers::PatternInterface::Invoke);
+        if (pattern != nullptr) {
+            if (automation::Provider::IInvokeProvider invoker = pattern.try_as<automation::Provider::IInvokeProvider>()) {
+                found.push_back(invoker);
+            }
+        }
+    }
+    return true;
+}
+
+// The elements under `node` (not itself) that can be invoked, in the visual tree's order, depth first, with the
+// links in a text block's text; the inside of one that can is not searched.
 void collectInvokers(mux::DependencyObject const &node, std::vector<automation::Provider::IInvokeProvider> &found) {
     int32_t count = media::VisualTreeHelper::GetChildrenCount(node);
     for (int32_t index = 0; index < count; ++index) {
@@ -43,6 +69,9 @@ void collectInvokers(mux::DependencyObject const &node, std::vector<automation::
         if (mux::UIElement element = child.try_as<mux::UIElement>()) {
             if (automation::Provider::IInvokeProvider invoker = invokerFor(element)) {
                 found.push_back(invoker);
+                continue;
+            }
+            if (collectTextLinkInvokers(element, found)) {
                 continue;
             }
         }
@@ -700,7 +729,11 @@ bool actionUIWinUIAutomationInvoke(ActionUIWinUIObject *element) {
 bool actionUIWinUIAutomationInvokePart(ActionUIWinUIObject *element, int32_t index) {
     return guarded("automation invoke part", [&]() {
         std::vector<automation::Provider::IInvokeProvider> found;
-        collectInvokers(objectAs<mux::UIElement>(element, L"UIElement"), found);
+        mux::UIElement root = objectAs<mux::UIElement>(element, L"UIElement");
+        // A text block's parts are the links in its text; any other element's, those under it.
+        if (!collectTextLinkInvokers(root, found)) {
+            collectInvokers(root, found);
+        }
         if (index < 0 || static_cast<size_t>(index) >= found.size()) {
             return fail("automation invoke part", "no such part can be invoked");
         }

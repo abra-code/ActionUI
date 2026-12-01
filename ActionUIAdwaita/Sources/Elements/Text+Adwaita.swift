@@ -8,7 +8,8 @@
 
  - The value (a String or an AttributedString set at run time) takes precedence over the markdown
    and text properties, as on Apple. Markdown is shown as SwiftUI's Text shows it (inline styles and
-   links, Markdown/MarkdownText.swift), drawn from Pango markup; its links open in the user's browser
+   links, ActionUIRendererShared/Sources/Markdown/MarkdownText.swift), drawn from Pango markup
+   (Markdown/MarkdownText+Pango.swift); its links open in the user's browser
    through GTK's own handler, as SwiftUI's Text opens them with the system. A label with a link
    takes no keyboard focus either, as SwiftUI's Text on macOS.
  - An empty Text keeps one line's height, as on Apple. Apple needs a zero-width space for that; an

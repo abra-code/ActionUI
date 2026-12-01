@@ -1,6 +1,6 @@
-// Text.cpp - TextBlock, WinUI's read-only text.
+// Text.cpp - TextBlock, WinUI's read-only text: a plain text, or runs in inline styles and links (a Text's markdown).
 
-#include "ShimInternal.h"
+#include "RunStyle.h"
 
 using namespace actionui_winui;
 
@@ -55,6 +55,48 @@ bool actionUIWinUITextBlockSetAlignment(ActionUIWinUIObject *textBlock, ActionUI
         objectAs<muxc::TextBlock>(textBlock, L"TextBlock").TextAlignment(wanted);
         return true;
     });
+}
+
+bool actionUIWinUITextBlockClearRuns(ActionUIWinUIObject *textBlock) {
+    return guarded("text block clear runs", [&]() {
+        objectAs<muxc::TextBlock>(textBlock, L"TextBlock").Inlines().Clear();
+        return true;
+    });
+}
+
+bool actionUIWinUITextBlockAddRun(ActionUIWinUIObject *textBlock, const char *text, uint32_t style) {
+    return guarded("text block add run", [&]() {
+        winrt::Microsoft::UI::Xaml::Documents::Run run;
+        run.Text(toHString(text));
+        applyRunStyle(run, style, 0);
+        objectAs<muxc::TextBlock>(textBlock, L"TextBlock").Inlines().Append(run);
+        return true;
+    });
+}
+
+bool actionUIWinUITextBlockAddLineBreak(ActionUIWinUIObject *textBlock) {
+    return guarded("text block add line break", [&]() {
+        objectAs<muxc::TextBlock>(textBlock, L"TextBlock").Inlines().Append(winrt::Microsoft::UI::Xaml::Documents::LineBreak());
+        return true;
+    });
+}
+
+bool actionUIWinUITextBlockAddLink(ActionUIWinUIObject *textBlock, const char *text, uint32_t style,
+                                   ActionUIWinUICallback handler, void *context, ActionUIWinUICallback destroyContext) {
+    return registerHandler("text block add link", handler, context, destroyContext,
+                           [&](std::shared_ptr<EventHandler> const &holder) {
+                               muxc::TextBlock typed = objectAs<muxc::TextBlock>(textBlock, L"TextBlock");
+                               winrt::Microsoft::UI::Xaml::Documents::Hyperlink link;
+                               winrt::Microsoft::UI::Xaml::Documents::Run run;
+                               run.Text(toHString(text));
+                               // On the run, which takes every style (strikethrough included); the link gives
+                               // its color and underline.
+                               applyRunStyle(run, style, 0);
+                               link.Inlines().Append(run);
+                               // The handler decides what opens: no NavigateUri.
+                               link.Click([holder](auto &&, auto &&) { holder->fire(); });
+                               typed.Inlines().Append(link);
+                           });
 }
 
 } // extern "C"

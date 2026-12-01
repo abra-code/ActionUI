@@ -1,9 +1,11 @@
 // Sources/Markdown/MarkdownText.swift
 /*
- Markdown as SwiftUI's Text shows it, for Text on GTK. The source is parsed with RichText's parser
- (copied into Markdown/RichText by Scripts/sync-richtext-markdown.sh), which follows Apple's parser
+ Markdown as SwiftUI's Text shows it, for Text on Linux and Windows. The source is parsed with
+ RichText's parser (copied into Markdown/RichText by Scripts/sync-richtext-markdown.sh), which follows Apple's parser
  (cmark-gfm, behind AttributedString(markdown:)) for common input. The document becomes an
- AttributedString with the same characters Apple's has, and the GtkLabel draws it from Pango markup.
+ AttributedString with the same characters Apple's has. The GtkLabel draws it from Pango markup
+ (ActionUIAdwaita/Sources/Markdown/MarkdownText+Pango.swift), WinUI's TextBlock from its runs
+ (ActionUIWinUI/Sources/Elements/Text+WinUI.swift).
 
  - Inline styles only, as SwiftUI's Text draws: bold, italic, strikethrough, code (monospaced) and
    links, autolinks included. Blocks run together with no separator, as in Apple's
@@ -36,6 +38,12 @@ enum MarkdownStyleAttribute: AttributedStringKey {
 }
 
 enum MarkdownText {
+    /// Whether a run of `attributed` has a markdown style or a link: when not, a renderer shows its
+    /// characters as plain text.
+    static func hasStylesOrLinks(_ attributed: AttributedString) -> Bool {
+        attributed.runs.contains { $0.link != nil || !($0[MarkdownStyleAttribute.self] ?? []).isEmpty }
+    }
+
     /// The markdown as the AttributedString SwiftUI's Text shows.
     static func attributedString(markdown: String) -> AttributedString {
         var result = AttributedString()
@@ -101,71 +109,5 @@ enum MarkdownText {
                 run("\n", style)
             }
         }
-    }
-
-    /// Pango markup for the GtkLabel, with GtkLabel's <a href> for links; nil when no run has a
-    /// style or a link, so the label shows the plain text.
-    static func pangoMarkup(_ attributed: AttributedString) -> String? {
-        let runs = attributed.runs
-        guard runs.contains(where: { $0.link != nil || !($0[MarkdownStyleAttribute.self] ?? []).isEmpty }) else {
-            return nil
-        }
-        var markup = ""
-        var openLink: URL?
-        for run in runs {
-            if run.link != openLink {
-                if openLink != nil {
-                    markup += "</a>"
-                }
-                if let link = run.link {
-                    markup += "<a href=\"" + escaped(link.absoluteString) + "\">"
-                }
-                openLink = run.link
-            }
-            var text = escaped(String(attributed[run.range].characters))
-            let style = run[MarkdownStyleAttribute.self] ?? []
-            if style.contains(.code) {
-                text = "<tt>" + text + "</tt>"
-            }
-            if style.contains(.strikethrough) {
-                text = "<s>" + text + "</s>"
-            }
-            if style.contains(.italic) {
-                text = "<i>" + text + "</i>"
-            }
-            if style.contains(.bold) {
-                text = "<b>" + text + "</b>"
-            }
-            markup += text
-        }
-        if openLink != nil {
-            markup += "</a>"
-        }
-        return markup
-    }
-
-    /// The text escaped for markup, as g_markup_escape_text escapes it: the five XML characters,
-    /// and the control characters GMarkup takes only as character references.
-    static func escaped(_ text: String) -> String {
-        var result = ""
-        result.reserveCapacity(text.utf8.count)
-        for scalar in text.unicodeScalars {
-            switch scalar {
-            case "&": result += "&amp;"
-            case "<": result += "&lt;"
-            case ">": result += "&gt;"
-            case "\"": result += "&quot;"
-            case "'": result += "&#39;"
-            default:
-                let value = scalar.value
-                if (value >= 0x1 && value <= 0x8) || value == 0xB || value == 0xC || (value >= 0xE && value <= 0x1F)
-                    || (value >= 0x7F && value <= 0x84) || (value >= 0x86 && value <= 0x9F) {
-                    result += "&#x" + String(value, radix: 16) + ";"
-                } else {
-                    result.unicodeScalars.append(scalar)
-                }
-            }
-        }
-        return result
     }
 }

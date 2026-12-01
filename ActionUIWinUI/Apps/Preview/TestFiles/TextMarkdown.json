@@ -1,0 +1,14 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "spacing": 8, "alignment": "leading", "padding": 16 },
+  "children": [
+    { "type": "Text", "id": 2, "properties": { "markdown": "**Bold**, _italic_, ~~gone~~ and `code`" } },
+    { "type": "Text", "id": 3, "properties": { "markdown": "Visit [ActionUI](https://github.com/abra-code/ActionUI) or https://example.com/docs" } },
+    { "type": "Text", "id": 4, "properties": { "markdown": "Line one, then a hard break  \nline two, and **mixed _styles_**" } },
+    { "type": "Text", "id": 5, "properties": { "text": "**Not markdown**: the text property is shown as written" } },
+    { "type": "Text", "id": 6, "properties": { "markdown": "No styles at all: plain text" } },
+    { "type": "Text", "id": 7, "properties": { "markdown": "Styled until its value is set: **bold**" } },
+    { "type": "Text", "id": 8, "properties": { "markdown": "**Same text, bold until its value is set**" } }
+  ]
+}

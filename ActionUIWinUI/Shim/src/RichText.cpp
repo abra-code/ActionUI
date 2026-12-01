@@ -1,7 +1,7 @@
 // RichText.cpp - WinUI's RichTextBlock for ActionUI's RichText add-on: one block of paragraphs, runs and links,
 // its whole text selectable as one, built from the add-on's walk of the RichText model.
 
-#include "ShimInternal.h"
+#include "RunStyle.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,25 +26,6 @@ docs::Paragraph lastParagraph(muxc::RichTextBlock const &block) {
         return nullptr;
     }
     return blocks.GetAt(blocks.Size() - 1).try_as<docs::Paragraph>();
-}
-
-// `element` (a Run or a Hyperlink) in `style` at `fontSize` (0: inherited).
-void applyStyle(docs::TextElement const &element, uint32_t style, double fontSize) {
-    if ((style & ActionUIWinUIRunBold) != 0) {
-        element.FontWeight(winrt::Microsoft::UI::Text::FontWeights::Bold());
-    }
-    if ((style & ActionUIWinUIRunItalic) != 0) {
-        element.FontStyle(winrt::Windows::UI::Text::FontStyle::Italic);
-    }
-    if ((style & ActionUIWinUIRunStrikethrough) != 0) {
-        element.TextDecorations(winrt::Windows::UI::Text::TextDecorations::Strikethrough);
-    }
-    if ((style & ActionUIWinUIRunMonospace) != 0) {
-        element.FontFamily(media::FontFamily(L"Cascadia Mono, Consolas"));
-    }
-    if (fontSize > 0) {
-        element.FontSize(fontSize);
-    }
 }
 
 // Each piece of `inlines`' text to `piece`, links and spans entered (visitText).
@@ -277,7 +258,7 @@ bool actionUIWinUIRichTextBlockAddRun(ActionUIWinUIObject *block, const char *te
         }
         docs::Run run;
         run.Text(toHString(text));
-        applyStyle(run, style, fontSize);
+        applyRunStyle(run, style, fontSize);
         // A theme brush is the block's theme's, shared by its runs of that brush and recolored when the theme changes.
         media::Brush brush = color == nullptr && themeBrush != nullptr && themeBrush[0] != '\0'
                                  ? followedThemeColor(objectAs<muxc::RichTextBlock>(block, L"RichTextBlock"), toHString(themeBrush))
@@ -377,7 +358,7 @@ bool actionUIWinUIRichTextBlockAddLink(ActionUIWinUIObject *block, const char *t
                                run.Text(toHString(text));
                                // On the run, which takes every style (strikethrough included); the link gives
                                // its color and underline.
-                               applyStyle(run, style, fontSize);
+                               applyRunStyle(run, style, fontSize);
                                link.Inlines().Append(run);
                                // The handler decides what opens: no NavigateUri.
                                link.Click([holder](auto &&, auto &&) { holder->fire(); });

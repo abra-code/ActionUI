@@ -223,6 +223,20 @@ PREVIEW_OPTIONS = {
     "DisclosureGroups": ["--add-row", "7", "Row one", "--add-row", "7", "Row two", "--toggle", "2",
                          "--expect-action", "details.toggled", "--on-action", "details.toggled", "9", "Details collapsed"],
     "Links": [],
+    # Text's markdown as SwiftUI's Text shows it: inline styles (the PNG shows bold, italic, struck and monospaced
+    # runs, and the hard break's two lines), its characters as the accessible name; a link and an autolink each
+    # open through the trust policy (--no-launch: logged, nothing opened); the text property stays literal; a value
+    # set over styled markdown turns it into plain text.
+    "TextMarkdown": ["--no-launch", "--invoke-part", "3", "0", "--invoke-part", "3", "1",
+                     "--expect-log", "element 3: opening https://github.com/abra-code/ActionUI",
+                     "--expect-log", "element 3: opening https://example.com/docs",
+                     "--expect-automation", "2", "name", "Bold, italic, gone and code",
+                     "--expect-automation", "5", "name", "**Not markdown**: the text property is shown as written",
+                     "--expect-automation", "6", "name", "No styles at all: plain text",
+                     "--set-value", "7", "Plain now", "--expect-automation", "7", "name", "Plain now",
+                     # The same characters as plain text: the PNG shows element 8 no longer bold.
+                     "--set-value", "8", "Same text, bold until its value is set",
+                     "--forbid-log", "Text: "],
     # The app's own links open whatever they name; links in JSON from a server or from a file outside the
     # app's resources open only web and mail addresses. --no-launch: nothing is opened.
     "LessTrustedLinks": ["--no-launch", "--delay", "4000",

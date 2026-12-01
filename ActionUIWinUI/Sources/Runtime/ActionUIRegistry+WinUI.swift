@@ -90,6 +90,13 @@ extension ActionUIRegistry {
         ActionUIRendererHooks.resourceFolders = LinkTrust.resourceFolders
         // Dates in the user's time zone, which FoundationEssentials alone does not know (Windows' zone data).
         LocalTime.offset = SystemTimeOffset.seconds(at:)
+        // Markdown as SwiftUI's Text shows it (ActionUIRendererShared's MarkdownText), as on Linux: the
+        // markdown property, and a Text's value set from a string whose content type is markdown.
+        // TextEditor keeps its markdown as plain text (TextEditor+WinUI.swift).
+        ActionUIRendererHooks.markdown = MarkdownText.attributedString(markdown:)
+        Text.parseStringValue = { value, contentType, _ in
+            contentType == "markdown" ? MarkdownText.attributedString(markdown: value) : nil
+        }
     }
 
     /// Binds `renderer` to an element type (register(_:as:), for an add-on's element).
