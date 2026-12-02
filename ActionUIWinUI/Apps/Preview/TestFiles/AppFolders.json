@@ -8,7 +8,7 @@
     {
       "type": "Text",
       "properties": {
-        "text": "assetName PreviewAsset (Assets folder), resourceName PreviewResource.png (the program's folder), assetName NoSuchAsset (placeholder); buttons with assetImage PreviewAsset, and with a missing asset and a systemImage; tabs with assetImage PreviewAsset, with a systemImage and that asset (the symbol), and with a missing asset (the title alone)",
+        "text": "assetName PreviewAsset (Assets folder), resourceName PreviewResource.png (the program's folder), assetName NoSuchAsset (placeholder); buttons with assetImage PreviewAsset, and with a missing asset and a systemImage; tabs with assetImage PreviewAsset, with a systemImage and that asset (the symbol), and with a missing asset (the title alone); labels with imageName PreviewAsset, and with a missing asset (the title alone)",
         "font": "caption"
       }
     },
@@ -63,6 +63,22 @@
             "title": "Fallback",
             "assetImage": "NoSuchAsset",
             "systemImage": "star.fill"
+          }
+        },
+        {
+          "type": "Label",
+          "id": 7,
+          "properties": {
+            "title": "Label",
+            "imageName": "PreviewAsset"
+          }
+        },
+        {
+          "type": "Label",
+          "id": 8,
+          "properties": {
+            "title": "Missing",
+            "imageName": "NoSuchAsset"
           }
         }
       ]

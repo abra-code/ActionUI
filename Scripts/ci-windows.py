@@ -458,7 +458,9 @@ PREVIEW_OPTIONS = {
                         "--expect-action", "toolbar.sort", "--expect-action", "toolbar.export"],
     # An asset found in the program's Assets folder and a resource beside the program, each the 160 by 100 sample
     # image (100 high, where the photo placeholder is a symbol's size).
-    "AppFolders": ["--expect-height", "1", "100", "--expect-height", "2", "100"],
+    # A Label's imageName (7) is the asset's image in the symbol's square before its title; one with a missing asset (8)
+    # shows its title alone, with no error.
+    "AppFolders": ["--expect-height", "1", "100", "--expect-height", "2", "100", "--forbid-log", "Label: "],
     # Controls in frames smaller than they are keep their own height (Fluent's button, check box and text box are 32
     # high), centered in the room inside the padding and overflowing it, as on macOS. Delete: 12 of padding, 20 of
     # room, so 12 - 6; Cancel: 10 - 6; the toggle and the text field in 12-high frames: -10.

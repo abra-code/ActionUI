@@ -178,8 +178,9 @@ extension Button: ActionUIWinUIRenderer {
         return nil
     }
 
-    /// The object showing `icon`: a symbol, or an image of the asset's file fit to the symbol's square.
-    static func makeIcon(_ icon: ButtonContent.Icon) -> WinUIObject? {
+    /// The object showing `icon`: a symbol, or an image of the asset's file fit to the symbol's square. `what`
+    /// names the element in the log line when it cannot be made.
+    static func makeIcon(_ icon: ButtonContent.Icon, what: String = "Button") -> WinUIObject? {
         switch icon {
         case .symbol(let name):
             return ImageLayout.makeSymbol(name)
@@ -187,7 +188,7 @@ extension Button: ActionUIWinUIRenderer {
             guard let image = WinUIObject(adopting: actionUIWinUIImageCreate()),
                   actionUIWinUIImageSetFile(image.pointer, path),
                   actionUIWinUIImageSetStretch(image.pointer, ActionUIWinUIImageStretchFit) else {
-                ActionUIModel.shared.logger.log("Button: \(WinUIError.last("showing the asset image \(path)"))", .error)
+                ActionUIModel.shared.logger.log("\(what): \(WinUIError.last("showing the asset image \(path)"))", .error)
                 return nil
             }
             return image
