@@ -436,7 +436,7 @@ bool startRender(const char *where, mux::UIElement const &element, const char *p
     return true;
 }
 
-// What a test's real pointer input needs (actionUIWinUIWindowSendDrag, actionUIWinUIWindowSendWheel):
+// What a test's real pointer input needs (the actionUIWinUIWindowSend... functions below):
 // `element`'s points as SendInput's absolute mouse input, with `window` brought to the front so the
 // input goes to it. False (the error set, as fail sets it) when that cannot be done.
 bool realPointerInput(const char *where, ActionUIWinUIObject *window, ActionUIWinUIObject *element,
@@ -1304,6 +1304,20 @@ bool actionUIWinUIWindowSendWheel(ActionUIWinUIObject *window, ActionUIWinUIObje
             batches.push_back({tilt});
         }
         return sendInputBatches("window send wheel", batches, nullptr);
+    });
+}
+
+bool actionUIWinUIWindowSendPointerMove(ActionUIWinUIObject *window, ActionUIWinUIObject *element, double x, double y) {
+    return guarded("window send pointer move", [&]() {
+        if (!std::isfinite(x) || !std::isfinite(y)) {
+            return fail("window send pointer move", "the point is not finite");
+        }
+        std::function<INPUT(double, double, DWORD)> inputAt;
+        if (!realPointerInput("window send pointer move", window, element, inputAt)) {
+            return false;
+        }
+        std::vector<std::vector<INPUT>> batches{{inputAt(x, y, 0)}};
+        return sendInputBatches("window send pointer move", batches, nullptr);
     });
 }
 
