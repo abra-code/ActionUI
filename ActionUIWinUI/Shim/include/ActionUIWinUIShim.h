@@ -226,6 +226,12 @@ ACTIONUI_WINUI_API bool actionUIWinUIWindowSendKey(ActionUIWinUIObject *window, 
 // moves the user's pointer; `window` is brought to the front as actionUIWinUIWindowSendDrag brings it.
 ACTIONUI_WINUI_API bool actionUIWinUIWindowSendWheel(ActionUIWinUIObject *window, ActionUIWinUIObject *element, double x,
                                                      double y, double notchesX, double notchesY);
+// Moves the real pointer to (x, y) in `element`'s coordinates through Windows' input queue, for tests,
+// with no button pressed: a test runs its event loop after it, so the window takes the pointer's arrival
+// before a drag that starts there is pressed (actionUIWinUIWindowSendDrag sends its whole drag before
+// the window takes any of it). `window` is brought to the front as actionUIWinUIWindowSendDrag brings it.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowSendPointerMove(ActionUIWinUIObject *window, ActionUIWinUIObject *element,
+                                                           double x, double y);
 
 // MARK: - Text
 

@@ -172,6 +172,8 @@ final class Preview {
     var firedActions: [String] = []
     /// False once an --invoke found no element or the shim refused it.
     var invocationsWorked = true
+    /// The position (in invocations) of the drag whose pointer was moved to its start (runOperations).
+    var dragApproached: Int?
     /// --max-instances: element id to the most template instances it may hold.
     var maxInstances: [Int: Int] = [:]
     /// False once an element held more template instances than --max-instances allows.
@@ -332,6 +334,20 @@ final class Preview {
                 say("element \(viewID): no such element on screen")
                 invocationsWorked = false
                 continue
+            }
+            // A drag starts where the pointer already rests, as a hand's does: the pointer is moved there and
+            // the window takes that move (the event loop runs) before the drag is pressed. Sent together, the
+            // move and the press sometimes did not reach a Map just shown under a pointer left elsewhere.
+            if case .drag(_, let fromX, let fromY, _, _) = operation, dragApproached != position {
+                dragApproached = position
+                if let window, actionUIWinUIWindowSendPointerMove(window.pointer, view.pointer, fromX, fromY) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(100)) {
+                        MainActor.assumeIsolated { Preview.shared.runOperations(from: position) }
+                    }
+                    return
+                }
+                // Not moved: logged, and the drag below runs anyway (it brings the window forward the same way).
+                say("element \(viewID): \(WinUIError.last("moving the pointer to the drag's start"))")
             }
             let worked: Bool
             let what: String
