@@ -112,7 +112,15 @@ ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIWindowCreate(void);
 // for the call. A new reference; NULL (with an error) when it is no Microsoft.UI.Xaml.Window.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIWindowFromInspectable(void *inspectable);
 ACTIONUI_WINUI_API bool actionUIWinUIWindowSetTitle(ActionUIWinUIObject *window, const char *title);
-// The size of the window's content area (inside its frame and title bar).
+// The window's icon from the image file at `path` (absolute, or relative to the current folder): an .ico file, or
+// an image the Windows Imaging Component reads (PNG, JPEG, BMP, GIF, TIFF; not SVG), made at the small and large
+// icon sizes of the window's scale (its title bar's, and Alt+Tab's and the taskbar's). Fails when the file cannot
+// be read as an image. NULL or empty: Windows' own icon again.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowSetIconFile(ActionUIWinUIObject *window, const char *path);
+// The size of the window's content area (inside its frame and title bar). A restored window stays within the
+// work area of its display (the screen less the taskbar): no larger, and moved up and left as far as it would
+// reach past its right or bottom, as macOS keeps a window on its screen; its content is then laid out smaller.
+// A window on no display (actionUIWinUIWindowPlaceOffscreen) stays where it is.
 ACTIONUI_WINUI_API bool actionUIWinUIWindowSetContentSize(ActionUIWinUIObject *window, double width,
                                                           double height);
 typedef enum ActionUIWinUITheme {

@@ -156,7 +156,7 @@ public func actionUIAppSetName(_ name: UnsafePointer<CChar>) {
 public func actionUIAppSetApplicationID(_ applicationID: UnsafePointer<CChar>) {
 }
 
-/// The windows' icon: the path of an image file (kept; not shown on Windows yet).
+/// The windows' icon: the path of an image file, or the name of an image in the app's Assets folder.
 @c
 public func actionUIAppSetIcon(_ path: UnsafePointer<CChar>) {
     let swiftPath = String(cString: path)

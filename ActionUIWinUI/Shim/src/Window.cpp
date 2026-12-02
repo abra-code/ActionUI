@@ -44,6 +44,34 @@ mux::Window windowFrom(ActionUIWinUIObject *window) {
     return objectAs<mux::Window>(window, L"Window");
 }
 
+// Keeps a restored window within the work area of the display it is on (its nearest: the screen less the
+// taskbar), as macOS keeps a window's frame on its screen: no larger than the work area, and moved up and left
+// as far as it reaches past the work area's right and bottom (never past its left and top). A content larger than
+// that is laid out in what the window has. A window on no display is left where it is: one placed past every
+// monitor's edge on purpose (actionUIWinUIWindowPlaceOffscreen) must not be brought onto the screen.
+void keepInWorkArea(winrt::Microsoft::UI::Windowing::AppWindow const &appWindow) {
+    namespace windowing = winrt::Microsoft::UI::Windowing;
+    windowing::DisplayArea display = windowing::DisplayArea::GetFromWindowId(appWindow.Id(), windowing::DisplayAreaFallback::None);
+    if (display == nullptr) {
+        return;
+    }
+    winrt::Windows::Graphics::RectInt32 work = display.WorkArea();
+    if (work.Width <= 0 || work.Height <= 0) {
+        return;
+    }
+    winrt::Windows::Graphics::SizeInt32 outer = appWindow.Size();
+    if (outer.Width > work.Width || outer.Height > work.Height) {
+        outer = winrt::Windows::Graphics::SizeInt32{std::min(outer.Width, work.Width), std::min(outer.Height, work.Height)};
+        appWindow.Resize(outer);
+    }
+    winrt::Windows::Graphics::PointInt32 place = appWindow.Position();
+    int32_t x = std::max(work.X, std::min(place.X, work.X + work.Width - outer.Width));
+    int32_t y = std::max(work.Y, std::min(place.Y, work.Y + work.Height - outer.Height));
+    if (x != place.X || y != place.Y) {
+        appWindow.Move(winrt::Windows::Graphics::PointInt32{x, y});
+    }
+}
+
 // What every window's content sits on: a Grid with the theme's page background, as a WinUI page has,
 // following the theme (light, dark).
 // The background also makes the whole content area render (RenderTargetBitmap draws only what has
@@ -660,6 +688,9 @@ bool actionUIWinUIWindowSetContentSize(ActionUIWinUIObject *window, double width
             winrt::Windows::Graphics::SizeInt32 outer = appWindow.Size();
             appWindow.Resize(winrt::Windows::Graphics::SizeInt32{outer.Width + wanted.Width - got.Width,
                                                                  outer.Height + wanted.Height - got.Height});
+        }
+        if (restored) {
+            keepInWorkArea(appWindow);
         }
         return true;
     });

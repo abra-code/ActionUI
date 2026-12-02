@@ -51,9 +51,14 @@
    there), just before it is sized and shown, as on Apple and Linux: the handler can set the window's
    values.
 
- Not yet: the icon is kept but not shown; a window that is already open when commands are first
- loaded keeps its size, so its content gives the bar its room; window sizes are not limited to the
- screen.
+ - The icon (icon) shows in every window's title bar, Alt+Tab and the taskbar: the path of an image
+   file (an .ico, or a PNG, JPEG, BMP, GIF or TIFF; not SVG), or the name of an image in the Assets
+   folder at the app's root (AppFolders.asset), as Linux finds one there; set at any time.
+ - A window opens no larger than the work area of its display (the screen less the taskbar), and
+   within it, as macOS keeps a window on its screen: a larger content is laid out in what it has.
+
+ Not yet: a window that is already open when commands are first loaded keeps its size, so its
+ content gives the bar its room.
 */
 
 #if canImport(FoundationEssentials)
@@ -97,8 +102,23 @@ public final class WinUIApplication {
     public var handlers = Handlers()
     /// The application's name: a window's title when none is given.
     public var name: String?
-    /// The windows' icon (a path): kept, not shown yet.
-    public var icon: String?
+    /// The windows' icon: the path of an image file, or the name of an image in the app's Assets folder
+    /// (see the header); nil: Windows' own. Every open window takes a new one, or Windows' own again.
+    public var icon: String? {
+        didSet {
+            guard icon != oldValue else { return }
+            reportedIcon = false
+            for shown in windows.values {
+                if let icon, !icon.isEmpty {
+                    applyIcon(to: shown.window)
+                } else if !actionUIWinUIWindowSetIconFile(shown.window.pointer, nil) {
+                    ActionUIModel.shared.logger.log("WinUIApplication: \(WinUIError.last("giving a window Windows' own icon again"))", .warning)
+                }
+            }
+        }
+    }
+    /// Whether a failure to show the icon was logged (once for each icon set).
+    private var reportedIcon = false
     /// For a host with work to do when no window is open, such as a server: the application goes on when
     /// the user closes the last window, until terminate. As on Linux.
     public var keepsRunningWithoutWindows = false
@@ -553,6 +573,7 @@ public final class WinUIApplication {
         let shown = Shown(window: window, tree: tree, showsContent: loaded, order: presentCount)
         shown.commandsKey = commandsKey
         shown.mark = markView
+        applyIcon(to: window)
         windows[windowUUID] = shown
         WinUIEvents.connect(window, actionUIWinUIWindowOnClosed, "a window's closing") { [weak self, weak shown] in
             guard let self, let shown else { return }
@@ -593,6 +614,21 @@ public final class WinUIApplication {
               loading.keys.allSatisfy({ $0 == windowUUID }),
               let shouldTerminate = handlers.shouldTerminate else { return true }
         return shouldTerminate()
+    }
+
+    /// Gives `window` the application's icon, when one is set: a file at its path, else an image of that
+    /// name in the app's Assets folder. A failure is logged once for each icon set.
+    private func applyIcon(to window: WinUIObject) {
+        guard let icon, !icon.isEmpty else { return }
+        let path = actionUIWinUIIsRegularFile(icon) ? icon : AppFolders.asset(icon)
+        guard let path, actionUIWinUIWindowSetIconFile(window.pointer, path) else {
+            if !reportedIcon {
+                reportedIcon = true
+                let reason = path == nil ? "no file or Assets image of that name" : "\(WinUIError.last("reading it"))"
+                ActionUIModel.shared.logger.log("WinUIApplication: the icon \(icon) is not shown: \(reason)", .warning)
+            }
+            return
+        }
     }
 
     /// Settles the active state on the main queue's next turn, when the foreground window changed or a

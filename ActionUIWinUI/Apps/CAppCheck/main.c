@@ -984,6 +984,44 @@ static void checkContentSizeLimits(void) {
     }
 }
 
+// The application's icon (actionUIAppSetIcon) is on the JSON window, small and large; and a window whose content
+// is larger than the screen opens within its display's work area (the screen less the taskbar), as on macOS.
+static void checkIconAndScreenLimit(void) {
+    HWND jsonWindow = FindWindowW(NULL, L"From JSON");
+    check(jsonWindow != NULL, "the JSON window is found by its title");
+    if (jsonWindow != NULL) {
+        HICON smallIcon = (HICON)SendMessageW(jsonWindow, WM_GETICON, ICON_SMALL, 0);
+        HICON largeIcon = (HICON)SendMessageW(jsonWindow, WM_GETICON, ICON_BIG, 0);
+        check(smallIcon != NULL && largeIcon != NULL && smallIcon != largeIcon,
+              "the window has the application's icon, small and large");
+    }
+    actionUIAppLoadAndPresentWindowFromJSON(
+        "{\"type\": \"VStack\", \"properties\": {\"frame\": {\"width\": 6000, \"height\": 6000}}, \"children\": ["
+        "{\"type\": \"Text\", \"properties\": {\"text\": \"Larger than the screen\"}}]}",
+        "large-window", "Larger than the screen");
+    HWND large = FindWindowW(NULL, L"Larger than the screen");
+    check(large != NULL, "the large window is found by its title");
+    if (large != NULL) {
+        RECT outer;
+        MONITORINFO monitor;
+        memset(&monitor, 0, sizeof monitor);
+        monitor.cbSize = sizeof monitor;
+        if (GetWindowRect(large, &outer) && GetMonitorInfoW(MonitorFromWindow(large, MONITOR_DEFAULTTONEAREST), &monitor)) {
+            RECT work = monitor.rcWork;
+            printf("c-app: large window (%ld, %ld, %ld, %ld) in the work area (%ld, %ld, %ld, %ld)\n", outer.left, outer.top,
+                   outer.right, outer.bottom, work.left, work.top, work.right, work.bottom);
+            // A pixel of slack for the frame's rounding.
+            check(outer.right - outer.left <= work.right - work.left + 1 && outer.bottom - outer.top <= work.bottom - work.top + 1 &&
+                      outer.left >= work.left - 1 && outer.top >= work.top - 1 && outer.right <= work.right + 1 &&
+                      outer.bottom <= work.bottom + 1,
+                  "a window larger than the screen opens within the work area");
+        } else {
+            check(false, "the large window's frame and its display's work area are read");
+        }
+    }
+    actionUIAppCloseWindow("large-window");
+}
+
 static void onWillFinishLaunching(void) {
     willFinish += 1;
 }
@@ -1136,6 +1174,7 @@ static void onDidFinishLaunching(void) {
     checkMenuBar();
     checkWindowGroups();
     checkContentSizeLimits();
+    checkIconAndScreenLimit();
     // Over the window just presented (shown once it has loaded); Cancel is the close button.
     checkAlert("{\"title\": \"Save changes?\", \"buttons\": [\"Save\", \"Don't Save\", \"Cancel\"]}",
                L"Cancel", "Cancel", "Save", "an alert over a window answers Cancel");
@@ -1159,6 +1198,19 @@ int main(int argc, char **argv) {
     windowFile = argv[1];
     remoteURL = argv[2];
     actionUIAppSetName("C app check");
+    // The preview's sample image, beside this check's folder: ...\Apps\CAppCheck\Window.json gives
+    // ...\Apps\Preview\TestFiles\Images\sample_image.png.
+    static char iconPath[MAX_PATH * 2];
+    snprintf(iconPath, sizeof iconPath, "%s", windowFile);
+    char *slash = strrchr(iconPath, '\\');
+    if (slash != NULL) {
+        *slash = '\0';
+        slash = strrchr(iconPath, '\\');
+    }
+    if (slash != NULL) {
+        snprintf(slash, sizeof iconPath - (size_t)(slash - iconPath), "\\Preview\\TestFiles\\Images\\sample_image.png");
+        actionUIAppSetIcon(iconPath);
+    }
     actionUIAppSetWillFinishLaunchingHandler(onWillFinishLaunching);
     actionUIAppSetDidFinishLaunchingHandler(onDidFinishLaunching);
     actionUIAppSetWindowWillPresentHandler(onWillPresent);
@@ -1184,9 +1236,9 @@ int main(int argc, char **argv) {
     actionUIAppRun();
     printf("c-app: the run returned\n");
     check(willFinish == 1 && didFinish == 1, "the launch handlers fired once");
-    // And the five windows checkContentSizeLimits measures.
-    check(presented == 10, "the ten windows were presented");
-    check(closedCount == 10, "the ten windows closed");
+    // And the five windows checkContentSizeLimits measures, and the large one checkIconAndScreenLimit opens.
+    check(presented == 11, "the eleven windows were presented");
+    check(closedCount == 11, "the eleven windows closed");
     check(strcmp(valueAtClose, "set from C") == 0, "the value was readable as its window closed");
     check(remoteChecked, "the window from a server was shown");
     check(shouldTerminateAsked == 2, "shouldTerminate was asked at each of the user's closings of the last window");
