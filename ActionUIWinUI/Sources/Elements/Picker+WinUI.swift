@@ -26,11 +26,17 @@
 
  Its accessible name is accessibilityLabel, else the title, also when labelsHidden hides it.
 
- Not yet: a radio group's section headings (Linux shows them); the dropdown as wide as its widest item (a
- ComboBox takes its selected item's width).
+ A menu's box is as wide as the item it shows (a ComboBox's own sizing). When another item is shown or the
+ options change, the box is measured afresh after the layout pass (the ComboBox shows a new item only late
+ in the pass) and its own width is the Picker's answer once, so its parent lays itself out again: a parent
+ measures the Picker again at the width it arranged it at, which would otherwise cut a wider item.
+
+ Not yet: a radio group's section headings (Linux shows them); the box as wide as its widest item, as
+ macOS's pop-up button and the Linux renderer's dropdown are (it grows and shrinks with the choice).
 */
 
 import CWinUI
+import Dispatch
 
 /// A node state whose element is a WinUI control in a TitledControlLayout: accessibility tools read
 /// the control, not the panel around it and its title (ActionUIWinUIRenderer.accessibleObject).
@@ -69,6 +75,30 @@ final class TitledControlLayout: FormLabeledLayout {
     private var shownTitle: String?
     private var measuredTitle = ActionUIWinUISize(width: 0, height: 0)
     private var measuredControl = ActionUIWinUISize(width: 0, height: 0)
+    /// Whether the control's next measure is a fresh one (controlChanged).
+    private var remeasuresControl = false
+
+    /// Whether a fresh measure is already asked for after the current pass (controlChanged).
+    private var remeasurePending = false
+
+    /// The control shows other content (another item, other items), which can be wider: measured afresh, and
+    /// answered at its own width once (measure), in a layout after the current pass. A ComboBox shows a newly
+    /// selected item only late in the pass that measures it, and the parent measures this panel at the width
+    /// it arranged it at, which caps the control there (traced on the Windows VM: a Picker set to a longer
+    /// option stayed as wide as before, its control measuring 186 unbounded and 86 at the offer). The panel's
+    /// changed answer reaches its ActionUI parent as any changed answer does (LayoutPanel's measurePanel).
+    func controlChanged() {
+        guard !remeasurePending else { return }
+        remeasurePending = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.remeasurePending = false
+                self.remeasuresControl = true
+                self.panel.invalidateLayout()
+            }
+        }
+    }
 
     /// The title's width as the row lays it out, nil when labelsHidden hides it.
     func formTitleWidth() -> Double? {
@@ -115,7 +145,22 @@ final class TitledControlLayout: FormLabeledLayout {
                                     : ActionUIWinUISize(width: steadyTitle.width(titleSize.width), height: titleSize.height)
         let offer = ActionUIWinUISize(width: available.width.isFinite ? max(available.width - leading, 0) : .infinity,
                                       height: available.height)
-        measuredControl = control.measure(offer)
+        // The control's own width, unbounded, on the measure controlChanged asks for; else none.
+        var freshWidth = 0.0
+        if remeasuresControl {
+            remeasuresControl = false
+            // Offered another width first, so that WinUI measures the control and its parts again rather
+            // than keep their last size for the same offer.
+            let fresh = control.measure(ActionUIWinUISize(width: offer.width.isFinite ? .infinity : 0, height: offer.height))
+            freshWidth = offer.width.isFinite ? fresh.width : 0
+        }
+        // A parent measures the panel again at the width it arranged it at, so the offer caps the control
+        // there: on the fresh measure the control is measured at its own width, wider than the offer when it
+        // grew, and arranged at it as far as the room allows. The changed answer has the parent lay itself
+        // out again (LayoutPanel's measurePanel) with room for it.
+        let controlOffer = freshWidth > (offer.width.isFinite ? offer.width : .infinity)
+            ? ActionUIWinUISize(width: freshWidth, height: offer.height) : offer
+        measuredControl = control.measure(controlOffer)
         if controlFills && offer.width.isFinite {
             measuredControl.width = max(measuredControl.width, offer.width)
         }
@@ -242,6 +287,8 @@ extension Picker: ActionUIWinUIRenderer {
                 return
             }
             state.shownIndex = row
+            // The box shows another item, which can be wider (TitledControlLayout.controlChanged).
+            state.layout.controlChanged()
             Picker.userSelected(state.tags[option], element: node.element, model: node.model,
                                 windowUUID: node.windowModel.windowUUID, props: Props(node.properties))
         }
@@ -301,7 +348,7 @@ extension Picker: ActionUIWinUIRenderer {
             if !set {
                 ActionUIModel.shared.logger.log("Picker: \(WinUIError.last("setting the options"))", .error)
             }
-            layout.panel.invalidateLayout()
+            layout.controlChanged()
         }
         if state.kind == ActionUIWinUIChoiceRadio {
             if !actionUIWinUIChoiceSetColumns(layout.control.pointer, props.horizontalRadioGroupLayout ? Int32(max(options.count, 1)) : 1) {
@@ -313,12 +360,17 @@ extension Picker: ActionUIWinUIRenderer {
         let value = Picker.initialValue(node.model) as? String
         let option = value.flatMap { state.tags.firstIndex(of: $0) }
         let index = option.flatMap { option in state.rowOptions.firstIndex(of: option) } ?? -1
+        let shownBefore = Int(actionUIWinUIChoiceGetSelectedIndex(layout.control.pointer))
         // Before the call, whose event can come at once; after it, what the control shows.
         state.shownIndex = index
         if !actionUIWinUIChoiceSetSelectedIndex(layout.control.pointer, Int32(index)) {
             ActionUIModel.shared.logger.log("Picker: \(WinUIError.last("selecting an option"))", .error)
         }
         state.shownIndex = Int(actionUIWinUIChoiceGetSelectedIndex(layout.control.pointer))
+        if state.shownIndex != shownBefore {
+            // Another item shown, which can be wider (as in the selection handler).
+            layout.controlChanged()
+        }
     }
 
     /// Calls `body` with `strings` as an array of C strings, valid during the call.
