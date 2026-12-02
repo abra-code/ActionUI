@@ -188,6 +188,17 @@ extension Picker: ActionUIAdwaitaRenderer {
         Props(node.properties).title
     }
 
+    /// The menu's shown item, for assistive technologies: GTK names the button inside the dropdown,
+    /// which takes the focus, after the dropdown (the title), so Orca read "Color combo box Color"
+    /// and never the item. The segmented and radio styles show their items as their own controls.
+    /// Read from the dropdown, after update: a value that is no tag leaves it on the item it showed.
+    static func accessibleValue(_ node: RenderNode) -> String? {
+        guard (Kind(rawValue: node.widgetKind) ?? .menu) == .menu,
+              let items = attached(on: node.widget, key: pickerStateKey)?.sections?.flatMap(\.items) else { return nil }
+        let index = Int(gtk_drop_down_get_selected(OpaquePointer(accessibleWidget(node.widget))))
+        return index < items.count ? items[index].title : nil
+    }
+
     /// Takes away the labelled-by relation GtkDropDown gives itself to the item it shows: it
     /// outranks the accessible label (the title, or accessibilityLabel), so the dropdown would be
     /// named after its selected item (measured over AT-SPI).

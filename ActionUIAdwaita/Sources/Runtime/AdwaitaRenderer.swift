@@ -47,6 +47,12 @@ protocol ActionUIAdwaitaRenderer {
     /// renderer's update. Default: nil, the name GTK gives the widget itself.
     static func defaultAccessibleLabel(_ node: RenderNode) -> String?
 
+    /// The value assistive technologies read after the element's name when the accessible widget
+    /// carries no value of its own: a Picker's menu shows its item in a button GTK names after the
+    /// dropdown (a nested button, gtkatcontext.c), so Orca read the title twice and never the item.
+    /// ModifierBox writes it as the accessible description, before the hint. Default: nil.
+    static func accessibleValue(_ node: RenderNode) -> String?
+
     /// The base modifiers the element's own box applies (ModifierBox.update), out of the ones the
     /// the JSON gives it; its descendants inherit from all of them (Environment). Default: all.
     static func boxModifiers(_ modifiers: BaseModifiers) -> BaseModifiers
@@ -67,6 +73,8 @@ extension ActionUIAdwaitaRenderer {
     static func accessibleWidget(_ widget: WidgetPointer) -> WidgetPointer { widget }
 
     static func defaultAccessibleLabel(_ node: RenderNode) -> String? { nil }
+
+    static func accessibleValue(_ node: RenderNode) -> String? { nil }
 
     static var defaultExpansion: Expansion { [] }
 

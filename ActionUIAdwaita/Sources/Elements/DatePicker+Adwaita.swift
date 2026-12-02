@@ -191,6 +191,14 @@ extension DatePicker: ActionUIAdwaitaRenderer {
         Props(node.properties).title
     }
 
+    /// The compact style's shown date, for assistive technologies: GTK names the button inside the
+    /// menu button, which takes the focus, after the menu button (the title), so Orca read "Date
+    /// toggle button" without the date. The graphical style's calendar carries its own day.
+    static func accessibleValue(_ node: RenderNode) -> String? {
+        guard node.widgetKind % 2 == 0 else { return nil }
+        return DateFormatting.string(currentDate(node), skeleton: skeleton(Props(node.properties).displayedComponents))
+    }
+
     /// The CLDR skeleton macOS's DatePicker shows the date in (measured: numbers, not month names).
     static func skeleton(_ components: Props.DisplayedComponents?) -> String {
         switch components ?? .date {

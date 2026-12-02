@@ -73,6 +73,18 @@ extension Stepper: ActionUIAdwaitaRenderer {
         return labelText(props, value: Stepper.initialValue(node.model) as? Double ?? props.initialValue)
     }
 
+    /// The value, for assistive technologies, when the label does not show it (no labelFormat):
+    /// VoiceOver reads a stepper's value after its name ("Count, 3"); Orca read only the name.
+    static func accessibleValue(_ node: RenderNode) -> String? {
+        let props = Props(node.properties)
+        guard props.labelFormat == nil else { return nil }
+        let value = Stepper.initialValue(node.model) as? Double ?? props.initialValue
+        guard value.isFinite else { return nil }
+        // As %g shows it (whole numbers without a fraction, the system's decimal separator), to 15
+        // digits: a sum of 0.1 steps reads 0.3, not 0.30000000000000004, and 1234567 in full.
+        return NumberPrintf.format("%.15g", value)
+    }
+
     /// One step from `value` in `direction` (-1 or 1), kept in the range when there is one.
     static func stepped(_ value: Double, by direction: Double, _ props: Props) -> Double {
         let next = value + direction * props.step

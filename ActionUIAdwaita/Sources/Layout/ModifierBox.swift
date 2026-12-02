@@ -540,8 +540,12 @@ enum ModifierBox {
             state.label = label
             setString(named, GTK_ACCESSIBLE_PROPERTY_LABEL, label)
         }
-        // The hint, else the help text, which SwiftUI's .help also gives assistive technologies.
-        let hint = [modifiers.accessibilityHint, modifiers.help].compactMap { $0 }.first { !$0.isEmpty }
+        // The hint, else the help text, which SwiftUI's .help also gives assistive technologies,
+        // after the value the renderer gives (accessibleValue), as VoiceOver reads a value before
+        // the hint.
+        let help = [modifiers.accessibilityHint, modifiers.help].compactMap { $0 }.first { !$0.isEmpty }
+        let parts = [node.renderer.accessibleValue(node), help].compactMap { $0 }.filter { !$0.isEmpty }
+        let hint = parts.isEmpty ? nil : parts.joined(separator: ". ")
         if hint != nil || state.hint != nil {
             state.hint = hint
             setString(named, GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, hint)
