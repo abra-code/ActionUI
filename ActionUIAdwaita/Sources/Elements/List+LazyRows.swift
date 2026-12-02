@@ -18,9 +18,12 @@
    which GTK binds again (its instance made again); rows are added at and removed from the end.
  - A row let go loses only transient state (keyboard focus, a text selection): its data lives in
    the content rows (a row-bound Toggle writes its row), so it shows the same when made again.
- - The grouped and insetGrouped styles keep the eager GtkListBox (List+Adwaita.swift): libadwaita
-   draws its boxed-list cards for a list box only. So does the children form, whose rows are the
-   the JSON's.
+ - A bound row carries the classes actionui-first-row and actionui-last-row when it shows the
+   list's first or last row, set from its position when bound and again after every model change.
+   GTK binds only some rows, so row:first-child and row:last-child would match the first and last
+   bound rows, not the list's: the grouped styles round the card's ends by these classes
+   (List+Adwaita.swift), and every style leaves out the line below the last row by them.
+ - The children form keeps the eager GtkListBox (List+Adwaita.swift): its rows are the JSON's.
 */
 
 import CAdwaita
@@ -45,8 +48,13 @@ final class LazyListRows {
     private(set) var cells: [Int: (item: OpaquePointer, cell: WidgetPointer)] = [:]
     /// The list's environment when the rows were last updated: the rows are not child nodes.
     private var environment = Environment()
+    /// The list items GTK has bound (each knows its position), for the ends' classes.
+    private var boundItems: Set<OpaquePointer> = []
 
     private static let instanceKey = AttachKey<RenderNode>("actionui-list-row-instance")
+    /// The classes of the rows showing the list's first and last rows.
+    static let firstRowClass = "actionui-first-row"
+    static let lastRowClass = "actionui-last-row"
 
     /// A list view over an empty model, with its factory; the list view holds the model and the
     /// factory, the scrolled window the list view. With `makeCell`, the content-rows form.
@@ -136,6 +144,28 @@ final class LazyListRows {
         } else if newRows.count > old.count {
             splice(at: old.count, removing: 0, adding: newRows.count - old.count)
         }
+        // A row added or removed at the end moves the last row; a bound row keeps its position.
+        for item in boundItems {
+            markEnds(item)
+        }
+    }
+
+    /// Sets the ends' classes on the row widget showing `item`, from its position.
+    private func markEnds(_ item: OpaquePointer) {
+        guard let child = gtk_list_item_get_child(item), let row = gtk_widget_get_parent(child) else { return }
+        let position = Int(gtk_list_item_get_position(item))
+        let count = Int(g_list_model_get_n_items(strings))
+        let widget = Gtk.Widget(row)
+        widget.setCSSClass(Self.firstRowClass, position == 0)
+        widget.setCSSClass(Self.lastRowClass, count > 0 && position == count - 1)
+    }
+
+    /// Takes the ends' classes off the row widget showing `item`: GTK reuses it for other rows.
+    private func clearEnds(_ item: OpaquePointer) {
+        guard let child = gtk_list_item_get_child(item), let row = gtk_widget_get_parent(child) else { return }
+        let widget = Gtk.Widget(row)
+        widget.setCSSClass(Self.firstRowClass, false)
+        widget.setCSSClass(Self.lastRowClass, false)
     }
 
     /// Replaces `removing` model items at `position` with `adding` new ones.
@@ -164,10 +194,14 @@ final class LazyListRows {
             attach(LazyCellPosition(position), to: UnsafeMutableRawPointer(cell), key: lazyCellPositionKey)
             gtk_list_item_set_child(listItem, cell)
             cells[position] = (listItem, cell)
+            boundItems.insert(listItem)
+            markEnds(listItem)
             return
         }
         guard let node, let template, rows.indices.contains(position),
               let holder = gtk_list_item_get_child(listItem) else { return }
+        boundItems.insert(listItem)
+        markEnds(listItem)
         let instance = node.lazyTemplateRowNode(template, row: rows[position], rowIndex: position)
         gtk_widget_set_parent(instance.outerWidget, holder)
         attach(instance, to: UnsafeMutableRawPointer(holder), key: Self.instanceKey)
@@ -180,6 +214,8 @@ final class LazyListRows {
 
     /// GTK no longer shows `item`: its instance leaves the tree; or its cell goes.
     private func unbind(_ item: UnsafeMutableRawPointer) {
+        boundItems.remove(OpaquePointer(item))
+        clearEnds(OpaquePointer(item))
         if makeCell != nil {
             let listItem: OpaquePointer = OpaquePointer(item)
             if let position = cells.first(where: { $0.value.item == listItem })?.key {

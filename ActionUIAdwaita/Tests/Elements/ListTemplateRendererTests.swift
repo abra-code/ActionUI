@@ -6,8 +6,8 @@
  instances, and rows that go are detached; a Toggle bound to a column writes a user toggle into its
  row and fires its actionID with the row index, while one bound to no column turns back. The rows
  are made lazily (a GtkListView binds them when it lays them out): of 2000 rows only those near
- view are made, and scrolling lets the first ones go; the grouped styles make every row in a
- GtkListBox.
+ view are made, and scrolling lets the first ones go; the grouped styles make them lazily too, the
+ rows drawing the card, the list's first and last rows marked by position.
 */
 
 import XCTest
@@ -247,13 +247,85 @@ final class ListTemplateRendererTests: XCTestCase {
         print("[list rows] \(rows.made.count) of 2000 made, rows \(middle[0]) to \(middle[middle.count - 1]) after scrolling to the middle")
     }
 
-    func testTheGroupedStylesMakeEveryRowInAListBox() throws {
+    func testTheGroupedStylesMakeRowsLazilyInADrawnCard() throws {
         let node = try render(#"{"type": "List", "id": 1, "properties": {"listStyle": "insetGrouped"}, "template": {"type": "Text", "properties": {"text": "$1"}}}"#)
-        setRows((0..<50).map { ["Row \($0)"] })
-        let state = try state(node)
-        XCTAssertNil(state.lazy)
-        XCTAssertEqual(state.rowNodes.count, 50)
-        XCTAssertTrue(Gtk.Widget(state.box).isA(gtk_list_box_get_type()))
+        setRows((0..<2000).map { ["Row \($0)"] })
+        layOut()
+        let rows = try lazy(node)
+        XCTAssertTrue(Gtk.Widget(rows.view).isA(gtk_list_view_get_type()))
+        XCTAssertTrue(Gtk.Widget(rows.view).hasCSSClass("actionui-list-cards"))
+        XCTAssertFalse(Gtk.Widget(rows.view).hasCSSClass("boxed-list"), "libadwaita's card is for a list box")
+        XCTAssertGreaterThan(rows.made.count, 0)
+        XCTAssertLessThan(rows.made.count, 500, "a tenth or so of the rows made")
+        XCTAssertTrue(StyleSheet.shared.css.contains("> row:not(:selected) { background-color: var(--card-bg-color); }"), StyleSheet.shared.css)
+        XCTAssertTrue(StyleSheet.shared.css.contains("> row { border-bottom: 1px solid var(--card-shade-color); }"), StyleSheet.shared.css)
+    }
+
+    func testTheListsFirstAndLastRowsAreMarkedByPosition() throws {
+        let node = try render(#"{"type": "List", "id": 1, "properties": {"listStyle": "grouped"}, "template": {"type": "Text", "properties": {"text": "$1"}}}"#)
+        setRows([["Apple"], ["Cherry"], ["Plum"]])
+        layOut()
+        // The row widget around an instance (its holder's parent).
+        func row(_ index: Int) throws -> Gtk.Widget {
+            let instance = try XCTUnwrap(try lazy(node).made[index])
+            let holder = try XCTUnwrap(gtk_widget_get_parent(instance.outerWidget))
+            return Gtk.Widget(try XCTUnwrap(gtk_widget_get_parent(holder)))
+        }
+        func marks(_ index: Int) throws -> [Bool] {
+            let widget = try row(index)
+            return [widget.hasCSSClass(LazyListRows.firstRowClass), widget.hasCSSClass(LazyListRows.lastRowClass)]
+        }
+        XCTAssertEqual(try (0..<3).map(marks), [[true, false], [false, false], [false, true]])
+        // A row added at the end: the old last row is a middle row now.
+        setRows([["Apple"], ["Cherry"], ["Plum"], ["Quince"]])
+        layOut()
+        XCTAssertEqual(try (0..<4).map(marks), [[true, false], [false, false], [false, false], [false, true]])
+        // Two removed: the second row is the last.
+        setRows([["Apple"], ["Cherry"]])
+        layOut()
+        XCTAssertEqual(try (0..<2).map(marks), [[true, false], [false, true]])
+        // One row is both ends.
+        setRows([["Apple"]])
+        layOut()
+        XCTAssertEqual(try marks(0), [true, true])
+    }
+
+    func testTheEndsMarksFollowRecycledRowWidgets() throws {
+        let node = try render(#"{"type": "List", "id": 1, "properties": {"listStyle": "grouped"}, "template": {"type": "Text", "properties": {"text": "$1"}}}"#)
+        setRows((0..<2000).map { ["Row \($0)"] })
+        let rows = try lazy(node)
+        // Every row widget in the list view carries the marks of the row it shows now, and only
+        // the list's first and last rows carry one.
+        func checkMarks(last: Int, _ moment: String) throws {
+            var marked = 0
+            for (index, instance) in rows.made {
+                let holder = try XCTUnwrap(gtk_widget_get_parent(instance.outerWidget))
+                let row = Gtk.Widget(try XCTUnwrap(gtk_widget_get_parent(holder)))
+                XCTAssertEqual(row.hasCSSClass(LazyListRows.firstRowClass), index == 0, "row \(index), \(moment)")
+                XCTAssertEqual(row.hasCSSClass(LazyListRows.lastRowClass), index == last, "row \(index), \(moment)")
+            }
+            var child = gtk_widget_get_first_child(rows.view)
+            while let widget = child {
+                if Gtk.Widget(widget).hasCSSClass(LazyListRows.lastRowClass) {
+                    marked += 1
+                }
+                child = gtk_widget_get_next_sibling(widget)
+            }
+            XCTAssertLessThanOrEqual(marked, 1, moment)
+        }
+        try checkMarks(last: 1999, "at the top")
+        let adjustment = try XCTUnwrap(gtk_scrolled_window_get_vadjustment(OpaquePointer(node.widget)))
+        gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment))
+        layOut()
+        XCTAssertNotNil(rows.made[1999], "the last row is made at the end")
+        try checkMarks(last: 1999, "at the end")
+        setRows((0..<2001).map { ["Row \($0)"] })
+        layOut()
+        try checkMarks(last: 2000, "a row added at the end")
+        gtk_adjustment_set_value(adjustment, 0)
+        layOut()
+        XCTAssertNil(rows.made[1999], "the end's rows are let go")
+        try checkMarks(last: 2000, "back at the top, the row widgets reused")
     }
 
     func testReturnOnARowNotSelectedSelectsAndActivatesIt() throws {
@@ -274,22 +346,22 @@ final class ListTemplateRendererTests: XCTestCase {
         XCTAssertEqual(fired.last?.context as? Int, 2)
     }
 
-    func testAStyleChangeSwitchesTheFormAndLetsTheOldRowsGo() throws {
+    func testAStyleChangeKeepsTheListViewAndItsRows() throws {
         let node = try render(#"{"type": "List", "id": 1, "properties": {"listStyle": "insetGrouped"}, "template": {"type": "Text", "properties": {"text": "$1"}}}"#)
         setRows([["Apple"], ["Cherry"]])
-        let eager = try state(node).rowNodes
-        XCTAssertEqual(eager.count, 2)
+        layOut()
+        let view = try lazy(node).view
+        let made = try rowNodes(node)
+        XCTAssertEqual(made.map { Gtk.Label($0.widget).text }, ["Apple", "Cherry"])
         ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "listStyle", value: "plain")
         AdwaitaTestHost.drainMainLoop()
         layOut()
-        XCTAssertEqual(try rowNodes(node).map { Gtk.Label($0.widget).text }, ["Apple", "Cherry"])
-        XCTAssertEqual(eager.map(\.isAttached), [false, false], "the list box's rows are let go")
-        let made = try rowNodes(node)
+        XCTAssertTrue(try lazy(node).view == view, "the same list view")
+        XCTAssertFalse(Gtk.Widget(view).hasCSSClass("actionui-list-cards"))
+        XCTAssertTrue(try rowNodes(node).elementsEqual(made, by: ===), "the rows are kept")
         ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "listStyle", value: "grouped")
         AdwaitaTestHost.drainMainLoop()
-        layOut()
-        XCTAssertEqual(try state(node).rowNodes.map { Gtk.Label($0.widget).text }, ["Apple", "Cherry"])
-        XCTAssertEqual(made.map(\.isAttached), [false, false], "the list view's rows are let go")
+        XCTAssertTrue(Gtk.Widget(view).hasCSSClass("actionui-list-cards"))
     }
 
     func testARunOfChangedRowsIsOneModelChange() throws {

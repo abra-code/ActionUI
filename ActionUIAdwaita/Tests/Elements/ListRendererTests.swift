@@ -7,8 +7,8 @@
  actionID first when that changes the selection, as Return on a row not yet selected does).
  Children: one row per child; selectable with an actionID (the child's id as value and context),
  not without, its content at the leading edge. A selection GTK makes when focus enters (not the
- user's) is undone. Styles: separated rows by default, navigation-sidebar for sidebar, boxed-list
- for the iOS styles (row metrics and styling: ListRowStyleRendererTests).
+ user's) is undone. Styles: separated rows by default, navigation-sidebar for sidebar, a card the
+ rows draw for the iOS styles (row metrics and styling: ListRowStyleRendererTests).
  (Its size against SwiftUI is in the layout parity fixtures list-in-hstack-shares and
  list-in-vstack-shares.)
 */
@@ -393,12 +393,14 @@ final class ListRendererTests: XCTestCase {
         AdwaitaTestHost.drainMainLoop()
         XCTAssertTrue(Gtk.Widget(view).hasCSSClass("navigation-sidebar"))
         XCTAssertEqual(gtk_list_view_get_show_separators(OpaquePointer(view)), 0)
-        // The cards are libadwaita's for a list box: the List makes one.
+        // The list view's rows draw the card (libadwaita's boxed-list is for a list box).
         ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "listStyle", value: "insetGrouped")
         AdwaitaTestHost.drainMainLoop()
-        let box: WidgetPointer = typed(try box(node))
-        XCTAssertTrue(Gtk.Widget(box).isA(gtk_list_box_get_type()))
-        XCTAssertTrue(Gtk.Widget(box).hasCSSClass("boxed-list"))
-        XCTAssertEqual(gtk_list_box_get_show_separators(OpaquePointer(box)), 0)
+        let cards: WidgetPointer = typed(try box(node))
+        XCTAssertTrue(cards == view, "the same list view")
+        XCTAssertTrue(Gtk.Widget(view).hasCSSClass("actionui-list-cards"))
+        XCTAssertFalse(Gtk.Widget(view).hasCSSClass("boxed-list"))
+        XCTAssertFalse(Gtk.Widget(view).hasCSSClass("navigation-sidebar"))
+        XCTAssertEqual(gtk_list_view_get_show_separators(OpaquePointer(view)), 0)
     }
 }

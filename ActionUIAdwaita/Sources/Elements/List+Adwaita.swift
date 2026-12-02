@@ -15,20 +15,22 @@
    actionID is set: a selection the user makes becomes the value (the row's columns) and fires
    actionID (Core RowSelection); a double click (or Return) fires doubleClickActionID with the
    row's index in the content. Made lazily, in a GtkListView, as rows come into view
-   (List+LazyRows.swift), except in the grouped and insetGrouped styles (below).
+   (List+LazyRows.swift).
  - Children (Form 2): one row per child element's box. With an actionID, selectable: the value is
    the selected child's id as text, and actionID fires with the id as its context; without one,
    the rows are not selectable and the children handle their own input.
  - Template (Form 3): one row per content row, the template element shown with the row's data
    ($1 is its first column), selected and activated as rows are. A row whose data or place changes
-   is made again; the others keep their widgets. Made lazily as the rows form is, except in the
-   grouped and insetGrouped styles, whose cards libadwaita draws for a GtkListBox only: there every
-   row is made (RenderNode.templateRowNode), and every cell in the rows form.
+   is made again; the others keep their widgets. Made lazily as the rows form is.
 
  The value selects its row when a host sets it; a rows change keeps the selection on its row
  (Core). Styles: automatic, inset and plain show rows separated by lines (none below the last
  row), as macOS draws them; sidebar uses libadwaita's navigation-sidebar; grouped and insetGrouped
- its boxed-list cards.
+ a card: libadwaita's boxed-list in the children form (a GtkListBox, the only list it draws one
+ for), drawn by the rows themselves in the lazy forms (cardRules): each row paints the card's
+ color and its line, the list's first and last rows (classes LazyListRows sets by position) the
+ rounded ends, and the last row the card's shadow below it. libadwaita's shadow on the other
+ sides falls outside the scrolled window, which cuts it, so a list box shows none there either.
  Row styling applies to the rows of every form, as on macOS (rowMetrics): listRowBackground fills
  a row that is not selected; listRowSeparator hidden takes the lines away, visible shows them in
  the sidebar too; listRowSeparatorTint colors them; listRowInsets sets the space around a row's
@@ -100,11 +102,54 @@ extension List: ActionUIAdwaitaRenderer {
     /// An Image cell's symbol: Image's medium size.
     static let cellRules = "image.actionui-list-icon { -gtk-icon-size: 1.1em; }"
 
-    /// 1 for the lazy template and content-rows forms (a GtkListView), 0 for the children form and
-    /// the grouped styles (a GtkListBox).
+    /// A lazy list's card in the grouped styles, libadwaita 1.7's boxed-list (%card, %boxed_list_row)
+    /// drawn by the rows: the list view shows what is behind it, as the scrolled window around a list
+    /// box does; the rows' color and lines come from the List's own rules (applyStyle), which the
+    /// row styling replaces (these rules set neither on a row that is not selected, so nothing here
+    /// competes with them). The states are libadwaita's colors over the card's: a list box row is
+    /// clear over its card, while here the row paints the card itself, under its line too (the line
+    /// is translucent, over the card in a list box). The card's 1-pixel ring and shadows: libadwaita's
+    /// 0 0 0 1px, 0 1px 3px 1px and 0 2px 6px 2px around a single row; around the first row moved up
+    /// and the last row's moved down so that they do not reach the row beside it (spread and offset
+    /// chosen to keep the reach away from it), which a later row would cover in the light style but
+    /// not in the dark one, whose card color is translucent. On the sides they fall outside the
+    /// scrolled window, as a list box's do, and show only around the rounded corners.
+    static let cardRules = """
+        listview.actionui-list-cards { background: none; }
+        .actionui-list-cards > row { color: var(--card-fg-color); background-clip: border-box; }
+        .actionui-list-cards > row.activatable:hover:not(:selected),
+        .actionui-list-cards > row.activatable.has-open-popup:not(:selected) {
+            background-image: linear-gradient(color-mix(in srgb, currentColor 3%, transparent), color-mix(in srgb, currentColor 3%, transparent));
+        }
+        .actionui-list-cards > row.activatable:active:not(:selected) {
+            background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent), color-mix(in srgb, currentColor 8%, transparent));
+        }
+        .actionui-list-cards > row:selected {
+            background-color: var(--card-bg-color);
+            background-image: linear-gradient(color-mix(in srgb, var(--accent-bg-color) 25%, transparent), color-mix(in srgb, var(--accent-bg-color) 25%, transparent));
+        }
+        .actionui-list-cards > row.activatable:selected:hover {
+            background-image: linear-gradient(color-mix(in srgb, var(--accent-bg-color) 32%, transparent), color-mix(in srgb, var(--accent-bg-color) 32%, transparent));
+        }
+        .actionui-list-cards > row.activatable:selected:active {
+            background-image: linear-gradient(color-mix(in srgb, var(--accent-bg-color) 39%, transparent), color-mix(in srgb, var(--accent-bg-color) 39%, transparent));
+        }
+        .actionui-list-cards > row.actionui-first-row {
+            border-top-left-radius: 12px; border-top-right-radius: 12px;
+            box-shadow: 0 -1px 0 0 RGB(0 0 6 / 3%), 0 -1.5px 3px -1.5px RGB(0 0 6 / 7%), 0 -3px 6px -3px RGB(0 0 6 / 3%);
+        }
+        .actionui-list-cards > row.actionui-last-row {
+            border-bottom-left-radius: 12px; border-bottom-right-radius: 12px;
+            box-shadow: 0 1px 0 0 RGB(0 0 6 / 3%), 0 2.5px 3px -0.5px RGB(0 0 6 / 7%), 0 5px 6px -1px RGB(0 0 6 / 3%);
+        }
+        .actionui-list-cards > row.actionui-first-row.actionui-last-row {
+            box-shadow: 0 0 0 1px RGB(0 0 6 / 3%), 0 1px 3px 1px RGB(0 0 6 / 7%), 0 2px 6px 2px RGB(0 0 6 / 3%);
+        }
+        """
+
+    /// 1 for the lazy template and content-rows forms (a GtkListView), 0 for the children form (a
+    /// GtkListBox).
     static func widgetKind(_ node: RenderNode) -> Int {
-        let style = Props(node.properties).listStyle
-        guard style != .grouped && style != .insetGrouped else { return 0 }
         if node.effectiveElement.subviews?["template"] is any ActionUIElementBase { return 1 }
         return node.subviews("children").isEmpty ? 1 : 0
     }
@@ -605,8 +650,23 @@ extension List: ActionUIAdwaitaRenderer {
         let sidebar = style == .sidebar
         let cards = style == .grouped || style == .insetGrouped
         let plain = !sidebar && !cards
+        let lazy = widget.isA(gtk_list_view_get_type())
+        // A list view's rows draw the card themselves (cardRules); libadwaita's is for a list box.
+        let drawnCards = cards && lazy
+        if drawnCards {
+            StyleSheet.shared.installFixedRules("actionui-list-cards", cardRules)
+        }
         widget.setCSSClass("navigation-sidebar", sidebar)
-        widget.setCSSClass("boxed-list", cards)
+        widget.setCSSClass("boxed-list", cards && !lazy)
+        widget.setCSSClass("actionui-list-cards", drawnCards)
+        // A list box's card ends below its last row, as a list view's drawn card does (and an iOS
+        // grouped list's): filling the scrolled window, the card would run on below the rows.
+        if !lazy {
+            let align = cards ? GTK_ALIGN_START : GTK_ALIGN_FILL
+            if gtk_widget_get_valign(box) != align {
+                gtk_widget_set_valign(box, align)
+            }
+        }
         let separators: Bool
         switch props.rowSeparator {
         case .hidden?: separators = false
@@ -614,7 +674,7 @@ extension List: ActionUIAdwaitaRenderer {
         case .automatic?, nil: separators = plain
         }
         let showSeparators: gboolean = separators ? 1 : 0
-        if widget.isA(gtk_list_view_get_type()) {
+        if lazy {
             if gtk_list_view_get_show_separators(OpaquePointer(box)) != showSeparators {
                 gtk_list_view_set_show_separators(OpaquePointer(box), showSeparators)
             }
@@ -625,18 +685,24 @@ extension List: ActionUIAdwaitaRenderer {
         let sheet = StyleSheet.shared
         // listRowBackground: a selected row shows the selection instead.
         let background = props.rowBackground.flatMap(ColorSpec.parse).map(ColorCSS.value)
-        sheet.apply(background.map { ["background-color: \($0);"] } ?? [], to: box, slot: "rowBackground",
+        // A drawn card's rows paint its color unless the row styling gives them one.
+        let rowColor = background ?? (drawnCards ? "var(--card-bg-color)" : nil)
+        sheet.apply(rowColor.map { ["background-color: \($0);"] } ?? [], to: box, slot: "rowBackground",
                     selector: "{} > row:not(:selected)")
         var lines: [String] = []
         if props.rowSeparator == .hidden {
             lines.append("border-bottom-width: 0;") // the cards' lines
+        } else if drawnCards {
+            lines.append("border-bottom: 1px solid var(--card-shade-color);") // %boxed_list_row's
         }
         if let tint = props.rowSeparatorTint.flatMap(ColorSpec.parse) {
             lines.append("border-bottom-color: \(ColorCSS.value(tint));")
         }
         sheet.apply(lines, to: box, slot: "rowLines", selector: "{} > row")
-        // No line below the last row, as on macOS (GTK draws one below every row).
-        sheet.apply(["border-bottom-width: 0;"], to: box, slot: "lastRowLine", selector: "{} > row:last-child")
+        // No line below the last row, as on macOS (GTK draws one below every row). A list view binds
+        // only some rows, so its last row is the one LazyListRows marks, not its last child.
+        let lastRow = lazy ? "{} > row.\(LazyListRows.lastRowClass)" : "{} > row:last-child"
+        sheet.apply(["border-bottom-width: 0;"], to: box, slot: "lastRowLine", selector: lastRow)
         let metrics = rowMetrics(plain: plain, background: background != nil, insets: props.rowInsets)
         sheet.apply(metrics.list, to: box, slot: "listPadding")
         sheet.apply(metrics.row, to: box, slot: "rowPadding", selector: "{} > row")
