@@ -23,7 +23,6 @@ final class LayoutParityTests: XCTestCase {
     /// Fixtures GTK does not match yet, with the reason. A fixture that starts to match fails the
     /// test until it is removed here.
     private static let knownDifferences: [String: String] = [
-        "ignoressafearea-child-under-inset": ignoredSafeAreaReason,
         "lazyvgrid-in-hstack-beside-flexible": lazyGridInRowReason,
     ]
 
@@ -33,12 +32,6 @@ final class LayoutParityTests: XCTestCase {
     /// points the grid keeps 196, the sibling takes 50). Beside a fixed sibling the grid gets the
     /// rest, as GTK's does. GTK's grid expands, so it is offered the rest last.
     private static let lazyGridInRowReason = "SwiftUI's HStack offers a LazyVGrid its share before a sibling that can shrink (likely because its ideal width is small), and the grid keeps all of it; the sibling takes only what it needs of the rest and the pair is centered; GTK's grid expands and gets the rest"
-
-    /// Offered its ideal width or a little more, SwiftUI's HStack can leave a child short. GTK
-    /// gives a stack whose children all have a largest size no more than their sum, where
-    /// SwiftUI's parent usually proposes more, so the stack gives each child that size then
-    /// (StackSolver.mainSizes).
-    private static let ignoredSafeAreaReason = "a view inside an element's content that ignores the safe area reaches, in SwiftUI, past its parents into the room the element's safe area inset view takes; GTK lets only the element's own background and overlay views reach there"
 
     /// Frames may differ by this much: SwiftUI places at fractions of a point, GTK whole pixels.
     private static let tolerance = 1.0

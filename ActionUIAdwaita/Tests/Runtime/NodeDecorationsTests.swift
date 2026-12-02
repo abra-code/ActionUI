@@ -8,7 +8,8 @@
  and its hidden state; the overlay carries the element's context menu, hover, drop and container
  tap; a Group shows none; the views leave with their node. A safe area inset view follows its
  edge; a view that ignores the safe area reaches into the inset's room when the frame reaches it,
- following the room and its edges set at run time.
+ following the room and its edges set at run time; so does a view inside the content that touches
+ the frame's edge there (not the inset view's own content or a ScrollView's).
 */
 
 import XCTest
@@ -501,5 +502,52 @@ final class NodeDecorationsTests: XCTestCase {
         ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 3, propertyName: "frame", value: ["width": 20, "height": 20])
         _ = AdwaitaTestHost.runMainLoop(until: { false }, timeoutMilliseconds: 100)
         XCTAssertEqual(bounds(node.outerWidget, in: node.outerWidget).width, 100)
+    }
+
+    func testAViewInsideTheContentFollowsTheInsetsRoomAtRunTime() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "properties": {"frame": {"width": 200, "height": 200}}, "children": [
+              {"type": "VStack", "id": 2, "properties": {"frame": {"height": 100}}, "children": [
+                {"type": "Color", "id": 5, "properties": {"color": "green", "ignoresSafeArea": true}}],
+               "safeAreaInset": {"type": "Color", "id": 3, "properties": {"color": "blue", "frame": {"width": 20, "height": 20}}}}]}
+            """#)
+        let stack = try XCTUnwrap(root.childNodes[2])
+        let frame = try XCTUnwrap(ModifierBox.content(of: try XCTUnwrap(stack.childNodes[5]).outerWidget))
+        XCTAssertTrue(bounds(frame, in: stack.outerWidget) == (0, 0, 200, 128), "\(bounds(frame, in: stack.outerWidget))")
+        // A taller bar: the stack's frame and the Color's box keep their size, the room grows.
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 3, propertyName: "frame", value: ["width": 20, "height": 30])
+        _ = AdwaitaTestHost.runMainLoop(until: { false }, timeoutMilliseconds: 100)
+        XCTAssertTrue(bounds(frame, in: stack.outerWidget) == (0, 0, 200, 138), "\(bounds(frame, in: stack.outerWidget))")
+    }
+
+    func testAViewInsideTheContentReachesOnlyWhereTheFrameDoes() throws {
+        // The window's root: its frame is centered away from the bar, so the Color stops at it.
+        let root = try present(#"""
+            {"type": "VStack", "id": 2, "properties": {"frame": {"height": 100}}, "children": [
+                {"type": "Color", "id": 5, "properties": {"color": "green", "ignoresSafeArea": true}}],
+               "safeAreaInset": {"type": "Color", "id": 3, "properties": {"color": "blue", "frame": {"width": 20, "height": 20}}}}
+            """#)
+        let color = try XCTUnwrap(ModifierBox.content(of: try XCTUnwrap(root.childNodes[5]).outerWidget))
+        XCTAssertEqual(bounds(color, in: color).height, 100)
+    }
+
+    func testTheInsetViewsOwnContentAndAScrollViewsContentDoNotReach() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "properties": {"frame": {"width": 200, "height": 400}}, "children": [
+              {"type": "Color", "id": 2, "properties": {"color": "red"},
+               "safeAreaInset": {"type": "VStack", "id": 3, "properties": {"padding": 10}, "children": [
+                 {"type": "Color", "id": 6, "properties": {"color": "blue", "frame": {"width": 20, "height": 20}, "ignoresSafeArea": true}}]}},
+              {"type": "ScrollView", "id": 7, "content": {"type": "VStack", "id": 8, "children": [
+                 {"type": "Text", "id": 9, "properties": {"text": "Hi", "ignoresSafeArea": true}},
+                 {"type": "Color", "id": 10, "properties": {"color": "red", "frame": {"height": 400}}}]},
+               "safeAreaInset": {"type": "Color", "id": 11, "properties": {"color": "blue", "frame": {"width": 20, "height": 20}, "safeAreaEdge": "top"}}}]}
+            """#)
+        let insetColor = try XCTUnwrap(root.childNodes[2]?.decorations?.inset?.childNodes[6])
+        let text = try XCTUnwrap(root.childNodes[7]?.childNodes[8]?.childNodes[9])
+        for (name, node) in [("the inset's Color", insetColor), ("the Text", text)] {
+            let box: WidgetPointer = node.outerWidget
+            let frame = try XCTUnwrap(ModifierBox.content(of: box))
+            XCTAssertTrue(bounds(frame, in: box) == bounds(box, in: box), "\(name): \(bounds(frame, in: box))")
+        }
     }
 }

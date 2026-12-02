@@ -22,6 +22,8 @@
  takes the rest. SwiftUI applies the inset after the frame, so one that expands makes even a fixed
  frame's box expand (frameExpansion): across its edge the box takes the width offered, and along
  it the inset takes the extra length, the frame keeping its own at the far edge (insetTakesExtra).
+ An element inside the content that ignores the safe area, touching the frame's edge next to the
+ inset, is offered the inset's room there too (inheritedSafeAreaReach).
 
  Parents lay out the outer box: a stack sees the frame's size, its expansion (the box's
  compute_expand, frameExpansion) and its cap (LayoutCaps reads the frame from the box), and a
@@ -74,6 +76,9 @@ final class BoxLayout {
     /// How far past the frame a background or overlay view that ignores the safe area reaches on
     /// each edge (safeAreaReach), set as the box is allocated.
     var safeAreaReach = (top: 0, bottom: 0, leading: 0, trailing: 0)
+    /// The edges the element itself ignores the safe area on (its ignoresSafeArea): its content
+    /// reaches into the room an ancestor's safe area inset view takes there (inheritedSafeAreaReach).
+    var ignoredSafeAreaEdges: Set<DecorationMarker.Edge> = []
 
     func padding(_ orientation: GtkOrientation) -> PaddingAxis {
         orientation == GTK_ORIENTATION_HORIZONTAL ? padding.horizontal : padding.vertical
@@ -267,6 +272,11 @@ enum ModifierBox {
     /// rotation and scale.
     private static func applyLayout(_ box: WidgetPointer, _ modifiers: BaseModifiers) {
         guard let layout = attached(on: box, key: boxLayoutKey) else { return }
+        let ignored = NodeDecorations.ignoredEdges(modifiers)
+        if ignored != layout.ignoredSafeAreaEdges {
+            layout.ignoredSafeAreaEdges = ignored
+            gtk_widget_queue_allocate(box)
+        }
         let padding = paddingAxes(modifiers.padding)
         let frame = frameAxes(modifiers.frame)
         let alignment = alignmentAxes(modifiers.frame?.alignment)
@@ -912,13 +922,23 @@ enum ModifierBox {
             return
         }
         let layout = layout(ofBox: box)
-        let frame = contentFrame(box, width: width, height: height)
+        var frame = contentFrame(box, width: width, height: height)
+        // An element that ignores the safe area is offered the room of an ancestor's safe area inset
+        // view it touches, from its new top leading corner, as a background view is (allocateDecoration).
+        let inherited = inheritedSafeAreaReach(box, layout, frame: frame)
+        if inherited != (0, 0, 0, 0) {
+            let offered = contentFrame(box, width: width + inherited.leading + inherited.trailing,
+                                       height: height + inherited.top + inherited.bottom)
+            frame = (offered.x - inherited.leading, offered.y - inherited.top, offered.width, offered.height)
+        }
         let reach = safeAreaReach(box, frame: frame, width: width, height: height)
         if reach != layout.safeAreaReach {
             layout.safeAreaReach = reach
             // The background views (allocateContent) reach with it, though the content group may
             // keep its size and place, when GTK would not allocate it again.
             gtk_widget_queue_allocate(content)
+            // So do the views inside that ignore the safe area (inheritedSafeAreaReach).
+            queueInheritedReach(box)
         }
         // An insertion transition moves the overlay and safe area inset views too, which SwiftUI
         // applies before .transition: in the box's coordinates, nil when there is none.
@@ -936,6 +956,84 @@ enum ModifierBox {
                                reach: layout.safeAreaReach, moved: transition)
         }
         allocateInset(box, width: width, height: height, frame: frame, moved: transition)
+    }
+
+    /// How far an element that ignores the safe area (its box's ignoredSafeAreaEdges) reaches past
+    /// its frame on each edge: through the room a safe area inset view of an ancestor's box takes on
+    /// that edge, where the element's frame touches the ancestor's frame there, as SwiftUI's safe
+    /// area reaches the views inside the content that touch its edge (measured: the layout parity
+    /// fixture ignoressafearea-child-under-inset, a filling Color in a VStack reaching under the
+    /// VStack's bottom inset). Every ancestor box with an inset counts; the farthest reach wins.
+    private static func inheritedSafeAreaReach(_ box: WidgetPointer, _ layout: BoxLayout,
+                                               frame: (x: Int, y: Int, width: Int, height: Int)) -> (top: Int, bottom: Int, leading: Int, trailing: Int) {
+        var reach = (top: 0, bottom: 0, leading: 0, trailing: 0)
+        let edges = layout.ignoredSafeAreaEdges
+        // A background or overlay view reaches through its own element's inset (safeAreaReach).
+        guard !edges.isEmpty, attached(on: UnsafeMutableRawPointer(box), key: decorationMarkerKey) == nil else { return reach }
+        var below = box
+        var ancestor = gtk_widget_get_parent(box)
+        while let current = ancestor {
+            // Not past a scrolling container (its scrolling moves the content without allocating
+            // it again) or a popover (another surface).
+            if stopsSafeAreaReach(current) { break }
+            defer { below = current }
+            ancestor = gtk_widget_get_parent(current)
+            // Only the frame's own reach counts (so not through a gap a frame centered away from
+            // the inset leaves, safeAreaReach), and not for the inset view's own content.
+            guard let reached = attached(on: current, key: boxLayoutKey)?.safeAreaReach,
+                  let (inset, marker) = insetView(current), inset != below,
+                  edges.contains(marker.edge) else { continue }
+            switch marker.edge {
+            case .top: if reached.top == 0 { continue }
+            case .bottom: if reached.bottom == 0 { continue }
+            case .leading: if reached.leading == 0 { continue }
+            case .trailing: if reached.trailing == 0 { continue }
+            }
+            var bounds = graphene_rect_t()
+            guard gtk_widget_compute_bounds(box, current, &bounds) != 0 else { continue }
+            // The ancestor is being allocated around this box: its size is already its new one.
+            let width = Int(gtk_widget_get_width(current))
+            let height = Int(gtk_widget_get_height(current))
+            let around = contentFrame(current, width: width, height: height)
+            let x = Int(Double(bounds.origin.x).rounded()) + frame.x
+            let y = Int(Double(bounds.origin.y).rounded()) + frame.y
+            // Touching within a pixel: places are whole pixels on both sides.
+            switch marker.edge {
+            case .top:
+                if y <= around.y + 1 { reach.top = max(reach.top, y) }
+            case .bottom:
+                let end = y + frame.height
+                if end >= around.y + around.height - 1 { reach.bottom = max(reach.bottom, height - end) }
+            case .leading:
+                if x <= around.x + 1 { reach.leading = max(reach.leading, x) }
+            case .trailing:
+                let end = x + frame.width
+                if end >= around.x + around.width - 1 { reach.trailing = max(reach.trailing, width - end) }
+            }
+        }
+        return reach
+    }
+
+    /// Whether the walk of inheritedSafeAreaReach stops at `widget`: a scrolling container, whose
+    /// scrolling moves its content without allocating it again (and which SwiftUI's ScrollView
+    /// turns the safe area into content margins for), or a popover, another surface.
+    private static func stopsSafeAreaReach(_ widget: WidgetPointer) -> Bool {
+        let gtkWidget = Gtk.Widget(widget)
+        return gtkWidget.isA(gtk_scrolled_window_get_type()) || gtkWidget.isA(gtk_native_get_type())
+    }
+
+    /// Asks the boxes under `widget` that ignore the safe area to be allocated again, as the reach
+    /// of the box around them changes: GTK does not allocate a widget again whose size it keeps.
+    private static func queueInheritedReach(_ widget: WidgetPointer) {
+        var child = gtk_widget_get_first_child(widget)
+        while let current = child {
+            child = gtk_widget_get_next_sibling(current)
+            if stopsSafeAreaReach(current) { continue }
+            if let layout = attached(on: current, key: boxLayoutKey), !layout.ignoredSafeAreaEdges.isEmpty {
+                gtk_widget_queue_allocate(current)
+            }
+            queueInheritedReach(current)
+        }
     }
 
     /// The insertion transition's transform in a box whose frame is `frame`: a scale around its

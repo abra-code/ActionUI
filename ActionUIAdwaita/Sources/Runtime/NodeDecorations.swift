@@ -221,22 +221,26 @@ final class NodeDecorations {
     /// none: a desktop has no on-screen keyboard to give room to).
     private static func readIgnoredSafeArea(_ view: RenderNode) {
         guard let marker = attached(on: UnsafeMutableRawPointer(view.outerWidget), key: decorationMarkerKey) else { return }
-        var edges: Set<DecorationMarker.Edge> = []
-        if let safeArea = BaseModifiers(view.properties).ignoresSafeArea, safeArea.regions != .keyboard {
-            switch safeArea.edges {
-            case .all: edges = [.top, .bottom, .leading, .trailing]
-            case .top: edges = [.top]
-            case .bottom: edges = [.bottom]
-            case .leading: edges = [.leading]
-            case .trailing: edges = [.trailing]
-            case .horizontal: edges = [.leading, .trailing]
-            case .vertical: edges = [.top, .bottom]
-            }
-        }
+        let edges = ignoredEdges(BaseModifiers(view.properties))
         guard marker.ignoredSafeAreaEdges != edges else { return }
         marker.ignoredSafeAreaEdges = edges
         if let parent = gtk_widget_get_parent(view.outerWidget) {
             gtk_widget_queue_allocate(parent)
+        }
+    }
+
+    /// The edges `modifiers`' ignoresSafeArea names (none for the keyboard region alone: a desktop
+    /// has no on-screen keyboard to give room to).
+    static func ignoredEdges(_ modifiers: BaseModifiers) -> Set<DecorationMarker.Edge> {
+        guard let safeArea = modifiers.ignoresSafeArea, safeArea.regions != .keyboard else { return [] }
+        switch safeArea.edges {
+        case .all: return [.top, .bottom, .leading, .trailing]
+        case .top: return [.top]
+        case .bottom: return [.bottom]
+        case .leading: return [.leading]
+        case .trailing: return [.trailing]
+        case .horizontal: return [.leading, .trailing]
+        case .vertical: return [.top, .bottom]
         }
     }
 
