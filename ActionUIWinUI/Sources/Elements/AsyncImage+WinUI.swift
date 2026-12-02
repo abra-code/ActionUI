@@ -17,6 +17,10 @@
  - resizable (true unless set false) scales the image to its frame keeping its aspect ratio, fit
    (contained) or fill (covered, clipped to the frame where SwiftUI draws past it, as Image and Linux);
    not resizable, it shows at its own size, never scaled up. The placeholder is never scaled.
+   Loaded and resizable, a stack can make it smaller on both axes, down to its frame's minimum, as
+   Image (compression); the swap from the placeholder lays every ActionUI panel around it out again,
+   up to the first that is not ActionUI's (a List's or a lazy stack's row)
+   (LayoutPanel.invalidateLayoutAndAncestors), as Image's file does once decoded.
  - The image loads in its own WinUI Image held behind the placeholder (ImageLayout.setLoading), laid
    out where it will show, and replaces the placeholder once WinUI reports it opened. A URL that failed
    is not loaded again until the URL changes; WinUI's image cache serves a URL shown before. WinUI
@@ -60,6 +64,12 @@ extension AsyncImage: ActionUIWinUIRenderer {
         return layout.panel.object
     }
 
+    /// Loaded and resizable, both axes (see the header); the placeholder is never scaled.
+    static func compression(_ node: RenderNode) -> Expansion {
+        guard let state = node.state as? AsyncImageState, state.loaded, Props(node.properties).resizable else { return [] }
+        return [.horizontal, .vertical]
+    }
+
     static func update(_ view: WinUIObject, _ node: RenderNode) {
         guard let state = node.state as? AsyncImageState else { return }
         let layout = state.layout
@@ -98,6 +108,8 @@ extension AsyncImage: ActionUIWinUIRenderer {
             if layout.child !== image {
                 layout.show(image, for: .file(url))
                 changed = true
+                // A stack around it read the placeholder's size: every panel lays out again.
+                layout.panel.invalidateLayoutAndAncestors()
             }
             if layout.resizable != props.resizable {
                 layout.resizable = props.resizable

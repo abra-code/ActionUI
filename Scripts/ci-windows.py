@@ -475,6 +475,12 @@ PREVIEW_OPTIONS = {
     # Controls in frames smaller than they are keep their own height (Fluent's button, check box and text box are 32
     # high), centered in the room inside the padding and overflowing it, as on macOS. Delete: 12 of padding, 20 of
     # room, so 12 - 6; Cancel: 10 - 6; the toggle and the text field in 12-high frames: -10.
+    # A resizable fit image above a fixed 150 in a 300 tall column takes the 150 left, as SwiftUI's (measured on
+    # macOS 27); and so do a GroupBox holding one and an AsyncImage once loaded. They took the height their width
+    # gives them (250) before.
+    "FitImageInColumn": ["1260", "320", "--set-value", "9", "{test_files_url}/Images/sample_image.png", "--delay", "1500",
+                         "--expect-log", "AsyncImage 9 loaded", "--expect-height", "2", "150", "--expect-height", "5", "150",
+                         "--expect-height", "9", "150"],
     "FrameSqueeze": ["--expect-content-frame", "1", "6", "32", "--expect-content-frame", "2", "4", "32",
                      "--expect-content-frame", "3", "-10", "32", "--expect-content-frame", "4", "-10", "32"],
     "NavigationToolbars": ["--invoke", "6", "--invoke", "31", "--invoke", "12", "--wait", "--invoke", "24",

@@ -17,6 +17,14 @@
    Apple and Linux): not resizable, it keeps its own size whatever the contentMode; resizable with no
    contentMode, it is stretched to its frame on both axes (its own size on an axis offered unbounded
    room); resizable with "fit" or "fill", it keeps its aspect ratio.
+ - Resizable, a stack can make it smaller than it asks for on both axes, down to its frame's minimum
+   (compression), as SwiftUI's resizable image takes the room it is offered and GTK's picture can
+   shrink: a fit image in a column shares the column's height with its siblings instead of taking
+   the height its width gives it.
+ - A file decodes after the first layout (WinUI reads it asynchronously): when it has opened, every
+   ActionUI panel around the Image, up to the first that is not ActionUI's (a List's or a lazy
+   stack's row), lays out again (LayoutPanel.invalidateLayoutAndAncestors), since a stack read its
+   size unbounded while its last measure was at the size the stack gave it.
  - A resizable symbol with no contentMode is its outline stretched to the frame on each axis (the
    outline is a path, not a font glyph, so it stretches as SwiftUI's does); with a contentMode, the
    largest square it is offered.
@@ -254,6 +262,11 @@ extension Image: ActionUIWinUIRenderer {
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "ico", "svg",
                                                "webp", "jxr", "wdp", "heic", "heif", "avif"]
 
+    /// Resizable, both axes (see the header).
+    static func compression(_ node: RenderNode) -> Expansion {
+        Props(node.properties).resizable ? [.horizontal, .vertical] : []
+    }
+
     static func makeView(_ node: RenderNode) throws(WinUIError) -> WinUIObject {
         let layout = try ImageLayout()
         node.state = layout
@@ -268,6 +281,14 @@ extension Image: ActionUIWinUIRenderer {
         var changed = false
         if content != layout.content {
             layout.show(makeChild(content), for: content)
+            if case .file = content, let child = layout.child {
+                // Decoded after the layout that measured it empty: every panel around it lays out again,
+                // not only its own (a stack read it unbounded, as a GroupBox's column does, while its
+                // last measure was at the small size the stack then gave it).
+                WinUIEvents.connect(child, actionUIWinUIImageOnOpened, "an Image's file opening") { [weak layout] in
+                    layout?.panel.invalidateLayoutAndAncestors()
+                }
+            }
             layout.loadedToken = nil
             changed = true
         }

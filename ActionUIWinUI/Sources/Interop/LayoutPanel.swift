@@ -16,6 +16,9 @@
  it was last offered whose answer (requested) changed asks its ActionUI parent for a new layout,
  after the current one. A panel with no ActionUI parent (a window's root) tells
  requestedChangedAtRoot instead, so the window can grow to content that needs more than it had.
+ Content whose own size changes outside a layout pass (an image that finished decoding) may answer
+ the same at its last offer while a parent read it at another (a stack reads its children
+ unbounded): invalidateLayoutAndAncestors asks every ActionUI panel around it.
 */
 
 import CWinUI
@@ -155,6 +158,20 @@ private let releaseBox: ActionUIWinUICallback = { context in
     /// box), tell this panel of its size changes as a direct child does.
     package func adoptThroughWrapper(_ child: WinUIObject) {
         child.layoutPanel?.parentPanel = self
+    }
+
+    /// Asks WinUI to lay the panel out again, and every ActionUI panel around it: for content whose own
+    /// size changed outside a layout pass (an image that finished loading). A parent may have read
+    /// that size at another offer than the one this panel was last measured at (a stack reads its
+    /// children unbounded), so measuring this panel again at its last offer can answer the same and
+    /// WinUI would go no further up.
+    package func invalidateLayoutAndAncestors() {
+        invalidateLayout()
+        var current = parentPanel
+        while let panel = current {
+            panel.invalidateLayout()
+            current = panel.parentPanel
+        }
     }
 
     /// Asks WinUI to lay the panel out again.
