@@ -25,6 +25,16 @@ final class DateFormattingTests: XCTestCase {
         XCTAssertEqual(DateFormatting.firstWeekday(locale: "ar_EG"), 7, "Saturday")
     }
 
+    func testTheUsersFirstWeekdayComesFirstForTheSystemsLocale() {
+        // Windows' regional format override, as a test sets it; a locale named explicitly keeps its own.
+        DateFormatting.firstWeekdayOverrideForTesting = 2
+        defer { DateFormatting.firstWeekdayOverrideForTesting = nil }
+        XCTAssertEqual(DateFormatting.firstWeekday(), 2, "Monday, the user's")
+        if ICULibrary.shared != nil {
+            XCTAssertEqual(DateFormatting.firstWeekday(locale: "en_US"), 1, "Sunday, en_US's own")
+        }
+    }
+
     func testADateIsWrittenAsItsLocaleWritesIt() throws {
         try XCTSkipIf(ICULibrary.shared == nil, "no ICU")
         XCTAssertEqual(DateFormatting.string(noon, skeleton: "yMMMd", locale: "en_US", timeZone: "UTC"), "Jul 16, 2024")

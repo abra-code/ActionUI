@@ -16,6 +16,8 @@ final class NumberFormattingTests: XCTestCase {
 
     override func tearDown() async throws {
         ICULibrary.disabledForTesting = false
+        NumberFormatting.localeForTesting = nil
+        NumberFormatting.separatorsForTesting = nil
     }
 
     private func string(_ value: Double, _ format: NumberFormatSpec, _ locale: String = "en_US") -> String {
@@ -24,6 +26,25 @@ final class NumberFormattingTests: XCTestCase {
 
     private func number(_ text: String, _ format: NumberFormatSpec, _ locale: String = "en_US") -> Double? {
         NumberFormatting.number(from: text, format: format, locale: locale)
+    }
+
+    func testTheUsersSeparatorsReplaceTheSystemLocales() throws {
+        try XCTSkipIf(ICULibrary.shared?.setNumberSymbol == nil, "no ICU, or no unum_setSymbol")
+        // The system's locale (none named), with separators the user set: Windows' Region overrides.
+        NumberFormatting.localeForTesting = "en_US"
+        NumberFormatting.separatorsForTesting = SystemLocale.Separators(decimal: ",", grouping: ".")
+        XCTAssertEqual(NumberFormatting.string(1234.5, format: decimal), "1.234,5")
+        XCTAssertEqual(NumberFormatting.number(from: "1.234,5", format: decimal), 1234.5, "read with them too")
+        XCTAssertEqual(NumberFormatting.string(1234.5, format: dollars), "$1.234,50", "a currency's money separators")
+        // Only the decimal one changed: the locale's grouping stays.
+        NumberFormatting.separatorsForTesting = SystemLocale.Separators(decimal: ";", grouping: nil)
+        XCTAssertEqual(NumberFormatting.string(1234.5, format: decimal), "1,234;5")
+        // A locale named explicitly keeps its own.
+        XCTAssertEqual(string(1234.5, decimal, "en_US"), "1,234.5")
+        // The currency named before the separators stays (de_DE writes it after the number).
+        NumberFormatting.localeForTesting = "de_DE"
+        NumberFormatting.separatorsForTesting = SystemLocale.Separators(decimal: ".", grouping: ",")
+        XCTAssertEqual(NumberFormatting.string(1234.5, format: dollars), "1,234.50\u{00A0}$")
     }
 
     func testEachFormatIsWrittenAsSwiftUIWritesIt() throws {

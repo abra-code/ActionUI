@@ -29,6 +29,8 @@ final class ICULibrary {
     typealias OpenNumberFormat = @convention(c) (Int32, UnsafePointer<UInt16>?, Int32, UnsafePointer<CChar>?, OpaquePointer?,
                                                  UnsafeMutablePointer<ErrorCode>?) -> OpaquePointer?
     typealias SetNumberAttribute = @convention(c) (OpaquePointer?, Int32, Int32) -> Void
+    typealias SetNumberSymbol = @convention(c) (OpaquePointer?, Int32, UnsafePointer<UInt16>?, Int32,
+                                                UnsafeMutablePointer<ErrorCode>?) -> Void
     typealias SetNumberTextAttribute = @convention(c) (OpaquePointer?, Int32, UnsafePointer<UInt16>?, Int32,
                                                        UnsafeMutablePointer<ErrorCode>?) -> Void
     typealias FormatNumber = @convention(c) (OpaquePointer?, Double, UnsafeMutablePointer<UInt16>?, Int32, OpaquePointer?,
@@ -49,6 +51,11 @@ final class ICULibrary {
     static let maxFractionDigits: Int32 = 6, minFractionDigits: Int32 = 7, lenientParse: Int32 = 19
     /// UNUM_CURRENCY_CODE, the UNumberFormatTextAttribute naming a currency formatter's currency.
     static let currencyCode: Int32 = 5
+    /// UNumberFormatSymbol values for unum_setSymbol: UNUM_DECIMAL_SEPARATOR_SYMBOL,
+    /// UNUM_GROUPING_SEPARATOR_SYMBOL, UNUM_MONETARY_SEPARATOR_SYMBOL and
+    /// UNUM_MONETARY_GROUPING_SEPARATOR_SYMBOL.
+    static let decimalSeparatorSymbol: Int32 = 0, groupingSeparatorSymbol: Int32 = 1
+    static let monetarySeparatorSymbol: Int32 = 10, monetaryGroupingSeparatorSymbol: Int32 = 17
 
     /// The loaded ICU, or nil when none was found (or a test disabled it). The platform's file
     /// gives `load()`, asked once.
@@ -87,6 +94,9 @@ final class ICULibrary {
     let setNumberTextAttribute: SetNumberTextAttribute
     let formatNumber: FormatNumber
     let parseNumber: ParseNumber
+    /// unum_setSymbol, for the separators a user's settings change (SystemLocale.Separators); nil when
+    /// this ICU lacks it, and the locale's own separators stay.
+    let setNumberSymbol: SetNumberSymbol?
 
     /// Each function's address comes from `symbol`, given its plain ICU name ("udat_format"); nil
     /// when one is missing. `version` is ICU's major version.
@@ -122,5 +132,6 @@ final class ICULibrary {
         self.setNumberTextAttribute = setNumberTextAttribute
         self.formatNumber = formatNumber
         self.parseNumber = parseNumber
+        self.setNumberSymbol = function("unum_setSymbol", as: SetNumberSymbol.self)
     }
 }

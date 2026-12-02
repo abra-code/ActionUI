@@ -42,8 +42,13 @@ enum DateFormatting {
     }
 
     /// The day a week starts on in `locale`, 1 for Sunday as Calendar counts; nil for the locale
-    /// the system's settings give dates (SystemLocale: time). nil without ICU.
+    /// the system's settings give dates (SystemLocale: time), where the day the user set in place of
+    /// the locale's comes first (Windows' regional format), as macOS follows its Region's. nil without
+    /// ICU and without such a day.
     static func firstWeekday(locale: String? = nil) -> Int? {
+        if locale == nil, let day = firstWeekdayOverrideForTesting ?? SystemLocale.firstWeekdayOverride() {
+            return day
+        }
         let name = locale ?? SystemLocale.icuLocale(for: .time)
         if let known = firstWeekdays[name] { return known }
         guard let icu = ICULibrary.shared else { return nil }
@@ -60,6 +65,8 @@ enum DateFormatting {
     }
 
     private static var firstWeekdays: [String?: Int] = [:]
+    /// The day tests set as the user's first weekday, in place of the system's override.
+    static var firstWeekdayOverrideForTesting: Int?
 
     private struct Key: Hashable {
         var locale: String?

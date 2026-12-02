@@ -17,7 +17,11 @@
  percent with "%" after it, a currency with its code before it; reading takes the number at the
  start (after a currency code; a percent's is the fraction).
 
- An ICU formatter is kept per locale and format: a window has a few.
+ The system's locale takes the separators the user set in place of its own (SystemLocale.Separators:
+ Windows' regional format overrides), for numbers or, for a currency, for money, as macOS follows its
+ Region's; a locale named explicitly keeps its own.
+
+ An ICU formatter is kept per locale, separators and format: a window has a few.
 */
 
 #if canImport(FoundationEssentials)
@@ -31,7 +35,7 @@ enum NumberFormatting {
     /// `value` as `locale` writes it in `format`; nil for the locale the system's settings give
     /// numbers (SystemLocale: numbers, money for a currency), or localeForTesting.
     static func string(_ value: Double, format: NumberFormatSpec, locale: String? = nil) -> String {
-        let key = Key(format: format, locale: locale ?? localeForTesting ?? systemLocale(format))
+        let key = key(format, locale)
         if let icu = ICULibrary.shared, let formatter = formatter(icu, key), let text = icuString(icu, formatter, value) {
             return text
         }
@@ -44,7 +48,7 @@ enum NumberFormatting {
     static func number(from text: String, format: NumberFormatSpec, locale: String? = nil) -> Double? {
         let trimmed = String(text.drop { $0.isWhitespace }.reversed().drop { $0.isWhitespace }.reversed())
         guard !trimmed.isEmpty else { return nil }
-        let key = Key(format: format, locale: locale ?? localeForTesting ?? systemLocale(format))
+        let key = key(format, locale)
         if let icu = ICULibrary.shared, let formatter = formatter(icu, key) {
             let utf16 = Array(trimmed.utf16)
             var position: Int32 = 0
@@ -57,6 +61,21 @@ enum NumberFormatting {
 
     /// The locale tests format in when they pass none, instead of the box's.
     static var localeForTesting: String?
+    /// The separators tests format with in localeForTesting, as the system's overrides would be.
+    static var separatorsForTesting: SystemLocale.Separators?
+
+    /// The formatter's key: `locale` as named, else the test locale with its separators, else the system's
+    /// locale with the user's separators.
+    private static func key(_ format: NumberFormatSpec, _ locale: String?) -> Key {
+        if let locale {
+            return Key(format: format, locale: locale, separators: nil)
+        }
+        if let localeForTesting {
+            return Key(format: format, locale: localeForTesting, separators: separatorsForTesting)
+        }
+        return Key(format: format, locale: systemLocale(format),
+                   separators: SystemLocale.separatorOverrides(for: isCurrency(format) ? .money : .numbers))
+    }
 
     /// The system's locale for numbers in `format`: the one for money for a currency, else the one
     /// for numbers.
@@ -68,6 +87,7 @@ enum NumberFormatting {
     private struct Key: Hashable {
         var format: NumberFormatSpec
         var locale: String?
+        var separators: SystemLocale.Separators?
     }
 
     /// ICU's UNumberFormat for each key, kept for the life of the process.
@@ -114,8 +134,36 @@ enum NumberFormatting {
             icu.setNumberAttribute(formatter, ICULibrary.maxFractionDigits, Int32(clamping: digits.upperBound))
             icu.setNumberAttribute(formatter, ICULibrary.minFractionDigits, Int32(clamping: digits.lowerBound))
         }
+        if let separators = key.separators {
+            setSeparators(icu, formatter, separators, money: isCurrency(key.format))
+        }
         icu.setNumberAttribute(formatter, ICULibrary.lenientParse, 1)
         return formatter
+    }
+
+    /// Puts `separators` in place of the formatter's own: a currency's money separators, else the number
+    /// separators. A separator ICU refuses is reported, and the locale's own stays.
+    private static func setSeparators(_ icu: ICULibrary, _ formatter: OpaquePointer, _ separators: SystemLocale.Separators,
+                                      money: Bool) {
+        guard let setSymbol = icu.setNumberSymbol else { return }
+        let symbols: [(symbol: Int32, value: String?)] = [
+            (money ? ICULibrary.monetarySeparatorSymbol : ICULibrary.decimalSeparatorSymbol, separators.decimal),
+            (money ? ICULibrary.monetaryGroupingSeparatorSymbol : ICULibrary.groupingSeparatorSymbol, separators.grouping),
+        ]
+        for (symbol, value) in symbols {
+            guard let value else { continue }
+            var status = ICULibrary.noError
+            let utf16 = Array(value.utf16)
+            setSymbol(formatter, symbol, utf16, Int32(utf16.count), &status)
+            if status > ICULibrary.noError {
+                report("unum_setSymbol", status)
+            }
+        }
+    }
+
+    private static func isCurrency(_ format: NumberFormatSpec) -> Bool {
+        if case .currency = format { return true }
+        return false
     }
 
     /// The fraction digits SwiftUI's style for `format` shows; nil for a currency's own.

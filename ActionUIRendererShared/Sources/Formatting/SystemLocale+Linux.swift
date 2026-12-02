@@ -25,6 +25,13 @@ extension SystemLocale {
         guard let name = setlocale(cCategory, nil) else { return nil }
         return icuLocale(fromPOSIX: String(cString: name))
     }
+
+    /// None: the C library's locale has no separate overrides of single fields (a user's own LC_NUMERIC
+    /// locale is already the locale named).
+    static func separatorOverrides(for category: Category) -> Separators? { nil }
+
+    /// None, as for the separators.
+    static func firstWeekdayOverride() -> Int? { nil }
 }
 
 #endif

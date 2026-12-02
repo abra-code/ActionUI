@@ -18,6 +18,15 @@ enum SystemLocale {
         case money
     }
 
+    /// Separators the user's settings put in place of a locale's own (a platform's
+    /// separatorOverrides); a nil field keeps the locale's.
+    struct Separators: Hashable, Sendable {
+        var decimal: String?
+        var grouping: String?
+
+        var isEmpty: Bool { decimal == nil && grouping == nil }
+    }
+
     /// ICU's name for a C library locale name: "de_DE.UTF-8" is "de_DE"; nil for C and POSIX.
     static func icuLocale(fromPOSIX name: String) -> String? {
         let language = name.prefix { $0 != "." && $0 != "@" }
