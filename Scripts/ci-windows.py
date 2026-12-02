@@ -152,6 +152,12 @@ PREVIEW_OPTIONS = {
     "States": [],
     "Forms": [],
     "Pickers": [],
+    # A menu with sections: headings and lines among the items, as macOS and Linux show them. Picker 2's menu is
+    # opened (UI Automation's ExpandCollapse), so the PNG shows Popular, HTML, JSON, Other, XML, a line, YAML, with
+    # JSON selected (a Picker's value comes from its host: set here); Picker 3 shows Gamma, after a line in its
+    # options. No Picker error.
+    "PickerSections": ["360", "360", "--set-value", "2", "json", "--set-value", "3", "c", "--toggle", "2", "--delay", "600",
+                       "--forbid-log", "Picker: "],
     "Lists": ["--add-row", "3", "Apples", "--add-row", "3", "Bananas", "--add-row", "3", "Cherries"],
     "ListTemplates": ["--add-row", "3", "folder|Documents|12 items", "--add-row", "3", "photo|Pictures|3 items",
                       "--add-row", "3", "music.note|Music|0 items",

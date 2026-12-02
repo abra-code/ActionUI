@@ -9,7 +9,8 @@
 //   Relative image paths in the JSON are taken from the JSON file's folder.
 //   --invoke ID              after the first layout, operates element ID as an accessibility tool
 //                            does (UI Automation's Invoke: a Button is pressed); repeatable, in order
-//   --toggle ID              the same with UI Automation's Toggle (a Toggle turns over)
+//   --toggle ID              the same with UI Automation's Toggle (a Toggle turns over), or its
+//                            ExpandCollapse (a DisclosureGroup, a Picker's menu opens or closes)
 //   --invoke-row ID ROW      the same with the element List ID shows in row ROW (from 0; a Button cell)
 //   --invoke-part ID N       the same with the Nth part (from 0) of element ID that can be invoked (a
 //                            Stepper's minus is 0, its plus 1; a Text's Nth link in its markdown)
@@ -352,7 +353,8 @@ final class Preview {
                 worked = actionUIWinUIAutomationSelectPart(view.pointer, Int32(part))
                 what = "selected part \(part) of"
             case .toggle:
-                worked = actionUIWinUIAutomationToggle(view.pointer)
+                // The element's accessible object: a Picker's menu, a Toggle's switch in a Form (not their panel).
+                worked = actionUIWinUIAutomationToggle((node.accessibleView ?? view).pointer)
                 what = "toggled"
             case .setText(_, let text):
                 worked = actionUIWinUIAutomationSetValue(view.pointer, text)

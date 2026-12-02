@@ -490,6 +490,19 @@ typedef enum ActionUIWinUIChoiceKind {
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIChoiceCreate(ActionUIWinUIChoiceKind kind);
 // Replaces the items with `titles` (`count` UTF-8 strings), selecting none.
 ACTIONUI_WINUI_API bool actionUIWinUIChoiceSetItems(ActionUIWinUIObject *choice, const char *const *titles, int32_t count);
+// The kind of each row actionUIWinUIChoiceSetRows makes.
+typedef enum ActionUIWinUIChoiceRowKind {
+    // An item the user can choose, shown with its title.
+    ActionUIWinUIChoiceRowItem = 0,
+    // A section's heading: its title, which cannot be chosen.
+    ActionUIWinUIChoiceRowHeader = 1,
+    // A line between sections, which cannot be chosen (its title is ignored).
+    ActionUIWinUIChoiceRowDivider = 2,
+} ActionUIWinUIChoiceRowKind;
+// A menu's (ComboBox's) rows: replaces its items with `count` rows of `kinds` (ActionUIWinUIChoiceRowKind) and
+// `titles` (UTF-8), selecting none. A selected index counts every row. Fails for the other kinds of choice.
+ACTIONUI_WINUI_API bool actionUIWinUIChoiceSetRows(ActionUIWinUIObject *choice, const int32_t *kinds, const char *const *titles,
+                                                   int32_t count);
 // Selects the item at `index` (from 0); -1, or an index past the items, selects none.
 ACTIONUI_WINUI_API bool actionUIWinUIChoiceSetSelectedIndex(ActionUIWinUIObject *choice, int32_t index);
 // The selected item's index, -1 when none is (or on failure).

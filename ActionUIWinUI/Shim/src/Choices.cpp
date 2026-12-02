@@ -7,6 +7,10 @@
 // header MSVC cannot use them (C3779).
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 
+#include <winrt/Microsoft.UI.Text.h>                    // FontWeights: a section heading
+#include <winrt/Microsoft.UI.Xaml.Automation.h>          // AutomationProperties: a divider left out
+#include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>    // AccessibilityView
+
 using namespace actionui_winui;
 
 namespace {
@@ -70,6 +74,51 @@ bool actionUIWinUIChoiceSetItems(ActionUIWinUIObject *choice, const char *const 
         items.Clear();
         for (int32_t index = 0; index < count; index++) {
             items.Append(winrt::box_value(toHString(titles[index])));
+        }
+        return true;
+    });
+}
+
+bool actionUIWinUIChoiceSetRows(ActionUIWinUIObject *choice, const int32_t *kinds, const char *const *titles,
+                                int32_t count) {
+    return guarded("choice set rows", [&]() {
+        if (count < 0 || (count > 0 && (kinds == nullptr || titles == nullptr))) {
+            return fail("choice set rows", "no rows");
+        }
+        muxc::ComboBox combo = objectAs<muxc::ComboBox>(choice, L"ComboBox");
+        wf::Collections::IVector<wf::IInspectable> items = combo.Items();
+        items.Clear();
+        for (int32_t index = 0; index < count; index++) {
+            switch (kinds[index]) {
+            case ActionUIWinUIChoiceRowHeader: {
+                // A heading as a menu shows one: semibold, in the disabled item's dimmed color.
+                muxc::TextBlock text;
+                text.Text(toHString(titles[index]));
+                text.FontWeight(winrt::Microsoft::UI::Text::FontWeights::SemiBold());
+                muxc::ComboBoxItem header;
+                header.Content(text);
+                header.IsEnabled(false);
+                header.IsTabStop(false);
+                items.Append(header);
+                break;
+            }
+            case ActionUIWinUIChoiceRowDivider: {
+                // Windows' own menu line, in its theme's color; left out for accessibility tools.
+                muxc::ComboBoxItem divider;
+                divider.Content(muxc::MenuFlyoutSeparator());
+                divider.HorizontalContentAlignment(mux::HorizontalAlignment::Stretch);
+                divider.MinHeight(0);
+                divider.Padding(mux::Thickness{0, 0, 0, 0});
+                divider.IsEnabled(false);
+                divider.IsTabStop(false);
+                mux::Automation::AutomationProperties::SetAccessibilityView(divider, mux::Automation::Peers::AccessibilityView::Raw);
+                items.Append(divider);
+                break;
+            }
+            default:
+                items.Append(winrt::box_value(toHString(titles[index])));
+                break;
+            }
         }
         return true;
     });

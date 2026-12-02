@@ -1,0 +1,38 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "spacing": 12, "alignment": "leading", "padding": 16 },
+  "children": [
+    {
+      "type": "Picker",
+      "id": 2,
+      "properties": {
+        "title": "Format",
+        "pickerStyle": "menu",
+        "options": [
+          { "section": "Popular" },
+          { "title": "HTML", "tag": "html" },
+          { "title": "JSON", "tag": "json" },
+          { "section": "Other" },
+          { "title": "XML", "tag": "xml" },
+          { "divider": true },
+          { "title": "YAML", "tag": "yaml" }
+        ]
+      }
+    },
+    {
+      "type": "Picker",
+      "id": 3,
+      "properties": {
+        "title": "Divided",
+        "pickerStyle": "menu",
+        "options": [
+          { "title": "Alpha", "tag": "a" },
+          { "title": "Beta", "tag": "b" },
+          { "divider": true },
+          { "title": "Gamma", "tag": "c" }
+        ]
+      }
+    }
+  ]
+}

@@ -9,7 +9,10 @@
  The title, 8 points, then the control; an empty title keeps its gap (as for every control on macOS,
  measured on macOS 27); labelsHidden hides the title and its gap.
 
- - The options are the items, in order (sections and dividers are not shown yet).
+ - The options are the items, in order. A menu with sections shows each titled section under its heading
+   and starts an untitled one after the first with a line, as SwiftUI's Section does in a menu and as the
+   Linux renderer does; headings and lines cannot be chosen (the arrow keys pass over them). A radio group
+   and segments show the items alone.
  - The selected item is the one whose tag is the value, else the first option (Picker.initialValue); a
    value that is no option's tag selects none.
  - Choosing an item runs Core's Picker.userSelected (the value, then actionID with the tag as
@@ -23,7 +26,7 @@
 
  Its accessible name is accessibilityLabel, else the title, also when labelsHidden hides it.
 
- Not yet: sections and dividers (a menu's headers and lines); the dropdown as wide as its widest item (a
+ Not yet: a radio group's section headings (Linux shows them); the dropdown as wide as its widest item (a
  ComboBox takes its selected item's width).
 */
 
@@ -134,15 +137,55 @@ final class TitledControlLayout: FormLabeledLayout {
     }
 }
 
+/// One row of a Picker's control: an option, or in a menu a section's heading or a line.
+struct PickerRow: Equatable {
+    enum Kind: Int32 {
+        case item = 0, header = 1, divider = 2
+    }
+
+    let kind: Kind
+    let title: String
+    /// The option's index in the Picker's options; nil for a heading or a line.
+    let option: Int?
+
+    init(_ kind: Kind, _ title: String, option: Int? = nil) {
+        self.kind = kind
+        self.title = title
+        self.option = option
+    }
+
+    /// A menu's rows for `sections`, as the Linux renderer's dropdown shows them: a titled section under its
+    /// heading, an untitled one after the first option with a line before it; an empty section shows nothing.
+    static func menu(_ sections: [Picker.Props.OptionSection]) -> [PickerRow] {
+        var rows: [PickerRow] = []
+        var option = 0
+        for section in sections where !section.items.isEmpty {
+            if let title = section.title, !title.isEmpty {
+                rows.append(PickerRow(.header, title))
+            } else if option > 0 {
+                rows.append(PickerRow(.divider, ""))
+            }
+            for item in section.items {
+                rows.append(PickerRow(.item, item.title, option: option))
+                option += 1
+            }
+        }
+        return rows
+    }
+}
+
 /// A Picker's layout and what its control shows.
 @MainActor final class PickerState: TitledControlHolder {
     let layout: TitledControlLayout
     var titledControl: WinUIObject? { layout.control }
     let kind: ActionUIWinUIChoiceKind
-    /// The items' titles and tags, in the control's order.
-    var titles: [String]?
+    /// The control's rows as last set (a menu's headings and lines among its items).
+    var rows: [PickerRow]?
+    /// The options' tags, in the options' order.
     var tags: [String] = []
-    /// The index the renderer last selected: a selection event reporting it is the renderer's own
+    /// The option each row of the control shows, by its index in `tags`; nil for a heading or a line.
+    var rowOptions: [Int?] = []
+    /// The row the renderer last selected: a selection event reporting it is the renderer's own
     /// (which can show a tag that is not the value: the first option for a value that is no String).
     var shownIndex = -1
     var appliedAppearance: TextAppearance?
@@ -181,10 +224,25 @@ extension Picker: ActionUIWinUIRenderer {
         node.state = state
         WinUIEvents.connect(control, actionUIWinUIChoiceOnSelectionChanged, "a Picker's selection") { [weak node, weak state, weak control] in
             guard let node, let state, let control, node.isAttached else { return }
-            let index = Int(actionUIWinUIChoiceGetSelectedIndex(control.pointer))
-            guard state.tags.indices.contains(index), index != state.shownIndex else { return }
-            state.shownIndex = index
-            Picker.userSelected(state.tags[index], element: node.element, model: node.model,
+            let row = Int(actionUIWinUIChoiceGetSelectedIndex(control.pointer))
+            guard state.rowOptions.indices.contains(row), row != state.shownIndex else { return }
+            guard let option = state.rowOptions[row] else {
+                // A heading or a line (a closed menu's Home key selects row 0, a heading, and a typed
+                // letter can reach one; its arrow keys pass over them): the nearest option the same way,
+                // else the nearest the other way (Home: the first option), else the row shown before.
+                // Its own event follows.
+                let step = row < state.shownIndex ? -1 : 1
+                let ahead = stride(from: row + step, to: step < 0 ? -1 : state.rowOptions.count, by: step)
+                let behind = stride(from: row - step, to: step < 0 ? state.rowOptions.count : -1, by: -step)
+                let next = ahead.first { state.rowOptions[$0] != nil }
+                    ?? behind.first { state.rowOptions[$0] != nil } ?? state.shownIndex
+                if !actionUIWinUIChoiceSetSelectedIndex(control.pointer, Int32(next)) {
+                    ActionUIModel.shared.logger.log("Picker: \(WinUIError.last("selecting an option"))", .error)
+                }
+                return
+            }
+            state.shownIndex = row
+            Picker.userSelected(state.tags[option], element: node.element, model: node.model,
                                 windowUUID: node.windowModel.windowUUID, props: Props(node.properties))
         }
         return layout.panel.object
@@ -224,25 +282,37 @@ extension Picker: ActionUIWinUIRenderer {
             ActionUIModel.shared.logger.log("Picker: \(WinUIError.last("enabling the control"))", .error)
         }
         let options = props.options
-        let titles = options.map(\.title)
         state.tags = options.map(\.tag)
-        if titles != state.titles {
-            state.titles = titles
-            let set = withCStrings(titles) { actionUIWinUIChoiceSetItems(layout.control.pointer, $0, Int32(titles.count)) }
+        let rows = state.kind == ActionUIWinUIChoiceMenu ? PickerRow.menu(props.sections)
+                                                          : options.enumerated().map { PickerRow(.item, $1.title, option: $0) }
+        state.rowOptions = rows.map(\.option)
+        if rows != state.rows {
+            state.rows = rows
+            let titles = rows.map(\.title)
+            let set: Bool
+            if state.kind == ActionUIWinUIChoiceMenu {
+                let kinds = rows.map { Int32(truncatingIfNeeded: $0.kind.rawValue) }
+                set = withCStrings(titles) { titles in
+                    kinds.withUnsafeBufferPointer { actionUIWinUIChoiceSetRows(layout.control.pointer, $0.baseAddress, titles, Int32(rows.count)) }
+                }
+            } else {
+                set = withCStrings(titles) { actionUIWinUIChoiceSetItems(layout.control.pointer, $0, Int32(titles.count)) }
+            }
             if !set {
                 ActionUIModel.shared.logger.log("Picker: \(WinUIError.last("setting the options"))", .error)
             }
             layout.panel.invalidateLayout()
         }
         if state.kind == ActionUIWinUIChoiceRadio {
-            if !actionUIWinUIChoiceSetColumns(layout.control.pointer, props.horizontalRadioGroupLayout ? Int32(max(titles.count, 1)) : 1) {
+            if !actionUIWinUIChoiceSetColumns(layout.control.pointer, props.horizontalRadioGroupLayout ? Int32(max(options.count, 1)) : 1) {
                 ActionUIModel.shared.logger.log("Picker: \(WinUIError.last("laying out the radio buttons"))", .error)
             }
             // The title beside the first button: a column has a row per button.
-            layout.rows = props.horizontalRadioGroupLayout ? 1 : max(titles.count, 1)
+            layout.rows = props.horizontalRadioGroupLayout ? 1 : max(options.count, 1)
         }
         let value = Picker.initialValue(node.model) as? String
-        let index = value.flatMap { state.tags.firstIndex(of: $0) } ?? -1
+        let option = value.flatMap { state.tags.firstIndex(of: $0) }
+        let index = option.flatMap { option in state.rowOptions.firstIndex(of: option) } ?? -1
         // Before the call, whose event can come at once; after it, what the control shows.
         state.shownIndex = index
         if !actionUIWinUIChoiceSetSelectedIndex(layout.control.pointer, Int32(index)) {
