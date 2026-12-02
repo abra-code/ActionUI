@@ -177,11 +177,11 @@ extension NavigationStack: ActionUIAdwaitaRenderer {
                     child.screenBar = ScreenBar(header: state.rootHeader, toolbarView: WidgetPointer(state.rootToolbar))
                 }
                 if adw_toolbar_view_get_content(state.rootToolbar) != child.outerWidget {
-                    adw_toolbar_view_set_content(state.rootToolbar, child.outerWidget)
+                    ToolbarContent.set(state.rootToolbar, child.outerWidget)
                 }
             } else if state.pages[child.element.id] == nil {
                 let (toolbar, header) = makePageToolbar()
-                adw_toolbar_view_set_content(OpaquePointer(toolbar), child.outerWidget)
+                ToolbarContent.set(OpaquePointer(toolbar), child.outerWidget)
                 let page = OwnedObject(retaining: UnsafeMutableRawPointer(adw_navigation_page_new(toolbar, "")!))
                 state.pages[child.element.id] = NavigationPage(page: page, toolbar: OpaquePointer(toolbar), header: header)
                 child.screenBar = ScreenBar(header: header, toolbarView: toolbar)
@@ -189,7 +189,7 @@ extension NavigationStack: ActionUIAdwaitaRenderer {
             }
         }, remove: { child in
             if child.element.id == content?.id {
-                adw_toolbar_view_set_content(state.rootToolbar, nil)
+                ToolbarContent.set(state.rootToolbar, nil)
             } else if let removed = state.pages.removeValue(forKey: child.element.id) {
                 // The screen stays in its page, which libadwaita may still be sliding out; the page
                 // and the screen's widgets go when libadwaita lets the page go.

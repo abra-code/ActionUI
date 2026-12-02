@@ -142,6 +142,8 @@ final class NodePresentationsTests: XCTestCase {
         let text = try XCTUnwrap(presentations.root(.sheet)?.widget)
         XCTAssertEqual(swiftString(gtk_label_get_text(opaque(text))), "In the sheet")
         XCTAssertTrue(wait { gtk_widget_get_mapped(text) != 0 }, "shown over the window")
+        XCTAssertEqual(gtk_widget_get_overflow(try XCTUnwrap(presentations.root(.sheet)?.outerWidget)), GTK_OVERFLOW_HIDDEN,
+                       "clipped below the dialog's header bar (ToolbarContent)")
 
         let dialog: UnsafeMutablePointer<AdwDialog> = typed(try XCTUnwrap(presentations.widget(.sheet)))
         XCTAssertNotEqual(adw_dialog_close(dialog), 0, "as the dialog's close button does")

@@ -7,7 +7,7 @@
  pushes the chosen child's destination and backing out (or the host's path) clears its selection;
  a second click before the push shows pushes nothing more; an empty title counts as none; the
  header bars carry the window's buttons only on the window's own stack, which shows no window
- header bar.
+ header bar; each page's screen clips below its header bar.
 */
 
 import XCTest
@@ -224,6 +224,20 @@ final class NavigationStackRendererTests: XCTestCase {
             """#)
         setPath(stack, [10])
         XCTAssertEqual(try titles(stack), ["Stack", "Stack"], "libadwaita warns about a page without a title")
+    }
+
+    /// As macOS cuts a shadow at its title bar: each page's screen clips what it draws below the
+    /// page's header bar (ToolbarContent).
+    func testEachPagesScreenClipsBelowItsHeaderBar() throws {
+        let stack = try present(Self.destinations)
+        setPath(stack, [10])
+        let state = try state(stack)
+        let root = try XCTUnwrap(stack.childNodes[2])
+        XCTAssertEqual(adw_toolbar_view_get_content(state.rootToolbar), root.outerWidget)
+        XCTAssertEqual(gtk_widget_get_overflow(root.outerWidget), GTK_OVERFLOW_HIDDEN)
+        let pushed = try XCTUnwrap(stack.childNodes[10])
+        XCTAssertEqual(adw_toolbar_view_get_content(try XCTUnwrap(state.pages[10]).toolbar), pushed.outerWidget)
+        XCTAssertEqual(gtk_widget_get_overflow(pushed.outerWidget), GTK_OVERFLOW_HIDDEN)
     }
 
     func testTheWindowsButtonsAreOnlyOnTheWindowsOwnStack() throws {

@@ -145,7 +145,7 @@ package final class WindowPresenter {
             // The modal's toolbars show in it.
             root.screenBar = ScreenBar(header: header, toolbarView: toolbar)
         }
-        adw_toolbar_view_set_content(OpaquePointer(toolbar), root.outerWidget)
+        ToolbarContent.set(OpaquePointer(toolbar), root.outerWidget)
         adw_dialog_set_child(dialog, toolbar)
 
         let id = windowModal.id

@@ -196,6 +196,7 @@ final class WindowPresenterTests: XCTestCase {
         let label = try XCTUnwrap(root.childNodes[51]?.widget)
         XCTAssertEqual(swiftString(gtk_label_get_text(opaque(label))), "In the sheet")
         XCTAssertTrue(wait { gtk_widget_get_mapped(label) != 0 }, "shown over the window")
+        XCTAssertEqual(gtk_widget_get_overflow(root.outerWidget), GTK_OVERFLOW_HIDDEN, "clipped below the dialog's header bar (ToolbarContent)")
 
         // As the dialog's close button does.
         let dialog: UnsafeMutablePointer<AdwDialog> = typed(try XCTUnwrap(gtk_widget_get_ancestor(label, adw_dialog_get_type())))

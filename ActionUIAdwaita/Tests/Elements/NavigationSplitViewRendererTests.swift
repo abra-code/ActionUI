@@ -255,6 +255,9 @@ final class NavigationSplitViewRendererTests: XCTestCase {
         AdwaitaTestHost.drainMainLoop()
         XCTAssertTrue(content(parts.detail) == split.childNodes[10]?.outerWidget)
         XCTAssertNil(split.childNodes[3], "the default detail left")
+        // Each column's view clips below the column's header bar (ToolbarContent), the new detail too.
+        XCTAssertEqual(gtk_widget_get_overflow(try XCTUnwrap(content(parts.sidebar))), GTK_OVERFLOW_HIDDEN)
+        XCTAssertEqual(gtk_widget_get_overflow(try XCTUnwrap(content(parts.detail))), GTK_OVERFLOW_HIDDEN)
 
         // A child with no destination stores its own id, as on Apple: no such destination, the default detail.
         NavigationSplitView.sidebarListChose(list, childID: 101)

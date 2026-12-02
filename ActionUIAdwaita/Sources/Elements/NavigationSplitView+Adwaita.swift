@@ -184,12 +184,12 @@ extension NavigationSplitView: ActionUIAdwaitaRenderer {
                 }
             }
             if adw_toolbar_view_get_content(OpaquePointer(column.toolbar)) != child.outerWidget {
-                adw_toolbar_view_set_content(OpaquePointer(column.toolbar), child.outerWidget)
+                ToolbarContent.set(OpaquePointer(column.toolbar), child.outerWidget)
             }
         }, remove: { child in
             for column in [parts.sidebar, parts.detail] + (parts.content.map { [$0] } ?? [])
             where adw_toolbar_view_get_content(OpaquePointer(column.toolbar)) == child.outerWidget {
-                adw_toolbar_view_set_content(OpaquePointer(column.toolbar), nil)
+                ToolbarContent.set(OpaquePointer(column.toolbar), nil)
             }
         })
 
