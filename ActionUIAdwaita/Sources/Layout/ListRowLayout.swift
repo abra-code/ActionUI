@@ -17,6 +17,16 @@ enum ListRowLayout {
         makeContainer(layoutType: layoutType())
     }
 
+    /// Cuts what the content of the row showing `child` draws at the row's edges (its padding box,
+    /// so the row insets stay inside), as SwiftUI cuts a shadow at its row (measured on macOS 27: a
+    /// shadow reaching up or down stops at the row's line). Without it a shadow ran over the rows
+    /// beside it. GTK draws a widget's own shadow, background, border and outline outside its
+    /// overflow clip, so the row's focus ring and the grouped card's ends keep theirs.
+    static func clipRow(of child: WidgetPointer) {
+        guard let row = gtk_widget_get_parent(child), gtk_widget_get_overflow(row) != GTK_OVERFLOW_HIDDEN else { return }
+        gtk_widget_set_overflow(row, GTK_OVERFLOW_HIDDEN)
+    }
+
     static func layoutType() -> GType {
         if listRowLayoutType != 0 { return listRowLayoutType }
         var info = GTypeInfo()

@@ -34,7 +34,8 @@
  Row styling applies to the rows of every form, as on macOS (rowMetrics): listRowBackground fills
  a row that is not selected; listRowSeparator hidden takes the lines away, visible shows them in
  the sidebar too; listRowSeparatorTint colors them; listRowInsets sets the space around a row's
- content.
+ content. A row cuts what its content draws at its edges (ListRowLayout.clipRow), as macOS cuts
+ a shadow at its row.
 
  onRefreshActionID does nothing (pull to refresh; desktops have none). A template row whose data
  changes is made again, so a control in it loses keyboard focus after a toggle (SwiftUI keeps rows
@@ -388,6 +389,7 @@ extension List: ActionUIAdwaitaRenderer {
         }
         gtk_widget_set_parent(outer, holder)
         gtk_list_box_insert(box, holder, Int32(index))
+        ListRowLayout.clipRow(of: holder)
     }
 
     // MARK: Children

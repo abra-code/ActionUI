@@ -196,12 +196,14 @@ final class LazyListRows {
             cells[position] = (listItem, cell)
             boundItems.insert(listItem)
             markEnds(listItem)
+            ListRowLayout.clipRow(of: cell)
             return
         }
         guard let node, let template, rows.indices.contains(position),
               let holder = gtk_list_item_get_child(listItem) else { return }
         boundItems.insert(listItem)
         markEnds(listItem)
+        ListRowLayout.clipRow(of: holder)
         let instance = node.lazyTemplateRowNode(template, row: rows[position], rowIndex: position)
         gtk_widget_set_parent(instance.outerWidget, holder)
         attach(instance, to: UnsafeMutableRawPointer(holder), key: Self.instanceKey)

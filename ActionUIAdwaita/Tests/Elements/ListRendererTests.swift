@@ -8,7 +8,8 @@
  Children: one row per child; selectable with an actionID (the child's id as value and context),
  not without, its content at the leading edge. A selection GTK makes when focus enters (not the
  user's) is undone. Styles: separated rows by default, navigation-sidebar for sidebar, a card the
- rows draw for the iOS styles (row metrics and styling: ListRowStyleRendererTests).
+ rows draw for the iOS styles (row metrics and styling: ListRowStyleRendererTests). A row clips
+ what its content draws, as SwiftUI cuts a shadow at its row.
  (Its size against SwiftUI is in the layout parity fixtures list-in-hstack-shares and
  list-in-vstack-shares.)
 */
@@ -155,6 +156,28 @@ final class ListRendererTests: XCTestCase {
         XCTAssertEqual(try rowTexts(node), ["Apple", "Cherry"])
         setRows([["Banana"]])
         XCTAssertEqual(try rowTexts(node), ["Banana"], "fewer rows")
+    }
+
+    /// As SwiftUI cuts a shadow at its row: the row widget clips its content (the template form's
+    /// rows: ListTemplateRendererTests).
+    func testAContentRowCutsWhatItsCellDrawsAtItsEdges() throws {
+        let node = try render(rowsList)
+        setRows([["Apple"], ["Cherry"]])
+        let cells = try XCTUnwrap(try lazy(node)).cells
+        XCTAssertEqual(cells.count, 2)
+        for (position, bound) in cells {
+            let row = try XCTUnwrap(gtk_widget_get_parent(bound.cell))
+            XCTAssertEqual(gtk_widget_get_overflow(row), GTK_OVERFLOW_HIDDEN, "row \(position)")
+        }
+    }
+
+    func testAChildRowCutsWhatItsChildDrawsAtItsEdges() throws {
+        let node = try render(#"{"type": "List", "id": 1, "properties": {"listStyle": "insetGrouped"}, "children": [{"type": "Text", "properties": {"text": "Apple"}}, {"type": "Text", "properties": {"text": "Cherry"}}]}"#)
+        let box = try box(node)
+        for index: Int32 in 0..<2 {
+            let row = try XCTUnwrap(gtk_list_box_get_row_at_index(box, index))
+            XCTAssertEqual(gtk_widget_get_overflow(typed(row)), GTK_OVERFLOW_HIDDEN, "row \(index)")
+        }
     }
 
     func testARowTheUserSelectsBecomesTheValueAndFiresOnce() throws {

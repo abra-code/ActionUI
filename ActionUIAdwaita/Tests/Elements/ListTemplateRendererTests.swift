@@ -7,7 +7,8 @@
  row and fires its actionID with the row index, while one bound to no column turns back. The rows
  are made lazily (a GtkListView binds them when it lays them out): of 2000 rows only those near
  view are made, and scrolling lets the first ones go; the grouped styles make them lazily too, the
- rows drawing the card, the list's first and last rows marked by position.
+ rows drawing the card, the list's first and last rows marked by position. Every row widget clips
+ its instance, also one GTK reuses.
 */
 
 import XCTest
@@ -288,6 +289,26 @@ final class ListTemplateRendererTests: XCTestCase {
         setRows([["Apple"]])
         layOut()
         XCTAssertEqual(try marks(0), [true, true])
+    }
+
+    /// As SwiftUI cuts a shadow at its row: every row widget clips its content, also one GTK reuses.
+    func testARowCutsWhatItsInstanceDrawsAtItsEdges() throws {
+        let node = try render(#"{"type": "List", "id": 1, "template": {"type": "Text", "properties": {"text": "$1", "shadow": {"radius": 8}}}}"#)
+        setRows((0..<200).map { ["Row \($0)"] })
+        func checkClips(_ moment: String) throws {
+            let made = try lazy(node).made
+            XCTAssertFalse(made.isEmpty, moment)
+            for (index, instance) in made {
+                let holder = try XCTUnwrap(gtk_widget_get_parent(instance.outerWidget))
+                let row = try XCTUnwrap(gtk_widget_get_parent(holder))
+                XCTAssertEqual(gtk_widget_get_overflow(row), GTK_OVERFLOW_HIDDEN, "row \(index), \(moment)")
+            }
+        }
+        try checkClips("at the top")
+        let adjustment = try XCTUnwrap(gtk_scrolled_window_get_vadjustment(OpaquePointer(node.widget)))
+        gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment))
+        layOut()
+        try checkClips("at the end")
     }
 
     func testTheEndsMarksFollowRecycledRowWidgets() throws {
