@@ -71,28 +71,15 @@ final class ListState {
     var readsFile: (String) -> Bool = { _ in false }
     /// The element id of each row's child (children mode).
     var childIDs: [Int] = []
-    /// Each row's template instance (template mode).
-    var rowNodes: [RenderNode] = []
-    /// The list's environment when the rows were last updated: the rows are not child nodes, so
-    /// the list's sync does not pass a changed environment on to them.
-    var rowEnvironment = Environment()
     /// Whether a selection is the user's: GTK also selects the row focus moves onto.
     let input: UserInputWatch
     /// The lazy forms' rows, template or content rows (then `box` is their list view, not a
-    /// GtkListBox); nil in the children form and the grouped styles.
+    /// GtkListBox); nil in the children form, the only one in a list box.
     var lazy: LazyListRows?
 
     init(box: WidgetPointer) {
         self.box = box
         input = UserInputWatch(watching: box)
-    }
-
-    /// The list's widget was let go (the node replaced it when the style changed the form, or the
-    /// node went): its template rows leave the tree with it.
-    isolated deinit {
-        for rowNode in rowNodes {
-            rowNode.detach()
-        }
     }
 }
 
@@ -176,7 +163,7 @@ extension List: ActionUIAdwaitaRenderer {
         }
         ViewportFocus.follow(scroller)
         let state = ListState(box: box)
-        state.readsFile = { [weak node] in LinkTrust.readsLocalFile($0, node) }
+        state.mode = .children
         attach(state, to: scroller, key: listStateKey)
         connectUserSignal(box, "row-selected", .instanceAndArgument) { [weak node] in
             guard let node else { return }
@@ -274,13 +261,9 @@ extension List: ActionUIAdwaitaRenderer {
         select(state, position: selected)
     }
 
-    /// The node shown in row `index`: a child's or a template's row; nil for a content row.
+    /// The child shown in the list box's row `index` (the lazy forms find theirs in LazyListRows).
     private static func rowNode(_ state: ListState, _ node: RenderNode, at index: Int) -> RenderNode? {
-        switch state.mode {
-        case .rows: nil
-        case .children: index < state.childIDs.count ? node.childNodes[state.childIDs[index]] : nil
-        case .template: index < state.rowNodes.count ? state.rowNodes[index] : nil
-        }
+        index < state.childIDs.count ? node.childNodes[state.childIDs[index]] : nil
     }
 
     static func update(_ widget: WidgetPointer, _ node: RenderNode) {
@@ -290,88 +273,19 @@ extension List: ActionUIAdwaitaRenderer {
             updateLazy(state, lazy, node, props)
             return
         }
+        // The list box shows the children form only (widgetKind): the others are lazy.
         applyStyle(state.box, props)
-        let children = node.subviews("children")
-        let template = node.effectiveElement.subviews?["template"] as? any ActionUIElementBase
-        let mode: ListState.Mode = template != nil ? .template : children.isEmpty ? .rows : .children
-        if mode != state.mode {
-            removeAllRows(state, node)
-            state.mode = mode
-        }
         let box = OpaquePointer(state.box)
-        switch mode {
-        case .rows, .template:
-            let selectable = GTK_SELECTION_SINGLE
-            if gtk_list_box_get_selection_mode(box) != selectable {
-                gtk_list_box_set_selection_mode(box, selectable)
-            }
-            if let template {
-                // A kept row sees a changed environment (labelsHidden on the list); new rows
-                // compute theirs when made.
-                if node.environment != state.rowEnvironment {
-                    state.rowEnvironment = node.environment
-                    for rowNode in state.rowNodes {
-                        SyncScheduler.shared.markDirty(rowNode)
-                    }
-                }
-                updateTemplateRows(state, node, template)
-            } else {
-                updateRows(state, node, props)
-            }
-        case .children:
-            // Choosable with an actionID, or as a split view's sidebar of destinations.
-            let choosable = props.actionID != nil || NavigationSplitView.isDestinationSidebar(node)
-            let selectable = choosable ? GTK_SELECTION_SINGLE : GTK_SELECTION_NONE
-            if gtk_list_box_get_selection_mode(box) != selectable {
-                gtk_list_box_set_selection_mode(box, selectable)
-            }
-            updateChildren(state, node, children)
+        // Choosable with an actionID, or as a split view's sidebar of destinations.
+        let choosable = props.actionID != nil || NavigationSplitView.isDestinationSidebar(node)
+        let selectable = choosable ? GTK_SELECTION_SINGLE : GTK_SELECTION_NONE
+        if gtk_list_box_get_selection_mode(box) != selectable {
+            gtk_list_box_set_selection_mode(box, selectable)
         }
+        updateChildren(state, node, node.subviews("children"))
     }
 
-    // MARK: Rows
-
-    private static func updateRows(_ state: ListState, _ node: RenderNode, _ props: Props) {
-        let items = node.model.states["content"] as? [[String]] ?? []
-        let shown = shownRowIndices(items)
-        state.drawnRows = items
-        state.shownIndices = shown
-        let box = OpaquePointer(state.box)
-        let cellType = props.viewType
-        if cellType != state.cellType || (cellType == .image && props.dataInterpretation != state.cellInterpretation) {
-            gtk_list_box_remove_all(box)
-            state.cellTexts = []
-            state.cellType = cellType
-            state.cellInterpretation = props.dataInterpretation
-        }
-        for (position, index) in shown.enumerated() {
-            let text = items[index][0]
-            if position < state.cellTexts.count {
-                guard state.cellTexts[position] != text else { continue }
-                state.cellTexts[position] = text
-                if let row = gtk_list_box_get_row_at_index(box, Int32(position)) {
-                    setCellText(row, text, state)
-                }
-            } else {
-                state.cellTexts.append(text)
-                gtk_list_box_append(box, makeCell(text, state, node))
-            }
-        }
-        while let extra = gtk_list_box_get_row_at_index(box, Int32(shown.count)) {
-            gtk_list_box_remove(box, typed(extra))
-        }
-        state.cellTexts.removeLast(max(0, state.cellTexts.count - shown.count))
-        if cellType == .button {
-            // The inherited buttonStyle, as SwiftUI's Button cells take it.
-            var position: Int32 = 0
-            while let row = gtk_list_box_get_row_at_index(box, position), let button = gtk_list_box_row_get_child(row) {
-                Button.applyStyle(button, node.environment.buttonStyle, role: nil)
-                position += 1
-            }
-        }
-        let selected = RowSelection.selectedIndex(value: node.model.value, in: items).flatMap { shown.firstIndex(of: $0) }
-        select(state, position: selected)
-    }
+    // MARK: Cells (the content-rows form)
 
     /// A new row's cell showing `text`, of the state's cell type.
     private static func makeCell(_ text: String, _ state: ListState, _ node: RenderNode) -> WidgetPointer {
@@ -392,21 +306,6 @@ extension List: ActionUIAdwaitaRenderer {
             return imageCell(text, state.cellInterpretation, readsFile: state.readsFile)
         case .asyncImage:
             return asyncImageCell(text, state)
-        }
-    }
-
-    /// Shows `text` in an existing row's cell.
-    private static func setCellText(_ row: UnsafeMutablePointer<GtkListBoxRow>, _ text: String, _ state: ListState) {
-        switch state.cellType {
-        case .text:
-            if let label = gtk_list_box_row_get_child(row) { Gtk.Label(label).text = text }
-        case .button:
-            if let button = gtk_list_box_row_get_child(row) { gtk_button_set_label(typed(button), text) }
-        case .image:
-            // A symbol and a file are different widgets.
-            gtk_list_box_row_set_child(row, imageCell(text, state.cellInterpretation, readsFile: state.readsFile))
-        case .asyncImage:
-            gtk_list_box_row_set_child(row, asyncImageCell(text, state))
         }
     }
 
@@ -452,22 +351,12 @@ extension List: ActionUIAdwaitaRenderer {
         gtk_widget_set_valign(spinner, GTK_ALIGN_CENTER)
         if refused { return spinner }
         RemoteImages.shared.load(text) { [weak state] loaded in
-            guard loaded, let state, state.cellType == .asyncImage,
+            guard loaded, let state, state.cellType == .asyncImage, let lazy = state.lazy,
                   let texture = RemoteImages.shared.texture(text) else { return }
             // Every row still showing this text and waiting, wherever it is now.
-            if let lazy = state.lazy {
-                for (position, bound) in lazy.cells where state.cellTexts.indices.contains(position)
-                    && state.cellTexts[position] == text && !Gtk.Widget(bound.cell).isA(gtk_picture_get_type()) {
-                    lazy.replaceCell(at: position, with: pictureCell(texture))
-                }
-                return
-            }
-            let box = OpaquePointer(state.box)
-            for (position, shown) in state.cellTexts.enumerated() where shown == text {
-                guard let row = gtk_list_box_get_row_at_index(box, Int32(position)),
-                      let child = gtk_list_box_row_get_child(row),
-                      g_type_check_instance_is_a(UnsafeMutablePointer<GTypeInstance>(OpaquePointer(child)), gtk_picture_get_type()) == 0 else { continue }
-                gtk_list_box_row_set_child(row, pictureCell(texture))
+            for (position, bound) in lazy.cells where state.cellTexts.indices.contains(position)
+                && state.cellTexts[position] == text && !Gtk.Widget(bound.cell).isA(gtk_picture_get_type()) {
+                lazy.replaceCell(at: position, with: pictureCell(texture))
             }
         }
         return spinner
@@ -484,50 +373,10 @@ extension List: ActionUIAdwaitaRenderer {
     /// A Button cell's click: itemType.actionID fires with the row's text, or its index in the
     /// content when actionContext is rowIndex, as SwiftUI's cell fires it.
     private static func buttonClicked(_ button: WidgetPointer, _ node: RenderNode, _ state: ListState) {
-        let position: Int
-        if state.lazy != nil {
-            guard let bound = LazyListRows.position(of: button) else { return }
-            position = bound
-        } else {
-            guard let row = gtk_widget_get_parent(button) else { return }
-            position = Int(gtk_list_box_row_get_index(typed(row)))
-        }
-        guard state.shownIndices.indices.contains(position) else { return }
+        guard let position = LazyListRows.position(of: button), state.shownIndices.indices.contains(position) else { return }
         let index = state.shownIndices[position]
         let props = Props(node.properties)
         node.fire(props.itemActionID, context: props.actionContext == .rowIndex ? index : state.drawnRows[index][0])
-    }
-
-    // MARK: Template rows
-
-    private static func updateTemplateRows(_ state: ListState, _ node: RenderNode, _ template: any ActionUIElementBase) {
-        let rows = node.model.states["content"] as? [[String]] ?? []
-        state.drawnRows = rows
-        state.shownIndices = Array(rows.indices)
-        let box = OpaquePointer(state.box)
-        for (index, row) in rows.enumerated() {
-            // A row shown with the same data at the same place keeps its instance (and its widgets'
-            // state); its index is in the instance's TemplateContext, the one its actions report.
-            if index < state.rowNodes.count, state.rowNodes[index].model.templateContext?.row == row { continue }
-            let rowNode = node.templateRowNode(template, row: row, rowIndex: index)
-            if index < state.rowNodes.count {
-                state.rowNodes[index].detach()
-                if let old = gtk_list_box_get_row_at_index(box, Int32(index)) {
-                    gtk_list_box_remove(box, typed(old))
-                }
-                state.rowNodes[index] = rowNode
-            } else {
-                state.rowNodes.append(rowNode)
-            }
-            insertHolder(box, rowNode.outerWidget, at: index)
-        }
-        while state.rowNodes.count > rows.count {
-            state.rowNodes.removeLast().detach()
-            if let extra = gtk_list_box_get_row_at_index(box, Int32(rows.count)) {
-                gtk_list_box_remove(box, typed(extra))
-            }
-        }
-        select(state, position: RowSelection.selectedIndex(value: node.model.value, in: rows))
     }
 
     /// Puts an element's box in a new row at `index`, in a holder that places it at the leading edge,
@@ -739,27 +588,6 @@ extension List: ActionUIAdwaitaRenderer {
     private static func css(_ length: Double) -> String {
         let tenths = Int((min(max(0, length), 100_000) * 10).rounded())
         return tenths % 10 == 0 ? "\(tenths / 10)px" : "\(tenths / 10).\(tenths % 10)px"
-    }
-
-    private static func removeAllRows(_ state: ListState, _ node: RenderNode) {
-        let box = OpaquePointer(state.box)
-        if state.mode == .children {
-            // The child nodes go too; a later children update makes them again.
-            node.syncChildren([], insert: { _, _ in }, remove: { child in
-                if let row = Self.row(of: child.outerWidget) {
-                    gtk_list_box_remove(box, row)
-                }
-            })
-        }
-        for rowNode in state.rowNodes {
-            rowNode.detach()
-        }
-        state.rowNodes = []
-        gtk_list_box_remove_all(box)
-        state.drawnRows = []
-        state.shownIndices = []
-        state.cellTexts = []
-        state.childIDs = []
     }
 }
 
