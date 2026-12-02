@@ -988,9 +988,47 @@ static void onWillFinishLaunching(void) {
     willFinish += 1;
 }
 
+// Whether the JSON window's Text was there when windowWillPresent fired for it: the handler may set the window's
+// values, as on Apple and Linux.
+static bool contentAtPresent = false;
+// The become and resign active handlers' calls, each "will" then its "did".
+static int becameActive = 0;
+static int resignedActive = 0;
+static bool activePairs = true;
+static int activeWill = 0;
+
+static void onWillBecomeActive(void) {
+    activePairs = activePairs && activeWill == 0;
+    activeWill = 1;
+}
+
+static void onDidBecomeActive(void) {
+    activePairs = activePairs && activeWill == 1;
+    activeWill = 0;
+    becameActive += 1;
+}
+
+static void onWillResignActive(void) {
+    activePairs = activePairs && activeWill == 0;
+    activeWill = -1;
+}
+
+static void onDidResignActive(void) {
+    activePairs = activePairs && activeWill == -1;
+    activeWill = 0;
+    resignedActive += 1;
+}
+
 static void onWillPresent(const char *windowUUID) {
     presented += 1;
     printf("c-app: presenting %s\n", windowUUID);
+    if (strcmp(windowUUID, "json-window") == 0) {
+        char *text = actionUIGetElementPropertyJSON(windowUUID, 2, "text");
+        contentAtPresent = text != NULL && strstr(text, "A window from JSON") != NULL;
+        if (text != NULL) {
+            actionUIFreeString(text);
+        }
+    }
     // Once it is on screen (after this handler and the window's setup).
     if (strcmp(windowUUID, "remote-window") == 0) {
         SetTimer(NULL, 0, 500, onRemoteShown);
@@ -1124,6 +1162,10 @@ int main(int argc, char **argv) {
     actionUIAppSetWillFinishLaunchingHandler(onWillFinishLaunching);
     actionUIAppSetDidFinishLaunchingHandler(onDidFinishLaunching);
     actionUIAppSetWindowWillPresentHandler(onWillPresent);
+    actionUIAppSetWillBecomeActiveHandler(onWillBecomeActive);
+    actionUIAppSetDidBecomeActiveHandler(onDidBecomeActive);
+    actionUIAppSetWillResignActiveHandler(onWillResignActive);
+    actionUIAppSetDidResignActiveHandler(onDidResignActive);
     actionUIAppSetWindowWillCloseHandler(onWillClose);
     actionUIAppSetWillTerminateHandler(onWillTerminate);
     actionUIAppSetShouldTerminateHandler(onShouldTerminate);
@@ -1149,6 +1191,10 @@ int main(int argc, char **argv) {
     check(remoteChecked, "the window from a server was shown");
     check(shouldTerminateAsked == 2, "shouldTerminate was asked at each of the user's closings of the last window");
     check(terminated == 1, "the willTerminate handler fired");
+    check(contentAtPresent, "the window's content was loaded when windowWillPresent fired");
+    // Not counted: whether the windows come to the front depends on the runner (Arm64's cannot).
+    printf("c-app: became active %d times, resigned %d times\n", becameActive, resignedActive);
+    check(activePairs, "each become or resign active handler pair fired will then did");
     printf("c-app: %d failures\n", failures);
     return failures == 0 ? 0 : 1;
 }

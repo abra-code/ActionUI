@@ -1838,6 +1838,18 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementOnHoverArea(ActionUIWinUIObject *ele
 // parts is shown refused). Until the element is gone, as actionUIWinUIElementOnHoverArea.
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnDragInWindow(ActionUIWinUIObject *element, ActionUIWinUIFlagCallback handler,
                                                            void *context, ActionUIWinUICallback destroyContext);
+// Whether the window the user works in (the foreground window) is one of this process's: an ActionUI window, a
+// file dialog, a popup in a window of its own. Sets no error.
+ACTIONUI_WINUI_API bool actionUIWinUIApplicationIsForeground(void);
+// Watches the foreground window passing to this process and away from it (actionUIWinUIApplicationIsForeground):
+// handler(context, isForeground) runs on the UI thread at each change, from Windows' foreground events, not
+// from any window's messages. Returns a token for actionUIWinUIForegroundWatchRemove, 0 on failure
+// (destroyContext has then run). UI thread.
+ACTIONUI_WINUI_API uint64_t actionUIWinUIForegroundWatchAdd(ActionUIWinUIFlagCallback handler, void *context,
+                                                            ActionUIWinUICallback destroyContext);
+// Removes a watch actionUIWinUIForegroundWatchAdd added (it may be running: it may remove itself); its
+// destroyContext runs. An unknown token does nothing. UI thread.
+ACTIONUI_WINUI_API void actionUIWinUIForegroundWatchRemove(uint64_t token);
 // Tapped: a press and release on `element` (pointer, pen or touch). The event is handled there, so
 // an element around it does not see it.
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnTapped(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,

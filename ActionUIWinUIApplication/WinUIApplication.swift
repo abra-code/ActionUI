@@ -42,9 +42,18 @@
    content keeps its size. Exit terminates (asking shouldTerminate), About shows the application's name
    in an alert.
 
- Not yet: the become and resign active handlers are kept but not fired; the icon is kept but not
- shown; a window that is already open when commands are first loaded keeps its size, so its content
- gives the bar its room; window sizes are not limited to the screen.
+ - Active state: the application is active while the window the user works in is one of its own (an
+   ActionUI window, a file dialog over one), from Windows' foreground events
+   (actionUIWinUIForegroundWatchAdd). Windows has no "will" events, so willBecomeActive and
+   willResignActive fire just before their "did" events. The state is settled on the main queue's next
+   turn, so moving between the application's own windows changes nothing; as on Linux.
+ - windowWillPresent fires once the window has its content (the ActionUI JSON loaded, its models
+   there), just before it is sized and shown, as on Apple and Linux: the handler can set the window's
+   values.
+
+ Not yet: the icon is kept but not shown; a window that is already open when commands are first
+ loaded keeps its size, so its content gives the bar its room; window sizes are not limited to the
+ screen.
 */
 
 #if canImport(FoundationEssentials)
@@ -198,6 +207,12 @@ public final class WinUIApplication {
     private var loadCount = 0
     private var presentCount = 0
     private var isRunning = false
+    /// Whether the application is active, as last reported to the handlers, and whether a check of it
+    /// is queued (queueActiveCheck).
+    private var isActive = false
+    private var activeCheckQueued = false
+    /// The foreground watch while the application runs (actionUIWinUIForegroundWatchAdd); 0: none.
+    private var foregroundWatch: UInt64 = 0
     /// From just before the waiting windows appear (after willFinishLaunching) until the run ends.
     private(set) var hasStarted = false
     /// Whether a run has begun in this process: WinUI's Application starts once.
@@ -281,6 +296,11 @@ public final class WinUIApplication {
             logger.log("WinUIApplication: \(WinUIError.last("running WinUI"))", .error)
         }
         handlers.willTerminate?()
+        if foregroundWatch != 0 {
+            actionUIWinUIForegroundWatchRemove(foregroundWatch)
+            foregroundWatch = 0
+        }
+        isActive = false
         for (uuid, shown) in windows {
             shown.tree.detach()
             ActionUIModel.shared.removeWindow(uuid)
@@ -305,6 +325,10 @@ public final class WinUIApplication {
     /// WinUI is ready: main-actor work starts to run, the waiting windows appear.
     private func launched() {
         MainLoopBridge.install()
+        foregroundWatch = actionUIWinUIForegroundWatchAdd(foregroundChanged, nil, nil)
+        if foregroundWatch == 0 {
+            ActionUIModel.shared.logger.log("WinUIApplication: \(WinUIError.last("watching the foreground window")); the become and resign active handlers will not fire", .error)
+        }
         handlers.willFinishLaunching?()
         hasStarted = true
         let waiting = pending
@@ -464,7 +488,6 @@ public final class WinUIApplication {
         }
         // Its model is in use again.
         queuedModelRemovals.remove(windowUUID)
-        handlers.windowWillPresent?(windowUUID)
         let tree: WinUIWindow
         var loaded = true
         do {
@@ -542,6 +565,11 @@ public final class WinUIApplication {
         if !actionUIWinUIWindowOnClosing(window.pointer, decideClose, decider, releaseClose) {
             logger.log("WinUIApplication: \(WinUIError.last("watching the user's closing of \(windowUUID)"))", .error)
         }
+        // The window has its content: the handler can set its values before it is sized and shown, as on Apple
+        // and Linux.
+        handlers.windowWillPresent?(windowUUID)
+        // Unless the handler closed or replaced it (closeWindow, a present of the UUID, terminate).
+        guard windows[windowUUID] === shown, !closingByHost.contains(windowUUID) else { return }
         // Shown cloaked until sized to its loaded content: the user sees it at its size only.
         tree.fit(window, wanted: options?.contentSize, cloaks: true,
                  extraHeight: { actionUIWinUIWindowHeightAboveContent($0.pointer) },
@@ -551,6 +579,9 @@ public final class WinUIApplication {
         if !shows {
             logger.log("WinUIApplication: \(WinUIError.last("showing the window for \(windowUUID)"))", .error)
         }
+        // A window is open now: the active state may change without the foreground leaving the process (an
+        // alert's own window before it), which the foreground watch does not report.
+        queueActiveCheck()
     }
 
     /// Whether the user may close the window showing `windowUUID`: when it is the last one (no other
@@ -562,6 +593,31 @@ public final class WinUIApplication {
               loading.keys.allSatisfy({ $0 == windowUUID }),
               let shouldTerminate = handlers.shouldTerminate else { return true }
         return shouldTerminate()
+    }
+
+    /// Settles the active state on the main queue's next turn, when the foreground window changed or a
+    /// window opened or closed: active while one of the application's windows (or a dialog of it) is in
+    /// front and a window is open.
+    fileprivate func queueActiveCheck() {
+        guard !activeCheckQueued else { return }
+        activeCheckQueued = true
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                let application = WinUIApplication.shared
+                application.activeCheckQueued = false
+                guard application.isRunning else { return }
+                let active = !application.windows.isEmpty && actionUIWinUIApplicationIsForeground()
+                guard active != application.isActive else { return }
+                application.isActive = active
+                if active {
+                    application.handlers.willBecomeActive?()
+                    application.handlers.didBecomeActive?()
+                } else {
+                    application.handlers.willResignActive?()
+                    application.handlers.didResignActive?()
+                }
+            }
+        }
     }
 
     /// The window an alert or a file panel opens over, with its content (where the alert is shown): the
@@ -682,6 +738,8 @@ public final class WinUIApplication {
         // Out of `windows` before the handler: a closeWindow of the UUID from it finds nothing to
         // close again, and a present of it opens a new window.
         windows[windowUUID] = nil
+        // With no window left the application is not active, though one of its own may still be in front.
+        queueActiveCheck()
         // The UUID is closed: a load replacing its window is dropped, as on Linux.
         loading[windowUUID] = nil
         handlers.windowWillClose?(windowUUID)
@@ -768,5 +826,12 @@ let pngRendered: ActionUIWinUICompletion = { context, succeeded in
     MainActor.assumeIsolated {
         guard let pointer = UnsafeMutableRawPointer(bitPattern: address) else { return }
         Unmanaged<PNGCompletion>.fromOpaque(pointer).takeRetainedValue().completion(succeeded)
+    }
+}
+
+/// The foreground window changed (actionUIWinUIForegroundWatchAdd): the active state is checked.
+private let foregroundChanged: ActionUIWinUIFlagCallback = { _, _ in
+    MainActor.assumeIsolated {
+        WinUIApplication.shared.queueActiveCheck()
     }
 }
