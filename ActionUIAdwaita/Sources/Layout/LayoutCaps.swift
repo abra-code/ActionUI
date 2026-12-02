@@ -6,8 +6,9 @@
  Spacer beside it gets the rest.
 
  - A ModifierBox: its frame's maximum; without one, its element's cap plus the padding, and at
-   least the frame's minimum. A safe area inset view adds its length and spacing along its edge;
-   across it, the box takes the larger of the frame's and the view's (ModifierBox.cap).
+   least the frame's minimum. A safe area inset view adds its length and spacing along its edge
+   (its cap there when it expands along it); across it, the box takes the larger of the frame's and
+   the view's (ModifierBox.cap).
  - A VStack or HStack: along its axis, the sum of its children's largest sizes plus the spacing
    between them; across it, the largest of its children's. A LazyVStack or LazyHStack is
    unbounded across its axis (it takes all the room it is offered there).

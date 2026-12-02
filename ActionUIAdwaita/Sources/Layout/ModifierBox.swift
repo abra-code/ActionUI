@@ -19,11 +19,13 @@
  A background view lies in the content group before the element widget, an overlay view in the
  outer box after the content group (NodeDecorations); neither changes the box's size. A safe area
  inset view lies in the outer box along an edge, which it adds its length and spacing to; the frame
- takes the rest.
+ takes the rest. SwiftUI applies the inset after the frame, so one that expands makes even a fixed
+ frame's box expand (frameExpansion): across its edge the box takes the width offered, and along
+ it the inset takes the extra length, the frame keeping its own at the far edge (insetTakesExtra).
 
- Parents lay out the outer box: a stack sees the frame's size, its expansion (the box's expand
- flags) and its cap (LayoutCaps reads the frame from the box), and a Spacer's marker is carried
- over to its box.
+ Parents lay out the outer box: a stack sees the frame's size, its expansion (the box's
+ compute_expand, frameExpansion) and its cap (LayoutCaps reads the frame from the box), and a
+ Spacer's marker is carried over to its box.
 
  - hidden keeps the element's space, as SwiftUI's .hidden() does: the box is transparent and takes
    no input or focus, but it is laid out.
@@ -275,8 +277,12 @@ enum ModifierBox {
         layout.frame = frame
         layout.alignment = alignment
         layout.scaleAnchor = anchor
-        setExpand(box, GTK_ORIENTATION_HORIZONTAL, frame.horizontal.expands)
-        setExpand(box, GTK_ORIENTATION_VERTICAL, frame.vertical.expands)
+        // GTK asks compute_expand again (frameExpansion reads the new frame): each change of a
+        // flag makes it ask, and left unset it does not use the box's own hexpand or vexpand.
+        gtk_widget_set_hexpand_set(box, 1)
+        gtk_widget_set_hexpand_set(box, 0)
+        gtk_widget_set_vexpand_set(box, 1)
+        gtk_widget_set_vexpand_set(box, 0)
         if layoutChanged {
             gtk_widget_queue_resize(box)
             if let content = content(of: box) {
@@ -292,13 +298,34 @@ enum ModifierBox {
         return value
     }
 
-    /// Forces the box's expansion in one axis, or lets it follow the element (nil).
-    private static func setExpand(_ box: WidgetPointer, _ orientation: GtkOrientation, _ expands: Bool?) {
-        let horizontal = orientation == GTK_ORIENTATION_HORIZONTAL
-        if let expands {
-            if horizontal { gtk_widget_set_hexpand(box, expands ? 1 : 0) } else { gtk_widget_set_vexpand(box, expands ? 1 : 0) }
-        } else {
-            if horizontal { gtk_widget_set_hexpand_set(box, 0) } else { gtk_widget_set_vexpand_set(box, 0) }
+    /// The box's expansion where its frame decides it, over the container's rule (the content and
+    /// a safe area inset view): a frame that fills expands it, and a fixed one does not, unless the
+    /// box's safe area inset view expands there. SwiftUI applies the inset after the frame, so an
+    /// inset that fills across its edge widens a view of a fixed size to the width offered, and one
+    /// that fills along it takes the extra length (measured: the safearea-fixed-filling-bar and
+    /// safearea-unframed-bar layout parity fixtures). A frame that decides nothing leaves the rule.
+    static func frameExpansion(_ box: WidgetPointer, _ hexpand: UnsafeMutablePointer<gboolean>?, _ vexpand: UnsafeMutablePointer<gboolean>?) {
+        guard let layout = attached(on: box, key: boxLayoutKey) else { return }
+        let inset = insetView(box)?.0
+        for (orientation, result) in [(GTK_ORIENTATION_HORIZONTAL, hexpand), (GTK_ORIENTATION_VERTICAL, vexpand)] {
+            guard let result, let expands = layout.frame(orientation).expands else { continue }
+            let insetExpands = inset.map { gtk_widget_compute_expand($0, orientation) != 0 } ?? false
+            result.pointee = expands || insetExpands ? 1 : 0
+        }
+    }
+
+    /// Whether the box's safe area inset view takes the box's extra length along its edge (lying
+    /// along `orientation`): it expands there and the frame does not, so the frame keeps its own
+    /// length at the far edge and the inset view the rest, as SwiftUI lays them out (measured: the
+    /// safearea-unframed-bar fixture). When both expand the frame is centered in the room left, as
+    /// before (not measured).
+    private static func insetTakesExtra(_ box: WidgetPointer, _ orientation: GtkOrientation) -> Bool {
+        guard let (child, marker) = insetView(box), marker.liesAlong(orientation),
+              gtk_widget_compute_expand(child, orientation) != 0, let content = layoutChildren(box).first else { return false }
+        switch layout(ofBox: box).frame(orientation).expands {
+        case true?: return false
+        case false?: return true
+        case nil: return gtk_widget_compute_expand(content, orientation) == 0
         }
     }
 
@@ -598,6 +625,13 @@ enum ModifierBox {
                 guard let widget, let snapshot else { return }
                 MainActor.assumeIsolated { ModifierBox.snapshot(widget, snapshot) }
             }
+            // The container's rule (the content and a safe area inset view expand it), then the
+            // frame's: see frameExpansion.
+            widgetClass.pointee.compute_expand = { widget, hexpand, vexpand in
+                boxParentClass?.pointee.compute_expand?(widget, hexpand, vexpand)
+                guard let widget else { return }
+                MainActor.assumeIsolated { ModifierBox.frameExpansion(widget, hexpand, vexpand) }
+            }
             gtk_widget_class_set_css_name(widgetClass, "actionui-box")
             gtk_widget_class_set_accessible_role(widgetClass, GTK_ACCESSIBLE_ROLE_GENERIC)
         }
@@ -774,6 +808,10 @@ enum ModifierBox {
         }
         guard let frame = frameCap(frameWidth) else { return nil }
         if marker.liesAlong(orientation) {
+            // One that fills along its edge takes the extra length (insetTakesExtra), up to its own.
+            if gtk_widget_compute_expand(child, orientation) != 0 {
+                return LayoutCaps.largestSize(child, orientation, forSize: forSize).map { frame + $0 + marker.spacing }
+            }
             let inset = insetRoom(box, orientation, crossSize: forSize)
             return frame + inset.before + inset.after
         }
@@ -818,36 +856,43 @@ enum ModifierBox {
                                       width: Int, height: Int) -> (top: Int, bottom: Int, leading: Int, trailing: Int) {
         var reach = (top: 0, bottom: 0, leading: 0, trailing: 0)
         guard let (_, marker) = insetView(box) else { return reach }
+        // An inset view taking the extra length takes all the room past the frame, which touches it.
+        let vertical = marker.edge == .top || marker.edge == .bottom
+        let takesExtra = insetTakesExtra(box, vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL)
         switch marker.edge {
         case .top:
-            if frame.y <= insetRoom(box, GTK_ORIENTATION_VERTICAL, crossSize: width).before { reach.top = max(frame.y, 0) }
+            if takesExtra || frame.y <= insetRoom(box, GTK_ORIENTATION_VERTICAL, crossSize: width).before { reach.top = max(frame.y, 0) }
         case .bottom:
             let end = frame.y + frame.height
-            if end >= height - insetRoom(box, GTK_ORIENTATION_VERTICAL, crossSize: width).after { reach.bottom = max(height - end, 0) }
+            if takesExtra || end >= height - insetRoom(box, GTK_ORIENTATION_VERTICAL, crossSize: width).after { reach.bottom = max(height - end, 0) }
         case .leading:
-            if frame.x <= insetRoom(box, GTK_ORIENTATION_HORIZONTAL, crossSize: height).before { reach.leading = max(frame.x, 0) }
+            if takesExtra || frame.x <= insetRoom(box, GTK_ORIENTATION_HORIZONTAL, crossSize: height).before { reach.leading = max(frame.x, 0) }
         case .trailing:
             let end = frame.x + frame.width
-            if end >= width - insetRoom(box, GTK_ORIENTATION_HORIZONTAL, crossSize: height).after { reach.trailing = max(width - end, 0) }
+            if takesExtra || end >= width - insetRoom(box, GTK_ORIENTATION_HORIZONTAL, crossSize: height).after { reach.trailing = max(width - end, 0) }
         }
         return reach
     }
 
     /// Places a safe area inset view along its edge of a box `width` x `height`.
-    private static func allocateInset(_ box: WidgetPointer, width: Int, height: Int, moved transition: OpaquePointer?) {
+    private static func allocateInset(_ box: WidgetPointer, width: Int, height: Int, frame: (x: Int, y: Int, width: Int, height: Int),
+                                      moved transition: OpaquePointer?) {
         guard let (child, marker) = insetView(box) else { return }
         var rect = (x: 0, y: 0, width: 0, height: 0)
         switch marker.edge {
         case .top, .bottom:
             let size = insetSize(child, marker, crossSize: width)
             rect.width = size.across
-            rect.height = min(size.along, height)
+            // Taking the extra length: all but the frame's and the spacing (contentFrame).
+            let along = insetTakesExtra(box, GTK_ORIENTATION_VERTICAL) ? max(size.along, height - frame.height - marker.spacing) : size.along
+            rect.height = min(along, height)
             rect.x = StackSolver.alignedOffset(size: size.across, block: width, alignment: marker.alignment.horizontal)
             rect.y = marker.edge == .top ? 0 : height - rect.height
         case .leading, .trailing:
             let size = insetSize(child, marker, crossSize: height)
             rect.height = size.across
-            rect.width = min(size.along, width)
+            let along = insetTakesExtra(box, GTK_ORIENTATION_HORIZONTAL) ? max(size.along, width - frame.width - marker.spacing) : size.along
+            rect.width = min(along, width)
             rect.y = StackSolver.alignedOffset(size: size.across, block: height, alignment: marker.alignment.vertical)
             rect.x = marker.edge == .leading ? 0 : width - rect.width
         }
@@ -890,7 +935,7 @@ enum ModifierBox {
             allocateDecoration(child, marker, x: frame.x, y: frame.y, width: frame.width, height: frame.height,
                                reach: layout.safeAreaReach, moved: transition)
         }
-        allocateInset(box, width: width, height: height, moved: transition)
+        allocateInset(box, width: width, height: height, frame: frame, moved: transition)
     }
 
     /// The insertion transition's transform in a box whose frame is `frame`: a scale around its
@@ -933,8 +978,18 @@ enum ModifierBox {
         let down = insetRoom(box, GTK_ORIENTATION_VERTICAL, crossSize: width)
         let roomHeight = max(height - down.before - down.after, 0)
         let frameHeight = frameSize(box, content, layout, GTK_ORIENTATION_VERTICAL, boxSize: roomHeight, forSize: frameWidth)
-        return (across.before + StackSolver.centeredStart(length: frameWidth, available: roomWidth),
-                down.before + StackSolver.centeredStart(length: frameHeight, available: roomHeight), frameWidth, frameHeight)
+        var x = across.before + StackSolver.centeredStart(length: frameWidth, available: roomWidth)
+        var y = down.before + StackSolver.centeredStart(length: frameHeight, available: roomHeight)
+        // An inset view taking the extra length leaves the frame at the far edge (allocateInset), by
+        // its edge: its length and spacing can both be 0.
+        let edge = insetView(box)?.1.edge
+        if insetTakesExtra(box, GTK_ORIENTATION_HORIZONTAL) {
+            x = edge == .leading ? width - frameWidth : 0
+        }
+        if insetTakesExtra(box, GTK_ORIENTATION_VERTICAL) {
+            y = edge == .top ? height - frameHeight : 0
+        }
+        return (x, y, frameWidth, frameHeight)
     }
 
     /// Gives `child` the whole `width` x `height` at its parent's origin (measured first, as GTK

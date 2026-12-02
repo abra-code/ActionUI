@@ -445,4 +445,61 @@ final class NodeDecorationsTests: XCTestCase {
         XCTAssertGreaterThan(bounds(root.outerWidget, in: root.outerWidget).height, 78 + 20)
         XCTAssertTrue(bounds(background, in: frame) == (0, 0, 100, 50), "\(bounds(background, in: frame))")
     }
+
+    func testAnExpandingInsetWithNoLengthOrSpacingLeavesTheFrameAtTheFarEdge() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "properties": {"spacing": 0}, "children": [
+              {"type": "HStack", "id": 5, "properties": {"frame": {"width": 200, "height": 60}}, "children": [
+                {"type": "Color", "id": 2, "properties": {"color": "red", "frame": {"width": 50, "height": 50}},
+                 "safeAreaInset": {"type": "Spacer", "id": 3, "properties": {"minLength": 0, "safeAreaEdge": "leading", "safeAreaSpacing": 0}}}]},
+              {"type": "VStack", "id": 6, "properties": {"frame": {"width": 60, "height": 200}}, "children": [
+                {"type": "Color", "id": 4, "properties": {"color": "red", "frame": {"width": 50, "height": 50}},
+                 "safeAreaInset": {"type": "Spacer", "id": 7, "properties": {"minLength": 0, "safeAreaEdge": "top", "safeAreaSpacing": 0}}}]}]}
+            """#)
+        for (id, horizontal) in [(2, true), (4, false)] {
+            let node = try XCTUnwrap(root.childNodes[horizontal ? 5 : 6]?.childNodes[id], "\(id)")
+            let frame = try XCTUnwrap(ModifierBox.content(of: node.outerWidget))
+            let inset = try XCTUnwrap(node.decorations?.inset?.outerWidget)
+            let box = bounds(node.outerWidget, in: node.outerWidget)
+            let placed = bounds(frame, in: node.outerWidget)
+            let bar = bounds(inset, in: node.outerWidget)
+            if horizontal {
+                XCTAssertEqual(box.width, 200)
+                XCTAssertTrue(placed.x == 150 && bar.x == 0 && bar.width == 150, "\(placed) \(bar)")
+            } else {
+                XCTAssertEqual(box.height, 200)
+                XCTAssertTrue(placed.y == 150 && bar.y == 0 && bar.height == 150, "\(placed) \(bar)")
+            }
+        }
+    }
+
+    func testAViewThatIgnoresTheSafeAreaReachesThroughAnInsetTakingTheExtraLength() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "properties": {"frame": {"width": 200, "height": 200}}, "children": [
+              {"type": "Color", "id": 2, "properties": {"color": "clear", "frame": {"width": 100, "height": 50}},
+               "background": {"type": "Color", "id": 4, "properties": {"color": "green", "ignoresSafeArea": true}},
+               "safeAreaInset": {"type": "Color", "id": 3, "properties": {"color": "blue"}}}]}
+            """#)
+        let node = try XCTUnwrap(root.childNodes[2])
+        let box: WidgetPointer = node.outerWidget
+        let background = try XCTUnwrap(node.decorations?.nodes.first?.outerWidget)
+        XCTAssertTrue(bounds(box, in: box) == (0, 0, 200, 200), "\(bounds(box, in: box))")
+        XCTAssertTrue(bounds(background, in: box) == (50, 0, 100, 200), "\(bounds(background, in: box))")
+    }
+
+    func testAnInsetThatStartsToExpandAtRunTimeWidensAFixedView() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "properties": {"frame": {"width": 200, "height": 200}}, "children": [
+              {"type": "Color", "id": 2, "properties": {"color": "red", "frame": {"width": 100, "height": 50}},
+               "safeAreaInset": {"type": "Color", "id": 3, "properties": {"color": "blue", "frame": {"width": 20, "height": 20}}}}]}
+            """#)
+        let node = try XCTUnwrap(root.childNodes[2])
+        XCTAssertEqual(bounds(node.outerWidget, in: node.outerWidget).width, 100)
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 3, propertyName: "frame", value: ["height": 20])
+        _ = AdwaitaTestHost.runMainLoop(until: { false }, timeoutMilliseconds: 100)
+        XCTAssertEqual(bounds(node.outerWidget, in: node.outerWidget).width, 200)
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 3, propertyName: "frame", value: ["width": 20, "height": 20])
+        _ = AdwaitaTestHost.runMainLoop(until: { false }, timeoutMilliseconds: 100)
+        XCTAssertEqual(bounds(node.outerWidget, in: node.outerWidget).width, 100)
+    }
 }

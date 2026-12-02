@@ -25,8 +25,9 @@
  A safe area inset view (SwiftUI's .safeAreaInset(edge:alignment:spacing:)) is applied after the
  overlay: it lies along an edge of the element's outer box, which gives the element's frame the
  rest of its room, less the inset and its spacing (ModifierBox). Across the edge it fills when it
- expands, else it takes its own size, aligned by safeAreaAlignment; like the overlay it is not
- moved by the transforms, and it inherits as the overlay does.
+ expands, else it takes its own size, aligned by safeAreaAlignment; along it, one that expands
+ takes the extra length. Either way it makes the element's box expand there, even around a fixed
+ frame. Like the overlay it is not moved by the transforms, and it inherits as the overlay does.
 
  Only the views the element declares when its node is made are shown, and none on a Group or a
  Section, whose modifiers SwiftUI applies to each child.
