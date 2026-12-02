@@ -18,11 +18,153 @@
    }
   },
   {
+   "type": "HStack",
+   "properties": {
+    "spacing": 8
+   },
+   "children": [
+    {
+     "type": "ZStack",
+     "id": 4,
+     "children": [
+      {
+       "type": "Canvas",
+       "id": 5,
+       "properties": {
+        "actionID": "behind.tapped",
+        "backgroundColor": "#DDEEFF",
+        "frame": {
+         "width": 190,
+         "height": 80
+        },
+        "operations": []
+       }
+      },
+      {
+       "type": "Text",
+       "id": 6,
+       "properties": {
+        "text": "words",
+        "foregroundStyle": "black",
+        "padding": 24,
+        "border": {
+         "color": "red",
+         "width": 1
+        },
+        "onHoverActionID": "hover.padding"
+       }
+      }
+     ]
+    },
+    {
+     "type": "ZStack",
+     "id": 10,
+     "children": [
+      {
+       "type": "Canvas",
+       "id": 11,
+       "properties": {
+        "actionID": "plain.behind.tapped",
+        "backgroundColor": "#DDFFDD",
+        "frame": {
+         "width": 190,
+         "height": 80
+        },
+        "operations": []
+       }
+      },
+      {
+       "type": "Text",
+       "id": 12,
+       "properties": {
+        "text": "plain",
+        "foregroundStyle": "black",
+        "padding": 24,
+        "border": {
+         "color": "red",
+         "width": 1
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "ScrollView",
+   "id": 7,
+   "properties": {
+    "frame": {
+     "width": 300,
+     "height": 40
+    }
+   },
+   "content": {
+    "type": "VStack",
+    "properties": {
+     "spacing": 0
+    },
+    "children": [
+     {
+      "type": "Text",
+      "properties": {
+       "text": "Scrolled content; the next row is below the visible part",
+       "frame": {
+        "maxWidth": "infinity",
+        "minHeight": 100,
+        "maxHeight": 100,
+        "alignment": "topLeading"
+       }
+      }
+     },
+     {
+      "type": "Text",
+      "id": 8,
+      "properties": {
+       "text": "Clipped hover row",
+       "padding": 8,
+       "frame": {
+        "maxWidth": "infinity"
+       },
+       "onHoverActionID": "hover.clipped"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "type": "Text",
+   "id": 9,
+   "properties": {
+    "text": "Below the scroll view",
+    "foregroundStyle": "black",
+    "background": "#EEEEEE",
+    "frame": {
+     "width": 300,
+     "height": 100,
+     "alignment": "topLeading"
+    }
+   }
+  },
+  {
+   "type": "Canvas",
+   "id": 13,
+   "properties": {
+    "actionID": "canvas.direct",
+    "backgroundColor": "#FFDDDD",
+    "frame": {
+     "width": 60,
+     "height": 30
+    },
+    "operations": []
+   }
+  },
+  {
    "type": "Text",
    "id": 3,
    "properties": {
     "font": "caption",
-    "text": "onHoverActionID: on x64 the run drags the mouse from left of the yellow label into it (entering), then out to its right (leaving)."
+    "text": "onHoverActionID: on x64 the run drags the mouse into the yellow label and out (entering, leaving); into the blue box's empty padding (hover.padding); clicks the pink canvas (canvas.direct: a click reaches a canvas); clicks the empty padding of the green box's plain text (plain.behind.tapped) and of the blue box's hover text (behind.tapped): both clicks reach the canvas behind; and drags across the gray area, where the scroll view's clipped row lies hidden: no hover.clipped."
    }
   }
  ]

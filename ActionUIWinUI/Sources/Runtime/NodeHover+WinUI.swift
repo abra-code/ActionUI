@@ -5,10 +5,11 @@
  NodeHover does on Linux. The action fires on the main queue's next turn (AreaPresence; Apple uses a
  Task), with the element's id. Tracked: the box's group, which is exactly the frame (padding and
  background included, moved by offset, rotation and scale), the area SwiftUI's hover tracks, all of
- it (an empty group gets a transparent background, so a click on its empty padding no longer
- reaches what is behind it); and the element's overlay view, which SwiftUI's hover covers too: the
- pointer moving between them reports nothing. A finger does not hover (as on Apple). Only an
- element declaring onHoverActionID when its node is made is watched.
+ it; and the element's overlay view, which SwiftUI's hover covers too: the pointer moving between
+ them reports nothing. The shim follows the pointer from the root of the window's tree
+ (actionUIWinUIElementOnHoverArea), so the frame does not take the pointer: a click on its empty
+ padding still reaches what is behind it, as on macOS (measured on macOS 27). A finger does not hover
+ (as on Apple). Only an element declaring onHoverActionID when its node is made is watched.
 */
 
 import CWinUI
@@ -33,9 +34,6 @@ enum NodeHover {
         }
         var areas: [WinUIObject] = []
         if let box = node.box {
-            // Kept when the box paints the group or rounds it later (the shim's clear background
-            // only covers the group as it is now).
-            box.keepsGroupHitArea = true
             areas.append(box.group.object)
             if let overlay = box.overlayObject {
                 areas.append(overlay)
@@ -44,11 +42,12 @@ enum NodeHover {
             areas.append(view)
         }
         for (index, area) in areas.enumerated() {
-            WinUIEvents.connect(area, actionUIWinUIElementOnPointerEntered, "a hover's entering") {
-                presence.entered(index)
-            }
-            WinUIEvents.connect(area, actionUIWinUIElementOnPointerExited, "a hover's leaving") {
-                presence.left(index)
+            WinUIEvents.connect(area, actionUIWinUIElementOnHoverArea, "a hover's area") { over in
+                if over {
+                    presence.entered(index)
+                } else {
+                    presence.left(index)
+                }
             }
         }
     }

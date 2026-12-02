@@ -331,7 +331,18 @@ PREVIEW_OPTIONS = {
     "Tints": [],
     "TextAlignments": [],
     "TextSelections": [],
-    "Hovers": ["420", "160", "--drag", "2", "-30.5", "20.5", "40.5", "20.5", "--drag", "2", "40.5", "20.5", "180.5", "20.5"],
+    # Hovers (x64, real mouse; a drag's points are in the element's own view, a Text's TextBlock, so its padding of 24
+    # is at negative points): into the yellow label and out; from the blue canvas into the blue box's empty padding,
+    # 8 above and left of its words; then clicks (a drag that does not move), each after a pause longer than a double
+    # click's time: on the pink canvas itself (a click reaches a canvas), in the empty padding of the green box's plain
+    # text and of the blue box's hover text, which must reach the canvas behind each (the hover area takes no clicks);
+    # last across the gray area, over the place where the scroll view's clipped row lies hidden, which must not hover it.
+    "Hovers": ["420", "540", "--drag", "2", "-30.5", "20.5", "40.5", "20.5", "--drag", "2", "40.5", "20.5", "180.5", "20.5",
+               "--drag", "6", "-60.5", "-16.5", "-15.5", "-16.5",
+               "--delay", "800", "--drag", "13", "20.5", "15.5", "20.5", "15.5",
+               "--delay", "800", "--drag", "12", "-15.5", "-16.5", "-15.5", "-16.5",
+               "--delay", "800", "--drag", "6", "-15.5", "-16.5", "-15.5", "-16.5",
+               "--delay", "800", "--drag", "9", "5.5", "60.5", "250.5", "60.5"],
     "Sheets": ["--invoke", "2", "--delay", "500", "--expect-state", "2", "sheetVisible", "true",
                "--expect-automation", "11", "name", "A sheet", "--invoke", "13", "--expect-action", "sheet.done"],
     # JSON from a server presents no sheet or popover and titles no screen: the sheet's state changes, nothing
@@ -808,7 +819,8 @@ REAL_INPUT_EXPECTATIONS = {
                  "--key", "4", "87", "1", "--delay", "400", "--expect-action", "closekey.button",
                  "--expect-log", "the window was asked to close (1)", "--forbid-log", "the window was asked to close (2)"],
     "Maps": ["--expect-action", "map.moved", "--expect-action", "map.changed"],
-    "Hovers": ["--expect-action", "hover.changed"],
+    "Hovers": ["--expect-action", "hover.changed", "--expect-action", "hover.padding", "--expect-action", "canvas.direct",
+               "--expect-action", "plain.behind.tapped", "--expect-action", "behind.tapped", "--forbid-action", "hover.clipped"],
     "ChartSelection": ["--expect-action", "chart.selection.changed"],
     "ChartScroll": ["--expect-action", "chart.selection.changed"],
 }

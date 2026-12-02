@@ -36,8 +36,30 @@ private let releaseEvent: ActionUIWinUICallback = { context in
     Unmanaged<EventBox>.fromOpaque(context).release()
 }
 
+@MainActor private final class FlagBox {
+    let action: @MainActor (Bool) -> Void
+
+    init(_ action: @escaping @MainActor (Bool) -> Void) {
+        self.action = action
+    }
+}
+
+private let fireFlag: ActionUIWinUIFlagCallback = { context, value in
+    let box = context.map { Unmanaged<FlagBox>.fromOpaque($0).takeUnretainedValue() }
+    MainActor.assumeIsolated {
+        box?.action(value)
+    }
+}
+
+private let releaseFlag: ActionUIWinUICallback = { context in
+    guard let context else { return }
+    Unmanaged<FlagBox>.fromOpaque(context).release()
+}
+
 /// A shim function that registers an event handler: (control, handler, context, destroyContext).
 package typealias WinUIEventRegistration = (OpaquePointer?, ActionUIWinUICallback, UnsafeMutableRawPointer?, ActionUIWinUICallback) -> Bool
+/// A shim function that registers a handler told yes or no (ActionUIWinUIFlagCallback), as WinUIEventRegistration.
+package typealias WinUIFlagRegistration = (OpaquePointer?, ActionUIWinUIFlagCallback, UnsafeMutableRawPointer?, ActionUIWinUICallback) -> Bool
 
 @MainActor package enum WinUIEvents {
     /// Runs `action` for each `event` of `control` (an actionUIWinUI...On... function), until the
@@ -48,6 +70,20 @@ package typealias WinUIEventRegistration = (OpaquePointer?, ActionUIWinUICallbac
         let context = Unmanaged.passRetained(EventBox(action)).toOpaque()
         // On failure the shim has already called releaseEvent.
         guard event(control.pointer, fireEvent, context, releaseEvent) else {
+            ActionUIModel.shared.logger.log("WinUIEvents: \(WinUIError.last("connecting \(name)"))", .error)
+            return false
+        }
+        return true
+    }
+
+    /// Runs `action` with the yes or no of each `event` of `control` (actionUIWinUIElementOnHoverArea,
+    /// actionUIWinUIElementOnDragInWindow), until the control is gone, as connect.
+    @discardableResult
+    package static func connect(_ control: WinUIObject, _ event: WinUIFlagRegistration, _ name: String,
+                                _ action: @escaping @MainActor (Bool) -> Void) -> Bool {
+        let context = Unmanaged.passRetained(FlagBox(action)).toOpaque()
+        // On failure the shim has already called releaseFlag.
+        guard event(control.pointer, fireFlag, context, releaseFlag) else {
             ActionUIModel.shared.logger.log("WinUIEvents: \(WinUIError.last("connecting \(name)"))", .error)
             return false
         }

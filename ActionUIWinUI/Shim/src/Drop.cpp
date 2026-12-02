@@ -11,8 +11,6 @@
 
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Storage.h>
-#include <winrt/Windows.UI.h>  // Color
-#include <winrt/Microsoft.UI.Xaml.Media.h>  // SolidColorBrush
 
 namespace actionui_winui {
 
@@ -159,10 +157,8 @@ bool actionUIWinUIElementSetDropTarget(ActionUIWinUIObject *element, ActionUIWin
         }
         holder = std::make_shared<DropHandler>(handler, context, destroyContext, kinds, currentQueue());
         mux::UIElement target = objectAs<mux::UIElement>(element, L"UIElement");
-        // A panel hit-tests only what is drawn in it unless it has a background: its whole area takes drops.
-        if (muxc::Panel panel = target.try_as<muxc::Panel>(); panel != nullptr && panel.Background() == nullptr) {
-            panel.Background(mux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
-        }
+        // Where it hit-tests: the caller gives an empty panel a transparent background while a drag is in the
+        // window (actionUIWinUIElementOnDragInWindow), so its empty part takes no clicks otherwise.
         target.AllowDrop(true);
         // Weakly: the element is usually `relativeTo` or inside it, which would then keep itself alive.
         winrt::weak_ref<mux::UIElement> relative = objectAs<mux::UIElement>(relativeTo, L"UIElement");

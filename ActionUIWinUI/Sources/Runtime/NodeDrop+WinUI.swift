@@ -19,9 +19,11 @@
    changes.
  - As on Apple (a Task), the actions fire on the main queue's next turn; a drop's after its data has
    been read.
- - The frame is the box's group, as for onHover (NodeHover): exactly the frame, all of it. The
-   element's overlay view takes drops too, as SwiftUI's onDrop covers it, with its points reported in
-   the frame; a drag moving between them changes no targeted state.
+ - The frame is the box's group, as for onHover (NodeHover): exactly the frame, all of it. Its empty
+   part takes drops through a clear background the group has only while a drag is in the window
+   (actionUIWinUIElementOnDragInWindow), so a click there reaches what is behind it, as on macOS
+   (measured on macOS 27). The element's overlay view takes drops too, as SwiftUI's onDrop covers it,
+   with its points reported in the frame; a drag moving between them changes no targeted state.
 
  Only an element declaring onDropActionID and onDropTypes when its node is made takes drops; the
  kinds are the ones it declared then. The action ids are read at the drop.
@@ -69,9 +71,12 @@ enum NodeDrop {
         guard kinds != 0 else { return }
         var areas: [WinUIObject] = []
         if let box = node.box {
-            // Kept when the box paints the group or rounds it later (the shim's clear background
-            // only covers the group as it is now).
-            box.keepsGroupHitArea = true
+            // The group's empty part takes drops only while a drag is in the window: weakly, the
+            // group's own watch holds this closure.
+            WinUIEvents.connect(box.group.object, actionUIWinUIElementOnDragInWindow, "a drop's drag in the window") {
+                [weak box] dragging in
+                box?.keepsGroupDropArea = dragging
+            }
             areas.append(box.group.object)
             if let overlay = box.overlayObject {
                 areas.append(overlay)

@@ -329,13 +329,27 @@ final class ModifierBox {
     private var overlayView: Decoration?
     /// The overlay view's object, which the element's hover covers too (NodeHover).
     var overlayObject: WinUIObject? { overlayView?.view }
-    /// Set when the element's hover watches the group (NodeHover): where the group would have no
-    /// background (none is asked for, or the rounded box paints it) it keeps a clear one, since a
-    /// panel with none hit-tests only what is drawn in it.
+    /// Set when the element's context menu takes the group's area (NodeContextMenu): where the group
+    /// would have no background (none is asked for, or the rounded box paints it) it keeps a clear
+    /// one, since a panel with none hit-tests only what is drawn in it (a click on its empty part
+    /// then no longer reaches what is behind it).
     var keepsGroupHitArea = false
+    /// Set while a drag is in the window of an element that takes drops (NodeDrop): the group keeps a
+    /// clear background as for keepsGroupHitArea, then only, so its empty part takes drops but no
+    /// clicks.
+    var keepsGroupDropArea = false {
+        didSet {
+            guard keepsGroupDropArea != oldValue else { return }
+            // Where the group paints no background of its own (see update and makeRounded).
+            guard rounded != nil || geometry.background == nil else { return }
+            Paint.animating(nil) {
+                Paint.apply(unpaintedGroupBackground, ActionUIWinUIBrushBackground, to: group.object, what: "a background")
+            }
+        }
+    }
     /// The group's background when it paints none of its own.
     private var unpaintedGroupBackground: Paint? {
-        keepsGroupHitArea ? .color(ActionUIWinUIColor(red: 0, green: 0, blue: 0, alpha: 0)) : nil
+        keepsGroupHitArea || keepsGroupDropArea ? .color(ActionUIWinUIColor(red: 0, green: 0, blue: 0, alpha: 0)) : nil
     }
     private var backgroundDesired = ActionUIWinUISize(width: 0, height: 0)
     private var overlayDesired = ActionUIWinUISize(width: 0, height: 0)

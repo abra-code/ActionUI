@@ -1817,6 +1817,27 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementOnPointerEntered(ActionUIWinUIObject
                                                              void *context, ActionUIWinUICallback destroyContext);
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnPointerExited(ActionUIWinUIObject *element, ActionUIWinUICallback handler,
                                                             void *context, ActionUIWinUICallback destroyContext);
+// Called on the UI thread with a yes or a no.
+typedef void (*ActionUIWinUIFlagCallback)(void *context, bool value);
+
+// Whether a mouse or a pen is over `element`: all of its area (its bounds as laid out and transformed, clipped
+// as it is drawn, whatever is painted in it), told without making it take the pointer, so a click on its empty
+// part still reaches what is under it, as SwiftUI's onHover does. handler(context, true) when the pointer comes
+// over it, false when it leaves it (or the window, or the element leaves the window). Not while it, or an element
+// around it, is not hit-testable (IsHitTestVisible false: hidden). A finger does not hover. Followed from the
+// pointer's moves at the root of the element's tree (the window's content, or the child of the open popup it is
+// in), which gets a transparent background when it has none. Until the element is gone (destroyContext then,
+// on the UI thread; at once when this fails).
+ACTIONUI_WINUI_API bool actionUIWinUIElementOnHoverArea(ActionUIWinUIObject *element, ActionUIWinUIFlagCallback handler,
+                                                        void *context, ActionUIWinUICallback destroyContext);
+// Whether a drag (of any data, from anywhere) is over the window, or the open popup, `element` is in:
+// handler(context, true) when one comes in (or when the element comes into a window a drag is over), false
+// when it leaves, is dropped or canceled, or the element leaves the window. For a drop target whose empty area
+// takes drops only during a drag (actionUIWinUIElementSetDropTarget), so that clicks there reach what is under
+// it otherwise. The root of the element's tree is made a drop target that takes nothing (a drag over its empty
+// parts is shown refused). Until the element is gone, as actionUIWinUIElementOnHoverArea.
+ACTIONUI_WINUI_API bool actionUIWinUIElementOnDragInWindow(ActionUIWinUIObject *element, ActionUIWinUIFlagCallback handler,
+                                                           void *context, ActionUIWinUICallback destroyContext);
 // Tapped: a press and release on `element` (pointer, pen or touch). The event is handled there, so
 // an element around it does not see it.
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnTapped(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
@@ -1860,8 +1881,9 @@ typedef void (*ActionUIWinUIDropCallback)(void *context, const ActionUIWinUIDrop
 // (destroyContext then, on the UI thread; at once when this fails). A drag offering one of them is accepted
 // as a copy, others are refused; when it offers several, files come first, then a link, then text (a file
 // drag also offers its paths as text). The drop is read without blocking and reported once read.
-// `relativeTo` (usually the element itself or one around it, held weakly) gives the coordinates. A panel
-// with no background gets a transparent one, so its whole area takes drops.
+// `relativeTo` (usually the element itself or one around it, held weakly) gives the coordinates. The element
+// takes drops where it hit-tests: a panel with no background only where something is drawn in it, unless the
+// caller gives it a transparent one (during a drag: actionUIWinUIElementOnDragInWindow).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetDropTarget(ActionUIWinUIObject *element, ActionUIWinUIObject *relativeTo,
                                                           int32_t kinds, ActionUIWinUIDropCallback handler, void *context,
                                                           ActionUIWinUICallback destroyContext);
