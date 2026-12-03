@@ -53,6 +53,11 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
         // lazyvstack-expanding-child: a Color in a LazyVStack is 10 tall and the LazyVStack too).
         "LazyVStack", "LazyVGrid" -> return horizontal
         "LazyHStack", "LazyHGrid" -> return !horizontal
+        // A Grid takes the room it is offered along an axis where one of its cells does (its flexible
+        // columns or rows share it, Views/Grid.kt sizeGridLines; measured on iOS, grid-in-hstack-shares).
+        "Grid" -> return element.rows.orEmpty().flatten().any {
+            expandsAlong(it, horizontal, stackHorizontal = null) && frameCap(it, horizontal) == null
+        }
         "Spacer" -> return stackHorizontal == null || stackHorizontal == horizontal
         "Divider" -> return stackHorizontal == null || stackHorizontal != horizontal
         "Image", "AsyncImage" -> return props?.get("resizable")?.let { (it as? JsonPrimitive)?.booleanOrNull } == true

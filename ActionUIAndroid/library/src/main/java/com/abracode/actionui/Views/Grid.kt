@@ -4,7 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
@@ -13,6 +17,9 @@ import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Common.SHAPE_IDEAL_SIZE
+import com.abracode.actionui.Common.expandsAlong
+import com.abracode.actionui.Common.frameCap
 import com.abracode.actionui.Common.parseAlignment
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
@@ -32,9 +39,11 @@ import kotlinx.serialization.json.contentOrNull
  * **Rendering.** Compose has no static column-aligning grid (`LazyVerticalGrid`
  * is a scrolling viewport with uniform tracks, the wrong shape), so this is a
  * small custom [Layout] - the "custom dependency-free UI when nothing native
- * fits" case: every cell is measured at its natural size, each column is as
- * wide as its widest cell and each row as tall as its tallest (the defining
- * SwiftUI `Grid` behavior), and cells are aligned within their cell box.
+ * fits" case, sizing its columns and rows as SwiftUI does ([sizeGridLines]): a
+ * line holding a cell that fills along it is flexible and shares the room left by
+ * the others, a fixed line is as long as its longest cell; a fixed cell is
+ * measured at its natural size and aligned within its cell box, a filling cell
+ * fills its cell.
  *
  * **Supported properties** (all optional, Apple's contract):
  *   * `alignment` - position of each cell within its cell box, the nine
@@ -93,45 +102,160 @@ object Grid : ActionUIViewConstruction {
             },
             modifier = modifier,
         ) { cellMeasurables, constraints ->
-            // Each cell measured at its natural size within the incoming
-            // bounds; the columns are then sized to the widest cell.
-            val loose = constraints.copy(minWidth = 0, minHeight = 0)
-
+            // Each cell's flexibility on each axis comes from the tree before anything is measured (a
+            // Compose child is measured once): a fixed cell is measured first, at its natural size; the
+            // columns and rows are then sized as SwiftUI sizes them (sizeGridLines); a flexible cell is
+            // measured last, at its column's width or its row's height (measured on iOS, grid-flexible-*).
+            // A cell capped by its frame (a finite maximum) counts as fixed: its line is as long as its cap.
+            val hGap = config.horizontalSpacing.dp.roundToPx()
+            val vGap = config.verticalSpacing.dp.roundToPx()
+            val ideal = SHAPE_IDEAL_SIZE.roundToPx()
+            // Every flag is computed outside and passed in: computed in this local class's property initializers
+            // they came out false on the device, though the same calls returned true outside the class.
+            class Cell(val element: ActionUIElement, val nodes: List<Measurable>, val wide: Boolean, val tall: Boolean, val spacer: Boolean) {
+                var placeables: List<Placeable>? = null
+            }
             // Regroup the cell slots into the row structure. A cell that made no layout node
             // takes no cell and a row left without cells takes no row, as an EmptyView does.
             var next = 0
-            val placeableRows = rows.map { row ->
-                row.mapNotNull {
+            val cellRows = rows.map { row ->
+                row.mapNotNull { element ->
                     val nodes = cellMeasurables[next++]
-                    if (nodes.isEmpty()) null else nodes.map { node -> node.measure(loose) }
+                    if (nodes.isEmpty()) null else Cell(
+                        element, nodes,
+                        wide = expandsAlong(element, horizontal = true, stackHorizontal = null) &&
+                            frameCap(element, horizontal = true) == null,
+                        tall = expandsAlong(element, horizontal = false, stackHorizontal = null) &&
+                            frameCap(element, horizontal = false) == null,
+                        spacer = element.type == "Spacer",
+                    )
                 }
             }.filter { it.isNotEmpty() }
-
-            val cellSizes = placeableRows.map { row ->
-                row.map { nodes -> IntSize(nodes.maxOf { it.width }, nodes.maxOf { it.height }) }
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            cellRows.flatten().filter { !it.wide && !it.tall }.forEach { cell ->
+                cell.placeables = cell.nodes.map { it.measure(loose) }
             }
-            val hGap = config.horizontalSpacing.dp.roundToPx()
-            val vGap = config.verticalSpacing.dp.roundToPx()
-            val metrics = computeGridMetrics(cellSizes, hGap, vGap)
+            fun frameLength(cell: Cell, key: String): Int? =
+                ((cell.element.properties?.get("frame") as? JsonObject)?.get(key) as? JsonPrimitive)
+                    ?.contentOrNull?.toDoubleOrNull()?.dp?.roundToPx()
+            // A cell's length along an axis it does not fill: measured, or its frame's for a cell that
+            // fills the other axis (measured only once its line is known).
+            fun fixedWidth(cell: Cell): Int? = when {
+                cell.wide -> null
+                cell.placeables != null -> cell.placeables!!.maxOf { it.width }
+                else -> frameLength(cell, "width") ?: frameCap(cell.element, horizontal = true)?.dp?.roundToPx()
+            }
+            fun fixedHeight(cell: Cell): Int? = when {
+                cell.tall -> null
+                cell.placeables != null -> cell.placeables!!.maxOf { it.height }
+                else -> frameLength(cell, "height") ?: frameCap(cell.element, horizontal = false)?.dp?.roundToPx()
+            }
+            val columnCount = cellRows.maxOfOrNull { it.size } ?: 0
+            val columns = List(columnCount) { c -> cellRows.mapNotNull { it.getOrNull(c) } }
+            // A Spacer line (its only filling cells Spacers) yields to the other flexible lines, as a
+            // Spacer in a stack does; given no spacing, a gap next to a Spacer in every line across is 0,
+            // as in a stack (measured on iOS, grid-spacer-*: a gap stays where another line has two other
+            // cells beside it).
+            fun spacerLine(cells: List<Cell>, fills: (Cell) -> Boolean) =
+                cells.any(fills) && cells.filter(fills).all { it.spacer }
+            val defaultHGap = element.properties?.get("horizontalSpacing") == null
+            val defaultVGap = element.properties?.get("verticalSpacing") == null
+            val columnGaps = List((columnCount - 1).coerceAtLeast(0)) { c ->
+                val besideSpacer = cellRows.all { row ->
+                    row.getOrNull(c)?.spacer != false || row.getOrNull(c + 1)?.spacer != false
+                }
+                if (defaultHGap && besideSpacer) 0 else hGap
+            }
+            val rowGaps = List((cellRows.size - 1).coerceAtLeast(0)) { r ->
+                val besideSpacer = (0 until columnCount).all { c ->
+                    cellRows[r].getOrNull(c)?.spacer != false || cellRows[r + 1].getOrNull(c)?.spacer != false
+                }
+                if (defaultVGap && besideSpacer) 0 else vGap
+            }
+            fun sizeColumns() = sizeGridLines(
+                lengths = columns.map { cells -> cells.mapNotNull(::fixedWidth) },
+                flexible = columns.map { cells -> cells.any { it.wide } },
+                spacerOnly = columns.map { cells -> spacerLine(cells) { it.wide } },
+                gaps = columnGaps.sum(),
+                available = constraints.maxWidth.takeIf { it != Constraints.Infinity },
+                ideal = ideal,
+            )
+            fun sizeRows() = sizeGridLines(
+                lengths = cellRows.map { row -> row.mapNotNull(::fixedHeight) },
+                flexible = cellRows.map { row -> row.any { it.tall } },
+                spacerOnly = cellRows.map { row -> spacerLine(row) { it.tall } },
+                gaps = rowGaps.sum(),
+                available = constraints.maxHeight.takeIf { it != Constraints.Infinity },
+                ideal = ideal,
+            )
+            // A cell that fills one axis only (a text field, a slider, a stack holding one) is measured as
+            // soon as the lines along that axis are known, at its natural length across them, which then
+            // counts toward its line on the other axis (a text field's row is as tall as the field). The
+            // lines it fills are sized first: the columns, unless only such cells that fill rows are there.
+            fun measureOneAxisCells(wide: Boolean, lines: List<Int>) = cellRows.forEachIndexed { r, row ->
+                row.forEachIndexed { c, cell ->
+                    if (cell.placeables == null && cell.wide == wide && cell.tall == !wide) {
+                        val limits = if (wide) {
+                            Constraints(minWidth = lines[c], maxWidth = lines[c], maxHeight = constraints.maxHeight)
+                        } else {
+                            Constraints(maxWidth = constraints.maxWidth, minHeight = lines[r], maxHeight = lines[r])
+                        }
+                        cell.placeables = cell.nodes.map { it.measure(limits) }
+                    }
+                }
+            }
+            val allCells = cellRows.flatten()
+            val rowsFirst = allCells.none { it.wide && !it.tall } && allCells.any { it.tall && !it.wide }
+            val columnWidths: List<Int>
+            val rowHeights: List<Int>
+            if (rowsFirst) {
+                rowHeights = sizeRows()
+                measureOneAxisCells(wide = false, lines = rowHeights)
+                columnWidths = sizeColumns()
+            } else {
+                columnWidths = sizeColumns()
+                measureOneAxisCells(wide = true, lines = columnWidths)
+                rowHeights = sizeRows()
+            }
+            cellRows.forEachIndexed { r, row ->
+                row.forEachIndexed { c, cell ->
+                    if (cell.placeables == null) {
+                        val w = columnWidths[c]
+                        val h = rowHeights[r]
+                        cell.placeables = cell.nodes.map {
+                            it.measure(
+                                Constraints(
+                                    minWidth = if (cell.wide) w else 0, maxWidth = w,
+                                    minHeight = if (cell.tall) h else 0, maxHeight = h,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+            val placeableRows = cellRows.map { row -> row.map { it.placeables!! } }
+            val width = columnWidths.sum() + columnGaps.sum()
+            val height = rowHeights.sum() + rowGaps.sum()
 
             layout(
-                metrics.width.coerceIn(constraints.minWidth, constraints.maxWidth),
-                metrics.height.coerceIn(constraints.minHeight, constraints.maxHeight),
+                width.coerceIn(constraints.minWidth, maxOf(constraints.minWidth, constraints.maxWidth)),
+                height.coerceIn(constraints.minHeight, maxOf(constraints.minHeight, constraints.maxHeight)),
             ) {
                 var y = 0
                 placeableRows.forEachIndexed { r, row ->
                     var x = 0
                     row.forEachIndexed { c, nodes ->
-                        val cellBox = IntSize(metrics.columnWidths[c], metrics.rowHeights[r])
+                        val cellBox = IntSize(columnWidths[c], rowHeights[r])
                         nodes.forEach { placeable ->
+                            // In left-to-right terms: placeRelative below mirrors it in a right-to-left layout.
                             val offset = alignment.align(
-                                IntSize(placeable.width, placeable.height), cellBox, layoutDirection,
+                                IntSize(placeable.width, placeable.height), cellBox, LayoutDirection.Ltr,
                             )
                             placeable.placeRelative(x + offset.x, y + offset.y)
                         }
-                        x += cellBox.width + hGap
+                        x += cellBox.width + (columnGaps.getOrNull(c) ?: 0)
                     }
-                    y += metrics.rowHeights[r] + vGap
+                    y += rowHeights[r] + (rowGaps.getOrNull(r) ?: 0)
                 }
             }
         }
@@ -186,31 +310,34 @@ internal fun resolveGridConfig(props: JsonObject?, logger: ActionUILogger?): Gri
     return GridConfig(alignment, spacing("horizontalSpacing"), spacing("verticalSpacing"))
 }
 
-/** Column widths, row heights, and the total span of a measured grid. */
-internal data class GridMetrics(
-    val columnWidths: List<Int>,
-    val rowHeights: List<Int>,
-    val width: Int,
-    val height: Int,
-)
-
 /**
- * The table layout math: each column is as wide as its widest cell across all
- * rows (ragged rows contribute only to the columns they reach), each row as
- * tall as its tallest cell, and the gaps go between tracks only. Pure so it is
- * unit-testable without a Compose host.
+ * One axis of a Grid's lines - its columns, or its rows - as SwiftUI sizes them (measured on iOS,
+ * grid-flexible-lines, grid-flexible-cell, grid-spacer-*): a line holding a cell that fills along the axis
+ * ([flexible]) is flexible, any other line as long as its longest cell ([lengths]: the lengths of its cells
+ * that do not fill). The flexible lines share what is left of [available] after the other lines and the
+ * [gaps], equally, each at least as long as its longest fixed cell; a line whose filling cells are all
+ * Spacers ([spacerOnly]) yields to the other flexible lines (its longest fixed cell), and shares only when
+ * no other line is flexible. With no limit ([available] null) a flexible line is its longest fixed cell, at
+ * least [ideal] (SwiftUI's ideal size for a filling view; a Spacer line 0). Pure, so unit-testable.
  */
-internal fun computeGridMetrics(
-    cellSizes: List<List<IntSize>>,
-    horizontalGap: Int,
-    verticalGap: Int,
-): GridMetrics {
-    val columnCount = cellSizes.maxOfOrNull { it.size } ?: 0
-    val columnWidths = List(columnCount) { c ->
-        cellSizes.maxOf { row -> row.getOrNull(c)?.width ?: 0 }
+internal fun sizeGridLines(
+    lengths: List<List<Int>>,
+    flexible: List<Boolean>,
+    spacerOnly: List<Boolean> = List(flexible.size) { false },
+    gaps: Int,
+    available: Int?,
+    ideal: Int,
+): List<Int> {
+    val longest = lengths.map { it.maxOrNull() ?: 0 }
+    val otherFlexible = flexible.indices.any { flexible[it] && !spacerOnly[it] }
+    // The lines that share: the flexible ones, Spacer lines only when nothing else is flexible.
+    val sharing = flexible.indices.map { flexible[it] && (!spacerOnly[it] || !otherFlexible) }
+    val sharingCount = sharing.count { it }
+    if (sharingCount == 0) return longest
+    if (available == null) {
+        return longest.mapIndexed { i, length -> if (sharing[i] && !spacerOnly[i]) maxOf(length, ideal) else length }
     }
-    val rowHeights = cellSizes.map { row -> row.maxOfOrNull { it.height } ?: 0 }
-    val width = columnWidths.sum() + horizontalGap * (columnWidths.size - 1).coerceAtLeast(0)
-    val height = rowHeights.sum() + verticalGap * (rowHeights.size - 1).coerceAtLeast(0)
-    return GridMetrics(columnWidths, rowHeights, width, height)
+    val fixedTotal = longest.filterIndexed { i, _ -> !sharing[i] }.sum()
+    val share = (available - fixedTotal - gaps).coerceAtLeast(0) / sharingCount
+    return longest.mapIndexed { i, length -> if (sharing[i]) maxOf(share, length) else length }
 }

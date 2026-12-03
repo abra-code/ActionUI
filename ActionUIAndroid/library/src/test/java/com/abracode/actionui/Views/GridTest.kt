@@ -1,6 +1,5 @@
 package com.abracode.actionui.Views
 
-import androidx.compose.ui.unit.IntSize
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIJson
 import com.abracode.actionui.Common.ActionUILogger
@@ -18,7 +17,7 @@ import org.junit.Test
 
 /**
  * Unit tests for the pure half of `Grid.kt` - property validation
- * ([resolveGridConfig]), the table layout math ([computeGridMetrics]), and the
+ * ([resolveGridConfig]), the line sizing ([sizeGridLines]), and the
  * `rows` named-container decoding. The custom [androidx.compose.ui.layout.Layout]
  * placement is verified by running the app, the stance the rest of the
  * renderer takes for Compose code.
@@ -92,59 +91,32 @@ class GridTest {
         assertEquals(3, logger.warnings.size)
     }
 
-    // -----------------------------------------------------------------------
-    // computeGridMetrics (the table layout math)
-    // -----------------------------------------------------------------------
+    // sizeGridLines: SwiftUI's column / row sizing (measured on iOS, fixtures grid-flexible-*, grid-spacer-*).
 
     @Test
-    fun `columns are as wide as their widest cell and rows as tall as their tallest`() {
-        val metrics = computeGridMetrics(
-            cellSizes = listOf(
-                listOf(IntSize(100, 20), IntSize(30, 50)),
-                listOf(IntSize(40, 10), IntSize(80, 25)),
-            ),
-            horizontalGap = 0,
-            verticalGap = 0,
-        )
-        assertEquals(listOf(100, 80), metrics.columnWidths)
-        assertEquals(listOf(50, 25), metrics.rowHeights)
-        assertEquals(180, metrics.width)
-        assertEquals(75, metrics.height)
+    fun `flexible lines share what the fixed lines and gaps leave, equally`() {
+        // grid-flexible-lines: two flexible columns beside a 100-wide one in 400.
+        val widths = sizeGridLines(listOf(emptyList(), listOf(60), listOf(100)), listOf(true, true, false), gaps = 0, available = 400, ideal = 10)
+        assertEquals(listOf(150, 150, 100), widths)
     }
 
     @Test
-    fun `gaps go between tracks only`() {
-        val metrics = computeGridMetrics(
-            cellSizes = listOf(
-                listOf(IntSize(10, 10), IntSize(10, 10), IntSize(10, 10)),
-                listOf(IntSize(10, 10), IntSize(10, 10), IntSize(10, 10)),
-            ),
-            horizontalGap = 5,
-            verticalGap = 7,
-        )
-        assertEquals(40, metrics.width) // 3 * 10 + 2 * 5
-        assertEquals(27, metrics.height) // 2 * 10 + 1 * 7
+    fun `a flexible line is at least as long as its longest fixed cell`() {
+        val widths = sizeGridLines(listOf(listOf(250), emptyList()), listOf(true, true), gaps = 0, available = 300, ideal = 10)
+        assertEquals(listOf(250, 150), widths)
     }
 
     @Test
-    fun `ragged rows contribute only to the columns they reach`() {
-        val metrics = computeGridMetrics(
-            cellSizes = listOf(
-                listOf(IntSize(10, 10), IntSize(20, 10), IntSize(30, 10)),
-                listOf(IntSize(50, 10)),
-            ),
-            horizontalGap = 0,
-            verticalGap = 0,
-        )
-        assertEquals(listOf(50, 20, 30), metrics.columnWidths)
-        assertEquals(100, metrics.width)
+    fun `a Spacer line yields to the other flexible lines, and shares when none is left`() {
+        val beside = sizeGridLines(listOf(emptyList(), emptyList()), listOf(true, true), spacerOnly = listOf(false, true), gaps = 0, available = 200, ideal = 10)
+        assertEquals(listOf(200, 0), beside)
+        val alone = sizeGridLines(listOf(listOf(50), emptyList()), listOf(false, true), spacerOnly = listOf(false, true), gaps = 0, available = 200, ideal = 10)
+        assertEquals(listOf(50, 150), alone)
     }
 
     @Test
-    fun `an empty grid spans nothing`() {
-        val metrics = computeGridMetrics(emptyList(), 5, 5)
-        assertTrue(metrics.columnWidths.isEmpty())
-        assertEquals(0, metrics.width)
-        assertEquals(0, metrics.height)
+    fun `with no limit a flexible line takes the ideal size and fixed lines their longest cell`() {
+        val widths = sizeGridLines(listOf(emptyList(), listOf(30)), listOf(true, false), gaps = 8, available = null, ideal = 10)
+        assertEquals(listOf(10, 30), widths)
     }
 }
