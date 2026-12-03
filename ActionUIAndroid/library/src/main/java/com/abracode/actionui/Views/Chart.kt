@@ -24,6 +24,8 @@ import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
@@ -58,6 +60,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.time.ZoneId
 import java.util.Locale
 
@@ -298,6 +301,22 @@ object Chart : ActionUIViewConstruction {
                 }
             }
         }
+        // TalkBack reads the chart by what its marks say (their accessibilityLabel and
+        // accessibilityValue), for the first 100 marks, as one name: no mark has an accessible
+        // node of its own. The chart's own accessibilityLabel, which the common modifiers apply,
+        // takes its place, as on Linux. On one node the outermost contentDescription replaces the
+        // others, so this one goes first in the chain and carries the hint the common modifiers
+        // would otherwise have read alone.
+        val accessibleName = marks.accessibleName
+        val authored = { key: String ->
+            (element.properties?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+        }
+        val accessible = if (accessibleName == null || authored("accessibilityLabel") != null) {
+            Modifier
+        } else {
+            val described = listOfNotNull(accessibleName, authored("accessibilityHint")).joinToString(". ")
+            Modifier.semantics { contentDescription = described }
+        }
         Layout(
             content = {
                 // A view is kept while its mark's row and content stay the same.
@@ -311,7 +330,7 @@ object Chart : ActionUIViewConstruction {
                     }
                 }
             },
-            modifier = modifier.then(input).then(drawing),
+            modifier = accessible.then(modifier).then(input).then(drawing),
             measurePolicy = object : MeasurePolicy {
                 // An intrinsic size is the ideal length, asked without laying the chart out: the layout
                 // keeps its results (and the scroll window's place), which a parent's question must not move.
