@@ -8,10 +8,64 @@ import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
+import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.templateRows
+
+/**
+ * A stack's children as the stack's slots, as SwiftUI lays out a Group's subviews in a stack: each child
+ * of a Group takes a slot of its own (its own place and spacing), as a single-child copy of the Group so
+ * the Group's modifiers apply to it alone; recursively for a Group in a Group. A Group with no children
+ * takes no slot, and neither does an EmptyView: it makes no layout node, and a wrapping Box would be a
+ * child of its own. A Group in template mode stays one slot (its rows are state, read when composed).
+ *
+ * Needed because a stack wraps each slot in a Box carrying its stack data: a Group emitting several
+ * children into one Box would stack them on top of each other.
+ *
+ * [liveChildren] gives a Group's children with the host's runtime insertions and removals
+ * ([liveGroupChildren] in a composition), and each copy carries its one child as [GroupSlotChildren],
+ * so the build entry point does not put the Group's whole live list back into every copy.
+ */
+internal fun stackSlots(
+    children: List<ActionUIElement>,
+    liveChildren: (ActionUIElement) -> List<ActionUIElement> = { it.children.orEmpty() },
+): List<ActionUIElement> = children.flatMap { child ->
+    when {
+        child.type == "EmptyView" -> emptyList()
+        child.type == "Group" && child.template == null ->
+            stackSlots(liveChildren(child), liveChildren).map { child.copy(children = GroupSlotChildren(it)) }
+        else -> listOf(child)
+    }
+}
+
+/**
+ * The one child of a Group copy made by [stackSlots]. `effectiveElement` (ViewModifierHelper.kt) keeps
+ * this list instead of the Group's runtime `children` override, which the copy shares by id.
+ */
+internal class GroupSlotChildren private constructor(private val list: List<ActionUIElement>) : List<ActionUIElement> by list {
+    constructor(child: ActionUIElement) : this(listOf(child))
+
+    // Equal as a list, as the listOf it stands for: interface delegation leaves equals to identity.
+    override fun equals(other: Any?): Boolean = list == other
+    override fun hashCode(): Int = list.hashCode()
+    override fun toString(): String = list.toString()
+}
+
+/**
+ * A Group's live children for [stackSlots]: the host's runtime `children` override if there is one
+ * (reading it subscribes the calling stack, which must re-slot), else the authored children.
+ */
+@Composable
+internal fun liveGroupChildren(): (ActionUIElement) -> List<ActionUIElement> {
+    val viewModels = LocalWindowModel.current?.viewModels
+    return { group ->
+        @Suppress("UNCHECKED_CAST")
+        val live = if (group.id > 0) viewModels?.get(group.id)?.dynamicSubviews?.get("children") as? List<ActionUIElement> else null
+        live ?: group.children.orEmpty()
+    }
+}
 
 /**
  * Transparent grouping container. Mirror of the Apple `Group` element

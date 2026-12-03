@@ -77,11 +77,9 @@ object HStack : ActionUIViewConstruction {
                                 template = template, row = row, parentID = element.id, rowIndex = rowIndex,
                             )
                         }
-                    } else element.children.orEmpty().forEach { child ->
+                    } else stackSlots(element.children.orEmpty(), liveGroupChildren()).forEach { child ->
+                        // One slot per child: a Group's children take one each, an EmptyView none.
                         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                        // An EmptyView takes no place and no spacing, as in SwiftUI: it makes no
-                        // layout node, and a wrapping Box would be a child of its own.
-                        if (child.type == "EmptyView") return@forEach
                         // Wrap each child in a Box carrying its main-axis flexibility as
                         // parent data. The Box (not the element's own modifier) is the node
                         // the measure policy sees, so the data survives even when the element

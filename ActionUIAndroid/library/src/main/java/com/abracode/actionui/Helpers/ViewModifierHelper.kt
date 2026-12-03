@@ -21,6 +21,7 @@ import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.applyInnerProperties
 import com.abracode.actionui.Common.applyOuterProperties
 import com.abracode.actionui.Common.parseAlignment
+import com.abracode.actionui.Views.GroupSlotChildren
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -83,9 +84,9 @@ import kotlinx.serialization.json.JsonObject
  *     subview (on Apple it does; the `overlay` is unclipped on both, which is
  *     the visible case - corner badges). Background subviews are typically
  *     self-shaped (`Capsule`, `RoundedRectangle`), where this cannot show.
- *   * Decorations on a `Group` wrap the group as one unit; Apple applies
- *     view-based modifiers on a `Group` to each child separately. (The same
- *     pre-existing divergence as `popover` on a `Group`.)
+ *   * Decorations on a `Group` wrap the group as one unit, except in a VStack or HStack, where
+ *     each child is its own copy of the Group (Views/Group.kt, stackSlots); Apple applies
+ *     view-based modifiers on a `Group` to each child separately (as `popover` on a `Group`).
  *
  * The per-row `template` path is excluded, as for the modals and `popover`:
  * `TemplateHelper` keeps calling `BuildView` directly with a fused chain, and
@@ -241,7 +242,9 @@ private fun effectiveElement(element: ActionUIElement): ActionUIElement {
     return element.copy(
         properties = if (overrides.isEmpty()) element.properties
             else mergeProperties(element.properties, overrides),
-        children = dynamic.flatContainer("children") ?: element.children,
+        // A Group's per-slot copy in a stack keeps its one child (Views/Group.kt, stackSlots).
+        children = if (element.children is GroupSlotChildren) element.children
+            else dynamic.flatContainer("children") ?: element.children,
         destinations = dynamic.flatContainer("destinations") ?: element.destinations,
         rows = dynamic.rowsContainer("rows") ?: element.rows,
     )

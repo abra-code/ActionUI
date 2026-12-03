@@ -69,8 +69,11 @@ object GroupBox : ActionUIViewConstruction {
 
         // The content stack is a layout child even when it holds nothing (no rows yet, only
         // EmptyViews): no gap under the title then, as before the content became one stack.
+        // One slot per child, as in VStack: a Group's children take one each, an EmptyView none.
+        val slots = if (element.template != null) emptyList()
+            else stackSlots(element.children.orEmpty(), liveGroupChildren())
         val hasContent = if (element.template != null) templateRows(element.id).isNotEmpty()
-            else element.children.orEmpty().any { it.type != "EmptyView" && ActionUIRegistry.lookup(it.type) != null }
+            else slots.any { ActionUIRegistry.lookup(it.type) != null }
         OutlinedCard(modifier = modifier) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(GROUP_BOX_INSET.dp),
@@ -95,10 +98,8 @@ object GroupBox : ActionUIViewConstruction {
                                         template = template, row = row, parentID = element.id, rowIndex = rowIndex,
                                     )
                                 }
-                            } else element.children.orEmpty().forEach { child ->
+                            } else slots.forEach { child ->
                                 val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                                // An EmptyView takes no place and no spacing (as in VStack).
-                                if (child.type == "EmptyView") return@forEach
                                 Box(
                                     modifier = Modifier.stackChild(stackChildDataFor(child, horizontal = false)),
                                     propagateMinConstraints = true,
