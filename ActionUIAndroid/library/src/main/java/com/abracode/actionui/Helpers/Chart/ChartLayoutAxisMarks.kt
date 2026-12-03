@@ -28,7 +28,7 @@ import kotlin.math.abs
 */
 
 
-// How far a tick line runs past the plot, into the labels' room.
+// How far an AxisTick of automatic length runs past the plot, into the labels' room.
 private const val xTickLength = 6.0
 private const val yTickLength = 4.0
 
@@ -88,6 +88,12 @@ internal fun ChartLayout.labelEdges(spec: ChartAxisSpec, isX: Boolean): Set<Char
     }.map { edge(it, isX) }.toCollection(LinkedHashSet())
 
 /**
+ * The height of a row of x labels: the room the plot leaves for it, which Swift Charts' default x
+ * gridline runs through to its far side.
+ */
+internal val ChartLayout.xLabelRowHeight: Double get() = metrics.size("0").height + ChartLayout.labelGap * 2
+
+/**
  * What ticks add to the room on an edge: a given length, and an automatic one on a y axis,
  * however long the labels there; they run on under the labels (measured on macOS 27).
  */
@@ -117,8 +123,9 @@ internal fun ChartLayout.groups(spec: ChartAxisSpec, axis: ChartLayoutAxis, isX:
         val edge = edge(marks, isX, bands)
         val items = marks.items
         if (items == null) {
-            // Swift Charts' default: on x a line that runs on past the plot.
-            val length = if (dashed) xTickLength else 0.0
+            // Swift Charts' default: on x the dashed gridline runs on through the labels' row to its far
+            // side, and grows with it (measured on macOS 27.2 and iOS 27.2, Dynamic Type too).
+            val length = if (dashed) xLabelRowHeight else 0.0
             val format = marks.format
             return@flatMap listOf(
                 ChartAxisGroup(

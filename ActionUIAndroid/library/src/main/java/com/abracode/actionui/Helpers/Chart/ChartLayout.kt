@@ -90,7 +90,9 @@ internal class ChartLayout(
             ColorSpec.named(ColorName.purple), ColorSpec.named(ColorName.red), ColorSpec.named(ColorName.cyan),
             ColorSpec.named(ColorName.yellow),
         )
-        val gridInk: ChartInk = ChartInk.text(0.14)
+        // Half of .tertiary on both Apple platforms: 0.152 of the text color on macOS (black at 0.129 against
+        // 0.847), 0.149 on iOS (measured on macOS 27.2 and the iOS 27.2 simulator).
+        val gridInk: ChartInk = ChartInk.text(0.15)
         val labelInk: ChartInk = ChartInk.text(0.6)
         val defaultLine = ChartStroke(lineWidth = 2.0, lineCap = ChartLineCap.round, lineJoin = ChartLineJoin.round)
 
@@ -132,7 +134,7 @@ internal class ChartLayout(
         val hasY = !hasSectors && !unplacedY.isEmpty
         val yBands = unplacedY.scale.kind is ChartAxisScale.Kind.bands
         val xRows = if (hasX) labelEdges(spec.x, isX = true) else emptySet()
-        val rowHeight = lineHeight + labelGap * 2
+        val rowHeight = xLabelRowHeight
         // Labels of bands take no room, so they do not count as labels on the leading edge.
         val leadingLabels = !yBands && labelEdges(spec.y, isX = false) == setOf(ChartAxisMarkPosition.leading)
         var legend = legend(lineHeight)

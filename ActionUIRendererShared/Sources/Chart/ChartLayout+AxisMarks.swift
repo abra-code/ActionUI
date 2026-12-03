@@ -37,7 +37,7 @@ extension ChartAlignment {
 }
 
 extension ChartLayout {
-    // How far a tick line runs past the plot, into the labels' room.
+    // How far an AxisTick of automatic length runs past the plot, into the labels' room.
     private static let tickLength = 6.0
     private static let yTickLength = 4.0
 
@@ -92,6 +92,10 @@ extension ChartLayout {
         }.map { edge($0, isX: isX) })
     }
 
+    /// The height of a row of x labels: the room the plot leaves for it, which Swift Charts' default x
+    /// gridline runs through to its far side.
+    var xLabelRowHeight: Double { metrics.size("0").height + Self.labelGap * 2 }
+
     // What ticks add to the room on an edge: a given length, and an automatic one on a y axis,
     // however long the labels there; they run on under the labels (measured on macOS 27).
     func tickRoom(_ spec: ChartAxisSpec, isX: Bool, _ edge: ChartAxisMarkPosition, bands: Bool = false) -> Double {
@@ -119,8 +123,9 @@ extension ChartLayout {
             let ticks = ticks(marks, axis)
             let edge = edge(marks, isX: isX, bands: bands)
             guard let items = marks.items else {
-                // Swift Charts' default: on x a line that runs on past the plot.
-                let length = dashed ? Self.tickLength : 0
+                // Swift Charts' default: on x the dashed gridline runs on through the labels' row to its far
+                // side, and grows with it (measured on macOS 27.2 and iOS 27.2, Dynamic Type too).
+                let length = dashed ? xLabelRowHeight : 0
                 return [AxisGroup(ticks: marks.format.map { labeled(ticks, $0) } ?? ticks, edge: edge,
                                   grid: AxisLine(stroke: marks.stroke ?? lineStroke, length: length), label: AxisLabel())]
             }

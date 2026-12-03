@@ -64,7 +64,9 @@ struct ChartGeometry {
 struct ChartLayout {
     // Swift Charts' order for series, in ActionUI's named colors.
     static let seriesColors: [ColorSpec] = [.named(.blue), .named(.green), .named(.orange), .named(.purple), .named(.red), .named(.cyan), .named(.yellow)]
-    static let gridInk = ChartInk.text(opacity: 0.14)
+    // Half of .tertiary on both Apple platforms: 0.152 of the text color on macOS (black at 0.129 against
+    // 0.847), 0.149 on iOS (measured on macOS 27.2 and the iOS 27.2 simulator).
+    static let gridInk = ChartInk.text(opacity: 0.15)
     static let labelInk = ChartInk.text(opacity: 0.6)
     static let defaultLine = ChartStroke(lineWidth: 2, lineCap: .round, lineJoin: .round)
     // A scrolling date axis's spacing of ticks along the domain drawn at the window's scale
@@ -110,7 +112,7 @@ struct ChartLayout {
         var yBands = false
         if case .bands = unplacedY.scale.kind { yBands = true }
         let xRows = hasX ? labelEdges(spec.x, isX: true) : []
-        let rowHeight = lineHeight + Self.labelGap * 2
+        let rowHeight = xLabelRowHeight
         // Labels of bands take no room, so they do not count as labels on the leading edge.
         let leadingLabels = !yBands && labelEdges(spec.y, isX: false) == [.leading]
         var legend = legend(lineHeight: lineHeight)
