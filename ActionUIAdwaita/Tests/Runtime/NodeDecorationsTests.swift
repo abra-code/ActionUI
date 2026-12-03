@@ -371,7 +371,8 @@ final class NodeDecorationsTests: XCTestCase {
                "children": [{"type": "Text", "id": 7, "properties": {"text": "Row"}}]},
               {"type": "List", "id": 8, "overlay": {"type": "Text", "id": 9, "properties": {"text": "Badge"},
                  "swipeActions": [{"type": "Button", "id": 10, "properties": {"title": "Pin"}}]},
-               "children": [{"type": "Text", "id": 11, "properties": {"text": "Item"}}]}]}
+               "children": [{"type": "Text", "id": 11, "properties": {"text": "Item"}},
+                            {"type": "Text", "id": 12, "properties": {"text": "Wide", "frame": {"maxWidth": "infinity"}}}]}]}
             """#)
         let leading = try XCTUnwrap(root.childNodes[2])
         XCTAssertEqual(Text.boxPosition(try XCTUnwrap(leading.childNodes[3])), 0, "a child of the leading VStack")
@@ -381,6 +382,9 @@ final class NodeDecorationsTests: XCTestCase {
         XCTAssertNil(Spacer.parentAxis(spacer), "the background is not in the HStack")
         let list = try XCTUnwrap(root.childNodes[8])
         XCTAssertNil(list.decorations?.overlay?.contextMenu, "the overlay is not a List row: no swipe actions")
+        XCTAssertEqual(Text.boxPosition(try XCTUnwrap(list.childNodes[11])), 0, "a List row places its text at the leading edge")
+        XCTAssertEqual(Text.boxPosition(try XCTUnwrap(list.decorations?.overlay)), 0.5, "the overlay is not a List row")
+        XCTAssertEqual(Text.boxPosition(try XCTUnwrap(list.childNodes[12])), 0.5, "its own frame places its box, centered")
     }
 
     func testASafeAreaInsetFollowsItsEdgeAndCarriesTheElementsMenu() throws {

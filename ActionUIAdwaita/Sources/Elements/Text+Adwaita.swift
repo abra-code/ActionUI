@@ -15,8 +15,9 @@
  - An empty Text keeps one line's height, as on Apple. Apple needs a zero-width space for that; an
    empty GtkLabel has it already (measured), and the space would become its accessible name.
  - multilineTextAlignment (from the environment) justifies the lines. Where the wrapped text sits in
-   the label follows the parent VStack's alignment (centered elsewhere): SwiftUI's Text box is as
-   wide as its widest line and its parent places that box, while a GtkLabel is given the whole
+   the label follows the alignment of its own frame when that sets its width, else the parent
+   VStack's alignment, the leading edge in a List row (centered elsewhere): SwiftUI's Text box is
+   as wide as its widest line and its parent places that box, while a GtkLabel is given the whole
    offered width.
  - textSelection (from the environment) makes the text selectable, but not focusable: SwiftUI's
    selectable Text takes no keyboard focus (measured on macOS), and a focusable GtkLabel would take
@@ -87,14 +88,23 @@ extension Text: ActionUIAdwaitaRenderer {
     }
 
     /// Where the wrapped text sits in the label: where the parent VStack would place a box as wide
-    /// as its widest line (a tracked read of the parent's properties), else in the middle (also for
-    /// a background or overlay view, which is not in its element's stack).
+    /// as its widest line (a tracked read of the parent's properties), at the leading edge in a List
+    /// row (a row places its content there, ListRowLayout; measured on macOS 27: a wrapped Text's
+    /// lines start where a one-line row's text does), else in the middle (also for a background or
+    /// overlay view, which is not in its element's stack). A frame of the Text's own that sets its
+    /// width places that box itself, by the frame's alignment, wherever the frame is.
     static func boxPosition(_ node: RenderNode) -> Float {
-        guard node.decoration == nil, let parent = node.parent else { return 0.5 }
         let alignment: StackSolver.Alignment
-        if parent.renderer == VStack.self {
+        if let frame = BaseModifiers(node.properties).frame,
+           frame.isFixed ? frame.width != nil : (frame.minWidth != nil || frame.maxWidth != nil) {
+            alignment = ModifierBox.alignmentAxes(frame.alignment).horizontal
+        } else if node.decoration != nil {
+            return 0.5
+        } else if let parent = node.parent, parent.renderer == List.self {
+            return 0
+        } else if let parent = node.parent, parent.renderer == VStack.self {
             alignment = VStack.stackAlignment(VStack.Props(parent.properties).alignment)
-        } else if parent.renderer == LazyVStack.self {
+        } else if let parent = node.parent, parent.renderer == LazyVStack.self {
             alignment = LazyVStack.stackAlignment(LazyVStack.Props(parent.properties).alignment)
         } else {
             return 0.5
