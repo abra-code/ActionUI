@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -578,10 +579,12 @@ private fun Modifier.applyFrameSizing(frame: JsonObject, logger: ActionUILogger?
 /**
  * Frame CONTENT ALIGNMENT - the `wrapContentSize` that positions the (possibly
  * smaller) content WITHIN the framed box. Applied INNER, after the decoration,
- * so the background has already filled the box. A fixed frame ALWAYS wraps,
- * defaulting to center - Swift resolves a missing `alignment` to `.center`
- * (`View.swift`), and without the wrap the hard size would propagate INTO the
- * content and stretch/crush it, which SwiftUI's soft proposals never do.
+ * so the background has already filled the box. A fixed frame wraps, defaulting
+ * to center - Swift resolves a missing `alignment` to `.center` (`View.swift`),
+ * and without the wrap the hard size would propagate INTO the content and
+ * stretch/crush it, which SwiftUI's soft proposals never do - except on an axis
+ * where the content (the [element] without its frame) takes the room it is
+ * offered, which it is then handed, as in SwiftUI.
  * (Content larger than the box is still capped - a Compose constraint,
  * divergence-noted in the header.) A flexible frame wraps when `alignment` is
  * given; without one it centers its content, as SwiftUI's does, on each axis
@@ -603,7 +606,24 @@ private fun Modifier.applyFrameContentAlignment(
     if (frame.isFixedFrame()) {
         val alignment = frame.stringProperty("alignment")
             ?.let { parseFrameAlignment(it, logger) } ?: Alignment.Center
-        return this.wrapContentSize(alignment)
+        // An axis where the content takes the room it is offered (a TextField's or a TextEditor's width
+        // with only frame.height, a TextEditor's framed height): the frame hands it that room, as
+        // SwiftUI's does (measured on iOS, textfield-fixed-height-fills-width,
+        // texteditor-fixed-height-fills-width); wrapped, a Compose text field shrank to its default
+        // width, and a TextEditor framed 100 tall to one line (56). Same content rule as the flexible
+        // frame below.
+        val content = element
+            ?.takeIf { it.type in ActionUIRegistry.coreTypes && it.type !in FRAME_KEEPS_SIZE }
+            ?.let { it.copy(properties = it.properties?.let { props -> JsonObject(props - "frame") }) }
+        val keepWidth = content != null && expandsAlong(content, horizontal = true, stackHorizontal = null)
+        val keepHeight = content != null && expandsAlong(content, horizontal = false, stackHorizontal = null)
+        val bias = alignment as? BiasAlignment
+        return when {
+            keepWidth && keepHeight -> this
+            keepWidth && bias != null -> this.wrapContentHeight(BiasAlignment.Vertical(bias.verticalBias))
+            keepHeight && bias != null -> this.wrapContentWidth(BiasAlignment.Horizontal(bias.horizontalBias))
+            else -> this.wrapContentSize(alignment)
+        }
     } else if (frame.isFlexibleFrame()) {
         frame.stringProperty("alignment")?.let { name ->
             parseFrameAlignment(name, logger)?.let { return this.wrapContentSize(it) }

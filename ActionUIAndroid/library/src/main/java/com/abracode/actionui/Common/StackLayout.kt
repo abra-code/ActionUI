@@ -138,7 +138,7 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         (fixed == null && expandsAlong(element, horizontal, stackHorizontal = horizontal)) ||
         stackCapped
 
-    // A width-greedy text leaf (TextField/SecureField) in a VStack fills the CROSS
+    // A width-greedy text leaf (TextField/SecureField/TextEditor) in a VStack fills the CROSS
     // axis (width) when it has no explicit cross-axis frame - the SwiftUI default
     // where a TextField stretches to the stack's width while keeping its own height.
     // An explicit width/maxWidth frame (incl. maxWidth:infinity, which ModifierResolver
@@ -146,7 +146,9 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
     val crossKeys = if (horizontal) listOf("height", "maxHeight", "minHeight")
                     else listOf("width", "maxWidth", "minWidth")
     val hasCrossFrame = crossKeys.any { frame?.get(it) != null }
-    val crossFill = greedyLeaf && !fill && !horizontal && !hasCrossFrame
+    // Whatever its frame along the stack (a fixed or capped height, measured on iOS: a TextField with
+    // only frame.height or maxHeight, a TextEditor with frame.height, fills a VStack's width).
+    val crossFill = greedyLeaf && !horizontal && !hasCrossFrame
 
     return StackChildData(
         fixedMainDp = if (fill) null else fixed,
@@ -227,6 +229,12 @@ internal fun stackMeasurePolicy(
         if (horizontal) Constraints(minWidth = minMain, maxWidth = maxOf(minMain, looseMainMax), minHeight = crossMax, maxHeight = crossMax)
         else Constraints(minWidth = crossMax, maxWidth = crossMax, minHeight = minMain, maxHeight = maxOf(minMain, looseMainMax))
 
+    // A crossFill child with a size along the stack (a fixed frame, or its share as a filling child):
+    // exactly that size along the stack and the stack's extent across it.
+    fun pinnedConstraints(mainSize: Int): Constraints =
+        if (horizontal) Constraints(minWidth = mainSize, maxWidth = mainSize, minHeight = crossMax, maxHeight = crossMax)
+        else Constraints(minWidth = crossMax, maxWidth = crossMax, minHeight = mainSize, maxHeight = mainSize)
+
     fun Placeable.mainSize() = if (horizontal) width else height
     fun Placeable.crossSize() = if (horizontal) height else width
 
@@ -246,7 +254,10 @@ internal fun stackMeasurePolicy(
                 sizings.add(StackChildSizing.of(minMain, minMain, cap))
             }
             fixedMain != null -> {
-                placeables[i] = m.measure(crossConstraints(fixedMain))
+                placeables[i] = m.measure(
+                    if (d?.crossFill == true && crossMax != Constraints.Infinity) pinnedConstraints(fixedMain)
+                    else crossConstraints(fixedMain),
+                )
                 sizings.add(StackChildSizing.of(fixedMain, fixedMain, fixedMain))
             }
             else -> {
@@ -275,17 +286,25 @@ internal fun stackMeasurePolicy(
     // In an unbounded main axis (a stack in a scroll view or a lazy list) there is no room to
     // share: a flexible child takes its natural size, as SwiftUI's takes its ideal size when
     // offered none. An exact 0 (its minimum) hid it and everything in it.
-    fun naturalConstraints(minMain: Int): Constraints =
-        if (horizontal) Constraints(minWidth = minMain, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = crossMax)
-        else Constraints(minWidth = 0, maxWidth = crossMax, minHeight = minMain, maxHeight = Constraints.Infinity)
+    // A crossFill child (a TextEditor, a TextField with a maximum height) is still pinned across.
+    fun naturalConstraints(minMain: Int, crossFill: Boolean): Constraints {
+        val crossMin = if (crossFill && crossMax != Constraints.Infinity) crossMax else 0
+        return if (horizontal) Constraints(minWidth = minMain, maxWidth = Constraints.Infinity, minHeight = crossMin, maxHeight = crossMax)
+        else Constraints(minWidth = crossMin, maxWidth = crossMax, minHeight = minMain, maxHeight = Constraints.Infinity)
+    }
 
     // Greedy (fill) children were not pre-measured; measure each EXACTLY ONCE now
     // with the remainder the distribution handed it. Already-measured children keep
     // their single measurement (a reserved child's size is its natural size).
     for (i in 0 until n) {
         if (placeables[i] == null) {
+            val crossFill = (measurables[i].parentData as? StackChildData)?.crossFill == true
             placeables[i] = measurables[i].measure(
-                if (mainBounded) crossConstraints(mains[i]) else naturalConstraints(mains[i]),
+                when {
+                    !mainBounded -> naturalConstraints(mains[i], crossFill)
+                    crossFill && crossMax != Constraints.Infinity -> pinnedConstraints(mains[i])
+                    else -> crossConstraints(mains[i])
+                },
             )
         }
     }
