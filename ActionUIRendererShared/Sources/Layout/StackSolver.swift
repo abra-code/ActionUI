@@ -75,7 +75,10 @@ enum StackSolver {
     /// smaller than its allocation) or more (the children's minimums do not fit).
     /// `proposal`: what the stack was proposed, when known exactly (a fixed frame's size): the
     /// space is shared out of it, as SwiftUI shares a proposal.
-    static func mainSizes(_ children: [StackChild], available: Int, gaps: [Int], proposal: Int? = nil) -> [Int] {
+    /// `fit`: what the child at an index takes of the size it would take (a wrapping Text is as
+    /// wide as its longest line there), so what it leaves goes to the children offered after it.
+    static func mainSizes(_ children: [StackChild], available: Int, gaps: [Int], proposal: Int? = nil,
+                          fit: ((Int, Int) -> Int)? = nil) -> [Int] {
         guard !children.isEmpty else { return [] }
         var remaining = (proposal ?? available) - gaps.reduce(0, +)
         // Without a known proposal: children that all have a largest size, given room for all of
@@ -106,7 +109,8 @@ enum StackSolver {
             var left = group.count
             for index in fittingOrder(group, in: children) {
                 let proposal = max(remaining, 0) / left
-                let size = children[index].size(offered: proposal)
+                let offered = children[index].size(offered: proposal)
+                let size = fit.map { max(min($0(index, offered), offered), children[index].minimum) } ?? offered
                 sizes[index] = size
                 remaining -= size
                 left -= 1

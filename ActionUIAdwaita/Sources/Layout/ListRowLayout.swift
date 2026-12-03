@@ -53,13 +53,14 @@ enum ListRowLayout {
         return listRowLayoutType
     }
 
-    /// The child's width in a row `width` wide.
+    /// The child's width in a row `width` wide: a wrapping Text as wide as its longest line
+    /// (FittedWidth).
     private static func childWidth(_ child: WidgetPointer, width: Int) -> Int {
         let size = Gtk.Widget(child).measure(GTK_ORIENTATION_HORIZONTAL)
         let range: StackChild = Gtk.Widget(child).expands(GTK_ORIENTATION_HORIZONTAL)
             ? .expanding(minimum: size.minimum, cap: LayoutCaps.cap(child, GTK_ORIENTATION_HORIZONTAL))
             : .fixed(minimum: size.minimum, natural: size.natural)
-        return range.size(offered: width)
+        return FittedWidth.width(child, given: range.size(offered: width))
     }
 
     private static func measure(_ widget: WidgetPointer, _ orientation: GtkOrientation, forSize: Int) -> (minimum: Int, natural: Int) {

@@ -230,14 +230,17 @@ final class ModifierBoxTests: XCTestCase {
 
     func testAPaddedBoxMeasuresItsCapAtItsContentWidth() throws {
         // The box is 150 wide with padding 10, so the text wraps at 130 and the cap counts all its
-        // lines: the Color keeps its 50, and the box stops at the text plus 50 plus the padding.
+        // lines: the Color keeps its 50, and the box stops at the text plus 50 plus the padding. The
+        // text is as wide as its longest line there.
         let words = Array(repeating: "wrap", count: 80).joined(separator: " ")
         let column = ##"{"type": "VStack", "id": 2, "properties": {"spacing": 0, "padding": 10, "frame": {"maxWidth": 150}}, "children": [{"type": "Text", "id": 3, "properties": {"text": "\##(words)"}}, {"type": "Color", "id": 4, "properties": {"color": "#FF0000", "frame": {"maxHeight": 50}}}]}"##
         let node = try render(#"{"type": "VStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 200, "height": 800}}, "children": [\#(column)]}"#)
         gtk_widget_allocate(node.outerWidget, 200, 800, -1, nil)
         let stack = try XCTUnwrap(node.childNodes[2])
         let text = frame(try XCTUnwrap(stack.childNodes[3]).widget, in: node.outerWidget)
-        XCTAssertEqual(text[2], 130, "the text wraps inside the padding")
+        // As wide as its longest line (FittedWidth), which fits in the 130.
+        XCTAssertLessThanOrEqual(text[2], 130, "the text wraps inside the padding")
+        XCTAssertGreaterThan(text[2], 130 / 2)
         XCTAssertGreaterThan(text[3], 100, "the text wraps to many lines")
         XCTAssertEqual(frame(try XCTUnwrap(stack.childNodes[4]).widget, in: node.outerWidget)[3], 50)
         XCTAssertEqual(frame(stack.outerWidget, in: node.outerWidget), [25, (800 - text[3] - 70) / 2, 150, text[3] + 70])
@@ -267,7 +270,8 @@ final class ModifierBoxTests: XCTestCase {
         gtk_widget_allocate(node.outerWidget, 150, 800, -1, nil)
         let groupBox = try XCTUnwrap(node.childNodes[2])
         let text = frame(try XCTUnwrap(groupBox.childNodes[3]).widget, in: node.outerWidget)
-        XCTAssertEqual(text[2], 140, "the text wraps inside the card")
+        XCTAssertLessThanOrEqual(text[2], 140, "the text wraps inside the card")
+        XCTAssertGreaterThan(text[2], 140 / 2)
         XCTAssertGreaterThan(text[3], 100, "the text wraps to many lines")
         XCTAssertEqual(frame(try XCTUnwrap(groupBox.childNodes[4]).widget, in: node.outerWidget)[3], 50)
         XCTAssertEqual(frame(groupBox.outerWidget, in: node.outerWidget)[3], text[3] + 8 + 50 + 10)

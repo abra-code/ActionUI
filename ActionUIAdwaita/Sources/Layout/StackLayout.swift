@@ -196,9 +196,8 @@ enum StackLayout {
         if stack.axis == .vertical {
             return verticalChildWidths(children, offsets: leadingOffsets(widget, children), width: width)
         }
-        let widths = children.map { stackChild($0, GTK_ORIENTATION_HORIZONTAL, natural: stack.isLazy) }
-        return StackSolver.mainSizes(widths, available: width, gaps: gaps(widget, children, stack),
-                                     proposal: exactProposal(widget, GTK_ORIENTATION_HORIZONTAL)?.size)
+        return horizontalWidths(widget, children, width: width, gaps: gaps(widget, children, stack),
+                                proposal: exactProposal(widget, GTK_ORIENTATION_HORIZONTAL)?.size)
     }
 
     /// What the stack is proposed along `orientation` when that is known exactly: its box's fixed
@@ -236,9 +235,47 @@ enum StackLayout {
     }
 
     /// A VStack's children's widths when it is `width` wide: each is offered the width less its
-    /// offset.
+    /// offset, and a wrapping Text takes its longest line of it (FittedWidth).
     private static func verticalChildWidths(_ children: [WidgetPointer], offsets: [Int], width: Int) -> [Int] {
-        children.enumerated().map { stackChild($1, GTK_ORIENTATION_HORIZONTAL).size(offered: width - offsets[$0]) }
+        children.enumerated().map {
+            FittedWidth.width($1, given: stackChild($1, GTK_ORIENTATION_HORIZONTAL).size(offered: width - offsets[$0]))
+        }
+    }
+
+    /// An HStack's children's widths when it is `width` wide (StackSolver.mainSizes): a wrapping
+    /// Text takes its longest line of what it is offered, and the children offered space after it
+    /// share what it leaves (FittedWidth). A lazy stack's children take their natural widths.
+    private static func horizontalWidths(_ widget: WidgetPointer, _ children: [WidgetPointer], width: Int,
+                                         gaps: [Int], proposal: Int?) -> [Int] {
+        let stack = configuration(widget)
+        let ranges = children.map { stackChild($0, GTK_ORIENTATION_HORIZONTAL, natural: stack.isLazy) }
+        return StackSolver.mainSizes(ranges, available: width, gaps: gaps, proposal: proposal,
+                                     fit: stack.isLazy ? nil : { FittedWidth.width(children[$0], given: $1) })
+    }
+
+    /// The stack's width when its parent gives it `width` (FittedWidth): a VStack as wide as its
+    /// widest child, an HStack its children and gaps; a lazy stack, an HStack with a child that
+    /// expands across (a Spacer takes the rest), or a Group's flattened stack, `width`.
+    static func fittedWidth(_ widget: WidgetPointer, given width: Int) -> Int {
+        let stack = configuration(widget)
+        let children = stackChildren(widget)
+        guard !stack.isLazy, !Group.isFlattened(widget), !children.isEmpty else { return width }
+        if stack.axis == .vertical {
+            let offsets = leadingOffsets(widget, children)
+            let widths = verticalChildWidths(children, offsets: offsets, width: width)
+            return min(width, zip(offsets, widths).map(+).max() ?? width)
+        }
+        guard !children.contains(where: { Gtk.Widget($0).expands(GTK_ORIENTATION_HORIZONTAL) }) else { return width }
+        let gaps = Self.gaps(widget, children, stack)
+        let proposal = exactProposal(widget, GTK_ORIENTATION_HORIZONTAL)?.size
+        let widths = horizontalWidths(widget, children, width: width, gaps: gaps, proposal: proposal)
+        let fitted = StackSolver.length(of: widths, gaps: gaps)
+        guard fitted < width else { return width }
+        // Given `fitted`, the stack shares that out anew, and a child offered less than it took of
+        // `width` can wrap into other lines (two wrapping Texts: the first offered half of the
+        // narrower width): only a width the children keep their widths in is the stack's own.
+        let refitted = horizontalWidths(widget, children, width: fitted, gaps: gaps, proposal: proposal)
+        return refitted == widths ? fitted : width
     }
 
     /// Where each of `children` starts across a stack `width` wide, and its width, as allocate
@@ -251,9 +288,7 @@ enum StackLayout {
         if stack.axis == .horizontal {
             let gaps = Self.gaps(widget, children, stack)
             let proposal = exactProposal(widget, GTK_ORIENTATION_HORIZONTAL)
-            let widths = StackSolver.mainSizes(children.map { stackChild($0, GTK_ORIENTATION_HORIZONTAL, natural: stack.isLazy) },
-                                               available: width, gaps: gaps,
-                                               proposal: proposal?.size)
+            let widths = horizontalWidths(widget, children, width: width, gaps: gaps, proposal: proposal?.size)
             var x = groupStart(length: StackSolver.length(of: widths, gaps: gaps), available: width, proposal: proposal)
             return widths.enumerated().map { index, size in
                 defer { x += size + (index < gaps.count ? gaps[index] : 0) }

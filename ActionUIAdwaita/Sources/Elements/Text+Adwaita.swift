@@ -14,11 +14,13 @@
    takes no keyboard focus either, as SwiftUI's Text on macOS.
  - An empty Text keeps one line's height, as on Apple. Apple needs a zero-width space for that; an
    empty GtkLabel has it already (measured), and the space would become its accessible name.
- - multilineTextAlignment (from the environment) justifies the lines. Where the wrapped text sits in
-   the label follows the alignment of its own frame when that sets its width, else the parent
-   VStack's alignment, the leading edge in a List row (centered elsewhere): SwiftUI's Text box is
-   as wide as its widest line and its parent places that box, while a GtkLabel is given the whole
-   offered width.
+ - A wrapped Text is as wide as its longest line, as SwiftUI's Text is: the stacks, a ZStack, a List
+   row and a frame ask its width at their offer (Layout/FittedWidth.swift), so its background and
+   border end there and its parent places it. multilineTextAlignment (from the environment)
+   justifies the lines. Where a parent still gives it all of its offer (a Grid cell, a ScrollView's
+   content), its lines sit in the label as that box would: by the alignment of its own frame when
+   that sets its width, else the parent VStack's alignment, the leading edge in a List row,
+   centered elsewhere.
  - textSelection (from the environment) makes the text selectable, but not focusable: SwiftUI's
    selectable Text takes no keyboard focus (measured on macOS), and a focusable GtkLabel would take
    the window's first focus. Mouse selection and the context menu's Copy work.
@@ -87,7 +89,8 @@ extension Text: ActionUIAdwaitaRenderer {
         }
     }
 
-    /// Where the wrapped text sits in the label: where the parent VStack would place a box as wide
+    /// Where the wrapped text sits in the label when the label is wider than its lines (a parent
+    /// that does not ask FittedWidth): where the parent VStack would place a box as wide
     /// as its widest line (a tracked read of the parent's properties), at the leading edge in a List
     /// row, also one a Section or Group of the List makes (a row places its content there,
     /// ListRowLayout; measured on macOS 27: a wrapped Text's lines start where a one-line row's text

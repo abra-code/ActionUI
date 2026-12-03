@@ -76,9 +76,15 @@ enum ZStackLayout {
         return range.size(offered: available)
     }
 
-    /// Each child's width when the stack is `width` wide, as allocate gives them.
+    /// Each child's width when the stack is `width` wide, as allocate gives them: a wrapping Text
+    /// as wide as its longest line (FittedWidth).
     static func childWidths(_ widget: WidgetPointer, width: Int) -> [Int] {
-        stackChildren(widget).map { childSize($0, GTK_ORIENTATION_HORIZONTAL, available: width) }
+        stackChildren(widget).map { FittedWidth.width($0, given: childSize($0, GTK_ORIENTATION_HORIZONTAL, available: width)) }
+    }
+
+    /// The stack's width when its parent gives it `width` (FittedWidth): its widest child.
+    static func fittedWidth(_ widget: WidgetPointer, given width: Int) -> Int {
+        min(width, childWidths(widget, width: width).max() ?? width)
     }
 
     /// Where each child starts across a stack `width` wide, and its width, as allocate places it:
@@ -95,10 +101,11 @@ enum ZStackLayout {
     private static func measure(_ widget: WidgetPointer, _ orientation: GtkOrientation, forSize: Int) -> (minimum: Int, natural: Int) {
         var result = (minimum: 0, natural: 0)
         for child in stackChildren(widget) {
-            // Height for width: each child's height for the width it gets in a stack that wide.
+            // Height for width: each child's height for the width it gets in a stack that wide
+            // (fitted, as childWidths gives it).
             var childForSize = -1
             if forSize >= 0, orientation == GTK_ORIENTATION_VERTICAL {
-                childForSize = childSize(child, GTK_ORIENTATION_HORIZONTAL, available: forSize)
+                childForSize = FittedWidth.width(child, given: childSize(child, GTK_ORIENTATION_HORIZONTAL, available: forSize))
             }
             let size = Gtk.Widget(child).measure(orientation, forSize: childForSize)
             result.minimum = max(result.minimum, size.minimum)

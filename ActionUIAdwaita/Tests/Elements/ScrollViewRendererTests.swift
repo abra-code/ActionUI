@@ -114,7 +114,9 @@ final class ScrollViewRendererTests: XCTestCase {
         let scroll = try XCTUnwrap(node.childNodes[2])
         let content = try XCTUnwrap(scroll.childNodes[3])
         let text = frame(try XCTUnwrap(content.childNodes[4]).widget, in: node.outerWidget)
-        XCTAssertEqual(text[2], 150)
+        // As wide as its longest line (FittedWidth), which fits in the 150.
+        XCTAssertLessThanOrEqual(text[2], 150)
+        XCTAssertGreaterThan(text[2], 150 / 2)
         XCTAssertGreaterThan(text[3], 100, "the text wraps to many lines")
         XCTAssertEqual(frame(try XCTUnwrap(content.childNodes[5]).widget, in: node.outerWidget)[3], 50, "the Color keeps its cap under the text")
         XCTAssertEqual(frame(content.outerWidget, in: node.outerWidget)[3], text[3] + 50)

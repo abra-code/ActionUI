@@ -1135,8 +1135,22 @@ enum ModifierBox {
         let measured = measureChild(element, orientation, forSize: forSize)
         let expands = Gtk.Widget(element).expands(orientation)
         let cap = expands ? LayoutCaps.cap(element, orientation, forSize: forSize) : nil
-        return FrameSolver.contentSize(in: size, padding: layout.padding(orientation), minimum: measured.minimum,
-                                       natural: measured.natural, expands: expands, cap: cap)
+        let offered = FrameSolver.contentSize(in: size, padding: layout.padding(orientation), minimum: measured.minimum,
+                                              natural: measured.natural, expands: expands, cap: cap)
+        // Across, a wrapping Text (or a stack of them) is as wide as its longest line, placed by
+        // the frame's alignment (FittedWidth).
+        return orientation == GTK_ORIENTATION_HORIZONTAL ? FittedWidth.width(element, given: offered) : offered
+    }
+
+    /// The box's width when its parent gives it `width` (FittedWidth): without a frame across or
+    /// a safe area inset view, its padding and its element's fitted width; else `width`.
+    static func fittedWidth(_ box: WidgetPointer, given width: Int) -> Int {
+        guard let content = layoutChildren(box).first, let element = layoutElement(inContent: content),
+              !Group.isFlattened(element), insetView(box) == nil else { return width }
+        let layout = layout(ofBox: box)
+        guard layout.frame.horizontal == .none else { return width }
+        let elementWidth = elementSize(element, layout, GTK_ORIENTATION_HORIZONTAL, size: width)
+        return min(width, max(elementWidth + layout.padding.horizontal.total, 0))
     }
 
     static func measureContent(_ content: WidgetPointer, _ orientation: GtkOrientation, forSize: Int) -> (minimum: Int, natural: Int) {
