@@ -2,6 +2,8 @@ package com.abracode.actionui.Common
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.ParentDataModifier
@@ -188,6 +190,7 @@ internal fun stackMeasurePolicy(
     isDefaultSpacing: Boolean = false,
     verticalAlignment: Alignment.Vertical?,
     horizontalAlignment: Alignment.Horizontal?,
+    baseline: HorizontalAlignmentLine? = null,
 ): MeasurePolicy = MeasurePolicy { measurables, constraints ->
     val n = measurables.size
     if (n == 0) {
@@ -293,6 +296,28 @@ internal fun stackMeasurePolicy(
         mainTotal += placeables[i]!!.mainSize()
         crossTotal = maxOf(crossTotal, placeables[i]!!.crossSize())
     }
+    // An HStack on firstTextBaseline or lastTextBaseline lines its children's text baselines up, as
+    // SwiftUI does (measured on iOS; the GTK renderer's StackLayout does the same): a child without
+    // text by its bottom. The row is then as tall as the most above a baseline and the most below one.
+    val baselines: IntArray? = if (horizontal && baseline != null) {
+        IntArray(n) { i ->
+            val p = placeables[i]!!
+            val line = p[baseline]
+            if (line == AlignmentLine.Unspecified) p.height else line
+        }
+    } else null
+    var above = 0
+    if (baselines != null) {
+        // Not floored at 0: a text in a frame shorter than its line has its baseline below its
+        // bottom, and the row is then as tall as the children are, not as tall as the baseline.
+        above = Int.MIN_VALUE
+        var below = Int.MIN_VALUE
+        for (i in 0 until n) {
+            above = maxOf(above, baselines[i])
+            below = maxOf(below, placeables[i]!!.height - baselines[i])
+        }
+        crossTotal = above + below
+    }
 
     val width = if (horizontal) mainTotal else crossTotal
     val height = if (horizontal) crossTotal else mainTotal
@@ -306,9 +331,13 @@ internal fun stackMeasurePolicy(
 
     layout(outW, outH) {
         var pos = 0
+        // The baseline-aligned block, centered in the row as a whole.
+        val blockStart = if (baselines != null) (outH - crossTotal) / 2 else 0
         for (i in 0 until n) {
             val p = placeables[i]!!
-            val crossOffset = if (horizontal) {
+            val crossOffset = if (baselines != null) {
+                blockStart + above - baselines[i]
+            } else if (horizontal) {
                 (verticalAlignment ?: Alignment.CenterVertically).align(p.crossSize(), outH)
             } else {
                 (horizontalAlignment ?: Alignment.Start).align(p.crossSize(), outW, layoutDirection)

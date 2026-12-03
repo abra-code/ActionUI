@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
@@ -45,7 +47,15 @@ object HStack : ActionUIViewConstruction {
         val spacing = givenSpacing?.toFloat()?.dp ?: DEFAULT_STACK_SPACING
         // SwiftUI HStack default alignment is .center - match it (Compose's own
         // Row default would be Top).
-        val verticalAlignment = props?.get("alignment")?.jsonPrimitive?.contentOrNull
+        val alignmentName = props?.get("alignment")?.jsonPrimitive?.contentOrNull
+        // firstTextBaseline / lastTextBaseline: the stack lines its children's text baselines up
+        // (stackMeasurePolicy), from Compose's FirstBaseline / LastBaseline lines.
+        val baseline = when (alignmentName?.lowercase()) {
+            "firsttextbaseline" -> FirstBaseline
+            "lasttextbaseline" -> LastBaseline
+            else -> null
+        }
+        val verticalAlignment = alignmentName?.takeIf { baseline == null }
             ?.let { parseRowAlignment(it, logger) }
             ?: Alignment.CenterVertically
         CompositionLocalProvider(LocalStackAxis provides StackAxis.Horizontal) {
@@ -93,6 +103,7 @@ object HStack : ActionUIViewConstruction {
                     isDefaultSpacing = givenSpacing == null,
                     verticalAlignment = verticalAlignment,
                     horizontalAlignment = null,
+                    baseline = baseline,
                 ),
             )
         }
