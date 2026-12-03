@@ -2,7 +2,7 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import com.abracode.actionui.Common.fillOfferedOrIdeal
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -22,8 +22,8 @@ import com.abracode.actionui.Helpers.stringProperty
  *
  * A `Color` is a greedy block that fills the proposed space (a colored divider, a tinted
  * background block) - simpler than a `Rectangle` with a `fill`. Like the shape views it is
- * greedy ([fillMaxSize]); give it a `frame` (e.g. `height: 2`) to size it, and note the same
- * "needs slack/size in an unbounded axis" caveat as [ShapeView].
+ * greedy ([fillOfferedOrIdeal]: along an axis offered no limit it takes SwiftUI's ideal 10); give it
+ * a `frame` (e.g. `height: 2`) to size it.
  *
  * The `color` string resolves through the shared [resolveColorOrSemantic] (Apple semantic
  * styles like "secondary"/"fill.tertiary"/"tint" map to adaptive Material roles; named / hex /
@@ -77,6 +77,6 @@ object Color : ActionUIViewConstruction {
                 }
             }
         }
-        Spacer(modifier.fillMaxSize().background(color))
+        Spacer(modifier.fillOfferedOrIdeal().background(color))
     }
 }

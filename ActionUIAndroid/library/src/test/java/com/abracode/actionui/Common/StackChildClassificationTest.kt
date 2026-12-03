@@ -76,6 +76,16 @@ class StackChildClassificationTest {
     }
 
     @Test
+    fun `a lazy stack fills across its axis and not along it, whatever its children`() {
+        val column = element("""{"type":"LazyVStack","children":[{"type":"Color"}]}""")
+        assertFalse("a LazyVStack is as tall as its content", stackChildDataFor(column, horizontal = false).fill)
+        assertTrue("a LazyVStack fills a row's width", stackChildDataFor(column, horizontal = true).fill)
+        val row = element("""{"type":"LazyHStack","children":[{"type":"Color"}]}""")
+        assertFalse("a LazyHStack is as wide as its content", stackChildDataFor(row, horizontal = true).fill)
+        assertTrue("a LazyHStack fills a column's height", stackChildDataFor(row, horizontal = false).fill)
+    }
+
+    @Test
     fun `a fixed frame along the axis is not flexible, a finite maximum caps it`() {
         val fixed = stackChildDataFor(element("""{"type":"Color","properties":{"frame":{"width":40}}}"""), horizontal = true)
         assertFalse(fixed.fill)

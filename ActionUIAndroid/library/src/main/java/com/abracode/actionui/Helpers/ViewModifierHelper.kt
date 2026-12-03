@@ -320,14 +320,16 @@ internal fun ActionUIViewConstruction.BuildViewWithDecorations(
  *
  *   * No fixed `frame` -> the decoration accepts the proposal: measured with
  *     the carrier's box as its bounds, so a greedy bare shape (`Capsule`,
- *     `RoundedRectangle` - `fillMaxSize`, see `ShapeView.kt`) fills the
+ *     `RoundedRectangle` - `fillOfferedOrIdeal`, see `ShapeView.kt`) fills the
  *     decorated box exactly. The badge/card background idiom.
  *   * A fixed `frame` -> the decoration refuses: measured unbounded so its own
  *     size wins and may overflow the carrier, positioned by the alignment
  *     (a 56dp `Circle` behind a 44dp `Text` sticks out, as on Apple). The
- *     oversized-badge idiom. (Greedy `fillMaxSize` content cannot resolve
- *     against unbounded constraints, which is why this path is opt-in by
- *     frame rather than the default.)
+ *     oversized-badge idiom. (Greedy content offered no limit takes its ideal
+ *     size, 10, not the carrier's, which is why this path is opt-in by frame
+ *     rather than the default. A frame that fixes one axis only leaves the other
+ *     unbounded too: a `Color` framed `width: 40` is 10 tall here, the carrier's
+ *     height in SwiftUI.)
  */
 private fun BoxScope.decorationModifier(
     properties: JsonObject?,

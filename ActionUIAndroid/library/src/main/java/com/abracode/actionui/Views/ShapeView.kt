@@ -1,7 +1,7 @@
 package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Spacer as LayoutSpacer
-import androidx.compose.foundation.layout.fillMaxSize
+import com.abracode.actionui.Common.fillOfferedOrIdeal
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -37,14 +37,12 @@ import com.abracode.actionui.Helpers.resolveShapePaint
  * ## Sizing: a shape is greedy
  *
  * A SwiftUI shape accepts the full proposal - it expands to fill whatever its
- * parent offers. The `fillMaxSize` below declares that greed in Compose terms;
+ * parent offers. The `fillOfferedOrIdeal` below declares that greed in Compose terms;
  * without it the zero-content `Spacer` wraps to 0x0 inside a fixed `frame`'s
  * `wrapContentSize` (which hands the content *loose* constraints so natural-size
  * widgets like an M3 Button are never crushed - see `applyFrameContentAlignment`
- * in `ModifierResolver.kt`) and the shape draws nothing. With an unbounded axis
- * (e.g. height inside a vertical scroller) `fillMaxSize` cannot resolve, so a
- * shape there still needs an explicit `frame` to be visible - the remaining
- * "needs slack/size" caveat.
+ * in `ModifierResolver.kt`) and the shape draws nothing. Along an axis offered no
+ * limit (height inside a vertical scroller) it takes SwiftUI's ideal size, 10.
  */
 @Composable
 internal fun ShapeView(
@@ -60,7 +58,7 @@ internal fun ShapeView(
     val paint = remember(props, colorScheme) { resolveShapePaint(props, defaultColor, logger, colorScheme) }
 
     LayoutSpacer(
-        modifier = modifier.fillMaxSize().drawBehind {
+        modifier = modifier.fillOfferedOrIdeal().drawBehind {
             val style: DrawStyle = paint.strokeWidthDp?.let { Stroke(it.dp.toPx()) } ?: Fill
             draw(paint.color, style)
         }

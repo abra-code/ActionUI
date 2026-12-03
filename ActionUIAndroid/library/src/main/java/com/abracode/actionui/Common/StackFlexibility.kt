@@ -48,8 +48,11 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
         }
         // A bar gauge is as wide as it is offered; a circular one keeps its size.
         "Gauge" -> return horizontal && props.string("style")?.startsWith("accessoryCircular") != true
-        "LazyVStack", "LazyVGrid" -> if (horizontal) return true
-        "LazyHStack", "LazyHGrid" -> if (!horizontal) return true
+        // A lazy stack or grid takes the room across its axis, and along it only its content's: it offers
+        // its children no limit there, so a flexible child takes its ideal size (measured on iOS,
+        // lazyvstack-expanding-child: a Color in a LazyVStack is 10 tall and the LazyVStack too).
+        "LazyVStack", "LazyVGrid" -> return horizontal
+        "LazyHStack", "LazyHGrid" -> return !horizontal
         "Spacer" -> return stackHorizontal == null || stackHorizontal == horizontal
         "Divider" -> return stackHorizontal == null || stackHorizontal != horizontal
         "Image", "AsyncImage" -> return props?.get("resizable")?.let { (it as? JsonPrimitive)?.booleanOrNull } == true
