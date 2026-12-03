@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.abracode.actionui.Helpers.LabeledControlRow
 import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
@@ -300,13 +301,15 @@ private fun PickerMenu(
     val accent = tint ?: MaterialTheme.colorScheme.primary
     val contentColor = if (enabled) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
 
-    Box(modifier = modifier) {
-        Row(
+    // The Box hands a minimum width on to the row: compact in a stack, title leading and value trailing
+    // when handed the width, as a Material list item (LabeledControlRow).
+    Box(modifier = modifier, propagateMinConstraints = true) {
+        LabeledControlRow(
             modifier = Modifier
                 .clip(RoundedCornerShape(6.dp))
                 .clickable(enabled = enabled) { expanded = true }
                 .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            labelChildren = if (title.isNotEmpty()) 2 else 0,
         ) {
             // An optional leading label (SwiftUI shows the Picker's label before
             // the value); hidden by `.labelsHidden()` upstream (title is "").

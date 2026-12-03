@@ -2,10 +2,12 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
@@ -55,6 +57,45 @@ object Section : ActionUIViewConstruction {
         val header = element.properties?.stringProperty("header")
         val template = element.template
 
+        // In a Form: a Material settings-list group - its header in the accent color, inset like the
+        // rows, then its children as Form rows with dividers between them (Form.kt).
+        if (LocalInForm.current) {
+            CompositionLocalProvider(LocalInForm provides false) {
+                Column(modifier = modifier.fillMaxWidth()) {
+                    if (header != null) {
+                        M3Text(
+                            text = header,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(FORM_HEADER_PADDING),
+                        )
+                    }
+                    if (template != null) {
+                        templateRows(element.id).forEachIndexed { rowIndex, row ->
+                            FormRow(template) {
+                                TemplateHelper.BuildTemplateRow(
+                                    template = template, row = row, parentID = element.id, rowIndex = rowIndex,
+                                    baseModifier = if (formRowFills(template)) Modifier.fillMaxWidth() else Modifier,
+                                )
+                            }
+                        }
+                    } else {
+                        FormRows(element.children.orEmpty(), logger) { nested ->
+                            // A Section in a Form's Section is one row of this group, drawn as a Section
+                            // outside a Form (header above its rows).
+                            FormRow(nested) {
+                                val builder = ActionUIRegistry.lookup(nested.type) ?: return@FormRow
+                                ProvideTextStyleEnvironment(nested.properties, logger) {
+                                    builder.BuildViewWithModifiers(nested, Modifier.fillMaxWidth())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
+
         Column(modifier = modifier) {
             if (header != null) {
                 M3Text(
@@ -86,4 +127,7 @@ object Section : ActionUIViewConstruction {
 
     /** Insets the header like a Material list-section label. */
     private val HEADER_PADDING = PaddingValues(top = 8.dp, bottom = 4.dp)
+
+    /** A Form section header: inset like the rows, with a Material settings category's space above. */
+    private val FORM_HEADER_PADDING = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
 }

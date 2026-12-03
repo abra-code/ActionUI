@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.abracode.actionui.Helpers.LabeledControlRow
 import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
@@ -206,7 +207,7 @@ object DatePicker : ActionUIViewConstruction {
             }
         }
 
-        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        LabeledControlRow(modifier = modifier, labelChildren = if (title.isNotEmpty()) 2 else 0) {
             if (title.isNotEmpty()) {
                 M3Text(title)
                 Spacer(Modifier.width(8.dp))
@@ -305,7 +306,7 @@ private fun CompactDatePicker(
     bounds: DateBounds?,
     onPick: (LocalDate) -> Unit,
 ) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+    LabeledControlRow(modifier = modifier, labelChildren = if (title.isNotEmpty()) 2 else 0) {
         if (title.isNotEmpty()) {
             M3Text(title)
             Spacer(Modifier.width(8.dp))
@@ -366,7 +367,7 @@ private fun CompactTimeField(
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+    LabeledControlRow(modifier = modifier, labelChildren = if (title.isNotEmpty()) 2 else 0) {
         if (title.isNotEmpty()) {
             M3Text(title)
             Spacer(Modifier.width(8.dp))

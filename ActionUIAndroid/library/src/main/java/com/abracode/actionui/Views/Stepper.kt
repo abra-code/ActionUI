@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.abracode.actionui.Helpers.LabeledControlRow
 import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
@@ -114,7 +115,8 @@ object Stepper : ActionUIViewConstruction {
             ButtonDefaults.outlinedButtonColors()
         }
 
-        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        // Compact in a stack; label leading and buttons trailing when handed the width (LabeledControlRow).
+        LabeledControlRow(modifier = modifier, labelChildren = if (label.isNotEmpty()) 2 else 0) {
             if (label.isNotEmpty()) {
                 M3Text(label)
                 Spacer(Modifier.width(8.dp))

@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.abracode.actionui.Helpers.LabeledControlRow
 import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
@@ -130,7 +131,8 @@ object Toggle : ActionUIViewConstruction {
         // SwiftUI `.disabled` (set here or on any ancestor) -> M3 `enabled`.
         val enabled = LocalActionUIEnabled.current
 
-        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        // Compact in a stack; label leading and switch trailing when handed the width (LabeledControlRow).
+        LabeledControlRow(modifier = modifier, labelChildren = if (title.isNotEmpty()) 2 else 0) {
             if (title.isNotEmpty()) {
                 M3Text(title)
                 Spacer(Modifier.width(8.dp))

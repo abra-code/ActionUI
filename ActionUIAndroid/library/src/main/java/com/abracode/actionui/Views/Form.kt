@@ -1,65 +1,146 @@
 package com.abracode.actionui.Views
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
+import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.buildChildModifier
+import com.abracode.actionui.Common.expandsAlong
+import com.abracode.actionui.Common.isMenuPicker
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.applyScrollContentBackground
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Grouped form layout. Mirror of the Apple `Form` element
- * (`ActionUI/Views/Form.swift`), which wraps `SwiftUI.Form` - a leading-aligned,
- * vertically grouped list of controls (typically `Section`s, `TextField`s,
- * `Toggle`s, `Picker`s).
+ * (`ActionUI/Views/Form.swift`), which wraps `SwiftUI.Form` - a vertically grouped
+ * list of controls (typically `Section`s, `TextField`s, `Toggle`s, `Picker`s).
  *
- * Rendered as a leading-aligned [Column] of its `children`, each built through
- * the registry with its inherited text-style environment and universal
- * modifiers. As in [VStack], a child `Spacer` flexes by taking remaining space.
+ * **Rendered as a Material settings list** (the Android Settings app's convention;
+ * the owner's choice over iOS's inset grouped cards): each child is a full-width
+ * row ([FormRow]: 16 dp side padding, at least 56 dp tall, content vertically
+ * centered), consecutive rows are separated by dividers, and a `Section` is a group
+ * of such rows under a header in the accent color ([Section], which reads
+ * [LocalInForm]). A labeled control in a row (Toggle, Stepper, DatePicker, menu
+ * Picker) is given the row's width, so its label sits leading and its control
+ * trailing (Helpers/LabeledControlRow.kt); a control that takes the room it is
+ * offered (a TextField) fills the row. A `Spacer` child is not a row: it flexes by
+ * taking remaining space, as in [VStack].
  *
- * **Divergences from SwiftUI (documented).**
- *   * **Scrolling.** SwiftUI's `Form` scrolls on its own. A Compose container
- *     that scrolls cannot be measured with an unbounded main axis, which a
- *     `Form` nested in another vertical scroller (e.g. the demo host) would hit.
- *     So `Form` is a plain `Column`; wrap it in a `ScrollView` for scrolling -
- *     the same stance the renderer takes elsewhere (`LazyVStack` carries its own
- *     bounded viewport, the demo host supplies the outer scroll).
- *   * **Material grouping/inset styling** (section backgrounds, separators,
- *     insets) is not replicated; on Android a `Form` is effectively a
- *     leading-aligned vertical stack. A small default row spacing approximates
- *     the visual grouping.
+ * **Scrolling (divergence).** SwiftUI's `Form` scrolls on its own. A Compose
+ * container that scrolls cannot be measured with an unbounded main axis, which a
+ * `Form` nested in another vertical scroller (e.g. the demo host) would hit. So
+ * `Form` is a plain `Column`; wrap it in a `ScrollView` for scrolling - the same
+ * stance the renderer takes elsewhere.
  */
 object Form : ActionUIViewConstruction {
 
     override val insertableContainers = mapOf("children" to ContainerShape.FLAT)
+
     @Composable
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
         val logger = LocalActionUILogger.current
-        Column(
-            modifier = modifier.applyScrollContentBackground(element.properties, logger),
-            verticalArrangement = Arrangement.spacedBy(DEFAULT_ROW_SPACING),
-            horizontalAlignment = Alignment.Start,
-        ) {
-            element.children.orEmpty().forEach { child ->
-                val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                val childModifier = buildChildModifier(child.properties, logger)
-                    .let { if (child.type == "Spacer") it.weight(1f) else it }
-                ProvideTextStyleEnvironment(child.properties, logger) {
-                    builder.BuildViewWithModifiers(child, childModifier)
+        Column(modifier = modifier.applyScrollContentBackground(element.properties, logger)) {
+            FormRows(element.children.orEmpty(), logger) { child ->
+                val builder = ActionUIRegistry.lookup(child.type) ?: return@FormRows
+                // A Section is a group of rows of its own (Section.kt reads LocalInForm).
+                CompositionLocalProvider(LocalInForm provides true) {
+                    ProvideTextStyleEnvironment(child.properties, logger) {
+                        builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger))
+                    }
                 }
             }
         }
     }
+}
 
-    /** Approximates SwiftUI Form's grouped row spacing (no exact Material analog). */
-    private val DEFAULT_ROW_SPACING = 8.dp
+/** True for the direct children of a Form: a Section there is a settings-list group ([Section]). */
+internal val LocalInForm = staticCompositionLocalOf { false }
+
+/** The least height of a Form row: a Material one-line list item with a control. */
+internal val FORM_ROW_MIN_HEIGHT = 56.dp
+
+/** A Form row's side padding: a Material list item's. */
+internal val FORM_ROW_PADDING = 16.dp
+
+/** A Form row's padding above and below its content: a Material list item's. */
+internal val FORM_ROW_VERTICAL_PADDING = 8.dp
+
+/** Labeled controls a Form row hands its width to, so the label sits leading and the control trailing. */
+private val FORM_ROW_SPREAD_TYPES = setOf("Toggle", "Stepper", "DatePicker", "Picker", "LabeledContent")
+
+/**
+ * Lays out [children] as Form rows in a Column: each child a [FormRow], with no dividers between them (the
+ * Material 3 settings list; owner, 2026-12-03). A child's own `weight` and `align` (buildChildModifier) go on
+ * its row. A `Spacer` is no row: it takes the remaining space (weight 1). A `Section` is no row either:
+ * [section] builds it (its own group of rows).
+ */
+@Composable
+internal fun ColumnScope.FormRows(
+    children: List<ActionUIElement>,
+    logger: ActionUILogger,
+    section: @Composable (ActionUIElement) -> Unit,
+) {
+    children.forEach { child ->
+        val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
+        when (child.type) {
+            "EmptyView" -> Unit
+            "Spacer" -> ProvideTextStyleEnvironment(child.properties, logger) {
+                builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger).weight(1f))
+            }
+            "Section" -> section(child)
+            else -> FormRow(child, buildChildModifier(child.properties, logger)) {
+                ProvideTextStyleEnvironment(child.properties, logger) {
+                    builder.BuildViewWithModifiers(child, if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Whether a Form row hands its width to [child]: a labeled control, or one that takes the room it is offered.
+ * Not a child with its own `width` or `maxWidth` frame: that frame sizes it (a fill handed from outside
+ * overrode it - a Toggle framed 200 wide was as wide as the row, a TextField capped at 200 too).
+ */
+internal fun formRowFills(child: ActionUIElement): Boolean {
+    val frame = child.properties?.get("frame") as? JsonObject
+    if (frame?.get("width") != null || frame?.get("maxWidth") != null) return false
+    return child.type in FORM_ROW_SPREAD_TYPES || expandsAlong(child, horizontal = true, stackHorizontal = null)
+}
+
+/**
+ * The row of a Form holding [child]: full width (after [modifier], the child's own weight and align), at
+ * least [FORM_ROW_MIN_HEIGHT] tall, [FORM_ROW_PADDING] at the sides and [FORM_ROW_VERTICAL_PADDING] above
+ * and below, its content vertically centered at the leading edge (the content's own modifier decides whether
+ * it fills it). A menu Picker draws its own 8 dp padding inside its clickable area, so its row's side padding
+ * is 8 less: its title and chevron line up with the other rows' content.
+ */
+@Composable
+internal fun FormRow(child: ActionUIElement, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val side = if (child.type == "Picker" && isMenuPicker(child)) FORM_ROW_PADDING - 8.dp else FORM_ROW_PADDING
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = FORM_ROW_MIN_HEIGHT)
+            .padding(horizontal = side, vertical = FORM_ROW_VERTICAL_PADDING),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        content()
+    }
 }

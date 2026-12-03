@@ -613,9 +613,13 @@ private fun Modifier.applyFrameContentAlignment(
         // width, and a TextEditor framed 100 tall to one line (56). Same content rule as the flexible
         // frame below.
         val content = element
-            ?.takeIf { it.type in ActionUIRegistry.coreTypes && it.type !in FRAME_KEEPS_SIZE }
+            ?.takeIf { it.type in ActionUIRegistry.coreTypes && !keepsFrameSize(it) }
             ?.let { it.copy(properties = it.properties?.let { props -> JsonObject(props - "frame") }) }
-        val keepWidth = content != null && expandsAlong(content, horizontal = true, stackHorizontal = null)
+        // A labeled control in a frame with a width is handed that width, so it spreads as a Material list
+        // item, as with a flexible frame below; a frame with only a height leaves it compact.
+        val labeled = element != null && element.type in ActionUIRegistry.coreTypes && isLabeledControl(element)
+        val keepWidth = (content != null && expandsAlong(content, horizontal = true, stackHorizontal = null)) ||
+            (labeled && frame["width"] != null)
         val keepHeight = content != null && expandsAlong(content, horizontal = false, stackHorizontal = null)
         val bias = alignment as? BiasAlignment
         return when {
@@ -630,10 +634,10 @@ private fun Modifier.applyFrameContentAlignment(
         }
         // Only where the tree tells the content's size: a LoadableView's content is loaded later, and
         // an add-on's element (a HostSurface fills a frame with a maximum) sizes itself its own way.
-        // The labeled controls keep Android's own look in a wide frame (label at the leading edge, the
-        // control beside it): SwiftUI spreads them across the frame, which Android's compact controls
-        // do not (owner, 2026-12-03: native Android Toggle and Stepper); centered they would be neither.
-        if (element != null && element.type in ActionUIRegistry.coreTypes && element.type !in FRAME_KEEPS_SIZE) {
+        // The labeled controls are handed the frame's width: given it, they spread as a Material list item, label
+        // leading and control trailing (Helpers/LabeledControlRow.kt), as SwiftUI spreads them across the
+        // frame; centered they would be compact in a wide frame (owner, 2026-12-03: Material look throughout).
+        if (element != null && element.type in ActionUIRegistry.coreTypes && !keepsFrameSize(element)) {
             val content = element.copy(properties = element.properties?.let { JsonObject(it - "frame") })
             var m: Modifier = this
             if (!expandsAlong(content, horizontal = true, stackHorizontal = null)) m = m.wrapContentWidth()
@@ -646,6 +650,19 @@ private fun Modifier.applyFrameContentAlignment(
 
 /** Types a flexible frame without `alignment` keeps handing its size to (see applyFrameContentAlignment). */
 private val FRAME_KEEPS_SIZE = setOf("LoadableView", "Toggle", "Stepper", "DatePicker", "ColorPicker")
+
+/**
+ * [FRAME_KEEPS_SIZE], and a menu Picker (any style but segmented and radioGroup falls back to menu,
+ * Views/Picker.kt): a labeled control too, which spreads when handed the frame's width.
+ */
+private fun keepsFrameSize(element: ActionUIElement): Boolean = element.type in FRAME_KEEPS_SIZE || isMenuPicker(element)
+
+/** A Picker drawn as a menu: any style but segmented and radioGroup falls back to menu (Views/Picker.kt). */
+internal fun isMenuPicker(element: ActionUIElement): Boolean =
+    element.type == "Picker" && element.properties?.stringProperty("pickerStyle") !in setOf("segmented", "radioGroup")
+
+/** A labeled control: spreads as a Material list item when handed a width (Helpers/LabeledControlRow.kt). */
+private fun isLabeledControl(element: ActionUIElement): Boolean = keepsFrameSize(element) && element.type != "LoadableView"
 
 /** One axis of the flexible `frame` form - `min`/`max` to `widthIn`/`heightIn`. */
 private fun Modifier.applyFlexibleAxis(

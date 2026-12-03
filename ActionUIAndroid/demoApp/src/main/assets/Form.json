@@ -1,7 +1,7 @@
 {
   "type": "Form",
   "id": 1,
-  "properties": { "padding": 16 },
+  "properties": {},
   "children": [
     {
       "type": "Section",
