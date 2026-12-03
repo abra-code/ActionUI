@@ -2,6 +2,7 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -87,8 +88,10 @@ object LazyHStack : ActionUIViewConstruction {
         // bounded one passes its constraint through, so the stack fills the width it
         // is given rather than being letterboxed at 320dp.
         val hasExplicitWidth = (props?.get("frame") as? JsonObject)?.get("width") != null
-        val listModifier = if (hasExplicitWidth) modifier
-            else modifier.boundWidthIfUnbounded(DEFAULT_MAIN_EXTENT)
+        // Across its axis it takes all the room it is given, as SwiftUI's LazyHStack (measured on
+        // iOS: its children sit at its alignment within that height); a LazyRow wraps its tallest child.
+        val listModifier = (if (hasExplicitWidth) modifier
+            else modifier.boundWidthIfUnbounded(DEFAULT_MAIN_EXTENT)).fillMaxHeight()
 
         // Template (data-driven) mode wins over children, as on Apple. The rows
         // are read here (composable scope) so the lazy DSL below stays plain.

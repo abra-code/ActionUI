@@ -3,10 +3,13 @@ package com.abracode.actionui.Views
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
@@ -91,7 +94,10 @@ object ScrollView : ActionUIViewConstruction {
 
         // Read the incoming constraints so an unbounded scroll axis can be dropped
         // (see the class note) instead of crashing the scroll modifier.
-        BoxWithConstraints(modifier = modifier) {
+        // As SwiftUI's ScrollView (measured on iOS, fixtures scrollview-*): it takes all the room along
+        // the axes it scrolls, its content starting at their leading / top edge, and is as wide (tall)
+        // as its content across them; made wider (taller) by its frame, it centers the content there.
+        BoxWithConstraints(modifier = modifier, contentAlignment = scrollContentAlignment(axis)) {
             // A content child that is its own viewport on this axis (a Lazy* container)
             // takes the scroll instead - see resolveAppliedScroll.
             val deferred = selfScrollingAxis(content.type)
@@ -125,7 +131,11 @@ object ScrollView : ActionUIViewConstruction {
                 verticalState = verticalState.takeIf { applied.vertical },
                 horizontalState = horizontalState.takeIf { applied.horizontal },
             )
+            // The viewport fills each axis it scrolls (a scroll modifier wraps its content otherwise,
+            // and the ScrollView shrank to it, its parent then centering it).
             var scrollModifier = readerModifier
+            if (applied.vertical) scrollModifier = scrollModifier.fillMaxHeight()
+            if (applied.horizontal) scrollModifier = scrollModifier.fillMaxWidth()
             if (applied.vertical) scrollModifier = scrollModifier.verticalScroll(verticalState)
             if (applied.horizontal) scrollModifier = scrollModifier.horizontalScroll(horizontalState)
 
@@ -144,6 +154,13 @@ object ScrollView : ActionUIViewConstruction {
 
 /** The scroll directions the Android renderer supports. */
 internal enum class ScrollAxis { Vertical, Horizontal, Both }
+
+/** Where a ScrollView places its viewport: at the start of its scroll axes, centered across them. */
+internal fun scrollContentAlignment(axis: ScrollAxis): Alignment = when (axis) {
+    ScrollAxis.Vertical -> Alignment.TopCenter
+    ScrollAxis.Horizontal -> Alignment.CenterStart
+    ScrollAxis.Both -> Alignment.TopStart
+}
 
 /** Which scroll axes [ScrollView] actually applies (see its unbounded-axis guard). */
 internal data class ScrollAxesApplied(val vertical: Boolean, val horizontal: Boolean)

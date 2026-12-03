@@ -98,7 +98,6 @@ class LayoutParityTest {
         "labeledcontent-hugs-in-vstack" to "not diagnosed yet",
         "lazyhgrid-fixed-alignment-top" to "not diagnosed yet",
         "lazyhgrid-two-flexible" to "not diagnosed yet",
-        "lazyhstack-top-fills-height" to "not diagnosed yet",
         "lazyvgrid-alignment-leading" to "not diagnosed yet",
         "lazyvgrid-fixed-and-flexible" to "not diagnosed yet",
         "lazyvgrid-fixed-only" to "not diagnosed yet",
@@ -106,9 +105,7 @@ class LayoutParityTest {
         "lazyvgrid-in-hstack-beside-flexible" to "not diagnosed yet",
         "lazyvgrid-in-vstack-hugs" to "not diagnosed yet",
         "lazyvgrid-two-flexible" to "not diagnosed yet",
-        "lazyvstack-centered-in-leading-vstack" to "not diagnosed yet",
         "lazyvstack-expanding-child" to "not diagnosed yet",
-        "lazyvstack-leading-fills-width" to "not diagnosed yet",
         "padding-in-frame" to "not diagnosed yet",
         "safearea-bottom-filling" to "not diagnosed yet",
         "safearea-bottom-fixed" to "not diagnosed yet",
@@ -122,15 +119,10 @@ class LayoutParityTest {
         "safearea-scroll-list" to "not diagnosed yet",
         "safearea-top-aligned" to "not diagnosed yet",
         "safearea-unframed-bar" to "not diagnosed yet",
-        "scrollview-both-content" to "not diagnosed yet",
         "scrollview-horizontal-content" to "not diagnosed yet",
-        "scrollview-horizontal-in-vstack" to "not diagnosed yet",
         "scrollview-horizontal-lazyhstack-in-vstack" to "not diagnosed yet",
         "scrollview-vertical-content" to "not diagnosed yet",
-        "scrollview-vertical-expanding-content" to "not diagnosed yet",
-        "scrollview-vertical-in-hstack" to "not diagnosed yet",
         "scrollview-vertical-lazyvstack-in-hstack" to "not diagnosed yet",
-        "scrollview-wide-frame" to "not diagnosed yet",
     )
 
     /** Fixtures that stop the renderer (an exception in measure), not rendered, with the reason. */

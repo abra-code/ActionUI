@@ -2,6 +2,7 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -52,7 +53,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * a [DEFAULT_MAIN_EXTENT] is applied so there is always a finite scroll viewport
  * and we never trip Compose's infinite-constraint error (the same "always
  * something to scroll within" stance [TextEditor] takes). The cross axis (width)
- * wraps to content unless a child requests `frame.width`.
+ * takes all the width it is given (where bounded), as SwiftUI's LazyVStack does.
  *
  * **Supported properties.**
  *   * `spacing`   - gap between children (default 0, matching the Apple element).
@@ -98,8 +99,10 @@ object LazyVStack : ActionUIViewConstruction {
         // bounded one passes its constraint through, so the stack fills the space it
         // is given rather than being letterboxed at 320dp.
         val hasExplicitHeight = (props?.get("frame") as? JsonObject)?.get("height") != null
-        val listModifier = if (hasExplicitHeight) modifier
-            else modifier.boundHeightIfUnbounded(DEFAULT_MAIN_EXTENT)
+        // Across its axis it takes all the room it is given, as SwiftUI's LazyVStack (measured on
+        // iOS: its children sit at its alignment within that width); a LazyColumn wraps its widest child.
+        val listModifier = (if (hasExplicitHeight) modifier
+            else modifier.boundHeightIfUnbounded(DEFAULT_MAIN_EXTENT)).fillMaxWidth()
 
         // Template (data-driven) mode wins over children, as on Apple. The rows
         // are read here (composable scope) so the lazy DSL below stays plain.
