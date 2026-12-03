@@ -84,6 +84,22 @@ interface ActionUIViewConstruction {
     fun initialStates(element: ActionUIElement): Map<String, Any> = emptyMap()
 
     /**
+     * Called once [WindowModel.populateViewModels] has seeded the element's [ViewModel]
+     * (value and states), for work on the model itself, which [initialStates] cannot reach:
+     * `Chart` stores its cleaned description as a property override and moves the
+     * description's inline data into its rows. The rest of what Swift's `initialStates`
+     * does with the model. Default: nothing.
+     */
+    fun didPopulate(viewModel: ViewModel, logger: ActionUILogger) {}
+
+    /**
+     * Called after [ActionUIModel.setElementProperty] has stored property [name] in
+     * [ViewModel.propertyOverrides]. The Android analog of Swift's
+     * `ActionUIElementConstruction.didSetProperty`. Default: nothing.
+     */
+    fun didSetProperty(name: String, viewModel: ViewModel, logger: ActionUILogger) {}
+
+    /**
      * The named subview containers this element accepts runtime insertions into,
      * each mapped to its [ContainerShape]. The Android analog of Swift's
      * `ActionUIElementConstruction.insertableContainers`. Default `null` (no
