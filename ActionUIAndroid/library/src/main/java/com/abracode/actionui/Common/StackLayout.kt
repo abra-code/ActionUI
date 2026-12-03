@@ -142,13 +142,28 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
 
     return StackChildData(
         fixedMainDp = if (fill) null else fixed,
-        minMainDp = num(minKey),
+        // A Spacer is at least its minLength long (SwiftUI's usual spacing, 8, when not given).
+        minMainDp = if (element.type == "Spacer") {
+            maxOf(spacerMinLength(element), num(minKey) ?: 0f)
+        } else {
+            num(minKey)
+        },
         maxMainDp = if (fill) frameCap(element, horizontal) else null,
         fill = fill,
         crossFill = crossFill,
         isSpacer = element.type == "Spacer",
     )
 }
+
+/**
+ * A Spacer's `minLength` in dp: SwiftUI's usual spacing, 8, when none is given, or when it is not a
+ * number (a string), not finite or negative, as Apple's renderer ignores those (an infinite minimum
+ * also stopped this renderer: Compose cannot represent it).
+ */
+internal fun spacerMinLength(element: ActionUIElement): Float =
+    (element.properties?.get("minLength") as? JsonPrimitive)
+        ?.takeUnless { it.isString }?.doubleOrNull?.toFloat()
+        ?.takeIf { it.isFinite() && it >= 0f } ?: 8f
 
 /** SwiftUI's spacing between the children of an HStack given none (measured on iOS: 8 points). */
 val DEFAULT_STACK_SPACING = 8.dp
@@ -243,7 +258,7 @@ internal fun stackMeasurePolicy(
     }
 
     val mains = if (mainBounded) {
-        distributeMainAxis(sizings, mainMax, totalSpacing)
+        distributeMainAxis(sizings, mainMax, totalSpacing, spacers)
     } else {
         IntArray(n) { sizings[it].ideal }
     }

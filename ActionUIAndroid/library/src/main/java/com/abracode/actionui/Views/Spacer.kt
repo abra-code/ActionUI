@@ -17,16 +17,13 @@ import com.abracode.actionui.Common.ActionUIViewConstruction
  * `ColumnScope` member and therefore can only be applied **by the parent
  * container**.
  *
- * Consequently the flex is wired in [VStack] / [HStack]: when a child's `type`
- * is `"Spacer"`, the stack chains `weight(1f)` onto the child modifier in-scope
- * before invoking this builder. This builder just renders the space with
- * whatever modifier it receives - so a Spacer inside a stack fills, and a
- * stack-less Spacer is inert (matching SwiftUI, where a Spacer outside a stack
- * is degenerate).
- *
- * `minLength` (the Apple property) is **not yet ported** - it is a minimum
- * floor on the flexible length and needs the parent axis to map to
- * `widthIn`/`heightIn`.
+ * Consequently the flex is wired in [VStack] / [HStack] (Common/StackLayout.kt): a
+ * Spacer child is flexible along the stack, at least its `minLength` long (8 when not
+ * given, as SwiftUI's), and it is placed after the other children, which share the
+ * stack first (SwiftUI gives a Spacer the lowest layout priority); a stack given no
+ * spacing puts none next to it. This builder just renders the space with whatever
+ * modifier it receives. Outside a stack it takes no room here; what SwiftUI does there is not
+ * measured yet (the Linux renderer expands it both ways).
  *
  * Sample JSON: `{ "type": "Spacer" }`
  */

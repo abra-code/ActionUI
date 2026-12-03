@@ -116,4 +116,17 @@ class StackChildClassificationTest {
         assertFalse(stackChildDataFor(element("""{"type":"Gauge","properties":{"value":0.5,"style":"accessoryCircular"}}"""), horizontal = true).fill)
         assertFalse(stackChildDataFor(element("""{"type":"Gauge","properties":{"value":0.5,"style":"accessoryCircularCapacity"}}"""), horizontal = true).fill)
     }
+
+    @Test
+    fun `a Spacer is at least its minLength long, 8 when not given`() {
+        val plain = stackChildDataFor(element("""{"type":"Spacer"}"""), horizontal = true)
+        assertTrue(plain.isSpacer && plain.fill && plain.minMainDp == 8f)
+        val given = stackChildDataFor(element("""{"type":"Spacer","properties":{"minLength":0}}"""), horizontal = true)
+        assertTrue(given.minMainDp == 0f)
+        // Not finite (1e300 is infinite as a Float), negative or a string: ignored, as on Apple.
+        for (value in listOf("1e300", "\"Infinity\"", "\"NaN\"", "-4", "\"20\"")) {
+            val ignored = stackChildDataFor(element("""{"type":"Spacer","properties":{"minLength":$value}}"""), horizontal = true)
+            assertTrue(value, ignored.minMainDp == 8f)
+        }
+    }
 }

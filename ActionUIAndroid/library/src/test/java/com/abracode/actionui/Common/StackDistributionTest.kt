@@ -170,4 +170,28 @@ class StackDistributionTest {
         assertEquals(0, stackGaps(booleanArrayOf(true), spacing = 8, isDefaultSpacing = true).size)
         assertEquals(0, stackGaps(booleanArrayOf(), spacing = 8, isDefaultSpacing = true).size)
     }
+
+    // Spacers come last (SwiftUI's lowest layout priority; fixture hstack-spacer-yields on iOS):
+    // beside a filling child a Spacer gets only its minimum.
+    @Test
+    fun aSpacerBesideAFillingChildGetsItsMinimum() {
+        val sizes = distributeMainAxis(
+            listOf(
+                StackChildSizing.of(50, 50, 50),
+                StackChildSizing.of(8, 8, UNBOUNDED),
+                StackChildSizing.of(0, 0, UNBOUNDED),
+            ),
+            available = 300, totalSpacing = 0, spacers = booleanArrayOf(false, true, false),
+        )
+        assertTrue(sizes.contentEquals(intArrayOf(50, 8, 242)))
+    }
+
+    @Test
+    fun spacersShareWhatTheOthersLeave() {
+        val sizes = distributeMainAxis(
+            listOf(StackChildSizing.of(8, 8, UNBOUNDED), StackChildSizing.of(40, 40, 40), StackChildSizing.of(8, 8, UNBOUNDED)),
+            available = 200, totalSpacing = 0, spacers = booleanArrayOf(true, false, true),
+        )
+        assertTrue(sizes.contentEquals(intArrayOf(80, 40, 80)))
+    }
 }

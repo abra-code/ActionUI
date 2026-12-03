@@ -75,7 +75,12 @@ class StackChildSizing private constructor(val min: Int, val ideal: Int, val max
  * is subtracted here) across [children], returning each child's allotted size in
  * the INPUT order. See the file header for the algorithm.
  */
-fun distributeMainAxis(children: List<StackChildSizing>, available: Int, totalSpacing: Int): IntArray {
+fun distributeMainAxis(
+    children: List<StackChildSizing>,
+    available: Int,
+    totalSpacing: Int,
+    spacers: BooleanArray? = null,
+): IntArray {
     val n = children.size
     val result = IntArray(n)
     if (n == 0) return result
@@ -85,18 +90,31 @@ fun distributeMainAxis(children: List<StackChildSizing>, available: Int, totalSp
     // content overflow (a Compose hard-constraint reality, as on a tight Row).
     var remaining = available - totalSpacing
 
-    // Least-flexible first. A stable sort keeps input order among equal-flex
-    // children, so two `maxWidth:infinity` siblings split deterministically.
-    val order = (0 until n).sortedBy { children[it].flexibility }
-
-    var remainingCount = n
-    for (idx in order) {
-        val c = children[idx]
-        val proposal = if (remainingCount > 0) remaining / remainingCount else 0
-        val w = proposal.coerceIn(c.min, c.max)
-        result[idx] = w
-        remaining -= w
-        remainingCount -= 1
+    // SwiftUI's priority groups: a Spacer has the lowest layout priority (measured on macOS 27
+    // and iOS: beside a filling Color a Spacer gets only its minimum), so the Spacers come after
+    // every other child. The others share the room less the Spacers' minimums; the Spacers then
+    // get those back, and whatever the others left.
+    val isSpacer = { index: Int -> spacers != null && index < spacers.size && spacers[index] }
+    val groups = listOf((0 until n).filter { !isSpacer(it) }, (0 until n).filter { isSpacer(it) })
+        .filter { it.isNotEmpty() }
+    for ((position, group) in groups.withIndex()) {
+        if (position == 0) {
+            for (later in groups.drop(1)) remaining -= later.sumOf { children[it].min }
+        } else {
+            remaining += group.sumOf { children[it].min }
+        }
+        // Least-flexible first. A stable sort keeps input order among equal-flex
+        // children, so two `maxWidth:infinity` siblings split deterministically.
+        val order = group.sortedBy { children[it].flexibility }
+        var remainingCount = group.size
+        for (idx in order) {
+            val c = children[idx]
+            val proposal = if (remainingCount > 0) remaining / remainingCount else 0
+            val w = proposal.coerceIn(c.min, c.max)
+            result[idx] = w
+            remaining -= w
+            remainingCount -= 1
+        }
     }
     return result
 }
