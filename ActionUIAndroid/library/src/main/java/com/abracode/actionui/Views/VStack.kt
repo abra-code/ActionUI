@@ -64,6 +64,9 @@ object VStack : ActionUIViewConstruction {
                         }
                     } else element.children.orEmpty().forEach { child ->
                         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
+                        // An EmptyView takes no place and no spacing, as in SwiftUI: it makes no
+                        // layout node, and a wrapping Box would be a child of its own.
+                        if (child.type == "EmptyView") return@forEach
                         // Wrap each child in a Box carrying its main-axis flexibility as
                         // parent data (see HStack for why the Box, not the element modifier).
                         Box(

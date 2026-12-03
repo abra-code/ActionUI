@@ -69,7 +69,6 @@ class LayoutParityTest {
         "contentunavailable-width-1000" to "not diagnosed yet",
         "contentunavailable-width-600" to "not diagnosed yet",
         "contentunavailable-zstack" to "not diagnosed yet",
-        "divider-hstack-default-spacing" to "an HStack given no spacing has none (iOS: 8)",
         "divider-hstack-height" to "not diagnosed yet",
         "effects-offset-keeps-layout" to "not diagnosed yet",
         "effects-scale-around-anchor" to "not diagnosed yet",
@@ -112,8 +111,6 @@ class LayoutParityTest {
         "hstack-baseline-frame-bottom" to "children aligned on text baselines are placed as centered",
         "hstack-baseline-stack-without-text" to "children aligned on text baselines are placed as centered",
         "hstack-capped-filler" to "a Color (any view that takes the room it is offered) is not flexible in a stack: the first fills it",
-        "hstack-default-spacing" to "an HStack given no spacing has none (iOS: 8)",
-        "hstack-emptyview" to "an HStack given no spacing has none (iOS: 8)",
         "hstack-equal-fillers" to "a Color (any view that takes the room it is offered) is not flexible in a stack: the first fills it",
         "hstack-ideal-exact-width" to "not diagnosed yet",
         "hstack-ideal-exact-width-leading" to "not diagnosed yet",
@@ -177,7 +174,6 @@ class LayoutParityTest {
         "scrollview-vertical-lazyvstack-in-hstack" to "not diagnosed yet",
         "scrollview-wide-frame" to "not diagnosed yet",
         "vstack-ideal-exact-height-top" to "not diagnosed yet",
-        "vstack-ideal-in-top-hstack" to "an HStack given no spacing has none (iOS: 8)",
     )
 
     /** Fixtures that stop the renderer (an exception in measure), not rendered, with the reason. */

@@ -65,6 +65,8 @@ class StackChildData(
     // Fill the CROSS axis (not the main axis): a width-greedy text leaf in a VStack
     // stretches to the stack's width while hugging its (main-axis) height.
     val crossFill: Boolean = false,
+    // A Spacer: a stack given no spacing puts none next to it (stackMeasurePolicy).
+    val isSpacer: Boolean = false,
 )
 
 private class StackChildDataModifier(val data: StackChildData) : ParentDataModifier {
@@ -136,18 +138,25 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         minMainDp = num(minKey),
         fill = fill,
         crossFill = crossFill,
+        isSpacer = element.type == "Spacer",
     )
 }
+
+/** SwiftUI's spacing between the children of an HStack given none (measured on iOS: 8 points). */
+val DEFAULT_STACK_SPACING = 8.dp
 
 /**
  * A [MeasurePolicy] implementing SwiftUI's main-axis distribution for an
  * HStack ([horizontal] = true; cross = vertical, positioned by
  * [verticalAlignment]) or a VStack ([horizontal] = false; cross = horizontal,
- * positioned by [horizontalAlignment]). See the file header.
+ * positioned by [horizontalAlignment]). See the file header. [isDefaultSpacing]: the stack was
+ * given no spacing ([spacing] is then SwiftUI's default), and as in SwiftUI there is none next
+ * to a Spacer.
  */
 internal fun stackMeasurePolicy(
     horizontal: Boolean,
     spacing: Dp,
+    isDefaultSpacing: Boolean = false,
     verticalAlignment: Alignment.Vertical?,
     horizontalAlignment: Alignment.Horizontal?,
 ): MeasurePolicy = MeasurePolicy { measurables, constraints ->
@@ -157,7 +166,9 @@ internal fun stackMeasurePolicy(
     }
 
     val spacingPx = spacing.roundToPx()
-    val totalSpacing = if (n > 1) spacingPx * (n - 1) else 0
+    val spacers = BooleanArray(n) { (measurables[it].parentData as? StackChildData)?.isSpacer == true }
+    val gaps = stackGaps(spacers, spacingPx, isDefaultSpacing)
+    val totalSpacing = gaps.sum()
     val mainMax = if (horizontal) constraints.maxWidth else constraints.maxHeight
     val crossMax = if (horizontal) constraints.maxHeight else constraints.maxWidth
     val mainBounded = mainMax != Constraints.Infinity
@@ -263,7 +274,7 @@ internal fun stackMeasurePolicy(
                 (horizontalAlignment ?: Alignment.Start).align(p.crossSize(), outW, layoutDirection)
             }
             if (horizontal) p.placeRelative(pos, crossOffset) else p.placeRelative(crossOffset, pos)
-            pos += p.mainSize() + spacingPx
+            pos += p.mainSize() + (if (i < gaps.size) gaps[i] else 0)
         }
     }
 }

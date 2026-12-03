@@ -143,4 +143,31 @@ class StackDistributionTest {
         assertEquals(100, s.max)
         assertTrue(s.flexibility == 0L)
     }
+
+    // stackGaps: a stack given no spacing puts none next to a Spacer (measured on macOS 27: red 40,
+    // Spacer, blue 40 at its smallest is 80 wide, a Spacer at either end adds no spacing); a stack
+    // given spacing keeps it everywhere, also 0.
+    @Test
+    fun defaultSpacingIsNoneNextToASpacer() {
+        val gaps = stackGaps(booleanArrayOf(false, false, true, false), spacing = 8, isDefaultSpacing = true)
+        assertTrue(gaps.contentEquals(intArrayOf(8, 0, 0)))
+    }
+
+    @Test
+    fun spacersAtTheEndsAndSideBySideTakeNoSpacing() {
+        val gaps = stackGaps(booleanArrayOf(true, false, true, true, false), spacing = 8, isDefaultSpacing = true)
+        assertTrue(gaps.contentEquals(intArrayOf(0, 0, 0, 0)))
+    }
+
+    @Test
+    fun givenSpacingIsKeptNextToASpacer() {
+        val gaps = stackGaps(booleanArrayOf(false, true, false), spacing = 12, isDefaultSpacing = false)
+        assertTrue(gaps.contentEquals(intArrayOf(12, 12)))
+    }
+
+    @Test
+    fun oneChildHasNoGaps() {
+        assertEquals(0, stackGaps(booleanArrayOf(true), spacing = 8, isDefaultSpacing = true).size)
+        assertEquals(0, stackGaps(booleanArrayOf(), spacing = 8, isDefaultSpacing = true).size)
+    }
 }

@@ -100,3 +100,13 @@ fun distributeMainAxis(children: List<StackChildSizing>, available: Int, totalSp
     }
     return result
 }
+
+/**
+ * The spacing after each child of a stack but the last: [spacing], except that a stack given no
+ * spacing ([isDefaultSpacing], [spacing] then SwiftUI's default) puts none next to a Spacer, as
+ * SwiftUI does (a Spacer's spacing preference is 0). [isSpacer] has one entry per child.
+ */
+fun stackGaps(isSpacer: BooleanArray, spacing: Int, isDefaultSpacing: Boolean): IntArray =
+    IntArray(maxOf(isSpacer.size - 1, 0)) { i ->
+        if (isDefaultSpacing && (isSpacer[i] || isSpacer[i + 1])) 0 else spacing
+    }

@@ -12,6 +12,7 @@ import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.ContainerShape
+import com.abracode.actionui.Common.DEFAULT_STACK_SPACING
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
@@ -39,7 +40,9 @@ object HStack : ActionUIViewConstruction {
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
         val props = element.properties
         val logger = LocalActionUILogger.current
-        val spacing = (props?.get("spacing")?.jsonPrimitive?.doubleOrNull ?: 0.0).toFloat().dp
+        // No spacing given: SwiftUI's default between the children, none next to a Spacer.
+        val givenSpacing = props?.get("spacing")?.jsonPrimitive?.doubleOrNull
+        val spacing = givenSpacing?.toFloat()?.dp ?: DEFAULT_STACK_SPACING
         // SwiftUI HStack default alignment is .center - match it (Compose's own
         // Row default would be Top).
         val verticalAlignment = props?.get("alignment")?.jsonPrimitive?.contentOrNull
@@ -66,6 +69,9 @@ object HStack : ActionUIViewConstruction {
                         }
                     } else element.children.orEmpty().forEach { child ->
                         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
+                        // An EmptyView takes no place and no spacing, as in SwiftUI: it makes no
+                        // layout node, and a wrapping Box would be a child of its own.
+                        if (child.type == "EmptyView") return@forEach
                         // Wrap each child in a Box carrying its main-axis flexibility as
                         // parent data. The Box (not the element's own modifier) is the node
                         // the measure policy sees, so the data survives even when the element
@@ -84,6 +90,7 @@ object HStack : ActionUIViewConstruction {
                 measurePolicy = stackMeasurePolicy(
                     horizontal = true,
                     spacing = spacing,
+                    isDefaultSpacing = givenSpacing == null,
                     verticalAlignment = verticalAlignment,
                     horizontalAlignment = null,
                 ),

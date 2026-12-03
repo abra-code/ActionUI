@@ -40,7 +40,7 @@ import kotlinx.serialization.json.contentOrNull
  *   * `alignment` - position of each cell within its cell box, the nine
  *     SwiftUI names resolved by [parseAlignment]; defaults to `center`.
  *   * `horizontalSpacing` / `verticalSpacing` - gaps between columns / rows;
- *     default 0, the same "absent spacing adds nothing" stance as the stacks
+ *     default 0, as VStack's (an HStack given none takes SwiftUI's default)
  *     (SwiftUI's nil means "platform default spacing").
  *
  * **Runtime row insertion** is supported: `rows` is declared in
