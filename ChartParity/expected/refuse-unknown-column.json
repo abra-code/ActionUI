@@ -1,18 +1,18 @@
 {
   "cleaned": {"columns":[{"name":"t","type":"number"},{"name":"v","type":"number"}],"content":[{"content":[{"type":"LineMark","x":{"label":"T","value":"$t"},"y":{"label":"W","type":"string","value":"$w"}}],"type":"ForEach"}],"data":[[-5,-2.295],[-4,-3.228],[-3,-3.492],[-2,-3.024]]},
-  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,360,219],"x":{"domain":[-6,0],"end":360,"kind":"numbers","start":0,"transform":"linear"},"xScroll":null,"y":{"bands":["$w"],"end":219,"kind":"bands","start":0,"transform":"linear"},"yScroll":null},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,360,223],"x":{"domain":[-6,0],"end":360,"kind":"numbers","start":0,"transform":"linear"},"xScroll":null,"y":{"bands":["$w"],"end":223,"kind":"bands","start":0,"transform":"linear"},"yScroll":null},
   "primitives": [
     {"from":[0,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[360,0]},
-    {"from":[0,219],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[360,219]},
+    {"from":[0,223],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[360,223]},
     {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[4,0],"text":"$w"},
     {"from":[0,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[0,240]},
     {"from":[120,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[120,240]},
     {"from":[240,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[240,240]},
     {"from":[360,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[360,240]},
-    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[4,223],"text":"-6"},
-    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[124,223],"text":"-4"},
-    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[244,223],"text":"-2"},
-    {"ink":{"color":{"named":"blue"}},"kind":"path","path":[["M",[60,109.5]],["L",[120,109.5]],["L",[180,109.5]],["L",[240,109.5]]],"stroke":{"cap":"round","dash":[],"dashPhase":0,"join":"round","miterLimit":10,"width":2}}
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[4,227],"text":"-6"},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[124,227],"text":"-4"},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[244,227],"text":"-2"},
+    {"ink":{"color":{"named":"blue"}},"kind":"path","path":[["M",[60,111.5]],["L",[120,111.5]],["L",[180,111.5]],["L",[240,111.5]]],"stroke":{"cap":"round","dash":[],"dashPhase":0,"join":"round","miterLimit":10,"width":2}}
   ],
   "warnings": [
     "Chart: LineMark.y value '$w' looks like a column reference but names no column; plotting it as literal text"

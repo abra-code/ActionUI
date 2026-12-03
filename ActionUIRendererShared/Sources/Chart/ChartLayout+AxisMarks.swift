@@ -93,8 +93,9 @@ extension ChartLayout {
     }
 
     /// The height of a row of x labels: the room the plot leaves for it, which Swift Charts' default x
-    /// gridline runs through to its far side.
-    var xLabelRowHeight: Double { metrics.size("0").height + Self.labelGap * 2 }
+    /// gridline runs through to its far side. The gap to the plot, then a line of text rounded up to a
+    /// whole point (measured on macOS 27.2 and iOS 27.2: 18 for 14-point lines, 18 for 13.33).
+    var xLabelRowHeight: Double { Self.labelGap + metrics.size("0").height.rounded(.up) }
 
     // What ticks add to the room on an edge: a given length, and an automatic one on a y axis,
     // however long the labels there; they run on under the labels (measured on macOS 27).

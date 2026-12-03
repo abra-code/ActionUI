@@ -1,5 +1,7 @@
 package com.abracode.actionui.Helpers.Chart
 
+import kotlin.math.ceil
+
 /*
  Lays out a chart for a size: its marks, axes and gridlines as drawing primitives in points. The
  port of ActionUIRendererShared/Sources/Chart/ChartLayout.swift. No Compose here: text is measured
@@ -169,7 +171,9 @@ internal class ChartLayout(
             // Labels of bands sit in the plot and take none.
             val labeled = if (yBands) emptyList() else yGroups.filter { it.edge == edge && it.label != null }
             val widest = labeled.flatMap { it.ticks }.map { metrics.size(it.label).width }.swiftMaxOrNull() ?: 0.0
-            return (if (widest > 0) widest + labelGap * 2 else 0.0) + (if (hasY) tickRoom(spec.y, isX = false, edge, bands = yBands) else 0.0)
+            // The gap to the plot, then the widest label rounded up to a whole point, as an x label row
+            // (measured on macOS 27.2 and iOS 27.2: 4 + ceil of the widest label's frame).
+            return (if (widest > 0) labelGap + ceil(widest) else 0.0) + (if (hasY) tickRoom(spec.y, isX = false, edge, bands = yBands) else 0.0)
         }
 
         val yLabelsLeading = room(ChartAxisMarkPosition.leading)

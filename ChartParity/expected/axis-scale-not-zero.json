@@ -1,19 +1,19 @@
 {
   "cleaned": {"chartYScale":{"domain":{"automatic":{"includesZero":false}}},"columns":[{"name":"t","type":"number"},{"name":"v","type":"number"}],"content":[{"content":[{"type":"LineMark","x":{"label":"T","value":"$t"},"y":{"label":"V","value":"$v"}}],"type":"ForEach"}],"data":[[0,100],[1,101],[2,102],[3,103],[4,104],[5,105],[6,106],[7,107],[8,108],[9,109]]},
-  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,334,219],"x":{"domain":[0,10],"end":334,"kind":"numbers","start":0,"transform":"linear"},"xScroll":null,"y":{"domain":[100,110],"end":0,"kind":"numbers","start":219,"transform":"linear"},"yScroll":null},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,338,223],"x":{"domain":[0,10],"end":338,"kind":"numbers","start":0,"transform":"linear"},"xScroll":null,"y":{"domain":[100,110],"end":0,"kind":"numbers","start":223,"transform":"linear"},"yScroll":null},
   "primitives": [
-    {"from":[0,219],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[334,219]},
-    {"from":[0,109.5],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[334,109.5]},
-    {"from":[0,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[334,0]},
-    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[338,219],"text":"100"},
-    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[338,109.5],"text":"105"},
-    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[338,0],"text":"110"},
+    {"from":[0,223],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[338,223]},
+    {"from":[0,111.5],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[338,111.5]},
+    {"from":[0,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[338,0]},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[342,223],"text":"100"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[342,111.5],"text":"105"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[342,0],"text":"110"},
     {"from":[0,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[0,240]},
-    {"from":[167,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[167,240]},
-    {"from":[334,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[334,240]},
-    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[4,223],"text":"0"},
-    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[171,223],"text":"5"},
-    {"ink":{"color":{"named":"blue"}},"kind":"path","path":[["M",[0,219]],["L",[33.4,197.1]],["L",[66.8,175.2]],["L",[100.2,153.3]],["L",[133.6,131.4]],["L",[167,109.5]],["L",[200.4,87.6]],["L",[233.8,65.7]],["L",[267.2,43.8]],["L",[300.6,21.9]]],"stroke":{"cap":"round","dash":[],"dashPhase":0,"join":"round","miterLimit":10,"width":2}}
+    {"from":[169,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[169,240]},
+    {"from":[338,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[338,240]},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[4,227],"text":"0"},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[173,227],"text":"5"},
+    {"ink":{"color":{"named":"blue"}},"kind":"path","path":[["M",[0,223]],["L",[33.8,200.7]],["L",[67.6,178.4]],["L",[101.4,156.1]],["L",[135.2,133.8]],["L",[169,111.5]],["L",[202.8,89.2]],["L",[236.6,66.9]],["L",[270.4,44.6]],["L",[304.2,22.3]]],"stroke":{"cap":"round","dash":[],"dashPhase":0,"join":"round","miterLimit":10,"width":2}}
   ],
   "warnings": []
 }

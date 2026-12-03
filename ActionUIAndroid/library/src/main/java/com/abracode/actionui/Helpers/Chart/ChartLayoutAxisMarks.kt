@@ -1,6 +1,7 @@
 package com.abracode.actionui.Helpers.Chart
 
 import kotlin.math.abs
+import kotlin.math.ceil
 
 /*
  What an axis draws, Swift Charts' default marks or its AxisMarks: gridlines, ticks and labels.
@@ -89,9 +90,10 @@ internal fun ChartLayout.labelEdges(spec: ChartAxisSpec, isX: Boolean): Set<Char
 
 /**
  * The height of a row of x labels: the room the plot leaves for it, which Swift Charts' default x
- * gridline runs through to its far side.
+ * gridline runs through to its far side. The gap to the plot, then a line of text rounded up to a
+ * whole point (measured on macOS 27.2 and iOS 27.2: 18 for 14-point lines, 18 for 13.33).
  */
-internal val ChartLayout.xLabelRowHeight: Double get() = metrics.size("0").height + ChartLayout.labelGap * 2
+internal val ChartLayout.xLabelRowHeight: Double get() = ChartLayout.labelGap + ceil(metrics.size("0").height)
 
 /**
  * What ticks add to the room on an edge: a given length, and an automatic one on a y axis,

@@ -142,7 +142,9 @@ struct ChartLayout {
             // Labels of bands sit in the plot and take none.
             let labeled = yBands ? [] : yGroups.filter { $0.edge == edge && $0.label != nil }
             let widest = labeled.flatMap(\.ticks).map { metrics.size($0.label).width }.max() ?? 0
-            return (widest > 0 ? widest + Self.labelGap * 2 : 0) + (hasY ? tickRoom(spec.y, isX: false, edge, bands: yBands) : 0)
+            // The gap to the plot, then the widest label rounded up to a whole point, as an x label row
+            // (measured on macOS 27.2 and iOS 27.2: 4 + ceil of the widest label's frame).
+            return (widest > 0 ? Self.labelGap + widest.rounded(.up) : 0) + (hasY ? tickRoom(spec.y, isX: false, edge, bands: yBands) : 0)
         }
         let yLabelsLeading = room(.leading), yLabelsTrailing = room(.trailing)
         let leading = yLabelsLeading + titleRoom(.leading) + legendLeading

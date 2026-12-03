@@ -213,10 +213,10 @@ final class ChartLayoutTests: XCTestCase {
     // MARK: - Bars
 
     func testBandsAreInOrderOfUseAndABarTakesPartOfOne() {
-        // 306 wide less the widest label ("4", 6) and its two gaps (8) leaves 292, so bands of 97.33.
+        // 306 wide less the widest label ("4", 6) and its gap (4) leaves 296, so bands of 98.67.
         let found = rects(layout(chart([bar]), rows: [["Mon", "2"], ["Tue", "4"], ["Wed", "1"]]))
         XCTAssertEqual(found.count, 3)
-        let band = 292.0 / 3
+        let band = 296.0 / 3
         XCTAssertEqual(found[0].x + found[0].width / 2, band * 0.5, accuracy: 0.001)
         XCTAssertEqual(found[1].x + found[1].width / 2, band * 1.5, accuracy: 0.001)
         XCTAssertEqual(found[0].width, band * 0.7, accuracy: 0.001)
@@ -323,8 +323,8 @@ final class ChartLayoutTests: XCTestCase {
     }
 
     func testABarDimensionSetsItsWidth() {
-        // Labels of one digit: 300 wide less 6 and 8 is a plot of 286, so bands of 95.33.
-        let band = 286.0 / 3
+        // Labels of one digit: 300 wide less 6 and 4 is a plot of 290, so bands of 96.67.
+        let band = 290.0 / 3
         for (dimension, expected) in [(20 as Any, 20.0), (["ratio": 0.5] as Any, band / 2), (["inset": 10] as Any, band - 20)] {
             var mark = bar
             mark["width"] = dimension
@@ -485,12 +485,25 @@ final class ChartLayoutTests: XCTestCase {
         XCTAssertEqual(symbol?.side ?? 0, 11.28, accuracy: 0.01)
     }
 
+    func testLabelRoomIsTheGapAndTheLabelRoundedUpToAWholePoint() {
+        // Fractional text, as a real font gives: lines of 13.33 (iOS's 11 pt) and digits 5.8 wide. The x row is
+        // 4 + 14 and the y column 4 + 6 (measured on macOS 27.2 and iOS 27.2: 4 + ceil of the label's frame).
+        let fractional = ChartTextMetrics(
+            size: { ChartSize(width: Double($0.count) * 5.8, height: 13.33) },
+            number: metrics.number, formatted: metrics.formatted, date: metrics.date)
+        let spec = ChartDescription.parse(chart([bar]), logger: nil).spec
+        let geometry = ChartLayout.laidOut(spec, marks: ChartMarkResolver.resolve(spec, rows: [["Mon", "2"], ["Tue", "4"]]),
+                                           width: 300, height: 200, metrics: fractional).geometry
+        XCTAssertEqual(geometry.plot.height, 200 - 18, accuracy: 0.001, "the x row: 4 and 13.33 rounded up")
+        XCTAssertEqual(geometry.plot.width, 300 - 10, accuracy: 0.001, "the y column: 4 and 5.8 rounded up")
+    }
+
     func testAPointWithoutOneCoordinateIsInTheMiddleOfThePlot() {
         let mark: [String: Any] = ["type": "PointMark", "x": value("Day", "$day")]
         let center = layout(chart([mark]), rows: [["Mon"]], width: 300, height: 200).compactMap { primitive -> ChartPoint? in
             if case .symbol(_, let center, _, _) = primitive { return center } else { return nil }
         }.first
-        XCTAssertEqual(center?.y ?? 0, 91, accuracy: 0.001, "the middle of a plot of 182 above the labels")
+        XCTAssertEqual(center?.y ?? 0, 93, accuracy: 0.001, "the middle of a plot of 186 above the labels")
     }
 
     func testARuleAtAValueRunsAcrossThePlotInItsStroke() throws {
@@ -711,9 +724,9 @@ final class ChartLayoutTests: XCTestCase {
     func testARangeOfCategoriesRunsFromEdgeToEdge() throws {
         let area: [String: Any] = ["type": "AreaMark", "x": value("High", "$high"), "yStart": value("A", "$day"), "yEnd": value("B", "$team")]
         let found = points(try XCTUnwrap(fills(layout(chart([area]), rows: [["Mon", "1", "Tue"], ["Mon", "2", "Tue"]])).first))
-        // The plot runs from the chart's top to 202, above the 18 of x labels.
+        // The plot runs from the chart's top to 206, above the 14 of x labels.
         XCTAssertEqual(found[3].y, 0, accuracy: 0.001, "the top of the first band")
-        XCTAssertEqual(found[0].y, 202, accuracy: 0.001, "the bottom of the last band")
+        XCTAssertEqual(found[0].y, 206, accuracy: 0.001, "the bottom of the last band")
     }
 
     func testARangeAreaFillsBetweenItsTwoValues() throws {
@@ -1402,13 +1415,13 @@ final class ChartLayoutTests: XCTestCase {
     }
 
     func testCategoryLabelsOnYTakeNoRoomAndSitOnTheirBandsTopLine() throws {
-        let primitives = layout(chart([sideways]), rows: [["Mon", "1"], ["Tue", "2"]], height: 118)
+        let primitives = layout(chart([sideways]), rows: [["Mon", "1"], ["Tue", "2"]], height: 114)
         let found = rects(primitives)
         XCTAssertEqual(found[1].x + found[1].width, 306, accuracy: 0.001, "the plot takes the whole width: 2 is the top of 0...2")
         let mon = try XCTUnwrap(textPosition("Mon", in: primitives)), tue = try XCTUnwrap(textPosition("Tue", in: primitives))
         XCTAssertEqual(mon.x, 4, accuracy: 0.001, "inside the plot")
         let band = tue.y - mon.y
-        XCTAssertEqual(band, 50, accuracy: 0.001, "100 of plot in two bands: 18 below it, none above")
+        XCTAssertEqual(band, 50, accuracy: 0.001, "100 of plot in two bands: 14 below it, none above")
         XCTAssertEqual(mon.y, 0, accuracy: 0.001, "on the top line, the chart's top")
     }
 
@@ -1423,8 +1436,8 @@ final class ChartLayoutTests: XCTestCase {
     func testABarOnYSitsBelowItsLabelsRow() throws {
         // Measured with labels of 14: bands of 37.3 give a bar of 13.5, 27.6 down its band. The row
         // is a label and its gap, here 14.
-        let found = rects(layout(chart([sideways]), rows: [["Mon", "1"], ["Tue", "2"], ["Wed", "3"]], height: 130))
-        let band = (130 - 18.0) / 3
+        let found = rects(layout(chart([sideways]), rows: [["Mon", "1"], ["Tue", "2"], ["Wed", "3"]], height: 126))
+        let band = (126 - 14.0) / 3
         XCTAssertEqual(found[0].height, (band - 14) * 0.7, accuracy: 0.001)
         XCTAssertEqual(found[0].y + found[0].height / 2, 14 + (band - 14) / 2, accuracy: 0.001)
     }
@@ -1432,8 +1445,8 @@ final class ChartLayoutTests: XCTestCase {
     func testABarOnATightYAxisHasTheSizeOfTheMissingRoomAndRunsPastItsBand() {
         // Measured with a row of 18: bands of 12 give a bar of 4, 15 down; of 16 a bar of 1, 17 down.
         let rows = ["A", "B", "C", "D", "E", "F"].map { [$0, "1"] }
-        let found = rects(layout(chart([sideways]), rows: rows, height: 90))
-        let band = (90 - 18.0) / 6
+        let found = rects(layout(chart([sideways]), rows: rows, height: 86))
+        let band = (86 - 14.0) / 6
         XCTAssertEqual(found[0].height, (14 - band) * 0.7, accuracy: 0.001)
         XCTAssertEqual(found[0].y + found[0].height / 2, 14 + (band - 14) / 2, accuracy: 0.001)
     }
@@ -1446,7 +1459,7 @@ final class ChartLayoutTests: XCTestCase {
 
     func testAnotherMarkStaysAtTheBandsCenter() {
         let mark: [String: Any] = ["type": "PointMark", "x": value("High", "$high"), "y": value("Day", "$day")]
-        let found = centers(layout(chart([mark]), rows: [["Mon", "1"], ["Tue", "2"]], height: 118))
+        let found = centers(layout(chart([mark]), rows: [["Mon", "1"], ["Tue", "2"]], height: 114))
         XCTAssertEqual(found[0].y, 50 / 2, accuracy: 0.001)
     }
 
@@ -1454,7 +1467,7 @@ final class ChartLayoutTests: XCTestCase {
         func first(_ height: Any) -> ChartRect {
             var mark = sideways
             mark["height"] = height
-            return rects(layout(chart([mark]), rows: [["Mon", "1"], ["Tue", "2"]], height: 118))[0]
+            return rects(layout(chart([mark]), rows: [["Mon", "1"], ["Tue", "2"]], height: 114))[0]
         }
         let room = 50 - 14.0, middle = 14 + room / 2
         let fixed = first(10), ratio = first(["ratio": 0.5]), inset = first(["inset": 2])
@@ -1476,14 +1489,14 @@ final class ChartLayoutTests: XCTestCase {
 
     func testNoLabelsOnYBandsMeansNoRow() {
         let rows = [["Mon", "1"], ["Tue", "2"]]
-        let hidden = rects(layout(chart([sideways], ["chartYAxis": "hidden"]), rows: rows, height: 118))
+        let hidden = rects(layout(chart([sideways], ["chartYAxis": "hidden"]), rows: rows, height: 114))
         XCTAssertEqual(hidden[0].height, 50 * 0.7, accuracy: 0.001)
         XCTAssertEqual(hidden[0].y + hidden[0].height / 2, 25, accuracy: 0.001)
         let lines: [String: Any] = ["chartYAxis": [["type": "AxisMarks", "content": [["type": "AxisGridLine"]]]]]
-        let plain = rects(layout(chart([sideways], lines), rows: rows, height: 118))
+        let plain = rects(layout(chart([sideways], lines), rows: rows, height: 114))
         XCTAssertEqual(plain[0].height, 50 * 0.7, accuracy: 0.001, "no labels, so no row either")
         let onlyLabels: [String: Any] = ["chartYAxis": [["type": "AxisMarks", "content": [["type": "AxisValueLabel"]]]]]
-        let labeled = rects(layout(chart([sideways], onlyLabels), rows: rows, height: 118))
+        let labeled = rects(layout(chart([sideways], onlyLabels), rows: rows, height: 114))
         XCTAssertEqual(labeled[0].height, (50 - 14) * 0.7, accuracy: 0.001)
     }
 
@@ -1491,7 +1504,7 @@ final class ChartLayoutTests: XCTestCase {
         func place(_ anchor: String, position: String = "automatic") throws -> ChartPoint {
             let label: [String: Any] = ["type": "AxisValueLabel", "anchor": anchor]
             let axis: [String: Any] = ["chartYAxis": [["type": "AxisMarks", "position": position, "content": [label]]]]
-            return try XCTUnwrap(textPosition("Tue", in: layout(chart([sideways], axis), rows: [["Mon", "1"], ["Tue", "2"]], height: 118)))
+            return try XCTUnwrap(textPosition("Tue", in: layout(chart([sideways], axis), rows: [["Mon", "1"], ["Tue", "2"]], height: 114)))
         }
         let line = 50.0
         XCTAssertEqual(try place("top").x, 4, accuracy: 0.001)
@@ -1733,7 +1746,7 @@ final class ChartLayoutTests: XCTestCase {
         let primitives = legend(names: ["Mon", "Tue", "Wed", "Thu"], width: 40, height: 60)
         let plotBottom = rects(primitives).map { $0.y + $0.height }.max() ?? 0
         let rows = dots(primitives).map(\.center.y)
-        XCTAssertEqual(rows.min() ?? 0, plotBottom + 18 + 4 + 5, accuracy: 0.001, "the x labels' row and the gap come first")
+        XCTAssertEqual(rows.min() ?? 0, plotBottom + 14 + 4 + 5, accuracy: 0.001, "the x labels' row and the gap come first")
         XCTAssertGreaterThan(rows.max() ?? 0, 60)
     }
 
@@ -3545,7 +3558,7 @@ final class ChartLayoutTests: XCTestCase {
         let primitives = layout(chart([bar], ["chartXAxisLabel": "Days"]), rows: [["Mon", "1"]])
         let title = try XCTUnwrap(textPosition("Days", in: primitives)), label = try XCTUnwrap(textPosition("Mon", in: primitives))
         XCTAssertEqual(title.x, 0, accuracy: 0.001)
-        XCTAssertEqual(title.y, label.y + 10 + 4 + 8, accuracy: 0.001, "past the label and its gap, 8 off")
+        XCTAssertEqual(title.y, label.y + 10 + 8, accuracy: 0.001, "past the label, 8 off")
         XCTAssertLessThanOrEqual(title.y + 10, 220, "inside the chart")
     }
 
@@ -3570,8 +3583,8 @@ final class ChartLayoutTests: XCTestCase {
         let left = try XCTUnwrap(turned(leading))
         XCTAssertEqual(left.degrees, 90, "both sides read top to bottom, as measured")
         XCTAssertEqual(left.center.x, 5, accuracy: 0.001, "in the room of 18: the title of 10, then 8 to the plot")
-        XCTAssertEqual(rects(leading)[0].x, 18 + (306 - 18 - 26) * 0.15, accuracy: 0.001, "the plot moves over: the bar is 0.7 of it, centered")
-        XCTAssertEqual(left.center.y, 202 / 2, accuracy: 0.001, "the middle of the plot, from the chart's top to 202")
+        XCTAssertEqual(rects(leading)[0].x, 18 + (306 - 18 - 22) * 0.15, accuracy: 0.001, "the plot moves over: the bar is 0.7 of it, centered")
+        XCTAssertEqual(left.center.y, 206 / 2, accuracy: 0.001, "the middle of the plot, from the chart's top to 206")
         let trailing = layout(chart([bar], ["chartYAxisLabel": ["text": "Sales", "position": "trailing"]]), rows: [["Mon", "1"]])
         let right = try XCTUnwrap(turned(trailing))
         XCTAssertEqual(right.degrees, 90)
@@ -3582,7 +3595,7 @@ final class ChartLayoutTests: XCTestCase {
         func centerY(_ alignment: String) throws -> Double {
             try XCTUnwrap(turned(layout(chart([bar], ["chartYAxisLabel": ["text": "Sales", "position": "leading", "alignment": alignment]]), rows: [["Mon", "1"]]))).center.y
         }
-        let top = 0.0, bottom = 202.0, half = 15.0
+        let top = 0.0, bottom = 206.0, half = 15.0
         for alignment in ["top", "topLeading", "topTrailing"] {
             XCTAssertEqual(try centerY(alignment), top + half, accuracy: 0.001, "\(alignment): its start at the plot's top")
         }
@@ -3602,10 +3615,10 @@ final class ChartLayoutTests: XCTestCase {
             XCTAssertEqual(try x(alignment), 0, accuracy: 0.001, alignment)
         }
         for alignment in ["trailing", "topTrailing", "bottomTrailing"] {
-            XCTAssertEqual(try x(alignment), 280, accuracy: 0.001, alignment)
+            XCTAssertEqual(try x(alignment), 284, accuracy: 0.001, alignment)
         }
         for alignment in ["center", "top", "bottom"] {
-            XCTAssertEqual(try x(alignment), 140, accuracy: 0.001, alignment)
+            XCTAssertEqual(try x(alignment), 142, accuracy: 0.001, alignment)
         }
     }
 
@@ -3670,13 +3683,13 @@ final class ChartLayoutTests: XCTestCase {
         let axis: [String: Any] = ["chartXAxis": [["type": "AxisMarks", "position": "top"]], "chartXAxisLabel": ["text": "Days", "position": "top"]]
         let primitives = layout(chart([bar], axis), rows: [["Mon", "1"]])
         let plotTop = rects(primitives)[0].y
-        XCTAssertEqual(plotTop, 36, accuracy: 0.001, "a row of 18, 8 and the title of 10")
+        XCTAssertEqual(plotTop, 32, accuracy: 0.001, "a row of 14, 8 and the title of 10")
         XCTAssertEqual(try XCTUnwrap(textPosition("Days", in: primitives)).y, 10, accuracy: 0.001, "its bottom")
     }
 
     func testATitlesAlignmentAndSpacing() throws {
         let center = layout(chart([bar], ["chartXAxisLabel": ["text": "Days", "alignment": "center"]]), rows: [["Mon", "1"]])
-        XCTAssertEqual(try XCTUnwrap(textPosition("Days", in: center)).x, (306 - 26) / 2, accuracy: 0.001, "the middle of the plot, less labels of 18 and their gaps")
+        XCTAssertEqual(try XCTUnwrap(textPosition("Days", in: center)).x, (306 - 22) / 2, accuracy: 0.001, "the middle of the plot, less labels of 18 and their gap")
         let far = layout(chart([bar], ["chartXAxisLabel": ["text": "Days", "spacing": 20]]), rows: [["Mon", "1"]])
         let near = layout(chart([bar], ["chartXAxisLabel": "Days"]), rows: [["Mon", "1"]])
         XCTAssertLessThan(try XCTUnwrap(textPosition("Mon", in: far)).y, try XCTUnwrap(textPosition("Mon", in: near)).y, "more room under the plot")
