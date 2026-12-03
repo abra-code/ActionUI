@@ -1,25 +1,28 @@
 package com.abracode.actionui.Helpers
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.applyInnerProperties
 import com.abracode.actionui.Common.applyOuterProperties
+import com.abracode.actionui.Common.expandsAlong
+import com.abracode.actionui.Common.parseColumnAlignment
+import com.abracode.actionui.Common.parseRowAlignment
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -59,23 +62,41 @@ internal fun ignoresSafeAreaModifier(properties: JsonObject?): Modifier {
  * `navigationTitle` - e.g. a plain `VStack` root). SwiftUI insets the root content by
  * the safe area automatically; Android draws edge-to-edge, so without this a bare root
  * sits under the status / navigation bars (and behind a display cutout). Returns the
- * `safeDrawing` padding so the root matches SwiftUI - UNLESS the root already manages
- * its own insets: it declares `ignoresSafeArea` (its [ignoresSafeAreaModifier] then
- * consumes the chosen edges) or a `safeAreaInset` (which needs the raw insets to place
- * its bar). A root WITH toolbar chrome is excluded by the caller - its `Scaffold`
+ * `safeDrawing` padding so the root matches SwiftUI - UNLESS the root declares
+ * `ignoresSafeArea` (its [ignoresSafeAreaModifier] then consumes the chosen edges). A root
+ * with a `safeAreaInset` is padded on every edge but the inset's: its bar pads that edge
+ * itself. A root WITH toolbar chrome is excluded by the caller - its `Scaffold`
  * already insets the system bars. `safeDrawing` includes the IME, so a focused field
  * is kept above the keyboard, matching SwiftUI's default keyboard avoidance.
  */
 @Composable
 internal fun rootSafeAreaModifier(element: ActionUIElement): Modifier {
-    val managesOwnInsets = element.safeAreaInset != null || run {
+    val ignores = run {
         val v = element.properties?.get("ignoresSafeArea")
         (v is JsonPrimitive && v.booleanOrNull == true) || v is JsonObject
     }
-    return if (managesOwnInsets) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+    if (ignores) return Modifier
+    // A root with a safeAreaInset: its bar pads its own edge's system inset; the other edges still keep
+    // the content in the safe area, as SwiftUI does (it ran under the status bar).
+    val inset = element.safeAreaInset ?: return Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+    val others = when (inset.properties?.stringProperty("safeAreaEdge") ?: "bottom") {
+        "top" -> WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+        "leading" -> WindowInsetsSides.End + WindowInsetsSides.Vertical
+        "trailing" -> WindowInsetsSides.Start + WindowInsetsSides.Vertical
+        else -> WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+    }
+    return Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(others))
 }
 
-/** Wraps [element] so its `safeAreaInset` view sits at an edge and the content takes the rest. */
+/**
+ * Lays [element] out with its `safeAreaInset` view beside it, as SwiftUI's `safeAreaInset(edge:alignment:
+ * spacing:)` does (measured on iOS, fixtures safearea-*): the bar at the edge (bottom by default), its
+ * `safeAreaSpacing` (8 by default) away from the content, aligned across by `safeAreaAlignment` (center by
+ * default); the content offered what is left along that axis and keeping its own frame; the whole as large
+ * as the content plus the spacing and the bar along the axis, and as the larger of the two across it, the
+ * content centered across. The element's own frame and decorations go on the content (the inner half),
+ * its outer properties on the whole. The bar clears that edge's system inset ([windowInsetsPadding]).
+ */
 @Composable
 internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
     element: ActionUIElement,
@@ -94,40 +115,106 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
         "trailing" -> WindowInsetsSides.End
         else -> WindowInsetsSides.Bottom
     }
-    // The inset bar clears that edge's system inset; the content fills the remaining space.
-    val bar: @Composable () -> Unit = {
-        ElementContent(inset, logger, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(barSide)))
-    }
+    val vertical = edge != "leading" && edge != "trailing"
     val barFirst = edge == "top" || edge == "leading"
-    // The wrapper (Column/Row) carries the element's full size + decoration (frame / background /
-    // cornerRadius via applyInnerProperties) so the container is bounded: the weighted bar/content split
-    // needs a height to divide, and the frame is an *inner* property, so it must sit on the wrapper here
-    // rather than on the content (where it cannot size the Column). The content is then built bare and
-    // greedy, filling the remaining (weighted) space. The bound comes from the frame, so an unbounded
-    // parent (a scrolling demo host) needs one - use frame.maxHeight "infinity" to fill a bounded
-    // window root, as elsewhere.
-    val carrier = modifier
-        .applyOuterProperties(element.properties, logger, animator)
-        .applyInnerProperties(element.properties, logger, animator, MaterialTheme.colorScheme, element)
-
-    if (edge == "top" || edge == "bottom") {
-        Column(carrier) {
-            if (barFirst) bar()
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                BuildView(element, Modifier.fillMaxSize())
-            }
-            if (!barFirst) bar()
+    val spacing = (inset.properties?.numberProperty("safeAreaSpacing") ?: SAFE_AREA_DEFAULT_SPACING).toFloat().dp
+    val alignmentName = inset.properties?.stringProperty("safeAreaAlignment")
+    val acrossBar = alignmentName?.let { if (vertical) parseColumnAlignment(it, logger) else null } ?: Alignment.CenterHorizontally
+    val downBar = alignmentName?.let { if (!vertical) parseRowAlignment(it, logger) else null } ?: Alignment.CenterVertically
+    val colorScheme = MaterialTheme.colorScheme
+    // The element's background and overlay views cover the content, the safe area the inset leaves. One that
+    // ignores the safe area on the inset's edge and fills along that axis covers the bar's area too; a fixed
+    // one stays aligned within the content; the bar draws above them all - as in SwiftUI (measured on iOS,
+    // ignoressafearea-background-under-inset, -overlay-under-inset, -other-edge, -fixed-bottom). The
+    // element's frame and padding are the content's.
+    fun reaches(decoration: ActionUIElement?) = decoration != null &&
+        ignoresSafeAreaEdge(decoration.properties, edge) &&
+        expandsAlong(decoration, horizontal = !vertical, stackHorizontal = null)
+    val wholeBackground = element.background?.takeIf { reaches(it) }
+    val wholeOverlay = element.overlay?.takeIf { reaches(it) }
+    val inner = element.copy(
+        background = element.background?.takeIf { !reaches(it) },
+        overlay = element.overlay?.takeIf { !reaches(it) },
+    )
+    Layout(
+        // One slot each, as a slot may hold no layout node (an EmptyView) or several (a Group).
+        contents = listOf(
+            {
+                // The element itself, with its frame, padding, paint and the decorations within the safe area.
+                DecorationsAround(inner, Modifier) { contentCarrier ->
+                    BuildView(element, contentCarrier.applyInnerProperties(element.properties, logger, animator, colorScheme, element))
+                }
+            },
+            { ElementContent(inset, logger, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(barSide))) },
+            { wholeBackground?.let { ElementContent(it, logger) } },
+            { wholeOverlay?.let { ElementContent(it, logger) } },
+        ),
+        modifier = modifier.applyOuterProperties(element.properties, logger, animator),
+    ) { slots, constraints ->
+        val gap = spacing.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val bar = SlotPlaceables(slots[1].map { it.measure(loose) })
+        val barMain = if (vertical) bar.height else bar.width
+        fun less(value: Int): Int = if (value == Constraints.Infinity) value else maxOf(0, value - barMain - gap)
+        val contentConstraints = if (vertical) {
+            Constraints(
+                minWidth = constraints.minWidth, maxWidth = constraints.maxWidth,
+                minHeight = minOf(less(constraints.minHeight), less(constraints.maxHeight)),
+                maxHeight = less(constraints.maxHeight),
+            )
+        } else {
+            Constraints(
+                minWidth = minOf(less(constraints.minWidth), less(constraints.maxWidth)),
+                maxWidth = less(constraints.maxWidth),
+                minHeight = constraints.minHeight, maxHeight = constraints.maxHeight,
+            )
         }
-    } else {
-        Row(carrier) {
-            if (barFirst) bar()
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                BuildView(element, Modifier.fillMaxSize())
+        val content = SlotPlaceables(slots[0].map { it.measure(contentConstraints) })
+        val width = maxOf(constraints.minWidth, if (vertical) maxOf(content.width, bar.width) else content.width + gap + bar.width)
+        val height = maxOf(constraints.minHeight, if (vertical) content.height + gap + bar.height else maxOf(content.height, bar.height))
+        // The decorations that reach into the bar's area cover the whole.
+        val background = slots[2].map { it.measure(Constraints.fixed(width, height)) }
+        val overlay = slots[3].map { it.measure(Constraints.fixed(width, height)) }
+        layout(width, height) {
+            background.forEach { it.placeRelative(0, 0) }
+            if (vertical) {
+                val contentY = if (barFirst) bar.height + gap else 0
+                val barY = if (barFirst) 0 else content.height + gap
+                content.place(this, (width - content.width) / 2, contentY)
+                overlay.forEach { it.placeRelative(0, 0) }
+                // In left-to-right terms: placeRelative mirrors it in a right-to-left layout.
+                bar.place(this, acrossBar.align(bar.width, width, LayoutDirection.Ltr), barY)
+            } else {
+                val contentX = if (barFirst) bar.width + gap else 0
+                val barX = if (barFirst) 0 else content.width + gap
+                content.place(this, contentX, (height - content.height) / 2)
+                overlay.forEach { it.placeRelative(0, 0) }
+                bar.place(this, barX, downBar.align(bar.height, height))
             }
-            if (!barFirst) bar()
         }
     }
 }
+
+/**
+ * The nodes of one slot of the safe-area layout, measured alike: none (an EmptyView) is 0 by 0, several (a
+ * Group) are as large as the largest and start at the slot's corner. A node larger than its constraints (a
+ * fixed frame wider than the room keeps its size) counts at its real size, as in a stack (StackSlot).
+ */
+private class SlotPlaceables(private val placeables: List<Placeable>) {
+    val width = placeables.maxOfOrNull { maxOf(it.width, it.measuredWidth) } ?: 0
+    val height = placeables.maxOfOrNull { maxOf(it.height, it.measuredHeight) } ?: 0
+
+    /** Places the nodes with the slot's corner at [x], [y] (in left-to-right terms, mirrored right to left). */
+    fun place(scope: Placeable.PlacementScope, x: Int, y: Int) = with(scope) {
+        // A node larger than its constraints is centered on its constrained box: place it half its excess on.
+        placeables.forEach {
+            it.placeRelative(x + maxOf(0, (it.measuredWidth - it.width) / 2), y + maxOf(0, (it.measuredHeight - it.height) / 2))
+        }
+    }
+}
+
+/** SwiftUI's spacing between a safe-area inset view and the content, when `safeAreaSpacing` is not given. */
+internal const val SAFE_AREA_DEFAULT_SPACING = 8.0
 
 private fun safeAreaSides(edges: String): WindowInsetsSides = when (edges) {
     "top" -> WindowInsetsSides.Top
@@ -137,4 +224,20 @@ private fun safeAreaSides(edges: String): WindowInsetsSides = when (edges) {
     "horizontal" -> WindowInsetsSides.Horizontal
     "vertical" -> WindowInsetsSides.Vertical
     else -> WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
+}
+
+/** Whether [properties]' `ignoresSafeArea` covers the safe-area inset's [edge] ("top", "bottom", "leading", "trailing"). */
+private fun ignoresSafeAreaEdge(properties: JsonObject?, edge: String): Boolean {
+    val value = properties?.get("ignoresSafeArea") ?: return false
+    val edges = when {
+        value is JsonPrimitive && value.booleanOrNull == true -> "all"
+        value is JsonObject -> (value["edges"] as? JsonPrimitive)?.contentOrNull ?: "all"
+        else -> return false
+    }
+    return when (edges) {
+        "all" -> true
+        "vertical" -> edge == "top" || edge == "bottom"
+        "horizontal" -> edge == "leading" || edge == "trailing"
+        else -> edges == edge
+    }
 }

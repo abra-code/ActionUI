@@ -204,4 +204,19 @@ class StackChildClassificationTest {
         val titled = element("""{"type":"GroupBox","properties":{"title":"T"},"children":[{"type":"Color","properties":{"frame":{"maxHeight":40}}}]}""")
         assertTrue("its title's height is not in the tree", stackRange(titled, horizontal = false) == null)
     }
+
+    // With a safeAreaInset the element is its content (with its frame) plus the spacing and the inset
+    // along the inset's edge (iOS: a Color capped at 100 with a 40 bar below takes 148 of a 400 VStack;
+    // fixture safearea-capped-content), and the larger of the two across it.
+    @Test
+    fun `a safeAreaInset adds the spacing and the bar along its edge, the larger across`() {
+        val capped = element("""{"type":"Color","properties":{"frame":{"maxHeight":100}},"safeAreaInset":{"type":"Color","properties":{"frame":{"height":40}}}}""")
+        val down = stackChildDataFor(capped, horizontal = false)
+        assertTrue(down.fill && down.maxMainDp == 148f && down.minMainDp == 48f)
+        val fixed = element("""{"type":"Color","properties":{"frame":{"width":60,"height":50}},"safeAreaInset":{"type":"Color","properties":{"frame":{"width":80,"height":20},"safeAreaSpacing":0}}}""")
+        assertTrue(stackChildDataFor(fixed, horizontal = false).let { !it.fill && it.fixedMainDp == 70f })
+        assertTrue("across a bottom inset: the larger", stackChildDataFor(fixed, horizontal = true).let { !it.fill && it.fixedMainDp == 80f })
+        val greedyBar = element("""{"type":"Color","properties":{"frame":{"width":60,"height":50}},"safeAreaInset":{"type":"Color"}}""")
+        assertTrue("a filling bar makes the whole fill, with no cap", stackChildDataFor(greedyBar, horizontal = false).let { it.fill && it.maxMainDp == null })
+    }
 }

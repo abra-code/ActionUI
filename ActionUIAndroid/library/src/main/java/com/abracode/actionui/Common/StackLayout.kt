@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.abracode.actionui.Helpers.SAFE_AREA_DEFAULT_SPACING
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -125,6 +126,9 @@ private val GREEDY_LEAF_TYPES = setOf("TextField", "SecureField", "TextEditor")
  * not make it flexible.
  */
 internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): StackChildData {
+    // With a safeAreaInset the frame sizes the content only (Helpers/SafeAreaHelper.kt): the element is the
+    // content plus the spacing and the bar, so its frame is not its size in the stack.
+    element.safeAreaInset?.let { return safeAreaStackChildData(element.copy(safeAreaInset = null), it, horizontal) }
     val props = element.properties
     val frame = props?.get("frame") as? JsonObject
     val fixedKey = if (horizontal) "width" else "height"
@@ -188,6 +192,39 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         fill = fill,
         crossFill = crossFill,
         isSpacer = element.type == "Spacer",
+    )
+}
+
+/**
+ * The [StackChildData] of an element with a safeAreaInset view (Helpers/SafeAreaHelper.kt): its [content] (the
+ * element with its frame) and the [inset] view side by side, the content plus the spacing and the inset along
+ * the inset's edge, the larger of the two across it. Flexible when either is; a size, a minimum or a cap only
+ * where both give one (a child of natural size is not known here). With the content's frame alone, a capped
+ * content cut the whole to its cap and the inset took its room (measured on iOS, safearea-capped-content).
+ */
+private fun safeAreaStackChildData(content: ActionUIElement, inset: ActionUIElement, horizontal: Boolean): StackChildData {
+    val ofContent = stackChildDataFor(content, horizontal)
+    val ofInset = stackChildDataFor(inset, horizontal)
+    val edge = (inset.properties?.get("safeAreaEdge") as? JsonPrimitive)?.contentOrNull
+    val along = (edge == "leading" || edge == "trailing") == horizontal
+    val spacing = if (along) {
+        ((inset.properties?.get("safeAreaSpacing") as? JsonPrimitive)?.doubleOrNull ?: SAFE_AREA_DEFAULT_SPACING).toFloat()
+    } else 0f
+    fun combine(a: Float?, b: Float?): Float? =
+        if (a == null || b == null) null else if (along) a + spacing + b else maxOf(a, b)
+    // The most each takes: a flexible one its cap (none: no limit), another its fixed size (none: not known).
+    fun cap(data: StackChildData): Float? = if (data.fill) data.maxMainDp else data.fixedMainDp
+    fun least(data: StackChildData): Float? = data.fixedMainDp ?: data.minMainDp
+    val fill = ofContent.fill || ofInset.fill
+    val leastOfContent = least(ofContent)
+    val leastOfInset = least(ofInset)
+    return StackChildData(
+        fixedMainDp = if (fill) null else combine(ofContent.fixedMainDp, ofInset.fixedMainDp),
+        minMainDp = if (leastOfContent == null && leastOfInset == null) null
+            else combine(leastOfContent ?: 0f, leastOfInset ?: 0f),
+        maxMainDp = if (fill) combine(cap(ofContent), cap(ofInset)) else null,
+        fill = fill,
+        crossFill = ofContent.crossFill || ofInset.crossFill,
     )
 }
 

@@ -292,10 +292,24 @@ internal fun ActionUIViewConstruction.BuildViewWithDecorations(
     // Captured here (in composition) so the inner-property appliers can resolve
     // Apple semantic color names to adaptive Material roles - see applyInnerProperties.
     val colorScheme = MaterialTheme.colorScheme
+    DecorationsAround(element, modifier) { carrier ->
+        BuildView(element, carrier.applyInnerProperties(element.properties, logger, animator, colorScheme, element))
+    }
+}
+
+/**
+ * Draws [element]'s `background` and `overlay` views around [body], which is handed the modifier to
+ * carry: [modifier] itself when the element has neither (no extra node), else a Box carrying [modifier]
+ * with the decorations sized against [body] (BuildViewWithDecorations; the safe-area layout decorates the
+ * content and its inset view together, as SwiftUI does).
+ */
+@Composable
+internal fun DecorationsAround(element: ActionUIElement, modifier: Modifier, body: @Composable (Modifier) -> Unit) {
+    val logger = LocalActionUILogger.current
     val overlayElement = element.overlay
     val backgroundElement = element.background
     if (overlayElement == null && backgroundElement == null) {
-        BuildView(element, modifier.applyInnerProperties(element.properties, logger, animator, colorScheme, element))
+        body(modifier)
         return
     }
 
@@ -305,7 +319,7 @@ internal fun ActionUIViewConstruction.BuildViewWithDecorations(
         backgroundElement?.let {
             ElementContent(it, logger, decorationModifier(element.properties, "backgroundAlignment", it, logger))
         }
-        BuildView(element, Modifier.applyInnerProperties(element.properties, logger, animator, colorScheme, element))
+        body(Modifier)
         overlayElement?.let {
             ElementContent(it, logger, decorationModifier(element.properties, "overlayAlignment", it, logger))
         }
