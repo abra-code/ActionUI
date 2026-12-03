@@ -6,6 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import com.abracode.actionui.Helpers.stringProperty
+import com.abracode.actionui.Helpers.rememberActionDispatch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -57,7 +61,7 @@ import java.util.Locale
  * selected; marks that read `"$selection"` draw it. A chart without an id has no view
  * model: it draws its authored description, its inline `data` as the rows.
  *
- * Not drawn yet: annotations, and selecting or scrolling by touch.
+ * Selection and scrolling by touch and mouse: [ChartInput]. Not drawn yet: annotations.
  */
 object Chart : ActionUIViewConstruction {
     override val valueType = ActionUIValueType.STRING
@@ -117,20 +121,6 @@ object Chart : ActionUIViewConstruction {
         val data = description["data"] as? JsonArray ?: return null
         viewModel.propertyOverrides["chart"] = JsonObject(description - "data")
         return ChartDescription.rowStrings(data)
-    }
-
-    /** What one chart draws, kept across compositions: the layout at the last size, and the scroll windows' places. */
-    private class ChartDrawState {
-        // The inputs of the last layout: the spec and marks by identity (remember keeps them while
-        // they are the same), the rest by value.
-        var spec: ChartSpec? = null
-        var marks: ChartResolvedMarks? = null
-        var key: List<Any?>? = null
-        var primitives: List<ChartPrimitive> = emptyList()
-        var geometry = ChartGeometry()
-        var scrollSpec: ChartScrollSpec? = null
-        var scroll: Pair<Double?, Double?> = null to null
-        var reportedMarks: ChartResolvedMarks? = null
     }
 
     /** The length a chart takes along an axis that offers no room (a scroll's), as a greedy view's ideal one is. */
@@ -195,7 +185,15 @@ object Chart : ActionUIViewConstruction {
         val marks = remember(spec, rows, selectionValue, calendar) {
             ChartMarkResolver.resolve(spec, rows, ChartSelectionCodec.decode(selectionValue, spec.selection))
         }
-        val state = remember { ChartDrawState() }
+        val state = remember { ChartViewState() }
+        state.spec = spec
+        state.marks = marks
+        state.viewModel = viewModel
+        state.viewID = element.id
+        state.valueChangeActionID = element.properties?.stringProperty("valueChangeActionID")
+        state.continuous = element.properties?.stringProperty("selectionActionTiming") == "continuous"
+        state.dispatch = rememberActionDispatch()
+        state.scope = rememberCoroutineScope()
         LaunchedEffect(marks) {
             if (state.reportedMarks?.let { it.skippedRows == marks.skippedRows && it.firstSkip == marks.firstSkip } != true) {
                 val first = marks.firstSkip
@@ -215,7 +213,11 @@ object Chart : ActionUIViewConstruction {
         val foreground = LocalContentColor.current
         val colorScheme = MaterialTheme.colorScheme
         val zoneID = calendar.zone.id
-        Canvas(modifier = modifier.chartFill()) {
+        val input = Modifier
+            .pointerInput(state) { with(ChartInput) { handlePresses(state) } }
+            .pointerInput(state) { with(ChartInput) { handleMouse(state) } }
+        Canvas(modifier = modifier.chartFill().then(input)) {
+            state.redraw.intValue
             val scale = density.density
             if (scale <= 0f || size.width <= 0f || size.height <= 0f) return@Canvas
             val width = (size.width / scale).toDouble()
@@ -223,11 +225,11 @@ object Chart : ActionUIViewConstruction {
             val text = ChartAxisText(density.fontScale)
             // Laid out again only after the chart, the size or the text changed.
             val key = listOf(width, height, density.fontScale, locale, zoneID)
-            if (state.spec !== spec || state.marks !== marks || state.key != key) {
+            if (state.laidSpec !== spec || state.laidMarks !== marks || state.key != key) {
                 val (primitives, geometry) = ChartLayout.laidOut(spec, marks, width, height, chartTextMetrics(text, locale, zoneID),
                                                                  state.scroll, ChartLayoutDefaults.iOS)
-                state.spec = spec
-                state.marks = marks
+                state.laidSpec = spec
+                state.laidMarks = marks
                 state.key = key
                 state.primitives = primitives
                 state.geometry = geometry
