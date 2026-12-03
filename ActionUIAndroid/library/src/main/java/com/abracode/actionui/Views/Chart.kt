@@ -1,23 +1,31 @@
 package com.abracode.actionui.Views
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.input.pointer.pointerInput
-import com.abracode.actionui.Helpers.stringProperty
-import com.abracode.actionui.Helpers.rememberActionDispatch
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIModel
@@ -28,17 +36,24 @@ import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.PlatformFilter
 import com.abracode.actionui.Common.ViewModel
+import com.abracode.actionui.Helpers.Chart.ChartAnnotationPlacement
+import com.abracode.actionui.Helpers.Chart.ChartAnnotationSpec
 import com.abracode.actionui.Helpers.Chart.ChartCalendar
 import com.abracode.actionui.Helpers.Chart.ChartDescription
 import com.abracode.actionui.Helpers.Chart.ChartGeometry
 import com.abracode.actionui.Helpers.Chart.ChartLayout
 import com.abracode.actionui.Helpers.Chart.ChartLayoutDefaults
+import com.abracode.actionui.Helpers.Chart.ChartMarkModifier
 import com.abracode.actionui.Helpers.Chart.ChartMarkResolver
-import com.abracode.actionui.Helpers.Chart.ChartPrimitive
+import com.abracode.actionui.Helpers.Chart.ChartRect
 import com.abracode.actionui.Helpers.Chart.ChartResolvedMarks
-import com.abracode.actionui.Helpers.Chart.ChartScrollSpec
 import com.abracode.actionui.Helpers.Chart.ChartSelectionCodec
+import com.abracode.actionui.Helpers.Chart.ChartSize
 import com.abracode.actionui.Helpers.Chart.ChartSpec
+import com.abracode.actionui.Helpers.Chart.swiftRounded
+import com.abracode.actionui.Helpers.TemplateHelper
+import com.abracode.actionui.Helpers.rememberActionDispatch
+import com.abracode.actionui.Helpers.stringProperty
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -61,7 +76,13 @@ import java.util.Locale
  * selected; marks that read `"$selection"` draw it. A chart without an id has no view
  * model: it draws its authored description, its inline `data` as the rows.
  *
- * Selection and scrolling by touch and mouse: [ChartInput]. Not drawn yet: annotations.
+ * Selection and scrolling by touch and mouse: [ChartInput].
+ *
+ * Annotations (ChartAnnotations): each is the element in its "content" shown with its mark's row,
+ * as a template row is (TemplateHelper.BuildTemplateRow: its controls act with the chart's id and
+ * the row as viewPartID, -1 outside a ForEach), placed beside its mark at each layout and drawn over
+ * the marks. A view is kept while its mark's row and content stay the same; past 1000 annotations
+ * the chart draws its marks without them, with a warning, as on Apple.
  */
 object Chart : ActionUIViewConstruction {
     override val valueType = ActionUIValueType.STRING
@@ -126,17 +147,45 @@ object Chart : ActionUIViewConstruction {
     /** The length a chart takes along an axis that offers no room (a scroll's), as a greedy view's ideal one is. */
     private val IDEAL_LENGTH = 10.dp
 
+    /** Swift Charts' limit, past which a chart draws its marks without annotations (ChartRenderCache). */
+    internal const val MAX_ANNOTATIONS = 1000
+
+    /** One annotation view: the `ordinal`th annotation of mark instance `instance`, shown with `cells` of row `row`. */
+    private data class AnnotationView(
+        val instance: Int, val ordinal: Int, val spec: ChartAnnotationSpec, val row: Int, val cells: List<String>,
+    )
+
+    /** The layout id of an annotation view: its mark instance and ordinal, as ChartAnnotationFrame names them. */
+    private data class AnnotationID(val instance: Int, val ordinal: Int)
+
+    /** The annotation views of `marks`, in order; empty past [MAX_ANNOTATIONS]. */
+    private fun annotationViews(marks: ChartResolvedMarks): List<AnnotationView> {
+        val views = mutableListOf<AnnotationView>()
+        marks.instances.forEachIndexed { index, instance ->
+            var ordinal = 0
+            for (modifier in instance.mark.modifiers) {
+                if (modifier !is ChartMarkModifier.annotation) continue
+                // As on Apple (ChartContentBuilder): one that reads no row gets none, and -1 as its row.
+                val spec = modifier.spec
+                val row = if (spec.readsRows) instance.row ?: -1 else -1
+                views.add(AnnotationView(index, ordinal, spec, row, if (spec.readsRows) instance.annotationRow else emptyList()))
+                ordinal += 1
+            }
+        }
+        return if (views.size > MAX_ANNOTATIONS) emptyList() else views
+    }
+
     /**
-     * Greedy: all the room a bounded axis offers; on an unbounded one (a scroll's) the minimum a
-     * frame asks for, at least [IDEAL_LENGTH]. (fillMaxSize leaves a Canvas 0 long there: Canvas is
-     * a Spacer, which takes only a fixed size.)
+     * Where annotation views are seen: anywhere, past the chart's edges too, as Swift Charts draws
+     * them; along a scrolling axis only the plot, where the marks stop, so the views of marks out of
+     * the window go with them.
      */
-    private fun Modifier.chartFill(): Modifier = layout { measurable, constraints ->
-        val ideal = IDEAL_LENGTH.roundToPx()
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else maxOf(constraints.minWidth, ideal)
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else maxOf(constraints.minHeight, ideal)
-        val placeable = measurable.measure(Constraints.fixed(width, height))
-        layout(width, height) { placeable.place(0, 0) }
+    private fun annotationRoom(geometry: ChartGeometry): ChartRect {
+        val reach = 100_000.0
+        var room = ChartRect(-reach, -reach, geometry.chart.width + 2 * reach, geometry.chart.height + 2 * reach)
+        if (geometry.xScroll != null) room = room.copy(x = geometry.plot.x, width = geometry.plot.width)
+        if (geometry.yScroll != null) room = room.copy(y = geometry.plot.y, height = geometry.plot.height)
+        return room
     }
 
     /** The chart calendar in the user's zone and week, which the description's dates are read in. */
@@ -209,39 +258,118 @@ object Chart : ActionUIViewConstruction {
             state.scroll = null to null
         }
 
-        val density = LocalDensity.current
+        val annotations = remember(marks) { annotationViews(marks) }
+        val annotationCount = remember(marks) {
+            marks.instances.sumOf { instance -> instance.mark.modifiers.count { it is ChartMarkModifier.annotation } }
+        }
+        LaunchedEffect(annotationCount > MAX_ANNOTATIONS) {
+            if (annotationCount > MAX_ANNOTATIONS) {
+                logger.log("Chart ${element.id}: $annotationCount annotations (more than $MAX_ANNOTATIONS); drawing the marks without them", LoggerLevel.warning)
+            }
+        }
+
         val foreground = LocalContentColor.current
         val colorScheme = MaterialTheme.colorScheme
         val zoneID = calendar.zone.id
         val input = Modifier
             .pointerInput(state) { with(ChartInput) { handlePresses(state) } }
             .pointerInput(state) { with(ChartInput) { handleMouse(state) } }
-        Canvas(modifier = modifier.chartFill().then(input)) {
-            state.redraw.intValue
-            val scale = density.density
-            if (scale <= 0f || size.width <= 0f || size.height <= 0f) return@Canvas
-            val width = (size.width / scale).toDouble()
-            val height = (size.height / scale).toDouble()
-            val text = ChartAxisText(density.fontScale)
-            // Laid out again only after the chart, the size or the text changed.
-            val key = listOf(width, height, density.fontScale, locale, zoneID)
-            if (state.laidSpec !== spec || state.laidMarks !== marks || state.key != key) {
-                val (primitives, geometry) = ChartLayout.laidOut(spec, marks, width, height, chartTextMetrics(text, locale, zoneID),
-                                                                 state.scroll, ChartLayoutDefaults.iOS)
-                state.laidSpec = spec
-                state.laidMarks = marks
-                state.key = key
-                state.primitives = primitives
-                state.geometry = geometry
-                state.scroll = geometry.xScroll?.leading to geometry.yScroll?.leading
-            }
-            drawIntoCanvas { canvas ->
-                val native = canvas.nativeCanvas
-                val saved = native.save()
-                native.scale(scale, scale)
-                ChartDrawing(native, text, foreground, colorScheme).draw(state.primitives)
-                native.restoreToCount(saved)
+        // Made again with what the measure policy lays the chart out from: a layout made again at the
+        // same size invalidates no draw by itself, and a lambda that captures none of them is kept.
+        val drawing = remember(spec, marks, locale, zoneID, foreground, colorScheme) {
+            Modifier.drawWithContent {
+                state.redraw.intValue
+                val scale = density
+                val text = state.text
+                if (scale > 0f && size.width > 0f && size.height > 0f && text != null) {
+                    drawIntoCanvas { canvas ->
+                        val native = canvas.nativeCanvas
+                        val saved = native.save()
+                        native.scale(scale, scale)
+                        ChartDrawing(native, text, foreground, colorScheme).draw(state.primitives)
+                        native.restoreToCount(saved)
+                    }
+                }
+                // The annotations, over the marks, cut off only where a scrolling axis's window ends.
+                val room = annotationRoom(state.geometry)
+                clipRect((room.x * scale).toFloat(), (room.y * scale).toFloat(), ((room.x + room.width) * scale).toFloat(),
+                         ((room.y + room.height) * scale).toFloat()) {
+                    this@drawWithContent.drawContent()
+                }
             }
         }
+        Layout(
+            content = {
+                // A view is kept while its mark's row and content stay the same.
+                val seen = HashMap<List<Any>, Int>()
+                for (view in annotations) {
+                    val copy = seen.merge(listOf(view.ordinal, view.spec.content, view.row, view.cells), 1, Int::plus) ?: 1
+                    key(view.ordinal, view.spec.content, view.row, view.cells, copy) {
+                        Box(Modifier.layoutId(AnnotationID(view.instance, view.ordinal))) {
+                            TemplateHelper.BuildTemplateRow(view.spec.content, view.cells, element.id, view.row)
+                        }
+                    }
+                }
+            },
+            modifier = modifier.then(input).then(drawing),
+            measurePolicy = object : MeasurePolicy {
+                // An intrinsic size is the ideal length, asked without laying the chart out: the layout
+                // keeps its results (and the scroll window's place), which a parent's question must not move.
+                override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = IDEAL_LENGTH.roundToPx()
+                override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = IDEAL_LENGTH.roundToPx()
+                override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = IDEAL_LENGTH.roundToPx()
+                override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = IDEAL_LENGTH.roundToPx()
+
+                override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+                    state.redraw.intValue
+                    // Greedy: all the room a bounded axis offers; on an unbounded one (a scroll's) the
+                    // minimum a frame asks for, at least IDEAL_LENGTH.
+                    val ideal = IDEAL_LENGTH.roundToPx()
+                    val widthPx = if (constraints.hasBoundedWidth) constraints.maxWidth else maxOf(constraints.minWidth, ideal)
+                    val heightPx = if (constraints.hasBoundedHeight) constraints.maxHeight else maxOf(constraints.minHeight, ideal)
+                    val scale = density.toDouble()
+                    val placed = mutableListOf<Triple<Placeable, Int, Int>>()
+                    if (scale > 0 && widthPx > 0 && heightPx > 0) {
+                        val width = widthPx / scale
+                        val height = heightPx / scale
+                        // Laid out again only after the chart, the size, the text or the scroll changed.
+                        val key = listOf(width, height, fontScale, locale, zoneID)
+                        if (state.laidSpec !== spec || state.laidMarks !== marks || state.key != key) {
+                            val text = ChartAxisText(fontScale)
+                            val (primitives, geometry) = ChartLayout.laidOut(spec, marks, width, height, chartTextMetrics(text, locale, zoneID),
+                                                                             state.scroll, ChartLayoutDefaults.iOS)
+                            state.laidSpec = spec
+                            state.laidMarks = marks
+                            state.key = key
+                            state.text = text
+                            state.primitives = primitives
+                            state.geometry = geometry
+                            state.scroll = geometry.xScroll?.leading to geometry.yScroll?.leading
+                        }
+                        val geometry = state.geometry
+                        val room = annotationRoom(geometry)
+                        val byID = measurables.associateBy { it.layoutId as? AnnotationID }
+                        for (frame in geometry.annotations) {
+                            val measurable = byID[AnnotationID(frame.instance, frame.ordinal)] ?: continue
+                            val specs = marks.instances.getOrNull(frame.instance)?.mark?.modifiers
+                                ?.filterIsInstance<ChartMarkModifier.annotation>() ?: continue
+                            val spec = specs.getOrNull(frame.ordinal)?.spec ?: continue
+                            // Its natural size, as GTK measures it.
+                            val placeable = measurable.measure(Constraints())
+                            val rect = ChartAnnotationPlacement.place(spec, frame.frame, frame.center,
+                                                                      ChartSize(placeable.width / scale, placeable.height / scale),
+                                                                      geometry.plot, geometry.chart)
+                            if (rect.x >= room.x + room.width || rect.x + rect.width <= room.x ||
+                                rect.y >= room.y + room.height || rect.y + rect.height <= room.y) continue
+                            placed.add(Triple(placeable, swiftRounded(rect.x * scale).toInt(), swiftRounded(rect.y * scale).toInt()))
+                        }
+                    }
+                    // A view not placed (its mark is not drawn, or it is out of the room) is not drawn.
+                    return layout(widthPx, heightPx) {
+                        for ((placeable, x, y) in placed) placeable.place(x, y)
+                    }
+                }
+            },
+        )
     }
 }

@@ -74,19 +74,21 @@ internal class ChartViewState {
     var scope: CoroutineScope? = null
 
     // The inputs of the last layout: the spec and marks by identity (remember keeps them while
-    // they are the same), the rest by value. A null key lays the chart out again at the next draw.
+    // they are the same), the rest by value. A null key lays the chart out again at the next measure.
     var laidSpec: ChartSpec? = null
     var laidMarks: ChartResolvedMarks? = null
     var key: List<Any?>? = null
     var primitives: List<ChartPrimitive> = emptyList()
-    /** Where the last draw put the plot and how its axes ran, for reading a place as a value. */
+    /** The text the last layout measured with, which the draw writes with. */
+    var text: ChartAxisText? = null
+    /** Where the last layout put the plot and how its axes ran, for reading a place as a value. */
     var geometry = ChartGeometry()
 
-    /** The leading edges of the scrolling axes' windows, null until the first draw places them; and the scrolling they were placed for. */
+    /** The leading edges of the scrolling axes' windows, null until the first layout places them; and the scrolling they were placed for. */
     var scroll: Pair<Double?, Double?> = null to null
     var scrollSpec: ChartScrollSpec? = null
 
-    /** Read by the draw, so a change by input draws again. */
+    /** Read by the measure and the draw, so a change by input lays the chart out and draws it again. */
     val redraw = mutableIntStateOf(0)
 
     var reportedMarks: ChartResolvedMarks? = null
@@ -110,7 +112,8 @@ internal object ChartInput {
     /** The finger, a stylus and a mouse button: selection and, on a chart that scrolls, panning. */
     suspend fun PointerInputScope.handlePresses(state: ChartViewState) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
+            // A touch a control in an annotation took is the control's, as on GTK.
+            val down = awaitFirstDown(requireUnconsumed = true)
             val touch = isTouch(down)
             val geometry = state.geometry
             val xScrolls = geometry.xScroll != null
