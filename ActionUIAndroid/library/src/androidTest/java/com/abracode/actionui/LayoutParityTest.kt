@@ -60,8 +60,6 @@ class LayoutParityTest {
 
     /** Fixtures Android does not lay out as iOS does yet, with the reason. */
     private val knownDifferences: Map<String, String> = mapOf(
-        "cap-in-infinite-frame-zstack" to "not diagnosed yet",
-        "cap-in-wider-frame" to "not diagnosed yet",
         "form-empty-control-title" to "not diagnosed yet",
         "form-empty-text-field-title" to "not diagnosed yet",
         "form-filling-row" to "not diagnosed yet",

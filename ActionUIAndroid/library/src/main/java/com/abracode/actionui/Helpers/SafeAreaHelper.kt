@@ -108,7 +108,7 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
     // window root, as elsewhere.
     val carrier = modifier
         .applyOuterProperties(element.properties, logger, animator)
-        .applyInnerProperties(element.properties, logger, animator, MaterialTheme.colorScheme)
+        .applyInnerProperties(element.properties, logger, animator, MaterialTheme.colorScheme, element)
 
     if (edge == "top" || edge == "bottom") {
         Column(carrier) {

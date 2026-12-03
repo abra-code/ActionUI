@@ -295,7 +295,7 @@ internal fun ActionUIViewConstruction.BuildViewWithDecorations(
     val overlayElement = element.overlay
     val backgroundElement = element.background
     if (overlayElement == null && backgroundElement == null) {
-        BuildView(element, modifier.applyInnerProperties(element.properties, logger, animator, colorScheme))
+        BuildView(element, modifier.applyInnerProperties(element.properties, logger, animator, colorScheme, element))
         return
     }
 
@@ -305,7 +305,7 @@ internal fun ActionUIViewConstruction.BuildViewWithDecorations(
         backgroundElement?.let {
             ElementContent(it, logger, decorationModifier(element.properties, "backgroundAlignment", it, logger))
         }
-        BuildView(element, Modifier.applyInnerProperties(element.properties, logger, animator, colorScheme))
+        BuildView(element, Modifier.applyInnerProperties(element.properties, logger, animator, colorScheme, element))
         overlayElement?.let {
             ElementContent(it, logger, decorationModifier(element.properties, "overlayAlignment", it, logger))
         }

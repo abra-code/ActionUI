@@ -134,6 +134,13 @@ object ActionUIRegistry {
         // the shared contract lives in Helpers/MapContract.kt.
     }
 
+    /**
+     * The element types the library itself registers (initialized after the init block above), as
+     * opposed to the ones an add-on or a host registers at run time, whose sizing the element tree
+     * does not describe (Common/ModifierResolver.kt, applyFrameContentAlignment).
+     */
+    internal val coreTypes: Set<String> = builders.keys.toSet()
+
     fun register(type: String, builder: ActionUIViewConstruction) {
         builders[type] = builder
     }

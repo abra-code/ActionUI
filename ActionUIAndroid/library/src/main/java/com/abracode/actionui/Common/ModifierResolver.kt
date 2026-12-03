@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -261,7 +263,8 @@ fun Modifier.applyInnerProperties(
     properties: JsonObject?,
     logger: ActionUILogger? = null,
     animator: ElementAnimator? = null,
-    colorScheme: ColorScheme? = null
+    colorScheme: ColorScheme? = null,
+    element: ActionUIElement? = null,
 ): Modifier {
     if (properties == null) return this
     var m: Modifier = this
@@ -305,7 +308,7 @@ fun Modifier.applyInnerProperties(
 
     // ---- Frame content alignment (INNER: positions the content within the
     //      framed box, AFTER the decoration so the background filled the box) ----
-    frameObj?.let { m = m.applyFrameContentAlignment(it, logger) }
+    frameObj?.let { m = m.applyFrameContentAlignment(it, logger, element) }
 
     // ---- Padding (innermost, unless a fixed frame hoisted it - see Sizing) ----
     if (!hasFixedFrame) m = m.applyPadding(properties)
@@ -580,10 +583,23 @@ private fun Modifier.applyFrameSizing(frame: JsonObject, logger: ActionUILogger?
  * (`View.swift`), and without the wrap the hard size would propagate INTO the
  * content and stretch/crush it, which SwiftUI's soft proposals never do.
  * (Content larger than the box is still capped - a Compose constraint,
- * divergence-noted in the header.) A flexible frame wraps only when `alignment`
- * is explicitly given.
+ * divergence-noted in the header.) A flexible frame wraps when `alignment` is
+ * given; without one it centers its content, as SwiftUI's does, on each axis
+ * where the content (the [element] without its own frame) does not take the room
+ * it is offered (measured on iOS, cap-in-wider-frame: a VStack holding a Color
+ * capped at 200 in a 500-wide `maxWidth` frame is 200 wide and centered). Where
+ * the content does take the room (a Color, a TextField's width), the frame keeps
+ * handing it its size: a Compose control offered loose constraints would shrink
+ * to its own default size, where SwiftUI's fills. Without an [element] (a caller
+ * that has none), or for a LoadableView, an add-on's element or a labeled control
+ * (FRAME_KEEPS_SIZE), a flexible frame
+ * without `alignment` does not wrap.
  */
-private fun Modifier.applyFrameContentAlignment(frame: JsonObject, logger: ActionUILogger?): Modifier {
+private fun Modifier.applyFrameContentAlignment(
+    frame: JsonObject,
+    logger: ActionUILogger?,
+    element: ActionUIElement? = null,
+): Modifier {
     if (frame.isFixedFrame()) {
         val alignment = frame.stringProperty("alignment")
             ?.let { parseFrameAlignment(it, logger) } ?: Alignment.Center
@@ -592,9 +608,24 @@ private fun Modifier.applyFrameContentAlignment(frame: JsonObject, logger: Actio
         frame.stringProperty("alignment")?.let { name ->
             parseFrameAlignment(name, logger)?.let { return this.wrapContentSize(it) }
         }
+        // Only where the tree tells the content's size: a LoadableView's content is loaded later, and
+        // an add-on's element (a HostSurface fills a frame with a maximum) sizes itself its own way.
+        // The labeled controls keep Android's own look in a wide frame (label at the leading edge, the
+        // control beside it): SwiftUI spreads them across the frame, which Android's compact controls
+        // do not (owner, 2026-12-03: native Android Toggle and Stepper); centered they would be neither.
+        if (element != null && element.type in ActionUIRegistry.coreTypes && element.type !in FRAME_KEEPS_SIZE) {
+            val content = element.copy(properties = element.properties?.let { JsonObject(it - "frame") })
+            var m: Modifier = this
+            if (!expandsAlong(content, horizontal = true, stackHorizontal = null)) m = m.wrapContentWidth()
+            if (!expandsAlong(content, horizontal = false, stackHorizontal = null)) m = m.wrapContentHeight()
+            return m
+        }
     }
     return this
 }
+
+/** Types a flexible frame without `alignment` keeps handing its size to (see applyFrameContentAlignment). */
+private val FRAME_KEEPS_SIZE = setOf("LoadableView", "Toggle", "Stepper", "DatePicker", "ColorPicker")
 
 /** One axis of the flexible `frame` form - `min`/`max` to `widthIn`/`heightIn`. */
 private fun Modifier.applyFlexibleAxis(
