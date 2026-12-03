@@ -208,10 +208,11 @@ final class NodeContextMenu {
         ModifierBox.content(of: node.outerWidget) ?? node.outerWidget
     }
 
-    /// True for a List's row: its child, or its template's row (not a background or overlay view on
-    /// the List).
+    /// True for a List's row: its child, its template's row, or a child of a Section or Group among
+    /// its children (ListSections), not a background or overlay view.
     private static func isListRow(_ node: RenderNode) -> Bool {
-        node.decoration == nil && node.parent?.element.type == "List"
+        guard node.decoration == nil, let parent = node.parent else { return false }
+        return parent.element.type == "List" || ListSections.makesRows(parent)
     }
 
     /// The node left the tree: the menu comes down and leaves the box.

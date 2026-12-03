@@ -89,10 +89,11 @@ extension Text: ActionUIAdwaitaRenderer {
 
     /// Where the wrapped text sits in the label: where the parent VStack would place a box as wide
     /// as its widest line (a tracked read of the parent's properties), at the leading edge in a List
-    /// row (a row places its content there, ListRowLayout; measured on macOS 27: a wrapped Text's
-    /// lines start where a one-line row's text does), else in the middle (also for a background or
-    /// overlay view, which is not in its element's stack). A frame of the Text's own that sets its
-    /// width places that box itself, by the frame's alignment, wherever the frame is.
+    /// row, also one a Section or Group of the List makes (a row places its content there,
+    /// ListRowLayout; measured on macOS 27: a wrapped Text's lines start where a one-line row's text
+    /// does), else in the middle (also for a background or overlay view, which is not in its
+    /// element's stack). A frame of the Text's own that sets its width places that box itself, by
+    /// the frame's alignment, wherever the frame is.
     static func boxPosition(_ node: RenderNode) -> Float {
         let alignment: StackSolver.Alignment
         if let frame = BaseModifiers(node.properties).frame,
@@ -100,7 +101,7 @@ extension Text: ActionUIAdwaitaRenderer {
             alignment = ModifierBox.alignmentAxes(frame.alignment).horizontal
         } else if node.decoration != nil {
             return 0.5
-        } else if let parent = node.parent, parent.renderer == List.self {
+        } else if let parent = node.parent, parent.renderer == List.self || ListSections.makesRows(parent) {
             return 0
         } else if let parent = node.parent, parent.renderer == VStack.self {
             alignment = VStack.stackAlignment(VStack.Props(parent.properties).alignment)

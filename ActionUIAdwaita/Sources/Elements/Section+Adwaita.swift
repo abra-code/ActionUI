@@ -7,7 +7,8 @@
  laid out as its stack's own rows, with the Section's modifiers on each, as on a Group.
 
  The header is a label in a child box of the Section's, hidden without a header (it then takes no
- place). Elsewhere than in a stack the Section is a VStack with no spacing, the header first.
+ place). Elsewhere than in a stack the Section is a VStack with no spacing, the header first; among
+ a List's children its children are the List's rows, under its header (List+Sections).
  The template form shows one row per content row after the header, as on Group.
 */
 
@@ -34,6 +35,17 @@ extension Section: ActionUIAdwaitaRenderer {
         let modifiers = BaseModifiers(node.properties)
         let trigger = BoxAnimation.trigger(node, modifiers.animation)
         ModifierBox.applyBoxModifiers(box, modifiers, timing: BoxAnimation.timing(modifiers.animation, trigger: trigger, box: box))
+        // Among a List's children, its children are the List's rows and its box, with the header
+        // in it, their header (ListSections).
+        if ListSections.makesRows(node) {
+            // The header's text starts where the rows' text does: the label fills the header's
+            // width (xalign 0), which a stack would center as a block of its own width.
+            if gtk_widget_get_hexpand(header) == 0 {
+                gtk_widget_set_hexpand(header, 1)
+            }
+            ListSections.sync(widget, node, header: !text.isEmpty)
+            return
+        }
         Group.syncChildBoxes(widget, node, after: box)
     }
 

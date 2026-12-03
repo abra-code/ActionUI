@@ -296,10 +296,11 @@ public final class RenderNode {
         }
         let child = RenderNode(element: element, model: childModel(for: element), windowModel: windowModel, parent: self)
         // SwiftUI's List substitutes its own row animation for its rows (none on macOS), also in a
-        // Section of the List, so they play no transition; an inserted List plays its own.
+        // Section or Group of the List, so they play no transition; an inserted List plays its own.
         // Inserted into this node: a node made later for what an inserted element holds (a
         // destination pushed on its NavigationStack) plays none.
-        let isListRow = self.element.type == "List" || (self.element.type == "Section" && parent?.element.type == "List")
+        let isListRow = self.element.type == "List"
+            || ((self.element.type == "Section" || self.element.type == "Group") && parent?.element.type == "List")
         child.entersWithTransition = hasSynced && !isListRow
             && windowModel.wasDynamicallyInserted(element.id, into: self.element.id)
         childNodes[element.id] = child

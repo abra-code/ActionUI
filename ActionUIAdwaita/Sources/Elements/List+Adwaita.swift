@@ -71,8 +71,10 @@ final class ListState {
     /// Whether the List's content may read a local file (LinkTrust.readsLocalFile for its node),
     /// set when the List is made; refusing until then.
     var readsFile: (String) -> Bool = { _ in false }
-    /// The element id of each row's child (children mode).
+    /// The element id of each row's child (children mode), and its node: a child of the List, or of
+    /// a Section or Group among its children (ListSections).
     var childIDs: [Int] = []
+    var rowNodes: [WeakNode] = []
     /// Whether a selection is the user's: GTK also selects the row focus moves onto.
     let input: UserInputWatch
     /// The lazy forms' rows, template or content rows (then `box` is their list view, not a
@@ -87,9 +89,33 @@ final class ListState {
 
 let listStateKey = AttachKey<ListState>("actionui-list")
 
+/// A row's node, not kept alive by the List's state.
+@MainActor
+final class WeakNode {
+    weak var node: RenderNode?
+
+    init(_ node: RenderNode) {
+        self.node = node
+    }
+}
+
 extension List: ActionUIAdwaitaRenderer {
-    /// An Image cell's symbol: Image's medium size.
-    static let cellRules = "image.actionui-list-icon { -gtk-icon-size: 1.1em; }"
+    /// An Image cell's symbol: Image's medium size. A Section's header (ListSections), as macOS
+    /// places it in a List (measured on macOS 27): plain, a block two rows tall (48) from the line of
+    /// the row before it to its own line, the text 8 above that line and as far in as the rows'
+    /// text; sidebar, a block one row tall (libadwaita's 38 px rows) with no line, the text 2 to the
+    /// left of the rows' text. Its text is libadwaita's caption-heading (bold, a little smaller than
+    /// the rows'), dimmed, as macOS's is bold, smaller and secondary.
+    static let cellRules = """
+        image.actionui-list-icon { -gtk-icon-size: 1.1em; }
+        list > .\(ListSections.headerClass) {
+            padding: 27px 8px 5px 8px;
+            border-bottom: 1px solid color-mix(in srgb, currentColor var(--border-opacity), transparent);
+        }
+        list.navigation-sidebar > .\(ListSections.headerClass) { padding: 17px 8px 4px 12px; border-bottom: none; }
+        list.boxed-list > .\(ListSections.headerClass) { padding-left: 14px; padding-right: 14px; }
+        list > .\(ListSections.headerClass) label { font-weight: 700; font-size: 82%; opacity: var(--dim-opacity); }
+        """
 
     /// A lazy list's card in the grouped styles, libadwaita 1.7's boxed-list (%card, %boxed_list_row)
     /// drawn by the rows: the list view shows what is behind it, as the scrolled window around a list
@@ -174,6 +200,11 @@ extension List: ActionUIAdwaitaRenderer {
             gtk_scrollable_set_vscroll_policy(OpaquePointer(viewport), GTK_SCROLL_NATURAL)
         }
         ViewportFocus.follow(scroller)
+        // A Section's header above its first row (ListSections).
+        gtk_list_box_set_header_func(OpaquePointer(box), { row, _, _ in
+            guard let row else { return }
+            MainActor.assumeIsolated { ListSections.updateHeader(row) }
+        }, nil, nil)
         let state = ListState(box: box)
         state.mode = .children
         attach(state, to: scroller, key: listStateKey)
@@ -275,7 +306,7 @@ extension List: ActionUIAdwaitaRenderer {
 
     /// The child shown in the list box's row `index` (the lazy forms find theirs in LazyListRows).
     private static func rowNode(_ state: ListState, _ node: RenderNode, at index: Int) -> RenderNode? {
-        index < state.childIDs.count ? node.childNodes[state.childIDs[index]] : nil
+        index < state.rowNodes.count ? state.rowNodes[index].node : nil
     }
 
     static func update(_ widget: WidgetPointer, _ node: RenderNode) {
@@ -406,22 +437,68 @@ extension List: ActionUIAdwaitaRenderer {
     // MARK: Children
 
     private static func updateChildren(_ state: ListState, _ node: RenderNode, _ children: [any ActionUIElementBase]) {
+        // placeRows takes a gone child's row away.
+        node.syncChildren(children, insert: { _, _ in }, remove: { _ in })
+        placeRows(state, node)
+    }
+
+    /// Places the rows of `node` (a List in the children form) again: a Section or Group among its
+    /// children calls it once its own content has synced (ListSections).
+    static func placeRows(_ node: RenderNode) {
+        guard let widget = node.widget, let state = attached(on: UnsafeMutableRawPointer(widget), key: listStateKey),
+              state.lazy == nil else { return }
+        placeRows(state, node)
+    }
+
+    /// Puts each row's box in a row of its own, in order: a child's box, or the child boxes of a
+    /// Section or Group among the children (ListSections), its box (a Section's with its header)
+    /// above its first row. Rows whose box is no longer shown go; a moved box gets a new row.
+    private static func placeRows(_ state: ListState, _ node: RenderNode) {
         let box = OpaquePointer(state.box)
-        node.syncChildren(children, insert: { child, index in
-            let outer: WidgetPointer = child.outerWidget
-            let row = Self.row(of: outer)
-            if let row, gtk_list_box_row_get_index(typed(row)) == Int32(index) { return }
+        var entries: [(node: RenderNode, widget: WidgetPointer, header: WidgetPointer?)] = []
+        for element in node.subviews("children") {
+            guard let child = node.childNodes[element.id] else { continue }
+            guard ListSections.makesRows(child) else {
+                entries.append((child, child.outerWidget, nil))
+                continue
+            }
+            for (index, row) in ListSections.rows(of: child).enumerated() {
+                guard let rowNode = row.node else { continue }
+                entries.append((rowNode, row.box.widget, index == 0 ? child.outerWidget : nil))
+            }
+        }
+        let shown = Set(entries.map(\.widget))
+        var index: Int32 = 0
+        while let row = gtk_list_box_get_row_at_index(box, index) {
+            let holder = gtk_list_box_row_get_child(row)
+            if let content = holder.flatMap({ gtk_widget_get_first_child($0) }), shown.contains(content) {
+                index += 1
+            } else {
+                gtk_list_box_remove(box, typed(row))
+            }
+        }
+        for (position, entry) in entries.enumerated() {
+            let row = Self.row(of: entry.widget)
+            if let row, gtk_list_box_row_get_index(typed(row)) == Int32(position) { continue }
             if let row {
-                // Moved: the node keeps the box alive while its row (and holder) goes.
+                // Moved: the node (or the Section's rows) keeps the box alive while its row goes.
                 gtk_list_box_remove(box, row)
             }
-            insertHolder(box, outer, at: index)
-        }, remove: { child in
-            if let row = Self.row(of: child.outerWidget) {
-                gtk_list_box_remove(box, row)
+            insertHolder(box, entry.widget, at: position)
+        }
+        for (position, entry) in entries.enumerated() {
+            if let row = gtk_list_box_get_row_at_index(box, Int32(position)) {
+                attach(ListRowHeader(entry.header), to: UnsafeMutableRawPointer(row), key: listRowHeaderKey)
             }
-        })
-        state.childIDs = children.map(\.id)
+        }
+        gtk_list_box_invalidate_headers(box)
+        var position: Int32 = 0
+        while let row = gtk_list_box_get_row_at_index(box, position) {
+            Gtk.Widget(typed(row)).setCSSClass(LazyListRows.lastRowClass, Int(position) == entries.count - 1)
+            position += 1
+        }
+        state.childIDs = entries.map(\.node.element.id)
+        state.rowNodes = entries.map { WeakNode($0.node) }
         let selected = RowSelection.selectedChildID(value: node.model.value).flatMap { state.childIDs.firstIndex(of: $0) }
         select(state, position: selected)
     }
@@ -562,8 +639,9 @@ extension List: ActionUIAdwaitaRenderer {
         }
         sheet.apply(lines, to: box, slot: "rowLines", selector: "{} > row")
         // No line below the last row, as on macOS (GTK draws one below every row). A list view binds
-        // only some rows, so its last row is the one LazyListRows marks, not its last child.
-        let lastRow = lazy ? "{} > row.\(LazyListRows.lastRowClass)" : "{} > row:last-child"
+        // only some rows, and a list box's Section headers come after its rows among its children,
+        // so the last row is the one LazyListRows or placeRows marks, not the last child.
+        let lastRow = "{} > row.\(LazyListRows.lastRowClass)"
         sheet.apply(["border-bottom-width: 0;"], to: box, slot: "lastRowLine", selector: lastRow)
         let metrics = cards
             ? cardMetrics(lazy: lazy, insets: props.rowInsets)

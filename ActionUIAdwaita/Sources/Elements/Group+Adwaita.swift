@@ -17,6 +17,7 @@
    (passesPicks), so a click or hover beside the Group's children reaches the stack or a sibling
    before the Group, as SwiftUI's Group has no area of its own.
  - In an HSplitView or VSplitView each child box is a pane of its own, as on macOS (SplitLayout).
+ - Among a List's children its children are the List's rows (List+Sections).
  - Elsewhere (a window's root, inside another Group's child box) the Group lays its children out
    as a VStack with no spacing. A Group in a Group is not laid out as the outer stack's children.
  - The template form shows one child per content row (setElementRows): the template shown with
@@ -45,6 +46,11 @@ extension Group: ActionUIAdwaitaRenderer {
     }
 
     static func update(_ widget: WidgetPointer, _ node: RenderNode) {
+        // Among a List's children, its children are the List's rows (ListSections).
+        if ListSections.makesRows(node) {
+            ListSections.sync(widget, node, header: false)
+            return
+        }
         syncChildBoxes(widget, node, after: nil)
     }
 
