@@ -170,16 +170,19 @@ internal fun stackMeasurePolicy(
         if (horizontal) Constraints(minWidth = mainSize, maxWidth = mainSize, minHeight = 0, maxHeight = crossMax)
         else Constraints(minWidth = 0, maxWidth = crossMax, minHeight = mainSize, maxHeight = mainSize)
 
+    // A minimum longer than the room (a frame's minWidth in a narrower stack) raises the maximum to
+    // it: the child overflows, as SwiftUI's does and a fixed one here does (Compose refuses a minimum
+    // above the maximum).
     fun looseConstraints(minMain: Int): Constraints =
-        if (horizontal) Constraints(minWidth = minMain, maxWidth = looseMainMax, minHeight = 0, maxHeight = crossMax)
-        else Constraints(minWidth = 0, maxWidth = crossMax, minHeight = minMain, maxHeight = looseMainMax)
+        if (horizontal) Constraints(minWidth = minMain, maxWidth = maxOf(minMain, looseMainMax), minHeight = 0, maxHeight = crossMax)
+        else Constraints(minWidth = 0, maxWidth = crossMax, minHeight = minMain, maxHeight = maxOf(minMain, looseMainMax))
 
     // Like looseConstraints, but PINS the cross axis to crossMax - used for a
     // width-greedy text leaf (crossFill) so it stretches to the stack's width while
     // still hugging its main-axis height. Only valid when crossMax is bounded.
     fun crossFillConstraints(minMain: Int): Constraints =
-        if (horizontal) Constraints(minWidth = minMain, maxWidth = looseMainMax, minHeight = crossMax, maxHeight = crossMax)
-        else Constraints(minWidth = crossMax, maxWidth = crossMax, minHeight = minMain, maxHeight = looseMainMax)
+        if (horizontal) Constraints(minWidth = minMain, maxWidth = maxOf(minMain, looseMainMax), minHeight = crossMax, maxHeight = crossMax)
+        else Constraints(minWidth = crossMax, maxWidth = crossMax, minHeight = minMain, maxHeight = maxOf(minMain, looseMainMax))
 
     fun Placeable.mainSize() = if (horizontal) width else height
     fun Placeable.crossSize() = if (horizontal) height else width

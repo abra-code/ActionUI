@@ -9,12 +9,20 @@
  - Normally it checks the measured frames against LayoutParity/expected/<fixture>.json.
  - With ACTIONUI_LAYOUT_RECORD=1 in the environment it writes those files instead (the
    reference every other renderer's parity test checks against).
+ - On iOS (the simulator) it checks and records LayoutParity/expected-ios/ instead: the reference
+   for the mobile renderers (Android), which match iOS, not macOS. xcodebuild passes the
+   variable to the test as TEST_RUNNER_ACTIONUI_LAYOUT_RECORD=1. A fixture with no iOS recording
+   yet is skipped.
 */
 
-#if os(macOS)
+#if os(macOS) || os(iOS)
 import XCTest
 import SwiftUI
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 @testable import ActionUI
 
 /// One fixture's recorded layout: the root's size and each Color's frame, [x, y, width, height]
@@ -52,6 +60,13 @@ final class LayoutParityTests: XCTestCase {
     /// pixels per point, and GTK places whole pixels.
     static let tolerance = 1.0
 
+    /// The recordings this platform checks: macOS's, or iOS's for the mobile renderers.
+    #if os(iOS)
+    static let expectedFolder = "expected-ios"
+    #else
+    static let expectedFolder = "expected"
+    #endif
+
     func testTheSwiftUIRendererMatchesTheRecordedFrames() throws {
         let record = ProcessInfo.processInfo.environment["ACTIONUI_LAYOUT_RECORD"] == "1"
         let fixtures = try FileManager.default
@@ -64,11 +79,15 @@ final class LayoutParityTests: XCTestCase {
         for fixture in fixtures {
             let name = fixture.deletingPathExtension().lastPathComponent
             let measured = try measure(fixture)
-            let expectedURL = Self.folder.appendingPathComponent("expected").appendingPathComponent(name + ".json")
+            let expectedURL = Self.folder.appendingPathComponent(Self.expectedFolder).appendingPathComponent(name + ".json")
             if record {
+                try FileManager.default.createDirectory(at: expectedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try (encoder.encode(measured) + Data("\n".utf8)).write(to: expectedURL)
                 continue
             }
+            #if os(iOS)
+            guard FileManager.default.fileExists(atPath: expectedURL.path) else { continue }
+            #endif
             let expected = try JSONDecoder().decode(LayoutParityExpectation.self, from: Data(contentsOf: expectedURL))
             Self.compare(fixture: name, expected: expected, measured: measured)
         }
@@ -99,14 +118,67 @@ final class LayoutParityTests: XCTestCase {
         let model = ActionUIModel.shared
         let element = try model.loadDescription(from: data, format: "json", windowUUID: windowUUID)
         let viewModel = try XCTUnwrap(model.windowModels[windowUUID]?.viewModels[element.id])
-        let host = NSHostingView(rootView: ActionUIView(element: element, model: viewModel, windowUUID: windowUUID))
+        let root = ActionUIView(element: element, model: viewModel, windowUUID: windowUUID)
+        #if os(macOS)
+        let host = NSHostingView(rootView: root)
         host.frame = NSRect(x: 0, y: 0, width: width, height: height)
         host.layoutSubtreeIfNeeded()
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         let frames = LayoutParityPixels.frames(in: bitmap, width: width, leaves: LayoutParityPixels.leaves(of: parsed),
                                                fixture: fixture.lastPathComponent)
+        #else
+        let frames = try Self.iOSFrames(root, width: width, height: height, leaves: LayoutParityPixels.leaves(of: parsed))
+        #endif
         return LayoutParityExpectation(size: [width, height], frames: frames)
     }
+
+    #if os(iOS)
+    /// The leaves' frames as SwiftUI on iOS lays out `root` in a `width` x `height` window with no
+    /// safe area insets, drawn at 2 pixels per point and read in sRGB.
+    private static func iOSFrames(_ root: some SwiftUI.View, width: Double, height: Double,
+                                  leaves: [LayoutParityPixels.Leaf]) throws -> [String: [Double]] {
+        let controller = UIHostingController(rootView: root)
+        controller.safeAreaRegions = []
+        let window: UIWindow
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        } else {
+            window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        window.rootViewController = controller
+        window.isHidden = false
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        controller.view.frame = window.bounds
+        controller.view.layoutIfNeeded()
+        // SwiftUI commits what it draws on the run loop.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        controller.view.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(bounds: controller.view.bounds, format: format).image { context in
+            controller.view.layer.render(in: context.cgContext)
+        }
+        let picture = try XCTUnwrap(image.cgImage)
+        let pixelsWide = picture.width
+        let pixelsHigh = picture.height
+        var pixels = [UInt8](repeating: 0, count: pixelsWide * pixelsHigh * 4)
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: pixelsWide, height: pixelsHigh, bitsPerComponent: 8,
+                                          bytesPerRow: pixelsWide * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: pixelsWide, height: pixelsHigh))
+            return true
+        }
+        XCTAssertTrue(drawn, "the picture could not be read in sRGB")
+        return LayoutParityPixels.frames(inSRGB: pixels, pixelsWide: pixelsWide, pixelsHigh: pixelsHigh, width: width, leaves: leaves)
+    }
+    #endif
 }
 #endif

@@ -5,9 +5,11 @@
  the pixels of that color. Measuring paint, not views, leaves the renderers without test hooks.
 */
 
-#if os(macOS)
+#if os(macOS) || os(iOS)
 import XCTest
+#if os(macOS)
 import AppKit
+#endif
 
 enum LayoutParityPixels {
     /// One Color of a fixture: its element id and its sRGB components, 0...1.
@@ -45,6 +47,7 @@ enum LayoutParityPixels {
         return (width, height)
     }
 
+    #if os(macOS)
     /// Each leaf's frame, [x, y, width, height] in points, from `bitmap`, which shows the root at
     /// `width` points wide from its top leading corner. A leaf with no pixels has no frame.
     static func frames(in bitmap: NSBitmapImageRep, width: Double, leaves: [Leaf], fixture: String) -> [String: [Double]] {
@@ -80,5 +83,36 @@ enum LayoutParityPixels {
         }
         return frames
     }
+    #endif
+
+    #if os(iOS)
+    /// Each leaf's frame, [x, y, width, height] in points, from `pixels`: sRGB, 8 bits per
+    /// component in RGBA order, `pixelsWide` x `pixelsHigh`, showing the root at `width` points
+    /// wide from its top leading corner. A leaf with no pixels has no frame.
+    static func frames(inSRGB pixels: [UInt8], pixelsWide: Int, pixelsHigh: Int, width: Double, leaves: [Leaf]) -> [String: [Double]] {
+        let scale = Double(pixelsWide) / width
+        var bounds: [Int: (minX: Int, minY: Int, maxX: Int, maxY: Int)] = [:]
+        for y in 0..<pixelsHigh {
+            for x in 0..<pixelsWide {
+                let offset = (y * pixelsWide + x) * 4
+                guard Double(pixels[offset + 3]) / 255 > 0.9 else { continue }
+                let components = (0..<3).map { Double(pixels[offset + $0]) / 255 }
+                // Blended edge pixels match no color closely and are left out.
+                guard let match = leaves.first(where: { leaf in
+                    zip([leaf.red, leaf.green, leaf.blue], components).allSatisfy { abs($0 - $1) < 0.06 }
+                }) else { continue }
+                let box = bounds[match.id] ?? (x, y, x, y)
+                bounds[match.id] = (min(box.minX, x), min(box.minY, y), max(box.maxX, x), max(box.maxY, y))
+            }
+        }
+        var frames: [String: [Double]] = [:]
+        for (id, box) in bounds {
+            let half = { (value: Double) in (value * 2).rounded() / 2 }
+            frames[String(id)] = [half(Double(box.minX) / scale), half(Double(box.minY) / scale),
+                                  half(Double(box.maxX - box.minX + 1) / scale), half(Double(box.maxY - box.minY + 1) / scale)]
+        }
+        return frames
+    }
+    #endif
 }
 #endif

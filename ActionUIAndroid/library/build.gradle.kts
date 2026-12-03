@@ -30,6 +30,13 @@ android {
         // BuildConfig.DEBUG picks the default log level (Common/ConsoleLogger.kt).
         buildConfig = true
     }
+    // The layout parity fixtures and SwiftUI's recorded frames (LayoutParity at the repository
+    // root) are the instrumented tests' assets: LayoutParityTest checks Android against iOS.
+    sourceSets {
+        getByName("androidTest") {
+            assets.srcDir(rootProject.file("../LayoutParity"))
+        }
+    }
 }
 
 dependencies {
