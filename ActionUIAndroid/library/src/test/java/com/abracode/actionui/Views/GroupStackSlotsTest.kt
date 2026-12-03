@@ -54,4 +54,30 @@ class GroupStackSlotsTest {
         assertTrue("a copy's child list is marked for effectiveElement", slots.all { it.children is GroupSlotChildren })
         assertEquals("a marked list equals the plain list", listOf(color(4)), slots[1].children)
     }
+
+    @Test
+    fun `only the first copy keeps what acts once per Group, as on iOS`() {
+        val props = buildJsonObject {
+            put("padding", JsonPrimitive(10))
+            put("onAppearActionID", JsonPrimitive("appear"))
+            put("onDisappearActionID", JsonPrimitive("disappear"))
+            put("openURLActionID", JsonPrimitive("url"))
+            put("searchable", buildJsonObject { put("actionID", JsonPrimitive("search")) })
+        }
+        val group = ActionUIElement(id = 9, type = "Group", properties = props, children = listOf(color(1), color(2)))
+        val slots = stackSlots(listOf(group))
+        assertEquals(props, slots[0].properties)
+        assertEquals("a later copy keeps only what applies per child", setOf("padding"), slots[1].properties!!.keys)
+        assertEquals("only the first copy takes runtime overrides of them", listOf(true, false),
+            slots.map { (it.children as GroupSlotChildren).keepsOncePerGroup })
+    }
+
+    @Test
+    fun `a popover stays only on a Group with one child, as on iOS`() {
+        val popover = color(8)
+        val two = ActionUIElement(id = 9, type = "Group", popover = popover, children = listOf(color(1), color(2)))
+        val one = ActionUIElement(id = 7, type = "Group", popover = popover, children = listOf(color(3)))
+        assertTrue("several children: shown on none", stackSlots(listOf(two)).all { it.popover == null })
+        assertEquals(popover, stackSlots(listOf(one)).single().popover)
+    }
 }

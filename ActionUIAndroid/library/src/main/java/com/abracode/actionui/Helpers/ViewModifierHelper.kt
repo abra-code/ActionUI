@@ -22,6 +22,7 @@ import com.abracode.actionui.Common.applyInnerProperties
 import com.abracode.actionui.Common.applyOuterProperties
 import com.abracode.actionui.Common.parseAlignment
 import com.abracode.actionui.Views.GroupSlotChildren
+import com.abracode.actionui.Views.ONCE_PER_GROUP
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -85,8 +86,8 @@ import kotlinx.serialization.json.JsonObject
  *     the visible case - corner badges). Background subviews are typically
  *     self-shaped (`Capsule`, `RoundedRectangle`), where this cannot show.
  *   * Decorations on a `Group` wrap the group as one unit, except in a VStack or HStack, where
- *     each child is its own copy of the Group (Views/Group.kt, stackSlots); Apple applies
- *     view-based modifiers on a `Group` to each child separately (as `popover` on a `Group`).
+ *     each child is its own copy of the Group (Views/Group.kt, stackSlots); Apple applies a `Group`'s
+ *     layout and decorations to each child separately, its actions and search field once.
  *
  * The per-row `template` path is excluded, as for the modals and `popover`:
  * `TemplateHelper` keeps calling `BuildView` directly with a fused chain, and
@@ -239,8 +240,12 @@ private fun effectiveElement(element: ActionUIElement): ActionUIElement {
     val overrides = viewModel.propertyOverrides
     val dynamic = viewModel.dynamicSubviews
     if (overrides.isEmpty() && dynamic.isEmpty()) return element
+    // A Group's later per-slot copy in a stack does not take back what acts once per Group.
+    val slot = element.children as? GroupSlotChildren
     return element.copy(
         properties = if (overrides.isEmpty()) element.properties
+            else if (slot?.keepsOncePerGroup == false)
+                mergeProperties(element.properties, overrides.filterKeys { it !in ONCE_PER_GROUP })
             else mergeProperties(element.properties, overrides),
         // A Group's per-slot copy in a stack keeps its one child (Views/Group.kt, stackSlots).
         children = if (element.children is GroupSlotChildren) element.children

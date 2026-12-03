@@ -13,6 +13,7 @@ import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.templateRows
+import kotlinx.serialization.json.JsonObject
 
 /**
  * A stack's children as the stack's slots, as SwiftUI lays out a Group's subviews in a stack: each child
@@ -27,6 +28,12 @@ import com.abracode.actionui.Helpers.templateRows
  * [liveChildren] gives a Group's children with the host's runtime insertions and removals
  * ([liveGroupChildren] in a composition), and each copy carries its one child as [GroupSlotChildren],
  * so the build entry point does not put the Group's whole live list back into every copy.
+ *
+ * What applies once per Group, measured on iOS (a Group of three Texts in a VStack): its onAppear action
+ * fires once, an opened URL fires its openURL action once, a `searchable` gives one search field, and a
+ * `popover` shows on none of the children (one child: it shows). So only the first copy keeps the
+ * [ONCE_PER_GROUP] properties, and a copy keeps the popover only when it is the Group's only slot. A
+ * `sheet` or `fullScreenCover` needs nothing here: it is presented once, from the window root.
  */
 internal fun stackSlots(
     children: List<ActionUIElement>,
@@ -34,18 +41,34 @@ internal fun stackSlots(
 ): List<ActionUIElement> = children.flatMap { child ->
     when {
         child.type == "EmptyView" -> emptyList()
-        child.type == "Group" && child.template == null ->
-            stackSlots(liveChildren(child), liveChildren).map { child.copy(children = GroupSlotChildren(it)) }
+        child.type == "Group" && child.template == null -> {
+            val slots = stackSlots(liveChildren(child), liveChildren)
+            slots.mapIndexed { index, slot ->
+                child.copy(
+                    children = GroupSlotChildren(slot, keepsOncePerGroup = index == 0),
+                    properties = if (index == 0) child.properties
+                        else child.properties?.let { props -> JsonObject(props.filterKeys { it !in ONCE_PER_GROUP }) },
+                    popover = if (slots.size == 1) child.popover else null,
+                )
+            }
+        }
         else -> listOf(child)
     }
 }
 
+/** A Group's properties that act once for the whole Group, not once per child (see [stackSlots]). */
+internal val ONCE_PER_GROUP = setOf("onAppearActionID", "onDisappearActionID", "openURLActionID", "searchable")
+
 /**
  * The one child of a Group copy made by [stackSlots]. `effectiveElement` (ViewModifierHelper.kt) keeps
- * this list instead of the Group's runtime `children` override, which the copy shares by id.
+ * this list instead of the Group's runtime `children` override, which the copy shares by id, and drops
+ * the [ONCE_PER_GROUP] runtime property overrides from a copy that is not [keepsOncePerGroup].
  */
-internal class GroupSlotChildren private constructor(private val list: List<ActionUIElement>) : List<ActionUIElement> by list {
-    constructor(child: ActionUIElement) : this(listOf(child))
+internal class GroupSlotChildren private constructor(
+    private val list: List<ActionUIElement>,
+    val keepsOncePerGroup: Boolean,
+) : List<ActionUIElement> by list {
+    constructor(child: ActionUIElement, keepsOncePerGroup: Boolean = true) : this(listOf(child), keepsOncePerGroup)
 
     // Equal as a list, as the listOf it stands for: interface delegation leaves equals to identity.
     override fun equals(other: Any?): Boolean = list == other
