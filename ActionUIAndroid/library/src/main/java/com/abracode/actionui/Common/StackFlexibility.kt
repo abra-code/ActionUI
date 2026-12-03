@@ -96,10 +96,14 @@ internal fun stackCap(element: ActionUIElement, horizontal: Boolean): Float? = s
 internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Float, Float>? {
     val stackAxisHorizontal: Boolean? = when (element.type) {
         "HStack" -> true
-        "VStack" -> false
+        "VStack", "GroupBox" -> false
         "ZStack" -> null
         else -> return null
     }
+    // A GroupBox: its content is a VStack (Views/GroupBox.kt) inside the card's inset, under its title,
+    // whose height the tree does not give.
+    val inset = if (element.type == "GroupBox") 2 * GROUP_BOX_INSET else 0f
+    if (element.type == "GroupBox" && !horizontal && element.properties?.get("title") != null) return null
     val props = element.properties
     val frame = props?.get("frame") as? JsonObject
     if (frame?.get(if (horizontal) "width" else "height") != null || frame?.get(if (horizontal) "maxWidth" else "maxHeight") != null) {
@@ -135,17 +139,21 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
         }
     }
     if (!anyCapped) return null
-    if (stackAxisHorizontal != horizontal) return ranges.maxOf { it.first } to ranges.maxOf { it.second }
+    if (stackAxisHorizontal != horizontal) return ranges.maxOf { it.first } + inset to ranges.maxOf { it.second } + inset
     // Along the stack: the gaps too. An HStack given no spacing has SwiftUI's default, but none next to
     // a Spacer (stackGaps; measured on macOS: none next to a Spacer with a frame either).
     val given = (props?.get("spacing") as? JsonPrimitive)?.doubleOrNull?.toFloat()
-    val spacing = given ?: if (stackAxisHorizontal == true) DEFAULT_STACK_SPACING.value else 0f
+    val spacing = given ?: if (stackAxisHorizontal == true || element.type == "GroupBox") DEFAULT_STACK_SPACING.value else 0f
     val gaps = (0 until children.size - 1).sumOf { i ->
         val besideSpacer = children[i].type == "Spacer" || children[i + 1].type == "Spacer"
         (if (given == null && besideSpacer) 0f else spacing).toDouble()
     }.toFloat()
-    return ranges.sumOf { it.first.toDouble() }.toFloat() + gaps to ranges.sumOf { it.second.toDouble() }.toFloat() + gaps
+    return ranges.sumOf { it.first.toDouble() }.toFloat() + gaps + inset to
+        ranges.sumOf { it.second.toDouble() }.toFloat() + gaps + inset
 }
+
+/** A GroupBox's inset around its content (dp), the same on iOS (measured: content 16 in from each edge). */
+internal const val GROUP_BOX_INSET = 16f
 
 /** An element's finite frame maximum along an axis (dp): the most a flexible child takes. */
 internal fun frameCap(element: ActionUIElement, horizontal: Boolean): Float? {

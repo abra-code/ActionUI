@@ -183,4 +183,15 @@ class StackChildClassificationTest {
             assertTrue(value, ignored.minMainDp == 8f)
         }
     }
+
+    // A GroupBox is a VStack inside its card's 16 inset (iOS: a Color capped at 100 in one, beside a
+    // Color in a 300-wide HStack, is 100 wide at 16, the box 132; fixture groupbox-capped-hstack).
+    @Test
+    fun `a GroupBox's range is its content's plus its inset`() {
+        val box = element("""{"type":"GroupBox","children":[{"type":"Color","properties":{"frame":{"maxWidth":100}}}]}""")
+        val data = stackChildDataFor(box, horizontal = true)
+        assertTrue(data.fill && data.maxMainDp == 132f && data.minMainDp == 32f)
+        val titled = element("""{"type":"GroupBox","properties":{"title":"T"},"children":[{"type":"Color","properties":{"frame":{"maxHeight":40}}}]}""")
+        assertTrue("its title's height is not in the tree", stackRange(titled, horizontal = false) == null)
+    }
 }
