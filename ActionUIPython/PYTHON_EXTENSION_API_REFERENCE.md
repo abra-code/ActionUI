@@ -289,7 +289,8 @@ void actionUIAppSetApplicationID(const char* applicationID);
 // The reverse-DNS application ID ("org.example.App"), which Linux needs: the
 // desktop matches the app's windows to its <applicationID>.desktop entry by it.
 // Unset, one is made from the name. Does nothing on macOS, where the bundle
-// identifier serves.
+// identifier serves. On Windows it is the AppUserModelID the taskbar groups the
+// app's windows by, under their icon (unset, one made from the name; set before the run).
 // Python: _actionui.app_set_application_id(id); Application(application_id=...).
 // Must be called before actionUIAppRun().
 ```
@@ -498,6 +499,8 @@ app = actionui.Application(name="My App", application_id="org.example.MyApp")
 # Info.plist (CFBundleIdentifier), else one made from the name (com.abracode.actionui.<name>, or
 # com.abracode.actionui.app with no name). Nothing on macOS, where the bundle
 # identifier serves.
+# On Windows it is the AppUserModelID the taskbar groups the app's windows by, under
+# their icon (if omitted, one made from the name; none with no name).
 ```
 
 Create the Application, and register or change every handler (actions, the default

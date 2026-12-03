@@ -73,7 +73,7 @@ void actionUIAppSetWindowWillPresentHandler(ActionUIAppWindowHandler handler) AC
 
 // The application
 void actionUIAppSetName(const char *name) ACTIONUI_NOEXCEPT;
-void actionUIAppSetApplicationID(const char *applicationID) ACTIONUI_NOEXCEPT;  // reverse DNS; needed on Linux, nothing on Apple (the bundle identifier)
+void actionUIAppSetApplicationID(const char *applicationID) ACTIONUI_NOEXCEPT;  // reverse DNS; needed on Linux, the AppUserModelID on Windows, nothing on Apple (the bundle identifier)
 void actionUIAppSetIcon(const char *path) ACTIONUI_NOEXCEPT;
 void actionUIAppSetResourceFolder(const char *path) ACTIONUI_NOEXCEPT;  // the folder of the app's resources, looked up first (Apple: then the main bundle; Linux: else the program's folder); an interpreted host passes its script's; NULL: the platform's own place only
 void actionUIAppRun(void) ACTIONUI_NOEXCEPT;

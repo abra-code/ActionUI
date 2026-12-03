@@ -1976,7 +1976,7 @@ static PyMethodDef ActionUIMethods[] = {
     {"app_set_name",                  py_app_set_name,                  METH_VARARGS,
      "app_set_name(name) — set the application name for the menu bar."},
     {"app_set_application_id",        py_app_set_application_id,        METH_VARARGS,
-     "app_set_application_id(id) - set the reverse-DNS application ID, which Linux needs (nothing on macOS, where the bundle identifier serves)."},
+     "app_set_application_id(id) - set the reverse-DNS application ID, which Linux needs (nothing on macOS, where the bundle identifier serves; on Windows the AppUserModelID the taskbar groups the windows by)."},
     {"app_set_icon",                  py_app_set_icon,                  METH_VARARGS,
      "app_set_icon(path) — set the application icon (Dock + About panel)."},
     {"app_set_resource_folder",       py_app_set_resource_folder,       METH_VARARGS,

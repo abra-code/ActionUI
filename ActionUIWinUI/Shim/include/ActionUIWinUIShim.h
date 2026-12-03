@@ -60,6 +60,13 @@ ACTIONUI_WINUI_API bool actionUIWinUIInitialize(void);
 // process-wide settings are the host's to choose, so ActionUI never calls it on its own.
 ACTIONUI_WINUI_API bool actionUIWinUIRemoveCurrentFolderFromDLLSearch(void);
 
+// Gives the process the AppUserModelID `identifier`, which Windows groups its windows by on the taskbar, when the
+// process has neither a package identity nor an ID set before (by its host). Without one, an unpackaged process is
+// grouped as its program, whose icon the taskbar button then shows: an interpreter's (python.exe, node.exe), not
+// the windows' own. Call it before the process shows any window, as Windows asks. True when the ID was set, or the
+// process had one already (sets no error); false when Windows refused it.
+ACTIONUI_WINUI_API bool actionUIWinUISetAppUserModelID(const char *identifier);
+
 // Detaches the runtime again, after actionUIWinUIRun has returned.
 ACTIONUI_WINUI_API void actionUIWinUIShutdown(void);
 

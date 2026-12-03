@@ -25,6 +25,9 @@
 #define COBJMACROS
 #include <windows.h>
 #include <UIAutomation.h>
+#include <shobjidl_core.h>  // GetCurrentProcessExplicitAppUserModelID
+
+#pragma comment(lib, "shell32.lib")
 
 #include "ActionUIApp.h"
 #include "ActionUIC.h"
@@ -984,8 +987,9 @@ static void checkContentSizeLimits(void) {
     }
 }
 
-// The application's icon (actionUIAppSetIcon) is on the JSON window, small and large; and a window whose content
-// is larger than the screen opens within its display's work area (the screen less the taskbar), as on macOS.
+// The application's icon (actionUIAppSetIcon) is on the JSON window, small and large, and the process has an
+// AppUserModelID, so the taskbar shows that icon; and a window whose content is larger than the screen opens within
+// its display's work area (the screen less the taskbar), as on macOS.
 static void checkIconAndScreenLimit(void) {
     HWND jsonWindow = FindWindowW(NULL, L"From JSON");
     check(jsonWindow != NULL, "the JSON window is found by its title");
@@ -994,6 +998,15 @@ static void checkIconAndScreenLimit(void) {
         HICON largeIcon = (HICON)SendMessageW(jsonWindow, WM_GETICON, ICON_BIG, 0);
         check(smallIcon != NULL && largeIcon != NULL && smallIcon != largeIcon,
               "the window has the application's icon, small and large");
+    }
+    // The taskbar groups the windows under the app's own button, with their icon: the process has the
+    // AppUserModelID made from the name, "C app check", as none was set.
+    PWSTR modelID = NULL;
+    HRESULT modelResult = GetCurrentProcessExplicitAppUserModelID(&modelID);
+    check(SUCCEEDED(modelResult) && modelID != NULL && wcscmp(modelID, L"com.abracode.actionui.c-app-check") == 0,
+          "the process has the AppUserModelID made from the name");
+    if (modelID != NULL) {
+        CoTaskMemFree(modelID);
     }
     actionUIAppLoadAndPresentWindowFromJSON(
         "{\"type\": \"VStack\", \"properties\": {\"frame\": {\"width\": 6000, \"height\": 6000}}, \"children\": ["

@@ -362,6 +362,7 @@ class Application {
         // The reverse-DNS ID Linux matches the app's windows to its <applicationID>.desktop entry
         // by; unset, the resource folder's Info.plist gives it, else one is made from the name.
         // Nothing on macOS, where the bundle identifier serves.
+        // On Windows it is the AppUserModelID the taskbar groups the windows by, under their icon.
         if (applicationID != null) _actionui.appSetApplicationID(applicationID);
 
         if (icon != null) {

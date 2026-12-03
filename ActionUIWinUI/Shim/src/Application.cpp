@@ -6,6 +6,9 @@
 
 #include "ShimInternal.h"
 
+#pragma comment(lib, "shell32.lib")  // SetCurrentProcessExplicitAppUserModelID
+#pragma comment(lib, "ole32.lib")    // CoTaskMemFree
+
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -14,6 +17,8 @@
 #include <string_view>
 #include <vector>
 
+#include <appmodel.h>        // GetCurrentPackageFullName
+#include <shobjidl_core.h>  // SetCurrentProcessExplicitAppUserModelID
 #include <MddBootstrap.h>
 #include <WindowsAppSDK-VersionInfo.h>
 
@@ -215,6 +220,27 @@ bool actionUIWinUICopyLastError(char *outMessage, ptrdiff_t outMessageSize) {
 
 bool actionUIWinUIRemoveCurrentFolderFromDLLSearch(void) {
     return SetDllDirectoryW(L"") != FALSE;
+}
+
+bool actionUIWinUISetAppUserModelID(const char *identifier) {
+    if (identifier == nullptr || identifier[0] == '\0') {
+        return fail("set app user model ID", "no identifier");
+    }
+    // A packaged process has its package's identity, which Windows groups its windows by.
+    UINT32 length = 0;
+    if (GetCurrentPackageFullName(&length, nullptr) != APPMODEL_ERROR_NO_PACKAGE) {
+        return true;
+    }
+    // One the host set is the host's choice.
+    PWSTR current = nullptr;
+    if (SUCCEEDED(GetCurrentProcessExplicitAppUserModelID(&current))) {
+        CoTaskMemFree(current);
+        return true;
+    }
+    return guarded("set app user model ID", [&]() {
+        winrt::check_hresult(SetCurrentProcessExplicitAppUserModelID(toHString(identifier).c_str()));
+        return true;
+    });
 }
 
 bool actionUIWinUIInitialize(void) {

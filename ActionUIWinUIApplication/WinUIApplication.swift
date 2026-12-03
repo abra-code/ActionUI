@@ -54,6 +54,12 @@
  - The icon (icon) shows in every window's title bar, Alt+Tab and the taskbar: the path of an image
    file (an .ico, or a PNG, JPEG, BMP, GIF or TIFF; not SVG), or the name of an image in the Assets
    folder at the app's root (AppFolders.asset), as Linux finds one there; set at any time.
+ - The taskbar groups the application's windows under its own button, which shows their icon: as it
+   starts (after willFinishLaunching, before any window), the process gets the AppUserModelID set
+   (applicationID), else one made from the name, unless it has a package identity or its host set one
+   (actionUIWinUISetAppUserModelID). Without it an interpreter's windows (python.exe) are grouped as
+   that program, with its icon. With neither an ID nor a name, Windows groups them by program.
+   A host that fills its own WinUI windows (it does not run this application) keeps its own ID.
  - A window opens no larger than the work area of its display (the screen less the taskbar), and
    within it, as macOS keeps a window on its screen: a larger content is laid out in what it has.
 
@@ -102,6 +108,9 @@ public final class WinUIApplication {
     public var handlers = Handlers()
     /// The application's name: a window's title when none is given.
     public var name: String?
+    /// The application's identifier (reverse DNS, as on Apple and Linux): the process's AppUserModelID, set
+    /// as the application starts (see the header); nil: one made from the name.
+    public var applicationID: String?
     /// The windows' icon: the path of an image file, or the name of an image in the app's Assets folder
     /// (see the header); nil: Windows' own. Every open window takes a new one, or Windows' own again.
     public var icon: String? {
@@ -350,6 +359,9 @@ public final class WinUIApplication {
             ActionUIModel.shared.logger.log("WinUIApplication: \(WinUIError.last("watching the foreground window")); the become and resign active handlers will not fire", .error)
         }
         handlers.willFinishLaunching?()
+        // After the handler, which may set the name or ID, and before any window (windows presented so far
+        // wait in `pending`), as Windows asks.
+        applyAppUserModelID()
         hasStarted = true
         let waiting = pending
         pending = []
@@ -614,6 +626,30 @@ public final class WinUIApplication {
               loading.keys.allSatisfy({ $0 == windowUUID }),
               let shouldTerminate = handlers.shouldTerminate else { return true }
         return shouldTerminate()
+    }
+
+    /// Gives the process the application's AppUserModelID, before it shows any window (see the header).
+    private func applyAppUserModelID() {
+        guard let identifier = Self.appUserModelID(applicationID: applicationID, name: name) else { return }
+        if !actionUIWinUISetAppUserModelID(identifier) {
+            ActionUIModel.shared.logger.log("WinUIApplication: \(WinUIError.last("setting the AppUserModelID \(identifier)"))", .warning)
+        }
+    }
+
+    /// The AppUserModelID for `applicationID` and `name`: the ID when Windows takes it (at most 128 UTF-16
+    /// units, no spaces), else "com.abracode.actionui." and the name made valid, as Linux makes an
+    /// application ID; nil with neither, so the windows are grouped by program, not with every unnamed
+    /// ActionUI application.
+    static func appUserModelID(applicationID: String?, name: String?) -> String? {
+        if let applicationID, !applicationID.isEmpty {
+            if applicationID.utf16.count <= 128, !applicationID.contains(where: \.isWhitespace) { return applicationID }
+            ActionUIModel.shared.logger.log("WinUIApplication: '\(applicationID)' is no valid AppUserModelID; using one made from the name", .warning)
+        }
+        guard let name, !name.isEmpty else { return nil }
+        let element = String(name.lowercased().unicodeScalars.map { scalar in
+            (scalar.isASCII && (scalar.properties.isAlphabetic || ("0"..."9").contains(scalar))) ? Character(scalar) : "-"
+        })
+        return String(("com.abracode.actionui." + element).prefix(128))
     }
 
     /// Gives `window` the application's icon, when one is set: a file at its path, else an image of that

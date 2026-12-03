@@ -11,7 +11,8 @@
    run has begun, any thread may call them (the call waits for the main thread). As on Linux.
  - actionUIAppRun runs the application on the calling thread, which must be the main thread, and
    returns when it ends. Windows presented before it wait for the start.
- - actionUIAppSetApplicationID does nothing on Windows (an unpackaged program has no identity to set).
+ - actionUIAppSetApplicationID sets the process's AppUserModelID as the application starts, so the
+   taskbar groups its windows under their own icon (WinUIApplication.applicationID); set it before the run.
 
  - actionUIAppRunAlert, actionUIAppRunOpenPanel and actionUIAppRunSavePanel wait for the user's answer,
    the application running underneath (AppPanels).
@@ -151,9 +152,12 @@ public func actionUIAppSetName(_ name: UnsafePointer<CChar>) {
     }
 }
 
-/// Nothing on Windows: an unpackaged program has no application identity to set.
+/// The application's identifier: the process's AppUserModelID once the application starts (set it before
+/// the run; WinUIApplication.applicationID).
 @c
 public func actionUIAppSetApplicationID(_ applicationID: UnsafePointer<CChar>) {
+    let swiftID = String(cString: applicationID)
+    runOnMainActorSync { WinUIApplication.shared.applicationID = swiftID }
 }
 
 /// The windows' icon: the path of an image file, or the name of an image in the app's Assets folder.

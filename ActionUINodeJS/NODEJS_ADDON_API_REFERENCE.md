@@ -75,6 +75,8 @@ const app = new actionui.Application({ resourceFolder: path.join(__dirname, 'ui'
 // Info.plist (CFBundleIdentifier), else one made from the name (com.abracode.actionui.<name>, or
 // com.abracode.actionui.app with no name). Nothing on macOS, where the bundle
 // identifier serves.
+// On Windows it is the AppUserModelID the taskbar groups the app's windows by, under
+// their icon (if omitted, one made from the name; none with no name).
 const app = new actionui.Application({ name: 'My App', applicationID: 'org.example.MyApp' });
 
 // Retrieve the existing instance from anywhere:
@@ -673,7 +675,7 @@ native.appSetWindowWillPresent(fn) // fn(windowUuid: string)
 
 // App control
 native.appSetName(name)
-native.appSetApplicationID(id)  // reverse DNS; needed on Linux, nothing on macOS
+native.appSetApplicationID(id)  // reverse DNS; needed on Linux, the AppUserModelID on Windows, nothing on macOS
 native.appSetIcon(absolutePath)
 native.appSetResourceFolder(absolutePath)  // or null: the main bundle only; the configuration's resourceFolder, refused once a window has loaded
 native.appRun()
