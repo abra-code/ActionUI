@@ -2,6 +2,7 @@ package com.abracode.actionui.Helpers
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -23,12 +24,19 @@ import kotlin.math.roundToInt
  *     `gray`/`grey`, `lightgray`/`lightgrey`, `darkgray`/`darkgrey`,
  *     `clear`/`transparent`.
  *
+ * The thirteen SwiftUI hues (`red`, `orange`, `yellow`, `green`, `mint`, `teal`,
+ * `cyan`, `blue`, `indigo`, `purple`, `pink`, `brown`, `gray`) take SwiftUI's own
+ * values, as WinUI's do (measured on macOS 27.2, where SwiftUI resolves them to
+ * the system colors), in the light appearance and the dark one: Android has no
+ * named palette of its own, and the CSS colors of the same names (blue #0000FF)
+ * are much harsher than what the same document shows on Apple. `black`, `white`,
+ * `clear` and the names SwiftUI does not have (`magenta`, `lightgray`,
+ * `darkgray`) keep their usual values.
+ *
  * The hex byte order is the **canonical Apple order** (`#RRGGBBAA`, alpha last),
  * so a color string authored once renders identically on both platforms; this is
  * the convention `parseColor`/[colorToHex] round-trip on. (An earlier Android-only
- * build read 8-digit hex as `#AARRGGBB`; that divergence was removed.) `mint` /
- * `teal` / `indigo` / `brown` are reasonable approximations of SwiftUI's palette
- * (SwiftUI's exact component values are private).
+ * build read 8-digit hex as `#AARRGGBB`; that divergence was removed.)
  *
  * Returns `null` for any other input. Apple's `resolveShapeStyle` additionally
  * understands theme-derived **semantic** styles (`primary`, `tint`, ...). Those
@@ -39,40 +47,49 @@ import kotlin.math.roundToInt
  * [resolveColorOrSemantic] is the combined entry point callers use (semantic
  * first, then this `parseColor` fallback).
  */
-internal fun parseColor(name: String): Color? {
+internal fun parseColor(name: String, dark: Boolean = false): Color? {
     val trimmed = name.trim()
     if (trimmed.startsWith("#")) return parseHexColor(trimmed)
     // SwiftUI's `<color>.opacity(<fraction>)` (e.g. "gray.opacity(0.15)") - the canonical way
     // to make a translucent tint. Resolve the base color and scale its alpha by the fraction.
     // Mirrors Swift's Color.opacity(_:) and web's CSS color-mix.
     Regex("""^(.+)\.opacity\(\s*([0-9]*\.?[0-9]+)\s*\)$""").matchEntire(trimmed)?.let { m ->
-        val base = parseColor(m.groupValues[1]) ?: return null
+        val base = parseColor(m.groupValues[1], dark) ?: return null
         val fraction = m.groupValues[2].toFloatOrNull()?.coerceIn(0f, 1f) ?: return null
         return base.copy(alpha = base.alpha * fraction)
     }
-    return when (trimmed.lowercase()) {
+    val lower = trimmed.lowercase()
+    SWIFTUI_HUES[if (lower == "grey") "gray" else lower]?.let { return if (dark) it.second else it.first }
+    return when (lower) {
         "black"                  -> Color.Black
         "white"                  -> Color.White
-        "red"                    -> Color.Red
-        "green"                  -> Color.Green
-        "blue"                   -> Color.Blue
-        "yellow"                 -> Color.Yellow
-        "cyan"                   -> Color.Cyan
         "magenta"                -> Color.Magenta
-        "gray", "grey"           -> Color.Gray
         "lightgray", "lightgrey" -> Color.LightGray
         "darkgray", "darkgrey"   -> Color.DarkGray
         "clear", "transparent"   -> Color.Transparent
-        "orange"                 -> Color(0xFFFFA500.toInt())
-        "purple"                 -> Color(0xFF800080.toInt())
-        "pink"                   -> Color(0xFFFFC0CB.toInt())
-        "mint"                   -> Color(0xFF3EB489.toInt())
-        "teal"                   -> Color(0xFF008080.toInt())
-        "indigo"                 -> Color(0xFF4B0082.toInt())
-        "brown"                  -> Color(0xFFA52A2A.toInt())
         else                     -> null
     }
 }
+
+/** SwiftUI's named hues, light and dark (the same values as WinUI's `ColorRGBA.hues`). */
+private val SWIFTUI_HUES: Map<String, Pair<Color, Color>> = mapOf(
+    "red" to (Color(255, 56, 60) to Color(255, 66, 69)),
+    "orange" to (Color(255, 141, 40) to Color(255, 146, 48)),
+    "yellow" to (Color(255, 204, 0) to Color(255, 214, 0)),
+    "green" to (Color(52, 199, 89) to Color(48, 209, 88)),
+    "mint" to (Color(0, 200, 179) to Color(0, 218, 195)),
+    "teal" to (Color(0, 195, 208) to Color(0, 210, 224)),
+    "cyan" to (Color(0, 192, 232) to Color(60, 211, 254)),
+    "blue" to (Color(0, 136, 255) to Color(0, 145, 255)),
+    "indigo" to (Color(97, 85, 245) to Color(109, 124, 255)),
+    "purple" to (Color(203, 48, 224) to Color(219, 52, 242)),
+    "pink" to (Color(255, 45, 85) to Color(255, 55, 95)),
+    "brown" to (Color(172, 127, 94) to Color(183, 138, 102)),
+    "gray" to (Color(142, 142, 147) to Color(152, 152, 157)),
+)
+
+/** Whether [colorScheme] is a dark one: its surface's relative luminance is under one half. */
+internal fun isDarkScheme(colorScheme: ColorScheme): Boolean = colorScheme.surface.luminance() < 0.5f
 
 /**
  * Resolves an Apple **semantic** color name into an adaptive Compose [Color]
@@ -156,8 +173,10 @@ internal fun resolveSemanticColor(name: String, colorScheme: ColorScheme): Color
  * back through this function, scaling the resolved role's alpha by the fraction -
  * mirroring SwiftUI's `Color.opacity(_:)` and the web `color-mix` path.
  *
+ * A named hue takes its dark value in a dark [colorScheme].
+ *
  * Pass `colorScheme = null` to skip the semantic step entirely (the pre-existing
- * pure behavior), e.g. from a non-composition context.
+ * pure behavior, light hues), e.g. from a non-composition context.
  */
 internal fun resolveColorOrSemantic(name: String, colorScheme: ColorScheme?): Color? {
     if (colorScheme == null) return parseColor(name)
@@ -170,7 +189,7 @@ internal fun resolveColorOrSemantic(name: String, colorScheme: ColorScheme?): Co
         val fraction = m.groupValues[2].toFloatOrNull()?.coerceIn(0f, 1f) ?: return@let
         return base.copy(alpha = base.alpha * fraction)
     }
-    return parseColor(name)
+    return parseColor(name, isDarkScheme(colorScheme))
 }
 
 private val SEMANTIC_OPACITY_REGEX =

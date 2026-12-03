@@ -54,7 +54,7 @@ class ShapeStyleHelperTest {
     @Test
     fun `fill resolves to a solid fill`() {
         val paint = resolveShapePaint(props("""{"fill":"red"}"""), DEFAULT)
-        assertEquals(Color.Red, paint.color)
+        assertEquals(Color(255, 56, 60), paint.color)
         assertNull(paint.strokeWidthDp)
     }
 
@@ -65,7 +65,7 @@ class ShapeStyleHelperTest {
             props("""{"fill":"blue","stroke":"red","strokeLineWidth":4}"""),
             DEFAULT, logger
         )
-        assertEquals(Color.Blue, paint.color)
+        assertEquals(Color(0, 136, 255), paint.color)
         assertNull("fill wins, so it must be a fill not a stroke", paint.strokeWidthDp)
         assertTrue("a resolvable fill should not warn", logger.warnings.isEmpty())
     }
@@ -76,7 +76,7 @@ class ShapeStyleHelperTest {
             props("""{"stroke":"green","strokeLineWidth":3}"""),
             DEFAULT
         )
-        assertEquals(Color.Green, paint.color)
+        assertEquals(Color(52, 199, 89), paint.color)
         assertEquals(3f, paint.strokeWidthDp)
     }
 
@@ -95,7 +95,7 @@ class ShapeStyleHelperTest {
         )
         // Apple only enters the fill branch when the color resolves; an
         // unresolvable fill falls through to stroke.
-        assertEquals(Color.Green, paint.color)
+        assertEquals(Color(52, 199, 89), paint.color)
         assertEquals(2f, paint.strokeWidthDp)
         assertEquals(1, logger.warnings.size)
         assertTrue(logger.warnings.first().contains("fill 'tint'"))

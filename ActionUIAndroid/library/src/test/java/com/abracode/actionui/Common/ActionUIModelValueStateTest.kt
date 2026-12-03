@@ -163,7 +163,7 @@ class ActionUIModelValueStateTest {
         ActionUIModel.setElementValueFromString(viewID = 7, value = "#00FF00")
         assertEquals("#00FF00", ActionUIModel.getElementValueAsString(viewID = 7))
         ActionUIModel.setElementValueFromString(viewID = 7, value = "red")
-        assertEquals("#FF0000", ActionUIModel.getElementValueAsString(viewID = 7))
+        assertEquals("#FF383C", ActionUIModel.getElementValueAsString(viewID = 7)) // SwiftUI's light red
     }
 
     @Test
