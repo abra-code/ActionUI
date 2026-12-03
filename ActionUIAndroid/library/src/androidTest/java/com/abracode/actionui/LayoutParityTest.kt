@@ -80,8 +80,6 @@ class LayoutParityTest {
         "grid-spacer-column-last" to "not diagnosed yet",
         "grid-spacer-explicit-spacing" to "not diagnosed yet",
         "grid-spacer-mixed-lines" to "not diagnosed yet",
-        "groupbox-spacer-squeezed" to "a GroupBox shorter than its content keeps its 16 inset (iOS narrows the inset to fit)",
-        "groupbox-spacer-zero-min" to "a GroupBox shorter than its content keeps its 16 inset (iOS narrows the inset to fit)",
         "hstack-baseline-frame-bottom" to "padding with a fixed frame: Android draws the Color at the frame's height (iOS: the padding is inside the frame)",
         "ignoressafearea-background-under-inset" to "not diagnosed yet",
         "ignoressafearea-child-under-inset" to "not diagnosed yet",

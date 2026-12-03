@@ -1,6 +1,5 @@
 package com.abracode.actionui.Views
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -19,6 +18,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
 import com.abracode.actionui.Common.parseRowAlignment
+import com.abracode.actionui.Common.StackSlot
 import com.abracode.actionui.Common.stackChild
 import com.abracode.actionui.Common.stackChildDataFor
 import com.abracode.actionui.Common.stackMeasurePolicy
@@ -80,15 +80,12 @@ object HStack : ActionUIViewConstruction {
                     } else stackSlots(element.children.orEmpty(), liveGroupChildren()).forEach { child ->
                         // One slot per child: a Group's children take one each, an EmptyView none.
                         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                        // Wrap each child in a Box carrying its main-axis flexibility as
-                        // parent data. The Box (not the element's own modifier) is the node
+                        // Wrap each child in a StackSlot carrying its main-axis flexibility as
+                        // parent data. The slot (not the element's own modifier) is the node
                         // the measure policy sees, so the data survives even when the element
                         // wraps itself in another layout node (e.g. a SelectionContainer for
                         // `textSelection`) that would otherwise hide the parent data.
-                        Box(
-                            modifier = Modifier.stackChild(stackChildDataFor(child, horizontal = true)),
-                            propagateMinConstraints = true,
-                        ) {
+                        StackSlot(stackChildDataFor(child, horizontal = true)) {
                             ProvideTextStyleEnvironment(child.properties, logger) {
                                 builder.BuildViewWithModifiers(child, Modifier)
                             }

@@ -100,7 +100,13 @@ final class LayoutParityTests: XCTestCase {
             }
             var bounds = graphene_rect_t()
             _ = gtk_widget_compute_bounds(node.widget, root.outerWidget, &bounds)
-            let actual = [Double(bounds.origin.x), Double(bounds.origin.y), Double(bounds.size.width), Double(bounds.size.height)]
+            // The part inside the root, as the recording reads it from the root's pixels: a view that
+            // overflows the root (a frame wider than the room, as SwiftUI lets it) is clipped there.
+            let left = max(Double(bounds.origin.x), 0)
+            let top = max(Double(bounds.origin.y), 0)
+            let right = min(Double(bounds.origin.x + bounds.size.width), expected.size[0])
+            let bottom = min(Double(bounds.origin.y + bounds.size.height), expected.size[1])
+            let actual = [left, top, max(right - left, 0), max(bottom - top, 0)]
             if zip(frame, actual).contains(where: { abs($0 - $1) > Self.tolerance }) {
                 result.append("element \(id) is \(actual), SwiftUI's is \(frame)")
             }

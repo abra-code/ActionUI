@@ -94,8 +94,9 @@ class ModifierResolverTest {
         val both = base.applyCommonProperties(props("""{"frame":{"width":100,"height":50}}"""))
         assertTrue(chainLength(widthOnly) > chainLength(base))
         assertTrue(chainLength(heightOnly) > chainLength(base))
-        assertTrue(chainLength(both) > chainLength(widthOnly))
-        assertTrue(chainLength(both) > chainLength(heightOnly))
+        // Both numbers go in one requiredSize element, so the chain is no shorter than one axis's.
+        assertTrue(chainLength(both) >= chainLength(widthOnly))
+        assertTrue(chainLength(both) >= chainLength(heightOnly))
     }
 
     @Test

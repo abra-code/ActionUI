@@ -1,7 +1,9 @@
 package com.abracode.actionui.Common
 
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.Measurable
@@ -11,6 +13,7 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -79,6 +82,29 @@ private class StackChildDataModifier(val data: StackChildData) : ParentDataModif
 
 /** Attaches [data] as parent data so [stackMeasurePolicy] can classify the child. */
 fun Modifier.stackChild(data: StackChildData): Modifier = this.then(StackChildDataModifier(data))
+
+/**
+ * A stack child's slot: carries its [data] as parent data and lays its content out as a Box with
+ * propagateMinConstraints does (the slot's constraints, the content at its top leading corner), but is
+ * as large as the content when the content is larger than the constraints - a frame wider than the room
+ * keeps its size, as SwiftUI's does - so the stack sees that size (stackMeasurePolicy). A Box reported
+ * the constrained size and the stack laid the child out as if it fitted.
+ */
+@Composable
+internal fun StackSlot(data: StackChildData, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = Modifier.stackChild(data)) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints) }
+        val width = maxOf(constraints.minWidth, placeables.maxOfOrNull { maxOf(it.width, it.measuredWidth) } ?: 0)
+        val height = maxOf(constraints.minHeight, placeables.maxOfOrNull { maxOf(it.height, it.measuredHeight) } ?: 0)
+        layout(width, height) {
+            // A content larger than its constraints is centered on its constrained box: place it half its
+            // excess further on, so it starts at the slot's corner.
+            placeables.forEach {
+                it.placeRelative(maxOf(0, (it.measuredWidth - it.width) / 2), maxOf(0, (it.measuredHeight - it.height) / 2))
+            }
+        }
+    }
+}
 
 /**
  * The greedy text-input element types. A TextField/SecureField is greedy on the WIDTH
@@ -235,8 +261,15 @@ internal fun stackMeasurePolicy(
         if (horizontal) Constraints(minWidth = mainSize, maxWidth = mainSize, minHeight = crossMax, maxHeight = crossMax)
         else Constraints(minWidth = crossMax, maxWidth = crossMax, minHeight = mainSize, maxHeight = mainSize)
 
-    fun Placeable.mainSize() = if (horizontal) width else height
-    fun Placeable.crossSize() = if (horizontal) height else width
+    // A child larger than its constraints (a frame wider than the room keeps its size, as SwiftUI's does)
+    // counts at its real size: Compose reports it at the constrained size and centers its content on it.
+    fun Placeable.mainSize() = if (horizontal) maxOf(width, measuredWidth) else maxOf(height, measuredHeight)
+    fun Placeable.crossSize() = if (horizontal) maxOf(height, measuredHeight) else maxOf(width, measuredWidth)
+    // Where a child's content starts relative to its placeable: a child larger than its constraints is
+    // centered on its constrained box, so it is placed half its excess further on. Declared here, before
+    // the stack's own `width` and `height` below, which would shadow the placeable's.
+    fun Placeable.excessX() = maxOf(0, (measuredWidth - width) / 2)
+    fun Placeable.excessY() = maxOf(0, (measuredHeight - height) / 2)
 
     val placeables = arrayOfNulls<Placeable>(n)
     val sizings = ArrayList<StackChildSizing>(n)
@@ -321,8 +354,10 @@ internal fun stackMeasurePolicy(
     val baselines: IntArray? = if (horizontal && baseline != null) {
         IntArray(n) { i ->
             val p = placeables[i]!!
+            // From the content's top: a child taller than its constraints reports its line from its
+            // constrained box (centered on the content).
             val line = p[baseline]
-            if (line == AlignmentLine.Unspecified) p.height else line
+            if (line == AlignmentLine.Unspecified) p.crossSize() else line + p.excessY()
         }
     } else null
     var above = 0
@@ -333,20 +368,20 @@ internal fun stackMeasurePolicy(
         var below = Int.MIN_VALUE
         for (i in 0 until n) {
             above = maxOf(above, baselines[i])
-            below = maxOf(below, placeables[i]!!.height - baselines[i])
+            below = maxOf(below, placeables[i]!!.crossSize() - baselines[i])
         }
         crossTotal = above + below
     }
 
     val width = if (horizontal) mainTotal else crossTotal
     val height = if (horizontal) crossTotal else mainTotal
-    // Clamp into the incoming constraints. The upper bound is raised to at least
-    // minWidth/minHeight so the coerce range can never be empty (coerceIn throws
-    // on an empty range - e.g. an unbounded axis whose content is below the min).
-    val maxOutW = maxOf(constraints.minWidth, if (constraints.hasBoundedWidth) constraints.maxWidth else width)
-    val maxOutH = maxOf(constraints.minHeight, if (constraints.hasBoundedHeight) constraints.maxHeight else height)
-    val outW = width.coerceIn(constraints.minWidth, maxOutW)
-    val outH = height.coerceIn(constraints.minHeight, maxOutH)
+    // At least the incoming minimum; not cut to the maximum: children that do not fit (minimums or fixed
+    // frames adding up to more than the room) make the stack as large as they are, and it overflows its
+    // room centered, as SwiftUI's does (measured on iOS, hstack-min-width-overflows,
+    // frame-wider-than-room-overflows) - Compose reports a layout larger than its constraints at the
+    // constrained size and centers it there. Clamped, the children spilled over the trailing edge only.
+    val outW = maxOf(width, constraints.minWidth)
+    val outH = maxOf(height, constraints.minHeight)
 
     layout(outW, outH) {
         var pos = 0
@@ -359,9 +394,11 @@ internal fun stackMeasurePolicy(
             } else if (horizontal) {
                 (verticalAlignment ?: Alignment.CenterVertically).align(p.crossSize(), outH)
             } else {
-                (horizontalAlignment ?: Alignment.Start).align(p.crossSize(), outW, layoutDirection)
+                // In left-to-right terms: placeRelative below mirrors it in a right-to-left layout.
+                (horizontalAlignment ?: Alignment.Start).align(p.crossSize(), outW, LayoutDirection.Ltr)
             }
-            if (horizontal) p.placeRelative(pos, crossOffset) else p.placeRelative(crossOffset, pos)
+            if (horizontal) p.placeRelative(pos + p.excessX(), crossOffset + p.excessY())
+            else p.placeRelative(crossOffset + p.excessX(), pos + p.excessY())
             pos += p.mainSize() + (if (i < gaps.size) gaps[i] else 0)
         }
     }

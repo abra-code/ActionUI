@@ -1,6 +1,5 @@
 package com.abracode.actionui.Views
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -16,6 +15,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
 import com.abracode.actionui.Common.parseColumnAlignment
+import com.abracode.actionui.Common.StackSlot
 import com.abracode.actionui.Common.stackChild
 import com.abracode.actionui.Common.stackChildDataFor
 import com.abracode.actionui.Common.stackMeasurePolicy
@@ -65,12 +65,9 @@ object VStack : ActionUIViewConstruction {
                     } else stackSlots(element.children.orEmpty(), liveGroupChildren()).forEach { child ->
                         // One slot per child: a Group's children take one each, an EmptyView none.
                         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                        // Wrap each child in a Box carrying its main-axis flexibility as
-                        // parent data (see HStack for why the Box, not the element modifier).
-                        Box(
-                            modifier = Modifier.stackChild(stackChildDataFor(child, horizontal = false)),
-                            propagateMinConstraints = true,
-                        ) {
+                        // Wrap each child in a StackSlot carrying its main-axis flexibility as
+                        // parent data (see HStack for why the slot, not the element modifier).
+                        StackSlot(stackChildDataFor(child, horizontal = false)) {
                             ProvideTextStyleEnvironment(child.properties, logger) {
                                 builder.BuildViewWithModifiers(child, Modifier)
                             }

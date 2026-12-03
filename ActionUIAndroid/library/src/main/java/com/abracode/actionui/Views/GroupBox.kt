@@ -1,7 +1,6 @@
 package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,6 +23,7 @@ import com.abracode.actionui.Common.GROUP_BOX_INSET
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
+import com.abracode.actionui.Common.StackSlot
 import com.abracode.actionui.Common.stackChild
 import com.abracode.actionui.Common.stackChildDataFor
 import com.abracode.actionui.Common.stackMeasurePolicy
@@ -100,10 +100,7 @@ object GroupBox : ActionUIViewConstruction {
                                 }
                             } else slots.forEach { child ->
                                 val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                                Box(
-                                    modifier = Modifier.stackChild(stackChildDataFor(child, horizontal = false)),
-                                    propagateMinConstraints = true,
-                                ) {
+                                StackSlot(stackChildDataFor(child, horizontal = false)) {
                                     ProvideTextStyleEnvironment(child.properties, logger) {
                                         builder.BuildViewWithModifiers(child, Modifier)
                                     }

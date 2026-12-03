@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -424,7 +427,10 @@ internal fun Modifier.applySizeAxis(
     prim.doubleOrNull?.let { n ->
         val target = n.toFloat().dp
         val size = animator?.dp(if (horizontal) "frame.width" else "frame.height", target) ?: target
-        return if (horizontal) this.width(size) else this.height(size)
+        // Kept whatever the room, as SwiftUI's frame(width:) is: wider than its parent's room it
+        // overflows it, centered (measured on iOS, frame-wider-than-room-overflows); Compose's width()
+        // gave way to the parent's maximum.
+        return if (horizontal) this.requiredWidth(size) else this.requiredHeight(size)
     }
     if (prim.contentOrNull == "infinity") {
         return if (horizontal) this.fillMaxWidth() else this.fillMaxHeight()
@@ -567,8 +573,22 @@ private fun JsonObject.isFlexibleFrame(): Boolean = FLEX_FRAME_KEYS.any { this[i
 private fun Modifier.applyFrameSizing(frame: JsonObject, logger: ActionUILogger?, animator: ElementAnimator? = null): Modifier {
     var m: Modifier = this
     if (frame.isFixedFrame()) {
-        m = m.applySizeAxis(frame["width"], horizontal = true, logger, animator)
-        m = m.applySizeAxis(frame["height"], horizontal = false, logger, animator)
+        // A size modifier reports its content's size cut to its own constraints, so an inner fixed axis
+        // larger than the room was hidden from the parent (overflowing unseen by a stack): both numbers
+        // go in one requiredSize, and a numeric height alone goes outside the width's fill.
+        val width = (frame["width"] as? JsonPrimitive)?.doubleOrNull
+        val height = (frame["height"] as? JsonPrimitive)?.doubleOrNull
+        if (width != null && height != null) {
+            val w = width.toFloat().dp
+            val h = height.toFloat().dp
+            m = m.requiredSize(animator?.dp("frame.width", w) ?: w, animator?.dp("frame.height", h) ?: h)
+        } else if (height != null) {
+            m = m.applySizeAxis(frame["height"], horizontal = false, logger, animator)
+            m = m.applySizeAxis(frame["width"], horizontal = true, logger, animator)
+        } else {
+            m = m.applySizeAxis(frame["width"], horizontal = true, logger, animator)
+            m = m.applySizeAxis(frame["height"], horizontal = false, logger, animator)
+        }
     } else if (frame.isFlexibleFrame()) {
         m = m.applyFlexibleAxis(frame, horizontal = true, logger)
         m = m.applyFlexibleAxis(frame, horizontal = false, logger)
