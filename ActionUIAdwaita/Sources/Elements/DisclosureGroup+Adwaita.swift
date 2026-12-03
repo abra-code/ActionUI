@@ -7,7 +7,9 @@
    takes half; above one in a column, only its own height).
  - The children are a centered column with 8 points between them (none next to a Spacer, as in a
    VStack given no spacing) and no indent, offered the group's width and only their own height: a
-   Color that fills is 10 points tall, its ideal.
+   Color that fills is 10 points tall, its ideal. The column is as wide as a stack child would be,
+   centered, and clips what its children draw (DisclosureContentLayout): macOS cuts a child's
+   shadow at the content's edges.
 
  - Expanded is states["isExpanded"], which starts as the isExpanded property; the host changes it
    with setElementState. Expanding or collapsing runs Core's DisclosureGroup.userSetExpanded (the
@@ -28,7 +30,7 @@ extension DisclosureGroup: ActionUIAdwaitaRenderer {
         gtk_widget_set_hexpand(expander, 1)
         gtk_widget_set_vexpand(expander, 0)
         let column = StackLayout.makeStack(axis: .vertical)
-        gtk_expander_set_child(OpaquePointer(expander), column)
+        gtk_expander_set_child(OpaquePointer(expander), DisclosureContentLayout.makeHolder(column))
         connectUserSignal(expander, "notify::expanded", .instanceAndArgument) { [weak node] in
             guard let node else { return }
             DisclosureGroup.userSetExpanded(gtk_expander_get_expanded(OpaquePointer(expander)) != 0, element: node.element,
@@ -47,7 +49,7 @@ extension DisclosureGroup: ActionUIAdwaitaRenderer {
         if (gtk_expander_get_expanded(expander) != 0) != expanded {
             gtk_expander_set_expanded(expander, expanded ? 1 : 0)
         }
-        guard let column = gtk_expander_get_child(expander) else { return }
+        guard let holder = gtk_expander_get_child(expander), let column = DisclosureContentLayout.column(holder) else { return }
         // SwiftUI's default spacing: 8 points between the children, none next to a Spacer (measured
         // on macOS 27).
         StackLayout.configure(column, spacing: nil, alignment: .center)

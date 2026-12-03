@@ -3,7 +3,8 @@
  Tests for the DisclosureGroup renderer on GTK: a GtkExpander titled after the title, expanded as
  states["isExpanded"] says, and a host change fires nothing; expanding sets the state and fires
  valueChangeActionID once; the children are a centered column 8 apart, offered only their own
- height (measured on macOS 27); it takes the width, not the height.
+ height (measured on macOS 27), in a column as wide as they are that clips them; it takes the
+ width, not the height.
 */
 
 import XCTest
@@ -95,6 +96,35 @@ final class DisclosureGroupRendererTests: XCTestCase {
         let columnWidth = Int(gtk_widget_get_width(column))
         XCTAssertEqual(try frame(2), [(columnWidth - 30) / 2, 0, 30, 20])
         XCTAssertEqual(try frame(3), [(columnWidth - 40) / 2, 28, 40, 20])
+    }
+
+    /// As macOS cuts a child's shadow at the content's edges: the column is as wide as its widest
+    /// child, centered, and clips; with a child that fills, it is as wide as the group.
+    func testTheColumnIsItsChildrensFrameAndClipsThem() throws {
+        func columnFrame(_ node: RenderNode) throws -> [Int] {
+            var minimum: Int32 = 0
+            var natural: Int32 = 0
+            gtk_widget_measure(node.widget, GTK_ORIENTATION_VERTICAL, 300, &minimum, &natural, nil, nil)
+            gtk_widget_allocate(node.widget, 300, natural, -1, nil)
+            let holder = try XCTUnwrap(gtk_expander_get_child(OpaquePointer(node.widget)))
+            let column = try XCTUnwrap(DisclosureContentLayout.column(holder))
+            XCTAssertEqual(gtk_widget_get_overflow(column), GTK_OVERFLOW_HIDDEN)
+            var bounds = graphene_rect_t()
+            _ = gtk_widget_compute_bounds(column, holder, &bounds)
+            return [Int(bounds.origin.x), Int(bounds.size.width), Int(gtk_widget_get_width(holder))]
+        }
+        XCTAssertEqual(try columnFrame(try render(twoColors)), [130, 40, 300])
+        let filling = try render(#"""
+            {"type": "DisclosureGroup", "id": 1, "properties": {"title": "Fill", "isExpanded": true}, "children": [
+              {"type": "Color", "id": 2, "properties": {"color": "#FF0000", "frame": {"width": 30, "height": 20}}},
+              {"type": "Color", "id": 3, "properties": {"color": "#0000FF"}}]}
+            """#)
+        XCTAssertEqual(try columnFrame(filling), [0, 300, 300])
+        let capped = try render(#"""
+            {"type": "DisclosureGroup", "id": 1, "properties": {"title": "Cap", "isExpanded": true}, "children": [
+              {"type": "Color", "id": 2, "properties": {"color": "#FF0000", "frame": {"maxWidth": 200, "minHeight": 20, "maxHeight": 20}}}]}
+            """#)
+        XCTAssertEqual(try columnFrame(capped), [50, 200, 300], "a filling child's frame maximum caps the column")
     }
 
     func testNoSpacingNextToASpacer() throws {
