@@ -1,0 +1,86 @@
+{
+  "chart": {
+    "columns": [
+      "month",
+      "kind",
+      {
+        "name": "hours",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "foregroundStyle": {
+              "by": {
+                "label": "Kind",
+                "value": "$kind"
+              }
+            },
+            "stacking": "normalized",
+            "type": "BarMark",
+            "x": {
+              "label": "Month",
+              "value": "$month"
+            },
+            "y": {
+              "label": "Hours",
+              "value": "$hours"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "Jan",
+        "Design",
+        30
+      ],
+      [
+        "Jan",
+        "Build",
+        90
+      ],
+      [
+        "Jan",
+        "Test",
+        40
+      ],
+      [
+        "Feb",
+        "Design",
+        20
+      ],
+      [
+        "Feb",
+        "Build",
+        70
+      ],
+      [
+        "Feb",
+        "Test",
+        60
+      ],
+      [
+        "Mar",
+        "Design",
+        10
+      ],
+      [
+        "Mar",
+        "Build",
+        50
+      ],
+      [
+        "Mar",
+        "Test",
+        90
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

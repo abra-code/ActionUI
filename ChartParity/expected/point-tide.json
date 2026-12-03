@@ -1,0 +1,33 @@
+{
+  "cleaned": {"columns":[{"name":"when","type":"date"},{"name":"level","type":"number"}],"content":[{"content":[{"type":"PointMark","x":{"label":"Time","value":"$when"},"y":{"label":"Level","value":"$level"}}],"type":"ForEach"}],"data":[["2026-12-03T00:00:00",0.3],["2026-12-03T03:00:00",1.7],["2026-12-03T06:00:00",0.45],["2026-12-03T09:00:00",-1.08],["2026-12-03T12:00:00",0],["2026-12-03T15:00:00",1.65],["2026-12-03T18:00:00",0.74],["2026-12-03T21:00:00",-1],["2026-12-04T00:00:00",-0.28]]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,340,219],"x":{"domain":[817948800,818035200],"end":340,"kind":"dates","start":0,"transform":"linear"},"xScroll":null,"y":{"domain":[-2,2],"end":0,"kind":"numbers","start":219,"transform":"linear"},"yScroll":null},
+  "primitives": [
+    {"from":[0,219],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,219]},
+    {"from":[0,164.25],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,164.25]},
+    {"from":[0,109.5],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,109.5]},
+    {"from":[0,54.75],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,54.75]},
+    {"from":[0,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,0]},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,219],"text":"-2"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,164.25],"text":"-1"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,109.5],"text":"0"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,54.75],"text":"1"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,0],"text":"2"},
+    {"from":[0,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[0,225]},
+    {"from":[85,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[85,225]},
+    {"from":[170,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[170,225]},
+    {"from":[255,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[255,225]},
+    {"from":[340,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,225]},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[4,223],"text":"2026-12-03 00:00:00|j"},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[174,223],"text":"2026-12-03 12:00:00|j"},
+    {"center":[0,93.075],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":7.978846,"symbol":"circle"},
+    {"center":[42.5,16.425],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":7.978846,"symbol":"circle"},
+    {"center":[85,84.8625],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":7.978846,"symbol":"circle"},
+    {"center":[127.5,168.63],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":7.978846,"symbol":"circle"},
+    {"center":[170,109.5],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":7.978846,"symbol":"circle"},
+    {"center":[212.5,19.1625],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":7.978846,"symbol":"circle"},
+    {"center":[255,68.985],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":7.978846,"symbol":"circle"},
+    {"center":[297.5,164.25],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":7.978846,"symbol":"circle"},
+    {"center":[340,124.83],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":7.978846,"symbol":"circle"}
+  ],
+  "warnings": []
+}

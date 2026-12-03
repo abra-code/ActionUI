@@ -1,0 +1,8 @@
+{
+  "cleaned": {"columns":[{"name":"t","type":"number"},{"name":"v","type":"number"}]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,360,240],"x":{"end":360,"kind":"none","start":0,"transform":"linear"},"xScroll":null,"y":{"end":0,"kind":"none","start":240,"transform":"linear"},"yScroll":null},
+  "primitives": [],
+  "warnings": [
+    "Chart: 'content' must be an array of chart content entries; ignoring"
+  ]
+}

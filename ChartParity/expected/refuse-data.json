@@ -1,0 +1,8 @@
+{
+  "cleaned": {"columns":[{"name":"t","type":"number"},{"name":"v","type":"number"}],"content":[{"content":[{"type":"LineMark","x":{"label":"T","value":"$t"},"y":{"label":"V","value":"$v"}}],"type":"ForEach"}]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,360,240],"x":{"end":360,"kind":"none","start":0,"transform":"linear"},"xScroll":null,"y":{"end":0,"kind":"none","start":240,"transform":"linear"},"yScroll":null},
+  "primitives": [],
+  "warnings": [
+    "Chart: 'data' must be an array of rows, each an array of strings, numbers, booleans or null; ignoring"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "chart": {
+    "columns": [
+      "language",
+      {
+        "name": "count",
+        "type": "integer"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "accessibilityLabel": "$language",
+            "accessibilityValue": "$count projects",
+            "angle": {
+              "label": "Count",
+              "value": "$count"
+            },
+            "foregroundStyle": {
+              "by": {
+                "label": "Language",
+                "value": "$language"
+              }
+            },
+            "type": "SectorMark"
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "Swift",
+        42
+      ],
+      [
+        "Kotlin",
+        31
+      ],
+      [
+        "JavaScript",
+        27
+      ],
+      [
+        "Rust",
+        12
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

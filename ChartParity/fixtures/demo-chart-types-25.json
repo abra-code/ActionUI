@@ -1,0 +1,151 @@
+{
+  "chart": {
+    "chartForegroundStyleScale": {
+      "range": {
+        "gradient": [
+          "yellow",
+          "orange",
+          "red"
+        ]
+      }
+    },
+    "chartLegend": {
+      "position": "bottom"
+    },
+    "chartPlotStyle": {
+      "padding": {
+        "trailing": 36
+      }
+    },
+    "chartYAxis": [
+      {
+        "position": "trailing",
+        "type": "AxisMarks"
+      }
+    ],
+    "columns": [
+      "hour",
+      "day",
+      {
+        "name": "load",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "foregroundStyle": {
+              "by": {
+                "label": "Load",
+                "value": "$load"
+              }
+            },
+            "type": "RectangleMark",
+            "xEnd": {
+              "label": "Hour",
+              "value": "$hour"
+            },
+            "xStart": {
+              "label": "Hour",
+              "value": "$hour"
+            },
+            "yEnd": {
+              "label": "Day",
+              "value": "$day"
+            },
+            "yStart": {
+              "label": "Day",
+              "value": "$day"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "9",
+        "Mon",
+        3
+      ],
+      [
+        "12",
+        "Mon",
+        7
+      ],
+      [
+        "15",
+        "Mon",
+        9
+      ],
+      [
+        "18",
+        "Mon",
+        4
+      ],
+      [
+        "9",
+        "Tue",
+        2
+      ],
+      [
+        "12",
+        "Tue",
+        6
+      ],
+      [
+        "15",
+        "Tue",
+        8
+      ],
+      [
+        "18",
+        "Tue",
+        5
+      ],
+      [
+        "9",
+        "Wed",
+        4
+      ],
+      [
+        "12",
+        "Wed",
+        9
+      ],
+      [
+        "15",
+        "Wed",
+        10
+      ],
+      [
+        "18",
+        "Wed",
+        6
+      ],
+      [
+        "9",
+        "Thu",
+        1
+      ],
+      [
+        "12",
+        "Thu",
+        5
+      ],
+      [
+        "15",
+        "Thu",
+        7
+      ],
+      [
+        "18",
+        "Thu",
+        3
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

@@ -1,0 +1,108 @@
+{
+  "chart": {
+    "chartLegend": {
+      "position": "bottom"
+    },
+    "columns": [
+      {
+        "name": "month",
+        "type": "date"
+      },
+      "kind",
+      {
+        "name": "gigabytes",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "foregroundStyle": {
+              "by": {
+                "label": "Kind",
+                "value": "$kind"
+              }
+            },
+            "interpolationMethod": "monotone",
+            "type": "AreaMark",
+            "x": {
+              "label": "Month",
+              "unit": "month",
+              "value": "$month"
+            },
+            "y": {
+              "label": "Gigabytes",
+              "value": "$gigabytes"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "2026-05-01",
+        "Photos",
+        120
+      ],
+      [
+        "2026-05-01",
+        "Apps",
+        60
+      ],
+      [
+        "2026-05-01",
+        "Documents",
+        25
+      ],
+      [
+        "2026-06-01",
+        "Photos",
+        135
+      ],
+      [
+        "2026-06-01",
+        "Apps",
+        64
+      ],
+      [
+        "2026-06-01",
+        "Documents",
+        30
+      ],
+      [
+        "2026-07-01",
+        "Photos",
+        160
+      ],
+      [
+        "2026-07-01",
+        "Apps",
+        66
+      ],
+      [
+        "2026-07-01",
+        "Documents",
+        31
+      ],
+      [
+        "2026-08-01",
+        "Photos",
+        170
+      ],
+      [
+        "2026-08-01",
+        "Apps",
+        75
+      ],
+      [
+        "2026-08-01",
+        "Documents",
+        40
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

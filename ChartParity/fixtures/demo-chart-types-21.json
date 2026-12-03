@@ -1,0 +1,54 @@
+{
+  "chart": {
+    "columns": [
+      "platform",
+      {
+        "name": "downloads",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "shadow": {
+              "radius": 4,
+              "x": 0,
+              "y": 2
+            },
+            "type": "BarMark",
+            "x": {
+              "label": "Downloads",
+              "value": "$downloads"
+            },
+            "y": {
+              "label": "Platform",
+              "value": "$platform"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "macOS",
+        920
+      ],
+      [
+        "iOS",
+        760
+      ],
+      [
+        "Linux",
+        410
+      ],
+      [
+        "Android",
+        330
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

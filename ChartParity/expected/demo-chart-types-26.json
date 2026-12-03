@@ -1,0 +1,25 @@
+{
+  "cleaned": {"chartLegend":"hidden","columns":["task",{"name":"start","type":"date"},{"name":"end","type":"date"}],"content":[{"content":[{"foregroundStyle":{"by":{"label":"Task","value":"$task"}},"type":"BarMark","xEnd":{"label":"End","type":"date","value":"$end"},"xStart":{"label":"Start","type":"date","value":"$start"},"y":{"label":"Task","value":"$task"}}],"type":"ForEach"}],"data":[["Plan","2026-01-05","2026-02-02"],["Build","2026-01-26","2026-04-06"],["Test","2026-03-16","2026-05-04"],["Ship","2026-04-27","2026-05-18"]]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,360,219],"x":{"domain":[789307200,800798400],"end":360,"kind":"dates","start":0,"transform":"linear"},"xScroll":null,"y":{"bands":["Plan","Build","Test","Ship"],"end":219,"kind":"bands","start":0,"transform":"linear"},"yScroll":null},
+  "primitives": [
+    {"from":[0,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[360,0]},
+    {"from":[0,54.75],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[360,54.75]},
+    {"from":[0,109.5],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[360,109.5]},
+    {"from":[0,164.25],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[360,164.25]},
+    {"from":[0,219],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[360,219]},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[4,0],"text":"Plan"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[4,54.75],"text":"Build"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[4,109.5],"text":"Test"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[4,164.25],"text":"Ship"},
+    {"from":[71.729323,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[71.729323,225]},
+    {"from":[147.518797,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[147.518797,225]},
+    {"from":[231.428571,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[231.428571,225]},
+    {"from":[312.631579,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[312.631579,225]},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[75.729323,223],"text":"2026-02-01 00:00:00|MMM"},
+    {"corners":[2,2,2,2],"ink":{"color":{"named":"blue"}},"kind":"bar","rect":[0,22.6625,75.789474,26.425],"shape":[0,22.6625,75.789474,26.425]},
+    {"corners":[2,2,2,2],"ink":{"color":{"named":"green"}},"kind":"bar","rect":[56.842105,77.4125,189.473684,26.425],"shape":[56.842105,77.4125,189.473684,26.425]},
+    {"corners":[2,2,2,2],"ink":{"color":{"named":"orange"}},"kind":"bar","rect":[189.473684,132.1625,132.631579,26.425],"shape":[189.473684,132.1625,132.631579,26.425]},
+    {"corners":[2,2,2,2],"ink":{"color":{"named":"purple"}},"kind":"bar","rect":[303.157895,186.9125,56.842105,26.425],"shape":[303.157895,186.9125,56.842105,26.425]}
+  ],
+  "warnings": []
+}

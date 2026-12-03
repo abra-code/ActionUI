@@ -1,0 +1,83 @@
+{
+  "chart": {
+    "chartYScale": {
+      "domain": {
+        "automatic": {
+          "includesZero": false
+        }
+      }
+    },
+    "columns": [
+      {
+        "name": "t",
+        "type": "number"
+      },
+      {
+        "name": "v",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "type": "LineMark",
+            "x": {
+              "label": "T",
+              "value": "$t"
+            },
+            "y": {
+              "label": "V",
+              "value": "$v"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        0,
+        100
+      ],
+      [
+        1,
+        101
+      ],
+      [
+        2,
+        102
+      ],
+      [
+        3,
+        103
+      ],
+      [
+        4,
+        104
+      ],
+      [
+        5,
+        105
+      ],
+      [
+        6,
+        106
+      ],
+      [
+        7,
+        107
+      ],
+      [
+        8,
+        108
+      ],
+      [
+        9,
+        109
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

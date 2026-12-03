@@ -1,0 +1,70 @@
+{
+  "chart": {
+    "chartLegend": "hidden",
+    "columns": [
+      "task",
+      {
+        "name": "start",
+        "type": "date"
+      },
+      {
+        "name": "end",
+        "type": "date"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "foregroundStyle": {
+              "by": {
+                "label": "Task",
+                "value": "$task"
+              }
+            },
+            "type": "BarMark",
+            "xEnd": {
+              "label": "End",
+              "type": "date",
+              "value": "$end"
+            },
+            "xStart": {
+              "label": "Start",
+              "type": "date",
+              "value": "$start"
+            },
+            "y": {
+              "label": "Task",
+              "value": "$task"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "Plan",
+        "2026-01-05",
+        "2026-02-02"
+      ],
+      [
+        "Build",
+        "2026-01-26",
+        "2026-04-06"
+      ],
+      [
+        "Test",
+        "2026-03-16",
+        "2026-05-04"
+      ],
+      [
+        "Ship",
+        "2026-04-27",
+        "2026-05-18"
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

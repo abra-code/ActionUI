@@ -1,0 +1,101 @@
+{
+  "chart": {
+    "chartSymbolSizeScale": {
+      "range": [
+        40,
+        400
+      ]
+    },
+    "columns": [
+      "group",
+      {
+        "name": "cost",
+        "type": "number"
+      },
+      {
+        "name": "score",
+        "type": "number"
+      },
+      {
+        "name": "users",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "foregroundStyle": {
+              "by": {
+                "label": "Group",
+                "value": "$group"
+              }
+            },
+            "symbol": {
+              "by": {
+                "label": "Group",
+                "value": "$group"
+              }
+            },
+            "symbolSize": {
+              "by": {
+                "label": "Users",
+                "value": "$users"
+              }
+            },
+            "type": "PointMark",
+            "x": {
+              "label": "Cost",
+              "value": "$cost"
+            },
+            "y": {
+              "label": "Score",
+              "value": "$score"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "Free",
+        10,
+        62,
+        900
+      ],
+      [
+        "Free",
+        25,
+        48,
+        400
+      ],
+      [
+        "Free",
+        40,
+        70,
+        650
+      ],
+      [
+        "Paid",
+        55,
+        81,
+        300
+      ],
+      [
+        "Paid",
+        70,
+        66,
+        500
+      ],
+      [
+        "Paid",
+        90,
+        92,
+        120
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

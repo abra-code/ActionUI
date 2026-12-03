@@ -1,0 +1,53 @@
+{
+  "chart": {
+    "chartAngleSelection": "value",
+    "columns": [
+      "language",
+      {
+        "name": "count",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "angle": {
+              "label": "Count",
+              "value": "$count"
+            },
+            "angularInset": 1.5,
+            "cornerRadius": 4,
+            "foregroundStyle": {
+              "by": {
+                "label": "Language",
+                "value": "$language"
+              }
+            },
+            "innerRadius": {
+              "ratio": 0.6
+            },
+            "type": "SectorMark"
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "Swift",
+        42
+      ],
+      [
+        "Kotlin",
+        31
+      ],
+      [
+        "JavaScript",
+        27
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

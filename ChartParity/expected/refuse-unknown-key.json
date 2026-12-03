@@ -1,0 +1,27 @@
+{
+  "cleaned": {"columns":[{"name":"t","type":"number"},{"name":"v","type":"number"}],"content":[{"content":[{"type":"LineMark","x":{"label":"T","value":"$t"},"y":{"label":"V","value":"$v"}}],"type":"ForEach"}],"data":[[-5,-2.295],[-4,-3.228],[-3,-3.492]]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,340,219],"x":{"domain":[-6,0],"end":340,"kind":"numbers","start":0,"transform":"linear"},"xScroll":null,"y":{"domain":[-4,0],"end":0,"kind":"numbers","start":219,"transform":"linear"},"yScroll":null},
+  "primitives": [
+    {"from":[0,219],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,219]},
+    {"from":[0,164.25],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,164.25]},
+    {"from":[0,109.5],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,109.5]},
+    {"from":[0,54.75],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,54.75]},
+    {"from":[0,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,0]},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,219],"text":"-4"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,164.25],"text":"-3"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,109.5],"text":"-2"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,54.75],"text":"-1"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[344,0],"text":"0"},
+    {"from":[0,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[0,225]},
+    {"from":[113.333333,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[113.333333,225]},
+    {"from":[226.666667,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[226.666667,225]},
+    {"from":[340,0],"ink":{"text":0.14},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[340,225]},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[4,223],"text":"-6"},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[117.333333,223],"text":"-4"},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[230.666667,223],"text":"-2"},
+    {"ink":{"color":{"named":"blue"}},"kind":"path","path":[["M",[56.666667,125.65125]],["L",[113.333333,176.733]],["L",[170,191.187]]],"stroke":{"cap":"round","dash":[],"dashPhase":0,"join":"round","miterLimit":10,"width":2}}
+  ],
+  "warnings": [
+    "Chart: 'chartTitle' is not supported in a chart description; ignoring"
+  ]
+}

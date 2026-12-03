@@ -1,0 +1,86 @@
+{
+  "chart": {
+    "chartScrollableAxes": "horizontal",
+    "chartXVisibleDomain": {
+      "length": 4
+    },
+    "columns": [
+      "team",
+      {
+        "name": "tickets",
+        "type": "integer"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "foregroundStyle": "teal",
+            "type": "BarMark",
+            "x": {
+              "label": "Team",
+              "value": "$team"
+            },
+            "y": {
+              "label": "Tickets",
+              "value": "$tickets"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "Team A",
+        12
+      ],
+      [
+        "Team B",
+        18
+      ],
+      [
+        "Team C",
+        9
+      ],
+      [
+        "Team D",
+        15
+      ],
+      [
+        "Team E",
+        21
+      ],
+      [
+        "Team F",
+        7
+      ],
+      [
+        "Team G",
+        14
+      ],
+      [
+        "Team H",
+        11
+      ],
+      [
+        "Team I",
+        19
+      ],
+      [
+        "Team J",
+        8
+      ],
+      [
+        "Team K",
+        16
+      ],
+      [
+        "Team L",
+        13
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

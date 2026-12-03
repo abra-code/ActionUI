@@ -1,0 +1,121 @@
+{
+  "chart": {
+    "chartForegroundStyleScale": {
+      "domain": [
+        "Apps",
+        "Web"
+      ],
+      "range": [
+        "indigo",
+        "teal"
+      ]
+    },
+    "columns": [
+      "month",
+      "team",
+      {
+        "name": "tickets",
+        "type": "integer"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "foregroundStyle": {
+              "by": {
+                "label": "Team",
+                "value": "$team"
+              }
+            },
+            "type": "BarMark",
+            "x": {
+              "label": "Month",
+              "value": "$month"
+            },
+            "y": {
+              "label": "Tickets",
+              "value": "$tickets"
+            }
+          }
+        ],
+        "type": "ForEach"
+      },
+      {
+        "columns": [
+          "month",
+          {
+            "name": "target",
+            "type": "integer"
+          }
+        ],
+        "content": [
+          {
+            "accessibilityLabel": "$month target",
+            "foregroundStyle": "red",
+            "symbol": "diamond",
+            "symbolSize": 80,
+            "type": "PointMark",
+            "x": {
+              "label": "Month",
+              "value": "$month"
+            },
+            "y": {
+              "label": "Tickets",
+              "value": "$target"
+            }
+          }
+        ],
+        "data": [
+          [
+            "Jan",
+            5
+          ],
+          [
+            "Feb",
+            5
+          ],
+          [
+            "Mar",
+            6
+          ]
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "Jan",
+        "Apps",
+        3
+      ],
+      [
+        "Jan",
+        "Web",
+        1
+      ],
+      [
+        "Feb",
+        "Apps",
+        2
+      ],
+      [
+        "Feb",
+        "Web",
+        2
+      ],
+      [
+        "Mar",
+        "Apps",
+        4
+      ],
+      [
+        "Mar",
+        "Web",
+        1
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

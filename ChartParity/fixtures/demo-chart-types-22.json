@@ -1,0 +1,86 @@
+{
+  "chart": {
+    "columns": [
+      "quarter",
+      "team",
+      {
+        "name": "sales",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "foregroundStyle": {
+              "by": {
+                "label": "Team",
+                "value": "$team"
+              }
+            },
+            "position": {
+              "by": {
+                "label": "Team",
+                "value": "$team"
+              }
+            },
+            "type": "BarMark",
+            "x": {
+              "label": "Quarter",
+              "value": "$quarter"
+            },
+            "y": {
+              "label": "Sales",
+              "value": "$sales"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "Q1",
+        "North",
+        12
+      ],
+      [
+        "Q1",
+        "South",
+        9
+      ],
+      [
+        "Q2",
+        "North",
+        15
+      ],
+      [
+        "Q2",
+        "South",
+        11
+      ],
+      [
+        "Q3",
+        "North",
+        10
+      ],
+      [
+        "Q3",
+        "South",
+        14
+      ],
+      [
+        "Q4",
+        "North",
+        18
+      ],
+      [
+        "Q4",
+        "South",
+        16
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}
