@@ -33,6 +33,18 @@ struct ChartTextMetrics {
     var date: (Date, _ skeleton: String) -> String
 }
 
+/// The defaults Swift Charts draws with that differ between the platforms it runs on: macOS for
+/// the desktop renderers, iOS for Android (measured on macOS 27.2 and the iOS 27.2 simulator).
+struct ChartLayoutDefaults {
+    /// The dash of the default x gridlines and ticks, of category band edges, and of an AxisMarks'
+    /// own AxisGridLine without a stroke: 3 points on and 3 off on macOS 27 (6 pixels each at 2x),
+    /// 2 and 2 on iOS 27.
+    var gridDash: [Double]
+
+    static let macOS = ChartLayoutDefaults(gridDash: [3, 3])
+    static let iOS = ChartLayoutDefaults(gridDash: [2, 2])
+}
+
 /// Where a laid-out chart's plot is and how its axes map values onto it, so a place in the chart
 /// reads back as a value (a selection).
 struct ChartGeometry {
@@ -68,6 +80,7 @@ struct ChartLayout {
     let metrics: ChartTextMetrics
     let width: Double
     let height: Double
+    var defaults = ChartLayoutDefaults.macOS
     /// The leading edges of the scrolling axes' windows so far (ChartScrollWindow), nil the first time.
     var scroll: (x: Double?, y: Double?) = (nil, nil)
 
@@ -77,9 +90,10 @@ struct ChartLayout {
 
     /// The primitives, and where the plot and its scales ended up.
     static func laidOut(_ spec: ChartSpec, marks: ChartResolvedMarks, width: Double, height: Double,
-                        metrics: ChartTextMetrics, scroll: (x: Double?, y: Double?) = (nil, nil)) -> (primitives: [ChartPrimitive], geometry: ChartGeometry) {
+                        metrics: ChartTextMetrics, scroll: (x: Double?, y: Double?) = (nil, nil),
+                        defaults: ChartLayoutDefaults = .macOS) -> (primitives: [ChartPrimitive], geometry: ChartGeometry) {
         ChartLayout(spec: spec, marks: marks, styles: ChartStyleMap(spec, marks), metrics: metrics, width: width, height: height,
-                    scroll: scroll).layout()
+                    defaults: defaults, scroll: scroll).layout()
     }
 
     private func layout() -> (primitives: [ChartPrimitive], geometry: ChartGeometry) {

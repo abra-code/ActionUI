@@ -126,7 +126,8 @@ final class ChartParityTests: XCTestCase {
         let width = JSONNumber.plain(fixture["width"] as Any) ?? 300
         let height = JSONNumber.plain(fixture["height"] as Any) ?? 200
         let (primitives, geometry) = ChartLayout.laidOut(spec, marks: marks, width: width, height: height, metrics: ChartParityMetrics.metrics,
-                                                         scroll: (JSONNumber.plain(scroll["x"] as Any), JSONNumber.plain(scroll["y"] as Any)))
+                                                         scroll: (JSONNumber.plain(scroll["x"] as Any), JSONNumber.plain(scroll["y"] as Any)),
+                                                         defaults: fixture["defaults"] as? String == "iOS" ? .iOS : .macOS)
         guard let cleanedJSON = JSONValue(any: cleaned) else { throw ChartParityError("the cleaned description is not JSON") }
         return try ChartParityEncoding.text(cleaned: cleanedJSON, warnings: log.messages.sorted(),
                                             geometry: ChartParityEncoding.geometry(geometry),

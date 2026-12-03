@@ -37,9 +37,6 @@ extension ChartAlignment {
 }
 
 extension ChartLayout {
-    // 3 points on and 3 off (measured on macOS 27 at 2x: 6 pixels on and 6 off, on the default lines of
-    // numbers and of band edges on x, and on an AxisMarks' own AxisGridLine without a stroke).
-    private static let tickDash = ChartStroke(lineWidth: 1, dash: [3, 3])
     // How far a tick line runs past the plot, into the labels' room.
     private static let tickLength = 6.0
     private static let yTickLength = 4.0
@@ -113,9 +110,9 @@ extension ChartLayout {
     }
 
     func groups(_ spec: ChartAxisSpec, _ axis: Axis, isX: Bool) -> [AxisGroup] {
-        // Lines are dashed on x and plain on y (measured on macOS 27).
+        // Lines are dashed on x and plain on y (measured on macOS 27 and iOS 27).
         let dashed = isX
-        let lineStroke = dashed ? Self.tickDash : ChartStroke()
+        let lineStroke = dashed ? ChartStroke(lineWidth: 1, dash: defaults.gridDash) : ChartStroke()
         var bands = false
         if case .bands = axis.scale.kind { bands = true }
         return marks(spec).flatMap { marks -> [AxisGroup] in
