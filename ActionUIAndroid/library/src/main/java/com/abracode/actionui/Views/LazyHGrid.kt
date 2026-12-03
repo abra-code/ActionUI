@@ -2,6 +2,7 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -19,6 +20,8 @@ import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
+import com.abracode.actionui.Common.expandsAlong
+import com.abracode.actionui.Common.frameCap
 import com.abracode.actionui.Common.parseRowAlignment
 import com.abracode.actionui.Helpers.ActionUIGridCells
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
@@ -82,6 +85,14 @@ object LazyHGrid : ActionUIViewConstruction {
             ?.let { parseRowAlignment(it, logger) }
             ?: Alignment.CenterVertically
         val tracks = resolveGridTracks(props?.get("rows"), "LazyHGrid", "rows", logger)
+        // A cell keeps its child's own height, placed at the grid's alignment within the row (measured on
+        // iOS, lazyhgrid-*): the lazy grid gives each item exactly the row's height, which stretched it.
+        // A child that takes the height it is offered (a Color, a text editor: expandsAlong) still fills
+        // the row, as on iOS.
+        val wrapped = Modifier.wrapContentHeight(verticalAlignment)
+        fun cell(child: ActionUIElement): Modifier =
+            if (expandsAlong(child, horizontal = false, stackHorizontal = null) && frameCap(child, horizontal = false) == null) Modifier
+            else wrapped
 
         // A LazyHorizontalGrid is its own scroll viewport and needs a bounded
         // width. An inherited frame.width (already on `modifier`) wins;
@@ -126,14 +137,14 @@ object LazyHGrid : ActionUIViewConstruction {
                 if (template != null) {
                     itemsIndexed(rows) { rowIndex, row ->
                         TemplateHelper.BuildTemplateRow(
-                            template = template, row = row, parentID = element.id, rowIndex = rowIndex,
+                            template = template, row = row, parentID = element.id, rowIndex = rowIndex, baseModifier = cell(template),
                         )
                     }
                     // An EmptyView takes no cell, as in SwiftUI (measured on iOS: the next child takes its place).
                 } else items(element.children.orEmpty().filter { it.type != "EmptyView" }) { child ->
                     val builder = ActionUIRegistry.lookup(child.type) ?: return@items
                     ProvideTextStyleEnvironment(child.properties, logger) {
-                        builder.BuildViewWithModifiers(child, Modifier)
+                        builder.BuildViewWithModifiers(child, cell(child))
                     }
                 }
             }

@@ -2,6 +2,7 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -19,6 +20,8 @@ import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
+import com.abracode.actionui.Common.expandsAlong
+import com.abracode.actionui.Common.frameCap
 import com.abracode.actionui.Common.parseColumnAlignment
 import com.abracode.actionui.Helpers.ActionUIGridCells
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
@@ -68,8 +71,9 @@ import kotlinx.serialization.json.jsonPrimitive
  * `GridItem.spacing` is nil, which the JSON schema does not expose (measured on iOS).
  *
  * Children are placed via the lazy `items` DSL, whose item scope exposes neither
- * `weight` nor per-child `align`; each child receives only its
- * `applyCommonProperties` modifier.
+ * `weight` nor per-child `align`; each child receives its `applyCommonProperties`
+ * modifier, inside the cell's wrap (`cell` in BuildView: a child that does not fill
+ * the column keeps its own width at the grid's alignment).
  *
  * The grid also supports the data-driven `template` mode: when
  * [ActionUIElement.template] is present, one substituted template instance per
@@ -95,6 +99,15 @@ object LazyVGrid : ActionUIViewConstruction {
             ?.let { parseColumnAlignment(it, logger) }
             ?: Alignment.CenterHorizontally
         val tracks = resolveGridTracks(props?.get("columns"), "LazyVGrid", "columns", logger)
+        // A cell keeps its child's own width, placed at the grid's alignment within the column (measured on
+        // iOS, lazyvgrid-*): the lazy grid gives each item exactly the column's width, which stretched it.
+        // A child that takes the width it is offered (a Color, a text field, a slider, a stack holding
+        // one: expandsAlong) still fills the column, as on iOS; wrapped, a Compose text field took its
+        // default 280 instead.
+        val wrapped = Modifier.wrapContentWidth(horizontalAlignment)
+        fun cell(child: ActionUIElement): Modifier =
+            if (expandsAlong(child, horizontal = true, stackHorizontal = null) && frameCap(child, horizontal = true) == null) Modifier
+            else wrapped
 
         // A LazyVerticalGrid is its own scroll viewport and needs a bounded
         // height. An inherited frame.height (already on `modifier`) wins;
@@ -143,14 +156,14 @@ object LazyVGrid : ActionUIViewConstruction {
                 if (template != null) {
                     itemsIndexed(rows) { rowIndex, row ->
                         TemplateHelper.BuildTemplateRow(
-                            template = template, row = row, parentID = element.id, rowIndex = rowIndex,
+                            template = template, row = row, parentID = element.id, rowIndex = rowIndex, baseModifier = cell(template),
                         )
                     }
                     // An EmptyView takes no cell, as in SwiftUI (measured on iOS: the next child takes its place).
                 } else items(element.children.orEmpty().filter { it.type != "EmptyView" }) { child ->
                     val builder = ActionUIRegistry.lookup(child.type) ?: return@items
                     ProvideTextStyleEnvironment(child.properties, logger) {
-                        builder.BuildViewWithModifiers(child, Modifier)
+                        builder.BuildViewWithModifiers(child, cell(child))
                     }
                 }
             }

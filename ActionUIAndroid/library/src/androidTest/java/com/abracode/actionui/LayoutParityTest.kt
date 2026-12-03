@@ -96,8 +96,6 @@ class LayoutParityTest {
         "labeledcontent-hugs-in-vstack" to "not diagnosed yet",
         "lazyhgrid-fixed-alignment-top" to "not diagnosed yet",
         "lazyhgrid-two-flexible" to "not diagnosed yet",
-        "lazyvgrid-alignment-leading" to "not diagnosed yet",
-        "lazyvgrid-fixed-only" to "not diagnosed yet",
         "lazyvgrid-flexible-cells" to "not diagnosed yet",
         "lazyvgrid-in-hstack-beside-flexible" to "not diagnosed yet",
         "lazyvgrid-in-vstack-hugs" to "not diagnosed yet",
