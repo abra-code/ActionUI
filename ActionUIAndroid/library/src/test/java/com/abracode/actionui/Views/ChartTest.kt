@@ -21,8 +21,8 @@ import org.junit.Test
  * Unit tests for [Chart]'s model: registry resolution, the String value (the
  * selection, `""` at load), the rows API, the stored description (cleaned, its inline
  * data moved into the rows, at load and when replaced), and the selection a replaced
- * description cannot hold. The `@Composable` placeholder is [ContentUnavailableView]'s
- * and is exercised by the app.
+ * description cannot hold. The drawing is
+ * exercised by the app.
  */
 class ChartTest {
 
@@ -61,12 +61,6 @@ class ChartTest {
     fun `registry resolves Chart and it declares a String value`() {
         assertSame(Chart, ActionUIRegistry.lookup("Chart"))
         assertEquals(ActionUIValueType.STRING, Chart.valueType)
-    }
-
-    @Test
-    fun `the placeholder says the chart is unavailable`() {
-        assertEquals("Chart Unavailable", ContentUnavailableView.initialValue(Chart.placeholder))
-        assertEquals(0, Chart.placeholder.id)
     }
 
     @Test

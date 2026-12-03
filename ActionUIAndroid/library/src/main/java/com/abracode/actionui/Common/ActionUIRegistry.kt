@@ -126,7 +126,7 @@ object ActionUIRegistry {
         register("WebView", WebView)
         register("AsyncImage", AsyncImage)
         register("VideoPlayer", VideoPlayer)
-        // Apple-only for now: a "Chart Unavailable" placeholder that keeps the value and rows API.
+        // Drawn from the shared chart layout (Helpers/Chart).
         register("Chart", Chart)
         // "Map" is deliberately NOT a core element: a map engine is
         // distribution baggage for clients that never show one. A provider

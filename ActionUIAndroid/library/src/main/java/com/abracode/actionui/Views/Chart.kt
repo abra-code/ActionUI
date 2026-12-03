@@ -1,31 +1,52 @@
 package com.abracode.actionui.Views
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUIValueType
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
+import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.PlatformFilter
 import com.abracode.actionui.Common.ViewModel
+import com.abracode.actionui.Helpers.Chart.ChartCalendar
 import com.abracode.actionui.Helpers.Chart.ChartDescription
+import com.abracode.actionui.Helpers.Chart.ChartGeometry
+import com.abracode.actionui.Helpers.Chart.ChartLayout
+import com.abracode.actionui.Helpers.Chart.ChartLayoutDefaults
+import com.abracode.actionui.Helpers.Chart.ChartMarkResolver
+import com.abracode.actionui.Helpers.Chart.ChartPrimitive
+import com.abracode.actionui.Helpers.Chart.ChartResolvedMarks
+import com.abracode.actionui.Helpers.Chart.ChartScrollSpec
 import com.abracode.actionui.Helpers.Chart.ChartSelectionCodec
+import com.abracode.actionui.Helpers.Chart.ChartSpec
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import java.time.ZoneId
+import java.util.Locale
 
 /**
- * `Chart` on Android: a "Chart Unavailable" placeholder. Apple draws the element
- * with Swift Charts (`ActionUI/Views/Chart+SwiftUI.swift`); Android has no chart renderer,
- * so it draws the [ContentUnavailableView] look in the chart's place, sized by the
- * element's own frame and padding, and logs one warning per process.
+ * `Chart` on Android: draws what the shared chart layout (`Helpers/Chart`, the Kotlin port of
+ * `ActionUIRendererShared/Sources/Chart`) lays out, with [ChartDrawing] on the canvas. Greedy in
+ * both axes, as Canvas is and as Swift Charts is. Android takes its look from Swift Charts on iOS
+ * ([ChartLayoutDefaults.iOS]).
  *
  * The model follows the Apple contract (`ActionUI/Core/Elements/Chart.swift`): the
  * description is stored cleaned (a property override, so getElementProperty reads the
@@ -33,7 +54,10 @@ import kotlinx.serialization.json.put
  * (`states["content"]`) and leaves the stored description, at load and when
  * `setElementProperty(id, "chart", ...)` replaces it; and a replaced description clears
  * a selection it cannot hold. The value is the selection as JSON, `""` when nothing is
- * selected; the user cannot change it here yet, and no action fires.
+ * selected; marks that read `"$selection"` draw it. A chart without an id has no view
+ * model: it draws its authored description, its inline `data` as the rows.
+ *
+ * Not drawn yet: annotations, and selecting or scrolling by touch.
  */
 object Chart : ActionUIViewConstruction {
     override val valueType = ActionUIValueType.STRING
@@ -95,28 +119,127 @@ object Chart : ActionUIViewConstruction {
         return ChartDescription.rowStrings(data)
     }
 
-    // Id 0: no view model, so the placeholder shows its own title, not the chart's value.
-    internal val placeholder = ActionUIElement(
-        type = "ContentUnavailableView",
-        properties = buildJsonObject {
-            put("title", "Chart Unavailable")
-            put("description", "Charts are not supported on this platform.")
-            put("systemImage", "chart.bar")
-        },
-    )
+    /** What one chart draws, kept across compositions: the layout at the last size, and the scroll windows' places. */
+    private class ChartDrawState {
+        // The inputs of the last layout: the spec and marks by identity (remember keeps them while
+        // they are the same), the rest by value.
+        var spec: ChartSpec? = null
+        var marks: ChartResolvedMarks? = null
+        var key: List<Any?>? = null
+        var primitives: List<ChartPrimitive> = emptyList()
+        var geometry = ChartGeometry()
+        var scrollSpec: ChartScrollSpec? = null
+        var scroll: Pair<Double?, Double?> = null to null
+        var reportedMarks: ChartResolvedMarks? = null
+    }
 
-    @Volatile
-    private var warned = false
+    /** The length a chart takes along an axis that offers no room (a scroll's), as a greedy view's ideal one is. */
+    private val IDEAL_LENGTH = 10.dp
+
+    /**
+     * Greedy: all the room a bounded axis offers; on an unbounded one (a scroll's) the minimum a
+     * frame asks for, at least [IDEAL_LENGTH]. (fillMaxSize leaves a Canvas 0 long there: Canvas is
+     * a Spacer, which takes only a fixed size.)
+     */
+    private fun Modifier.chartFill(): Modifier = layout { measurable, constraints ->
+        val ideal = IDEAL_LENGTH.roundToPx()
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else maxOf(constraints.minWidth, ideal)
+        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else maxOf(constraints.minHeight, ideal)
+        val placeable = measurable.measure(Constraints.fixed(width, height))
+        layout(width, height) { placeable.place(0, 0) }
+    }
+
+    /** The chart calendar in the user's zone and week, which the description's dates are read in. */
+    private fun syncCalendar(locale: Locale): ChartCalendar {
+        val zone = ZoneId.systemDefault()
+        val firstWeekday = android.icu.util.Calendar.getInstance(locale).firstDayOfWeek
+        val current = ChartCalendar.current
+        if (current.zone != zone || current.firstWeekday != firstWeekday) {
+            ChartCalendar.current = ChartCalendar(zone, firstWeekday)
+        }
+        return ChartCalendar.current
+    }
 
     @Composable
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
         val logger = LocalActionUILogger.current
-        LaunchedEffect(Unit) {
-            if (!warned) {
-                warned = true
-                logger.log("Chart is not supported on Android; drawing a placeholder in its place", LoggerLevel.warning)
+        val viewModel = if (element.id > 0) LocalWindowModel.current?.viewModels?.get(element.id) else null
+        val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+        val calendar = syncCalendar(locale)
+        val stored = element.properties?.get("chart")
+        val description = stored as? JsonObject
+        // With a view model the description was cleaned where it was stored, and its warnings
+        // logged then; without one it is the authored description, cleaned and logged here once.
+        val parsed = remember(description, viewModel == null, calendar) {
+            if (viewModel != null) {
+                description?.let { ChartDescription.parse(it, null) }
+            } else {
+                stored?.takeIf { it !is JsonNull }?.let { value ->
+                    normalizedDescription(value, logger) ?: run {
+                        logger.log("Chart 'chart' must be an object (the chart description); ignoring", LoggerLevel.warning)
+                        null
+                    }
+                }?.let { ChartDescription.parse(it, null) }
             }
         }
-        ContentUnavailableView.BuildView(placeholder, modifier)
+        val spec = parsed?.second ?: ChartSpec()
+        @Suppress("UNCHECKED_CAST")
+        val rows: List<List<String>> = if (viewModel != null) {
+            viewModel.states[ActionUIModel.ROWS_STATE_KEY] as? List<List<String>> ?: emptyList()
+        } else {
+            remember(parsed) { (parsed?.first?.get("data") as? JsonArray)?.let(ChartDescription::rowStrings) ?: emptyList() }
+        }
+        val selectionValue = viewModel?.value as? String
+        // The calendar too: the rows' dates are read in its zone, and a spec parsed again in a new
+        // zone can be equal to the old one.
+        val marks = remember(spec, rows, selectionValue, calendar) {
+            ChartMarkResolver.resolve(spec, rows, ChartSelectionCodec.decode(selectionValue, spec.selection))
+        }
+        val state = remember { ChartDrawState() }
+        LaunchedEffect(marks) {
+            if (state.reportedMarks?.let { it.skippedRows == marks.skippedRows && it.firstSkip == marks.firstSkip } != true) {
+                val first = marks.firstSkip
+                if (marks.skippedRows > 0 && first != null) {
+                    val place = if (first.inlineData) "row ${first.row + 1} of a ForEach's data" else "row ${first.row + 1}"
+                    logger.log("Chart ${element.id}: skipped ${marks.skippedRows} row(s) with a cell that does not parse; first: $place, column ${first.column + 1} is not a ${first.type.name}", LoggerLevel.warning)
+                }
+            }
+            state.reportedMarks = marks
+        }
+        if (state.scrollSpec != spec.scroll) {
+            state.scrollSpec = spec.scroll
+            state.scroll = null to null
+        }
+
+        val density = LocalDensity.current
+        val foreground = LocalContentColor.current
+        val colorScheme = MaterialTheme.colorScheme
+        val zoneID = calendar.zone.id
+        Canvas(modifier = modifier.chartFill()) {
+            val scale = density.density
+            if (scale <= 0f || size.width <= 0f || size.height <= 0f) return@Canvas
+            val width = (size.width / scale).toDouble()
+            val height = (size.height / scale).toDouble()
+            val text = ChartAxisText(density.fontScale)
+            // Laid out again only after the chart, the size or the text changed.
+            val key = listOf(width, height, density.fontScale, locale, zoneID)
+            if (state.spec !== spec || state.marks !== marks || state.key != key) {
+                val (primitives, geometry) = ChartLayout.laidOut(spec, marks, width, height, chartTextMetrics(text, locale, zoneID),
+                                                                 state.scroll, ChartLayoutDefaults.iOS)
+                state.spec = spec
+                state.marks = marks
+                state.key = key
+                state.primitives = primitives
+                state.geometry = geometry
+                state.scroll = geometry.xScroll?.leading to geometry.yScroll?.leading
+            }
+            drawIntoCanvas { canvas ->
+                val native = canvas.nativeCanvas
+                val saved = native.save()
+                native.scale(scale, scale)
+                ChartDrawing(native, text, foreground, colorScheme).draw(state.primitives)
+                native.restoreToCount(saved)
+            }
+        }
     }
 }
