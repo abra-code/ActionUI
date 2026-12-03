@@ -181,7 +181,7 @@ private val EXPANDS_BOTH = setOf(
 
 /** Views that take the room they are offered in width only. */
 private val EXPANDS_ACROSS = setOf(
-    "TextField", "SecureField", "Slider", "ContentUnavailableView", "DisclosureGroup",
+    "TextField", "SecureField", "Slider", "ContentUnavailableView", "DisclosureGroup", "LabeledContent",
 )
 
 /** Containers whose children decide whether they expand. */

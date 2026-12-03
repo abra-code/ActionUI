@@ -4,6 +4,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
 import com.abracode.actionui.Common.ActionUILogger
 import kotlinx.serialization.json.JsonObject
 
@@ -59,6 +61,12 @@ import kotlinx.serialization.json.JsonObject
  * without composition. The color resolvers ([resolveStyleColor],
  * `TextStyleEnvironment.kt`) are likewise pure.
  */
+/**
+ * True below an element whose `foregroundStyle` set [LocalContentColor]: a view with a Material default
+ * color of its own (a LabeledContent's value in onSurfaceVariant) keeps the author's color instead.
+ */
+val LocalActionUIForegroundStyled: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
 @Composable
 fun ProvideReactiveEnvironment(
     properties: JsonObject?,
@@ -76,7 +84,10 @@ fun ProvideReactiveEnvironment(
     val colorScheme = if (foregroundName != null || tintName != null) MaterialTheme.colorScheme else null
     val provided = buildList {
         colorScheme?.let { scheme ->
-            resolveStyleColor(foregroundName, "foregroundStyle", scheme, logger)?.let { add(LocalContentColor provides it) }
+            resolveStyleColor(foregroundName, "foregroundStyle", scheme, logger)?.let {
+                add(LocalContentColor provides it)
+                add(LocalActionUIForegroundStyled provides true)
+            }
             resolveStyleColor(tintName, "tint", scheme, logger)?.let { add(LocalActionUITint provides it) }
         }
         disabled?.let { add(LocalActionUIEnabled provides it) }

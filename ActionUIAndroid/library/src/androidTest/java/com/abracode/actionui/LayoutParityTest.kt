@@ -76,8 +76,6 @@ class LayoutParityTest {
         "hstack-baseline-frame-bottom" to "padding with a fixed frame: Android draws the Color at the frame's height (iOS: the padding is inside the frame)",
         "ignoressafearea-child-under-inset" to "a child of the content that ignores the safe area reaches under the inset view on iOS; here it stays within the content: not modeled",
         "ignoressafearea-fixed-at-edges" to "a fixed decoration that ignores the safe area and is aligned to a leading inset reaches into the inset on iOS (aligned to a bottom inset, or centered, it does not): not modeled",
-        "labeledcontent-empty-title" to "not diagnosed yet",
-        "labeledcontent-hugs-in-vstack" to "not diagnosed yet",
         "lazyhgrid-fixed-alignment-top" to "not diagnosed yet",
         "lazyhgrid-two-flexible" to "not diagnosed yet",
         "lazyvgrid-flexible-cells" to "not diagnosed yet",
