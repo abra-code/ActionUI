@@ -4,8 +4,10 @@
  text 4 points from the row's top and 16 from the list's side, 24 points tall at least;
  listRowInsets replacing the 4 points above and below and adding its leading to the 16, in every
  form; a listRowBackground filling unselected rows across the list's width; listRowSeparator hidden
- and visible; listRowSeparatorTint coloring the lines; the other styles keeping libadwaita's rows
- without insets.
+ and visible; listRowSeparatorTint coloring the lines; the sidebar keeping libadwaita's rows
+ without insets; the grouped styles spaced as libadwaita spaces a preferences page (card 24 px down
+ and 12 from the sides, content 14 in, rows 54 tall), listRowInsets acting as on macOS's rows, in
+ both the list box and the list view.
 */
 
 import XCTest
@@ -170,6 +172,47 @@ final class ListRowStyleRendererTests: XCTestCase {
                        ["padding: 0px 0px 0px 0px;"])
         XCTAssertEqual(List.rowMetrics(plain: false, background: false, insets: .edges(top: 1e-7, leading: 0.25, bottom: -3, trailing: 0)).row,
                        ["padding: 0px 8px 0px 8.3px;"])
+    }
+
+    func testGroupedStylesHaveLibadwaitasMetrics() throws {
+        // As a libadwaita preferences page: the card 24 below the top and 12 from the sides, the
+        // text 14 in from the card and 8 below the row's top, the row 54 tall at least (and the
+        // card's line below).
+        for style in ["insetGrouped", "grouped"] {
+            let (row, content) = try firstRow(try rowsList(#""listStyle": "\#(style)""#))
+            XCTAssertEqual(row.origin.x, 12, style)
+            XCTAssertEqual(row.origin.y, 24, style)
+            XCTAssertEqual(content.origin.x, 26, style)
+            XCTAssertEqual(content.origin.y - row.origin.y, 8, style)
+            XCTAssertEqual(row.size.height, max(54, content.size.height + 16) + 1, style)
+        }
+    }
+
+    func testGroupedInsetsActAsOnMacOSAndKeepTheRowsHeight() throws {
+        let (row, content) = try firstRow(try rowsList(#""listStyle": "insetGrouped", "listRowInsets": {"top": 0, "leading": 4, "bottom": 0, "trailing": 4}"#))
+        XCTAssertEqual(content.origin.x, 30, "the card's 12, the row's 14 and the leading 4")
+        XCTAssertEqual(content.origin.y - row.origin.y, 0)
+        XCTAssertEqual(row.size.height, max(54, content.size.height) + 1)
+    }
+
+    func testAGroupedListBoxHasTheSameMetrics() throws {
+        // The children form: libadwaita's card, a list box whose margin is the card's place.
+        let node = try render(#"{"type": "List", "id": 1, "properties": {"listStyle": "insetGrouped"}, "children": [{"type": "Text", "id": 2, "properties": {"text": "Only"}}]}"#)
+        gtk_widget_allocate(node.outerWidget, 300, 300, -1, nil)
+        var bounds = graphene_rect_t()
+        XCTAssertNotEqual(gtk_widget_compute_bounds(try XCTUnwrap(node.childNodes[2]).outerWidget, node.outerWidget, &bounds), 0)
+        XCTAssertEqual(bounds.origin.x, 26)
+        // A line of text, shorter than the row's 38 px of content, is centered in the 54.
+        XCTAssertLessThan(bounds.size.height, 38)
+        XCTAssertEqual(Double(bounds.origin.y + bounds.size.height / 2), 24 + 27, accuracy: 0.5)
+    }
+
+    func testCardMetricsCSS() {
+        XCTAssertEqual(List.cardMetrics(lazy: true, insets: nil).list, ["padding: 24px 12px;"], "a list view's rows draw the card")
+        XCTAssertEqual(List.cardMetrics(lazy: false, insets: nil).list, ["margin: 24px 12px;"], "a list box is the card")
+        XCTAssertEqual(List.cardMetrics(lazy: true, insets: nil).row, ["padding: 8px 14px 8px 14px;", "min-height: 38px;"])
+        XCTAssertEqual(List.cardMetrics(lazy: true, insets: .uniform(40)).row, ["padding: 40px 54px 40px 54px;", "min-height: 0px;"])
+        XCTAssertEqual(List.cardMetrics(lazy: true, insets: .uniform(.nan)).row, ["padding: 0px 14px 0px 14px;", "min-height: 54px;"])
     }
 
     func testInsetsReachChildRows() throws {

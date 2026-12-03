@@ -28,11 +28,12 @@
  row), as macOS draws them; sidebar uses libadwaita's navigation-sidebar; grouped and insetGrouped
  a card: libadwaita's boxed-list in the children form (a GtkListBox, the only list it draws one
  for), drawn by the rows themselves in the lazy forms (cardRules): each row paints the card's
- color and its line, the list's first and last rows (classes LazyListRows sets by position) the
- rounded ends, and the last row the card's shadow below it. libadwaita's shadow on the other
- sides falls outside the scrolled window, which cuts it, so a list box shows none there either.
- Row styling applies to the rows of every form, as on macOS (rowMetrics): listRowBackground fills
- a row that is not selected; listRowSeparator hidden takes the lines away, visible shows them in
+ color, its line and the card's shadow beside it, the list's first and last rows (classes
+ LazyListRows sets by position) the rounded ends and the shadow above and below. macOS has no
+ grouped styles, so the card and its rows are spaced as libadwaita spaces a preferences page and
+ its rows (cardMetrics), the same for both styles. Row styling applies to the rows of every form,
+ as on macOS (rowMetrics): listRowBackground fills a row that is not selected; listRowSeparator
+ hidden takes the lines away, visible shows them in
  the sidebar too; listRowSeparatorTint colors them; listRowInsets sets the space around a row's
  content. A row cuts what its content draws at its edges (ListRowLayout.clipRow), as macOS cuts
  a shadow at its row.
@@ -100,11 +101,11 @@ extension List: ActionUIAdwaitaRenderer {
     /// 0 0 0 1px, 0 1px 3px 1px and 0 2px 6px 2px around a single row; around the first row moved up
     /// and the last row's moved down so that they do not reach the row beside it (spread and offset
     /// chosen to keep the reach away from it), which a later row would cover in the light style but
-    /// not in the dark one, whose card color is translucent. On the sides they fall outside the
-    /// scrolled window, as a list box's do, and show only around the rounded corners.
+    /// not in the dark one, whose card color is translucent. Along the sides every row draws the band
+    /// those shadows make beside a list box's card (sideBand), in the list view's side padding.
     static let cardRules = """
         listview.actionui-list-cards { background: none; }
-        .actionui-list-cards > row { color: var(--card-fg-color); background-clip: border-box; }
+        .actionui-list-cards > row { color: var(--card-fg-color); background-clip: border-box; box-shadow: \(sideBand); }
         .actionui-list-cards > row.activatable:hover:not(:selected),
         .actionui-list-cards > row.activatable.has-open-popup:not(:selected) {
             background-image: linear-gradient(color-mix(in srgb, currentColor 3%, transparent), color-mix(in srgb, currentColor 3%, transparent));
@@ -124,16 +125,26 @@ extension List: ActionUIAdwaitaRenderer {
         }
         .actionui-list-cards > row.actionui-first-row {
             border-top-left-radius: 12px; border-top-right-radius: 12px;
-            box-shadow: 0 -1px 0 0 RGB(0 0 6 / 3%), 0 -1.5px 3px -1.5px RGB(0 0 6 / 7%), 0 -3px 6px -3px RGB(0 0 6 / 3%);
+            box-shadow: 0 -1px 0 0 RGB(0 0 6 / 3%), 0 -3px 3px -3px RGB(0 0 6 / 7%), 0 -6px 6px -6px RGB(0 0 6 / 3%), \(sideBand);
         }
         .actionui-list-cards > row.actionui-last-row {
             border-bottom-left-radius: 12px; border-bottom-right-radius: 12px;
-            box-shadow: 0 1px 0 0 RGB(0 0 6 / 3%), 0 2.5px 3px -0.5px RGB(0 0 6 / 7%), 0 5px 6px -1px RGB(0 0 6 / 3%);
+            box-shadow: 0 1px 0 0 RGB(0 0 6 / 3%), 0 5px 3px -3px RGB(0 0 6 / 7%), 0 10px 6px -6px RGB(0 0 6 / 3%), \(sideBand);
         }
         .actionui-list-cards > row.actionui-first-row.actionui-last-row {
             box-shadow: 0 0 0 1px RGB(0 0 6 / 3%), 0 1px 3px 1px RGB(0 0 6 / 7%), 0 2px 6px 2px RGB(0 0 6 / 3%);
         }
         """
+
+    /// The band beside a list box's card along its straight sides, as solid shadows moved sideways:
+    /// each covers the strips from the row's side out to its offset, so the strips add up to the band
+    /// and a row's band meets the next row's with no seam (a blurred shadow fades at the row's ends).
+    /// The alphas give the band libadwaita 1.7's card shadows make, measured beside a list box's card
+    /// in the light style (from the card out: 227, 239, 244, 247, 248, 249, 249 on 250; the dark
+    /// style's 31, 32 on 34 follow from the same alphas).
+    static let sideBand = [(1, "5%"), (2, "2%"), (3, "1.2%"), (4, "0.4%"), (5, "0.4%"), (7, "0.4%")]
+        .flatMap { offset, alpha in ["-\(offset)px 0 0 0 RGB(0 0 6 / \(alpha))", "\(offset)px 0 0 0 RGB(0 0 6 / \(alpha))"] }
+        .joined(separator: ", ")
 
     /// 1 for the lazy template and content-rows forms (a GtkListView), 0 for the children form (a
     /// GtkListBox).
@@ -510,8 +521,8 @@ extension List: ActionUIAdwaitaRenderer {
         widget.setCSSClass("navigation-sidebar", sidebar)
         widget.setCSSClass("boxed-list", cards && !lazy)
         widget.setCSSClass("actionui-list-cards", drawnCards)
-        // A list box's card ends below its last row, as a list view's drawn card does (and an iOS
-        // grouped list's): filling the scrolled window, the card would run on below the rows.
+        // A list box's card ends below its last row, as a list view's drawn card does: filling the
+        // scrolled window, the card would run on below the rows.
         if !lazy {
             let align = cards ? GTK_ALIGN_START : GTK_ALIGN_FILL
             if gtk_widget_get_valign(box) != align {
@@ -554,7 +565,9 @@ extension List: ActionUIAdwaitaRenderer {
         // only some rows, so its last row is the one LazyListRows marks, not its last child.
         let lastRow = lazy ? "{} > row.\(LazyListRows.lastRowClass)" : "{} > row:last-child"
         sheet.apply(["border-bottom-width: 0;"], to: box, slot: "lastRowLine", selector: lastRow)
-        let metrics = rowMetrics(plain: plain, background: background != nil, insets: props.rowInsets)
+        let metrics = cards
+            ? cardMetrics(lazy: lazy, insets: props.rowInsets)
+            : rowMetrics(plain: plain, background: background != nil, insets: props.rowInsets)
         sheet.apply(metrics.list, to: box, slot: "listPadding")
         sheet.apply(metrics.row, to: box, slot: "rowPadding", selector: "{} > row")
     }
@@ -564,8 +577,8 @@ extension List: ActionUIAdwaitaRenderer {
     /// bottom and 16 from the list's sides (8 of the list, 8 of the row; all 16 of the row when it
     /// has a background, which fills the row's width, as on macOS). listRowInsets replaces the 4
     /// points above and below, and adds its leading and trailing to the 16 (measured on macOS 27).
-    /// The other styles keep libadwaita's rows unless listRowInsets is set. Leading is the left side
-    /// (no right-to-left yet).
+    /// The sidebar keeps libadwaita's rows unless listRowInsets is set (the grouped styles:
+    /// cardMetrics). Leading is the left side (no right-to-left yet).
     static func rowMetrics(plain: Bool, background: Bool, insets: Props.RowInsets?) -> (list: [String], row: [String]) {
         let edges: (top: Double, leading: Double, bottom: Double, trailing: Double)?
         switch insets {
@@ -582,6 +595,29 @@ extension List: ActionUIAdwaitaRenderer {
         if plain {
             row.append("min-height: \(css(max(0, 24 - inset.top - inset.bottom)));")
         }
+        return (list, row)
+    }
+
+    /// The grouped styles' card and rows, spaced as libadwaita 1.7 spaces a preferences page of
+    /// action rows (measured in a window: the page's 24 and 12 px margin around the card, a row's
+    /// title 14 px from the card's sides, rows 54 px tall with the title centered, 8 px above and
+    /// below wrapping text). macOS has no grouped styles, so a desktop's own card is the reference,
+    /// and grouped and insetGrouped look the same, as on Windows. listRowInsets acts as on macOS's
+    /// rows (rowMetrics): it replaces the 8 px above and below and adds its leading and trailing to
+    /// the 14, and the row stays 54 tall. A list view's rows draw the card, so the space around it
+    /// is the list view's padding (its rows scroll through it); a list box is the card, so it is its
+    /// margin. Leading is the left side (no right-to-left yet).
+    static func cardMetrics(lazy: Bool, insets: Props.RowInsets?) -> (list: [String], row: [String]) {
+        let edges: (top: Double, leading: Double, bottom: Double, trailing: Double)
+        switch insets {
+        case .uniform(let n)?: edges = (n, n, n, n)
+        case .edges(let top, let leading, let bottom, let trailing)?: edges = (top, leading, bottom, trailing)
+        case nil: edges = (8, 0, 8, 0)
+        }
+        let list = ["\(lazy ? "padding" : "margin"): 24px 12px;"]
+        let side = { (inset: Double) in 14 + (inset.isNaN ? 0 : inset) } // a NaN inset adds nothing
+        let row = ["padding: \(css(edges.top)) \(css(side(edges.trailing))) \(css(edges.bottom)) \(css(side(edges.leading)));",
+                   "min-height: \(css(54 - max(0, edges.top) - max(0, edges.bottom)));"]
         return (list, row)
     }
 
