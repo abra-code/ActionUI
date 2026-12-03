@@ -66,4 +66,54 @@ class StackChildClassificationTest {
         assertFalse(stackChildDataFor(element(t), horizontal = false).crossFill)
         assertFalse(stackChildDataFor(element(t), horizontal = true).fill)
     }
+
+    // Flexible views (expandsAlong), against SwiftUI on iOS (LayoutParity/expected-ios).
+
+    @Test
+    fun `a Color fills a stack's main axis either way`() {
+        assertTrue(stackChildDataFor(element("""{"type":"Color"}"""), horizontal = true).fill)
+        assertTrue(stackChildDataFor(element("""{"type":"Color"}"""), horizontal = false).fill)
+    }
+
+    @Test
+    fun `a fixed frame along the axis is not flexible, a finite maximum caps it`() {
+        val fixed = stackChildDataFor(element("""{"type":"Color","properties":{"frame":{"width":40}}}"""), horizontal = true)
+        assertFalse(fixed.fill)
+        val capped = stackChildDataFor(element("""{"type":"Color","properties":{"frame":{"maxWidth":300}}}"""), horizontal = true)
+        assertTrue(capped.fill)
+        assertTrue(capped.maxMainDp == 300f)
+    }
+
+    @Test
+    fun `a stack holding a Color is flexible, one holding only capped children is not`() {
+        val open = element("""{"type":"VStack","children":[{"type":"Color"}]}""")
+        assertTrue(stackChildDataFor(open, horizontal = true).fill)
+        val capped = element("""{"type":"VStack","children":[{"type":"Color","properties":{"frame":{"maxWidth":200}}}]}""")
+        assertFalse("its capped child stops it at the cap", stackChildDataFor(capped, horizontal = true).fill)
+    }
+
+    @Test
+    fun `a Spacer expands along its own stack, a Divider across it`() {
+        val spacerInVStack = element("""{"type":"VStack","children":[{"type":"Spacer"}]}""")
+        assertFalse("a VStack's Spacer is vertical", stackChildDataFor(spacerInVStack, horizontal = true).fill)
+        val dividerInVStack = element("""{"type":"VStack","children":[{"type":"Divider"}]}""")
+        assertTrue("a VStack's Divider is as wide as it is offered", stackChildDataFor(dividerInVStack, horizontal = true).fill)
+        assertFalse("an HStack's Divider is a vertical line", stackChildDataFor(element("""{"type":"Divider"}"""), horizontal = true).fill)
+    }
+
+    @Test
+    fun `a text, a spinner and an image that is not resizable keep their size`() {
+        assertFalse(stackChildDataFor(element("""{"type":"Text","properties":{"text":"A"}}"""), horizontal = true).fill)
+        assertFalse(stackChildDataFor(element("""{"type":"ProgressView"}"""), horizontal = true).fill)
+        assertTrue(stackChildDataFor(element("""{"type":"ProgressView","properties":{"value":0.5}}"""), horizontal = true).fill)
+        assertFalse(stackChildDataFor(element("""{"type":"Image","properties":{"systemName":"star"}}"""), horizontal = true).fill)
+        assertTrue(stackChildDataFor(element("""{"type":"Image","properties":{"systemName":"star","resizable":true}}"""), horizontal = true).fill)
+    }
+
+    @Test
+    fun `a bar gauge fills an HStack, a circular one keeps its size`() {
+        assertTrue(stackChildDataFor(element("""{"type":"Gauge","properties":{"value":0.5}}"""), horizontal = true).fill)
+        assertFalse(stackChildDataFor(element("""{"type":"Gauge","properties":{"value":0.5,"style":"accessoryCircular"}}"""), horizontal = true).fill)
+        assertFalse(stackChildDataFor(element("""{"type":"Gauge","properties":{"value":0.5,"style":"accessoryCircularCapacity"}}"""), horizontal = true).fill)
+    }
 }

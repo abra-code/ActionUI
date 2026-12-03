@@ -61,6 +61,8 @@ import kotlinx.serialization.json.doubleOrNull
 class StackChildData(
     val fixedMainDp: Float? = null,
     val minMainDp: Float? = null,
+    // The most a fill child takes along the stack: its frame's finite maximum.
+    val maxMainDp: Float? = null,
     val fill: Boolean = false,
     // Fill the CROSS axis (not the main axis): a width-greedy text leaf in a VStack
     // stretches to the stack's width while hugging its (main-axis) height.
@@ -88,10 +90,11 @@ private val GREEDY_LEAF_TYPES = setOf("TextField", "SecureField", "TextEditor")
 /**
  * Builds the [StackChildData] for [element] in a stack of the given axis, by
  * reading its `frame` (the main-axis keys for that axis) and its type. A child is
- * `fill` (flexible) when its main axis is `infinity`, when it declares an
- * `idealWidth`/`idealHeight` with no fixed/max cap (SwiftUI treats an ideal-only
- * frame as flexible - a greedy control ignores its ideal), when it is a `Spacer`,
- * when it declares a `weight`, or when it is a greedy text input with no cap.
+ * `fill` (flexible) when its main axis is `infinity`, when it is a `Spacer`, when it
+ * declares a `weight`, when it is a greedy text input with no cap, or when it takes
+ * the room it is offered along the axis ([expandsAlong]: a Color, a shape, a stack of
+ * them, a frame with a maximum), up to its frame's maximum. An ideal size alone does
+ * not make it flexible.
  */
 internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): StackChildData {
     val props = element.properties
@@ -118,10 +121,14 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
     // greedy control (TextField) fills, a Text stays content-sized. The empirical
     // pre-measure in stackMeasurePolicy catches greedy leaves with no `frame`; the
     // GREEDY_LEAF_TYPES set covers them when a (non-cap) `frame` is also present.
+    // A child that takes the room it is offered along the stack (a Color, a shape, a stack of
+    // them, a frame with a maximum: expandsAlong) shares the stack's room with the others, up to
+    // its frame's maximum, as in SwiftUI; measured first to its natural size, it took all of it.
     val fill = isInfinity(fixedKey) || isInfinity(maxKey) ||
         element.type == "Spacer" ||
         props?.get("weight") != null ||
-        (mainGreedy && fixed == null && maxFinite == null)
+        (mainGreedy && fixed == null && maxFinite == null) ||
+        (fixed == null && expandsAlong(element, horizontal, stackHorizontal = horizontal))
 
     // A width-greedy text leaf (TextField/SecureField) in a VStack fills the CROSS
     // axis (width) when it has no explicit cross-axis frame - the SwiftUI default
@@ -136,6 +143,7 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
     return StackChildData(
         fixedMainDp = if (fill) null else fixed,
         minMainDp = num(minKey),
+        maxMainDp = if (fill) frameCap(element, horizontal) else null,
         fill = fill,
         crossFill = crossFill,
         isSpacer = element.type == "Spacer",
@@ -208,8 +216,10 @@ internal fun stackMeasurePolicy(
         val minMain = d?.minMainDp?.let { it.dp.roundToPx() } ?: 0
         when {
             d?.fill == true -> {
-                // Greedy: it will take the remainder. Measured after distribution.
-                sizings.add(StackChildSizing.of(minMain, minMain, UNBOUNDED))
+                // Greedy: it will take the remainder, up to its frame's maximum. Measured after
+                // distribution.
+                val cap = d.maxMainDp?.let { it.dp.roundToPx() } ?: UNBOUNDED
+                sizings.add(StackChildSizing.of(minMain, minMain, cap))
             }
             fixedMain != null -> {
                 placeables[i] = m.measure(crossConstraints(fixedMain))
@@ -238,12 +248,21 @@ internal fun stackMeasurePolicy(
         IntArray(n) { sizings[it].ideal }
     }
 
+    // In an unbounded main axis (a stack in a scroll view or a lazy list) there is no room to
+    // share: a flexible child takes its natural size, as SwiftUI's takes its ideal size when
+    // offered none. An exact 0 (its minimum) hid it and everything in it.
+    fun naturalConstraints(minMain: Int): Constraints =
+        if (horizontal) Constraints(minWidth = minMain, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = crossMax)
+        else Constraints(minWidth = 0, maxWidth = crossMax, minHeight = minMain, maxHeight = Constraints.Infinity)
+
     // Greedy (fill) children were not pre-measured; measure each EXACTLY ONCE now
     // with the remainder the distribution handed it. Already-measured children keep
     // their single measurement (a reserved child's size is its natural size).
     for (i in 0 until n) {
         if (placeables[i] == null) {
-            placeables[i] = measurables[i].measure(crossConstraints(mains[i]))
+            placeables[i] = measurables[i].measure(
+                if (mainBounded) crossConstraints(mains[i]) else naturalConstraints(mains[i]),
+            )
         }
     }
 
