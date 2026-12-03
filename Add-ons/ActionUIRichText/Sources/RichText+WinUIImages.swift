@@ -3,7 +3,8 @@
  One image in the RichText element's text on Windows, as RichTextGtkImageSlot is in the RichText package's GTK view:
  a panel at the image's place in its paragraph (an inline element of the RichTextBlock), showing a placeholder (a
  rounded box with the alt text, or for a held remote image the host a click would contact) until the image loads
- through AsyncImageCache, then the image at its own size, capped at the same width as on Apple platforms and Linux.
+ through AsyncImageCache, then the image at its own size (a point a pixel), scaled down only when its paragraph is
+ narrower, never up, as on Apple platforms and Linux.
 
  - Loading follows the element's "remoteImages": an http or https image loads at once ("automatic"), on a click on its
    placeholder ("on-click"), or never ("never"); data: and local file: images always load (a file: image the trust
@@ -26,9 +27,10 @@ import RichText
 
 @MainActor
 final class RichTextWinUIImageSlot {
-    /// The width cap in points, and the decode width in pixels (as RichTextImageLoading on Apple platforms and
-    /// RichTextGtkImageSlot on Linux).
-    static let maxWidth = 320.0
+    /// The widest an image is decoded, in pixels: a memory guard, not a display size (as RichTextImageLoading
+    /// on Apple platforms and RichTextGtkImageSlot on Linux). The image shows at its own size, scaled down only
+    /// to its paragraph's width (measure).
+    static let decodeMaxWidth = 4096.0
     static let placeholderSize = ActionUIWinUISize(width: 240, height: 120)
     static let placeholderCornerRadius = 6.0
     static let placeholderInset = 8.0
@@ -87,7 +89,7 @@ final class RichTextWinUIImageSlot {
 
     /// The request every lookup and load of this image uses, so they share one cache variant.
     var request: ImageRequest? {
-        url.map { ImageRequest(url: $0, targetWidth: Self.maxWidth) }
+        url.map { ImageRequest(url: $0, targetWidth: Self.decodeMaxWidth) }
     }
 
     /// Shows the image if it is cached, else loads it or holds it as `policy` says. Called again when the
@@ -177,8 +179,8 @@ final class RichTextWinUIImageSlot {
         _ = actionUIWinUIElementInvalidateMeasure(panel.pointer)
     }
 
-    // The image in place of the placeholder, at its own size up to the width cap (the store decodes it at most
-    // maxWidth pixels wide; shown a point a pixel, as on Apple platforms and Linux).
+    // The image in place of the placeholder, at its own size, a point a pixel (the store decodes it at most
+    // decodeMaxWidth pixels wide), as on Apple platforms and Linux; measure scales it down to a narrower paragraph.
     private func show(_ image: PlatformImage) {
         guard loaded == nil else { return }
         // No WinUI source (or no Image): shown as an image that cannot load, not as one still loading.
@@ -208,10 +210,7 @@ final class RichTextWinUIImageSlot {
             _ = actionUIWinUIElementGiveUpFocus(panel.pointer)
         }
         _ = actionUIWinUIElementSetFocusable(panel.pointer, false)
-        let width = Double(image.pixelWidth)
-        let height = Double(image.pixelHeight)
-        let scale = width > Self.maxWidth ? Self.maxWidth / width : 1
-        size = ActionUIWinUISize(width: (width * scale).rounded(), height: (height * scale).rounded())
+        size = ActionUIWinUISize(width: Double(image.pixelWidth), height: Double(image.pixelHeight))
         _ = actionUIWinUIElementInvalidateMeasure(panel.pointer)
         sizeChanged?()
     }
