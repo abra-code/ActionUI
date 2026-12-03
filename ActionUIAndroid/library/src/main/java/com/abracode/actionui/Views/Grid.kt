@@ -40,8 +40,7 @@ import kotlinx.serialization.json.contentOrNull
  *   * `alignment` - position of each cell within its cell box, the nine
  *     SwiftUI names resolved by [parseAlignment]; defaults to `center`.
  *   * `horizontalSpacing` / `verticalSpacing` - gaps between columns / rows;
- *     default 0, as VStack's (an HStack given none takes SwiftUI's default)
- *     (SwiftUI's nil means "platform default spacing").
+ *     default 8, SwiftUI's own (Apple passes nil: SwiftUI's default spacing).
  *
  * **Runtime row insertion** is supported: `rows` is declared in
  * [insertableContainers] as a [ContainerShape.ROWS] container, so a host adds a
@@ -69,18 +68,20 @@ object Grid : ActionUIViewConstruction {
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
         val logger = LocalActionUILogger.current
         val config = resolveGridConfig(element.properties, logger)
+        // An EmptyView takes no cell and a row of them takes no row, as in SwiftUI (measured on iOS).
+        // The measure policy below also drops any other cell that makes no layout node.
         val rows = element.rows.orEmpty().map { row ->
-            row.filter { ActionUIRegistry.lookup(it.type) != null }
+            row.filter { ActionUIRegistry.lookup(it.type) != null && it.type != "EmptyView" }
         }.filter { it.isNotEmpty() }
         val alignment = parseAlignment(config.alignment ?: "") ?: Alignment.Center
 
         Layout(
-            content = {
-                rows.forEach { row ->
-                    row.forEach { cell ->
-                        // Lookup cannot fail: the rows were pre-filtered above, which
-                        // keeps the measurable count in sync with the row structure.
-                        val builder = ActionUIRegistry.lookup(cell.type) ?: return@forEach
+            // One content slot per cell, so a cell that makes no layout node (a Link with no URL
+            // falls back to rendering nothing) cannot put the other cells out of step with the rows.
+            contents = rows.flatten().map { cell ->
+                @Composable {
+                    val builder = ActionUIRegistry.lookup(cell.type)
+                    if (builder != null) {
                         ProvideTextStyleEnvironment(cell.properties, logger) {
                             // No scoped buildChildModifier here: a custom Layout has no
                             // Row/Column/Box scope, and cell positioning is the grid
@@ -91,20 +92,24 @@ object Grid : ActionUIViewConstruction {
                 }
             },
             modifier = modifier,
-        ) { measurables, constraints ->
+        ) { cellMeasurables, constraints ->
             // Each cell measured at its natural size within the incoming
             // bounds; the columns are then sized to the widest cell.
             val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            val placeables = measurables.map { it.measure(loose) }
 
-            // Regroup the flat measurable list back into the row structure.
-            val rowSizes = rows.map { it.size }
+            // Regroup the cell slots into the row structure. A cell that made no layout node
+            // takes no cell and a row left without cells takes no row, as an EmptyView does.
             var next = 0
-            val placeableRows = rowSizes.map { count ->
-                placeables.subList(next, next + count).also { next += count }
-            }
+            val placeableRows = rows.map { row ->
+                row.mapNotNull {
+                    val nodes = cellMeasurables[next++]
+                    if (nodes.isEmpty()) null else nodes.map { node -> node.measure(loose) }
+                }
+            }.filter { it.isNotEmpty() }
 
-            val cellSizes = placeableRows.map { row -> row.map { IntSize(it.width, it.height) } }
+            val cellSizes = placeableRows.map { row ->
+                row.map { nodes -> IntSize(nodes.maxOf { it.width }, nodes.maxOf { it.height }) }
+            }
             val hGap = config.horizontalSpacing.dp.roundToPx()
             val vGap = config.verticalSpacing.dp.roundToPx()
             val metrics = computeGridMetrics(cellSizes, hGap, vGap)
@@ -116,12 +121,14 @@ object Grid : ActionUIViewConstruction {
                 var y = 0
                 placeableRows.forEachIndexed { r, row ->
                     var x = 0
-                    row.forEachIndexed { c, placeable ->
+                    row.forEachIndexed { c, nodes ->
                         val cellBox = IntSize(metrics.columnWidths[c], metrics.rowHeights[r])
-                        val offset = alignment.align(
-                            IntSize(placeable.width, placeable.height), cellBox, layoutDirection,
-                        )
-                        placeable.placeRelative(x + offset.x, y + offset.y)
+                        nodes.forEach { placeable ->
+                            val offset = alignment.align(
+                                IntSize(placeable.width, placeable.height), cellBox, layoutDirection,
+                            )
+                            placeable.placeRelative(x + offset.x, y + offset.y)
+                        }
                         x += cellBox.width + hGap
                     }
                     y += metrics.rowHeights[r] + vGap
@@ -131,11 +138,17 @@ object Grid : ActionUIViewConstruction {
     }
 }
 
+/**
+ * The spacing between a Grid's rows and columns given none: SwiftUI's default (Apple passes nil, and
+ * SwiftUI then puts 8 between them; measured on iOS, fixtures grid-*).
+ */
+internal const val GRID_DEFAULT_SPACING = 8.0
+
 /** Resolved, validated grid properties. */
 internal data class GridConfig(
     val alignment: String? = null,
-    val horizontalSpacing: Double = 0.0,
-    val verticalSpacing: Double = 0.0,
+    val horizontalSpacing: Double = GRID_DEFAULT_SPACING,
+    val verticalSpacing: Double = GRID_DEFAULT_SPACING,
 )
 
 /**
@@ -161,11 +174,11 @@ internal fun resolveGridConfig(props: JsonObject?, logger: ActionUILogger?): Gri
     }
 
     fun spacing(key: String): Double {
-        if (props[key] == null) return 0.0
+        if (props[key] == null) return GRID_DEFAULT_SPACING
         val number = props.numberProperty(key)
         if (number == null) {
             logger?.log("Grid $key must be a number; ignoring", LoggerLevel.warning)
-            return 0.0
+            return GRID_DEFAULT_SPACING
         }
         return number
     }

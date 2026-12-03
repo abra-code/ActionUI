@@ -64,9 +64,8 @@ import kotlinx.serialization.json.jsonPrimitive
  *   * plus the universal modifiers resolved by `applyCommonProperties` (via
  *     [modifier]), notably `frame.height`.
  *
- * **Divergence vs. Apple.** SwiftUI inserts its default system spacing between
- * columns when `GridItem.spacing` is nil; the JSON schema does not expose that
- * knob, so columns here touch (cross-axis spacing 0).
+ * Columns are 8 apart, as SwiftUI puts its default spacing between them when
+ * `GridItem.spacing` is nil, which the JSON schema does not expose (measured on iOS).
  *
  * Children are placed via the lazy `items` DSL, whose item scope exposes neither
  * `weight` nor per-child `align`; each child receives only its
@@ -139,7 +138,7 @@ object LazyVGrid : ActionUIViewConstruction {
                 verticalArrangement = spacing
                     ?.let { Arrangement.spacedBy(it.dp) }
                     ?: Arrangement.Top,
-                horizontalArrangement = Arrangement.spacedBy(0.dp, horizontalAlignment),
+                horizontalArrangement = Arrangement.spacedBy(GRID_DEFAULT_SPACING.dp, horizontalAlignment),
             ) {
                 if (template != null) {
                     itemsIndexed(rows) { rowIndex, row ->
@@ -147,7 +146,8 @@ object LazyVGrid : ActionUIViewConstruction {
                             template = template, row = row, parentID = element.id, rowIndex = rowIndex,
                         )
                     }
-                } else items(element.children.orEmpty()) { child ->
+                    // An EmptyView takes no cell, as in SwiftUI (measured on iOS: the next child takes its place).
+                } else items(element.children.orEmpty().filter { it.type != "EmptyView" }) { child ->
                     val builder = ActionUIRegistry.lookup(child.type) ?: return@items
                     ProvideTextStyleEnvironment(child.properties, logger) {
                         builder.BuildViewWithModifiers(child, Modifier)

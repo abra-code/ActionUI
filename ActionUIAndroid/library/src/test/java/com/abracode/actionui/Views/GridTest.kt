@@ -62,8 +62,8 @@ class GridTest {
     fun `config defaults match Apple's builder`() {
         val config = resolveGridConfig(null, null)
         assertNull(config.alignment)
-        assertEquals(0.0, config.horizontalSpacing, 0.0)
-        assertEquals(0.0, config.verticalSpacing, 0.0)
+        assertEquals(GRID_DEFAULT_SPACING, config.horizontalSpacing, 0.0)   // Apple passes nil: SwiftUI's 8
+        assertEquals(GRID_DEFAULT_SPACING, config.verticalSpacing, 0.0)
     }
 
     @Test
@@ -87,8 +87,8 @@ class GridTest {
             logger
         )
         assertNull(config.alignment)
-        assertEquals(0.0, config.horizontalSpacing, 0.0)
-        assertEquals(0.0, config.verticalSpacing, 0.0)
+        assertEquals(GRID_DEFAULT_SPACING, config.horizontalSpacing, 0.0)
+        assertEquals(GRID_DEFAULT_SPACING, config.verticalSpacing, 0.0)
         assertEquals(3, logger.warnings.size)
     }
 

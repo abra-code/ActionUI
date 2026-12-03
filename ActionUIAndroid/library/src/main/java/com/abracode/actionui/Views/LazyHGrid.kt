@@ -51,7 +51,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * **Supported properties.**
  *   * `rows`      - track list, `{ "minimum": n }` fixed / `{ "flexible": true }`
  *     equal share (default one flexible row).
- *   * `spacing`   - gap between *columns* (the main axis, matching SwiftUI; default 0).
+ *   * `spacing`   - gap between *columns* (the main axis, matching SwiftUI; default 0). Rows are 8
+ *     apart, SwiftUI's default when `GridItem.spacing` is nil (not in the JSON schema).
  *   * `alignment` - vertical alignment, `top` / `center` / `bottom`
  *     (default `center`), visible only when fixed rows underfill the height.
  *   * plus the universal modifiers resolved by `applyCommonProperties` (via
@@ -120,7 +121,7 @@ object LazyHGrid : ActionUIViewConstruction {
                 horizontalArrangement = spacing
                     ?.let { Arrangement.spacedBy(it.dp) }
                     ?: Arrangement.Start,
-                verticalArrangement = Arrangement.spacedBy(0.dp, verticalAlignment),
+                verticalArrangement = Arrangement.spacedBy(GRID_DEFAULT_SPACING.dp, verticalAlignment),
             ) {
                 if (template != null) {
                     itemsIndexed(rows) { rowIndex, row ->
@@ -128,7 +129,8 @@ object LazyHGrid : ActionUIViewConstruction {
                             template = template, row = row, parentID = element.id, rowIndex = rowIndex,
                         )
                     }
-                } else items(element.children.orEmpty()) { child ->
+                    // An EmptyView takes no cell, as in SwiftUI (measured on iOS: the next child takes its place).
+                } else items(element.children.orEmpty().filter { it.type != "EmptyView" }) { child ->
                     val builder = ActionUIRegistry.lookup(child.type) ?: return@items
                     ProvideTextStyleEnvironment(child.properties, logger) {
                         builder.BuildViewWithModifiers(child, Modifier)

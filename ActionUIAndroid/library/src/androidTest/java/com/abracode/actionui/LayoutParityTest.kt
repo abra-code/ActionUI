@@ -79,9 +79,6 @@ class LayoutParityTest {
         "grid-flexible-cell" to "not diagnosed yet",
         "grid-flexible-lines" to "not diagnosed yet",
         "grid-in-hstack-shares" to "not diagnosed yet",
-        "grid-in-vstack-hugs" to "not diagnosed yet",
-        "grid-lines-fit-cells" to "not diagnosed yet",
-        "grid-short-row" to "not diagnosed yet",
         "grid-spacer-column-last" to "not diagnosed yet",
         "grid-spacer-explicit-spacing" to "not diagnosed yet",
         "grid-spacer-mixed-lines" to "not diagnosed yet",
@@ -107,11 +104,9 @@ class LayoutParityTest {
         "lazyhgrid-two-flexible" to "not diagnosed yet",
         "lazyhstack-top-fills-height" to "not diagnosed yet",
         "lazyvgrid-alignment-leading" to "not diagnosed yet",
-        "lazyvgrid-emptyview-takes-no-cell" to "not diagnosed yet",
         "lazyvgrid-fixed-and-flexible" to "not diagnosed yet",
         "lazyvgrid-fixed-only" to "not diagnosed yet",
         "lazyvgrid-flexible-cells" to "not diagnosed yet",
-        "lazyvgrid-in-hstack-beside-fixed" to "not diagnosed yet",
         "lazyvgrid-in-hstack-beside-flexible" to "not diagnosed yet",
         "lazyvgrid-in-vstack-hugs" to "not diagnosed yet",
         "lazyvgrid-two-flexible" to "not diagnosed yet",
@@ -144,8 +139,6 @@ class LayoutParityTest {
 
     /** Fixtures that stop the renderer (an exception in measure), not rendered, with the reason. */
     private val crashes: Map<String, String> = mapOf(
-        "grid-emptyview-row-takes-no-row" to "Grid counts an EmptyView cell, which adds no layout child (Grid.kt subList)",
-        "grid-emptyview-takes-no-cell" to "Grid counts an EmptyView cell, which adds no layout child (Grid.kt subList)",
     )
 
     private val tolerance = 1.0
