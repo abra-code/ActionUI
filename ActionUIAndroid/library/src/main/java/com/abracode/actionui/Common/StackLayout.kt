@@ -121,6 +121,11 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
     // greedy control (TextField) fills, a Text stays content-sized. The empirical
     // pre-measure in stackMeasurePolicy catches greedy leaves with no `frame`; the
     // GREEDY_LEAF_TYPES set covers them when a (non-cap) `frame` is also present.
+    // A stack whose only flexible children are capped is flexible up to their caps, and no smaller
+    // than their minimums (stackRange).
+    val ownStackRange = if (fixed == null && maxFinite == null) stackRange(element, horizontal) else null
+    val ownStackCap = ownStackRange?.second
+    val stackCapped = ownStackRange != null
     // A child that takes the room it is offered along the stack (a Color, a shape, a stack of
     // them, a frame with a maximum: expandsAlong) shares the stack's room with the others, up to
     // its frame's maximum, as in SwiftUI; measured first to its natural size, it took all of it.
@@ -128,7 +133,8 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         element.type == "Spacer" ||
         props?.get("weight") != null ||
         (mainGreedy && fixed == null && maxFinite == null) ||
-        (fixed == null && expandsAlong(element, horizontal, stackHorizontal = horizontal))
+        (fixed == null && expandsAlong(element, horizontal, stackHorizontal = horizontal)) ||
+        stackCapped
 
     // A width-greedy text leaf (TextField/SecureField) in a VStack fills the CROSS
     // axis (width) when it has no explicit cross-axis frame - the SwiftUI default
@@ -146,9 +152,9 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         minMainDp = if (element.type == "Spacer") {
             maxOf(spacerMinLength(element), num(minKey) ?: 0f)
         } else {
-            num(minKey)
+            listOfNotNull(num(minKey), ownStackRange?.first).maxOrNull()
         },
-        maxMainDp = if (fill) frameCap(element, horizontal) else null,
+        maxMainDp = if (fill) frameCap(element, horizontal) ?: ownStackCap else null,
         fill = fill,
         crossFill = crossFill,
         isSpacer = element.type == "Spacer",

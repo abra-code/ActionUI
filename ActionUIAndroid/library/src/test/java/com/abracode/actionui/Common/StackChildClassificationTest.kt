@@ -85,11 +85,65 @@ class StackChildClassificationTest {
     }
 
     @Test
-    fun `a stack holding a Color is flexible, one holding only capped children is not`() {
+    fun `a stack holding a Color is flexible, one holding only capped children up to their caps`() {
         val open = element("""{"type":"VStack","children":[{"type":"Color"}]}""")
         assertTrue(stackChildDataFor(open, horizontal = true).fill)
+        assertTrue(stackChildDataFor(open, horizontal = true).maxMainDp == null)
+        // iOS: two such VStacks share a 300-wide HStack 150 and 150 (fixture hstack-capped-stacks-share).
         val capped = element("""{"type":"VStack","children":[{"type":"Color","properties":{"frame":{"maxWidth":200}}}]}""")
-        assertFalse("its capped child stops it at the cap", stackChildDataFor(capped, horizontal = true).fill)
+        val data = stackChildDataFor(capped, horizontal = true)
+        assertTrue("flexible up to its child's cap", data.fill && data.maxMainDp == 200f)
+    }
+
+    @Test
+    fun `a stack's cap along its axis adds its children's caps and gaps, across it takes the largest`() {
+        val row = element("""{"type":"HStack","properties":{"spacing":10},"children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}},{"type":"Color","properties":{"frame":{"maxWidth":70}}}]}""")
+        assertTrue(stackCap(row, horizontal = true) == 130f)
+        val unspaced = element("""{"type":"HStack","children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}},{"type":"Color","properties":{"frame":{"width":20}}}]}""")
+        assertTrue("SwiftUI's default spacing between them", stackCap(unspaced, horizontal = true) == 78f)
+        val column = element("""{"type":"VStack","children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}},{"type":"Color","properties":{"frame":{"maxWidth":70}}}]}""")
+        assertTrue(stackCap(column, horizontal = true) == 70f)
+    }
+
+    @Test
+    fun `a stack with a child the tree cannot size has no cap`() {
+        val withText = element("""{"type":"HStack","children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}},{"type":"Text","properties":{"text":"A"}}]}""")
+        assertTrue(stackCap(withText, horizontal = true) == null)
+        val ideal = element("""{"type":"HStack","children":[
+            {"type":"Color","properties":{"frame":{"minWidth":38,"idealWidth":51,"maxWidth":51}}}]}""")
+        assertTrue("ideal sizes are measured, not capped", stackCap(ideal, horizontal = true) == null)
+        val padded = element("""{"type":"HStack","properties":{"padding":10},"children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}}]}""")
+        assertTrue(stackCap(padded, horizontal = true) == null)
+        val templated = element("""{"type":"HStack","template":{"type":"Color","properties":{"frame":{"maxWidth":50}}},"children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}}]}""")
+        assertTrue("a template's rows replace the children", stackCap(templated, horizontal = true) == null)
+    }
+
+    @Test
+    fun `a stack given no spacing puts no gap next to a Spacer in its cap`() {
+        // macOS: HStack { Color.frame(maxWidth: 50); Spacer().frame(maxWidth: 30) } is 80 wide at most.
+        val row = element("""{"type":"HStack","children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}},{"type":"Spacer","properties":{"frame":{"maxWidth":30}}}]}""")
+        assertTrue(stackCap(row, horizontal = true) == 80f)
+        val spaced = element("""{"type":"HStack","properties":{"spacing":4},"children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}},{"type":"Spacer","properties":{"frame":{"width":20}}}]}""")
+        assertTrue("a given spacing applies next to a Spacer too", stackCap(spaced, horizontal = true) == 74f)
+    }
+
+    @Test
+    fun `a capped stack is no smaller than its children's minimums`() {
+        // macOS: a VStack holding a Color framed 200 to 250 takes 200 of a 300-wide HStack beside a Color.
+        val column = element("""{"type":"VStack","children":[{"type":"Color","properties":{"frame":{"minWidth":200,"maxWidth":250}}}]}""")
+        val data = stackChildDataFor(column, horizontal = true)
+        assertTrue(data.fill && data.minMainDp == 200f && data.maxMainDp == 250f)
+        val row = element("""{"type":"HStack","properties":{"spacing":10},"children":[
+            {"type":"Color","properties":{"frame":{"minWidth":30,"maxWidth":50}}},{"type":"Color","properties":{"frame":{"width":20}}}]}""")
+        assertTrue(stackRange(row, horizontal = true) == (60f to 80f))
     }
 
     @Test

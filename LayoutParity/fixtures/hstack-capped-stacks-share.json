@@ -1,0 +1,4 @@
+{"type": "HStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 300, "height": 100}}, "children": [
+  {"type": "VStack", "id": 4, "children": [{"type": "Color", "id": 2, "properties": {"color": "#FF0000", "frame": {"maxWidth": 200}}}]},
+  {"type": "VStack", "id": 5, "children": [{"type": "Color", "id": 3, "properties": {"color": "#0000FF", "frame": {"maxWidth": 200}}}]}
+]}

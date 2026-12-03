@@ -75,6 +75,78 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
     return children.any { expandsAlong(it, horizontal, childStack) && frameCap(it, horizontal) == null }
 }
 
+/**
+ * The most a stack takes along an axis when the only children that expand there are capped (a frame
+ * maximum, or a stack of such children), as SwiftUI's stack is flexible up to its children's caps
+ * (measured on iOS: two VStacks each holding a Color capped at 200 share a 300-wide HStack 150 and
+ * 150). Along the stack's own axis the children's sizes and the gaps between them; across it the
+ * largest. A child counts by its cap or its fixed frame size. Null when the stack has no capped
+ * child, has its own frame along the axis or padding, is built from a template, or holds a child
+ * whose size the tree does not give (text, a child with padding, a child with an ideal size):
+ * measured to its natural size then, as before.
+ */
+internal fun stackCap(element: ActionUIElement, horizontal: Boolean): Float? = stackRange(element, horizontal)?.second
+
+/**
+ * [stackCap] with the stack's minimum first: its children's minimums (a capped child's frame
+ * minimum, else 0) added the same way, as SwiftUI's stack is never smaller than they are (measured
+ * on macOS: a VStack holding a Color framed 200 to 250 takes 200 of a 300-wide HStack beside a
+ * Color, not half).
+ */
+internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Float, Float>? {
+    val stackAxisHorizontal: Boolean? = when (element.type) {
+        "HStack" -> true
+        "VStack" -> false
+        "ZStack" -> null
+        else -> return null
+    }
+    val props = element.properties
+    val frame = props?.get("frame") as? JsonObject
+    if (frame?.get(if (horizontal) "width" else "height") != null || frame?.get(if (horizontal) "maxWidth" else "maxHeight") != null) {
+        return null
+    }
+    if (props?.get("padding") != null) return null
+    // A template's rows replace the children (HStack, VStack, ZStack) and are known only when shown.
+    if (element.template != null) return null
+    val children = element.children.orEmpty().filter { it.type != "EmptyView" }
+    if (children.isEmpty()) return null
+    var anyCapped = false
+    val ranges = children.map { child ->
+        if (child.properties?.get("padding") != null) return null
+        val childFrame = child.properties?.get("frame") as? JsonObject
+        // An ideal size: SwiftUI sizes such a stack from its children's ideals (fixtures
+        // hstack-ideal-*), which its natural measurement gives; not a cap.
+        if (childFrame?.get(if (horizontal) "idealWidth" else "idealHeight") != null) return null
+        val fixed = (childFrame?.get(if (horizontal) "width" else "height") as? JsonPrimitive)?.doubleOrNull?.toFloat()
+        val nested = if (fixed == null) stackRange(child, horizontal) else null
+        when {
+            fixed != null -> fixed to fixed
+            nested != null -> {
+                anyCapped = true
+                nested
+            }
+            expandsAlong(child, horizontal, stackAxisHorizontal) -> {
+                anyCapped = true
+                val cap = frameCap(child, horizontal) ?: return null
+                val minimum = (childFrame?.get(if (horizontal) "minWidth" else "minHeight") as? JsonPrimitive)?.doubleOrNull?.toFloat()
+                (minimum ?: 0f) to cap
+            }
+            else -> return null
+        }
+    }
+    if (!anyCapped) return null
+    if (stackAxisHorizontal != horizontal) return ranges.maxOf { it.first } to ranges.maxOf { it.second }
+    // Along the stack: the gaps too. An HStack given no spacing has SwiftUI's default, but none next to
+    // a Spacer (stackGaps; measured on macOS: none next to a Spacer with a frame either).
+    val given = (props?.get("spacing") as? JsonPrimitive)?.doubleOrNull?.toFloat()
+    val spacing = given ?: if (stackAxisHorizontal == true) DEFAULT_STACK_SPACING.value else 0f
+    val gaps = (0 until children.size - 1).sumOf { i ->
+        val besideSpacer = children[i].type == "Spacer" || children[i + 1].type == "Spacer"
+        (if (given == null && besideSpacer) 0f else spacing).toDouble()
+    }.toFloat()
+    return ranges.sumOf { it.first.toDouble() }.toFloat() + gaps to ranges.sumOf { it.second.toDouble() }.toFloat() + gaps
+}
+
 /** An element's finite frame maximum along an axis (dp): the most a flexible child takes. */
 internal fun frameCap(element: ActionUIElement, horizontal: Boolean): Float? {
     val frame = element.properties?.get("frame") as? JsonObject ?: return null
