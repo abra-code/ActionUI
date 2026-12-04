@@ -55,3 +55,5 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         GENERATE_INFOPLIST_FILE: YES
+        # An iOS launch screen, without which iOS runs the app letterboxed at the old 320-point width.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
