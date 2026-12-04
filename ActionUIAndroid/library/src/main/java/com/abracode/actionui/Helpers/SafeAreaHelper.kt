@@ -21,6 +21,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.applyInnerProperties
 import com.abracode.actionui.Common.applyOuterProperties
 import com.abracode.actionui.Common.expandsAlong
+import com.abracode.actionui.Common.stackChildDataFor
 import com.abracode.actionui.Common.parseColumnAlignment
 import com.abracode.actionui.Common.parseRowAlignment
 import kotlinx.serialization.json.JsonObject
@@ -130,6 +131,15 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
     fun reaches(decoration: ActionUIElement?) = decoration != null &&
         ignoresSafeAreaEdge(decoration.properties, edge) &&
         expandsAlong(decoration, horizontal = !vertical, stackHorizontal = null)
+    // A bar that takes the room it is offered along its axis beside a content that keeps its size there gets
+    // what the content leaves, as in SwiftUI (measured on iOS, safearea-unframed-bar: a Color bar below a
+    // Color framed 50 tall in a 170 element is 112 tall); measured first, it took all the room and crushed
+    // the content. Otherwise the bar is measured first and the content gets the room it leaves.
+    // The stack's own test (stackChildDataFor, as for the element in its stack: a Divider fills only across
+    // the axis), with no maximum: the child takes all the room it is offered.
+    fun fillsAlong(e: ActionUIElement) =
+        stackChildDataFor(e, horizontal = !vertical).let { it.fill && it.maxMainDp == null && !it.isSpacer }
+    val contentFirst = fillsAlong(inset) && !fillsAlong(element.copy(safeAreaInset = null))
     val wholeBackground = element.background?.takeIf { reaches(it) }
     val wholeOverlay = element.overlay?.takeIf { reaches(it) }
     val inner = element.copy(
@@ -153,23 +163,35 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
     ) { slots, constraints ->
         val gap = spacing.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val bar = SlotPlaceables(slots[1].map { it.measure(loose) })
-        val barMain = if (vertical) bar.height else bar.width
-        fun less(value: Int): Int = if (value == Constraints.Infinity) value else maxOf(0, value - barMain - gap)
-        val contentConstraints = if (vertical) {
+        // What is left along the bar's axis once [used] is taken, with the spacing.
+        fun less(value: Int, used: Int): Int = if (value == Constraints.Infinity) value else maxOf(0, value - used - gap)
+        // The content offered the room the bar leaves along the axis (no minimum when it is measured first).
+        fun contentConstraints(barMain: Int, withMinimum: Boolean): Constraints = if (vertical) {
             Constraints(
                 minWidth = constraints.minWidth, maxWidth = constraints.maxWidth,
-                minHeight = minOf(less(constraints.minHeight), less(constraints.maxHeight)),
-                maxHeight = less(constraints.maxHeight),
+                minHeight = if (withMinimum) minOf(less(constraints.minHeight, barMain), less(constraints.maxHeight, barMain)) else 0,
+                maxHeight = less(constraints.maxHeight, barMain),
             )
         } else {
             Constraints(
-                minWidth = minOf(less(constraints.minWidth), less(constraints.maxWidth)),
-                maxWidth = less(constraints.maxWidth),
+                minWidth = if (withMinimum) minOf(less(constraints.minWidth, barMain), less(constraints.maxWidth, barMain)) else 0,
+                maxWidth = less(constraints.maxWidth, barMain),
                 minHeight = constraints.minHeight, maxHeight = constraints.maxHeight,
             )
         }
-        val content = SlotPlaceables(slots[0].map { it.measure(contentConstraints) })
+        val bar: SlotPlaceables
+        val content: SlotPlaceables
+        if (contentFirst) {
+            // A filling bar beside a content that keeps its size gets what the content leaves.
+            content = SlotPlaceables(slots[0].map { it.measure(contentConstraints(barMain = 0, withMinimum = false)) })
+            val contentMain = if (vertical) content.height else content.width
+            bar = SlotPlaceables(slots[1].map {
+                it.measure(if (vertical) loose.copy(maxHeight = less(loose.maxHeight, contentMain)) else loose.copy(maxWidth = less(loose.maxWidth, contentMain)))
+            })
+        } else {
+            bar = SlotPlaceables(slots[1].map { it.measure(loose) })
+            content = SlotPlaceables(slots[0].map { it.measure(contentConstraints(if (vertical) bar.height else bar.width, withMinimum = true)) })
+        }
         val width = maxOf(constraints.minWidth, if (vertical) maxOf(content.width, bar.width) else content.width + gap + bar.width)
         val height = maxOf(constraints.minHeight, if (vertical) content.height + gap + bar.height else maxOf(content.height, bar.height))
         // The decorations that reach into the bar's area cover the whole.
@@ -177,16 +199,18 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
         val overlay = slots[3].map { it.measure(Constraints.fixed(width, height)) }
         layout(width, height) {
             background.forEach { it.placeRelative(0, 0) }
+            // The bar at its edge of the whole: a bar measured after the content that takes less than it was
+            // offered (one predicted to fill that does not, a Divider) leaves the rest between the two.
             if (vertical) {
                 val contentY = if (barFirst) bar.height + gap else 0
-                val barY = if (barFirst) 0 else content.height + gap
+                val barY = if (barFirst) 0 else height - bar.height
                 content.place(this, (width - content.width) / 2, contentY)
                 overlay.forEach { it.placeRelative(0, 0) }
                 // In left-to-right terms: placeRelative mirrors it in a right-to-left layout.
                 bar.place(this, acrossBar.align(bar.width, width, LayoutDirection.Ltr), barY)
             } else {
                 val contentX = if (barFirst) bar.width + gap else 0
-                val barX = if (barFirst) 0 else content.width + gap
+                val barX = if (barFirst) 0 else width - bar.width
                 content.place(this, contentX, (height - content.height) / 2)
                 overlay.forEach { it.placeRelative(0, 0) }
                 bar.place(this, barX, downBar.align(bar.height, height))
