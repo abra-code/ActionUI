@@ -9,7 +9,7 @@
       { "type": "HStack", "properties": { "spacing": 16 }, "children": [
         { "type": "Chart", "id": 1,
           "properties": {
-            "frame": { "width": 300, "height": 200 },
+            "frame": { "maxWidth": 300, "minHeight": 200, "maxHeight": 200 },
             "valueChangeActionID": "chart.selection.changed",
             "chart": {
               "columns": ["day", { "name": "tickets", "type": "integer" }],
@@ -26,7 +26,7 @@
           } },
         { "type": "Chart", "id": 2,
           "properties": {
-            "frame": { "width": 300, "height": 200 },
+            "frame": { "maxWidth": 300, "minHeight": 200, "maxHeight": 200 },
             "valueChangeActionID": "chart.selection.changed",
             "chart": {
               "columns": [{ "name": "day", "type": "date" }, { "name": "visits", "type": "number" }],
@@ -45,7 +45,7 @@
       { "type": "HStack", "properties": { "spacing": 16 }, "children": [
         { "type": "Chart", "id": 3,
           "properties": {
-            "frame": { "width": 300, "height": 200 },
+            "frame": { "maxWidth": 300, "minHeight": 200, "maxHeight": 200 },
             "valueChangeActionID": "chart.selection.changed",
             "selectionActionTiming": "continuous",
             "chart": {
@@ -64,7 +64,7 @@
           } },
         { "type": "Chart", "id": 4,
           "properties": {
-            "frame": { "width": 300, "height": 200 },
+            "frame": { "maxWidth": 300, "minHeight": 200, "maxHeight": 200 },
             "valueChangeActionID": "chart.selection.changed",
             "chart": {
               "columns": ["language", { "name": "count", "type": "number" }],

@@ -143,7 +143,7 @@
           "type": "Chart",
           "id": 16,
           "properties": {
-            "frame": { "width": 220, "height": 220 },
+            "frame": { "maxWidth": 220, "minHeight": 220, "maxHeight": 220 },
             "chart": {
               "columns": ["language", { "name": "count", "type": "integer" }],
               "data": [["Swift", 42], ["Kotlin", 31], ["JavaScript", 27], ["Rust", 12]],
@@ -161,7 +161,7 @@
           "type": "Chart",
           "id": 15,
           "properties": {
-            "frame": { "width": 220, "height": 220 },
+            "frame": { "maxWidth": 220, "minHeight": 220, "maxHeight": 220 },
             "chart": {
               "columns": ["language", { "name": "count", "type": "integer" }],
               "data": [["Swift", 42], ["Kotlin", 31], ["JavaScript", 27], ["Rust", 12]],

@@ -17,7 +17,7 @@
       "type": "Chart",
       "id": 1,
       "properties": {
-        "frame": { "width": 520, "height": 200 },
+        "frame": { "maxWidth": 520, "minHeight": 200, "maxHeight": 200 },
         "chart": {
           "columns": ["day", { "name": "visits", "type": "number" }],
           "data": [["Mon", 132], ["Tue", 148], ["Wed", 161], ["Thu", 139], ["Fri", 172], ["Sat", 96], ["Sun", 88]],
@@ -41,7 +41,7 @@
       "type": "Chart",
       "id": 2,
       "properties": {
-        "frame": { "width": 520, "height": 200 },
+        "frame": { "maxWidth": 520, "minHeight": 200, "maxHeight": 200 },
         "chart": {
           "columns": [{ "name": "day", "type": "date" }, { "name": "visits", "type": "number" }],
           "data": [
