@@ -2,6 +2,7 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -68,6 +69,9 @@ import kotlinx.serialization.json.contentOrNull
  *     open arc with a bottom gap), and the capacity variant centers the title
  *     (SwiftUI centers the `currentValueLabel` there, which the JSON contract
  *     never supplies).
+ *
+ * Every bar spans the width it is offered, as SwiftUI's does (Material's own
+ * default is a fixed 240 dp).
  *
  * The rendered value is clamped to the range; SwiftUI performs the same
  * range-guarding in its binding setter. An inherited SwiftUI `.tint` colors
@@ -162,9 +166,9 @@ private fun CircularRing(
 @Composable
 private fun Bar(fraction: Float, tint: Color?) {
     if (tint != null) {
-        LinearProgressIndicator(progress = { fraction }, color = tint)
+        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = tint)
     } else {
-        LinearProgressIndicator(progress = { fraction })
+        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
     }
 }
 

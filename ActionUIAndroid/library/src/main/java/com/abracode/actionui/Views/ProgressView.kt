@@ -2,6 +2,7 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text as M3Text
@@ -31,6 +32,10 @@ import com.abracode.actionui.Helpers.LocalActionUIEnabled
  *
  *   * determinate   -> Material3 [LinearProgressIndicator] (a bar), matching
  *     SwiftUI's default `ProgressView(value:total:)` rendering.
+ *     The bar, determinate or not, spans the width it is offered, as SwiftUI's
+ *     does (Material's own default is a fixed 240 dp), except an automatic one
+ *     with no `value` in its JSON that gets one at runtime: a stack does not
+ *     know it is a bar, so it keeps the 240 dp default.
  *   * indeterminate -> Material3 [CircularProgressIndicator] (a spinner),
  *     matching SwiftUI's `ProgressView()` / iOS `.progressViewStyle(.circular)`.
  *
@@ -125,14 +130,18 @@ object ProgressView : ActionUIViewConstruction {
             ProgressViewStyle.Automatic -> determinate
         }
 
+        // The bar fills only where the element tree says it is a bar (Common/StackFlexibility.kt
+        // expandsAlong): one whose value arrives at runtime is not known to a stack as flexible, is
+        // measured against the whole row, and would push its siblings out of an HStack.
+        val barModifier = if (style == ProgressViewStyle.Linear || props?.get("value") != null) Modifier.fillMaxWidth() else Modifier
         Column(modifier = rootModifier) {
             if (title != null) M3Text(text = title)
             when {
                 linear && determinate && tint != null ->
-                    LinearProgressIndicator(progress = { fraction }, color = tint)
-                linear && determinate -> LinearProgressIndicator(progress = { fraction })
-                linear && tint != null -> LinearProgressIndicator(color = tint)
-                linear -> LinearProgressIndicator()
+                    LinearProgressIndicator(progress = { fraction }, modifier = barModifier, color = tint)
+                linear && determinate -> LinearProgressIndicator(progress = { fraction }, modifier = barModifier)
+                linear && tint != null -> LinearProgressIndicator(modifier = barModifier, color = tint)
+                linear -> LinearProgressIndicator(modifier = barModifier)
                 determinate && tint != null ->
                     CircularProgressIndicator(progress = { fraction }, color = tint)
                 determinate -> CircularProgressIndicator(progress = { fraction })
