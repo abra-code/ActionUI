@@ -99,7 +99,8 @@ internal fun ColumnScope.FormRows(
     children.forEach { child ->
         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
         when (child.type) {
-            "EmptyView" -> Unit
+            // No row: a Table is an EmptyView off macOS (Views/Table.kt draws nothing).
+            "EmptyView", "Table" -> Unit
             "Spacer" -> ProvideTextStyleEnvironment(child.properties, logger) {
                 builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger).weight(1f))
             }

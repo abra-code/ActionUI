@@ -213,6 +213,9 @@ space differently from SwiftUI's stacks:
     (`nested-unbounded-spacer`).
   - A VStack 60 tall holding an HStack with a Divider (which fills the height) and a Color:
     SwiftUI gives 30 and 30, the web 40 and 20 (`divider-hstack-height`).
+  - A VStack holding an empty Table and a Color shares 280 points: SwiftUI gives 140 and 140, the
+    web adds the Table's header row on top of its share (`table-empty-in-vstack`, and with padding
+    `table-empty-padded-in-vstack`).
   - `flex-basis: 0` would share like SwiftUI here, but it collapses a filling child that has
     padding (a List) to nothing in a stack sized by its content.
 - **A stack offered its ideal size, or a little more, gives each child its own.** An HStack 107

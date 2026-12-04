@@ -40,7 +40,9 @@ internal fun stackSlots(
     liveChildren: (ActionUIElement) -> List<ActionUIElement> = { it.children.orEmpty() },
 ): List<ActionUIElement> = children.flatMap { child ->
     when {
-        child.type == "EmptyView" -> emptyList()
+        // A Table is SwiftUI's EmptyView off macOS (Views/Table.kt draws nothing): no slot, no spacing
+        // (measured on iOS: table-empty-*, hstack-table-takes-no-slot).
+        child.type == "EmptyView" || child.type == "Table" -> emptyList()
         child.type == "Group" && child.template == null -> {
             val slots = stackSlots(liveChildren(child), liveChildren)
             slots.mapIndexed { index, slot ->

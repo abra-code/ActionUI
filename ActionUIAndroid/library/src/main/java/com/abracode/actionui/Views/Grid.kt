@@ -88,10 +88,11 @@ object Grid : ActionUIViewConstruction {
     private fun BuildContent(element: ActionUIElement, modifier: Modifier) {
         val logger = LocalActionUILogger.current
         val config = resolveGridConfig(element.properties, logger)
-        // An EmptyView takes no cell and a row of them takes no row, as in SwiftUI (measured on iOS).
-        // The measure policy below also drops any other cell that makes no layout node.
+        // An EmptyView takes no cell and a row of them takes no row, as in SwiftUI (measured on iOS), and
+        // so does a Table (an EmptyView off macOS), also with a background or overlay. The measure policy
+        // below also drops any other cell that makes no layout node.
         val rows = element.rows.orEmpty().map { row ->
-            row.filter { ActionUIRegistry.lookup(it.type) != null && it.type != "EmptyView" }
+            row.filter { ActionUIRegistry.lookup(it.type) != null && it.type != "EmptyView" && it.type != "Table" }
         }.filter { it.isNotEmpty() }
         val alignment = parseAlignment(config.alignment ?: "") ?: Alignment.Center
 

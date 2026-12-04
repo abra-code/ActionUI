@@ -132,6 +132,10 @@ class StackChildClassificationTest {
         val column = element("""{"type":"VStack","children":[
             {"type":"Color","properties":{"frame":{"maxWidth":50}}},{"type":"Color","properties":{"frame":{"maxWidth":70}}}]}""")
         assertTrue(stackCap(column, horizontal = true) == 70f)
+        // A Table is an EmptyView off macOS: no part of the cap and no gap (stackSlots drops it).
+        val withTable = element("""{"type":"HStack","properties":{"spacing":10},"children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}},{"type":"Table"},{"type":"Color","properties":{"frame":{"maxWidth":70}}}]}""")
+        assertTrue(stackCap(withTable, horizontal = true) == 130f)
     }
 
     @Test

@@ -1,0 +1,5 @@
+{"type": "VStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 300, "height": 300}}, "children": [
+  {"type": "Color", "id": 2, "properties": {"color": "#0000FF", "frame": {"height": 20}}},
+  {"type": "Table", "id": 3, "properties": {"columns": ["Name", "Role"], "padding": "default"}},
+  {"type": "Color", "id": 4, "properties": {"color": "#FF0000"}}
+]}
