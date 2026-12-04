@@ -3,8 +3,8 @@ package com.abracode.actionui.Views
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,6 +28,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
+import com.abracode.actionui.Helpers.boundHeightIfUnbounded
 import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.RefreshableScrollContainer
@@ -42,8 +43,9 @@ import kotlinx.serialization.json.JsonObject
  * Scrollable list. Mirror of the Apple `List` element (`ActionUI/Views/List.swift`),
  * which wraps `SwiftUI.List`. Like [LazyVStack] it maps to a Compose [LazyColumn]
  * - both the lazy builder and the scroll viewport in one - so it needs a bounded
- * height (an inherited `frame.height` wins, else [DEFAULT_MAIN_EXTENT]; the same
- * "always a finite viewport" stance the lazy stacks take).
+ * height (an inherited `frame.height` wins, else it fills the height it is offered, and
+ * [DEFAULT_MAIN_EXTENT] under an unbounded one; the same "always a finite viewport"
+ * stance the lazy stacks take).
  *
  * Three modes, resolved in the same precedence as Swift:
  *
@@ -114,9 +116,14 @@ object ListView : ActionUIViewConstruction {
 
         // A LazyColumn is its own scroll viewport and needs a bounded height; an
         // inherited frame.height wins, else a default keeps an unbounded parent
-        // from crashing it (same guard as LazyVStack).
+        // from crashing it (same guard as LazyVStack). Otherwise SwiftUI's List takes all the
+        // room it is offered, in both axes, whatever its rows (measured on iOS and macOS,
+        // list-padded-in-capped-vstack-fills-width); a LazyColumn wraps its widest row, so an
+        // empty List in a stack that hugs its children was a strip as wide as its padding.
         val hasExplicitHeight = (props?.get("frame") as? JsonObject)?.get("height") != null
-        val listModifier = (if (hasExplicitHeight) modifier else modifier.height(DEFAULT_MAIN_EXTENT))
+        val listModifier = (if (hasExplicitHeight) modifier
+            else modifier.boundHeightIfUnbounded(DEFAULT_MAIN_EXTENT).fillMaxHeight())
+            .fillMaxWidth()
             .applyScrollContentBackground(props, logger)
 
         // Selection (value bridge): interactive only when a list-level actionID is
@@ -201,7 +208,7 @@ object ListView : ActionUIViewConstruction {
         }
     }
 
-    /** Default scroll-viewport height when JSON supplies no `frame.height`. */
+    /** Default scroll-viewport height under an unbounded height when JSON supplies no `frame.height`. */
     private val DEFAULT_MAIN_EXTENT = 320.dp
 }
 
