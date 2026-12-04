@@ -386,6 +386,19 @@ final class ChartMarkTests: XCTestCase {
         try assertSameRendering(description, rows: rows, reference)
     }
 
+    // Line styles by a value with no chartLineStyleScale: Swift Charts' own styles. With an empty
+    // style list the iOS app stopped inside Swift Charts, as symbols by a value did (the test above).
+    func testLinesStyledByAValueWithoutAScaleRenderLikeTypedMarks() throws {
+        let rows = self.rows
+        let description = chart([["type": "LineMark", "x": pv("Day", "$day"), "y": pv("High", "$high"), "series": pv("Team", "$team"),
+                                  "lineStyle": ["by": pv("Team", "$team")]]])
+        let reference = Charts.Chart(rows.indices, id: \.self) { i in
+            Charts.LineMark(x: .value("Day", rows[i][0]), y: .value("High", Double(rows[i][2])!), series: .value("Team", rows[i][3]))
+                .lineStyle(by: .value("Team", rows[i][3]))
+        }
+        try assertSameRendering(description, rows: rows, reference)
+    }
+
     func testGroupedNormalizedAndSmoothedMarksRenderLikeTypedMarks() throws {
         let days = self.days, lows = self.lows, highs = self.highs, rows = self.rows
         _ = (days, lows, highs, rows)

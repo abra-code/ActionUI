@@ -4,9 +4,9 @@
 // modifier is always applied, with a neutral value where the description is silent, so a
 // replaced description changes values, not the view's type: SwiftUI keeps the same chart and can
 // animate between the two. Each neutral value draws pixel-identically to leaving the modifier out.
-// Where Swift Charts has no neutral value (an axis label, a color or symbol size range), a view
-// modifier of fixed type leaves the modifier out instead; adding or removing one of those
-// recreates the chart.
+// Where Swift Charts has no neutral value (an axis label; a color, symbol, line style or symbol
+// size range), a view modifier of fixed type leaves the modifier out instead; adding or removing
+// one of those recreates the chart.
 
 import Foundation
 import SwiftUI
@@ -79,7 +79,8 @@ struct ForwardingColorRange: ScaleRange {
 }
 
 // The foreground style and symbol size scales have no neutral range: an empty color list draws
-// differently from no scale, and an empty size list stops the app inside Swift Charts. Without a
+// differently from no scale, and an empty size list stops the app inside Swift Charts (so do
+// empty symbol and line style lists on iOS: ChartSymbolScaler, ChartLineStyleScaler). Without a
 // range they take the domain-only form, which draws exactly like no scale; the modifier's own
 // type stays the same either way (adding or removing a range recreates the chart, as a branch).
 struct ChartForegroundStyleScaler: ViewModifier {
@@ -135,6 +136,35 @@ struct ChartSymbolSizeScaler: ViewModifier {
     }
 }
 
+// An empty symbol or line style list stops an iOS app inside Swift Charts as soon as a mark sets
+// symbol(by:) or lineStyle(by:) (it picks each group's entry by a remainder over the list's
+// length); macOS happens to draw it like no scale. Without a list they take the domain-only form.
+struct ChartSymbolScaler: ViewModifier {
+    let domain: ForwardingDomain
+    let range: [BasicChartSymbolShape]
+
+    func body(content: Content) -> some SwiftUI.View {
+        if range.isEmpty {
+            content.chartSymbolScale(domain: domain)
+        } else {
+            content.chartSymbolScale(domain: domain, range: range)
+        }
+    }
+}
+
+struct ChartLineStyleScaler: ViewModifier {
+    let domain: ForwardingDomain
+    let range: [StrokeStyle]
+
+    func body(content: Content) -> some SwiftUI.View {
+        if range.isEmpty {
+            content.chartLineStyleScale(domain: domain)
+        } else {
+            content.chartLineStyleScale(domain: domain, range: range)
+        }
+    }
+}
+
 extension SwiftUI.View {
     /// - Parameter plotStyle: applies the description's chartPlotStyle (baseline View
     ///   properties) to the plot area; nil when the description has none.
@@ -144,9 +174,8 @@ extension SwiftUI.View {
             .chartXScale(domain: ForwardingDomain(spec.x.domain), range: ForwardingPositionRange(spec.x.range), type: spec.x.scaleType?.scaleType)
             .chartYScale(domain: ForwardingDomain(spec.y.domain), range: ForwardingPositionRange(spec.y.range), type: spec.y.scaleType?.scaleType)
             .modifier(ChartForegroundStyleScaler(domain: ForwardingDomain(spec.styles.foregroundDomain), range: spec.styles.foregroundRange.map(ForwardingColorRange.init)))
-            // An empty symbol or line style list draws exactly like no scale.
-            .chartSymbolScale(domain: ForwardingDomain(spec.styles.symbolDomain), range: spec.styles.symbolRange.map(\.symbolShape))
-            .chartLineStyleScale(domain: ForwardingDomain(spec.styles.lineStyleDomain), range: spec.styles.lineStyleRange.map(\.strokeStyle))
+            .modifier(ChartSymbolScaler(domain: ForwardingDomain(spec.styles.symbolDomain), range: spec.styles.symbolRange.map(\.symbolShape)))
+            .modifier(ChartLineStyleScaler(domain: ForwardingDomain(spec.styles.lineStyleDomain), range: spec.styles.lineStyleRange.map(\.strokeStyle)))
             .modifier(ChartSymbolSizeScaler(domain: ForwardingDomain(spec.styles.symbolSizeDomain),
                                             range: spec.styles.symbolSizeRange.map { CGFloat($0.lowerBound)...CGFloat($0.upperBound) }))
             // Axis content is always given (a plain AxisMarks() draws like none), then visibility.
