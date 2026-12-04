@@ -354,6 +354,22 @@ class ImageResolverTest {
     }
 
     @Test
+    fun `resizable glyph fits what the padding inside its frame leaves`() {
+        // Image.appledemo: a cloud in an 80x80 frame padded 10 at the sides and 5 above and below fits 60.
+        val insets = resolveResizableGlyphFrameDp(
+            props("""{ "resizable": true, "contentMode": "fit", "frame": { "width": 80, "height": 80 },
+                "padding": { "top": 5, "bottom": 5, "leading": 10, "trailing": 10 } }""")
+        )
+        assertEquals(60f, insets!!, 0.001f)
+        val uniform = resolveResizableGlyphFrameDp(
+            props("""{ "resizable": true, "contentMode": "fill", "frame": { "width": 70, "height": 70 }, "padding": 8 }""")
+        )
+        assertEquals(54f, uniform!!, 0.001f)
+        val default = resolveResizableGlyphFrameDp(props("""{ "resizable": true, "frame": { "height": 60 }, "padding": "default" }"""))
+        assertEquals(28f, default!!, 0.001f)
+    }
+
+    @Test
     fun `non-resizable or frameless glyphs return null`() {
         assertNull(resolveResizableGlyphFrameDp(null))
         assertNull(resolveResizableGlyphFrameDp(props("""{ "frame": { "width": 100 } }""")))

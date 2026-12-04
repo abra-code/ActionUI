@@ -11,6 +11,7 @@ import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.AUI_DRAWABLE_PREFIX
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.normalizeAssetDrawableName
+import com.abracode.actionui.Common.paddingAlong
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -353,7 +354,9 @@ internal fun resolveSymbolSizeSp(
  * takes the larger (the square glyph em overflows the short axis - the crop
  * analog), anything else aspect-fits the smaller; a single-axis frame uses that
  * axis. With no `contentMode`, SwiftUI stretches the symbol to both axes; a font
- * glyph here is drawn at one size, so it is fitted instead. Pure / unit-testable.
+ * glyph here is drawn at one size, so it is fitted instead. The `padding` is inside
+ * the frame (Common/ModifierResolver.kt), so the glyph fits what the padding leaves.
+ * Pure / unit-testable.
  */
 internal fun resolveResizableGlyphFrameDp(properties: JsonObject?): Float? {
     if (properties == null) return null
@@ -361,8 +364,8 @@ internal fun resolveResizableGlyphFrameDp(properties: JsonObject?): Float? {
     val resizable = properties.booleanProperty("resizable") ?: false
     if (!resizable) return null
     val frame = properties["frame"] as? JsonObject ?: return null
-    val width = frame.numberProperty("width")?.toFloat()
-    val height = frame.numberProperty("height")?.toFloat()
+    val width = frame.numberProperty("width")?.toFloat()?.let { (it - paddingAlong(properties, horizontal = true)).coerceAtLeast(0f) }
+    val height = frame.numberProperty("height")?.toFloat()?.let { (it - paddingAlong(properties, horizontal = false)).coerceAtLeast(0f) }
     return when {
         width != null && height != null ->
             if (contentMode == "fill") maxOf(width, height) else minOf(width, height)

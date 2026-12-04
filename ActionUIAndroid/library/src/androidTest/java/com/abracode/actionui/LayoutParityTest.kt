@@ -71,7 +71,6 @@ class LayoutParityTest {
         "form-text-row-spacing" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-title-on-content-bottom" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-titled-rows-on-baselines" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
-        "hstack-baseline-frame-bottom" to "padding with a fixed frame: Android draws the Color at the frame's height (iOS: the padding is inside the frame)",
         "ignoressafearea-child-under-inset" to "a child of the content that ignores the safe area reaches under the inset view on iOS; here it stays within the content: not modeled",
         "ignoressafearea-fixed-at-edges" to "a fixed decoration that ignores the safe area and is aligned to a leading inset reaches into the inset on iOS (aligned to a bottom inset, or centered, it does not): not modeled",
         "lazyhgrid-fixed-alignment-top" to "not diagnosed yet",
@@ -80,7 +79,6 @@ class LayoutParityTest {
         "lazyvgrid-in-hstack-beside-flexible" to "not diagnosed yet",
         "lazyvgrid-in-vstack-hugs" to "not diagnosed yet",
         "lazyvgrid-two-flexible" to "not diagnosed yet",
-        "padding-in-frame" to "not diagnosed yet",
         "safearea-unframed-bar" to "an inset view that fills along its axis gets what the content leaves on iOS (content 50, bar 112); here it is measured first and takes the room (Compose measures a child once): not modeled",
     )
 

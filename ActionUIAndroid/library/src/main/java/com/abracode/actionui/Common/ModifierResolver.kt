@@ -37,11 +37,14 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.abracode.actionui.Helpers.ElementAnimator
@@ -101,9 +104,10 @@ import kotlinx.serialization.json.jsonPrimitive
  *   outer:  accessibility semantics
  *          -> zIndex -> rotationEffect -> scaleEffect -> offset
  *          -> opacity -> hidden
- *   inner:  [padding, if a fixed frame follows] -> frame SIZING
+ *   inner:  frame SIZING
  *          -> shadow -> border -> clipShape -> cornerRadius -> background
- *          -> frame CONTENT-ALIGNMENT (wrapContentSize) -> [padding, otherwise]
+ *          -> frame CONTENT-ALIGNMENT (wrapContentSize)
+ *          -> [a control's minimum size, in a fixed frame] -> padding
  * ```
  *
  * Frame is split: its SIZING (the width/height constraints) is OUTER so the
@@ -129,19 +133,19 @@ import kotlinx.serialization.json.jsonPrimitive
  * layout modifiers (`frame`/`padding`) is visually inert - only its place
  * outside `shadow` matters (the shadow fades with the element). Padding is
  * innermost so the background fills the full size and the inner element sits
- * in a padded area inside the colored region - EXCEPT when a fixed frame is
- * present, where padding hoists outside the box (see the Sizing section in
- * [applyInnerProperties] for why). `border` is outside `clipShape` because
+ * in a padded area inside the colored region, and inside a fixed frame, as
+ * SwiftUI's `.padding().frame()` (measured on iOS, padding-in-frame: a Color
+ * padded 10/5/20/15 in a 120x80 frame is 90x60). `border` is outside `clipShape` because
  * SwiftUI's `.border` is a rectangular stroke that is not clipped by a later
  * `.clipShape`.
  *
  * **Known divergences from SwiftUI** (Compose has no direct equivalent):
  *   * Compose constraints are hard caps, not SwiftUI's soft proposals a child
  *     may refuse: content larger than a fixed `frame` is capped to the box
- *     (SwiftUI lets it overflow at natural size). The two spots where this
- *     bites - padding inside the box and a missing default alignment - are
- *     handled (padding hoists outside a fixed frame; a fixed frame always
- *     `wrapContentSize`s its content, defaulting to center like Swift).
+ *     (SwiftUI lets it overflow at natural size). Where this bites is
+ *     handled: a fixed frame always `wrapContentSize`s its content, defaulting
+ *     to center like Swift, and a Material control keeps its minimum size in
+ *     a fixed frame too short for it (padding included) and overflows it.
  *   * `shadow` maps to Compose's elevation shadow - `radius` becomes elevation
  *     and `color` becomes the ambient/spot color; the `x`/`y` offset is ignored.
  *   * `frame` `idealWidth`/`idealHeight` (SwiftUI's preferred size) is ignored
@@ -257,7 +261,7 @@ private fun Modifier.hiddenSubtree(): Modifier = this
 /**
  * The inner half of the common-property chain - the element's own size and
  * decoration (see the chain-order section in the file header): `frame` and
- * `padding` (with the fixed-frame hoist), `shadow`, `border`, `clipShape`,
+ * `padding` (innermost, inside the frame), `shadow`, `border`, `clipShape`,
  * `cornerRadius`, and the `background` color. `BuildViewWithModifiers` puts this half on
  * the element inside the decoration `Box`, so an `overlay`/`background`
  * subview covers the frame-plus-padding box and is not clipped by the
@@ -274,23 +278,12 @@ fun Modifier.applyInnerProperties(
     var m: Modifier = this
 
     // ---- Sizing (OUTER, so the decoration below fills the framed box) ----
-    // A fixed frame is a hard size in Compose - constraints are not SwiftUI's
-    // soft proposals a child may refuse. Padding inside the box would subtract
-    // from the content's max constraints and can crush a min-sized Material
-    // component invisible (an M3 Button under `frame {height: 44} + padding 12`
-    // gets 20dp and its title vanishes). So with a fixed frame, padding applies
-    // OUTSIDE the box; the SwiftUI-visible result - content at its natural size
-    // inside the frame - is preserved, at the cost of the padding reading as an
-    // outer margin instead of SwiftUI's (center-invisible) inner inset.
-    //
     // Only the SIZING goes here; the frame's content-alignment wrapContentSize is
     // applied AFTER the decoration (below), so `background`/`border`/`clip` fill
     // the framed size instead of hugging the (possibly empty/short) content - the
     // Android side of the cross-platform FILLS contract that the Apple pipeline
     // now shares.
     val frameObj = properties["frame"] as? JsonObject
-    val hasFixedFrame = frameObj?.isFixedFrame() == true
-    if (hasFixedFrame) m = m.applyPadding(properties)
     frameObj?.let { m = m.applyFrameSizing(it, logger, animator) }
 
     // ---- Decoration: shadow, border, clip, background - fills the framed box ----
@@ -314,9 +307,85 @@ fun Modifier.applyInnerProperties(
     //      framed box, AFTER the decoration so the background filled the box) ----
     frameObj?.let { m = m.applyFrameContentAlignment(it, logger, element) }
 
-    // ---- Padding (innermost, unless a fixed frame hoisted it - see Sizing) ----
-    if (!hasFixedFrame) m = m.applyPadding(properties)
+    // ---- A control's (a Text's) minimum size in a fixed frame ----
+    // A Compose constraint is a hard limit, where SwiftUI's proposal is one a view may refuse: a
+    // Material control offered less than its minimum (an M3 Button under `frame {height: 44}` and
+    // `padding 12` is offered 20 of height) was crushed and its title vanished, where SwiftUI's keeps
+    // its size and overflows the frame. Such a control keeps its minimum, and a Text one line, and
+    // overflows the frame at the frame's alignment.
+    if (frameObj != null && element != null) {
+        keptMinimumIn(frameObj, element)?.let { m = m.keepMinimumSize(it) }
+    }
+
+    // ---- Padding (innermost, as SwiftUI's: inside the frame) ----
+    m = m.applyPadding(properties)
     return m
+}
+
+/**
+ * Material controls with a minimum height of their own (an M3 Button is at least 40 tall, a text field
+ * 56, a switch's touch target 48), which [keepMinimumSize] lets overflow a fixed frame too short for
+ * them instead of crushing them.
+ */
+private val CONTROLS_WITH_MINIMUM_HEIGHT = setOf(
+    "Button", "Link", "Menu", "ShareLink", "TextField", "SecureField", "Toggle", "Slider", "Stepper",
+    "Picker", "DatePicker", "ColorPicker",
+)
+
+/**
+ * The buttons among [CONTROLS_WITH_MINIMUM_HEIGHT], which also keep their minimum width: an M3 Button's
+ * own 24 of padding on each side and its title's longest word (a "Cancel" offered 80 wrapped to two
+ * lines). The other controls fill a frame's width, or spread across it, as SwiftUI's do.
+ */
+private val CONTROLS_WITH_MINIMUM_WIDTH = setOf("Button", "Link", "Menu", "ShareLink")
+
+/**
+ * What [keepMinimumSize] keeps: the axes, and the frame's alignment the content overflows at. With
+ * [oneLine] (a Text) the minimum height is the content's on one line: SwiftUI's Text is never shorter
+ * than a line, but truncates the lines below it, where its minimum intrinsic height counts every line.
+ */
+private class KeptMinimum(val width: Boolean, val height: Boolean, val alignment: Alignment, val oneLine: Boolean)
+
+/**
+ * The minimum a fixed frame lets a control (see [CONTROLS_WITH_MINIMUM_HEIGHT],
+ * [CONTROLS_WITH_MINIMUM_WIDTH]) or a Text (one line) keep along the axes the frame sets; null for
+ * another frame or element.
+ */
+private fun keptMinimumIn(frame: JsonObject, element: ActionUIElement): KeptMinimum? {
+    if (!frame.isFixedFrame() || element.type !in ActionUIRegistry.coreTypes) return null
+    val oneLine = element.type == "Text"
+    val width = frame["width"] != null && element.type in CONTROLS_WITH_MINIMUM_WIDTH
+    val height = frame["height"] != null && (oneLine || element.type in CONTROLS_WITH_MINIMUM_HEIGHT)
+    if (!width && !height) return null
+    // No logger: applyFrameContentAlignment has warned about an unknown alignment already.
+    val alignment = frame.stringProperty("alignment")?.let { parseFrameAlignment(it) } ?: Alignment.Center
+    return KeptMinimum(width, height, alignment, oneLine)
+}
+
+/**
+ * Measures the content no smaller than its minimum intrinsic size along the [kept] axes, so a control
+ * offered less than its minimum keeps it, and reports at most the offered size: the content overflows
+ * at the frame's alignment, as SwiftUI's overflows its frame.
+ */
+private fun Modifier.keepMinimumSize(kept: KeptMinimum): Modifier = layout { measurable, constraints ->
+    var childConstraints = constraints
+    if (kept.width && constraints.hasBoundedWidth) {
+        val minimum = measurable.minIntrinsicWidth(Constraints.Infinity)
+        if (minimum > constraints.maxWidth) childConstraints = childConstraints.copy(maxWidth = minimum)
+    }
+    if (kept.height && constraints.hasBoundedHeight) {
+        // Offered no width limit, a text lays out on one line (its own line breaks aside).
+        val width = if (childConstraints.hasBoundedWidth && !kept.oneLine) childConstraints.maxWidth else Constraints.Infinity
+        val minimum = measurable.minIntrinsicHeight(width)
+        if (minimum > constraints.maxHeight) childConstraints = childConstraints.copy(maxHeight = minimum)
+    }
+    val placeable = measurable.measure(childConstraints)
+    val width = placeable.width.coerceIn(constraints.minWidth, constraints.maxWidth)
+    val height = placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight)
+    layout(width, height) {
+        // Alignment.align takes the layout direction: place, not placeRelative, so it is not mirrored twice.
+        placeable.place(kept.alignment.align(IntSize(placeable.width, placeable.height), IntSize(width, height), layoutDirection))
+    }
 }
 
 /**
@@ -780,6 +849,17 @@ private fun Modifier.applyPadding(properties: JsonObject): Modifier {
         return this.padding(DEFAULT_PADDING)
     }
     return this
+}
+
+/** The `padding` along an axis (dp), both edges, as [applyPadding] applies it; 0 without padding. */
+internal fun paddingAlong(properties: JsonObject, horizontal: Boolean): Float {
+    (properties["padding"] as? JsonObject)?.let { insets ->
+        val edges = if (horizontal) listOf("leading", "trailing") else listOf("top", "bottom")
+        return edges.sumOf { insets.numberProperty(it) ?: 0.0 }.toFloat()
+    }
+    properties.dpProperty("padding")?.let { return 2 * it.value }
+    if (properties.stringProperty("padding")?.lowercase() == "default") return 2 * DEFAULT_PADDING.value
+    return 0f
 }
 
 /**

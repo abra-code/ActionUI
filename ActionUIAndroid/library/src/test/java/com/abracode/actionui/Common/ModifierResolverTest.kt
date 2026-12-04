@@ -649,10 +649,9 @@ class ModifierResolverTest {
 
     @Test
     fun `padding combines with a fixed frame without losing either element`() {
-        // With a fixed frame the padding hoists OUTSIDE the box (it would
-        // otherwise cap the content below Material minimums - see the chain
-        // docs); same elements either way, so the combined chain must carry
-        // exactly the frame elements plus the padding element.
+        // The padding goes inside the fixed frame, as SwiftUI's (see the chain
+        // docs), so the combined chain must carry exactly the frame elements
+        // plus the padding element.
         val base = Modifier
         val framePadded = base.applyCommonProperties(
             props("""{"frame":{"width":150,"height":44},"padding":12}""")
