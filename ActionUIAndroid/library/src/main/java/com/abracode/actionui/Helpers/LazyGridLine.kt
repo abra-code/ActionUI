@@ -23,8 +23,11 @@ internal class GridCellFill(val across: Boolean, val along: Boolean)
  * (a Color, a text field's width), and keeps its own size elsewhere.
  */
 internal fun gridCellFill(element: ActionUIElement, vertical: Boolean): GridCellFill {
+    // A Divider is drawn across the grid's axis, as in a stack (LocalStackAxis, Views/Divider.kt): it fills
+    // that way only, and is centered along its line like any cell that keeps its size.
+    val stackHorizontal = if (element.type == "Divider") !vertical else null
     fun fills(horizontal: Boolean): Boolean =
-        expandsAlong(element, horizontal, stackHorizontal = null) && frameCap(element, horizontal) == null
+        expandsAlong(element, horizontal, stackHorizontal) && frameCap(element, horizontal) == null
     return GridCellFill(across = fills(horizontal = vertical), along = fills(horizontal = !vertical))
 }
 

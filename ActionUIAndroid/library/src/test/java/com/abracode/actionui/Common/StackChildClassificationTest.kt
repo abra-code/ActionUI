@@ -1,5 +1,6 @@
 package com.abracode.actionui.Common
 
+import com.abracode.actionui.Helpers.gridCellFill
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -233,5 +234,16 @@ class StackChildClassificationTest {
         assertFalse("a LazyVGrid does not fill a VStack", stackChildDataFor(element(grid.format("")), horizontal = false).sharedFirst)
         val hgrid = element("""{"type":"LazyHGrid","properties":{"rows":[{"flexible":true}],"frame":{"maxHeight":"infinity"}}}""")
         assertFalse(stackChildDataFor(hgrid, horizontal = false).sharedFirst)
+    }
+
+    // Outside a stack a Divider is a horizontal line, as SwiftUI's: it fills its width only, so a frame or a
+    // grid row centers it. In a lazy grid it takes the grid's axis, as the grid tells it (LocalStackAxis).
+    @Test
+    fun `a Divider outside a stack fills its width only, in a lazy grid across the grid's axis`() {
+        val divider = element("""{"type":"Divider"}""")
+        assertTrue(expandsAlong(divider, horizontal = true, stackHorizontal = null))
+        assertFalse(expandsAlong(divider, horizontal = false, stackHorizontal = null))
+        gridCellFill(divider, vertical = true).let { assertTrue(it.across && !it.along) }
+        gridCellFill(divider, vertical = false).let { assertTrue(it.across && !it.along) }
     }
 }

@@ -18,7 +18,8 @@ import kotlinx.serialization.json.doubleOrNull
  *  2. Its type: a Color, a shape, a resizable image and the views that fill what they are given
  *     (List, ScrollView along its axes, a map, a web view, a text editor, ...) expand both ways; a
  *     text field, slider, linear progress view or gauge only across (in width); a Spacer along its
- *     stack's axis; a Divider across its stack (the line a VStack draws is as wide as the stack).
+ *     stack's axis; a Divider across its stack (the line a VStack draws is as wide as the stack), and
+ *     outside one in its width only (a horizontal line, as SwiftUI's).
  *     The list follows the Linux renderer's, measured against SwiftUI.
  *  3. Its children: a container (a stack, a Group, a GroupBox, a ScrollView across its axes)
  *     expands where one of its children expands without a cap, as SwiftUI propagates flexibility.
@@ -59,7 +60,9 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
             expandsAlong(it, horizontal, stackHorizontal = null) && frameCap(it, horizontal) == null
         }
         "Spacer" -> return stackHorizontal == null || stackHorizontal == horizontal
-        "Divider" -> return stackHorizontal == null || stackHorizontal != horizontal
+        // Across its stack; outside one a horizontal line, as SwiftUI's (Views/Divider.kt draws it so): it
+        // fills its width only, so a frame or a grid row centers it rather than stretching it.
+        "Divider" -> return if (stackHorizontal == null) horizontal else stackHorizontal != horizontal
         "Image", "AsyncImage" -> return props?.get("resizable")?.let { (it as? JsonPrimitive)?.booleanOrNull } == true
         "ScrollView" -> {
             val axis = props.string("axis") ?: "vertical"
