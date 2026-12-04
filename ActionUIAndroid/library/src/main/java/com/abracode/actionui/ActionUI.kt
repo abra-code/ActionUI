@@ -37,6 +37,7 @@ import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.ActionUIConfiguration
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
+import com.abracode.actionui.Helpers.RootPlacement
 import com.abracode.actionui.Helpers.rootSafeAreaModifier
 import com.abracode.actionui.Helpers.DescriptionLoad
 import com.abracode.actionui.Helpers.ElementModalsHost
@@ -317,8 +318,11 @@ object ActionUI {
             // SwiftUI, which insets the root content automatically (rootSafeAreaModifier
             // is a no-op when the root manages its own insets via ignoresSafeArea /
             // safeAreaInset).
-            ProvideTextStyleEnvironment(element.properties, logger) {
-                builder.BuildViewWithModifiers(element, modifier.then(rootSafeAreaModifier(element)))
+            // Offered the window's room and centered in it, as SwiftUI places a window's content.
+            RootPlacement(element, modifier.then(rootSafeAreaModifier(element))) {
+                ProvideTextStyleEnvironment(element.properties, logger) {
+                    builder.BuildViewWithModifiers(element, Modifier)
+                }
             }
             return
         }
