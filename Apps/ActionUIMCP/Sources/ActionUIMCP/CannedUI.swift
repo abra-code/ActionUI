@@ -217,6 +217,16 @@ struct DialogSpec {
                 "children": children]
     }
 
+    /// A macOS Form lines every row's control up after the widest label, but proposes a radio group,
+    /// a toggle or a stack of checkboxes more than the room that leaves, so a row with a long option
+    /// and a short label ran past the dialog's width and the whole content was clipped on both sides
+    /// (measured with a plain SwiftUI Form: 666 wide in 600). This frame keeps such a control within its
+    /// column, where its text wraps (a checkbox's in a LabeledContent row may truncate). The minimum keeps
+    /// the column readable when another row's label takes almost the whole width (past about 85
+    /// characters the control's text otherwise wrapped a syllable at a time, then vanished); past that
+    /// the dialog overflows, as it did before.
+    private static var withinColumn: [String: Any] { ["minWidth": 140, "maxWidth": "infinity", "alignment": "leading"] }
+
     private func fieldElement(_ field: DialogField) -> [String: Any] {
         let label = field.required ? field.label + " *" : field.label
         var properties: [String: Any] = [:]
@@ -235,11 +245,15 @@ struct DialogSpec {
         case .toggle:
             properties["title"] = label
             properties["isOn"] = field.defaultValue?.bool ?? false
+            properties["frame"] = Self.withinColumn
             return ["type": "Toggle", "id": field.viewID, "properties": properties]
         case .choice:
             properties["title"] = label
             properties["options"] = field.options.map { ["title": $0.title, "tag": $0.tag] }
-            properties["pickerStyle"] = field.options.count <= 4 ? "radioGroup" : "menu"
+            let radioGroup = field.options.count <= 4
+            properties["pickerStyle"] = radioGroup ? "radioGroup" : "menu"
+            // A menu is one compact button; framed, it would stretch across the column.
+            if radioGroup { properties["frame"] = Self.withinColumn }
             return ["type": "Picker", "id": field.viewID, "properties": properties]
         case .multichoice:
             let checked = Set((field.defaultValue?.array ?? []).compactMap(\.string))
@@ -248,7 +262,8 @@ struct DialogSpec {
                  "properties": ["title": option.title, "isOn": checked.contains(option.tag), "style": "checkbox"]]
             }
             // The field's id on the stack: fieldValues reads every field id, and a missing one logs a warning.
-            control = ["type": "VStack", "id": field.viewID, "properties": ["alignment": "leading", "spacing": 4], "children": boxes]
+            control = ["type": "VStack", "id": field.viewID,
+                       "properties": ["alignment": "leading", "spacing": 4, "frame": Self.withinColumn], "children": boxes]
         case .slider:
             properties["value"] = field.defaultValue?.double ?? field.min ?? 0
             if let min = field.min, let max = field.max { properties["range"] = ["min": min, "max": max] }
