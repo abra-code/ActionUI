@@ -27,7 +27,7 @@
  leading items after the back button, principal items in the title's place, trailing items at the
  row's trailing edge, secondaryAction items in a "see more" button's flyout after them, bottomBar
  items in a row below the page. The stack's persistentToolbar (and its toolbar, the deprecated alias)
- shows on every screen at the outer edge: its leading items first, its trailing ones last. A screen
+ shows on every screen, first in each place: before the screen's own items, as on macOS. A screen
  below the top keeps its items for when it is shown again. A header with items but no title or back
  button shows the items alone. The back button and the items widen the stack to fit them all, where
  SwiftUI's toolbar moves the items that do not fit into an overflow menu (this header has none); the
@@ -59,8 +59,8 @@ struct NavigationEntry {
     let destinationID: Int?
 }
 
-/// What the header row and the bottom row show besides the back button and the title: the top screen's
-/// toolbar items and the stack's persistent ones, by place.
+/// What the header row and the bottom row show besides the back button and the title: the stack's
+/// persistent toolbar items, then the top screen's, by place.
 struct NavigationBarItems {
     var leading: [WinUIObject] = []
     var principal: [WinUIObject] = []
@@ -497,8 +497,9 @@ extension NavigationStack: ActionUIWinUIRenderer {
         let top = nodes.last
         state.dropBars(keeping: nodes)
 
-        // The stack's persistent toolbar (and its toolbar, the deprecated alias): on every screen, at
-        // the outer edge of the bar.
+        // The stack's persistent toolbar (and its toolbar, the deprecated alias): on every screen, first
+        // in each place of the bar, then the screen's own, as SwiftUI lists a toolbar applied outside
+        // a screen's (measured on macOS; principal items too: both show).
         let persistentItems = ToolbarHelper.persistentToolbarItems(of: element)
         if state.persistentToolbar == nil, !persistentItems.isEmpty {
             state.persistentToolbar = NodeToolbar.persistent(for: node, items: persistentItems)
@@ -508,13 +509,10 @@ extension NavigationStack: ActionUIWinUIRenderer {
         let persistent = state.persistentBar
         var items = NavigationBarItems()
         items.leading = (persistent?.views(.leading) ?? []) + (screenBar?.views(.leading) ?? [])
-        items.principal = screenBar?.views(.principal) ?? []
-        if items.principal.isEmpty {
-            items.principal = persistent?.views(.principal) ?? []
-        }
-        items.trailing = (screenBar?.views(.trailing) ?? []) + (persistent?.views(.trailing) ?? [])
-        items.overflow = (screenBar?.views(.overflow) ?? []) + (persistent?.views(.overflow) ?? [])
-        items.bottom = (screenBar?.views(.bottom) ?? []) + (persistent?.views(.bottom) ?? [])
+        items.principal = (persistent?.views(.principal) ?? []) + (screenBar?.views(.principal) ?? [])
+        items.trailing = (persistent?.views(.trailing) ?? []) + (screenBar?.views(.trailing) ?? [])
+        items.overflow = (persistent?.views(.overflow) ?? []) + (screenBar?.views(.overflow) ?? [])
+        items.bottom = (persistent?.views(.bottom) ?? []) + (screenBar?.views(.bottom) ?? [])
 
         // The top screen's title; the root's falls back to the stack's own. An empty title is none.
         var title = top.flatMap { ScreenTitle.find(in: $0.element, windowModel: node.windowModel) }

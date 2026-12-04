@@ -21,7 +21,7 @@
  - The detail's header starts with a button that shows and hides the sidebar, as NavigationView's
    pane toggle (the three lines), writing states["columnVisibility"] and firing valueChangeActionID,
    as SwiftUI's sidebar button does. persistentToolbar (and toolbar, its deprecated alias) shows in
-   the detail's header, at its outer edge.
+   the detail's header, first in each place.
  - states["columnVisibility"], as on Apple: "all" and "automatic" show every column, "doubleColumn"
    hides the sidebar (in two columns it shows both), "detail" shows the detail alone. A hidden
    column keeps its views (their state) for when it shows again.
@@ -188,7 +188,7 @@ extension NavigationSplitView: ActionUIWinUIRenderer {
     }
 
     /// A column's header: its title and its views' toolbar items; the detail's starts with the sidebar
-    /// button and has the persistent items at its outer edge. A sidebar or content column that is a
+    /// button and has the persistent items first in each place. A sidebar or content column that is a
     /// NavigationStack shows its own header instead.
     private static func showHeader(_ column: SplitViewColumn, child: RenderNode, isDetail: Bool, node: RenderNode,
                                    state: NavigationSplitViewState) {
@@ -201,13 +201,12 @@ extension NavigationSplitView: ActionUIWinUIRenderer {
             let bar = column.bar
             let persistent: NavigationScreenBar? = isDetail ? state.persistentBar : nil
             items.leading = (isDetail ? [state.toggle] : []) + (persistent?.views(.leading) ?? []) + bar.views(.leading)
-            items.principal = bar.views(.principal)
-            if items.principal.isEmpty {
-                items.principal = persistent?.views(.principal) ?? []
-            }
-            items.trailing = bar.views(.trailing) + (persistent?.views(.trailing) ?? [])
-            items.overflow = bar.views(.overflow) + (persistent?.views(.overflow) ?? [])
-            items.bottom = bar.views(.bottom) + (persistent?.views(.bottom) ?? [])
+            // The persistent items first in each place, then the column's own, as SwiftUI lists a
+            // toolbar applied outside a screen's (measured on macOS; principal items too: both show).
+            items.principal = (persistent?.views(.principal) ?? []) + bar.views(.principal)
+            items.trailing = (persistent?.views(.trailing) ?? []) + bar.views(.trailing)
+            items.overflow = (persistent?.views(.overflow) ?? []) + bar.views(.overflow)
+            items.bottom = (persistent?.views(.bottom) ?? []) + bar.views(.bottom)
             // An empty title is none. A detail that is a NavigationStack shows its title in its own
             // header (ScreenTitle gives a stack's own navigationTitle, which the stack's root shows).
             title = isStack ? nil : ScreenTitle.find(in: child.element, windowModel: node.windowModel).flatMap { $0.isEmpty ? nil : $0 }
