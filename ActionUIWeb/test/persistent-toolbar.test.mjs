@@ -19,7 +19,7 @@ import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement, Window, dom;
+let buildElementView, ActionUIModel, ActionUIElement, Window, toolbarHelper, dom;
 
 before(async () => {
     dom = installDom();
@@ -27,6 +27,7 @@ before(async () => {
     ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
     ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
     ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+    toolbarHelper = await import("../src/Helpers/ToolbarHelper.js");
 });
 beforeEach(() => { dom = installDom(); });
 
@@ -162,15 +163,69 @@ test("persistentToolbar: a destination that declares no toolbar still gets a bar
     assert.ok(!texts.includes("DSTA"), "the other destination's item must not leak in");
 });
 
-test("persistentToolbar: a screen's own items keep their place and the persistent one trails", () => {
-    // Ordering: within a slot the screen's items come first, so a persistent item holds the
-    // same outer position as screens change.
+test("persistentToolbar: the container's items come before the screen's own in a slot", () => {
+    // Ordering, as SwiftUI lists them (measured on iOS and macOS): within a slot the
+    // container's items first, then the screen's.
     const { root, model } = build(STACK);
     model.setElementState(1, "navigationPath", [500]);
     const trailing = findByClass(visiblePane(root), "aui-toolbar-trailing");
     const texts = textsUnder(trailing);
 
-    assert.deepEqual(texts.filter((t) => t === "DSTA" || t === "PERS"), ["DSTA", "PERS"]);
+    assert.deepEqual(texts.filter((t) => t === "DSTA" || t === "PERS"), ["PERS", "DSTA"]);
+});
+
+test("persistentToolbar: the leading slot puts the container's items first too", () => {
+    const leading = {
+        type: "NavigationStack",
+        id: 1,
+        persistentToolbar: [item("topBarLeading", 61, "PERS")],
+        content: {
+            type: "VStack", id: 2, properties: { navigationTitle: "Root" },
+            toolbar: [item("topBarLeading", 21, "ROOT")],
+            children: [{ type: "Text", id: 3, properties: { text: "root" } }],
+        },
+    };
+    const { root } = build(leading);
+    const slot = findByClass(visiblePane(root), "aui-toolbar-leading");
+
+    assert.deepEqual(textsUnder(slot).filter((t) => t === "ROOT" || t === "PERS"), ["PERS", "ROOT"]);
+});
+
+test("persistentToolbar: the container's overflow menu stays at the end of the trailing slot", () => {
+    // Its trailing items go first, but its secondaryAction menu ends the slot, after the
+    // screen's items, where Apple's single menu sits.
+    const withMenu = {
+        type: "NavigationStack",
+        id: 1,
+        persistentToolbar: [item("topBarTrailing", 61, "PERS"), item("secondaryAction", 62, "PSEC")],
+        content: {
+            type: "VStack", id: 2, properties: { navigationTitle: "Root" },
+            toolbar: [item("topBarTrailing", 21, "ROOT")],
+            children: [{ type: "Text", id: 3, properties: { text: "root" } }],
+        },
+    };
+    const { root } = build(withMenu);
+    const slot = findByClass(visiblePane(root), "aui-toolbar-trailing");
+    const indexOf = (pred) => slot.children.findIndex(pred);
+    const pers = indexOf((c) => findByClass(c, "aui-toolbar-persistent-trailing") !== null);
+    const screen = indexOf((c) => textsUnder(c).includes("ROOT"));
+    const menu = indexOf((c) => findByClass(c, "aui-toolbar-persistent-overflow") !== null);
+
+    assert.ok(pers >= 0 && screen >= 0 && menu >= 0, `slot children: ${pers}, ${screen}, ${menu}`);
+    assert.ok(pers < screen && screen < menu, `expected PERS, ROOT, menu; saw ${pers}, ${screen}, ${menu}`);
+});
+
+test("persistentToolbar: two mounts in one slot put the outer container's first", () => {
+    // The web gives nested containers separate bars today, so this pins the ordering rule
+    // itself: the inner container attaches while the outer builds its content, the outer
+    // after, and the outer's mount must still come first.
+    const { attachPersistentToolbarMounts } = toolbarHelper;
+    const inner = attachPersistentToolbarMounts(document.createElement("div"), ["trailing"]);
+    const outer = attachPersistentToolbarMounts(inner.node, ["trailing"]);
+    const slot = inner.mounts.trailing.parentNode;
+
+    assert.equal(outer.node, inner.node, "the second call reuses the chrome host");
+    assert.deepEqual(Array.from(slot.children), [outer.mounts.trailing, inner.mounts.trailing]);
 });
 
 test("persistentToolbar: a container's own `toolbar` is the deprecated alias, and warns", () => {

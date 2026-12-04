@@ -409,9 +409,10 @@ export function wrapWithToolbar(bodyNode, element, properties, ctx) {
 
 const PERSISTENT_MOUNT_CLASS = "aui-toolbar-persistent-mount";
 
-// The bar slots a persistent group can occupy. `overflow` is not among them: persistent
-// secondaryAction items ride at the end of the trailing group instead (see below).
-const PERSISTENT_SLOTS = ["leading", "principal", "trailing", "bottom"];
+// The groups a container's persistent items can form. `overflow` (its secondaryAction items)
+// is mounted at the END of the bar's trailing slot, after the screen's items, where the
+// menu sits on Apple; the others go first in their slot (insertPersistentMount).
+const PERSISTENT_SLOTS = ["leading", "principal", "trailing", "overflow", "bottom"];
 
 function hasClass(node, className) {
     return typeof node?.className === "string" && node.className.split(/\s+/).includes(className);
@@ -435,17 +436,16 @@ export function buildPersistentToolbar(items, ctx) {
     const groups = {};
     for (const slot of PERSISTENT_SLOTS) {
         const contents = buckets[slot];
-        // Persistent secondaryAction items get their own overflow menu at the end of the
-        // trailing group. Apple folds them into the screen's single menu; the web cannot,
+        if (!contents.length) continue;
+        const group = document.createElement("span");
+        group.className = `aui-toolbar-persistent aui-toolbar-persistent-${slot}`;
+        // Persistent secondaryAction items get an overflow menu of their own, at the end of
+        // the trailing slot. Apple folds them into the screen's single menu; the web cannot,
         // because a pane's menu is built per pane while this node is built once. So JSON
         // that uses secondaryAction on BOTH a screen and its container shows two
         // "..." menus here where Apple shows one. Documented divergence, not a bug to hunt.
-        const overflow = slot === "trailing" && buckets.overflow.length ? buckets.overflow : null;
-        if (!contents.length && overflow === null) continue;
-        const group = document.createElement("span");
-        group.className = `aui-toolbar-persistent aui-toolbar-persistent-${slot}`;
-        contents.forEach((el) => group.appendChild(renderChromeItem(el, ctx)));
-        if (overflow !== null) group.appendChild(buildOverflowMenu(overflow, ctx));
+        if (slot === "overflow") group.appendChild(buildOverflowMenu(contents, ctx));
+        else contents.forEach((el) => group.appendChild(renderChromeItem(el, ctx)));
         groups[slot] = group;
     }
     return Object.keys(groups).length ? groups : null;
@@ -468,17 +468,37 @@ function ensureTopMount(host, slot) {
         bar.append(leading, principal, trailing);
         host.insertBefore(bar, host.children[0] ?? null);
     }
-    let slotNode = findChildByClass(bar, `aui-toolbar-${slot}`);
+    // The overflow menu lives in the trailing slot, after everything else there.
+    const barSlot = slot === "overflow" ? "trailing" : slot;
+    let slotNode = findChildByClass(bar, `aui-toolbar-${barSlot}`);
     if (slotNode === null) {
         slotNode = document.createElement("div");
-        slotNode.className = `aui-toolbar-${slot}`;
+        slotNode.className = `aui-toolbar-${barSlot}`;
         bar.appendChild(slotNode);
     }
+    if (slot === "overflow") {
+        const mount = document.createElement("span");
+        mount.className = PERSISTENT_MOUNT_CLASS;
+        slotNode.appendChild(mount);
+        return mount;
+    }
+    return insertPersistentMount(slotNode);
+}
+
+// A persistent group's mount goes FIRST in the slot, before whatever the screen declared
+// there, as SwiftUI lists a toolbar applied outside the screen's own (measured on iOS and
+// macOS, on the leading and the trailing side alike). The screen's items are already in the
+// slot when this runs: callers mount on the node the screen built.
+//
+// Nested containers: today each slot holds at most one mount, because a container's mount
+// goes on a host wrapping the INNER container's node, so the outer items get a bar of their
+// own above it. Were two mounts ever to share a slot, the inner one is attached first (while
+// the outer builds its content) and the outer one after, so front insertion still gives the
+// outer container's items, then the inner's, then the screen's.
+function insertPersistentMount(slotNode) {
     const mount = document.createElement("span");
     mount.className = PERSISTENT_MOUNT_CLASS;
-    // Appended LAST, after whatever the screen declared in this slot, so a persistent item
-    // keeps the same outer position as screens change.
-    slotNode.appendChild(mount);
+    slotNode.insertBefore(mount, slotNode.children[0] ?? null);
     return mount;
 }
 
@@ -489,10 +509,7 @@ function ensureBottomMount(host) {
         bar.className = "aui-toolbar-bar aui-toolbar-bottom";
         host.appendChild(bar);
     }
-    const mount = document.createElement("span");
-    mount.className = PERSISTENT_MOUNT_CLASS;
-    bar.appendChild(mount);
-    return mount;
+    return insertPersistentMount(bar);
 }
 
 // Gives one pane a mount point per slot in `slots`, creating the chrome host and whichever
