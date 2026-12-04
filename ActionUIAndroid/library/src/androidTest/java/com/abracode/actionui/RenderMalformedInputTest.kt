@@ -48,4 +48,22 @@ class RenderMalformedInputTest {
         rule.waitForIdle()
         rule.onNodeWithText("Rendered").assertExists()
     }
+
+    // A fixed column Compose cannot lay out (huge, NaN) is clamped or ignored (resolveGridTracks); it threw
+    // "Can't represent a width" while measuring and the render failed.
+    @Test
+    fun aLazyGridWithAnUnrepresentableColumnStillRenders() {
+        rule.setContent {
+            ActionUI.Render(
+                """{ "type": "ScrollView", "id": 1, "properties": { "axis": "horizontal" }, "content":
+                     { "type": "LazyVGrid", "id": 2, "properties": { "columns": [{ "minimum": 300000 }, { "minimum": "NaN", "flexible": true }],
+                       "frame": { "height": 100 } },
+                       "children": [ { "type": "Text", "id": 3, "properties": { "text": "Cell" } },
+                                     { "type": "Text", "id": 4, "properties": { "text": "Second" } } ] } }""",
+                windowUUID = window,
+            )
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Second").assertExists()
+    }
 }

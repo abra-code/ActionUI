@@ -27,6 +27,13 @@ internal sealed interface GridTrack {
 }
 
 /**
+ * The largest fixed track (`minimum`) a lazy grid lays out, in dp; larger ones are clamped (see
+ * [resolveGridTracks]). Also the cap on the grid's natural cross extent ([gridNaturalCrossExtent]):
+ * several capped tracks summed still passed what Compose's Constraints can hold.
+ */
+internal const val MAX_FIXED_TRACK_DP = 10_000.0
+
+/**
  * Resolves a grid's track-list property (`columns` on LazyVGrid, `rows` on
  * LazyHGrid) into [GridTrack]s, mirroring the Swift element's validation and
  * `GridItem` mapping:
@@ -37,6 +44,9 @@ internal sealed interface GridTrack {
  *     makes a flexible track; anything else is skipped. If nothing valid
  *     remains, warn `"... must contain valid minimum or flexible values"` and
  *     default to one flexible track.
+ *   * a `minimum` that is not a finite number warns and counts as absent; one
+ *     below 0 or above [MAX_FIXED_TRACK_DP] warns and is clamped (Android only:
+ *     Compose cannot lay those out).
  */
 internal fun resolveGridTracks(
     tracksJson: JsonElement?,
@@ -58,7 +68,23 @@ internal fun resolveGridTracks(
 
     val tracks = entries.mapNotNull { entry ->
         val track = entry as JsonObject
-        val minimum = track.numberProperty("minimum")
+        val raw = track.numberProperty("minimum")
+        // A size Compose can lay out: a NaN or infinite one (a string "NaN" parses as a number) is no
+        // minimum, and one below 0 or above MAX_FIXED_TRACK_DP is clamped; either threw while measuring
+        // and the whole render failed. Apple hands any number to SwiftUI.
+        val minimum = raw?.takeIf { it.isFinite() }?.let { value ->
+            val clamped = value.coerceIn(0.0, MAX_FIXED_TRACK_DP)
+            if (clamped != value) {
+                logger?.log(
+                    "$elementType $propertyName minimum $value out of range 0 to ${MAX_FIXED_TRACK_DP.toInt()}; using $clamped",
+                    LoggerLevel.warning,
+                )
+            }
+            clamped
+        }
+        if (raw != null && minimum == null) {
+            logger?.log("$elementType $propertyName minimum $raw is not a finite number; ignoring it", LoggerLevel.warning)
+        }
         when {
             minimum != null -> GridTrack.Fixed(minimum.toFloat().dp)
             track.booleanProperty("flexible") == true -> GridTrack.Flexible
@@ -109,7 +135,8 @@ internal data class ActionUIGridCells(private val tracks: List<GridTrack>) : Gri
  *
  * Used to give a lazy grid a finite cross extent when its parent proposes an
  * unbounded one - e.g. a LazyVGrid inside a horizontally-scrollable (or both-axis)
- * ScrollView - which Compose otherwise hard-crashes on.
+ * ScrollView - which Compose otherwise hard-crashes on. Capped at [MAX_FIXED_TRACK_DP]: a larger sum
+ * (30 tracks of 10,000 dp) threw "Can't represent a width of 300000" when the grid was measured.
  */
 internal fun gridNaturalCrossExtent(tracks: List<GridTrack>, flexibleFallback: Dp): Dp =
     tracks.fold(0.dp) { acc, track ->
@@ -117,7 +144,7 @@ internal fun gridNaturalCrossExtent(tracks: List<GridTrack>, flexibleFallback: D
             is GridTrack.Fixed -> track.size
             GridTrack.Flexible -> flexibleFallback
         }
-    }
+    }.coerceAtMost(MAX_FIXED_TRACK_DP.toFloat().dp)
 
 /**
  * Bounds the measured width to [fallback] ONLY when the incoming maxWidth is

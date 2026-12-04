@@ -59,6 +59,31 @@ class GridTrackHelperTest {
     }
 
     @Test
+    fun `a minimum out of range is clamped with a warning`() {
+        val logger = CapturingLogger()
+        val tracks = resolveGridTracks(
+            json("""[ { "minimum": -50 }, { "minimum": 300000 }, { "minimum": 40 } ]"""),
+            "LazyVGrid", "columns", logger,
+        )
+        assertEquals(
+            listOf(GridTrack.Fixed(0f.dp), GridTrack.Fixed(MAX_FIXED_TRACK_DP.toFloat().dp), GridTrack.Fixed(40f.dp)),
+            tracks,
+        )
+        assertEquals(2, logger.warnings.size)
+    }
+
+    @Test
+    fun `a minimum that is not a finite number is ignored with a warning`() {
+        val logger = CapturingLogger()
+        val tracks = resolveGridTracks(
+            json("""[ { "minimum": "NaN", "flexible": true }, { "minimum": "Infinity" }, { "minimum": 40 } ]"""),
+            "LazyVGrid", "columns", logger,
+        )
+        assertEquals(listOf(GridTrack.Flexible, GridTrack.Fixed(40f.dp)), tracks)
+        assertEquals(2, logger.warnings.size)
+    }
+
+    @Test
     fun `flexible false tracks are skipped`() {
         val tracks = resolveGridTracks(
             json("""[ { "flexible": false }, { "minimum": 50 } ]"""),
@@ -138,5 +163,11 @@ class GridTrackHelperTest {
     @Test
     fun `all-flexible is the track count times the fallback`() {
         assertEquals(300f.dp, gridNaturalCrossExtent(List(3) { GridTrack.Flexible }, flexibleFallback = 100f.dp))
+    }
+
+    @Test
+    fun `natural extent is capped at the largest fixed track`() {
+        val tracks = List(30) { GridTrack.Fixed(MAX_FIXED_TRACK_DP.toFloat().dp) }
+        assertEquals(MAX_FIXED_TRACK_DP.toFloat().dp, gridNaturalCrossExtent(tracks, flexibleFallback = 100f.dp))
     }
 }
