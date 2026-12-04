@@ -1,6 +1,7 @@
 package com.abracode.actionui.Views
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -11,6 +12,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
+import com.abracode.actionui.Common.LocalStackAxis
+import com.abracode.actionui.Common.StackAxis
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.ActionUIViewConstruction
@@ -75,6 +78,14 @@ object Grid : ActionUIViewConstruction {
     override val insertableContainers = mapOf("rows" to ContainerShape.ROWS)
     @Composable
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
+        // Its children are laid out with no stack axis, and a Divider among them is a horizontal line, as
+        // SwiftUI draws it in a Grid row even inside an HStack (measured on macOS); the axis an
+        // enclosing HStack provides made it a vertical line.
+        CompositionLocalProvider(LocalStackAxis provides StackAxis.Vertical) { BuildContent(element, modifier) }
+    }
+
+    @Composable
+    private fun BuildContent(element: ActionUIElement, modifier: Modifier) {
         val logger = LocalActionUILogger.current
         val config = resolveGridConfig(element.properties, logger)
         // An EmptyView takes no cell and a row of them takes no row, as in SwiftUI (measured on iOS).

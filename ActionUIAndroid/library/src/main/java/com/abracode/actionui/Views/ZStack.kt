@@ -2,9 +2,12 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.abracode.actionui.Common.ActionUIElement
+import com.abracode.actionui.Common.LocalStackAxis
+import com.abracode.actionui.Common.StackAxis
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.ActionUIViewConstruction
@@ -40,10 +43,11 @@ import kotlinx.serialization.json.jsonPrimitive
  *     via [modifier]) and per-child `align` (the [Box] overload of
  *     [buildChildModifier] lets an individual child override the stack alignment).
  *
- * Unlike [VStack]/[HStack], a ZStack has no layout axis, so it does not provide
- * [com.abracode.actionui.Common.LocalStackAxis]; a `Divider` nested directly in a
- * ZStack keeps the inherited orientation (horizontal by default), matching the
- * "no axis" nature of an overlap container.
+ * Unlike [VStack]/[HStack], a ZStack has no layout axis, so a `Divider` nested
+ * directly in it is a horizontal line, as SwiftUI draws it even when the ZStack
+ * sits in an HStack (measured on macOS): it provides
+ * [com.abracode.actionui.Common.LocalStackAxis] as vertical, the axis with no
+ * enclosing stack, rather than inheriting an HStack's.
  *
  * Like its Apple counterpart, the stack also supports the data-driven `template`
  * mode: when [ActionUIElement.template] is present, one substituted template
@@ -59,6 +63,14 @@ object ZStack : ActionUIViewConstruction {
 
     @Composable
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
+        // Its children are laid out with no stack axis, and a Divider among them is a horizontal line, as
+        // SwiftUI draws it in a ZStack or a Grid row even inside an HStack (measured on macOS); the axis an
+        // enclosing HStack provides made it a vertical line.
+        CompositionLocalProvider(LocalStackAxis provides StackAxis.Vertical) { BuildContent(element, modifier) }
+    }
+
+    @Composable
+    private fun BuildContent(element: ActionUIElement, modifier: Modifier) {
         val props = element.properties
         val logger = LocalActionUILogger.current
 

@@ -16,7 +16,7 @@ import com.abracode.actionui.Common.StackAxis
  * wraps `SwiftUI.Divider()`. SwiftUI's divider adapts to its container - a
  * horizontal rule inside a `VStack`, a vertical rule inside an `HStack`. Compose
  * has no such inference, so this builder reads [LocalStackAxis] (provided by
- * [VStack] / [HStack]) to pick the matching composable:
+ * the stacks, the lazy containers, ZStack and Grid; see [LocalStackAxis]) to pick the matching composable:
  *
  *   * inside a vertical stack ([StackAxis.Vertical]) -> [HorizontalDivider]
  *   * inside a horizontal stack ([StackAxis.Horizontal]) -> [VerticalDivider]

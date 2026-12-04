@@ -15,7 +15,9 @@ import androidx.compose.runtime.compositionLocalOf
  * CompositionLocal carries that fact down the tree so the orientation-sensitive
  * builders can mirror SwiftUI's automatic behavior.
  *
- * [VStack] provides [Vertical]; [HStack] provides [Horizontal]. The root
+ * [VStack], GroupBox, LazyVStack, LazyVGrid, ZStack and Grid provide [Vertical] (a ZStack or Grid
+ * has no axis: a Divider in it is a horizontal line, as in SwiftUI); [HStack], LazyHStack and LazyHGrid
+ * provide [Horizontal]. The root
  * default is [Vertical] so a stack-less top-level `Divider` renders as a
  * horizontal rule, matching SwiftUI's default.
  */
