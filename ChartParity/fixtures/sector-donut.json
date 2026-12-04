@@ -1,0 +1,51 @@
+{
+  "chart": {
+    "columns": [
+      "name",
+      {
+        "name": "v",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "angle": {
+              "label": "V",
+              "value": "$v"
+            },
+            "angularInset": 1.5,
+            "foregroundStyle": {
+              "by": {
+                "label": "Name",
+                "value": "$name"
+              }
+            },
+            "innerRadius": {
+              "ratio": 0.6
+            },
+            "type": "SectorMark"
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "A",
+        3
+      ],
+      [
+        "B",
+        2
+      ],
+      [
+        "C",
+        5
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

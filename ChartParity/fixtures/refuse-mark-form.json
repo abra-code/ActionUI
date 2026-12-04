@@ -1,0 +1,67 @@
+{
+  "chart": {
+    "columns": [
+      {
+        "name": "t",
+        "type": "number"
+      },
+      {
+        "name": "v",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "type": "LineMark",
+            "x": {
+              "label": "T",
+              "value": "$t"
+            }
+          },
+          {
+            "type": "SparkMark",
+            "x": {
+              "label": "T",
+              "value": "$t"
+            },
+            "y": {
+              "label": "V",
+              "value": "$v"
+            }
+          },
+          {
+            "type": "LineMark",
+            "wobble": 1,
+            "x": {
+              "label": "T",
+              "value": "$t"
+            },
+            "y": {
+              "label": "V",
+              "value": "$v"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        -5,
+        -2.295
+      ],
+      [
+        -4,
+        -3.228
+      ],
+      [
+        -3,
+        -3.492
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

@@ -1,0 +1,177 @@
+{
+  "chart": {
+    "chartLegend": {
+      "position": "bottom"
+    },
+    "chartXAxis": [
+      {
+        "content": [
+          {
+            "stroke": {
+              "dash": [
+                2,
+                2
+              ],
+              "lineWidth": 0.5
+            },
+            "type": "AxisGridLine"
+          },
+          {
+            "type": "AxisTick"
+          },
+          {
+            "format": {
+              "dateTime": {
+                "day": "defaultDigits",
+                "month": "abbreviated"
+              }
+            },
+            "type": "AxisValueLabel"
+          }
+        ],
+        "type": "AxisMarks",
+        "values": {
+          "stride": {
+            "by": "weekOfYear",
+            "count": 2
+          }
+        }
+      }
+    ],
+    "chartXAxisLabel": "Week",
+    "chartYAxis": [
+      {
+        "format": "decimal",
+        "fractionLength": 0,
+        "type": "AxisMarks",
+        "values": [
+          0,
+          500,
+          1000,
+          1500
+        ]
+      }
+    ],
+    "chartYAxisLabel": "Users",
+    "chartYScale": {
+      "domain": [
+        0,
+        1500
+      ]
+    },
+    "columns": [
+      {
+        "name": "week",
+        "type": "date"
+      },
+      "platform",
+      {
+        "name": "users",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "content": [
+              {
+                "interpolationMethod": "catmullRom",
+                "type": "LineMark",
+                "x": {
+                  "label": "Week",
+                  "unit": "weekOfYear",
+                  "value": "$week"
+                },
+                "y": {
+                  "label": "Users",
+                  "value": "$users"
+                }
+              },
+              {
+                "symbolSize": 30,
+                "type": "PointMark",
+                "x": {
+                  "label": "Week",
+                  "unit": "weekOfYear",
+                  "value": "$week"
+                },
+                "y": {
+                  "label": "Users",
+                  "value": "$users"
+                }
+              }
+            ],
+            "foregroundStyle": {
+              "by": {
+                "label": "Platform",
+                "value": "$platform"
+              }
+            },
+            "type": "Plot"
+          }
+        ],
+        "type": "ForEach"
+      },
+      {
+        "foregroundStyle": "gray",
+        "lineStyle": {
+          "dash": [
+            4,
+            3
+          ],
+          "lineWidth": 1
+        },
+        "type": "RuleMark",
+        "y": {
+          "label": "Goal",
+          "value": 1250
+        }
+      }
+    ],
+    "data": [
+      [
+        "2026-08-03",
+        "iOS",
+        1180
+      ],
+      [
+        "2026-08-03",
+        "macOS",
+        790
+      ],
+      [
+        "2026-08-10",
+        "iOS",
+        1240
+      ],
+      [
+        "2026-08-10",
+        "macOS",
+        805
+      ],
+      [
+        "2026-08-17",
+        "iOS",
+        1310
+      ],
+      [
+        "2026-08-17",
+        "macOS",
+        860
+      ],
+      [
+        "2026-08-24",
+        "iOS",
+        1290
+      ],
+      [
+        "2026-08-24",
+        "macOS",
+        910
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

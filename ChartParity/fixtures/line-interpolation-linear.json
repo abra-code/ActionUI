@@ -1,0 +1,69 @@
+{
+  "chart": {
+    "columns": [
+      {
+        "name": "t",
+        "type": "number"
+      },
+      {
+        "name": "v",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "interpolationMethod": "linear",
+            "type": "LineMark",
+            "x": {
+              "label": "T",
+              "value": "$t"
+            },
+            "y": {
+              "label": "V",
+              "value": "$v"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        -5,
+        -2.295
+      ],
+      [
+        -4,
+        -3.228
+      ],
+      [
+        -3,
+        -3.492
+      ],
+      [
+        -2,
+        -3.024
+      ],
+      [
+        -1,
+        -1.938
+      ],
+      [
+        0,
+        -0.5
+      ],
+      [
+        1,
+        0.938
+      ],
+      [
+        2,
+        2.024
+      ]
+    ]
+  },
+  "height": 160,
+  "width": 240
+}

@@ -1,0 +1,65 @@
+{
+  "chart": {
+    "chartXSelection": "value",
+    "columns": [
+      "day",
+      {
+        "name": "tickets",
+        "type": "integer"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "type": "BarMark",
+            "x": {
+              "label": "Day",
+              "value": "$day"
+            },
+            "y": {
+              "label": "Tickets",
+              "value": "$tickets"
+            }
+          }
+        ],
+        "type": "ForEach"
+      },
+      {
+        "foregroundStyle": "gray.opacity(0.35)",
+        "lineStyle": {
+          "lineWidth": 18
+        },
+        "type": "RuleMark",
+        "x": {
+          "label": "Selected",
+          "value": "$selection"
+        }
+      }
+    ],
+    "data": [
+      [
+        "Mon",
+        12
+      ],
+      [
+        "Tue",
+        18
+      ],
+      [
+        "Wed",
+        9
+      ],
+      [
+        "Thu",
+        15
+      ],
+      [
+        "Fri",
+        21
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

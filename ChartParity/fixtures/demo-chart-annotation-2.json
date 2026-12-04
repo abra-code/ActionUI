@@ -1,0 +1,190 @@
+{
+  "chart": {
+    "chartXAxis": [
+      {
+        "content": [
+          {
+            "type": "AxisGridLine"
+          },
+          {
+            "format": {
+              "dateTime": {
+                "day": "defaultDigits"
+              }
+            },
+            "type": "AxisValueLabel"
+          }
+        ],
+        "type": "AxisMarks",
+        "values": {
+          "stride": {
+            "by": "day",
+            "count": 2
+          }
+        }
+      }
+    ],
+    "chartYScale": {
+      "domain": [
+        0,
+        250
+      ]
+    },
+    "columns": [
+      {
+        "name": "day",
+        "type": "date"
+      },
+      {
+        "name": "visits",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "interpolationMethod": "catmullRom",
+            "type": "LineMark",
+            "x": {
+              "label": "Day",
+              "unit": "day",
+              "value": "$day"
+            },
+            "y": {
+              "label": "Visits",
+              "value": "$visits"
+            }
+          }
+        ],
+        "type": "ForEach"
+      },
+      {
+        "columns": [
+          {
+            "name": "day",
+            "type": "date"
+          },
+          {
+            "name": "visits",
+            "type": "number"
+          },
+          "note"
+        ],
+        "content": [
+          {
+            "annotation": {
+              "content": {
+                "children": [
+                  {
+                    "properties": {
+                      "font": "caption",
+                      "text": "$note"
+                    },
+                    "type": "Text"
+                  },
+                  {
+                    "properties": {
+                      "font": "caption2",
+                      "foregroundStyle": "secondary",
+                      "text": "$visits visits"
+                    },
+                    "type": "Text"
+                  }
+                ],
+                "properties": {
+                  "spacing": 0
+                },
+                "type": "VStack"
+              },
+              "overflowResolution": {
+                "x": "fit"
+              },
+              "position": "top"
+            },
+            "foregroundStyle": "red",
+            "symbolSize": 60,
+            "type": "PointMark",
+            "x": {
+              "label": "Day",
+              "unit": "day",
+              "value": "$day"
+            },
+            "y": {
+              "label": "Visits",
+              "value": "$visits"
+            }
+          }
+        ],
+        "data": [
+          [
+            "2026-09-10",
+            182,
+            "Launch day"
+          ]
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "2026-09-01",
+        137
+      ],
+      [
+        "2026-09-02",
+        132
+      ],
+      [
+        "2026-09-03",
+        166
+      ],
+      [
+        "2026-09-04",
+        160
+      ],
+      [
+        "2026-09-05",
+        121
+      ],
+      [
+        "2026-09-06",
+        98
+      ],
+      [
+        "2026-09-07",
+        104
+      ],
+      [
+        "2026-09-08",
+        151
+      ],
+      [
+        "2026-09-09",
+        158
+      ],
+      [
+        "2026-09-10",
+        182
+      ],
+      [
+        "2026-09-11",
+        169
+      ],
+      [
+        "2026-09-12",
+        117
+      ],
+      [
+        "2026-09-13",
+        101
+      ],
+      [
+        "2026-09-14",
+        140
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

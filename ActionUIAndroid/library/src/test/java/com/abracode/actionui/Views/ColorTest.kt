@@ -63,6 +63,6 @@ class ColorTest {
         assertNull(ActionUIModel.getElementValue(viewID = 1))
 
         ActionUIModel.setElementValueFromString(viewID = 1, value = "red")
-        assertEquals("#FF0000", ActionUIModel.getElementValueAsString(viewID = 1))
+        assertEquals("#FF383C", ActionUIModel.getElementValueAsString(viewID = 1)) // SwiftUI's red
     }
 }

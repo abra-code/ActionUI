@@ -20,38 +20,55 @@ class ColorHelperTest {
 
     @Test
     fun `parseColor recognizes named colors`() {
-        assertEquals(Color.Red, parseColor("red"))
+        assertEquals(SWIFTUI_RED, parseColor("red"))
         assertEquals(Color.Black, parseColor("black"))
         assertEquals(Color.White, parseColor("white"))
-        assertEquals(Color.Blue, parseColor("blue"))
-        assertEquals(Color.Green, parseColor("green"))
-        assertEquals(Color.Gray, parseColor("gray"))
-        assertEquals(Color.Gray, parseColor("grey"))
+        assertEquals(SWIFTUI_BLUE, parseColor("blue"))
+        assertEquals(Color(52, 199, 89), parseColor("green"))
+        assertEquals(Color(142, 142, 147), parseColor("gray"))
+        assertEquals(Color(142, 142, 147), parseColor("grey"))
         assertEquals(Color.LightGray, parseColor("lightgray"))
         assertEquals(Color.DarkGray, parseColor("darkgrey"))
+        assertEquals(Color.Magenta, parseColor("magenta"))
         assertEquals(Color.Transparent, parseColor("transparent"))
         assertEquals(Color.Transparent, parseColor("clear"))
-        assertEquals(Color.Yellow, parseColor("yellow"))
+        assertEquals(Color(255, 204, 0), parseColor("yellow"))
     }
 
     @Test
     fun `parseColor recognizes the canonical Apple named colors`() {
-        assertEquals(Color(0xFF3EB489.toInt()), parseColor("mint"))
-        assertEquals(Color(0xFF008080.toInt()), parseColor("teal"))
-        assertEquals(Color(0xFF4B0082.toInt()), parseColor("indigo"))
-        assertEquals(Color(0xFFA52A2A.toInt()), parseColor("brown"))
+        // SwiftUI's light values (WinUI's ColorRGBA.hues), not the CSS colors of the same names.
+        assertEquals(Color(0, 200, 179), parseColor("mint"))
+        assertEquals(Color(0, 195, 208), parseColor("teal"))
+        assertEquals(Color(97, 85, 245), parseColor("indigo"))
+        assertEquals(Color(172, 127, 94), parseColor("brown"))
+        assertEquals(Color(255, 141, 40), parseColor("orange"))
+        assertEquals(Color(203, 48, 224), parseColor("purple"))
+        assertEquals(Color(255, 45, 85), parseColor("pink"))
+        assertEquals(Color(0, 192, 232), parseColor("cyan"))
+    }
+
+    @Test
+    fun `a named hue takes its dark value in a dark scheme`() {
+        assertEquals(Color(0, 145, 255), parseColor("blue", dark = true))
+        assertEquals(Color(0, 145, 255), resolveColorOrSemantic("blue", darkColorScheme()))
+        assertEquals(SWIFTUI_BLUE, resolveColorOrSemantic("blue", lightColorScheme()))
+        assertEquals(Color(255, 66, 69).copy(alpha = 0.5f), resolveColorOrSemantic("red.opacity(0.5)", darkColorScheme()))
+        // Names SwiftUI does not have, and black and white, are the same in both.
+        assertEquals(Color.Black, parseColor("black", dark = true))
+        assertEquals(Color.Magenta, parseColor("magenta", dark = true))
     }
 
     @Test
     fun `parseColor is case insensitive`() {
-        assertEquals(Color.Red, parseColor("Red"))
-        assertEquals(Color.Red, parseColor("RED"))
-        assertEquals(Color.Blue, parseColor("Blue"))
+        assertEquals(SWIFTUI_RED, parseColor("Red"))
+        assertEquals(SWIFTUI_RED, parseColor("RED"))
+        assertEquals(SWIFTUI_BLUE, parseColor("Blue"))
     }
 
     @Test
     fun `parseColor trims whitespace`() {
-        assertEquals(Color.Red, parseColor("  red  "))
+        assertEquals(SWIFTUI_RED, parseColor("  red  "))
     }
 
     @Test
@@ -168,7 +185,7 @@ class ColorHelperTest {
         // `<color>.opacity(<fraction>)`: resolve the base color and scale its alpha.
         val gray = parseColor("gray.opacity(0.15)")!!
         assertEquals(0.15f, gray.alpha, 0.004f)
-        assertEquals(Color.Gray.red, gray.red, 0.004f)
+        assertEquals(142f / 255f, gray.red, 0.004f)
         assertEquals(0.5f, parseColor("red.opacity(0.5)")!!.alpha, 0.004f)
         assertNull(parseColor("notacolor.opacity(0.3)"))
     }
@@ -244,7 +261,7 @@ class ColorHelperTest {
         // Semantic wins when the name is a known semantic style...
         assertEquals(light.onSurfaceVariant, resolveColorOrSemantic("secondary", light))
         // ...and literal colors still resolve through parseColor.
-        assertEquals(Color.Red, resolveColorOrSemantic("red", light))
+        assertEquals(SWIFTUI_RED, resolveColorOrSemantic("red", light))
         assertEquals(Color(0xFFFF0000.toInt()), resolveColorOrSemantic("#FF0000", light))
         assertNull(resolveColorOrSemantic("notacolor", light))
     }
@@ -253,7 +270,7 @@ class ColorHelperTest {
     fun `resolveColorOrSemantic with a null scheme is the pure parseColor path`() {
         // No theme in scope -> semantic names are unknown, literals still work.
         assertNull(resolveColorOrSemantic("secondary.opacity(0.5)", null)) // semantic base unresolvable
-        assertEquals(Color.Red, resolveColorOrSemantic("red", null))
+        assertEquals(SWIFTUI_RED, resolveColorOrSemantic("red", null))
         // "secondary" IS a parseColor name on Apple? No - parseColor has no
         // "secondary", so it returns null without a scheme.
         assertNull(resolveColorOrSemantic("primary", null))
@@ -273,5 +290,11 @@ class ColorHelperTest {
         assertEquals(light.primary.alpha * 0.25f, tintFaded.alpha, 0.004f)
         // A clearly-translucent result, not the opaque role.
         assertTrue(faded.alpha < base.alpha)
+    }
+
+    private companion object {
+        /** SwiftUI's light red and blue, which "red" and "blue" name. */
+        val SWIFTUI_RED = Color(255, 56, 60)
+        val SWIFTUI_BLUE = Color(0, 136, 255)
     }
 }

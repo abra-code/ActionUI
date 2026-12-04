@@ -30,7 +30,7 @@ class ColorPickerTest {
         val hex = ActionUIElement(id = 1, type = "ColorPicker", properties = buildJsonObject { put("selectedColor", "#FF0000") })
         assertEquals(Color.Red, ColorPicker.initialValue(hex))
         val named = ActionUIElement(id = 1, type = "ColorPicker", properties = buildJsonObject { put("selectedColor", "blue") })
-        assertEquals(Color.Blue, ColorPicker.initialValue(named))
+        assertEquals(Color(0, 136, 255), ColorPicker.initialValue(named))
     }
 
     @Test
@@ -44,7 +44,7 @@ class ColorPickerTest {
     fun `every preset swatch name resolves to a color`() {
         // 15 named presets, all of which parseColor must understand (no silent gaps).
         assertEquals(15, ColorPickerSwatches.size)
-        assertTrue(ColorPickerSwatches.contains(Color.Red))
+        assertTrue(ColorPickerSwatches.contains(Color(255, 56, 60)))
         assertTrue(ColorPickerSwatches.contains(Color.Black))
         assertTrue(ColorPickerSwatches.contains(Color.White))
     }

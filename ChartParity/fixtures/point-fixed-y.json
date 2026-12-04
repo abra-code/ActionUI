@@ -1,0 +1,56 @@
+{
+  "chart": {
+    "columns": [
+      {
+        "name": "t",
+        "type": "number"
+      },
+      {
+        "name": "v",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "type": "PointMark",
+            "x": {
+              "label": "T",
+              "value": "$t"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        -5,
+        -2.295
+      ],
+      [
+        -4,
+        -3.228
+      ],
+      [
+        -3,
+        -3.492
+      ],
+      [
+        -2,
+        -3.024
+      ],
+      [
+        -1,
+        -1.938
+      ],
+      [
+        0,
+        -0.5
+      ]
+    ]
+  },
+  "height": 120,
+  "width": 240
+}

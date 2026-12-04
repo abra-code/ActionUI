@@ -1,0 +1,19 @@
+{
+  "chart": {
+    "columns": [
+      {
+        "name": "t",
+        "type": "number"
+      },
+      {
+        "name": "v",
+        "type": "number"
+      }
+    ],
+    "content": {
+      "type": "LineMark"
+    }
+  },
+  "height": 240,
+  "width": 360
+}

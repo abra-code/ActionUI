@@ -107,6 +107,50 @@ class MainActivity : ComponentActivity() {
             ActionUIModel.setElementValueFromString(windowUUID = windowUUID, viewID = 1, value = "75")
         }
 
+        // Chart.selection.json and Chart.scroll.json: each chart's selection is its value, a JSON
+        // string ("" when nothing is selected); the latest one shows in the status line (id 99).
+        ActionUIModel.registerActionHandler("chart.selection.changed") { _, windowUUID, viewID, _, _ ->
+            val selection = ActionUIModel.getElementValueAsString(windowUUID = windowUUID, viewID = viewID).orEmpty()
+            val text = if (selection.isEmpty()) "Chart $viewID: nothing selected" else "Chart $viewID: $selection"
+            ActionUIModel.setElementValueFromString(windowUUID = windowUUID, viewID = 99, value = text)
+        }
+        // Chart.dynamic.json: the host replaces the chart description (lines or bars) and streams
+        // rows (chart 10). A description without "data" keeps the rows, so switching forms keeps
+        // the weeks that were added.
+        fun chartDescription(mark: String): Map<String, Any> = mapOf(
+            "columns" to listOf(mapOf("name" to "week", "type" to "date"), "platform", mapOf("name" to "users", "type" to "number")),
+            "content" to listOf(mapOf("type" to "ForEach", "content" to listOf(mapOf(
+                "type" to mark,
+                "x" to mapOf("label" to "Week", "value" to "\$week", "unit" to "weekOfYear"),
+                "y" to mapOf("label" to "Users", "value" to "\$users"),
+                "foregroundStyle" to mapOf("by" to mapOf("label" to "Platform", "value" to "\$platform")),
+            )))),
+            "chartLegend" to mapOf("position" to "bottom"),
+        )
+        var chartWeeks = 0
+        fun chartWeekRows(week: Int): List<List<String>> {
+            val key = java.time.LocalDate.of(2026, 8, 3).plusDays(7L * week).toString()
+            return listOf(listOf(key, "iOS", (1100 + 60 * week + (week % 3) * 40).toString()),
+                          listOf(key, "macOS", (760 + 35 * week - (week % 2) * 30).toString()))
+        }
+        fun chartResetRows(windowUUID: String) {
+            chartWeeks = 6
+            ActionUIModel.setElementRows(windowUUID = windowUUID, viewID = 10, rows = (0 until chartWeeks).flatMap(::chartWeekRows))
+        }
+        for ((actionID, mark) in listOf("chart.demo.lines" to "LineMark", "chart.demo.bars" to "BarMark")) {
+            ActionUIModel.registerActionHandler(actionID) { _, windowUUID, _, _, _ ->
+                ActionUIModel.setElementProperty(windowUUID = windowUUID, viewID = 10, propertyName = "chart", value = chartDescription(mark))
+                if (chartWeeks == 0) chartResetRows(windowUUID)
+            }
+        }
+        ActionUIModel.registerActionHandler("chart.demo.append") { _, windowUUID, _, _, _ ->
+            ActionUIModel.appendElementRows(windowUUID = windowUUID, viewID = 10, rows = chartWeekRows(chartWeeks))
+            chartWeeks += 1
+        }
+        ActionUIModel.registerActionHandler("chart.demo.reset") { _, windowUUID, _, _, _ ->
+            chartResetRows(windowUUID)
+        }
+
         // Picker.json: each picker passes its selected tag as the action context;
         // "picker.read" reads the menu picker's (id 1) current tag on demand.
         ActionUIModel.registerActionHandler("picker.changed") { _, _, viewID, _, context ->

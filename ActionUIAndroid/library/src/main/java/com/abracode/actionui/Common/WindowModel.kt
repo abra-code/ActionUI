@@ -321,6 +321,7 @@ class WindowModel(
                     viewModel.value = builder.initialValue(element)
                 }
                 viewModel.states.putAll(builder.initialStates(element))
+                builder.didPopulate(viewModel, logger)
             }
             into[element.id] = viewModel
         }

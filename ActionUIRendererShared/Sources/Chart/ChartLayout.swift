@@ -33,6 +33,18 @@ struct ChartTextMetrics {
     var date: (Date, _ skeleton: String) -> String
 }
 
+/// The defaults Swift Charts draws with that differ between the platforms it runs on: macOS for
+/// the desktop renderers, iOS for Android (measured on macOS 27.2 and the iOS 27.2 simulator).
+struct ChartLayoutDefaults {
+    /// The dash of the default x gridlines and ticks, of category band edges, and of an AxisMarks'
+    /// own AxisGridLine without a stroke: 3 points on and 3 off on macOS 27 (6 pixels each at 2x),
+    /// 2 and 2 on iOS 27.
+    var gridDash: [Double]
+
+    static let macOS = ChartLayoutDefaults(gridDash: [3, 3])
+    static let iOS = ChartLayoutDefaults(gridDash: [2, 2])
+}
+
 /// Where a laid-out chart's plot is and how its axes map values onto it, so a place in the chart
 /// reads back as a value (a selection).
 struct ChartGeometry {
@@ -52,7 +64,9 @@ struct ChartGeometry {
 struct ChartLayout {
     // Swift Charts' order for series, in ActionUI's named colors.
     static let seriesColors: [ColorSpec] = [.named(.blue), .named(.green), .named(.orange), .named(.purple), .named(.red), .named(.cyan), .named(.yellow)]
-    static let gridInk = ChartInk.text(opacity: 0.14)
+    // Half of .tertiary on both Apple platforms: 0.152 of the text color on macOS (black at 0.129 against
+    // 0.847), 0.149 on iOS (measured on macOS 27.2 and the iOS 27.2 simulator).
+    static let gridInk = ChartInk.text(opacity: 0.15)
     static let labelInk = ChartInk.text(opacity: 0.6)
     static let defaultLine = ChartStroke(lineWidth: 2, lineCap: .round, lineJoin: .round)
     // A scrolling date axis's spacing of ticks along the domain drawn at the window's scale
@@ -68,6 +82,7 @@ struct ChartLayout {
     let metrics: ChartTextMetrics
     let width: Double
     let height: Double
+    var defaults = ChartLayoutDefaults.macOS
     /// The leading edges of the scrolling axes' windows so far (ChartScrollWindow), nil the first time.
     var scroll: (x: Double?, y: Double?) = (nil, nil)
 
@@ -77,9 +92,10 @@ struct ChartLayout {
 
     /// The primitives, and where the plot and its scales ended up.
     static func laidOut(_ spec: ChartSpec, marks: ChartResolvedMarks, width: Double, height: Double,
-                        metrics: ChartTextMetrics, scroll: (x: Double?, y: Double?) = (nil, nil)) -> (primitives: [ChartPrimitive], geometry: ChartGeometry) {
+                        metrics: ChartTextMetrics, scroll: (x: Double?, y: Double?) = (nil, nil),
+                        defaults: ChartLayoutDefaults = .macOS) -> (primitives: [ChartPrimitive], geometry: ChartGeometry) {
         ChartLayout(spec: spec, marks: marks, styles: ChartStyleMap(spec, marks), metrics: metrics, width: width, height: height,
-                    scroll: scroll).layout()
+                    defaults: defaults, scroll: scroll).layout()
     }
 
     private func layout() -> (primitives: [ChartPrimitive], geometry: ChartGeometry) {
@@ -96,7 +112,7 @@ struct ChartLayout {
         var yBands = false
         if case .bands = unplacedY.scale.kind { yBands = true }
         let xRows = hasX ? labelEdges(spec.x, isX: true) : []
-        let rowHeight = lineHeight + Self.labelGap * 2
+        let rowHeight = xLabelRowHeight
         // Labels of bands take no room, so they do not count as labels on the leading edge.
         let leadingLabels = !yBands && labelEdges(spec.y, isX: false) == [.leading]
         var legend = legend(lineHeight: lineHeight)
@@ -126,7 +142,9 @@ struct ChartLayout {
             // Labels of bands sit in the plot and take none.
             let labeled = yBands ? [] : yGroups.filter { $0.edge == edge && $0.label != nil }
             let widest = labeled.flatMap(\.ticks).map { metrics.size($0.label).width }.max() ?? 0
-            return (widest > 0 ? widest + Self.labelGap * 2 : 0) + (hasY ? tickRoom(spec.y, isX: false, edge, bands: yBands) : 0)
+            // The gap to the plot, then the widest label rounded up to a whole point, as an x label row
+            // (measured on macOS 27.2 and iOS 27.2: 4 + ceil of the widest label's frame).
+            return (widest > 0 ? Self.labelGap + widest.rounded(.up) : 0) + (hasY ? tickRoom(spec.y, isX: false, edge, bands: yBands) : 0)
         }
         let yLabelsLeading = room(.leading), yLabelsTrailing = room(.trailing)
         let leading = yLabelsLeading + titleRoom(.leading) + legendLeading

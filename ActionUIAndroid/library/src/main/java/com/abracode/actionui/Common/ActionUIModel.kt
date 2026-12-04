@@ -866,6 +866,7 @@ object ActionUIModel {
         }
         viewModel.mutationToken += 1
         viewModel.propertyOverrides[propertyName] = json
+        viewModel.elementType.takeIf { it.isNotEmpty() }?.let(ActionUIRegistry::lookup)?.didSetProperty(propertyName, viewModel, logger)
         logger.log("Set property '$propertyName' for viewID: $viewID, windowUUID: $windowUUID", LoggerLevel.debug)
     }
 

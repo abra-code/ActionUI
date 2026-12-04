@@ -1,0 +1,11 @@
+{
+  "cleaned": {"columns":["a",{},{},{"name":"d"},{}],"content":[]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,360,240],"x":{"end":360,"kind":"none","start":0,"transform":"linear"},"xScroll":null,"y":{"end":0,"kind":"none","start":240,"transform":"linear"},"yScroll":null},
+  "primitives": [],
+  "warnings": [
+    "Chart: a column must be a name or {\"name\", \"type\"}; leaving it unnamed",
+    "Chart: column name 'a' must be a unique identifier (letters, digits, _); leaving it unnamed",
+    "Chart: column name 'b c' must be a unique identifier (letters, digits, _); leaving it unnamed",
+    "Chart: column type 'float' must be string, number, integer or date; leaving it untyped"
+  ]
+}

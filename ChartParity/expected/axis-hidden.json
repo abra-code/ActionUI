@@ -1,0 +1,8 @@
+{
+  "cleaned": {"chartXAxis":"hidden","chartYAxis":"hidden","columns":[{"name":"when","type":"date"},{"name":"level","type":"number"}],"content":[{"content":[{"type":"LineMark","x":{"label":"Time","value":"$when"},"y":{"label":"Level","value":"$level"}}],"type":"ForEach"}],"data":[["2026-12-03T00:00:00",0.3],["2026-12-03T03:00:00",1.7],["2026-12-03T06:00:00",0.45],["2026-12-03T09:00:00",-1.08],["2026-12-03T12:00:00",0],["2026-12-03T15:00:00",1.65],["2026-12-03T18:00:00",0.74],["2026-12-03T21:00:00",-1],["2026-12-04T00:00:00",-0.28]]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,360,240],"x":{"domain":[817948800,818035200],"end":360,"kind":"dates","start":0,"transform":"linear"},"xScroll":null,"y":{"domain":[-2,2],"end":0,"kind":"numbers","start":240,"transform":"linear"},"yScroll":null},
+  "primitives": [
+    {"ink":{"color":{"named":"blue"}},"kind":"path","path":[["M",[0,102]],["L",[45,18]],["L",[90,93]],["L",[135,184.8]],["L",[180,120]],["L",[225,21]],["L",[270,75.6]],["L",[315,180]],["L",[360,136.8]]],"stroke":{"cap":"round","dash":[],"dashPhase":0,"join":"round","miterLimit":10,"width":2}}
+  ],
+  "warnings": []
+}

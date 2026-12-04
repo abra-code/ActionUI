@@ -1,0 +1,39 @@
+{
+  "chart": {
+    "chartXSelection": "range",
+    "chartYSelection": "sideways",
+    "columns": [
+      "name",
+      {
+        "name": "v",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "type": "BarMark",
+            "x": {
+              "label": "Name",
+              "value": "$name"
+            },
+            "y": {
+              "label": "V",
+              "value": "$v"
+            }
+          }
+        ],
+        "type": "ForEach"
+      }
+    ],
+    "data": [
+      [
+        "A",
+        3
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

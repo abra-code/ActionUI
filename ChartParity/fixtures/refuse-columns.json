@@ -1,0 +1,19 @@
+{
+  "chart": {
+    "columns": [
+      "a",
+      "a",
+      {
+        "name": "b c"
+      },
+      {
+        "name": "d",
+        "type": "float"
+      },
+      5
+    ],
+    "content": []
+  },
+  "height": 240,
+  "width": 360
+}

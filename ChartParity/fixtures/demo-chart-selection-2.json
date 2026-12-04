@@ -1,0 +1,81 @@
+{
+  "chart": {
+    "chartXSelection": "value",
+    "columns": [
+      {
+        "name": "day",
+        "type": "date"
+      },
+      {
+        "name": "visits",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "type": "LineMark",
+            "x": {
+              "label": "Day",
+              "unit": "day",
+              "value": "$day"
+            },
+            "y": {
+              "label": "Visits",
+              "value": "$visits"
+            }
+          }
+        ],
+        "type": "ForEach"
+      },
+      {
+        "foregroundStyle": "orange",
+        "lineStyle": {
+          "dash": [
+            3,
+            3
+          ],
+          "lineWidth": 1
+        },
+        "type": "RuleMark",
+        "x": {
+          "label": "Selected",
+          "value": "$selection"
+        }
+      }
+    ],
+    "data": [
+      [
+        "2026-09-01",
+        120
+      ],
+      [
+        "2026-09-02",
+        135
+      ],
+      [
+        "2026-09-03",
+        128
+      ],
+      [
+        "2026-09-04",
+        160
+      ],
+      [
+        "2026-09-05",
+        152
+      ],
+      [
+        "2026-09-06",
+        98
+      ],
+      [
+        "2026-09-07",
+        90
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

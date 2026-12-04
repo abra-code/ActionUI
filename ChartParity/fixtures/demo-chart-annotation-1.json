@@ -1,0 +1,107 @@
+{
+  "chart": {
+    "chartYScale": {
+      "domain": [
+        0,
+        200
+      ]
+    },
+    "columns": [
+      "day",
+      {
+        "name": "visits",
+        "type": "number"
+      }
+    ],
+    "content": [
+      {
+        "content": [
+          {
+            "annotation": {
+              "content": {
+                "properties": {
+                  "font": "caption",
+                  "foregroundStyle": "secondary",
+                  "text": "$visits"
+                },
+                "type": "Text"
+              },
+              "position": "top",
+              "spacing": 2
+            },
+            "foregroundStyle": "teal",
+            "type": "BarMark",
+            "x": {
+              "label": "Day",
+              "value": "$day"
+            },
+            "y": {
+              "label": "Visits",
+              "value": "$visits"
+            }
+          }
+        ],
+        "type": "ForEach"
+      },
+      {
+        "annotation": {
+          "alignment": "leading",
+          "content": {
+            "properties": {
+              "font": "caption",
+              "foregroundStyle": "orange",
+              "text": "Goal 150"
+            },
+            "type": "Text"
+          },
+          "position": "top"
+        },
+        "foregroundStyle": "orange",
+        "lineStyle": {
+          "dash": [
+            4,
+            3
+          ],
+          "lineWidth": 1
+        },
+        "type": "RuleMark",
+        "y": {
+          "label": "Goal",
+          "value": 150
+        }
+      }
+    ],
+    "data": [
+      [
+        "Mon",
+        132
+      ],
+      [
+        "Tue",
+        148
+      ],
+      [
+        "Wed",
+        161
+      ],
+      [
+        "Thu",
+        139
+      ],
+      [
+        "Fri",
+        172
+      ],
+      [
+        "Sat",
+        96
+      ],
+      [
+        "Sun",
+        88
+      ]
+    ]
+  },
+  "height": 240,
+  "width": 360
+}

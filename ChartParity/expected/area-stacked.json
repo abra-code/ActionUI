@@ -1,0 +1,30 @@
+{
+  "cleaned": {"columns":[{"name":"when","type":"date"},"place",{"name":"level","type":"number"}],"content":[{"content":[{"foregroundStyle":{"by":{"label":"Place","value":"$place"}},"type":"AreaMark","x":{"label":"Time","value":"$when"},"y":{"label":"Level","value":"$level"}}],"type":"ForEach"}],"data":[["2026-12-03T00:00:00","Harbor",0.3],["2026-12-03T03:00:00","Harbor",1.7],["2026-12-03T06:00:00","Harbor",0.45],["2026-12-03T09:00:00","Harbor",1.08],["2026-12-03T12:00:00","Harbor",0],["2026-12-03T15:00:00","Harbor",1.65],["2026-12-03T18:00:00","Harbor",0.74],["2026-12-03T21:00:00","Harbor",1],["2026-12-04T00:00:00","Harbor",0.28],["2026-12-03T00:00:00","Bay",0.41],["2026-12-03T03:00:00","Bay",1.39],["2026-12-03T06:00:00","Bay",0.52],["2026-12-03T09:00:00","Bay",0.56],["2026-12-03T12:00:00","Bay",0.2],["2026-12-03T15:00:00","Bay",1.35],["2026-12-03T18:00:00","Bay",0.72],["2026-12-03T21:00:00","Bay",0.5],["2026-12-04T00:00:00","Bay",0]]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,350,206],"x":{"domain":[817948800,818035200],"end":350,"kind":"dates","start":0,"transform":"linear"},"xScroll":null,"y":{"domain":[0,4],"end":0,"kind":"numbers","start":206,"transform":"linear"},"yScroll":null},
+  "primitives": [
+    {"from":[0,206],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[350,206]},
+    {"from":[0,154.5],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[350,154.5]},
+    {"from":[0,103],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[350,103]},
+    {"from":[0,51.5],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[350,51.5]},
+    {"from":[0,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[350,0]},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[354,206],"text":"0"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[354,154.5],"text":"1"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[354,103],"text":"2"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[354,51.5],"text":"3"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[354,0],"text":"4"},
+    {"from":[0,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[0,223]},
+    {"from":[87.5,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[87.5,223]},
+    {"from":[175,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[175,223]},
+    {"from":[262.5,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[262.5,223]},
+    {"from":[350,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[350,223]},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[4,210],"text":"2026-12-03 00:00:00|j"},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[179,210],"text":"2026-12-03 12:00:00|j"},
+    {"ink":{"color":{"named":"blue"}},"kind":"fill","path":[["M",[0,190.55]],["L",[43.75,118.45]],["L",[87.5,182.825]],["L",[131.25,150.38]],["L",[175,206]],["L",[218.75,121.025]],["L",[262.5,167.89]],["L",[306.25,154.5]],["L",[350,191.58]],["L",[350,206]],["L",[306.25,206]],["L",[262.5,206]],["L",[218.75,206]],["L",[175,206]],["L",[131.25,206]],["L",[87.5,206]],["L",[43.75,206]],["L",[0,206]]]},
+    {"ink":{"color":{"named":"green"}},"kind":"fill","path":[["M",[0,169.435]],["L",[43.75,46.865]],["L",[87.5,156.045]],["L",[131.25,121.54]],["L",[175,195.7]],["L",[218.75,51.5]],["L",[262.5,130.81]],["L",[306.25,128.75]],["L",[350,191.58]],["L",[350,191.58]],["L",[306.25,154.5]],["L",[262.5,167.89]],["L",[218.75,121.025]],["L",[175,206]],["L",[131.25,150.38]],["L",[87.5,182.825]],["L",[43.75,118.45]],["L",[0,190.55]]]},
+    {"center":[4,233.5],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":8,"symbol":"circle"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[13,233.5],"text":"Harbor"},
+    {"center":[61,233.5],"ink":{"color":{"named":"green"}},"kind":"symbol","side":8,"symbol":"circle"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[70,233.5],"text":"Bay"}
+  ],
+  "warnings": []
+}

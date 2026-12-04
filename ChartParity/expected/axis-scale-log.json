@@ -1,0 +1,21 @@
+{
+  "cleaned": {"chartYScale":{"domain":[1,1000],"type":"log"},"columns":[{"name":"t","type":"number"},{"name":"v","type":"number"}],"content":[{"content":[{"type":"LineMark","x":{"label":"T","value":"$t"},"y":{"label":"V","value":"$v"}}],"type":"ForEach"}],"data":[[0,1],[1,2.154434690031884],[2,4.641588833612778],[3,10],[4,21.544346900318832],[5,46.4158883361278],[6,100],[7,215.44346900318845],[8,464.15888336127773],[9,1000]]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":false,"plot":[0,0,332,223],"x":{"domain":[0,10],"end":332,"kind":"numbers","start":0,"transform":"linear"},"xScroll":null,"y":{"domain":[1,1000],"end":0,"kind":"numbers","start":223,"transform":"log"},"yScroll":null},
+  "primitives": [
+    {"from":[0,223],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[332,223]},
+    {"from":[0,148.666667],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[332,148.666667]},
+    {"from":[0,74.333333],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[332,74.333333]},
+    {"from":[0,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[332,0]},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[336,223],"text":"1"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[336,148.666667],"text":"10"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[336,74.333333],"text":"100"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[336,0],"text":"1000"},
+    {"from":[0,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[0,240]},
+    {"from":[166,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[166,240]},
+    {"from":[332,0],"ink":{"text":0.15},"kind":"line","stroke":{"cap":"butt","dash":[3,3],"dashPhase":0,"join":"miter","miterLimit":10,"width":1},"to":[332,240]},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[4,227],"text":"0"},
+    {"alignment":[0,0],"ink":{"text":0.6},"kind":"text","position":[170,227],"text":"5"},
+    {"ink":{"color":{"named":"blue"}},"kind":"path","path":[["M",[0,223]],["L",[33.2,198.222222]],["L",[66.4,173.444444]],["L",[99.6,148.666667]],["L",[132.8,123.888889]],["L",[166,99.111111]],["L",[199.2,74.333333]],["L",[232.4,49.555556]],["L",[265.6,24.777778]],["L",[298.8,0]]],"stroke":{"cap":"round","dash":[],"dashPhase":0,"join":"round","miterLimit":10,"width":2}}
+  ],
+  "warnings": []
+}

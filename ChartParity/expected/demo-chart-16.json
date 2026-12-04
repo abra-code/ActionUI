@@ -1,0 +1,19 @@
+{
+  "cleaned": {"columns":["language",{"name":"count","type":"integer"}],"content":[{"content":[{"accessibilityLabel":"$language","accessibilityValue":"$count projects","angle":{"label":"Count","value":"$count"},"foregroundStyle":{"by":{"label":"Language","value":"$language"}},"type":"SectorMark"}],"type":"ForEach"}],"data":[["Swift",42],["Kotlin",31],["JavaScript",27],["Rust",12]]},
+  "geometry": {"annotations":[],"chart":[0,0,360,240],"hasSectors":true,"plot":[0,0,360,223],"x":{"end":360,"kind":"none","start":0,"transform":"linear"},"xScroll":null,"y":{"end":0,"kind":"none","start":223,"transform":"linear"},"yScroll":null},
+  "primitives": [
+    {"ink":{"color":{"named":"blue"}},"kind":"fill","path":[["M",[180,0]],["C",[209.571639,0],[237.9321,11.747288],[258.842406,32.657594]],["C",[279.752712,53.5679],[291.5,81.928361],[291.5,111.5]],["C",[291.5,141.071639],[279.752712,169.4321],[258.842406,190.342406]],["L",[180,111.5]],["Z"]]},
+    {"ink":{"color":{"named":"green"}},"kind":"fill","path":[["M",[258.842406,190.342406]],["C",[243.499896,205.684916],[224.01426,216.217621],[202.774096,220.649396]],["C",[181.533932,225.08117],[159.462188,223.219441],[139.264476,215.292423]],["C",[119.066763,207.365405],[101.620733,193.717551],[89.064963,176.02185]],["L",[180,111.5]],["Z"]]},
+    {"ink":{"color":{"named":"orange"}},"kind":"fill","path":[["M",[89.064963,176.02185]],["C",[72.578989,152.787043],[65.612267,124.123003],[69.594805,95.913377]],["C",[73.577342,67.703751],[88.207009,42.088615],[110.480887,24.32579]],["L",[180,111.5]],["Z"]]},
+    {"ink":{"color":{"named":"purple"}},"kind":"fill","path":[["M",[110.480887,24.32579]],["C",[130.229546,8.57676],[154.740517,0],[180,0]],["L",[180,111.5]],["Z"]]},
+    {"center":[4,233.5],"ink":{"color":{"named":"blue"}},"kind":"symbol","side":8,"symbol":"circle"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[13,233.5],"text":"Swift"},
+    {"center":[55,233.5],"ink":{"color":{"named":"green"}},"kind":"symbol","side":8,"symbol":"circle"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[64,233.5],"text":"Kotlin"},
+    {"center":[112,233.5],"ink":{"color":{"named":"orange"}},"kind":"symbol","side":8,"symbol":"circle"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[121,233.5],"text":"JavaScript"},
+    {"center":[193,233.5],"ink":{"color":{"named":"purple"}},"kind":"symbol","side":8,"symbol":"circle"},
+    {"alignment":[0,0.5],"ink":{"text":0.6},"kind":"text","position":[202,233.5],"text":"Rust"}
+  ],
+  "warnings": []
+}
