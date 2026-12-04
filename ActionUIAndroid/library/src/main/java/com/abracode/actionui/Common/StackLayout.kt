@@ -75,6 +75,8 @@ class StackChildData(
     val crossFill: Boolean = false,
     // A Spacer: a stack given no spacing puts none next to it (stackMeasurePolicy).
     val isSpacer: Boolean = false,
+    // A fill child offered its share with the rigid ones (StackChildSizing.sharedFirst).
+    val sharedFirst: Boolean = false,
 )
 
 private class StackChildDataModifier(val data: StackChildData) : ParentDataModifier {
@@ -192,6 +194,13 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         fill = fill,
         crossFill = crossFill,
         isSpacer = element.type == "Spacer",
+        // A lazy grid across its tracks: SwiftUI's stack offers it its share with the rigid children, in
+        // their order, before the flexible ones (measured on iOS, lazyvgrid-in-hstack-*,
+        // lazyhgrid-in-vstack-between-capped). A frame with a maximum along the stack (or an infinite
+        // size) is flexible itself and is ranked as such (measured on macOS: a LazyVGrid framed
+        // maxWidth infinity or 300 between two Colors capped at 50 takes the 284 they leave).
+        sharedFirst = fill && element.type == (if (horizontal) "LazyVGrid" else "LazyHGrid") &&
+            frame?.get(maxKey) == null && !isInfinity(fixedKey),
     )
 }
 
@@ -321,7 +330,7 @@ internal fun stackMeasurePolicy(
                 // Greedy: it will take the remainder, up to its frame's maximum. Measured after
                 // distribution.
                 val cap = d.maxMainDp?.let { it.dp.roundToPx() } ?: UNBOUNDED
-                sizings.add(StackChildSizing.of(minMain, minMain, cap))
+                sizings.add(StackChildSizing.of(minMain, minMain, cap, sharedFirst = d.sharedFirst))
             }
             fixedMain != null -> {
                 placeables[i] = m.measure(

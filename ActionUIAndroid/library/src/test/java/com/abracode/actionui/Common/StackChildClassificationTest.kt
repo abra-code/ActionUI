@@ -219,4 +219,19 @@ class StackChildClassificationTest {
         val greedyBar = element("""{"type":"Color","properties":{"frame":{"width":60,"height":50}},"safeAreaInset":{"type":"Color"}}""")
         assertTrue("a filling bar makes the whole fill, with no cap", stackChildDataFor(greedyBar, horizontal = false).let { it.fill && it.maxMainDp == null })
     }
+
+    // A lazy grid across its tracks is shared first, unless a frame maximum along the stack makes it
+    // flexible (measured on macOS: framed maxWidth infinity or 300 between two capped Colors, it takes
+    // the room they leave; framed minWidth 100, a third, as unframed).
+    @Test
+    fun `a lazy grid is shared first unless its frame has a maximum along the stack`() {
+        val grid = """{"type":"LazyVGrid","properties":{"columns":[{"flexible":true}]%s}}"""
+        assertTrue(stackChildDataFor(element(grid.format("")), horizontal = true).let { it.fill && it.sharedFirst })
+        assertTrue(stackChildDataFor(element(grid.format(""","frame":{"minWidth":100}""")), horizontal = true).sharedFirst)
+        assertFalse(stackChildDataFor(element(grid.format(""","frame":{"maxWidth":"infinity"}""")), horizontal = true).sharedFirst)
+        assertFalse(stackChildDataFor(element(grid.format(""","frame":{"maxWidth":300}""")), horizontal = true).sharedFirst)
+        assertFalse("a LazyVGrid does not fill a VStack", stackChildDataFor(element(grid.format("")), horizontal = false).sharedFirst)
+        val hgrid = element("""{"type":"LazyHGrid","properties":{"rows":[{"flexible":true}],"frame":{"maxHeight":"infinity"}}}""")
+        assertFalse(stackChildDataFor(hgrid, horizontal = false).sharedFirst)
+    }
 }

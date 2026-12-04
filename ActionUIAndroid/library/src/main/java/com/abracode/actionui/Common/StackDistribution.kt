@@ -50,19 +50,28 @@ const val UNBOUNDED: Int = Int.MAX_VALUE
  * @param ideal the child's preferred/content main-axis size (maxIntrinsic, or a fixed/ideal frame size); also the upper bound for a rigid child.
  * @param max the largest main-axis size the child accepts: [ideal] for a rigid child, a finite cap for `maxWidth: N`, or [UNBOUNDED] for a greedy child.
  *
+ * @param sharedFirst a flexible child SwiftUI ranks as rigid (no flexibility), though it takes whatever
+ *   share it is offered: a lazy grid across its tracks (measured on iOS, lazyvgrid-in-hstack-*: a
+ *   LazyVGrid between two Colors capped at 50 takes a third of the room; before a Color fixed at 300
+ *   it takes half and the row overflows; after it, what the Color leaves). It is offered room with
+ *   the rigid children, in their order, before every flexible one.
+ *
  * Values are coerced into a consistent order (`0 <= min <= ideal <= max`) so a
  * stray intrinsic can never make distribution throw mid-layout.
  */
-class StackChildSizing private constructor(val min: Int, val ideal: Int, val max: Int) {
+class StackChildSizing private constructor(val min: Int, val ideal: Int, val max: Int, val sharedFirst: Boolean) {
     /** SwiftUI's ordering metric: how much the child can grow above its minimum. */
     val flexibility: Long get() = max.toLong() - min.toLong()
 
+    /** The order children are offered room in: by [flexibility], a [sharedFirst] one as rigid (0). */
+    internal val shareOrder: Long get() = if (sharedFirst) 0L else flexibility
+
     companion object {
-        fun of(min: Int, ideal: Int, max: Int): StackChildSizing {
+        fun of(min: Int, ideal: Int, max: Int, sharedFirst: Boolean = false): StackChildSizing {
             val lo = min.coerceAtLeast(0)
             val id = ideal.coerceAtLeast(lo)
             val hi = max.coerceAtLeast(id)
-            return StackChildSizing(lo, id, hi)
+            return StackChildSizing(lo, id, hi, sharedFirst)
         }
     }
 
@@ -105,7 +114,7 @@ fun distributeMainAxis(
         }
         // Least-flexible first. A stable sort keeps input order among equal-flex
         // children, so two `maxWidth:infinity` siblings split deterministically.
-        val order = group.sortedBy { children[it].flexibility }
+        val order = group.sortedBy { children[it].shareOrder }
         var remainingCount = group.size
         for (idx in order) {
             val c = children[idx]

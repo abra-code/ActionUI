@@ -707,9 +707,9 @@ private fun Modifier.applyFrameContentAlignment(
         // A labeled control in a frame with a width is handed that width, so it spreads as a Material list
         // item, as with a flexible frame below; a frame with only a height leaves it compact.
         val labeled = element != null && element.type in ActionUIRegistry.coreTypes && isLabeledControl(element)
-        val keepWidth = (content != null && expandsAlong(content, horizontal = true, stackHorizontal = null)) ||
+        val keepWidth = (content != null && !sharesOfferedRoom(content) && expandsAlong(content, horizontal = true, stackHorizontal = null)) ||
             (labeled && frame["width"] != null)
-        val keepHeight = content != null && expandsAlong(content, horizontal = false, stackHorizontal = null)
+        val keepHeight = content != null && !sharesOfferedRoom(content) && expandsAlong(content, horizontal = false, stackHorizontal = null)
         val bias = alignment as? BiasAlignment
         return when {
             keepWidth && keepHeight -> this
@@ -729,13 +729,23 @@ private fun Modifier.applyFrameContentAlignment(
         if (element != null && element.type in ActionUIRegistry.coreTypes && !keepsFrameSize(element)) {
             val content = element.copy(properties = element.properties?.let { JsonObject(it - "frame") })
             var m: Modifier = this
-            if (!expandsAlong(content, horizontal = true, stackHorizontal = null)) m = m.wrapContentWidth()
-            if (!expandsAlong(content, horizontal = false, stackHorizontal = null)) m = m.wrapContentHeight()
+            val shares = sharesOfferedRoom(content)
+            if (shares || !expandsAlong(content, horizontal = true, stackHorizontal = null)) m = m.wrapContentWidth()
+            if (shares || !expandsAlong(content, horizontal = false, stackHorizontal = null)) m = m.wrapContentHeight()
             return m
         }
     }
     return this
 }
+
+/**
+ * An HStack or VStack: offered the frame's room with no minimum, its stack layout shares that room among
+ * its children and is as large as they take, filling it when they fill it - so the frame wraps it and
+ * places it at the frame's alignment. Handed the room exactly, it was that large even where its children
+ * left some unused (measured on iOS, lazyvgrid-fixed-column-in-hstack-beside-capped: a lazy grid shared first, the
+ * capped Color beside it leaves room, and the stack is centered in its frame).
+ */
+private fun sharesOfferedRoom(content: ActionUIElement): Boolean = content.type == "HStack" || content.type == "VStack"
 
 /** Types a flexible frame without `alignment` keeps handing its size to (see applyFrameContentAlignment). */
 private val FRAME_KEEPS_SIZE = setOf("LoadableView", "Toggle", "Stepper", "DatePicker", "ColorPicker")

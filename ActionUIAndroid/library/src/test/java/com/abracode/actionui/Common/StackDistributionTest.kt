@@ -194,4 +194,36 @@ class StackDistributionTest {
         )
         assertTrue(sizes.contentEquals(intArrayOf(80, 40, 80)))
     }
+
+    // A lazy grid is offered its share before the other flexible children (fixture
+    // lazyvgrid-in-hstack-between-capped on iOS: between two Colors capped at 50 it takes a third).
+    @Test
+    fun aSharedFirstChildTakesItsShareBeforeCappedSiblings() {
+        val sizes = distributeMainAxis(
+            listOf(
+                StackChildSizing.of(0, 0, 50),
+                StackChildSizing.of(0, 0, UNBOUNDED, sharedFirst = true),
+                StackChildSizing.of(0, 0, 50),
+            ),
+            available = 400, totalSpacing = 16,
+        )
+        assertTrue(sizes.contentEquals(intArrayOf(50, 128, 50)))
+    }
+
+    // A shared-first child ties with rigid ones, in input order (fixtures lazyvgrid-in-hstack-before-fixed
+    // and -after-fixed on iOS): before a Color fixed at 300 it takes half and the row overflows; after
+    // it, what the Color leaves.
+    @Test
+    fun aSharedFirstChildTiesWithRigidOnesInOrder() {
+        val before = distributeMainAxis(
+            listOf(StackChildSizing.of(0, 0, UNBOUNDED, sharedFirst = true), StackChildSizing.of(300, 300, 300)),
+            available = 400, totalSpacing = 8,
+        )
+        assertTrue(before.contentEquals(intArrayOf(196, 300)))
+        val after = distributeMainAxis(
+            listOf(StackChildSizing.of(300, 300, 300), StackChildSizing.of(0, 0, UNBOUNDED, sharedFirst = true)),
+            available = 400, totalSpacing = 8,
+        )
+        assertTrue(after.contentEquals(intArrayOf(300, 92)))
+    }
 }

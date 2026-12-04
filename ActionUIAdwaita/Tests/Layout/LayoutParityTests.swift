@@ -23,15 +23,20 @@ final class LayoutParityTests: XCTestCase {
     /// Fixtures GTK does not match yet, with the reason. A fixture that starts to match fails the
     /// test until it is removed here.
     private static let knownDifferences: [String: String] = [
+        "lazyhgrid-in-vstack-between-capped": lazyGridInRowReason,
+        "lazyvgrid-fixed-column-in-hstack-beside-capped": lazyGridInRowReason,
+        "lazyvgrid-in-hstack-before-fixed": lazyGridInRowReason,
         "lazyvgrid-in-hstack-beside-flexible": lazyGridInRowReason,
+        "lazyvgrid-in-hstack-between-capped": lazyGridInRowReason,
     ]
 
-    /// SwiftUI's HStack offers a LazyVGrid its share before a sibling that can shrink, though the
-    /// grid takes all it is offered (likely because its ideal width is small; not probed): it keeps
-    /// an even share and the sibling takes only what it needs of the rest, the pair centered (of 392
-    /// points the grid keeps 196, the sibling takes 50). Beside a fixed sibling the grid gets the
-    /// rest, as GTK's does. GTK's grid expands, so it is offered the rest last.
-    private static let lazyGridInRowReason = "SwiftUI's HStack offers a LazyVGrid its share before a sibling that can shrink (likely because its ideal width is small), and the grid keeps all of it; the sibling takes only what it needs of the rest and the pair is centered; GTK's grid expands and gets the rest"
+    /// SwiftUI's HStack ranks a LazyVGrid (a VStack a LazyHGrid) as having no flexibility, though the
+    /// grid takes all it is offered (measured on iOS and macOS, lazyvgrid-in-hstack-*,
+    /// lazyhgrid-in-vstack-between-capped): it is offered an even share with the rigid siblings, in
+    /// their order, before the flexible ones. Between two Colors capped at 50 it keeps a third of the
+    /// room and the row is centered; before a Color fixed at 300 it keeps half and the row overflows;
+    /// after it, it gets the rest, as GTK's does. GTK's grid expands, so it is offered the rest last.
+    private static let lazyGridInRowReason = "SwiftUI's stack offers a lazy grid its share with the rigid siblings, before the flexible ones, and the grid keeps all of it; a capped sibling takes only what it needs of the rest and the row is centered; GTK's grid expands and gets the rest"
 
     /// Frames may differ by this much: SwiftUI places at fractions of a point, GTK whole pixels.
     private static let tolerance = 1.0
