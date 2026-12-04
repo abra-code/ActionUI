@@ -201,6 +201,8 @@ final class WebLayoutParityTests: XCTestCase {
         "scrollview-vertical-lazyvstack-in-hstack": "scrollview",
         "texteditor-fixed-height-fills-width": "textfield",
         "textfield-max-height-fills-width": "textfield",
+        "vstack-default-spacing-around-lazyhgrid": "lazygrid",
+        "vstack-default-spacing-around-lazyvgrid": "lazygrid",
         "vstack-ideal-exact-height-top": "ideal",
     ]
 

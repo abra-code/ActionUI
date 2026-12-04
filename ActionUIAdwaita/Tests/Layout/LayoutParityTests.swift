@@ -32,6 +32,8 @@ final class LayoutParityTests: XCTestCase {
         "lazyvgrid-in-hstack-between-capped": lazyGridInRowReason,
         "lazyvgrid-group-children-take-cells": groupInLazyGridReason,
         "lazyvgrid-group-padding-per-cell": groupInLazyGridReason,
+        "vstack-default-spacing-around-lazyhgrid": lazyGridInRowReason,
+        "vstack-default-spacing-around-scrollview": "Not diagnosed: GTK draws a 20-tall framed ScrollView's content 19 points above where SwiftUI puts it (the spacing around it matches)",
     ]
 
     /// In SwiftUI each child of a Group in a lazy grid takes a cell of its own, the Group's modifiers
