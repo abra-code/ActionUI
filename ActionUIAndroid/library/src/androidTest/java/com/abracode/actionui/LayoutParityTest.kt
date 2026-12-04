@@ -71,8 +71,6 @@ class LayoutParityTest {
         "form-text-row-spacing" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-title-on-content-bottom" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-titled-rows-on-baselines" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
-        "geometry-in-scrollview" to "not diagnosed yet",
-        "geometry-overflow-center" to "not diagnosed yet",
         "hstack-baseline-frame-bottom" to "padding with a fixed frame: Android draws the Color at the frame's height (iOS: the padding is inside the frame)",
         "ignoressafearea-child-under-inset" to "a child of the content that ignores the safe area reaches under the inset view on iOS; here it stays within the content: not modeled",
         "ignoressafearea-fixed-at-edges" to "a fixed decoration that ignores the safe area and is aligned to a leading inset reaches into the inset on iOS (aligned to a bottom inset, or centered, it does not): not modeled",

@@ -1,12 +1,13 @@
 package com.abracode.actionui.Views
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIRegistry
@@ -14,6 +15,7 @@ import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Common.fillOfferedOrIdeal
 import com.abracode.actionui.Common.parseAlignment
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
@@ -29,11 +31,10 @@ import kotlinx.serialization.json.contentOrNull
  *
  * **Greedy, like the shapes.** SwiftUI's GeometryReader expands to fill all the
  * space its parent offers regardless of its content's size, so like `ShapeView`
- * it declares [fillMaxSize] - the element states its SwiftUI sizing nature
+ * it declares [fillOfferedOrIdeal] - the element states its SwiftUI sizing nature
  * (widgets wrap, greedy elements fill), expanding through any
- * `wrapContentSize` a fixed `frame` applies. On an unbounded axis (a vertical
- * scroller's height) there is nothing to fill and the box wraps its content;
- * give it an explicit `frame` there, the usual bounded-height stance.
+ * `wrapContentSize` a fixed `frame` applies. On an axis offered no limit (a vertical
+ * scroller's height) it takes SwiftUI's ideal size, 10, and its content overflows it.
  *
  * **Observable contract** (Apple's, key for key): `states["size"]` holds the
  * container's current `[width, height]` as a two-element `List<Double>`,
@@ -74,20 +75,47 @@ object GeometryReader : ActionUIViewConstruction {
         val content = element.content
         val builder = content?.let { ActionUIRegistry.lookup(it.type) }
 
-        Box(
+        // As SwiftUI's GeometryReader (measured on iOS, geometry-*): it fills what it is offered, taking the
+        // ideal 10 along an axis offered no limit (in a ScrollView); its content is offered its size and
+        // placed at the alignment where it fits, and from the top leading corner along an axis where it is
+        // larger than the reader (it overflows to the trailing / bottom side).
+        Layout(
+            content = {
+                if (content != null && builder != null) {
+                    ProvideTextStyleEnvironment(content.properties, logger) {
+                        builder.BuildViewWithModifiers(content, Modifier)
+                    }
+                }
+            },
             modifier = modifier
-                .fillMaxSize()
+                .fillOfferedOrIdeal()
                 .onSizeChanged { size ->
                     val reported = geometrySizeState(size.width, size.height, density)
                     if (viewModel != null && viewModel.states["size"] != reported) {
                         viewModel.states["size"] = reported
                     }
                 },
-            contentAlignment = alignment,
-        ) {
-            if (content != null && builder != null) {
-                ProvideTextStyleEnvironment(content.properties, logger) {
-                    builder.BuildViewWithModifiers(content, Modifier)
+        ) { measurables, constraints ->
+            // fillOfferedOrIdeal hands a fixed size; an intrinsic query (IntrinsicSize, a Material
+            // DropdownMenu) measures this policy with an unbounded axis, which layout() refuses.
+            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
+            val height = if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight
+            val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+            layout(width, height) {
+                placeables.forEach { p ->
+                    // A placeable larger than its constraints reports the constrained size and centers its
+                    // content on it: count its real size and place it half its excess further on.
+                    val realWidth = maxOf(p.width, p.measuredWidth)
+                    val realHeight = maxOf(p.height, p.measuredHeight)
+                    // In left-to-right terms: placeRelative mirrors it in a right-to-left layout.
+                    val aligned = alignment.align(IntSize(realWidth, realHeight), IntSize(width, height), LayoutDirection.Ltr)
+                    val x = if (realWidth > width) 0 else aligned.x
+                    val y = if (realHeight > height) 0 else aligned.y
+                    // Compose centers the content with the half excess rounded toward zero; mirrored, the other
+                    // half lines its leading (right) edge up with the reader's.
+                    val excessX = maxOf(0, p.measuredWidth - p.width)
+                    val offsetX = if (layoutDirection == LayoutDirection.Rtl) excessX - excessX / 2 else excessX / 2
+                    p.placeRelative(x + offsetX, y + maxOf(0, (p.measuredHeight - p.height) / 2))
                 }
             }
         }
