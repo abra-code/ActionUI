@@ -32,6 +32,7 @@ final class LayoutParityTests: XCTestCase {
         "lazyvgrid-in-hstack-between-capped": lazyGridInRowReason,
         "lazyvgrid-group-children-take-cells": groupInLazyGridReason,
         "lazyvgrid-group-padding-per-cell": groupInLazyGridReason,
+        "textfield-own-background-height": "A TextField with its own background and padding: SwiftUI draws the plain field, a line of text inside the author's box (52 on macOS); GTK's entry keeps its own frame and 34-pixel minimum inside the padding (62)",
         "vstack-default-spacing-around-lazyhgrid": lazyGridInRowReason,
         "vstack-default-spacing-around-scrollview": "Not diagnosed: GTK draws a 20-tall framed ScrollView's content 19 points above where SwiftUI puts it (the spacing around it matches)",
     ]

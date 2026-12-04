@@ -1,7 +1,12 @@
 package com.abracode.actionui.Views
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
@@ -10,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -135,15 +142,40 @@ internal fun TextInputField(
     val fireAction: (String?) -> Unit = { id ->
         if (id != null) dispatch.fire(id, viewID = element.id, viewPartID = 0)
     }
+    val onValueChange: (String) -> Unit = { new ->
+        if (new != text) {
+            if (viewModel != null) viewModel.value = new else localText = new
+            fireAction(valueChangeActionID)
+        }
+    }
+    val keyboardOptions = KeyboardOptions(
+        keyboardType = keyboardType,
+        imeAction = if (isVertical) ImeAction.Default else ImeAction.Done,
+    )
+
+    // A field the author gave its own background (a `background` color or view) is drawn plain, as
+    // SwiftUI's plain field style draws only what the JSON asks for (owner, 2026-12-04): the Material
+    // outline inside the author's box was a second frame. Its placeholder is the prompt, else the title,
+    // as SwiftUI shows a plain field's title while it is empty.
+    if (hasOwnBackground(element)) {
+        PlainTextInput(
+            text = text,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            placeholder = prompt ?: title.takeIf { it.isNotEmpty() },
+            singleLine = !isVertical,
+            minLines = minLines,
+            maxLines = maxLines,
+            visualTransformation = visualTransformation,
+            keyboardOptions = keyboardOptions,
+            onDone = { fireAction(actionID) },
+        )
+        return
+    }
 
     OutlinedTextField(
         value = text,
-        onValueChange = { new ->
-            if (new != text) {
-                if (viewModel != null) viewModel.value = new else localText = new
-                fireAction(valueChangeActionID)
-            }
-        },
+        onValueChange = onValueChange,
         modifier = modifier,
         // SwiftUI `.disabled` (set here or on any ancestor) -> M3 `enabled`.
         enabled = LocalActionUIEnabled.current,
@@ -153,11 +185,64 @@ internal fun TextInputField(
         minLines = minLines,
         maxLines = maxLines,
         visualTransformation = visualTransformation,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = keyboardType,
-            imeAction = if (isVertical) ImeAction.Default else ImeAction.Done,
-        ),
+        keyboardOptions = keyboardOptions,
         keyboardActions = KeyboardActions(onDone = { fireAction(actionID) }),
+    )
+}
+
+/** Whether the author gave the field its own background: a `background` color, or a background view. */
+internal fun hasOwnBackground(element: ActionUIElement): Boolean =
+    element.properties?.get("background") != null || element.background != null
+
+/**
+ * A text input with no chrome of its own, SwiftUI's plain field style: the text, or [placeholder] in the
+ * secondary color while it is empty, in the body style with the inherited font over it and the current content color; the cursor in the
+ * theme's primary color. Its frame, padding and background come from the element's own properties.
+ */
+@Composable
+private fun PlainTextInput(
+    text: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+    placeholder: String?,
+    singleLine: Boolean,
+    minLines: Int,
+    maxLines: Int,
+    visualTransformation: VisualTransformation,
+    keyboardOptions: KeyboardOptions,
+    onDone: () -> Unit,
+) {
+    val enabled = LocalActionUIEnabled.current
+    val colors = MaterialTheme.colorScheme
+    val baseColor = LocalContentColor.current.takeIf { it != Color.Unspecified } ?: colors.onSurface
+    // The body style with LocalTextStyle over it: LocalTextStyle carries the author's `font` and
+    // multilineTextAlignment (OutlinedTextField's default textStyle is LocalTextStyle too); under
+    // MaterialTheme it already is bodyLarge, so the merge only matters where no theme provides one.
+    val textStyle = MaterialTheme.typography.bodyLarge.merge(LocalTextStyle.current)
+        .copy(color = if (enabled) baseColor else baseColor.copy(alpha = 0.38f))
+    BasicTextField(
+        value = text,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        textStyle = textStyle,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        cursorBrush = SolidColor(colors.primary),
+        decorationBox = { inner ->
+            // The field's width reaches the text and the placeholder, so a centered or trailing
+            // multilineTextAlignment lines up across the whole field, not within the text's own width.
+            Box(propagateMinConstraints = true) {
+                if (text.isEmpty() && placeholder != null) {
+                    M3Text(placeholder, style = textStyle.copy(color = colors.onSurfaceVariant))
+                }
+                inner()
+            }
+        },
     )
 }
 
