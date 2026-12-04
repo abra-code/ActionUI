@@ -12,6 +12,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.unit.Constraints
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIViewConstruction
@@ -354,7 +362,33 @@ private fun BoxScope.decorationModifier(
     val alignment = resolveDecorationAlignment(properties, key, logger)
     val frame = decoration.properties?.get("frame") as? JsonObject
     val hasFixedFrame = frame != null && (frame["width"] != null || frame["height"] != null)
-    return Modifier.matchParentSize().wrapContentSize(alignment, unbounded = hasFixedFrame)
+    return Modifier.matchParentSize().then(NoDecorationIntrinsics).wrapContentSize(alignment, unbounded = hasFixedFrame)
+}
+
+/**
+ * A decoration answers every intrinsic query with 0 without asking its content. The Box measures it at
+ * the carrier's size (matchParentSize) and never sizes itself by it, so the answer is discarded anyway;
+ * but Compose's default Box intrinsics still query it, and a lazy list or another subcomposed layout in
+ * it (an `overlay` List) threw when an HStack read a decorated Text's or Button's intrinsic widths to
+ * wrap it (StackLayout.kt, compressible children).
+ */
+private object NoDecorationIntrinsics : ModifierNodeElement<NoIntrinsicsNode>() {
+    override fun create() = NoIntrinsicsNode()
+    override fun update(node: NoIntrinsicsNode) = Unit
+    override fun hashCode(): Int = 0
+    override fun equals(other: Any?): Boolean = other === this
+}
+
+private class NoIntrinsicsNode : Modifier.Node(), LayoutModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int = 0
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int = 0
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int = 0
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int = 0
 }
 
 /**

@@ -68,6 +68,21 @@ class StackChildClassificationTest {
         assertFalse(stackChildDataFor(element(t), horizontal = true).fill)
     }
 
+    @Test
+    fun `a Text, Button, Label or Link can wrap in an HStack, not in a VStack or with a size along the row`() {
+        for (type in listOf("Text", "Button", "Label", "Link")) {
+            assertTrue(type, stackChildDataFor(element("""{"type":"$type"}"""), horizontal = true).compressible)
+            assertFalse(type, stackChildDataFor(element("""{"type":"$type"}"""), horizontal = false).compressible)
+        }
+        // A minimum alone keeps it compressible (no narrower than the minimum).
+        assertTrue(stackChildDataFor(element("""{"type":"Text","properties":{"frame":{"minWidth":80}}}"""), horizontal = true).compressible)
+        for (frame in listOf("""{"width":80}""", """{"maxWidth":80}""", """{"maxWidth":"infinity"}""")) {
+            assertFalse(frame, stackChildDataFor(element("""{"type":"Text","properties":{"frame":$frame}}"""), horizontal = true).compressible)
+        }
+        assertFalse(stackChildDataFor(element("""{"type":"Text","properties":{"weight":1}}"""), horizontal = true).compressible)
+        assertFalse(stackChildDataFor(element("""{"type":"Image"}"""), horizontal = true).compressible)
+    }
+
     // Flexible views (expandsAlong), against SwiftUI on iOS (LayoutParity/expected-ios).
 
     @Test

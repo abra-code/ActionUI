@@ -80,6 +80,10 @@ class StackChildData(
     // A fill child measured as it is offered its share, taking what its own children take of it: an
     // HStack in an HStack or a VStack in a VStack, with no frame along the stack (stackMeasurePolicy).
     val takesWhatItNeeds: Boolean = false,
+    // A child that can be narrower than its natural width by wrapping its text (a Text, a Button, a Label,
+    // a Link in an HStack): offered its share in SwiftUI's order and measured at it, so in a row too tight
+    // for every child's natural width its text wraps, as SwiftUI's does (stackMeasurePolicy).
+    val compressible: Boolean = false,
 )
 
 private class StackChildDataModifier(val data: StackChildData) : ParentDataModifier {
@@ -120,6 +124,16 @@ internal fun StackSlot(data: StackChildData, content: @Composable () -> Unit) {
  * it stays main-greedy in either orientation. See stackChildDataFor.
  */
 private val GREEDY_LEAF_TYPES = setOf("TextField", "SecureField", "TextEditor")
+
+/**
+ * The element types whose text wraps when an HStack offers them less than their natural width, as
+ * SwiftUI's do (measured on iOS: a long Text beside a Color wraps at about half the row; three bordered
+ * Buttons too wide for the row share it, their titles on several lines). Their narrowest and widest sizes
+ * come from Compose's intrinsic measurements, which a lazy list or a subcomposed layout would throw on,
+ * so the set lists only views that support them (a decoration around one answers them without asking
+ * its content: Helpers/ViewModifierHelper.kt, NoDecorationIntrinsics).
+ */
+private val COMPRESSIBLE_TYPES = setOf("Text", "Button", "Label", "Link")
 
 /**
  * Builds the [StackChildData] for [element] in a stack of the given axis, by
@@ -212,6 +226,7 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         // ProgressView, a resizable Image) left it short of its share. A weight makes it fill.
         takesWhatItNeeds = fill && element.type == (if (horizontal) "HStack" else "VStack") &&
             props?.get("weight") == null && listOf(fixedKey, minKey, maxKey).none { frame?.get(it) != null },
+        compressible = horizontal && !fill && fixed == null && element.type in COMPRESSIBLE_TYPES,
     )
 }
 
@@ -343,6 +358,14 @@ internal fun stackMeasurePolicy(
                 val cap = d.maxMainDp?.let { it.dp.roundToPx() } ?: UNBOUNDED
                 sizings.add(StackChildSizing.of(minMain, minMain, cap, sharedFirst = d.sharedFirst))
             }
+            d?.compressible == true && mainBounded -> {
+                // Its text can wrap: from its narrowest (its longest word) to its natural width, read
+                // from its intrinsics (no measurement), and measured at its share when it is offered
+                // one below (distributeMainAxis's take), in SwiftUI's order.
+                val narrowest = maxOf(m.minIntrinsicWidth(crossMax), minMain)
+                val widest = maxOf(m.maxIntrinsicWidth(crossMax), narrowest)
+                sizings.add(StackChildSizing.of(narrowest, widest, widest))
+            }
             fixedMain != null -> {
                 placeables[i] = m.measure(
                     if (d?.crossFill == true && crossMax != Constraints.Infinity) pinnedConstraints(fixedMain)
@@ -372,7 +395,16 @@ internal fun stackMeasurePolicy(
         // shorter than its minimum, and takes what its children take; the rest stays for the others.
         distributeMainAxis(sizings, mainMax, totalSpacing, spacers) { i, share ->
             val d = measurables[i].parentData as? StackChildData
-            if (placeables[i] != null || d?.takesWhatItNeeds != true) return@distributeMainAxis share
+            if (placeables[i] != null) return@distributeMainAxis share
+            // A child whose text can wrap is measured at its share and takes what it needs of it (its
+            // wrapped width); the rest stays for the children offered room after it.
+            if (d?.compressible == true) {
+                val minMain = minOf(d.minMainDp?.let { it.dp.roundToPx() } ?: 0, share)
+                val p = measurables[i].measure(Constraints(minWidth = minMain, maxWidth = share, minHeight = 0, maxHeight = crossMax))
+                placeables[i] = p
+                return@distributeMainAxis p.mainSize()
+            }
+            if (d?.takesWhatItNeeds != true) return@distributeMainAxis share
             val minMain = minOf(d.minMainDp?.let { it.dp.roundToPx() } ?: 0, share)
             val p = measurables[i].measure(
                 if (horizontal) Constraints(minWidth = minMain, maxWidth = share, minHeight = 0, maxHeight = crossMax)
