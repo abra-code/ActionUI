@@ -89,9 +89,9 @@ internal fun isNavigationContainer(elementType: String): Boolean =
  * keeps existing JSON files working unchanged. [WindowModel] logs a deprecation warning
  * naming the element when it sees one.
  *
- * Order is only meaningful against the SCREEN's own items, which are applied first so
- * the persistent ones sit at the outer edge of each slot; between these two keys it is
- * unspecified, and a window's JSON should use one or the other, never both. Pure.
+ * Order is only meaningful against the SCREEN's own items, which come after these in each
+ * slot ([resolveToolbar]); between these two keys it is unspecified, and a window's JSON
+ * should use one or the other, never both. Pure.
  */
 internal fun persistentToolbarItems(element: ActionUIElement): List<ActionUIElement> =
     element.persistentToolbar.orEmpty() + element.toolbar.orEmpty()
@@ -198,9 +198,12 @@ internal data class ToolbarBuckets(
  * the item's placement slot. Unsupported placements are dropped (warned).
  *
  * The screen's own items are read through [screenToolbarItems], so a nested navigation
- * container's `toolbar` is not mistaken for a screen toolbar, and they are bucketed
- * FIRST: within a slot the persistent items then sit at the outer edge, keeping the same
- * absolute corner as screens change. Both bars are one bar, as on Apple.
+ * container's `toolbar` is not mistaken for a screen toolbar. Within a slot the persistent
+ * items come FIRST, then the screen's, each in its authored order, as SwiftUI lists them
+ * (measured on iOS and macOS: a toolbar applied outside the screen's own comes first, on the
+ * leading and the trailing side alike). Both bars are one bar, as on Apple. The principal slot
+ * shows its first item, so a container's principal item wins over a screen's, as on iOS
+ * (measured; macOS shows both, the container's first).
  *
  * Pure (logging aside), so it is unit-testable.
  */
@@ -214,7 +217,7 @@ internal fun resolveToolbar(
     val trailing = mutableListOf<ActionUIElement>()
     val overflow = mutableListOf<ActionUIElement>()
     val bottom = mutableListOf<ActionUIElement>()
-    (screenToolbarItems(element) + persistentItems).forEach { item ->
+    (persistentItems + screenToolbarItems(element)).forEach { item ->
         val placement = item.properties?.stringProperty("placement")
         val contents = if (item.type == "ToolbarItemGroup") item.children.orEmpty() else listOfNotNull(item.content)
         when (resolveToolbarSlot(placement)) {
@@ -243,7 +246,7 @@ internal fun resolveToolbar(
  * height under a scrolling host (see [[android-bounded-height-scroll]]).
  *
  * [persistentItems] are the enclosing navigation container's items ([LocalPersistentToolbarItems]),
- * merged into this same bar after [element]'s own - one bar per screen, never two.
+ * merged into this same bar before [element]'s own in each slot - one bar per screen, never two.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

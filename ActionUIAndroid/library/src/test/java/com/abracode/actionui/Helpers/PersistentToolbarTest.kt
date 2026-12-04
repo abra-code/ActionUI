@@ -106,16 +106,25 @@ class PersistentToolbarTest {
     }
 
     @Test
-    fun `resolveToolbar puts the persistent items after the screen's own in the same slot`() {
-        // One bar, not two, and the persistent item keeps the outer edge as screens change.
+    fun `resolveToolbar puts the persistent items before the screen's own in the same slot`() {
+        // One bar, not two. As SwiftUI lists them (measured on iOS and macOS): the container's
+        // items first, then the screen's, each in its authored order, on either side of the bar.
         val logger = CapturingLogger()
         val screen = ActionUIElement(
             id = 2, type = "VStack",
-            toolbar = listOf(item("topBarTrailing", 41, "DSTA")),
+            toolbar = listOf(
+                item("topBarTrailing", 41, "DSTA"), item("topBarTrailing", 42, "DSTB"),
+                item("topBarLeading", 43, "DSTL"),
+            ),
         )
-        val buckets = resolveToolbar(screen, logger, listOf(item("topBarTrailing", 61, "PERS")))
+        val persistent = listOf(
+            item("topBarTrailing", 61, "PERS"), item("topBarTrailing", 62, "PERS2"),
+            item("topBarLeading", 63, "PERSL"),
+        )
+        val buckets = resolveToolbar(screen, logger, persistent)
 
-        assertEquals(listOf(41, 61), buckets.trailing.map { it.id })
+        assertEquals(listOf(61, 62, 41, 42), buckets.trailing.map { it.id })
+        assertEquals(listOf(63, 43), buckets.leading.map { it.id })
         assertTrue(logger.warnings.isEmpty())
     }
 

@@ -71,7 +71,7 @@
         }
       ],
       "children": [
-        { "type": "Text", "id": 501, "properties": { "text": "This screen declares Edit (trailing) and Share (overflow). Sync sits beside Edit, after it, so the persistent item keeps the outer edge as screens change." } }
+        { "type": "Text", "id": 501, "properties": { "text": "This screen declares Edit (trailing) and Share (overflow). Sync sits beside Edit, before it: the container's items come first in each slot, as in SwiftUI." } }
       ]
     },
     {
