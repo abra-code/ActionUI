@@ -21,8 +21,8 @@
  The pages follow the path: a path that grows by one pushes (animated), one that shrinks pops back
  (animated), anything else replaces the stack. The toolbars of the views on a page show in its
  header bar (ScreenBar, NodeToolbar); the stack's persistentToolbar (and its toolbar, the deprecated
- alias) shows on every page, at the outer edge of the bar, after a split view's when the stack is its
- detail.
+ alias) shows on every page, first in each slot of the bar, after a split view's when the stack is
+ its detail.
 */
 
 #if canImport(FoundationEssentials)

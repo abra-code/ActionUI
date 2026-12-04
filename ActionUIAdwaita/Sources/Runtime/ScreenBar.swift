@@ -9,9 +9,9 @@
  Each view's items are a contribution, kept in the order the views first contributed: the leading
  items in a box at the start of the bar, the trailing ones in a box at its end, the principal ones
  in place of the title. A slot with no items takes no room; without principal items the bar shows
- its title again. A navigation container's persistent items are an outer contribution: at the outer
- edge of the bar, before the leading items and after the trailing ones, as ToolbarHelper orders
- them against the screen's own.
+ its title again. A navigation container's persistent items are an outer contribution: first in each
+ slot, before the screen's own, as ToolbarHelper orders them (SwiftUI lists a toolbar applied
+ outside the screen's first, on the leading and trailing sides alike).
 
  Two more slots, as the web renderer has them:
  - overflow: a "more" menu button at the end of the header bar, outside the trailing items, whose
@@ -52,7 +52,7 @@ package final class ScreenBar {
     private let toolbarView: OpaquePointer?
     private let bottom: WidgetPointer?
     /// Each contributing view's items by slot, in the order the views first contributed, and whether
-    /// they go at the outer edge.
+    /// they are a container's persistent items, which go first in each slot.
     private var contributions: [(owner: ObjectIdentifier, outer: Bool, items: [Slot: [WidgetPointer]])] = []
     /// Called when the principal items come or go, instead of setting the header bar's title widget:
     /// for a header bar whose title widget a renderer sets itself (a split view column's).
@@ -162,8 +162,8 @@ package final class ScreenBar {
         box(slot).map { Gtk.Widget($0).children.map(\.pointer) } ?? []
     }
 
-    /// Shows `items` as `owner`'s contribution, replacing its earlier one; `outer` puts them at the
-    /// outer edge of the bar.
+    /// Shows `items` as `owner`'s contribution, replacing its earlier one; `outer` (a container's
+    /// persistent items) puts them first in each slot.
     func set(owner: AnyObject, items: [(slot: Slot, widget: WidgetPointer)], outer: Bool = false) {
         var bySlot: [Slot: [WidgetPointer]] = [:]
         for item in items {
@@ -199,7 +199,7 @@ package final class ScreenBar {
             guard let box = self.box(slot) else { continue }
             let inner = contributions.filter { !$0.outer }.flatMap { $0.items[slot] ?? [] }
             let outer = contributions.filter(\.outer).flatMap { $0.items[slot] ?? [] }
-            let wanted = slot == .leading ? outer + inner : inner + outer
+            let wanted = outer + inner
             let current = Gtk.Widget(box).children.map(\.pointer)
             guard current != wanted else { continue }
             for child in current {

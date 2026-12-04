@@ -16,7 +16,7 @@
  The contents are nodes of the view's (made like its children, not among them), so they inherit
  its environment. A navigation container's own toolbar is its persistent toolbar
  (ToolbarHelper.screenToolbarItems leaves it out): the container gives each of its screens a
- NodeToolbar of its persistent items (persistent(on:items:)), shown at the outer edge of the
+ NodeToolbar of its persistent items (persistent(on:items:)), shown first in each slot of the
  screen's bar. A view with no screen above it (a popover) shows no toolbar.
 
  searchable: a search field (GtkSearchEntry) in the screen's bar, its prompt as the placeholder,
@@ -32,7 +32,7 @@ final class NodeToolbar {
     private weak var node: RenderNode?
     /// The ToolbarItem and ToolbarItemGroup elements shown.
     private let items: [any ActionUIElementBase]
-    /// Whether the items go at the outer edge of the bar (a navigation container's persistent ones).
+    /// Whether the items go first in each slot of the bar (a navigation container's persistent ones).
     private let outer: Bool
     /// The content nodes, by element id.
     private var itemNodes: [Int: RenderNode] = [:]
@@ -66,7 +66,7 @@ final class NodeToolbar {
     }
 
     /// A navigation container's persistent items (ToolbarHelper.persistentToolbarItems) on the
-    /// screen whose root is `node`, at the outer edge of its bar; nil for none.
+    /// screen whose root is `node`, first in each slot of its bar; nil for none.
     static func persistent(on node: RenderNode, items: [any ActionUIElementBase]) -> NodeToolbar? {
         items.isEmpty ? nil : NodeToolbar(node, items: items, outer: true)
     }

@@ -28,7 +28,7 @@
 
  - The toolbars of the views in a column show in its header bar (ScreenBar, NodeToolbar); principal
    items take the place of the column's title. persistentToolbar (and toolbar, its deprecated alias)
-   shows on the detail column, at the outer edge of its bar; a detail that is a NavigationStack
+   shows on the detail column, first in each slot of its bar; a detail that is a NavigationStack
    shows it on each of its pages (detailPersistentItems).
 
  Not here yet: style (balanced and prominentDetail look the same), collapsing into one column in a

@@ -7,7 +7,7 @@
  changed placement moves the item; secondaryAction items in the screen's "more" menu, which a
  click or Return on an item closes, bottomBar items in a bar below it (trailing without one);
  items leave the bar with their view; a navigation container's persistent items on every screen it
- shows, at the outer edge of the bar, the outer container's first.
+ shows, first in each slot of the bar, the outer container's first.
 */
 
 import XCTest
@@ -93,7 +93,7 @@ final class ToolbarRendererTests: XCTestCase {
         let stack = try present(Self.stack)
         let content = try XCTUnwrap(stack.childNodes[2])
         let bar = try XCTUnwrap(content.screenBar)
-        XCTAssertEqual(ids(bar, .leading, in: stack), [91, 11], "the stack's toolbar is its persistent toolbar, at the outer edge")
+        XCTAssertEqual(ids(bar, .leading, in: stack), [91, 11], "the stack's toolbar is its persistent toolbar, first")
         XCTAssertEqual(ids(bar, .trailing, in: stack), [13, 14, 31], "a group's children in order, then the view below's items")
         XCTAssertEqual(ids(bar, .principal, in: stack), [16])
         let state = try XCTUnwrap(attached(on: stack.widget, key: navigationStackStateKey))
@@ -212,12 +212,23 @@ final class ToolbarRendererTests: XCTestCase {
         XCTAssertTrue(adw_header_bar_get_title_widget(OpaquePointer(parts.sidebar.header)) == parts.sidebar.title, "the sidebar keeps its title")
     }
 
-    func testTrailingPersistentItemsFollowTheScreensOwn() throws {
+    func testTrailingPersistentItemsComeBeforeTheScreensOwn() throws {
         let stack = try present(#"""
             {"type": "NavigationStack", "id": 1, "persistentToolbar": [{"type": "ToolbarItem", "id": 90, "content": \#(Self.button(91))}],
              "content": {"type": "VStack", "id": 2, "toolbar": [{"type": "ToolbarItem", "id": 10, "content": \#(Self.button(11))}]}}
             """#)
-        XCTAssertEqual(ids(stack.childNodes[2]?.screenBar, .trailing, in: stack), [11, 91])
+        XCTAssertEqual(ids(stack.childNodes[2]?.screenBar, .trailing, in: stack), [91, 11], "the persistent items first, as SwiftUI lists them")
+    }
+
+    func testPrincipalItemsShowTheContainersThenTheScreens() throws {
+        // As macOS does (measured): both show in the title's place, the container's first.
+        let stack = try present(#"""
+            {"type": "NavigationStack", "id": 1, "persistentToolbar": [
+                {"type": "ToolbarItem", "id": 90, "properties": {"placement": "principal"}, "content": \#(Self.button(91))}],
+             "content": {"type": "VStack", "id": 2, "toolbar": [
+                {"type": "ToolbarItem", "id": 10, "properties": {"placement": "principal"}, "content": \#(Self.button(11))}]}}
+            """#)
+        XCTAssertEqual(ids(stack.childNodes[2]?.screenBar, .principal, in: stack), [91, 11])
     }
 
     func testASplitViewsPersistentItemsShowOnTheDetailOrOnItsStacksPages() throws {
@@ -248,7 +259,7 @@ final class ToolbarRendererTests: XCTestCase {
                 {"type": "ToolbarItem", "id": 12, "content": \#(Self.button(13))}]}}
             """#)
         let bar = try XCTUnwrap(stack.childNodes[2]?.screenBar)
-        XCTAssertEqual(ids(bar, .overflow, in: stack), [11, 91], "one menu, the screen's items, then the persistent ones")
+        XCTAssertEqual(ids(bar, .overflow, in: stack), [91, 11], "one menu, the persistent items, then the screen's")
         XCTAssertEqual(ids(bar, .trailing, in: stack), [13])
         XCTAssertTrue(Gtk.Widget(bar.overflowButton).isVisible)
         ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 10, propertyName: "placement", value: "automatic")
