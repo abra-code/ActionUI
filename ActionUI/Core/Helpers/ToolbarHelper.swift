@@ -36,9 +36,11 @@ enum ToolbarHelper {
     // gives all four hosts one behavior and keeps existing macOS JSON files working unchanged.
     // WindowModel logs a one-time deprecation warning naming the element when it sees one.
     //
-    // Order is only meaningful against the SCREEN's own items, which are applied first so the
-    // persistent ones sit at the outer edge; between these two keys it is unspecified, and a
-    // ActionUI JSON should author one or the other, never both.
+    // Order is only meaningful against the SCREEN's own items: in each slot the persistent items
+    // come first, then the screen's, each in its authored order, as SwiftUI lists a toolbar
+    // applied outside the screen's own (measured on iOS and macOS, on the leading and trailing
+    // sides alike). Between these two keys it is unspecified, and an ActionUI JSON should author
+    // one or the other, never both.
     static func persistentToolbarItems(of element: any ActionUIElementBase) -> [any ActionUIElementBase] {
         guard let subviews = element.subviews else { return [] }
         let persistent = subviews["persistentToolbar"] as? [any ActionUIElementBase] ?? []

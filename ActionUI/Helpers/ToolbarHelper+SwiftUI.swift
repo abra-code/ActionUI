@@ -342,7 +342,11 @@ struct ToolbarModifierView<Content: SwiftUI.View>: SwiftUI.View {
 
     var body: AnyView {
         var view: AnyView = AnyView(content)
-        for item in toolbarItems {
+        // SwiftUI lists the items of a later (outer) .toolbar modifier before an earlier one's, so
+        // the items are applied last to first: the first item ends outermost and is drawn first, in
+        // its slot, as in the JSON (measured on iOS and macOS; applied first to last, every slot
+        // with two or more items drew them in reverse).
+        for item in toolbarItems.reversed() {
             let windowModel = ActionUIModel.shared.windowModels[windowUUID]
             // The item's properties are read untracked: a change to them does not render the view
             // carrying the toolbar again.
