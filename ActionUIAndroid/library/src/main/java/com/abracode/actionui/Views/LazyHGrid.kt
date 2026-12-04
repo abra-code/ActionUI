@@ -2,15 +2,16 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIModel
@@ -20,10 +21,10 @@ import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
-import com.abracode.actionui.Common.expandsAlong
-import com.abracode.actionui.Common.frameCap
 import com.abracode.actionui.Common.parseRowAlignment
-import com.abracode.actionui.Helpers.ActionUIGridCells
+import com.abracode.actionui.Helpers.LazyGridCell
+import com.abracode.actionui.Helpers.LazyGridLine
+import com.abracode.actionui.Helpers.gridCellFill
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
@@ -85,14 +86,10 @@ object LazyHGrid : ActionUIViewConstruction {
             ?.let { parseRowAlignment(it, logger) }
             ?: Alignment.CenterVertically
         val tracks = resolveGridTracks(props?.get("rows"), "LazyHGrid", "rows", logger)
-        // A cell keeps its child's own height, placed at the grid's alignment within the row (measured on
-        // iOS, lazyhgrid-*): the lazy grid gives each item exactly the row's height, which stretched it.
-        // A child that takes the height it is offered (a Color, a text editor: expandsAlong) still fills
-        // the row, as on iOS.
-        val wrapped = Modifier.wrapContentHeight(verticalAlignment)
-        fun cell(child: ActionUIElement): Modifier =
-            if (expandsAlong(child, horizontal = false, stackHorizontal = null) && frameCap(child, horizontal = false) == null) Modifier
-            else wrapped
+        // A cell keeps its child's own height, placed at the grid's alignment within the row, and its own
+        // width, centered in the column (measured on iOS, lazyhgrid-*). A child that takes the room it is
+        // offered (a Color, a text editor: expandsAlong) fills the row, or the column's width, as on iOS.
+        val alignAcross = { size: Int, space: Int -> verticalAlignment.align(size, space) }
 
         // A LazyHorizontalGrid is its own scroll viewport and needs a bounded
         // width. An inherited frame.width (already on `modifier`) wins;
@@ -125,26 +122,44 @@ object LazyHGrid : ActionUIViewConstruction {
             return
         }
 
+        // A lazy list of columns, each a LazyGridLine: Compose's LazyHorizontalGrid places every cell at the
+        // leading edge of its column and cannot stretch one to the column (see LazyGridLine).
+        val rowCount = tracks.size.coerceAtLeast(1)
+        val horizontalArrangement = spacing?.let { Arrangement.spacedBy(it.dp) } ?: Arrangement.Start
+        // A grid to accessibility services, as the lazy grid was (counts unknown), not a list of its
+        // columns (see LazyVGrid).
+        val semantics = Modifier.semantics { collectionInfo = CollectionInfo(rowCount = -1, columnCount = -1) }
         CompositionLocalProvider(LocalStackAxis provides StackAxis.Horizontal) {
-            LazyHorizontalGrid(
-                rows = ActionUIGridCells(tracks),
-                modifier = gridModifier,
-                horizontalArrangement = spacing
-                    ?.let { Arrangement.spacedBy(it.dp) }
-                    ?: Arrangement.Start,
-                verticalArrangement = Arrangement.spacedBy(GRID_DEFAULT_SPACING.dp, verticalAlignment),
-            ) {
+            LazyRow(modifier = gridModifier.then(semantics), horizontalArrangement = horizontalArrangement) {
                 if (template != null) {
-                    itemsIndexed(rows) { rowIndex, row ->
-                        TemplateHelper.BuildTemplateRow(
-                            template = template, row = row, parentID = element.id, rowIndex = rowIndex, baseModifier = cell(template),
-                        )
+                    val fill = gridCellFill(template, vertical = false)
+                    val lines = rows.indices.chunked(rowCount)
+                    items(lines) { line ->
+                        LazyGridLine(tracks, vertical = false, fills = line.map { fill }, alignAcross = alignAcross) {
+                            line.forEach { rowIndex ->
+                                LazyGridCell {
+                                    TemplateHelper.BuildTemplateRow(
+                                        template = template, row = rows[rowIndex], parentID = element.id, rowIndex = rowIndex,
+                                    )
+                                }
+                            }
+                        }
                     }
+                } else {
                     // An EmptyView takes no cell, as in SwiftUI (measured on iOS: the next child takes its place).
-                } else items(element.children.orEmpty().filter { it.type != "EmptyView" }) { child ->
-                    val builder = ActionUIRegistry.lookup(child.type) ?: return@items
-                    ProvideTextStyleEnvironment(child.properties, logger) {
-                        builder.BuildViewWithModifiers(child, cell(child))
+                    val lines = element.children.orEmpty().filter { it.type != "EmptyView" }.chunked(rowCount)
+                    items(lines) { line ->
+                        LazyGridLine(tracks, vertical = false, fills = line.map { gridCellFill(it, vertical = false) }, alignAcross = alignAcross) {
+                            line.forEach { child ->
+                                LazyGridCell {
+                                    ActionUIRegistry.lookup(child.type)?.let { builder ->
+                                        ProvideTextStyleEnvironment(child.properties, logger) {
+                                            builder.BuildViewWithModifiers(child, Modifier)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
