@@ -243,7 +243,9 @@ space differently from SwiftUI's stacks:
   somewhere (a frame's `maxWidth`, a fixed size) stops growing there too, as in SwiftUI. A Text's
   size depends on its font and the width it wraps at, so a stack that holds one is never given a
   limit, and it grows where SwiftUI's stops (a titled LabeledContent with a child framed to
-  `maxHeight` 20 is 38 tall in a 60-tall VStack, against SwiftUI's 20).
+  `maxHeight` 20 is 38 tall in a 60-tall VStack, against SwiftUI's 20; a titled GroupBox holding
+  a Color framed to `maxWidth` 100 takes 166 of a 300-wide HStack beside a Color, against
+  SwiftUI's 110, `groupbox-titled-capped-in-hstack`).
 - **A Group's modifiers apply to the Group as a whole.** SwiftUI applies a Group's padding,
   frame and paint to each child, which stays in the parent stack: in an HStack, a Group padded
   10 holding two 20-wide Colors puts them at 10 and 50. The web puts them on one box around the

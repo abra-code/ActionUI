@@ -1,0 +1,6 @@
+{"type": "VStack", "id": 1, "properties": {"spacing": 0, "alignment": "leading", "frame": {"width": 300, "height": 200}}, "children": [
+  {"type": "Color", "id": 4, "properties": {"color": "#0000FF", "frame": {"height": 10}}},
+  {"type": "GroupBox", "id": 2, "children": [
+    {"type": "Color", "id": 3, "properties": {"color": "#FF0000", "frame": {"width": 50, "height": 20}}}
+  ]}
+]}

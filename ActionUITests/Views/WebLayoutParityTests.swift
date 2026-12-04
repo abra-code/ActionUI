@@ -111,6 +111,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - safearea: a safeAreaInset view and its content are not laid out along the edge: filling content is not drawn, and a bar beside fixed content is drawn over it at the same place, where SwiftUI puts the bar along the edge, safeAreaSpacing (8 by default) away and aligned by safeAreaAlignment, and gives the content the rest of the room
     /// - scrollview: a ScrollView's share along its axis grows with its content, its content is not offered the ScrollView's size across the axis, and an unframed Color in it collapses (vertical) or fills the rest (horizontal), where SwiftUI shares the axis like a Color, sizes across to the content, and gives the content its ideal length
     /// - overflow: a stack wider than its frame (children whose minimums add up to more than the room) starts at the frame's leading edge and spills over the trailing one, where SwiftUI centers it in the frame and it spills over both edges
+    /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
     /// - textfield: a TextEditor framed to a height is drawn taller than its frame (the next view starts below it), and a TextField in a frame with a finite maxHeight keeps its own height, where SwiftUI keeps the editor in its frame and gives the framed field the frame's maximum
     private static let knownDifferences: [String: String] = [
         "contentunavailable-width-600": "padding",
@@ -143,6 +144,7 @@ final class WebLayoutParityTests: XCTestCase {
         "group-frame-ideal-hstack": "group",
         "group-frame-per-child": "group",
         "group-padding-per-child": "group",
+        "groupbox-titled-capped-in-hstack": "text",
         "hstack-baseline-expanding": "baseline",
         "hstack-baseline-frame-bottom": "baseline",
         "hstack-baseline-stack-without-text": "baseline",

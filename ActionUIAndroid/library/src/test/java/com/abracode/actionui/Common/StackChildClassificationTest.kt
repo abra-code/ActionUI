@@ -206,6 +206,23 @@ class StackChildClassificationTest {
         assertTrue("its title's height is not in the tree", stackRange(titled, horizontal = false) == null)
     }
 
+    // iOS: a GroupBox with a title takes the width it is offered, also past its content's cap (it shares
+    // a 300-wide HStack with a Color 150 and 150; fixtures groupbox-titled-*-in-hstack); one without a
+    // title hugs its content (groupbox-untitled-in-hstack). A null title is no title.
+    @Test
+    fun `a titled GroupBox fills its width, an untitled one hugs its content`() {
+        val fixed = """[{"type":"Color","properties":{"frame":{"width":50,"height":20}}}]"""
+        val titled = element("""{"type":"GroupBox","properties":{"title":"T"},"children":$fixed}""")
+        assertTrue(expandsAlong(titled, horizontal = true, stackHorizontal = true))
+        assertFalse(expandsAlong(titled, horizontal = false, stackHorizontal = false))
+        val capped = element("""{"type":"GroupBox","properties":{"title":"T"},"children":[{"type":"Color","properties":{"frame":{"maxWidth":100}}}]}""")
+        assertTrue("no cap across", stackRange(capped, horizontal = true) == null)
+        val untitled = element("""{"type":"GroupBox","children":$fixed}""")
+        assertFalse(expandsAlong(untitled, horizontal = true, stackHorizontal = true))
+        val nullTitle = element("""{"type":"GroupBox","properties":{"title":null},"children":$fixed}""")
+        assertFalse(expandsAlong(nullTitle, horizontal = true, stackHorizontal = true))
+    }
+
     // With a safeAreaInset the element is its content (with its frame) plus the spacing and the inset
     // along the inset's edge (iOS: a Color capped at 100 with a 40 bar below takes 148 of a 400 VStack;
     // fixture safearea-capped-content), and the larger of the two across it.

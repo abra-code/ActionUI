@@ -19,7 +19,8 @@ import kotlinx.serialization.json.doubleOrNull
  *     (List, ScrollView along its axes, a map, a web view, a text editor, ...) expand both ways; a
  *     text field, slider, linear progress view or gauge only across (in width); a Spacer along its
  *     stack's axis; a Divider across its stack (the line a VStack draws is as wide as the stack), and
- *     outside one in its width only (a horizontal line, as SwiftUI's).
+ *     outside one in its width only (a horizontal line, as SwiftUI's); a GroupBox with a title in
+ *     width (one without a title as a container, below).
  *     The list follows the Linux renderer's, measured against SwiftUI.
  *  3. Its children: a container (a stack, a Group, a GroupBox, a ScrollView across its axes)
  *     expands where one of its children expands without a cap, as SwiftUI propagates flexibility.
@@ -59,6 +60,9 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
         "Grid" -> return element.rows.orEmpty().flatten().any {
             expandsAlong(it, horizontal, stackHorizontal = null) && frameCap(it, horizontal) == null
         }
+        // A GroupBox with a title takes the width it is offered; one without hugs its content unless a
+        // child expands (measured on iOS: groupbox-titled-in-hstack, groupbox-untitled-in-hstack).
+        "GroupBox" -> if (horizontal && props.string("title") != null) return true
         "Spacer" -> return stackHorizontal == null || stackHorizontal == horizontal
         // Across its stack; outside one a horizontal line, as SwiftUI's (Views/Divider.kt draws it so): it
         // fills its width only, so a frame or a grid row centers it rather than stretching it.
@@ -112,9 +116,9 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
         else -> return null
     }
     // A GroupBox: its content is a VStack (Views/GroupBox.kt) inside the card's inset, under its title,
-    // whose height the tree does not give.
+    // whose height the tree does not give. With a title it takes the width it is offered, past any cap.
     val inset = if (element.type == "GroupBox") 2 * GROUP_BOX_INSET else 0f
-    if (element.type == "GroupBox" && !horizontal && element.properties?.get("title") != null) return null
+    if (element.type == "GroupBox" && element.properties.string("title") != null) return null
     val props = element.properties
     val frame = props?.get("frame") as? JsonObject
     if (frame?.get(if (horizontal) "width" else "height") != null || frame?.get(if (horizontal) "maxWidth" else "maxHeight") != null) {

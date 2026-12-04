@@ -42,6 +42,10 @@ import com.abracode.actionui.Helpers.templateRows
  * optional `title` label at the top, then the `children` laid out vertically -
  * the default SwiftUI `GroupBoxStyle` shape (bordered box, label above content).
  *
+ * Its width follows SwiftUI's on iOS (fixtures groupbox-untitled-hugs, groupbox-titled-in-hstack): a
+ * box with a title takes the width it is offered (Common/StackFlexibility.kt counts it as expanding
+ * across), one without a title is as wide as its content and the inset.
+ *
  * **Supported properties.**
  *   * `title` - optional String shown above the content; absent / non-string
  *     omits the label (matching the Apple validator's warn-and-nil).
@@ -74,9 +78,10 @@ object GroupBox : ActionUIViewConstruction {
             else stackSlots(element.children.orEmpty(), liveGroupChildren())
         val hasContent = if (element.template != null) templateRows(element.id).isNotEmpty()
             else slots.any { ActionUIRegistry.lookup(it.type) != null }
+        val width = if (title != null) Modifier.fillMaxWidth() else Modifier
         OutlinedCard(modifier = modifier) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(GROUP_BOX_INSET.dp),
+                modifier = width.padding(GROUP_BOX_INSET.dp),
                 verticalArrangement = Arrangement.spacedBy(if (hasContent) 8.dp else 0.dp),
             ) {
                 if (!title.isNullOrEmpty()) {
@@ -88,7 +93,7 @@ object GroupBox : ActionUIViewConstruction {
                 // the leading edge and let a Color take all of the box.
                 CompositionLocalProvider(LocalStackAxis provides StackAxis.Vertical) {
                     Layout(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = width,
                         content = {
                             // Template (data-driven) mode wins over children, as on Apple.
                             val template = element.template
