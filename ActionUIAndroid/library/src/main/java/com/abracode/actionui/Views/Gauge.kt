@@ -44,7 +44,7 @@ import kotlinx.serialization.json.contentOrNull
  *   * `style` - one of Apple's four accessory styles, or absent for the
  *     platform-default gauge.
  *   * `scaleEffect` - circular gauges reproduce SwiftUI's model: the ring has a
- *     fixed intrinsic diameter ([CircularGaugeIntrinsicSide], ~71dp, matching
+ *     fixed intrinsic diameter ([CircularGaugeIntrinsicSide], 58dp, matching
  *     Apple's accessory-circular gauge) that the common-property `scaleEffect`
  *     graphics transform scales, so the visual diameter is
  *     `intrinsic * scaleEffect` on every platform. M3's circular indicator
@@ -187,13 +187,13 @@ private val VALID_GAUGE_STYLES = setOf(
 internal val CircularGaugeM3Side: Dp = 40.dp
 
 /**
- * Intrinsic circular-gauge diameter, matching SwiftUI's accessory-circular gauge
- * (~71pt, measured). `scaleEffect` (the common graphics transform on the passed
- * modifier) scales this, so every platform renders `intrinsic * scaleEffect` -
- * Web uses the same 71 base. Not a fill-the-parent size: a framed `ZStack` only
- * reserves layout space, as on Apple.
+ * Intrinsic circular-gauge diameter, matching SwiftUI's accessory-circular gauge on
+ * iOS (58pt, measured: fixture gauge-circular-height; macOS draws it 71, which the
+ * desktop renderers and Web use). `scaleEffect` (the common graphics transform on the
+ * passed modifier) scales this, so the ring is `intrinsic * scaleEffect`, as on Apple.
+ * Not a fill-the-parent size: a framed `ZStack` only reserves layout space, as on Apple.
  */
-internal val CircularGaugeIntrinsicSide: Dp = 71.dp
+internal val CircularGaugeIntrinsicSide: Dp = 58.dp
 
 /**
  * Stroke width in the M3 indicator's native (pre-scale) space. After the inner

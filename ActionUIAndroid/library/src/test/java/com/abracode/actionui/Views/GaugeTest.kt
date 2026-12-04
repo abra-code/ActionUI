@@ -138,8 +138,8 @@ class GaugeTest {
     @Test
     fun `circular gauge uses SwiftUI's accessory-circular intrinsic diameter`() {
         // The ring is a fixed intrinsic diameter that scaleEffect scales (the SwiftUI
-        // model, shared with Web's 71px base). No parent measurement / fill.
-        assertEquals(71f, CircularGaugeIntrinsicSide.value, 1e-4f)
+        // model; iOS's 58, measured, fixture gauge-circular-height). No parent measurement / fill.
+        assertEquals(58f, CircularGaugeIntrinsicSide.value, 1e-4f)
         assertEquals(40f, CircularGaugeM3Side.value, 1e-4f)
     }
 
