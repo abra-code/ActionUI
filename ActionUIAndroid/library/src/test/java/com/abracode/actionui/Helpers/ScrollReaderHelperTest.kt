@@ -95,6 +95,19 @@ class ScrollReaderHelperTest {
         assertEquals(0, anchorOffset(ScrollAnchor.Bottom, viewportExtent = 300, itemExtent = 400))
     }
 
+    // ---- lazyLineIndexOf (lazy grids) ----
+
+    @Test
+    fun `lazyLineIndexOf maps a cell to its line`() {
+        val cells = (0 until 7).map { ActionUIElement(id = 10 + it, type = "Color") }
+        assertEquals(0, lazyLineIndexOf(cells, 12, cellsPerLine = 3))
+        assertEquals(1, lazyLineIndexOf(cells, 13, cellsPerLine = 3))
+        assertEquals(2, lazyLineIndexOf(cells, 16, cellsPerLine = 3))
+        assertEquals(null, lazyLineIndexOf(cells, 99, cellsPerLine = 3))
+        // A grid with no tracks is one cell per line, as its layout makes it.
+        assertEquals(6, lazyLineIndexOf(cells, 16, cellsPerLine = 0))
+    }
+
     // ---- lazyChildIndexOf ----
 
     @Test

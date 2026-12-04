@@ -48,7 +48,9 @@ import kotlin.math.roundToInt
  *     target id ([lazyChildIndexOf]) - the row is the scroll unit, exactly
  *     SwiftUI's behavior for an id inside a lazy row. Template and
  *     homogeneous rows carry no element ids and are not addressable
- *     (documented divergence; the lazy grids are also not enrolled yet).
+ *     (documented divergence). The lazy grids (`LazyVGrid` / `LazyHGrid`) enroll
+ *     the same way: their lazy list's items are lines of cells, so the resolver
+ *     maps a cell to its line.
  *
  * Dispatch ([ScrollViewReaderState.scrollTo]) tries the lazy handles first -
  * they can reach uncomposed rows and a visible lazy row would otherwise be
@@ -207,6 +209,13 @@ internal fun lazyChildIndexOf(children: List<ActionUIElement>, id: Int): Int? {
     return if (index >= 0) index else null
 }
 
+/**
+ * The lazy list item holding the target [id] when the items are lines of [cellsPerLine] cells (a lazy
+ * grid): the line of the cell whose subtree contains it ([lazyChildIndexOf]); `null` when no cell does.
+ */
+internal fun lazyLineIndexOf(cells: List<ActionUIElement>, id: Int, cellsPerLine: Int): Int? =
+    lazyChildIndexOf(cells, id)?.div(cellsPerLine.coerceAtLeast(1))
+
 private fun containsElementID(element: ActionUIElement, id: Int): Boolean {
     if (element.id == id) return true
     if (element.content?.let { containsElementID(it, id) } == true) return true
@@ -273,13 +282,24 @@ internal fun rememberPlainScrollRegistration(
  * Enrolls a lazy container in the enclosing reader (no-op outside one). The
  * id-to-index resolver reads the latest authored children through
  * [rememberUpdatedState], so a recomposed element keeps the handle current.
+ *
+ * A lazy grid passes its [cells] (its children as laid out, an EmptyView taking none) and [cellsPerLine],
+ * its track count: its lazy list's items are its lines, and the line holding the target's cell is the
+ * scroll unit, as a row is for a lazy stack.
  */
 @Composable
-internal fun RegisterLazyScrollHandle(element: ActionUIElement, state: LazyListState, vertical: Boolean) {
+internal fun RegisterLazyScrollHandle(
+    element: ActionUIElement,
+    state: LazyListState,
+    vertical: Boolean,
+    cells: List<ActionUIElement> = element.children.orEmpty(),
+    cellsPerLine: Int = 1,
+) {
     val reader = LocalScrollViewReaderState.current ?: return
-    val children by rememberUpdatedState(element.children.orEmpty())
+    val children by rememberUpdatedState(cells)
+    val perLine by rememberUpdatedState(cellsPerLine)
     DisposableEffect(reader, state, vertical) {
-        val handle = LazyScrollHandle(state, vertical) { id -> lazyChildIndexOf(children, id) }
+        val handle = LazyScrollHandle(state, vertical) { id -> lazyLineIndexOf(children, id, perLine) }
         reader.registerLazyHandle(handle)
         onDispose { reader.unregisterLazyHandle(handle) }
     }

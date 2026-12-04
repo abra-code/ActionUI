@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -28,6 +29,7 @@ import com.abracode.actionui.Helpers.gridCellFill
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
+import com.abracode.actionui.Helpers.RegisterLazyScrollHandle
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.boundHeightIfUnbounded
 import com.abracode.actionui.Helpers.boundWidthIfUnbounded
@@ -112,6 +114,14 @@ object LazyHGrid : ActionUIViewConstruction {
         // are read here (composable scope) so the lazy DSL below stays plain.
         val template = element.template
         val rows = if (template != null) templateRows(element.id) else emptyList()
+        val rowCount = tracks.size.coerceAtLeast(1)
+        // An EmptyView takes no cell, as in SwiftUI (measured on iOS: the next child takes its place).
+        val cells = element.children.orEmpty().filter { it.type != "EmptyView" }
+
+        // Hoisted so an enclosing ScrollViewReader can drive scroll-to-cell: it scrolls to the cell's
+        // column (no-op enrollment outside a reader; see ScrollReaderHelper.kt).
+        val listState = rememberLazyListState()
+        RegisterLazyScrollHandle(element, listState, vertical = false, cells = cells, cellsPerLine = rowCount)
 
         // A hidden scroll container must not consume touch (Apple/web make `hidden`
         // non-interactive) - see ListView. When hidden, render a bare
@@ -124,13 +134,12 @@ object LazyHGrid : ActionUIViewConstruction {
 
         // A lazy list of columns, each a LazyGridLine: Compose's LazyHorizontalGrid places every cell at the
         // leading edge of its column and cannot stretch one to the column (see LazyGridLine).
-        val rowCount = tracks.size.coerceAtLeast(1)
         val horizontalArrangement = spacing?.let { Arrangement.spacedBy(it.dp) } ?: Arrangement.Start
         // A grid to accessibility services, as the lazy grid was (counts unknown), not a list of its
         // columns (see LazyVGrid).
         val semantics = Modifier.semantics { collectionInfo = CollectionInfo(rowCount = -1, columnCount = -1) }
         CompositionLocalProvider(LocalStackAxis provides StackAxis.Horizontal) {
-            LazyRow(modifier = gridModifier.then(semantics), horizontalArrangement = horizontalArrangement) {
+            LazyRow(state = listState, modifier = gridModifier.then(semantics), horizontalArrangement = horizontalArrangement) {
                 if (template != null) {
                     val fill = gridCellFill(template, vertical = false)
                     val lines = rows.indices.chunked(rowCount)
@@ -146,8 +155,7 @@ object LazyHGrid : ActionUIViewConstruction {
                         }
                     }
                 } else {
-                    // An EmptyView takes no cell, as in SwiftUI (measured on iOS: the next child takes its place).
-                    val lines = element.children.orEmpty().filter { it.type != "EmptyView" }.chunked(rowCount)
+                    val lines = cells.chunked(rowCount)
                     items(lines) { line ->
                         LazyGridLine(tracks, vertical = false, fills = line.map { gridCellFill(it, vertical = false) }, alignAcross = alignAcross) {
                             line.forEach { child ->
