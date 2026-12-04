@@ -148,6 +148,8 @@ final class WebLayoutParityTests: XCTestCase {
         "hstack-baseline-stack-without-text": "baseline",
         "hstack-ideal-exact-width": "ideal",
         "hstack-min-width-overflows": "overflow",
+        "hstack-nested-leaves-room-to-sibling": "lazygrid",
+        "hstack-nested-takes-less-than-share": "lazygrid",
         "hstack-ideal-exact-width-leading": "ideal",
         "hstack-ideal-slightly-wider": "ideal",
         "hstack-larger-minimum-first": "minimum",

@@ -210,6 +210,22 @@ class StackDistributionTest {
         assertTrue(sizes.contentEquals(intArrayOf(50, 128, 50)))
     }
 
+    // A child that takes less than its share (a nested stack whose children leave room) leaves the
+    // rest to the children offered room after it.
+    @Test
+    fun whatAChildLeavesGoesToTheChildrenAfterIt() {
+        val offered = mutableListOf<Pair<Int, Int>>()
+        val sizes = distributeMainAxis(
+            listOf(StackChildSizing.of(0, 0, UNBOUNDED, sharedFirst = true), StackChildSizing.of(0, 0, UNBOUNDED)),
+            available = 400, totalSpacing = 0,
+        ) { index, share ->
+            offered.add(index to share)
+            if (index == 0) 100 else share
+        }
+        assertTrue(offered == listOf(0 to 200, 1 to 300))
+        assertTrue(sizes.contentEquals(intArrayOf(100, 300)))
+    }
+
     // A shared-first child ties with rigid ones, in input order (fixtures lazyvgrid-in-hstack-before-fixed
     // and -after-fixed on iOS): before a Color fixed at 300 it takes half and the row overflows; after
     // it, what the Color leaves.

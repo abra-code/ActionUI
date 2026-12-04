@@ -23,6 +23,8 @@ final class LayoutParityTests: XCTestCase {
     /// Fixtures GTK does not match yet, with the reason. A fixture that starts to match fails the
     /// test until it is removed here.
     private static let knownDifferences: [String: String] = [
+        "hstack-nested-leaves-room-to-sibling": lazyGridInRowReason,
+        "hstack-nested-takes-less-than-share": lazyGridInRowReason,
         "lazyhgrid-in-vstack-between-capped": lazyGridInRowReason,
         "lazyvgrid-fixed-column-in-hstack-beside-capped": lazyGridInRowReason,
         "lazyvgrid-in-hstack-before-fixed": lazyGridInRowReason,

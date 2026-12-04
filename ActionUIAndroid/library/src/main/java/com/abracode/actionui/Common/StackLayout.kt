@@ -77,6 +77,9 @@ class StackChildData(
     val isSpacer: Boolean = false,
     // A fill child offered its share with the rigid ones (StackChildSizing.sharedFirst).
     val sharedFirst: Boolean = false,
+    // A fill child measured as it is offered its share, taking what its own children take of it: an
+    // HStack in an HStack or a VStack in a VStack, with no frame along the stack (stackMeasurePolicy).
+    val takesWhatItNeeds: Boolean = false,
 )
 
 private class StackChildDataModifier(val data: StackChildData) : ParentDataModifier {
@@ -201,6 +204,14 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         // maxWidth infinity or 300 between two Colors capped at 50 takes the 284 they leave).
         sharedFirst = fill && element.type == (if (horizontal) "LazyVGrid" else "LazyHGrid") &&
             frame?.get(maxKey) == null && !isInfinity(fixedKey),
+        // A nested HStack or VStack answers its share with what its children take of it, which can be
+        // less (measured on iOS, hstack-nested-*: beside a lazy grid shared first, capped Colors leave
+        // room); the rest goes to the children offered room after it. A frame along the stack sizes it
+        // instead (it fills or caps by itself). Only a stack along the same axis: across, its size is its
+        // largest child's, and a child that fills across only when made to (a TextEditor, a linear
+        // ProgressView, a resizable Image) left it short of its share. A weight makes it fill.
+        takesWhatItNeeds = fill && element.type == (if (horizontal) "HStack" else "VStack") &&
+            props?.get("weight") == null && listOf(fixedKey, minKey, maxKey).none { frame?.get(it) != null },
     )
 }
 
@@ -357,7 +368,19 @@ internal fun stackMeasurePolicy(
     }
 
     val mains = if (mainBounded) {
-        distributeMainAxis(sizings, mainMax, totalSpacing, spacers)
+        // A nested stack (takesWhatItNeeds) is measured as it is offered its share, up to it and no
+        // shorter than its minimum, and takes what its children take; the rest stays for the others.
+        distributeMainAxis(sizings, mainMax, totalSpacing, spacers) { i, share ->
+            val d = measurables[i].parentData as? StackChildData
+            if (placeables[i] != null || d?.takesWhatItNeeds != true) return@distributeMainAxis share
+            val minMain = minOf(d.minMainDp?.let { it.dp.roundToPx() } ?: 0, share)
+            val p = measurables[i].measure(
+                if (horizontal) Constraints(minWidth = minMain, maxWidth = share, minHeight = 0, maxHeight = crossMax)
+                else Constraints(minWidth = 0, maxWidth = crossMax, minHeight = minMain, maxHeight = share),
+            )
+            placeables[i] = p
+            p.mainSize()
+        }
     } else {
         IntArray(n) { sizings[it].ideal }
     }

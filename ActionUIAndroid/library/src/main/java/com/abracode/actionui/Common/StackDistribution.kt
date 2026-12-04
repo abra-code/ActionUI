@@ -83,12 +83,19 @@ class StackChildSizing private constructor(val min: Int, val ideal: Int, val max
  * Distributes [available] main-axis space (already net of nothing - [totalSpacing]
  * is subtracted here) across [children], returning each child's allotted size in
  * the INPUT order. See the file header for the algorithm.
+ *
+ * [take], when given, is called once for each child, in the order they are offered room, with the
+ * child's index and its share (clamped to its range), and returns what the child actually takes; the
+ * rest stays in the pool for the children after it, as in SwiftUI, where a child answers a proposal
+ * with its own size (a nested stack whose children leave room is smaller than its share). Without
+ * it, each child takes its share.
  */
 fun distributeMainAxis(
     children: List<StackChildSizing>,
     available: Int,
     totalSpacing: Int,
     spacers: BooleanArray? = null,
+    take: ((index: Int, share: Int) -> Int)? = null,
 ): IntArray {
     val n = children.size
     val result = IntArray(n)
@@ -119,7 +126,8 @@ fun distributeMainAxis(
         for (idx in order) {
             val c = children[idx]
             val proposal = if (remainingCount > 0) remaining / remainingCount else 0
-            val w = proposal.coerceIn(c.min, c.max)
+            val share = proposal.coerceIn(c.min, c.max)
+            val w = take?.invoke(idx, share) ?: share
             result[idx] = w
             remaining -= w
             remainingCount -= 1
