@@ -169,6 +169,8 @@ final class WebLayoutParityTests: XCTestCase {
         "lazyvgrid-fixed-column-in-hstack-beside-capped": "lazygrid",
         "lazyvgrid-fixed-only": "lazygrid",
         "lazyvgrid-flexible-cells": "lazygrid",
+        "lazyvgrid-group-children-take-cells": "lazygrid",
+        "lazyvgrid-group-padding-per-cell": "lazygrid",
         "lazyvgrid-in-hstack-after-fixed": "lazygrid",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "lazyvgrid-in-hstack-beside-fixed": "lazygrid",

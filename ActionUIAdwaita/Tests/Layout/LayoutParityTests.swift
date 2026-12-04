@@ -30,7 +30,14 @@ final class LayoutParityTests: XCTestCase {
         "lazyvgrid-in-hstack-before-fixed": lazyGridInRowReason,
         "lazyvgrid-in-hstack-beside-flexible": lazyGridInRowReason,
         "lazyvgrid-in-hstack-between-capped": lazyGridInRowReason,
+        "lazyvgrid-group-children-take-cells": groupInLazyGridReason,
+        "lazyvgrid-group-padding-per-cell": groupInLazyGridReason,
     ]
+
+    /// In SwiftUI each child of a Group in a lazy grid takes a cell of its own, the Group's modifiers
+    /// applying to each (measured on iOS and macOS, lazyvgrid-group-*); GTK's grid puts the Group's
+    /// children in one cell, stacked.
+    private static let groupInLazyGridReason = "SwiftUI gives each child of a Group in a lazy grid a cell of its own, the Group's modifiers applying to each; GTK puts the Group's children in one cell"
 
     /// SwiftUI's HStack ranks a LazyVGrid (a VStack a LazyHGrid) as having no flexibility, though the
     /// grid takes all it is offered (measured on iOS and macOS, lazyvgrid-in-hstack-*,

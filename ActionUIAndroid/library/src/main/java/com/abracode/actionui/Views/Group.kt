@@ -16,7 +16,7 @@ import com.abracode.actionui.Helpers.templateRows
 import kotlinx.serialization.json.JsonObject
 
 /**
- * A stack's children as the stack's slots, as SwiftUI lays out a Group's subviews in a stack: each child
+ * A stack's or a lazy grid's children as its slots (cells), as SwiftUI lays out a Group's subviews there: each child
  * of a Group takes a slot of its own (its own place and spacing), as a single-child copy of the Group so
  * the Group's modifiers apply to it alone; recursively for a Group in a Group. A Group with no children
  * takes no slot, and neither does an EmptyView: it makes no layout node, and a wrapping Box would be a
