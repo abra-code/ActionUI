@@ -82,8 +82,6 @@ class LayoutParityTest {
         "lazyvgrid-two-flexible" to "not diagnosed yet",
         "padding-in-frame" to "not diagnosed yet",
         "safearea-unframed-bar" to "an inset view that fills along its axis gets what the content leaves on iOS (content 50, bar 112); here it is measured first and takes the room (Compose measures a child once): not modeled",
-        "scrollview-horizontal-lazyhstack-in-vstack" to "not diagnosed yet",
-        "scrollview-vertical-lazyvstack-in-hstack" to "not diagnosed yet",
     )
 
     /** Fixtures that stop the renderer (an exception in measure), not rendered, with the reason. */

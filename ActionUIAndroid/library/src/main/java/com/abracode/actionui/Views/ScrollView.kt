@@ -131,11 +131,15 @@ object ScrollView : ActionUIViewConstruction {
                 verticalState = verticalState.takeIf { applied.vertical },
                 horizontalState = horizontalState.takeIf { applied.horizontal },
             )
-            // The viewport fills each axis it scrolls (a scroll modifier wraps its content otherwise,
-            // and the ScrollView shrank to it, its parent then centering it).
+            // The viewport fills each bounded axis it scrolls along, also one it hands to a Lazy child that
+            // scrolls itself (measured on iOS, scrollview-*-lazy*: the ScrollView is the viewport and the lazy
+            // stack starts at its top / leading edge); a scroll modifier wraps its content otherwise, and the
+            // ScrollView shrank to it, its parent then centering it.
+            val fillsVertically = axis != ScrollAxis.Horizontal && constraints.hasBoundedHeight
+            val fillsHorizontally = axis != ScrollAxis.Vertical && constraints.hasBoundedWidth
             var scrollModifier = readerModifier
-            if (applied.vertical) scrollModifier = scrollModifier.fillMaxHeight()
-            if (applied.horizontal) scrollModifier = scrollModifier.fillMaxWidth()
+            if (fillsVertically) scrollModifier = scrollModifier.fillMaxHeight()
+            if (fillsHorizontally) scrollModifier = scrollModifier.fillMaxWidth()
             if (applied.vertical) scrollModifier = scrollModifier.verticalScroll(verticalState)
             if (applied.horizontal) scrollModifier = scrollModifier.horizontalScroll(horizontalState)
 
