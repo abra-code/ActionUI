@@ -2,13 +2,20 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.abracode.actionui.Helpers.LocalActionUIForegroundStyled
 import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIModel
@@ -49,7 +56,9 @@ import com.abracode.actionui.Helpers.LocalActionUIEnabled
  *   * `value` - current progress, `0.0...total`. Omit (or supply an invalid /
  *     out-of-range value) for an indeterminate spinner.
  *   * `total` - maximum; defaults to `1.0` when `value` is present. Must be `> 0`.
- *   * `title` - optional label rendered above the indicator (in a [Column]).
+ *   * `title` - optional label: above a bar, at its leading edge; under a spinner or ring, centered
+ *     and in the secondary color, as SwiftUI draws them (measured on iOS: the spinner, about 6 points,
+ *     then the title, the column as wide as the wider of the two).
  *   * `progressViewStyle` - `"automatic"` (the pairing above), `"linear"` or
  *     `"circular"`. An unrecognized value warns and falls back to automatic.
  *   * `actionID` - dispatched through [ActionUIModel] on tap, like `Button`.
@@ -134,8 +143,11 @@ object ProgressView : ActionUIViewConstruction {
         // expandsAlong): one whose value arrives at runtime is not known to a stack as flexible, is
         // measured against the whole row, and would push its siblings out of an HStack.
         val barModifier = if (style == ProgressViewStyle.Linear || props?.get("value") != null) Modifier.fillMaxWidth() else Modifier
-        Column(modifier = rootModifier) {
-            if (title != null) M3Text(text = title)
+        Column(
+            modifier = rootModifier,
+            horizontalAlignment = if (linear) Alignment.Start else Alignment.CenterHorizontally,
+        ) {
+            if (title != null && linear) M3Text(text = title)
             when {
                 linear && determinate && tint != null ->
                     LinearProgressIndicator(progress = { fraction }, modifier = barModifier, color = tint)
@@ -147,6 +159,15 @@ object ProgressView : ActionUIViewConstruction {
                 determinate -> CircularProgressIndicator(progress = { fraction })
                 tint != null -> CircularProgressIndicator(color = tint)
                 else -> CircularProgressIndicator()
+            }
+            if (title != null && !linear) {
+                Spacer(Modifier.height(6.dp))
+                // An author's foregroundStyle on the view or an ancestor keeps its color.
+                M3Text(
+                    text = title,
+                    color = if (LocalActionUIForegroundStyled.current) LocalContentColor.current
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
