@@ -9,12 +9,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.abracode.actionui.Common.ActionUIModel
+import com.abracode.actionui.Views.PROGRESS_INDICATOR_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,8 +34,6 @@ class LinearIndicatorWidthTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val isIndicator = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-
     private fun indicatorBounds(child: String): DpRect {
         val json = """{"type": "VStack", "id": 1, "properties": {"frame": {"width": 400, "height": 300}}, "children": [$child]}"""
         rule.setContent {
@@ -41,7 +42,11 @@ class LinearIndicatorWidthTest {
             }
         }
         rule.waitForIdle()
-        return rule.onNode(isIndicator).getUnclippedBoundsInRoot()
+        // A ProgressView's bar by its tag (its column also carries the progress for screen readers); a
+        // Gauge's by its progress information.
+        val bar = if (child.contains("\"Gauge\"")) SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+            else hasTestTag(PROGRESS_INDICATOR_TAG)
+        return rule.onNode(bar, useUnmergedTree = true).getUnclippedBoundsInRoot()
     }
 
     private fun assertFullWidth(bounds: DpRect) {
@@ -95,7 +100,7 @@ class LinearIndicatorWidthTest {
             {"type": "Text", "id": 3, "properties": {"text": "Marker"}}]}""")
         rule.runOnIdle { ActionUIModel.setElementValue(window, viewID = 4, value = 0.5) }
         rule.waitForIdle()
-        val bar = rule.onNode(isIndicator).getUnclippedBoundsInRoot()
+        val bar = rule.onNodeWithTag(PROGRESS_INDICATOR_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val text = rule.onNodeWithText("Marker").getUnclippedBoundsInRoot()
         assertTrue("bar starts at ${bar.left}", bar.left.value >= -1f)
         assertTrue("text ends at ${text.right}", text.right.value <= 401f)

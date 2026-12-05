@@ -14,6 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Helpers.LocalActionUIForegroundStyled
 import com.abracode.actionui.Helpers.rememberActionDispatch
@@ -29,6 +36,7 @@ import com.abracode.actionui.Helpers.LocalActionUITint
 import com.abracode.actionui.Helpers.numberProperty
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Renders a determinate progress bar or an indeterminate spinner.
@@ -58,7 +66,8 @@ import com.abracode.actionui.Helpers.LocalActionUIEnabled
  *   * `total` - maximum; defaults to `1.0` when `value` is present. Must be `> 0`.
  *   * `title` - optional label: above a bar, at its leading edge; under a spinner or ring, centered
  *     and in the secondary color, as SwiftUI draws them (measured on iOS: the spinner, about 6 points,
- *     then the title, the column as wide as the wider of the two).
+ *     then the title, the column as wide as the wider of the two). Screen readers read the view as
+ *     one item named after the title, with the progress; an `accessibilityLabel` names it instead.
  *   * `progressViewStyle` - `"automatic"` (the pairing above), `"linear"` or
  *     `"circular"`. An unrecognized value warns and falls back to automatic.
  *   * `actionID` - dispatched through [ActionUIModel] on tap, like `Button`.
@@ -143,28 +152,52 @@ object ProgressView : ActionUIViewConstruction {
         // expandsAlong): one whose value arrives at runtime is not known to a stack as flexible, is
         // measured against the whole row, and would push its siblings out of an HStack.
         val barModifier = if (style == ProgressViewStyle.Linear || props?.get("value") != null) Modifier.fillMaxWidth() else Modifier
+        // One screen-reader item, as on Apple, Linux and Windows: this column, named after the title and
+        // carrying the progress ("Loading, 50 percent"). An accessibilityLabel, set on this same node by the
+        // outer modifiers, names it instead, so the title is then left out. On one node the outermost
+        // contentDescription replaces the others, so the title's goes first in the chain and carries the
+        // hint the outer modifiers would otherwise have read alone (as Chart does). The title text is not
+        // read again, and the Material indicator, its own merge boundary (a second item), is hidden from
+        // screen readers.
+        val authored = { key: String ->
+            (props?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+        }
+        val named = if (title == null || authored("accessibilityLabel") != null) {
+            Modifier
+        } else {
+            val described = listOfNotNull(title, authored("accessibilityHint")).joinToString(". ")
+            Modifier.semantics { contentDescription = described }
+        }
+        val rangeInfo = if (determinate) ProgressBarRangeInfo(fraction, 0f..1f) else ProgressBarRangeInfo.Indeterminate
+        val indicatorModifier = Modifier.semantics {
+            hideFromAccessibility()
+            testTag = PROGRESS_INDICATOR_TAG
+        }
         Column(
-            modifier = rootModifier,
+            modifier = named.then(rootModifier).semantics(mergeDescendants = true) {
+                progressBarRangeInfo = rangeInfo
+            },
             horizontalAlignment = if (linear) Alignment.Start else Alignment.CenterHorizontally,
         ) {
-            if (title != null && linear) M3Text(text = title)
+            if (title != null && linear) M3Text(text = title, modifier = Modifier.clearAndSetSemantics { testTag = PROGRESS_TITLE_TAG })
             when {
                 linear && determinate && tint != null ->
-                    LinearProgressIndicator(progress = { fraction }, modifier = barModifier, color = tint)
-                linear && determinate -> LinearProgressIndicator(progress = { fraction }, modifier = barModifier)
-                linear && tint != null -> LinearProgressIndicator(modifier = barModifier, color = tint)
-                linear -> LinearProgressIndicator(modifier = barModifier)
+                    LinearProgressIndicator(progress = { fraction }, modifier = barModifier.then(indicatorModifier), color = tint)
+                linear && determinate -> LinearProgressIndicator(progress = { fraction }, modifier = barModifier.then(indicatorModifier))
+                linear && tint != null -> LinearProgressIndicator(modifier = barModifier.then(indicatorModifier), color = tint)
+                linear -> LinearProgressIndicator(modifier = barModifier.then(indicatorModifier))
                 determinate && tint != null ->
-                    CircularProgressIndicator(progress = { fraction }, color = tint)
-                determinate -> CircularProgressIndicator(progress = { fraction })
-                tint != null -> CircularProgressIndicator(color = tint)
-                else -> CircularProgressIndicator()
+                    CircularProgressIndicator(progress = { fraction }, modifier = indicatorModifier, color = tint)
+                determinate -> CircularProgressIndicator(progress = { fraction }, modifier = indicatorModifier)
+                tint != null -> CircularProgressIndicator(modifier = indicatorModifier, color = tint)
+                else -> CircularProgressIndicator(modifier = indicatorModifier)
             }
             if (title != null && !linear) {
                 Spacer(Modifier.height(6.dp))
                 // An author's foregroundStyle on the view or an ancestor keeps its color.
                 M3Text(
                     text = title,
+                    modifier = Modifier.clearAndSetSemantics { testTag = PROGRESS_TITLE_TAG },
                     color = if (LocalActionUIForegroundStyled.current) LocalContentColor.current
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -172,6 +205,10 @@ object ProgressView : ActionUIViewConstruction {
         }
     }
 }
+
+/** Test tags of a ProgressView's title text and indicator, which screen readers skip (the column is read). */
+internal const val PROGRESS_TITLE_TAG = "ProgressViewTitle"
+internal const val PROGRESS_INDICATOR_TAG = "ProgressViewIndicator"
 
 /** The ProgressView shapes the Android renderer supports. */
 internal enum class ProgressViewStyle { Automatic, Linear, Circular }
