@@ -165,6 +165,11 @@ final class ChartScrollTests: XCTestCase {
     #if os(macOS)
     // Draws `view` in a borderless window and reads back its pixels as RGBA.
     private func windowed(_ view: AnyView, width: CGFloat = 320) -> [UInt8] {
+        windowed(view, width: width, changes: []).first ?? []
+    }
+
+    // The same, read back once at first and again after each of `changes`, in the same window.
+    private func windowed(_ view: AnyView, width: CGFloat = 320, changes: [() -> Void]) -> [[UInt8]] {
         let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: width, height: 200), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         let host = NSHostingView(rootView: view.frame(width: width, height: 200).background(SwiftUI.Color.white))
@@ -172,6 +177,16 @@ final class ChartScrollTests: XCTestCase {
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(1.0))
         defer { window.orderOut(nil) }
+        var frames = [pixels(of: host)]
+        for change in changes {
+            change()
+            RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+            frames.append(pixels(of: host))
+        }
+        return frames
+    }
+
+    private func pixels(of host: NSView) -> [UInt8] {
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return [] }
         host.cacheDisplay(in: host.bounds, to: rep)
         guard let image = rep.cgImage else { return [] }
@@ -209,6 +224,43 @@ final class ChartScrollTests: XCTestCase {
         XCTAssertFalse(start.isEmpty)
         XCTAssertEqual(zip(start, again).filter { $0 != $1 }.count, 0, "the same chart draws the same")
         XCTAssertGreaterThan(zip(start, scrolled).filter { $0 != $1 }.count, 10_000, "the chart starts at D7")
+    }
+
+    // The live element view for `description` over `rows`, and its window, so the description can
+    // be replaced while it shows.
+    private func liveChart(_ description: [String: Any], rows: [[String]]) throws -> (view: AnyView, windowUUID: String) {
+        let windowUUID = UUID().uuidString
+        let element = try ActionUIModel.shared.loadDescription(from: ["id": 10, "type": "Chart", "properties": ["chart": description]],
+                                                                windowUUID: windowUUID)
+        ActionUIModel.shared.setElementRows(windowUUID: windowUUID, viewID: 10, rows: rows)
+        let model = try XCTUnwrap(ActionUIModel.shared.windowModels[windowUUID]?.viewModels[10])
+        return (AnyView(ActionUIView(element: element, model: model, windowUUID: windowUUID)), windowUUID)
+    }
+
+    // A replaced description whose scroll keys differ starts at its own initial position, as a new
+    // chart would (Swift Charts reads an initial position only when the chart appears); new rows
+    // alone keep the place.
+    func testAReplacedDescriptionScrollsToItsInitialPosition() throws {
+        let keys: [String: Any] = ["chartScrollableAxes": "horizontal", "chartXVisibleDomain": ["length": 4]]
+        var atD3 = keys, atD7 = keys
+        atD3["chartScrollPosition"] = ["initialX": "D3"]
+        atD7["chartScrollPosition"] = ["initialX": "D7"]
+        let fresh = windowed(try liveChart(bars(atD7), rows: days).view)
+        let live = try liveChart(bars(atD3), rows: days)
+        let frames = windowed(live.view, changes: [
+            { ActionUIModel.shared.setElementProperty(windowUUID: live.windowUUID, viewID: 10, propertyName: "chart", value: self.bars(atD7)) },
+            // D1, outside the window, changes: the window stays at D7.
+            { ActionUIModel.shared.setElementRows(windowUUID: live.windowUUID, viewID: 10, rows: [["D1", "2"]] + self.days.dropFirst()) },
+        ])
+        XCTAssertEqual(frames.count, 3)
+        let (before, replaced, streamed) = (frames[0], frames[1], frames[2])
+        // The bars of D7 to D10 cover about twice the ink of D3 to D6. A scrolled window can sit a
+        // fraction of a point from a new chart's, so the ink is compared, not the pixels.
+        let ink = inked(fresh)
+        XCTAssertGreaterThan(ink, 2_000, "the bars are drawn")
+        XCTAssertLessThan(Double(inked(before)), Double(ink) * 0.8, "the chart starts at D3")
+        XCTAssertEqual(Double(inked(replaced)), Double(ink), accuracy: Double(ink) * 0.02, "the replaced chart shows D7")
+        XCTAssertEqual(Double(inked(streamed)), Double(ink), accuracy: Double(ink) * 0.02, "new rows keep the place")
     }
 
     func testTheScrollExampleDrawsWithoutWarnings() throws {

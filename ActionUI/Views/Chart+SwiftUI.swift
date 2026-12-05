@@ -31,7 +31,7 @@ extension Chart: ActionUISwiftUIRenderer {
                 AnyView(View.applyModifiers(plot, plotElement, windowUUID, plotStyle, logger))
             })
             .modifier(ChartSelector(binder: binder))
-            .modifier(ChartScroller(spec: rendered.spec.scroll))
+            .modifier(ChartScroller(spec: rendered.spec.scroll, described: cache.describedScroll))
     }
 
     static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in
@@ -64,6 +64,9 @@ final class ChartRenderCache {
     // values, and visible lengths that would lay out too many are lengthened, which depends on the rows
     // (ChartAxisStrideLimit, ChartVisibleLengthLimit).
     private var drawnSpec = ChartSpec()
+    // The scroll keys as described, before a length is lengthened for the rows: a scrolled place
+    // is kept while they are unchanged (ChartScrollPositioner), so new rows alone keep it.
+    var describedScroll: ChartScrollSpec { spec.scroll }
     private var rows: [[String]]?
     private var segments: [Segment] = []
     private var selection: ChartSelection?
