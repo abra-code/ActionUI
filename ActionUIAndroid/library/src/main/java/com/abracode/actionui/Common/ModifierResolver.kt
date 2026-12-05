@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.abracode.actionui.Helpers.ElementAnimator
+import com.abracode.actionui.Helpers.MAX_LENGTH_DP
 import com.abracode.actionui.Helpers.booleanProperty
 import com.abracode.actionui.Helpers.clampFrameLength
 import com.abracode.actionui.Helpers.dpProperty
@@ -372,14 +373,17 @@ private fun keptMinimumIn(frame: JsonObject, element: ActionUIElement): KeptMini
  */
 private fun Modifier.keepMinimumSize(kept: KeptMinimum): Modifier = layout { measurable, constraints ->
     var childConstraints = constraints
+    // A minimum is at most the layout's length limit: a title of one 100,000-letter word or a font size
+    // of a million asked for more than Constraints can hold (StackLayout.kt caps a stack's share alike).
+    val longest = MAX_LENGTH_DP.dp.roundToPx()
     if (kept.width && constraints.hasBoundedWidth) {
-        val minimum = measurable.minIntrinsicWidth(Constraints.Infinity)
+        val minimum = minOf(measurable.minIntrinsicWidth(Constraints.Infinity), longest)
         if (minimum > constraints.maxWidth) childConstraints = childConstraints.copy(maxWidth = minimum)
     }
     if (kept.height && constraints.hasBoundedHeight) {
         // Offered no width limit, a text lays out on one line (its own line breaks aside).
         val width = if (childConstraints.hasBoundedWidth && !kept.oneLine) childConstraints.maxWidth else Constraints.Infinity
-        val minimum = measurable.minIntrinsicHeight(width)
+        val minimum = minOf(measurable.minIntrinsicHeight(width), longest)
         if (minimum > constraints.maxHeight) childConstraints = childConstraints.copy(maxHeight = minimum)
     }
     val placeable = measurable.measure(childConstraints)

@@ -26,6 +26,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ControlGroupSegment
 import com.abracode.actionui.Helpers.LocalPendingControlGroupSegment
+import com.abracode.actionui.Helpers.MAX_LENGTH_DP
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 
 /**
@@ -114,7 +115,8 @@ object ControlGroup : ActionUIViewConstruction {
         val segmentWidth = if (constraints.hasBoundedWidth) {
             span / count
         } else {
-            measurables.maxOf { it.maxIntrinsicWidth(constraints.maxHeight) }
+            // At most the layout's length limit: a 100,000-letter title asked for more than Constraints can hold.
+            measurables.maxOf { it.maxIntrinsicWidth(constraints.maxHeight) }.coerceAtMost(MAX_LENGTH_DP.dp.roundToPx())
         }.coerceAtLeast(0)
         val lastWidth = if (constraints.hasBoundedWidth) (span - segmentWidth * (count - 1)).coerceAtLeast(0) else segmentWidth
         fun widthOf(index: Int) = if (index == count - 1) lastWidth else segmentWidth

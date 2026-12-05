@@ -63,6 +63,43 @@ class HugeLengthsTest {
         {"type": "Color", "id": 5, "properties": {"color": "red", "frame": {"width": -10}}},
         {"type": "Color", "id": 6, "properties": {"color": "blue", "frame": {"height": 20}}}]]}""")
 
+    // Each child is capped, but their sum is not: 30 of 8,000 dp is past what Constraints can hold.
+    private fun hugeChildren(stack: String, frame: String) = """{"type": "$stack", "id": 4, "children": [""" +
+        (5 until 35).joinToString(", ") { """{"type": "Color", "id": $it, "properties": {"color": "red", "frame": $frame}}""" } + "]}"
+    @Test fun aNestedHStackOfManyHugeChildren() = rendersBeside(hugeChildren("HStack", """{"width": 1e6, "height": 10}"""))
+    @Test fun aNestedVStackOfManyHugeChildren() = rendersBeside(hugeChildren("VStack", """{"width": 10, "height": 1e6}"""), "VStack")
+    @Test fun aNestedHStackOfManyHugeMinimums() = rendersBeside(hugeChildren("HStack", """{"minWidth": 1e6, "maxWidth": "infinity", "height": 10}"""))
+    @Test fun manyHugeChildrenAtFourPixelsPerPoint() = rendersBeside(hugeChildren("HStack", """{"width": 1e6, "height": 1e6}"""), density = 4f)
+    @Test fun aStackOfManyHugeChildren() = rendersBeside(hugeChildren("HStack", """{"width": 1e6, "height": 10}""").removePrefix("""{"type": "HStack", "id": 4, "children": [""").removeSuffix("]}"))
+    // A word Compose cannot break is as wide as it is (its minimum intrinsic width).
+    @Test fun aVeryLongWord() = rendersBeside("""{"type": "Text", "id": 4, "properties": {"text": "${"W".repeat(100_000)}"}}""")
+    @Test fun aVeryLongWordInANestedStack() = rendersBeside(
+        """{"type": "HStack", "id": 4, "children": [{"type": "Text", "id": 5, "properties": {"text": "${"W".repeat(100_000)}"}}]}""")
+    @Test fun aVeryLongWordAtFourPixelsPerPoint() = rendersBeside("""{"type": "Text", "id": 4, "properties": {"text": "${"W".repeat(100_000)}"}}""", density = 4f)
+    @Test fun aVeryLongWordInAHorizontalScrollView() = rendersBeside("""{"type": "ScrollView", "id": 4, "properties": {"axis": "horizontal"}, "content":
+        {"type": "HStack", "id": 5, "children": [{"type": "Text", "id": 6, "properties": {"text": "${"W".repeat(100_000)}"}}]}}""")
+    @Test fun aHugeFontSize() = rendersBeside("""{"type": "Text", "id": 4, "properties": {"text": "Word", "font": {"size": 1e6}}}""")
+
+    private val longWord = "W".repeat(100_000)
+    private fun inAVerticalScrollView(child: String) = """{"type": "ScrollView", "id": 40, "content": {"type": "VStack", "id": 41, "children": [$child]}}"""
+    // A fixed frame keeps a Button's title or a Text's line at least its minimum (ModifierResolver.kt, keepMinimumSize).
+    @Test fun aVeryLongTitleInAFixedFrame() = rendersBeside("""{"type": "Button", "id": 4, "properties": {"title": "$longWord", "actionID": "a", "frame": {"width": 100}}}""")
+    @Test fun aHugeFontInAFixedHeight() = rendersBeside("""{"type": "Text", "id": 4, "properties": {"text": "Word", "font": {"size": 1e6}, "frame": {"height": 20}}}""")
+    // Offered no width limit, a ControlGroup's segments are as wide as the widest title.
+    @Test fun aVeryLongTitleInAControlGroupInAHorizontalScrollView() = rendersBeside("""{"type": "ScrollView", "id": 4, "properties": {"axis": "horizontal"}, "content":
+        {"type": "ControlGroup", "id": 5, "children": [{"type": "Button", "id": 6, "properties": {"title": "$longWord", "actionID": "a"}}, {"type": "Button", "id": 7, "properties": {"title": "B", "actionID": "a"}}]}}""")
+    // A stack offered no limit gives a nested one 100,000 px: its text's share is still capped.
+    @Test fun aVeryLongWordInANestedStackInAHorizontalScrollView() = rendersBeside("""{"type": "ScrollView", "id": 4, "properties": {"axis": "horizontal"}, "content":
+        {"type": "HStack", "id": 5, "children": [{"type": "HStack", "id": 6, "children": [{"type": "Text", "id": 7, "properties": {"text": "$longWord"}}]}]}}""")
+    // An HStack in a vertical scroll view is offered 100,000 px across: beside 8,000 dp at a phone's density, more than Constraints can hold.
+    @Test fun aVeryLongWordInAVerticalScrollViewAtAPhonesDensity() = rendersBeside(inAVerticalScrollView("""{"type": "HStack", "id": 4, "children": [
+        {"type": "Text", "id": 5, "properties": {"text": "$longWord"}}, {"type": "Text", "id": 6, "properties": {"text": "x"}}]}"""), density = 2.625f)
+    @Test fun aHugeFrameInAVerticalScrollViewAtFourPixelsPerPoint() = rendersBeside(inAVerticalScrollView("""{"type": "HStack", "id": 4, "children": [
+        {"type": "Color", "id": 5, "properties": {"color": "red", "frame": {"width": 1e6, "height": 10}}}]}"""), density = 4f)
+    // A text's intrinsic width in a huge font is past the largest size a layout can report (StackLayout.kt, StackSlot).
+    @Test fun aFontSizeOf1e300() = rendersBeside("""{"type": "Text", "id": 4, "properties": {"text": "Word", "font": {"size": 1e300}}}""")
+    @Test fun aHugeFontSentenceAtFourPixelsPerPoint() = rendersBeside("""{"type": "Text", "id": 4, "properties": {"text": "Hello wide World", "font": {"size": 1e6}}}""", density = 4f)
+
     @Test fun aSpacerWithAHugeMinLength() = rendersBeside("""{"type": "Spacer", "id": 4, "properties": {"minLength": 1000000}}""")
     @Test fun aSpacerWithAHugeMinLengthInAVStack() = rendersBeside("""{"type": "Spacer", "id": 4, "properties": {"minLength": 1e300}}""", "VStack")
     @Test fun aHugeFixedFrame() = rendersBeside("""{"type": "Color", "id": 4, "properties": {"color": "red", "frame": {"width": 1e300, "height": 1e300}}}""")

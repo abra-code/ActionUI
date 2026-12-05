@@ -95,6 +95,9 @@ private class StackChildDataModifier(val data: StackChildData) : ParentDataModif
 /** Attaches [data] as parent data so [stackMeasurePolicy] can classify the child. */
 fun Modifier.stackChild(data: StackChildData): Modifier = this.then(StackChildDataModifier(data))
 
+/** The largest width or height Compose's MeasureScope.layout accepts (16,777,215 px). */
+private const val MAX_LAYOUT_SIZE = 0xFFFFFF
+
 /**
  * A stack child's slot: carries its [data] as parent data and lays its content out as a Box with
  * propagateMinConstraints does (the slot's constraints, the content at its top leading corner), but is
@@ -106,8 +109,12 @@ fun Modifier.stackChild(data: StackChildData): Modifier = this.then(StackChildDa
 internal fun StackSlot(data: StackChildData, content: @Composable () -> Unit) {
     Layout(content = content, modifier = Modifier.stackChild(data)) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints) }
+        // At most the largest size a layout can report: asked for its intrinsic size, a text in a huge font
+        // (1e7, or "Hello wide World" at 1e6 and 4 px per dp) is wider than that.
         val width = maxOf(constraints.minWidth, placeables.maxOfOrNull { maxOf(it.width, it.measuredWidth) } ?: 0)
+            .coerceAtMost(MAX_LAYOUT_SIZE)
         val height = maxOf(constraints.minHeight, placeables.maxOfOrNull { maxOf(it.height, it.measuredHeight) } ?: 0)
+            .coerceAtMost(MAX_LAYOUT_SIZE)
         layout(width, height) {
             // A content larger than its constraints is centered on its constrained box: place it half its
             // excess further on, so it starts at the slot's corner.
@@ -311,29 +318,37 @@ internal fun stackMeasurePolicy(
     // cannot be measured against an infinite main-axis constraint).
     val looseMainMax = if (mainBounded) mainMax else 100_000
 
+    // Constraints that keep the length along the stack and cut the one across it to what they can hold:
+    // a length at the layout's limit (32,000 px at 4 px per dp) beside a cross of 100,000 px (the
+    // fallback above, in a stack in a vertical scroll view) is more than Constraints can represent.
+    // Lengths that fit are kept as they are.
+    fun fit(minWidth: Int, maxWidth: Int, minHeight: Int, maxHeight: Int): Constraints =
+        if (horizontal) Constraints.fitPrioritizingWidth(minWidth, maxWidth, minHeight, maxHeight)
+        else Constraints.fitPrioritizingHeight(minWidth, maxWidth, minHeight, maxHeight)
+
     fun crossConstraints(mainSize: Int): Constraints =
-        if (horizontal) Constraints(minWidth = mainSize, maxWidth = mainSize, minHeight = 0, maxHeight = crossMax)
-        else Constraints(minWidth = 0, maxWidth = crossMax, minHeight = mainSize, maxHeight = mainSize)
+        if (horizontal) fit(minWidth = mainSize, maxWidth = mainSize, minHeight = 0, maxHeight = crossMax)
+        else fit(minWidth = 0, maxWidth = crossMax, minHeight = mainSize, maxHeight = mainSize)
 
     // A minimum longer than the room (a frame's minWidth in a narrower stack) raises the maximum to
     // it: the child overflows, as SwiftUI's does and a fixed one here does (Compose refuses a minimum
     // above the maximum).
     fun looseConstraints(minMain: Int): Constraints =
-        if (horizontal) Constraints(minWidth = minMain, maxWidth = maxOf(minMain, looseMainMax), minHeight = 0, maxHeight = crossMax)
-        else Constraints(minWidth = 0, maxWidth = crossMax, minHeight = minMain, maxHeight = maxOf(minMain, looseMainMax))
+        if (horizontal) fit(minWidth = minMain, maxWidth = maxOf(minMain, looseMainMax), minHeight = 0, maxHeight = crossMax)
+        else fit(minWidth = 0, maxWidth = crossMax, minHeight = minMain, maxHeight = maxOf(minMain, looseMainMax))
 
     // Like looseConstraints, but PINS the cross axis to crossMax - used for a
     // width-greedy text leaf (crossFill) so it stretches to the stack's width while
     // still hugging its main-axis height. Only valid when crossMax is bounded.
     fun crossFillConstraints(minMain: Int): Constraints =
-        if (horizontal) Constraints(minWidth = minMain, maxWidth = maxOf(minMain, looseMainMax), minHeight = crossMax, maxHeight = crossMax)
-        else Constraints(minWidth = crossMax, maxWidth = crossMax, minHeight = minMain, maxHeight = maxOf(minMain, looseMainMax))
+        if (horizontal) fit(minWidth = minMain, maxWidth = maxOf(minMain, looseMainMax), minHeight = crossMax, maxHeight = crossMax)
+        else fit(minWidth = crossMax, maxWidth = crossMax, minHeight = minMain, maxHeight = maxOf(minMain, looseMainMax))
 
     // A crossFill child with a size along the stack (a fixed frame, or its share as a filling child):
     // exactly that size along the stack and the stack's extent across it.
     fun pinnedConstraints(mainSize: Int): Constraints =
-        if (horizontal) Constraints(minWidth = mainSize, maxWidth = mainSize, minHeight = crossMax, maxHeight = crossMax)
-        else Constraints(minWidth = crossMax, maxWidth = crossMax, minHeight = mainSize, maxHeight = mainSize)
+        if (horizontal) fit(minWidth = mainSize, maxWidth = mainSize, minHeight = crossMax, maxHeight = crossMax)
+        else fit(minWidth = crossMax, maxWidth = crossMax, minHeight = mainSize, maxHeight = mainSize)
 
     // A child larger than its constraints (a frame wider than the room keeps its size, as SwiftUI's does)
     // counts at its real size: Compose reports it at the constrained size and centers its content on it.
@@ -395,22 +410,29 @@ internal fun stackMeasurePolicy(
     val mains = if (mainBounded) {
         // A nested stack (takesWhatItNeeds) is measured as it is offered its share, up to it and no
         // shorter than its minimum, and takes what its children take; the rest stays for the others.
-        distributeMainAxis(sizings, mainMax, totalSpacing, spacers) { i, share ->
+        // A share is at least the child's minimum, which a text sets from its longest word or its
+        // font size: a word of 100,000 letters asked for over a million pixels, past what Constraints
+        // can hold. The share a child is measured at is capped at the layout's length limit, as authored
+        // lengths are, and fit() keeps the pair of axes representable. A child measured already keeps
+        // the share it was offered: it took its natural size, which can be longer than the cap.
+        val longestShare = MAX_LENGTH_DP.dp.roundToPx()
+        distributeMainAxis(sizings, mainMax, totalSpacing, spacers) { i, offered ->
+            if (placeables[i] != null) return@distributeMainAxis offered
+            val share = minOf(offered, longestShare)
             val d = measurables[i].parentData as? StackChildData
-            if (placeables[i] != null) return@distributeMainAxis share
             // A child whose text can wrap is measured at its share and takes what it needs of it (its
             // wrapped width); the rest stays for the children offered room after it.
             if (d?.compressible == true) {
                 val minMain = minOf(d.minMainDp?.let { it.dp.roundToPx() } ?: 0, share)
-                val p = measurables[i].measure(Constraints(minWidth = minMain, maxWidth = share, minHeight = 0, maxHeight = crossMax))
+                val p = measurables[i].measure(fit(minWidth = minMain, maxWidth = share, minHeight = 0, maxHeight = crossMax))
                 placeables[i] = p
                 return@distributeMainAxis p.mainSize()
             }
             if (d?.takesWhatItNeeds != true) return@distributeMainAxis share
             val minMain = minOf(d.minMainDp?.let { it.dp.roundToPx() } ?: 0, share)
             val p = measurables[i].measure(
-                if (horizontal) Constraints(minWidth = minMain, maxWidth = share, minHeight = 0, maxHeight = crossMax)
-                else Constraints(minWidth = 0, maxWidth = crossMax, minHeight = minMain, maxHeight = share),
+                if (horizontal) fit(minWidth = minMain, maxWidth = share, minHeight = 0, maxHeight = crossMax)
+                else fit(minWidth = 0, maxWidth = crossMax, minHeight = minMain, maxHeight = share),
             )
             placeables[i] = p
             p.mainSize()
@@ -425,8 +447,8 @@ internal fun stackMeasurePolicy(
     // A crossFill child (a TextEditor, a TextField with a maximum height) is still pinned across.
     fun naturalConstraints(minMain: Int, crossFill: Boolean): Constraints {
         val crossMin = if (crossFill && crossMax != Constraints.Infinity) crossMax else 0
-        return if (horizontal) Constraints(minWidth = minMain, maxWidth = Constraints.Infinity, minHeight = crossMin, maxHeight = crossMax)
-        else Constraints(minWidth = crossMin, maxWidth = crossMax, minHeight = minMain, maxHeight = Constraints.Infinity)
+        return if (horizontal) fit(minWidth = minMain, maxWidth = Constraints.Infinity, minHeight = crossMin, maxHeight = crossMax)
+        else fit(minWidth = crossMin, maxWidth = crossMax, minHeight = minMain, maxHeight = Constraints.Infinity)
     }
 
     // Greedy (fill) children were not pre-measured; measure each EXACTLY ONCE now
