@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -29,7 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -105,28 +110,50 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
         }
     }
 
+    val rowEnabled = LocalActionUIEnabled.current
+    // The row is one screen-reader item (a control in it stays an item of its own) carrying its swipe
+    // actions as custom actions, which TalkBack lists in its actions menu. The merge sits on this outer
+    // Box, the node that carries the row's own accessibilityLabel (applyOuterProperties): on the inner
+    // content Box the label stayed on a non-merging parent that TalkBack never reads.
+    // A disabled or hidden button offers no action, as on Apple, where each swipe action is a Button.
+    val customActions = if (rowEnabled) {
+        (leading + trailing).filter { disabledLocalOverride(it.properties, logger) != false }.map { button ->
+            CustomAccessibilityAction(swipeActionName(button)) { fire(button); close(); true }
+        }
+    } else {
+        emptyList()
+    }
+    // Read through derivedStateOf so a drag recomposes only when an edge is covered or uncovered, not on
+    // every frame of offsetX. The other edge's buttons stay covered while one edge is open.
+    val leadingCovered by remember { derivedStateOf { offsetX <= 0f } }
+    val trailingCovered by remember { derivedStateOf { offsetX >= 0f } }
+
     Box(
         modifier
             .fillMaxWidth()
             .applyOuterProperties(element.properties, logger, animator)
+            .semantics(mergeDescendants = true) {
+                if (customActions.isNotEmpty()) this.customActions = customActions
+            }
             .onSizeChanged { rowWidthPx = it.width.toFloat() }
     ) {
         // Behind the row: the edge's action buttons, revealed as the row slides off them.
+        // While covered they are out of screen readers' reach: the row offers them as custom actions
+        // instead (above), as VoiceOver offers a swipe action under "Actions available".
         if (leading.isNotEmpty()) {
             Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.Start) {
-                leading.forEach { SwipeActionButton(it, logger, close) }
+                leading.forEach { SwipeActionButton(it, logger, close, leadingCovered) }
             }
         }
         if (trailing.isNotEmpty()) {
             Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.End) {
-                trailing.forEach { SwipeActionButton(it, logger, close) }
+                trailing.forEach { SwipeActionButton(it, logger, close, trailingCovered) }
             }
         }
         // The row content: opaque (so the buttons hide when closed) and translated by the drag.
         // A comfortable minimum height gives the revealed action buttons room for their icon
         // over the title (a one-line Label alone is too short - the glyph would clip); the
         // content is centered in it so the row text still sits on the vertical midline.
-        val rowEnabled = LocalActionUIEnabled.current
         Box(
             Modifier
                 .fillMaxWidth()
@@ -180,6 +207,7 @@ private fun SwipeActionButton(
     button: ActionUIElement,
     logger: ActionUILogger,
     close: () -> Unit,
+    covered: Boolean,
 ) {
     val dispatch = rememberActionDispatch()
     val props = button.properties
@@ -202,10 +230,12 @@ private fun SwipeActionButton(
         // Button (an icon-only action is named only this way).
         Modifier
             .then(props?.let { Modifier.applyAccessibility(it, logger) } ?: Modifier)
+            .semantics { if (covered) hideFromAccessibility() }
             .width(ACTION_WIDTH)
             .fillMaxHeight()
             .background(background)
-            .clickable(enabled = LocalActionUIEnabled.current, role = Role.Button) {
+            // The row's enabled state and the button's own `disabled`/`hidden` (Apple's Button honors both).
+            .clickable(enabled = LocalActionUIEnabled.current && disabledLocalOverride(props, logger) != false, role = Role.Button) {
                 props?.stringProperty("actionID")?.let {
                     dispatch.fire(it, viewID = button.id, viewPartID = 0)
                 }
@@ -230,6 +260,16 @@ private fun SwipeActionButton(
             Text(title, color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center)
         }
     }
+}
+
+/**
+ * A swipe action's name for screen readers: its accessibilityLabel, else its title, else its symbol's name
+ * (VoiceOver reads an unlabeled symbol by its name).
+ */
+private fun swipeActionName(button: ActionUIElement): String {
+    val props = button.properties
+    return listOf("accessibilityLabel", "title", "systemImage")
+        .firstNotNullOfOrNull { key -> props?.stringProperty(key)?.takeIf { it.isNotEmpty() } } ?: "Action"
 }
 
 /** The button's declared swipe edge, defaulting to trailing (SwiftUI's default). */

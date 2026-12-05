@@ -1,14 +1,19 @@
 package com.abracode.actionui
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.abracode.actionui.Common.ActionUIModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,5 +55,92 @@ class SwipeActionSemanticsTest {
         rule.waitForIdle()
         val node = rule.onNode(hasClickAction() and hasContentDescription("Delete row")).fetchSemanticsNode()
         assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
+    }
+
+    // While the row is closed its actions are covered: screen readers skip the buttons, and the row, one
+    // item, offers them as custom actions (TalkBack's actions menu), as VoiceOver offers "Actions available".
+    @Test
+    fun aClosedRowOffersItsSwipeActionsAsCustomActions() {
+        val fired = mutableListOf<String>()
+        for (id in listOf("delete", "flag")) {
+            ActionUIModel.registerActionHandler(id) { actionID, windowUUID, _, _, _ ->
+                if (windowUUID == "swipe-action-custom") fired += actionID
+            }
+        }
+        try {
+            rule.setContent {
+                ActionUI.Render("""{"type": "List", "id": 1, "children": [
+                    {"type": "Text", "id": 2, "properties": {"text": "Row"},
+                     "swipeActions": [
+                        {"type": "Button", "id": 3, "properties": {"title": "Delete", "systemImage": "trash", "actionID": "delete"}},
+                        {"type": "Button", "id": 4, "properties": {"systemImage": "flag", "accessibilityLabel": "Flag row", "edge": "leading", "actionID": "flag"}}]}]}""",
+                    windowUUID = "swipe-action-custom")
+            }
+            rule.waitForIdle()
+            val button = rule.onNode(hasClickAction() and hasText("Delete")).fetchSemanticsNode()
+            assertTrue("${button.config}", button.config.contains(SemanticsProperties.HideFromAccessibility))
+            val row = rule.onNode(hasText("Row")).fetchSemanticsNode()
+            val actions = row.config[SemanticsActions.CustomActions]
+            assertEquals(listOf("Flag row", "Delete"), actions.map { it.label })
+            rule.runOnIdle { actions.first { it.label == "Delete" }.action() }
+            rule.waitForIdle()
+            assertEquals(listOf("delete"), fired)
+        } finally {
+            for (id in listOf("delete", "flag")) ActionUIModel.unregisterActionHandler(id)
+        }
+    }
+
+    // Swiped open, the buttons are in view and reachable again; the other edge, still under the row, is not.
+    @Test
+    fun anOpenRowsButtonsAreReachable() {
+        rule.setContent {
+            ActionUI.Render("""{"type": "List", "id": 1, "children": [
+                {"type": "Text", "id": 2, "properties": {"text": "Row"},
+                 "swipeActions": [
+                    {"type": "Button", "id": 3, "properties": {"title": "Delete", "allowsFullSwipe": false, "actionID": "a"}},
+                    {"type": "Button", "id": 4, "properties": {"title": "Pin", "edge": "leading", "actionID": "b"}}]}]}""",
+                windowUUID = "swipe-action-open")
+        }
+        rule.waitForIdle()
+        rule.onNode(hasText("Row")).performTouchInput { swipeLeft(startX = centerX, endX = centerX - 400f) }
+        rule.waitForIdle()
+        val button = rule.onNode(hasClickAction() and hasText("Delete")).fetchSemanticsNode()
+        assertFalse("${button.config}", button.config.contains(SemanticsProperties.HideFromAccessibility))
+        val pin = rule.onNode(hasClickAction() and hasText("Pin")).fetchSemanticsNode()
+        assertTrue("${pin.config}", pin.config.contains(SemanticsProperties.HideFromAccessibility))
+    }
+
+    // The row's own accessibilityLabel names the one item that carries its actions (it was left on a
+    // non-merging parent that TalkBack never reads).
+    @Test
+    fun aRowsAccessibilityLabelNamesTheItemWithItsActions() {
+        rule.setContent {
+            ActionUI.Render("""{"type": "List", "id": 1, "children": [
+                {"type": "Text", "id": 2, "properties": {"text": "Row", "accessibilityLabel": "Mail from Ann"},
+                 "swipeActions": [{"type": "Button", "id": 3, "properties": {"title": "Delete", "actionID": "a"}}]}]}""",
+                windowUUID = "swipe-action-row-label")
+        }
+        rule.waitForIdle()
+        val row = rule.onNode(hasContentDescription("Mail from Ann")).fetchSemanticsNode()
+        assertTrue(row.config.isMergingSemanticsOfDescendants)
+        assertEquals(listOf("Delete"), row.config[SemanticsActions.CustomActions].map { it.label })
+    }
+
+    // A disabled swipe action is neither offered to screen readers nor tappable, as Apple's disabled Button.
+    @Test
+    fun aDisabledSwipeActionIsNotOffered() {
+        rule.setContent {
+            ActionUI.Render("""{"type": "List", "id": 1, "children": [
+                {"type": "Text", "id": 2, "properties": {"text": "Row"},
+                 "swipeActions": [
+                    {"type": "Button", "id": 3, "properties": {"title": "Delete", "disabled": true, "actionID": "a"}},
+                    {"type": "Button", "id": 4, "properties": {"title": "Flag", "actionID": "b"}}]}]}""",
+                windowUUID = "swipe-action-disabled")
+        }
+        rule.waitForIdle()
+        val row = rule.onNode(hasText("Row")).fetchSemanticsNode()
+        assertEquals(listOf("Flag"), row.config[SemanticsActions.CustomActions].map { it.label })
+        val delete = rule.onNode(hasClickAction() and hasText("Delete")).fetchSemanticsNode()
+        assertTrue("${delete.config}", delete.config.contains(SemanticsProperties.Disabled))
     }
 }
