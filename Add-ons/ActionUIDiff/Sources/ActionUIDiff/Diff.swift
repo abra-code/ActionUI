@@ -62,7 +62,7 @@ struct Diff: ActionUIViewConstruction {
     static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         // The trust policy is asked about each file, by the element's id (its template row's container's in a row).
         let readsFile: (String) -> Bool = { path in
-            MainActor.assumeIsolated { ActionUIModel.shared.readsLocalFile(path, windowUUID: windowUUID, viewID: element.id, model: model) }
+            ActionUIModel.shared.readsLocalFile(path, windowUUID: windowUUID, viewID: element.id, model: model)
         }
         let oldInput = resolveInput(text: properties["oldText"], file: properties["oldFile"], side: "old", logger: logger, readsFile: readsFile)
         let newInput = resolveInput(text: properties["newText"], file: properties["newFile"], side: "new", logger: logger, readsFile: readsFile)

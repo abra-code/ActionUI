@@ -76,6 +76,12 @@ final class GuestAppTests: XCTestCase {
         actionUIAppLoadAndPresentWindow("Missing.json", "missing", nil)
         XCTAssertFalse(windows.contains { $0.id == "missing" })
         XCTAssertTrue(logger.messages.contains { $0.contains("'Missing.json' is not an address") }, "\(logger.messages)")
+
+        // A folder of that name is not a window's file: it is reported as missing, not loaded and failing later.
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("Folder.json"), withIntermediateDirectories: true)
+        actionUIAppLoadAndPresentWindow("Folder.json", "folder", nil)
+        XCTAssertFalse(windows.contains { $0.id == "folder" })
+        XCTAssertTrue(logger.messages.contains { $0.contains("'Folder.json' is not an address") }, "\(logger.messages)")
     }
 
     // As under the AppKit host, a window's JSON is loaded when the guest presents it, so the guest can

@@ -157,7 +157,9 @@ func guestWindowURL(_ address: String) -> URL? {
     let folders = [ActionUIResourceFolder.path, Bundle.main.resourcePath].compactMap { $0 }
     for folder in folders {
         let candidate = URL(fileURLWithPath: folder).appendingPathComponent(address)
-        if FileManager.default.fileExists(atPath: candidate.path) {
+        // A file only: a folder of that name would fail later, with no word of why.
+        var isFolder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: candidate.path, isDirectory: &isFolder), !isFolder.boolValue {
             return candidate
         }
     }

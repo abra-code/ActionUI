@@ -62,10 +62,8 @@ struct HostSurface: ActionUIViewConstruction {
         let props = HostSurfaceProperties(properties, logger: logger)
         // Content the trust policy does not let show the host's surface (less-trusted content, by
         // default) gets the placeholder, and the client never hears of the element.
-        let shown = MainActor.assumeIsolated {
-            ActionUIModel.shared.allowsLoggingOnce(.hostSurface(props.surfaceName), what: "showing host surface '\(props.surfaceName)'",
-                                                   windowUUID: windowUUID, viewID: element.id, model: model)
-        }
+        let shown = ActionUIModel.shared.allowsLoggingOnce(.hostSurface(props.surfaceName), what: "showing host surface '\(props.surfaceName)'",
+                                                           windowUUID: windowUUID, viewID: element.id, model: model)
         if case .unsupported = props.kind {
             return HostSurfacePlaceholder(surfaceName: props.surfaceName, hidden: props.hidden)
                 .frame(idealWidth: props.idealWidth, idealHeight: props.idealHeight)

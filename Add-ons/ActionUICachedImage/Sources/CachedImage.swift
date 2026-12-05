@@ -70,9 +70,7 @@ struct CachedImage: ActionUIViewConstruction {
         // file, asked by the element's id or its template row's container's).
         let url = urlString.flatMap { $0.isEmpty ? nil : URL(string: $0) }.flatMap { url -> URL? in
             guard url.isFileURL else { return url }
-            return MainActor.assumeIsolated {
-                ActionUIModel.shared.readsLocalFile(url.path, windowUUID: windowUUID, viewID: element.id, model: model)
-            } ? url : nil
+            return ActionUIModel.shared.readsLocalFile(url.path, windowUUID: windowUUID, viewID: element.id, model: model) ? url : nil
         }
         let intrinsic = intrinsicSize(from: properties["intrinsicSize"])
         let contentMode: ContentMode = (properties["contentMode"] as? String == "fit") ? .fit : .fill
