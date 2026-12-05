@@ -369,7 +369,10 @@ private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger) {
     // fallback only alpha-fades, so the live effective value is resolved here.
     if (chromeHidden(element)) return
     if (element.type == "Button") {
-        val props = element.properties
+        // The live properties (a runtime title or disabled), as for a menu item. A disabled Button is grayed and
+        // does nothing, as on Apple.
+        val props = effectiveElement(element).properties
+        val enabled = LocalActionUIEnabled.current && disabledLocalOverride(props, logger) != false
         val title = props?.stringProperty("title").orEmpty()
         val actionID = props?.stringProperty("actionID")
         val dispatch = rememberActionDispatch()
@@ -382,7 +385,7 @@ private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger) {
             Unit
         }
         if (iconSource != null && title.isEmpty()) {
-            IconButton(onClick = onClick) {
+            IconButton(onClick = onClick, enabled = enabled) {
                 LabelIcon(
                     source = iconSource,
                     imageScale = imageScale,
@@ -392,7 +395,7 @@ private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger) {
                 )
             }
         } else {
-            TextButton(onClick = onClick) {
+            TextButton(onClick = onClick, enabled = enabled) {
                 val iconDrawn = LabelIcon(
                     source = iconSource,
                     imageScale = imageScale,
@@ -423,7 +426,8 @@ private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger) {
 private fun OverflowMenu(items: List<ActionUIElement>, logger: ActionUILogger) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }) {
+        // Gated like a Menu's trigger: a disabled host cannot open its overflow.
+        IconButton(onClick = { expanded = true }, enabled = LocalActionUIEnabled.current) {
             val drawn = MaterialNameIcon(
                 name = "more_vert",
                 weight = MATERIAL_WEIGHT_DEFAULT,
