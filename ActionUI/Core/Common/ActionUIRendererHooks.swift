@@ -24,8 +24,28 @@ enum ActionUIRendererHooks {
     static var registerLinkedAddOns: () -> Void = {}
 
     /// The folders of the app's own resources, whose JSON files are trusted (JSONContentOrigin): the
-    /// host's resource folder, and the renderer's bundle folder. The default knows only the first.
-    static var resourceFolders: () -> [String] = { ActionUIResourceFolder.path.map { [$0] } ?? [] }
+    /// host's resource folder, and the renderer's bundle folder. The default is [defaultResourceFolders];
+    /// a renderer installs its own as the registry starts. Read it through [appResourceFolders].
+    static var resourceFolders: () -> [String] = { defaultResourceFolders() }
+
+    /// The app's resource folders, the registry started first so its renderer has installed them: a host
+    /// may classify a file before anything else starts the registry (its first window loaded from a file,
+    /// which is classified before the JSON is read).
+    static func appResourceFolders() -> [String] {
+        _ = ActionUIRegistry.shared
+        return resourceFolders()
+    }
+
+    /// The host's resource folder and, on Apple, the app bundle's resources: on Apple the bundle is the
+    /// app's own whatever has started, and the SwiftUI registry installs nothing of its own. The other
+    /// renderers install their bundle folder as the registry starts ([appResourceFolders] starts it).
+    static func defaultResourceFolders() -> [String] {
+        #if canImport(Darwin)
+        return [ActionUIResourceFolder.path, Bundle.main.resourcePath].compactMap { $0 }
+        #else
+        return ActionUIResourceFolder.path.map { [$0] } ?? []
+        #endif
+    }
 
     /// Markdown text as the AttributedString a Text element starts with. The default keeps the text
     /// as it is: FoundationEssentials has no Markdown parser.

@@ -179,7 +179,7 @@ public struct DefaultTrustPolicy: ActionUITrustPolicy {
     @MainActor
     public static func isInAppResources(_ path: String) -> Bool {
         let url = URL(fileURLWithPath: path)
-        return ActionUIRendererHooks.resourceFolders().contains { ActionUIResourceFolder.isFile(url, inside: $0) }
+        return ActionUIRendererHooks.appResourceFolders().contains { ActionUIResourceFolder.isFile(url, inside: $0) }
     }
 
     /// Whether two addresses have the same origin: scheme, host and port (the scheme's default
@@ -505,7 +505,7 @@ enum ActionUIContentLoader {
     /// by `parentID`.
     static func loadRefusal(_ source: Source, windowUUID: String, parentID: Int, around: JSONContentOrigin? = nil,
                             logger: any ActionUILogger) -> String? {
-        let kind = origin(for: source, inside: nil, parentID: nil, resourceFolders: ActionUIRendererHooks.resourceFolders(),
+        let kind = origin(for: source, inside: nil, parentID: nil, resourceFolders: ActionUIRendererHooks.appResourceFolders(),
                           trustedOrigins: ActionUIConfiguration.current.trust.trustedOrigins).source
         let allowed = around.map { ActionUIModel.shared.trustPolicy.allows(.load(kind), for: $0) }
             ?? ActionUIModel.shared.allows(.load(kind), windowUUID: windowUUID, viewID: parentID)
@@ -577,7 +577,7 @@ enum ActionUIContentLoader {
                                around: JSONContentOrigin? = nil) -> JSONContentOrigin {
         let parent = surroundings(windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: around)
         let classified = Self.origin(for: source, inside: parent, parentID: isContentView ? nil : parentID,
-                                     resourceFolders: ActionUIRendererHooks.resourceFolders(),
+                                     resourceFolders: ActionUIRendererHooks.appResourceFolders(),
                                      trustedOrigins: ActionUIConfiguration.current.trust.trustedOrigins)
         let trust = ActionUIModel.shared.trustPolicy.trust(for: classified.source, inside: parent, byDefault: classified.trust)
         return trust == classified.trust ? classified : JSONContentOrigin(source: classified.source, trust: trust, parentID: classified.parentID)

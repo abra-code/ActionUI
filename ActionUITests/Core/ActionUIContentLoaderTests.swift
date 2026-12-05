@@ -276,6 +276,27 @@ final class ActionUIContentLoaderTests: XCTestCase {
                        .lessTrusted, "no resource folders: no file is the app's")
     }
 
+    #if canImport(Darwin)
+    // On Apple the hooks' default already holds the app bundle's resources, so a screen an app loads from
+    // its bundle before anything starts the registry (ActionUISwift.loadView(from:) in its first view) is
+    // the app's own, trusted: the registry installs no resource folders there.
+    func testABundledScreenIsTrustedWithoutTheRegistry() throws {
+        let bundle = try XCTUnwrap(Bundle.main.resourcePath)
+        XCTAssertTrue(ActionUIRendererHooks.defaultResourceFolders().contains(bundle))
+        let screen = URL(fileURLWithPath: bundle).appendingPathComponent("Screen.json")
+        let origin = ActionUIContentLoader.origin(for: .file(screen), inside: nil, parentID: nil,
+                                                   resourceFolders: ActionUIRendererHooks.defaultResourceFolders())
+        XCTAssertEqual(origin.trust, .trusted)
+        guard case .resource = origin.source else { return XCTFail("\(origin)") }
+        // The SwiftUI registry installs no folders of its own: a hook set before it starts survives its start.
+        let saved = ActionUIRendererHooks.resourceFolders
+        defer { ActionUIRendererHooks.resourceFolders = saved }
+        ActionUIRendererHooks.resourceFolders = { ["/sentinel"] }
+        ActionUIRegistry.shared.resetForTesting()
+        XCTAssertEqual(ActionUIRendererHooks.appResourceFolders(), ["/sentinel"])
+    }
+    #endif
+
     func testEachLoadedElementKeepsItsOrigin() throws {
         let (root, resources) = try originFolders()
         defer { try? FileManager.default.removeItem(at: root) }
