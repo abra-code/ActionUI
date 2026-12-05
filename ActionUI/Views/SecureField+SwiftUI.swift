@@ -32,9 +32,16 @@ extension SecureField: ActionUISwiftUIRenderer {
             }
         )
 
+        let field = SwiftUI.SecureField(title, text: textBinding, prompt: prompt)
         return TextFieldFocusContainer(onSubmit: onSubmit) {
-            SwiftUI.SecureField(title, text: textBinding, prompt: prompt)
-                .onSubmit(onSubmit)
+            // As in TextField: a submit handler makes the field consume Return on macOS. Without an
+            // actionID there is nothing to run, so leave Return to the window's default button (a
+            // password sheet's OK).
+            if props.actionID != nil {
+                field.onSubmit(onSubmit)
+            } else {
+                field
+            }
         }
     }
 
