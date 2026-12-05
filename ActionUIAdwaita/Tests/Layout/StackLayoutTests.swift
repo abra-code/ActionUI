@@ -2,7 +2,8 @@
 /*
  Tests for StackLayout and the stack and Spacer renderers on GTK: measured sizes, where children
  are placed (alignment, centering, spacing), Spacers, equal shares for expanding children, frame
- caps, height for width, and expand flags propagating to the stack. Leaves are a test renderer
+ caps, height for width, expand flags propagating to the stack, and a Spacer in a ZStack following
+ the layers inserted and removed beside it at run time. Leaves are a test renderer
  for Rectangle: a box of a given size that expands where told.
 */
 
@@ -207,6 +208,59 @@ final class StackLayoutTests: XCTestCase {
         _ = try ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 1, json: block(4, 10, 30), position: .at(1))
         AdwaitaTestHost.drainMainLoop()
         XCTAssertEqual(frames(stack, 10, 50).map { $0[3] }, [10, 30, 10])
+    }
+
+    // MARK: Spacers in a ZStack
+
+    private func zstack(_ children: [String]) -> String {
+        #"{"type": "ZStack", "id": 1, "children": [\#(children.joined(separator: ","))]}"#
+    }
+
+    private let spacer = #"{"type": "Spacer", "id": 2}"#
+
+    /// Whether the ZStack expands in either axis (a Spacer beside no other view fills it).
+    private func expands(_ stack: WidgetPointer) -> Bool {
+        gtk_widget_compute_expand(stack, GTK_ORIENTATION_HORIZONTAL) != 0 || gtk_widget_compute_expand(stack, GTK_ORIENTATION_VERTICAL) != 0
+    }
+
+    func testASpacerInAZStackYieldsToASiblingInsertedAtRunTimeAndFillsAgainWhenItGoes() throws {
+        let stack = try render(zstack([spacer]))
+        XCTAssertTrue(expands(stack), "alone, the Spacer fills the ZStack")
+        _ = try ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 1, json: block(3, 40, 20), position: .append)
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertFalse(expands(stack), "beside the block, the Spacer takes no room")
+        XCTAssertEqual(measure(stack, GTK_ORIENTATION_HORIZONTAL).1, 40)
+        try ActionUIModel.shared.removeElement(windowUUID: windowUUID, viewID: 3)
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertTrue(expands(stack), "alone again, it fills the ZStack")
+    }
+
+    func testASpacerInAZStackYieldsToAViewInsertedIntoAGroupBesideIt() throws {
+        let stack = try render(zstack([spacer, #"{"type": "Group", "id": 3, "children": []}"#]))
+        XCTAssertTrue(expands(stack), "an empty Group is no other view")
+        _ = try ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 3, json: block(4, 40, 20), position: .append)
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertFalse(expands(stack), "the Group's new child is another view")
+        try ActionUIModel.shared.removeElement(windowUUID: windowUUID, viewID: 4)
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertTrue(expands(stack), "the Group is empty again")
+    }
+
+    /// A template row's elements have no view models in the window: a live Group with the id of the row's
+    /// Group is another element, and what is inserted into it is not in the row.
+    func testASpacerInATemplateRowsZStackIgnoresALiveGroupWithItsGroupsID() throws {
+        _ = try render(#"""
+            {"type": "VStack", "id": 20, "children": [
+              {"type": "Group", "id": 3, "children": []},
+              {"type": "VStack", "id": 10, "template": \#(zstack([spacer, #"{"type": "Group", "id": 3, "children": []}"#]))}]}
+            """#)
+        ActionUIModel.shared.setElementRows(windowUUID: windowUUID, viewID: 10, rows: [["a"]])
+        AdwaitaTestHost.drainMainLoop()
+        let rows = try XCTUnwrap(windows.last?.root?.childNodes[10]?.widget)
+        XCTAssertTrue(expands(rows), "the row's Spacer is beside an empty Group only")
+        _ = try ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 3, json: block(4, 40, 20), position: .append)
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertTrue(expands(rows), "the live Group's new child is not in the row")
     }
 
     // MARK: Text baselines

@@ -46,15 +46,24 @@ extension Spacer: ActionUIAdwaitaRenderer {
             container = group.parent
         }
         guard let zStack = container, zStack.element.type == "ZStack" else { return false }
-        return holdsAnotherView(zStack.effectiveElement.subviews?["children"] as? [any ActionUIElementBase] ?? [])
+        return holdsAnotherView(zStack.effectiveElement.subviews?["children"] as? [any ActionUIElementBase] ?? [],
+                                zStack.model.templateContext == nil ? zStack.windowModel : nil)
     }
 
-    private static func holdsAnotherView(_ elements: [any ActionUIElementBase]) -> Bool {
+    /// The layers as they are now, with the children inserted into or removed from the ZStack or a
+    /// Group in it at run time (effective subviews). Those are tracked reads, so the Spacer is updated
+    /// when a layer comes or goes. `windowModel` is nil in a template row: its elements have no view
+    /// models in the window (a registered one with the same id is another element's), and its Groups
+    /// show their own children only (RenderNode.childModel).
+    private static func holdsAnotherView(_ elements: [any ActionUIElementBase], _ windowModel: WindowModel?) -> Bool {
         elements.contains { element in
             switch element.type {
             case "Spacer", "EmptyView": return false
             case "Group" where element.subviews?["template"] == nil:
-                return holdsAnotherView(element.subviews?["children"] as? [any ActionUIElementBase] ?? [])
+                let current = windowModel?.viewModels[element.id].map {
+                    ActionUIRegistry.shared.applyDynamicSubviews(to: element, model: $0)
+                } ?? element
+                return holdsAnotherView(current.subviews?["children"] as? [any ActionUIElementBase] ?? [], windowModel)
             default: return true
             }
         }
