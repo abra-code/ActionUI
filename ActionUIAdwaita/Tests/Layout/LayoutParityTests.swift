@@ -24,6 +24,7 @@ final class LayoutParityTests: XCTestCase {
     /// test until it is removed here.
     private static let knownDifferences: [String: String] = [
         "grid-group-children-take-cells": "SwiftUI gives each child of a Group in a Grid row a cell of its own; GTK puts the Group's children in one cell laid out as a VStack (Grid+Adwaita.swift, Not yet)",
+        "grid-long-text-beside-flexible": "A long Text beside a flexible cell in a Grid row: both systems share the row, 146 and 146 (as iOS does); macOS wraps the text to 144 and gives the Color the 2 left. The leftover depends on the font's line breaks, so GTK keeps the share",
         "hstack-nested-leaves-room-to-sibling": lazyGridInRowReason,
         "hstack-nested-takes-less-than-share": lazyGridInRowReason,
         "labeledcontent-long-title-shares-row": "A LabeledContent with a title longer than the row: GTK keeps the title on one line and pushes the content past the end of the row, 0 wide; macOS wraps the title and leaves the content about its minimum (53 of 300). Wrapping the label alone made a Form at its natural width share the row as an HStack and break a short title beside a Slider; the macOS split needs its own measure.",

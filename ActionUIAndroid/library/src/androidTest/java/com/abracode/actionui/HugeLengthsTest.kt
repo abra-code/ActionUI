@@ -104,6 +104,14 @@ class HugeLengthsTest {
         {"type": "HStack", "id": 5, "children": [{"type": "Text", "id": 6, "properties": {"text": "Word", "font": {"size": 3000}}}]}}""", density = 4f)
     @Test fun aHugeFontSentenceAtFourPixelsPerPoint() = rendersBeside("""{"type": "Text", "id": 4, "properties": {"text": "Hello wide World", "font": {"size": 1e6}}}""", density = 4f)
 
+    // A Text in a Grid row sizes its column from its intrinsic widths (Views/Grid.kt, sharesWidth): capped so the
+    // column fits Constraints.
+    private fun inAGridRow(text: String) = """{"type": "Grid", "id": 4, "rows": [[$text,
+        {"type": "Color", "id": 6, "properties": {"color": "red", "frame": {"height": 20}}}]]}"""
+    @Test fun aVeryLongWordInAGridRow() = rendersBeside(inAGridRow("""{"type": "Text", "id": 5, "properties": {"text": "$longWord"}}"""), "VStack")
+    @Test fun aHugeFontSentenceInAGridRowAtFourPixelsPerPoint() = rendersBeside(
+        inAGridRow("""{"type": "Text", "id": 5, "properties": {"text": "Hello wide World", "font": {"size": 1e6}}}"""), "VStack", density = 4f)
+
     @Test fun aSpacerWithAHugeMinLength() = rendersBeside("""{"type": "Spacer", "id": 4, "properties": {"minLength": 1000000}}""")
     @Test fun aSpacerWithAHugeMinLengthInAVStack() = rendersBeside("""{"type": "Spacer", "id": 4, "properties": {"minLength": 1e300}}""", "VStack")
     @Test fun aHugeFixedFrame() = rendersBeside("""{"type": "Color", "id": 4, "properties": {"color": "red", "frame": {"width": 1e300, "height": 1e300}}}""")

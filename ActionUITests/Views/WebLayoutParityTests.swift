@@ -144,6 +144,7 @@ final class WebLayoutParityTests: XCTestCase {
         "grid-group-children-take-cells": "grid",
         "grid-ideal-in-leading-vstack": "grid",
         "grid-in-hstack-shares": "grid",
+        "grid-long-text-beside-flexible": "grid",
         "grid-spacer-column-last": "grid",
         "grid-spacer-explicit-spacing": "grid",
         "grid-spacer-mixed-lines": "grid",

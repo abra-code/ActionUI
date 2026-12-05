@@ -115,6 +115,33 @@ class GridTest {
     }
 
     @Test
+    fun `a capped line longer than its share shares, and one shorter leaves the rest to the others`() {
+        // grid-long-text-beside-flexible: a long Text (natural 500, longest word 40) beside a flexible Color
+        // in 300 with an 8 gap shares the row, 146 and 146.
+        val long = sizeGridLines(listOf(listOf(40), emptyList()), listOf(true, true), caps = listOf(500, null), gaps = 8, available = 300, ideal = 10)
+        assertEquals(listOf(146, 146), long)
+        // A short Text (natural 60) takes its natural width and the Color the rest.
+        val short = sizeGridLines(listOf(listOf(30), emptyList()), listOf(true, true), caps = listOf(60, null), gaps = 8, available = 300, ideal = 10)
+        assertEquals(listOf(60, 232), short)
+        // Two Texts that both fit take their natural widths and leave the rest unused, as fixed lines do.
+        val both = sizeGridLines(listOf(listOf(20), listOf(20)), listOf(true, true), caps = listOf(50, 70), gaps = 0, available = 300, ideal = 10)
+        assertEquals(listOf(50, 70), both)
+        // With no limit a capped line is its cap.
+        val unbounded = sizeGridLines(listOf(listOf(20), emptyList()), listOf(true, true), caps = listOf(90, null), gaps = 0, available = null, ideal = 10)
+        assertEquals(listOf(90, 10), unbounded)
+    }
+
+    @Test
+    fun `a capped line with a fixed cell longer than its share is that long and the others share the rest`() {
+        // A short Text (natural 40) over a 200-wide cell beside two flexible Colors in 400 with 8 gaps: 200, 92, 92
+        // (measured on iOS and macOS); a long Text (natural 500) over it as well.
+        val short = sizeGridLines(listOf(listOf(30, 200), emptyList(), emptyList()), listOf(true, true, true), caps = listOf(40, null, null), gaps = 16, available = 400, ideal = 10)
+        assertEquals(listOf(200, 92, 92), short)
+        val long = sizeGridLines(listOf(listOf(30, 200), emptyList(), emptyList()), listOf(true, true, true), caps = listOf(500, null, null), gaps = 16, available = 400, ideal = 10)
+        assertEquals(listOf(200, 92, 92), long)
+    }
+
+    @Test
     fun `with no limit a flexible line takes the ideal size and fixed lines their longest cell`() {
         val widths = sizeGridLines(listOf(emptyList(), listOf(30)), listOf(true, false), gaps = 8, available = null, ideal = 10)
         assertEquals(listOf(10, 30), widths)

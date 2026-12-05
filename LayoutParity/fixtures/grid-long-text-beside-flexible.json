@@ -1,0 +1,6 @@
+{"type": "Grid", "id": 1, "properties": {"frame": {"width": 300, "height": 300}}, "rows": [
+  [{"type": "Text", "id": 2, "properties": {"text": "A long line of text that cannot fit in one line beside the other cell of this row", "frame": {"height": 100}}},
+   {"type": "Color", "id": 3, "properties": {"color": "#FF0000", "frame": {"height": 20}}}],
+  [{"type": "Color", "id": 4, "properties": {"color": "#0000FF", "frame": {"width": 20, "height": 20}}},
+   {"type": "Color", "id": 5, "properties": {"color": "#00FF00", "frame": {"width": 20, "height": 20}}}]
+]}

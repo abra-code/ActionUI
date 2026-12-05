@@ -26,6 +26,7 @@ import com.abracode.actionui.Common.frameCap
 import com.abracode.actionui.Common.parseAlignment
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
+import com.abracode.actionui.Helpers.MAX_LENGTH_DP
 import com.abracode.actionui.Helpers.clampFrameLength
 import com.abracode.actionui.Helpers.numberProperty
 import kotlinx.serialization.json.JsonObject
@@ -128,7 +129,10 @@ object Grid : ActionUIViewConstruction {
             val ideal = SHAPE_IDEAL_SIZE.roundToPx()
             // Every flag is computed outside and passed in: computed in this local class's property initializers
             // they came out false on the device, though the same calls returned true outside the class.
-            class Cell(val element: ActionUIElement, val nodes: List<Measurable>, val wide: Boolean, val tall: Boolean, val spacer: Boolean) {
+            class Cell(
+                val element: ActionUIElement, val nodes: List<Measurable>, val wide: Boolean, val tall: Boolean,
+                val spacer: Boolean, val wraps: Boolean,
+            ) {
                 var placeables: List<Placeable>? = null
             }
             // Regroup the cell slots into the row structure. A cell that made no layout node
@@ -144,12 +148,30 @@ object Grid : ActionUIViewConstruction {
                         tall = expandsAlong(element, horizontal = false, stackHorizontal = null) &&
                             frameCap(element, horizontal = false) == null,
                         spacer = element.type == "Spacer",
+                        wraps = wrapsInGrid(element),
                     )
                 }
             }.filter { it.isNotEmpty() }
             val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            cellRows.flatten().filter { !it.wide && !it.tall }.forEach { cell ->
+            val allCells = cellRows.flatten()
+            val rowsFirst = allCells.none { it.wide && !it.tall } && allCells.any { it.tall && !it.wide }
+            // A Text that can wrap shares its row with the flexible cells: its column takes the Text's natural
+            // width when that fits, else its share, where the Text wraps (measured on iOS: a long Text beside a
+            // flexible Color in a 300-wide Grid wraps to 146, the Color 146; grid-long-text-beside-flexible). It
+            // is measured once its column is known. When the rows are sized first, it is measured loosely.
+            fun sharesWidth(cell: Cell) = cell.wraps && !rowsFirst
+            allCells.filter { !it.wide && !it.tall && !sharesWidth(it) }.forEach { cell ->
                 cell.placeables = cell.nodes.map { it.measure(loose) }
+            }
+            val wrapHeight = if (constraints.hasBoundedHeight) constraints.maxHeight else Constraints.Infinity
+            // At most the longest length a layout here takes (a word of 100,000 letters, a font of 1e300): the
+            // column's width must fit Constraints, and the Grid's the largest size a layout can report.
+            val longestWidth = MAX_LENGTH_DP.dp.roundToPx()
+            val naturalWidths = allCells.filter(::sharesWidth).associateWith { cell ->
+                cell.nodes.maxOf { it.maxIntrinsicWidth(wrapHeight) }.coerceAtMost(longestWidth)
+            }
+            val minimumWidths = allCells.filter(::sharesWidth).associateWith { cell ->
+                cell.nodes.maxOf { it.minIntrinsicWidth(wrapHeight) }.coerceAtMost(longestWidth)
             }
             fun frameLength(cell: Cell, key: String): Int? =
                 ((cell.element.properties?.get("frame") as? JsonObject)?.get(key) as? JsonPrimitive)
@@ -158,6 +180,7 @@ object Grid : ActionUIViewConstruction {
             // fills the other axis (measured only once its line is known).
             fun fixedWidth(cell: Cell): Int? = when {
                 cell.wide -> null
+                sharesWidth(cell) -> minimumWidths[cell]
                 cell.placeables != null -> cell.placeables!!.maxOf { it.width }
                 else -> frameLength(cell, "width") ?: frameCap(cell.element, horizontal = true)?.dp?.roundToPx()
             }
@@ -190,8 +213,15 @@ object Grid : ActionUIViewConstruction {
             }
             fun sizeColumns() = sizeGridLines(
                 lengths = columns.map { cells -> cells.mapNotNull(::fixedWidth) },
-                flexible = columns.map { cells -> cells.any { it.wide } },
-                spacerOnly = columns.map { cells -> spacerLine(cells) { it.wide } },
+                flexible = columns.map { cells -> cells.any { it.wide || sharesWidth(it) } },
+                // A Spacer beside a Text in its column changes nothing: the column is capped at the Text's natural
+                // width (measured on iOS: Spacer and "Short" in a column beside a Color, 42 and 250; with a long
+                // Text, 146 and 146).
+                caps = columns.map { cells ->
+                    if (cells.any { it.wide && !it.spacer }) null
+                    else cells.filter(::sharesWidth).maxOfOrNull { naturalWidths.getValue(it) }
+                },
+                spacerOnly = columns.map { cells -> spacerLine(cells) { it.wide || sharesWidth(it) } },
                 gaps = columnGaps.sum(),
                 available = constraints.maxWidth.takeIf { it != Constraints.Infinity },
                 ideal = ideal,
@@ -220,8 +250,6 @@ object Grid : ActionUIViewConstruction {
                     }
                 }
             }
-            val allCells = cellRows.flatten()
-            val rowsFirst = allCells.none { it.wide && !it.tall } && allCells.any { it.tall && !it.wide }
             val columnWidths: List<Int>
             val rowHeights: List<Int>
             if (rowsFirst) {
@@ -231,6 +259,16 @@ object Grid : ActionUIViewConstruction {
             } else {
                 columnWidths = sizeColumns()
                 measureOneAxisCells(wide = true, lines = columnWidths)
+                cellRows.forEach { row ->
+                    row.forEachIndexed { c, cell ->
+                        // One that fills its row (frame maxHeight infinity) is measured with the other flexible
+                        // cells, at its row's height: measured here, it filled the whole Grid's height.
+                        if (sharesWidth(cell) && !cell.tall) {
+                            val limits = Constraints.fitPrioritizingWidth(0, columnWidths[c], 0, loose.maxHeight)
+                            cell.placeables = cell.nodes.map { it.measure(limits) }
+                        }
+                    }
+                }
                 rowHeights = sizeRows()
             }
             cellRows.forEachIndexed { r, row ->
@@ -334,12 +372,15 @@ internal fun resolveGridConfig(props: JsonObject?, logger: ActionUILogger?): Gri
  * [gaps], equally, each at least as long as its longest fixed cell; a line whose filling cells are all
  * Spacers ([spacerOnly]) yields to the other flexible lines (its longest fixed cell), and shares only when
  * no other line is flexible. With no limit ([available] null) a flexible line is its longest fixed cell, at
- * least [ideal] (SwiftUI's ideal size for a filling view; a Spacer line 0). Pure, so unit-testable.
+ * least [ideal] (SwiftUI's ideal size for a filling view; a Spacer line 0). A flexible line with a cap
+ * ([caps], a Text's natural width) takes no more than it, and what it leaves goes to the other sharing lines;
+ * with no limit it is its cap. Pure, so unit-testable.
  */
 internal fun sizeGridLines(
     lengths: List<List<Int>>,
     flexible: List<Boolean>,
     spacerOnly: List<Boolean> = List(flexible.size) { false },
+    caps: List<Int?> = List(flexible.size) { null },
     gaps: Int,
     available: Int?,
     ideal: Int,
@@ -351,9 +392,44 @@ internal fun sizeGridLines(
     val sharingCount = sharing.count { it }
     if (sharingCount == 0) return longest
     if (available == null) {
-        return longest.mapIndexed { i, length -> if (sharing[i] && !spacerOnly[i]) maxOf(length, ideal) else length }
+        return longest.mapIndexed { i, length ->
+            when {
+                !sharing[i] || spacerOnly[i] -> length
+                caps[i] != null -> maxOf(length, caps[i]!!)
+                else -> maxOf(length, ideal)
+            }
+        }
     }
     val fixedTotal = longest.filterIndexed { i, _ -> !sharing[i] }.sum()
-    val share = (available - fixedTotal - gaps).coerceAtLeast(0) / sharingCount
-    return longest.mapIndexed { i, length -> if (sharing[i]) maxOf(share, length) else length }
+    // A capped line shorter than its share takes its cap, and the others share what it leaves. One whose
+    // longest fixed cell is longer than the share is that long first, as a fixed line is (measured on iOS and
+    // macOS: a Text over a 200-wide Color beside two flexible Colors in 400 takes 200, the Colors 92 each).
+    val settled = arrayOfNulls<Int>(flexible.size)
+    var remaining = (available - fixedTotal - gaps).coerceAtLeast(0)
+    var share: Int
+    while (true) {
+        val open = flexible.indices.filter { sharing[it] && settled[it] == null }
+        if (open.isEmpty()) return longest.mapIndexed { i, length -> settled[i] ?: length }
+        share = remaining / open.size
+        val held = open.filter { caps[it] != null && longest[it] > share }
+        val capped = held.ifEmpty { open.filter { caps[it] != null && maxOf(caps[it]!!, longest[it]) < share } }
+        if (capped.isEmpty()) break
+        capped.forEach {
+            settled[it] = if (longest[it] > share) longest[it] else maxOf(caps[it]!!, longest[it])
+            remaining = (remaining - settled[it]!!).coerceAtLeast(0)
+        }
+    }
+    return longest.mapIndexed { i, length ->
+        settled[i] ?: if (sharing[i]) maxOf(share, length) else length
+    }
+}
+
+/**
+ * Whether a Grid cell is a Text that can wrap to share its row ([sizeGridLines] caps): a Text with no width
+ * of its own (no frame width or maximum).
+ */
+internal fun wrapsInGrid(element: ActionUIElement): Boolean {
+    if (element.type != "Text") return false
+    val frame = element.properties?.get("frame") as? JsonObject
+    return frame?.get("width") == null && frame?.get("maxWidth") == null
 }
