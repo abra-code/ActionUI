@@ -3,7 +3,8 @@
 // Runs ActionUI's application on Windows as a C host does (ActionUIApp.h and ActionUIC.h, both in
 // ActionUI.dll): presents one window from JSON and one from a file once the application has started,
 // sets and reads a value in the first through the C adapter and closes both (the host's closing does
-// not end the application); then presents a window from a server, reads its value once it is shown,
+// not end the application); then presents a window from a server, which opens at once before its ActionUI JSON
+// is there, as on Apple, reads its value once the JSON has loaded into it,
 // and closes it as the user does (the system close command): shouldTerminate's first answer keeps it open, its second
 // lets the application end. Checks the handlers after the run. Runs alerts too (actionUIAppRunAlert): before the
 // run, with no window, over a window and with four buttons; and file panels (actionUIAppRunOpenPanel,
@@ -37,6 +38,10 @@ static const char *windowFile = NULL;
 static const char *remoteURL = NULL;
 static int shouldTerminateAsked = 0;
 static bool remoteChecked = false;
+// Whether the window from a server opened before its ActionUI JSON was there, as on Apple.
+static bool remoteOpenedAtOnce = false;
+// How many times onRemoteShown has looked for the JSON in the window from a server.
+static int remoteTries = 0;
 static int willFinish = 0;
 static int didFinish = 0;
 static int presented = 0;
@@ -1080,8 +1085,14 @@ static void onWillPresent(const char *windowUUID) {
             actionUIFreeString(text);
         }
     }
-    // Once it is on screen (after this handler and the window's setup).
+    // Once it is on screen (after this handler and the window's setup). It opens at once, with a spinner: its
+    // ActionUI JSON is fetched after this handler returns.
     if (strcmp(windowUUID, "remote-window") == 0) {
+        char *value = actionUIGetStringValue(windowUUID, 130, 0);
+        remoteOpenedAtOnce = value == NULL;
+        if (value != NULL) {
+            actionUIFreeString(value);
+        }
         SetTimer(NULL, 0, 500, onRemoteShown);
     }
 }
@@ -1132,9 +1143,15 @@ static void CALLBACK onSecondClose(HWND window, UINT message, UINT_PTR timer, DW
 static void CALLBACK onRemoteShown(HWND window, UINT message, UINT_PTR timer, DWORD time) {
     (void)window; (void)message; (void)time;
     KillTimer(NULL, timer);
-    remoteChecked = true;
-    // Remote.json's Text (id 130), loaded from the server.
+    // Remote.json's Text (id 130), loaded from the server into the open window: looked for every half second,
+    // for up to 30 seconds.
     char *value = actionUIGetStringValue("remote-window", 130, 0);
+    remoteTries += 1;
+    if (value == NULL && remoteTries < 60) {
+        SetTimer(NULL, 0, 500, onRemoteShown);
+        return;
+    }
+    remoteChecked = true;
     check(value != NULL && strcmp(value, "Loaded over HTTPS") == 0, "the window from a server shows its ActionUI JSON");
     if (value != NULL) {
         actionUIFreeString(value);
@@ -1254,6 +1271,7 @@ int main(int argc, char **argv) {
     check(closedCount == 11, "the eleven windows closed");
     check(strcmp(valueAtClose, "set from C") == 0, "the value was readable as its window closed");
     check(remoteChecked, "the window from a server was shown");
+    check(remoteOpenedAtOnce, "the window from a server opened before its ActionUI JSON was there");
     check(shouldTerminateAsked == 2, "shouldTerminate was asked at each of the user's closings of the last window");
     check(terminated == 1, "the willTerminate handler fired");
     check(contentAtPresent, "the window's content was loaded when windowWillPresent fired");

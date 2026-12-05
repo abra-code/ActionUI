@@ -16,13 +16,15 @@
    (WinUIWindow.fit and fittingSize); it is cloaked until then. Its title is the one given, else the
    application's name.
  - A file's ActionUI JSON is loaded as from that file, so it is the app's own only inside the app's
-   resources (JSONContentOrigin); JSON the host passes is the host's own. ActionUI JSON at an http or https
-   address loads first (RemoteFetch: the cap on ActionUI JSON, 120 seconds, redirects only to http and
-   https) and its window appears once it has, judged by the address it finally came from, as on Linux;
-   closing the UUID meanwhile drops it, presenting it again replaces the load. ActionUI JSON that cannot
-   be loaded is logged and shown as its error text in the window, as on Apple.
+   resources (JSONContentOrigin); JSON the host passes is the host's own. A window from an http or https
+   address opens at once, as on Apple and Linux: at 900 x 418 (the content size a SwiftUI WindowGroup
+   opens at), with a spinner, and windowWillPresent fires then, before its JSON is there. The JSON loads
+   (RemoteFetch: the cap on ActionUI JSON, 120 seconds, redirects only to http and https) into that
+   window, judged by the address it finally came from; the window keeps its size unless the content needs
+   more. Closing the UUID meanwhile drops the load, presenting it again replaces the window and the load.
+   ActionUI JSON that cannot be loaded is logged and shown as its error text in the window, as on Apple.
  - Closing a window (by the user or closeWindow) fires windowWillClose, then its model is removed.
-   The user closing the last window (none other loading from a server) asks shouldTerminate (false
+   The user closing the last window asks shouldTerminate (false
    keeps the window open), then ends the application; the host closing it (closeWindow) does not, so a host can close one window before
    opening the next, as on Apple and Linux. Presenting a window
    again under the same UUID replaces it, with no windowWillClose, as on Linux.
@@ -49,7 +51,7 @@
    turn, so moving between the application's own windows changes nothing; as on Linux.
  - windowWillPresent fires once the window has its content (the ActionUI JSON loaded, its models
    there), just before it is sized and shown, as on Apple and Linux: the handler can set the window's
-   values.
+   values. A window from an address is the exception: it fires as the window opens with its spinner.
 
  - The icon (icon) shows in every window's title bar, Alt+Tab and the taskbar: the path of an image
    file (an .ico, or a PNG, JPEG, BMP, GIF or TIFF; not SVG), or the name of an image in the Assets
@@ -206,9 +208,10 @@ public final class WinUIApplication {
     /// One window on screen: its WinUI window and the tree of its ActionUI JSON.
     private final class Shown {
         let window: WinUIObject
-        let tree: WinUIWindow
-        /// False when the window shows the error its ActionUI JSON could not be loaded with.
-        let showsContent: Bool
+        /// The spinner's while the window waits for its ActionUI JSON from an address (presentRemote).
+        var tree: WinUIWindow
+        /// False when the window shows the error its ActionUI JSON could not be loaded with, or a spinner.
+        var showsContent: Bool
         /// When it was presented, among the windows: the latest is the largest.
         let order: Int
         /// The WindowGroup whose commands this window brought to the menu bar, if any: they go when the
@@ -419,25 +422,36 @@ public final class WinUIApplication {
         }
     }
 
-    /// Fetches the ActionUI JSON at the http or https `url`, then presents it in a new window showing
-    /// `windowUUID` (titled `title`, else the address's last part), judged by the address it finally
-    /// came from; before the start it waits, as other windows do.
+    /// The content size a window from an http or https address opens at: SwiftUI WindowGroup's default on
+    /// macOS 27 (ActionUIWindowSize.unmeasuredSize on Apple), as the window opens before its content is there.
+    static let remoteOpeningSize = (width: 900, height: 418)
+
+    /// What a window from an address shows while its ActionUI JSON loads: a spinner in the middle, as Apple's
+    /// RemoteLoadableView shows.
+    static let loadingJSON = #"{"type": "ProgressView", "properties": {"frame": {"maxWidth": "infinity", "maxHeight": "infinity"}}}"#
+
+    /// Opens a window showing `windowUUID` at once, at remoteOpeningSize with a spinner (titled `title`, else
+    /// the address's last part), as on Apple, then fetches the ActionUI JSON at the http or https `url` into it,
+    /// judged by the address it finally came from (fill); before the start it waits, as other windows do.
     private func presentRemote(_ url: URL, windowUUID: String, title: String?) {
         guard hasStarted else {
             pending.append((windowUUID, { [weak self] in self?.presentRemote(url, windowUUID: windowUUID, title: title) }))
             return
         }
-        loadCount += 1
-        let number = loadCount
-        loading[windowUUID] = number
         // "https://example.com/" has the last part "/": the whole address then, as for none.
         let lastPart = url.deletingPathExtension().lastPathComponent
         let addressTitle = lastPart.isEmpty || lastPart == "/" ? url.absoluteString : lastPart
+        // Nil when its windowWillPresent handler closed or replaced it: nothing to load into.
+        guard let shown = present(windowUUID: windowUUID, title: title, defaultTitle: addressTitle, openingSize: Self.remoteOpeningSize,
+                                  isSpinner: true, { try WinUIWindow.load(json: Self.loadingJSON, windowUUID: windowUUID) }) else { return }
+        loadCount += 1
+        let number = loadCount
+        loading[windowUUID] = number
         let started = RemoteFetch.start(url.absoluteString) { [weak self] data, finalURL, failure in
             // Only the newest load of a UUID still wanted (not closed, not presented again since).
             guard let self, self.loading[windowUUID] == number else { return }
             self.loading[windowUUID] = nil
-            self.present(windowUUID: windowUUID, title: title, defaultTitle: addressTitle) {
+            self.fill(shown, windowUUID: windowUUID, title: title, defaultTitle: addressTitle) {
                 guard let data else {
                     throw ActionUIError("\(url.absoluteString) could not be loaded: \(failure ?? "the request failed")")
                 }
@@ -448,8 +462,53 @@ public final class WinUIApplication {
         if !started {
             loading[windowUUID] = nil
             let why = WinUIError.last("fetching \(url.absoluteString)")
-            present(windowUUID: windowUUID, title: title, defaultTitle: addressTitle) { throw ActionUIError("\(why)") }
+            fill(shown, windowUUID: windowUUID, title: title, defaultTitle: addressTitle) { throw ActionUIError("\(why)") }
         }
+    }
+
+    /// Shows the tree `load` makes (or the error it throws, as text) in the window that opened with a spinner for
+    /// it (presentRemote), in place of the spinner, when that window still shows `windowUUID`. The window keeps the
+    /// size it opened at unless its content needs more, as on Apple; it is titled by the JSON's WindowGroup, else
+    /// `defaultTitle`, unless the host gave `title`. A server's JSON brings no menu commands (WinUIWindow).
+    private func fill(_ shown: Shown, windowUUID: String, title: String?, defaultTitle: String,
+                      _ load: @MainActor () throws -> WinUIWindow) {
+        guard windows[windowUUID] === shown, !closingByHost.contains(windowUUID) else { return }
+        let logger = ActionUIModel.shared.logger
+        // The size the window has now, which the user may have changed while it loaded: it keeps it. Before the
+        // spinner is laid out (none yet), the size it opened at.
+        var width = 0.0
+        var height = 0.0
+        let laidOut = actionUIWinUIWindowContentSize(shown.window.pointer, &width, &height) && width >= 1 && height >= 1
+        let wanted = laidOut ? (width: Int(width.rounded()), height: Int(height.rounded())) : Self.remoteOpeningSize
+        // Whether the spinner's sizing has shown the window. Not yet (its content had not loaded, as when the fetch
+        // could not start), the window is still cloaked and that sizing goes with the spinner's tree: this one shows it.
+        let spinnerSized = WinUIWindow.shownRoot(windowUUID: windowUUID) != nil
+        // The spinner's tree leaves the model before the ActionUI JSON loads into it (the same WindowModel).
+        shown.tree.detach()
+        let tree: WinUIWindow
+        var loaded = true
+        do {
+            tree = try load()
+        } catch {
+            loaded = false
+            logger.log("WinUIApplication: window \(windowUUID) could not be loaded: \(error)", .error)
+            guard let errorTree = WinUIWindow.loadError(error, fileName: nil, windowUUID: windowUUID) else { return }
+            tree = errorTree
+        }
+        guard let content = tree.view, actionUIWinUIWindowSetContent(shown.window.pointer, content.pointer) else {
+            logger.log("WinUIApplication: \(WinUIError.last("showing the loaded content of \(windowUUID)"))", .error)
+            tree.detach()
+            return
+        }
+        shown.tree = tree
+        shown.showsContent = loaded
+        if title == nil, !actionUIWinUIWindowSetTitle(shown.window.pointer, tree.groupTitle ?? defaultTitle) {
+            logger.log("WinUIApplication: \(WinUIError.last("titling \(windowUUID)"))", .warning)
+        }
+        // Not cloaked again once the spinner showed it: the window is on screen already.
+        tree.fit(shown.window, wanted: wanted, cloaks: !spinnerSized,
+                 extraHeight: { actionUIWinUIWindowHeightAboveContent($0.pointer) },
+                 minimumWidth: { [weak mark = shown.mark] _ in mark?.minimumWidth ?? 0 })
     }
 
     /// Loads `json` into the model of `windowUUID` without showing it: no WinUI object is made, so nothing
@@ -495,16 +554,21 @@ public final class WinUIApplication {
 
     /// Presents the tree `load` makes in a new window (or the error it throws, as text), at once when the
     /// application has started, else when it starts. A window already showing `windowUUID` is
-    /// replaced, with no windowWillClose (as on Linux).
+    /// replaced, with no windowWillClose (as on Linux). The window opens at the options' content size, else
+    /// `openingSize`, else its content's. The window shown, unless it waits for the start, could not be made, or
+    /// its windowWillPresent handler closed or replaced it.
+    @discardableResult
     private func present(windowUUID: String, title: String?, defaultTitle: String? = nil, fileName: String? = nil,
-                         options: WindowOptions? = nil, _ load: @escaping @MainActor () throws -> WinUIWindow) {
+                         options: WindowOptions? = nil, openingSize: (width: Int, height: Int)? = nil, isSpinner: Bool = false,
+                         _ load: @escaping @MainActor () throws -> WinUIWindow) -> Shown? {
         guard hasStarted else {
             pending.append((windowUUID, { [weak self] in
                 self?.present(windowUUID: windowUUID, title: title, defaultTitle: defaultTitle, fileName: fileName,
-                              options: options, load)
+                              options: options, openingSize: openingSize, isSpinner: isSpinner, load)
             }))
-            return
+            return nil
         }
+        let wanted = options?.contentSize ?? openingSize
         // A newer presentation replaces a load still under way.
         loading[windowUUID] = nil
         let logger = ActionUIModel.shared.logger
@@ -531,14 +595,14 @@ public final class WinUIApplication {
         } catch {
             loaded = false
             logger.log("WinUIApplication: window \(windowUUID) could not be loaded: \(error)", .error)
-            guard let errorTree = WinUIWindow.loadError(error, fileName: fileName, windowUUID: windowUUID) else { return }
+            guard let errorTree = WinUIWindow.loadError(error, fileName: fileName, windowUUID: windowUUID) else { return nil }
             tree = errorTree
         }
         guard let content = tree.view, let window = WinUIObject(adopting: actionUIWinUIWindowCreate()) else {
             logger.log("WinUIApplication: \(WinUIError.last("making the window for \(windowUUID)"))", .error)
             tree.detach()
             ActionUIModel.shared.removeWindow(windowUUID)
-            return
+            return nil
         }
         // A WindowGroup's commands join the menu bar before the window's bar is made (once per group).
         let commandsKey = loaded ? tree.groupCommands.map { commands -> String in
@@ -567,7 +631,7 @@ public final class WinUIApplication {
               actionUIWinUIWindowSetContent(window.pointer, content.pointer),
               actionUIWinUIWindowSetMenuBar(window.pointer, bar?.pointer),
               actionUIWinUIWindowSetTopBar(window.pointer, markView?.band.pointer),
-              case let size = tree.openingSize(wanted: options?.contentSize),
+              case let size = tree.openingSize(wanted: wanted),
               case let barHeight = actionUIWinUIWindowHeightAboveContent(window.pointer), barHeight >= 0,
               actionUIWinUIWindowSetContentSize(window.pointer, max(size.width, markView?.minimumWidth ?? 0), size.height + barHeight) else {
             logger.log("WinUIApplication: \(WinUIError.last("setting up the window for \(windowUUID)"))", .error)
@@ -575,7 +639,7 @@ public final class WinUIApplication {
             ActionUIModel.shared.removeWindow(windowUUID)
             // Its group's commands, loaded above, leave too: no window would ever release them.
             releaseCommands(commandsKey)
-            return
+            return nil
         }
         if let letter = options?.mark?.closeKey.map({ $0.uppercased() }), letter.unicodeScalars.count == 1,
            let scalar = letter.unicodeScalars.first, ("A"..."Z").contains(scalar),
@@ -586,7 +650,7 @@ public final class WinUIApplication {
             logger.log("WinUIApplication: \(WinUIError.last("fixing the size of \(windowUUID)"))", .warning)
         }
         presentCount += 1
-        let shown = Shown(window: window, tree: tree, showsContent: loaded, order: presentCount)
+        let shown = Shown(window: window, tree: tree, showsContent: loaded && !isSpinner, order: presentCount)
         shown.commandsKey = commandsKey
         shown.mark = markView
         applyIcon(to: window)
@@ -606,9 +670,9 @@ public final class WinUIApplication {
         // and Linux.
         handlers.windowWillPresent?(windowUUID)
         // Unless the handler closed or replaced it (closeWindow, a present of the UUID, terminate).
-        guard windows[windowUUID] === shown, !closingByHost.contains(windowUUID) else { return }
+        guard windows[windowUUID] === shown, !closingByHost.contains(windowUUID) else { return nil }
         // Shown cloaked until sized to its loaded content: the user sees it at its size only.
-        tree.fit(window, wanted: options?.contentSize, cloaks: true,
+        tree.fit(window, wanted: wanted, cloaks: true,
                  extraHeight: { actionUIWinUIWindowHeightAboveContent($0.pointer) },
                  minimumWidth: { [weak markView] _ in markView?.minimumWidth ?? 0 })
         let shows = options?.activates == false ? actionUIWinUIWindowShowInactive(window.pointer)
@@ -619,6 +683,7 @@ public final class WinUIApplication {
         // A window is open now: the active state may change without the foreground leaving the process (an
         // alert's own window before it), which the foreground watch does not report.
         queueActiveCheck()
+        return shown
     }
 
     /// Whether the user may close the window showing `windowUUID`: when it is the last one (no other
@@ -712,7 +777,7 @@ public final class WinUIApplication {
     }
 
     /// Brings the window showing `windowUUID` to the front, restoring it when it is minimized; false when it is not
-    /// on screen (also while its JSON is still loading), as on Linux.
+    /// on screen, as on Linux. A window loading its JSON from an address is on screen.
     @discardableResult
     public func showWindow(_ windowUUID: String) -> Bool {
         guard let shown = windows[windowUUID] else { return false }
@@ -832,7 +897,7 @@ public final class WinUIApplication {
                 ActionUIModel.shared.removeWindow(windowUUID)
             }
         }
-        // A window still loading from a server keeps it running: that window appears once loaded.
+        // A window loading from a server is a window: it is in `windows` while it loads.
         if windows.isEmpty, loading.isEmpty, isRunning, !byHost, !keepsRunningWithoutWindows {
             actionUIWinUIQuit()
         }

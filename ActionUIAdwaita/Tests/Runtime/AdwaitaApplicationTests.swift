@@ -370,7 +370,7 @@ final class AdwaitaApplicationTests: XCTestCase {
         app.presentWindow(json: Data(Self.json.utf8), windowUUID: "app-w1", title: nil)
         XCTAssertEqual(app.run(), 0)
         XCTAssertTrue(running, "the host dropped its last load: the application keeps running")
-        XCTAssertEqual(presented, ["app-w1"], "the dropped load presents nothing")
+        XCTAssertEqual(presented, ["app-w1", "app-w2"], "the loading window opened at once, as on Apple")
     }
 
     func testAClosedWindowsModelRemovalSparesJSONPreparedUnderItsUUID() throws {
@@ -947,8 +947,7 @@ final class AdwaitaApplicationTests: XCTestCase {
             // A watchdog: an application kept open for good ends here instead of hanging.
             _ = runAfter(milliseconds: 5000) { app.terminate() }
             app.presentWindow(url: server.base + "/view.json", windowUUID: "app-w2", title: nil)
-            // The open window goes while the other loads (the load holds the application), then
-            // the loading one: nothing is left but the hold.
+            // The open window goes while the other loads, then the loading one: nothing is left but the hold.
             app.closeWindow("app-w1")
             app.closeWindow("app-w2")
             // Never runs if the second close ended the application.
@@ -960,7 +959,7 @@ final class AdwaitaApplicationTests: XCTestCase {
         app.presentWindow(json: Data(Self.json.utf8), windowUUID: "app-w1", title: nil)
         XCTAssertEqual(app.run(), 0)
         XCTAssertTrue(runningAfterClose, "the host dropped its last load: the application keeps running")
-        XCTAssertEqual(presented, ["app-w1"], "the dropped load presents nothing")
+        XCTAssertEqual(presented, ["app-w1", "app-w2"], "the loading window opened at once, as on Apple")
     }
 
     func testTheHostClosesAWindowShowingAModalAndAnAlert() throws {
@@ -1013,12 +1012,17 @@ final class AdwaitaApplicationTests: XCTestCase {
         XCTAssertTrue(presented, "the application waited for its first window")
     }
 
-    func testAnHTTPJSONOpensOnceLoadedAndHoldsTheApplicationMeanwhile() throws {
+    // As on Apple: the window opens at once, at a SwiftUI WindowGroup's default size with a spinner, and its JSON
+    // loads into it, which keeps that size.
+    func testAnHTTPJSONOpensItsWindowAtOnceAndLoadsIntoIt() throws {
         let server = try TestImageServer(png: [], json: Self.json)
         defer { server.stop() }
         let app = AdwaitaApplication()
         var events: [String] = []
         var title: String?
+        var showsContentAtOnce = true
+        var openingWidth: Int32 = 0
+        var loadedWindow: (showsContent: Bool, width: Int32)?
         var replacedShowsContent = false
         var errorText: String?
         app.handlers.windowWillPresent = { uuid in
@@ -1026,6 +1030,8 @@ final class AdwaitaApplicationTests: XCTestCase {
             switch uuid {
             case "app-w2":
                 title = app.gtkWindow(uuid).flatMap { swiftString(gtk_window_get_title($0)) }
+                showsContentAtOnce = app.showsContent(uuid)
+                openingWidth = app.gtkWindow(uuid).map { self.defaultSize($0).0 } ?? 0
                 DispatchQueue.main.async {
                     // Closed while it loads: dropped.
                     app.presentWindow(url: server.base + "/view.json", windowUUID: "app-w1", title: nil)
@@ -1043,6 +1049,7 @@ final class AdwaitaApplicationTests: XCTestCase {
                         return
                     }
                     _ = runAfter(milliseconds: 300) {
+                        loadedWindow = app.gtkWindow("app-w2").map { (app.showsContent("app-w2"), self.defaultSize($0).0) }
                         replacedShowsContent = app.showsContent("app-big")
                         if let window = app.gtkWindow("app-bad"), let label = self.content(window) {
                             errorText = swiftString(gtk_label_get_text(opaque(label)))
@@ -1064,10 +1071,70 @@ final class AdwaitaApplicationTests: XCTestCase {
             app.presentWindow(url: server.base + "/view.json", windowUUID: "app-w2", title: nil)
         }
         XCTAssertEqual(app.run(), 0)
-        XCTAssertEqual(events, ["present app-w1", "present app-w2", "present app-big", "present app-bad"])
+        // Each window from an address presents at once: the one closed while it loads and the one replaced too.
+        XCTAssertEqual(events, ["present app-w1", "present app-w2", "present app-w1", "present app-big", "present app-big", "present app-bad"])
         XCTAssertEqual(title, "view", "titled by the URL's file name")
+        XCTAssertFalse(showsContentAtOnce, "it opened before its JSON was there")
+        XCTAssertEqual(openingWidth, 900, "at a SwiftUI WindowGroup's width")
+        XCTAssertEqual(loadedWindow?.showsContent, true, "its JSON loaded into it")
+        XCTAssertEqual(loadedWindow?.width, 900, "and it kept its size")
         XCTAssertTrue(replacedShowsContent, "a replaced load does not replace the newer window")
         XCTAssertEqual(errorText, server.base + "/missing.json could not be loaded")
+    }
+
+    func testAContentSizeSideOfZeroOpensAWindowFromAnAddressAtTheOpeningSize() throws {
+        let server = try TestImageServer(png: [], json: Self.json)
+        defer { server.stop() }
+        let app = AdwaitaApplication()
+        var width: Int32 = 0
+        app.handlers.windowWillPresent = { uuid in
+            width = app.gtkWindow(uuid).map { self.defaultSize($0).0 } ?? 0
+            _ = runAfter(milliseconds: 100) { app.terminate() }
+        }
+        app.handlers.didFinishLaunching = {
+            _ = runAfter(milliseconds: 5000) { app.terminate() }
+            app.presentWindow(url: server.base + "/view.json", windowUUID: "app-w2", title: nil, options: .init(contentSize: (0, 500)))
+        }
+        XCTAssertEqual(app.run(), 0)
+        XCTAssertEqual(width, 900, "the opening width, not the spinner's")
+    }
+
+    func testAWindowFromAnAddressMakesTheHostsBarsOnceAndKeepsThem() throws {
+        let server = try TestImageServer(png: [], json: Self.json)
+        defer { server.stop() }
+        let app = AdwaitaApplication()
+        var made = 0
+        let options = AdwaitaApplication.WindowOptions(topBar: {
+            made += 1
+            return UnsafeMutableRawPointer(gtk_label_new("Host top")!)
+        }, bottomBar: { UnsafeMutableRawPointer(gtk_label_new("Host bottom")!) })
+        var loaded = false
+        var mapped: [Bool] = []
+        app.handlers.didFinishLaunching = {
+            _ = runAfter(milliseconds: 5000) { app.terminate() }
+            app.presentWindow(url: server.base + "/view.json", windowUUID: "app-w2", title: nil, options: options)
+            @MainActor func check() {
+                guard app.showsContent("app-w2") else {
+                    _ = runAfter(milliseconds: 50) { check() }
+                    return
+                }
+                // Once laid out in the loaded content's toolbar view.
+                _ = runAfter(milliseconds: 200) {
+                    loaded = true
+                    if let window = app.gtkWindow("app-w2") {
+                        mapped = ["Host top", "Host bottom"].map { text in
+                            self.label(showing: text, in: typed(window)).map { gtk_widget_get_mapped($0) != 0 } ?? false
+                        }
+                    }
+                    app.terminate()
+                }
+            }
+            check()
+        }
+        XCTAssertEqual(app.run(), 0)
+        XCTAssertTrue(loaded, "the JSON loaded into the window")
+        XCTAssertEqual(made, 1, "the host's top bar is made once for the window")
+        XCTAssertEqual(mapped, [true, true], "the host's bars show around the loaded content")
     }
 
     /// The label in `widget` showing `text`.
@@ -1639,7 +1706,7 @@ final class AdwaitaApplicationTests: XCTestCase {
         XCTAssertEqual(asked, 1, "only the close without the flag asks")
     }
 
-    func testWithKeepsRunningALoadingJSONHoldsTheApplicationAsAWindowWould() throws {
+    func testWithKeepsRunningTheUserClosesALoadingWindowAsAnyOther() throws {
         let server = try TestImageServer(png: [], json: Self.json)
         defer { server.stop() }
         let app = AdwaitaApplication()
@@ -1667,11 +1734,11 @@ final class AdwaitaApplicationTests: XCTestCase {
         app.handlers.didFinishLaunching = {
             // A watchdog: a hold left behind fails the count below (it asks a second time).
             _ = runAfter(milliseconds: 5000) { app.terminate() }
-            // The user closes the only window while its replacement loads: the load is dropped.
+            // The window loading its replacement is the only one: the user closes it, the load is dropped.
             app.presentWindow(url: server.base + "/view.json", windowUUID: "app-w1", title: nil)
             if let window = app.gtkWindow("app-w1") { gtk_window_close(window) }
             _ = runAfter(milliseconds: 200) {
-                // The user closes the only window while another loads: that one opens.
+                // The user closes a window while another loads: that one stays.
                 app.presentWindow(json: Data(Self.json.utf8), windowUUID: "app-w1", title: nil)
                 app.presentWindow(url: server.base + "/view.json", windowUUID: "app-big", title: nil)
                 if let window = app.gtkWindow("app-w1") { gtk_window_close(window) }
@@ -1679,8 +1746,8 @@ final class AdwaitaApplicationTests: XCTestCase {
         }
         app.presentWindow(json: Data(Self.json.utf8), windowUUID: "app-w1", title: nil)
         XCTAssertEqual(app.run(), 0)
-        XCTAssertEqual(events, ["present app-w1", "close app-w1", "present app-w1", "close app-w1", "present app-big", "close app-big",
-                                "present app-w2", "close app-w2"])
+        XCTAssertEqual(events, ["present app-w1", "present app-w1", "close app-w1", "present app-w1", "present app-big", "close app-w1",
+                                "close app-big", "present app-w2", "close app-w2"])
         XCTAssertEqual(asked, 1, "only the close without the flag asks")
     }
 

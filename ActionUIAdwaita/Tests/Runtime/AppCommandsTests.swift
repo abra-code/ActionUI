@@ -494,12 +494,18 @@ final class AppCommandsTests: XCTestCase {
         var shown: [String] = []
         var presented = false
         app.handlers.windowWillPresent = { windowUUID in
-            presented = true
-            _ = runAfter(milliseconds: 100) {
+            // The window opens before its JSON is fetched: the menu is read once the JSON shows.
+            @MainActor func readOnceLoaded() {
+                guard app.showsContent(windowUUID) else {
+                    _ = runAfter(milliseconds: 50) { readOnceLoaded() }
+                    return
+                }
+                presented = true
                 shown = self.outline(AppCommands.shared.menu.opaquePointer)
                 app.closeWindow(windowUUID)
                 app.terminate()
             }
+            readOnceLoaded()
         }
         app.handlers.didFinishLaunching = {
             _ = runAfter(milliseconds: 5000) { app.terminate() }

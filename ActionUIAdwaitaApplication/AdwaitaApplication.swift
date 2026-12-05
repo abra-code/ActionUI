@@ -22,12 +22,12 @@
    Apple.
  - renderOffscreen builds a prepared window the same way and draws it without showing
    it (OffscreenWindow).
- - An http or https URL loads first (URLLoader, without blocking the main loop) and the window
-   appears when it has loaded, at its content's size, or with the error when it could not be;
-   Apple shows the window at once with a spinner, but a GTK window takes its size from its
-   content. Closing the window (closeWindow, or by hand the one it replaces) while it loads drops
-   it; presenting the UUID again replaces the load. A loading window keeps the application alive,
-   and counts as a window when the user closes what may be the last one.
+ - A window from an http or https URL opens at once, as on Apple: at 900 x 418 (the content size a
+   SwiftUI WindowGroup opens at; a content size in the options wins), with a spinner, and
+   windowWillPresent fires then, before its JSON is there. The JSON loads (URLLoader, without
+   blocking the main loop) into that window, which keeps its size, or the error shows there when it
+   could not be loaded. Closing the window (closeWindow, or by hand) while it loads drops the load;
+   presenting the UUID again replaces the window and the load.
  - Resources: the app's bundle (resourceFolder, AppBundle) and each window's JSON folder, where
    LoadableView names and image resources are found.
  - A WindowGroup in ActionUI JSON (a SwiftUI app's window scene on Apple): its content is the window's
@@ -264,7 +264,12 @@ public final class AdwaitaApplication {
     /// A window on screen: its GTK window and its render tree.
     private final class PresentedWindow {
         let window: UnsafeMutablePointer<GtkWindow>
-        let renderTree: AdwaitaWindow?
+        /// Nil while the window waits for its JSON from an address, and when the JSON could not be loaded.
+        var renderTree: AdwaitaWindow?
+        /// The window's toolbar view, and the host's bars in it (WindowOptions), made once for the window: the JSON
+        /// from an address moves them to the toolbar view it is shown in (fill).
+        var toolbar: WidgetPointer?
+        var hostBars: (top: WidgetPointer?, bottom: WidgetPointer?) = (nil, nil)
         /// Set while the host closes the window, which then asks no handler.
         var closingByHost = false
         /// The WindowGroup whose commands this window brought to the menu, if any: they go when the
@@ -528,7 +533,7 @@ public final class AdwaitaApplication {
 
     /// Loads ActionUI JSON from `urlString` (a file URL or path, or an http or https URL) and shows it
     /// in a new window titled `title`, else the file's name. Before the application starts, the
-    /// window waits; a window for http or https JSON appears once it has loaded.
+    /// window waits; a window for http or https JSON opens at once with a spinner and its JSON loads into it.
     public func presentWindow(url urlString: String, windowUUID: String, title: String?, options: WindowOptions = WindowOptions()) {
         present(.url(urlString), windowUUID: windowUUID, title: title, options: options)
     }
@@ -588,11 +593,24 @@ public final class AdwaitaApplication {
             return
         }
         dropRemoteLoad(windowUUID)
+        closeForNewContent(windowUUID)
         if case .url(let text) = source, Self.isRemote(text) {
-            loadRemote(text, windowUUID: windowUUID, title: title, options: options, application: application)
+            // As on Apple: the window opens at once, at a SwiftUI WindowGroup's default size unless the options
+            // give one, with a spinner, and its JSON loads into it (loadRemote).
+            let spinner = adw_spinner_new()!
+            gtk_widget_set_size_request(spinner, 32, 32)
+            gtk_widget_set_halign(spinner, GTK_ALIGN_CENTER)
+            gtk_widget_set_valign(spinner, GTK_ALIGN_CENTER)
+            // A side of zero or less keeps the opening one: the spinner's own would open the window 32 wide.
+            let given = options.contentSize ?? (width: 0, height: 0)
+            let size = (width: given.width > 0 ? given.width : WindowAssembly.openingWidth,
+                        height: given.height > 0 ? given.height : Int(WindowAssembly.openingHeight))
+            // Nil when its windowWillPresent handler replaced it: nothing to load into.
+            guard let presented = openWindow(windowUUID: windowUUID, title: title ?? Self.addressTitle(text), content: spinner, renderTree: nil,
+                                             commandsKey: nil, contentSize: size, options: options, application: application) else { return }
+            loadRemote(text, into: presented, windowUUID: windowUUID, title: title, options: options, application: application)
             return
         }
-        closeForNewContent(windowUUID)
         let loaded = load(source, windowUUID: windowUUID)
         // Only now: JSON prepared and refused adds nothing to the user's menu.
         if let commands = loaded.commands {
@@ -600,20 +618,32 @@ public final class AdwaitaApplication {
         }
         let renderTree = loaded.error == nil ? AdwaitaWindow.forWindow(windowUUID) : nil
         let content = renderTree?.contentWidget ?? WindowAssembly.errorContent(loaded.error ?? "The ActionUI JSON has no content")
+        openWindow(windowUUID: windowUUID, title: title ?? loaded.defaultTitle ?? name ?? ProcessInfo.processInfo.processName,
+                   content: content, renderTree: renderTree, commandsKey: loaded.commands?.key, contentSize: options.contentSize,
+                   options: options, application: application)
+    }
 
+    /// Makes, registers and presents the window showing `windowUUID`, with `content` (the JSON's, its error, or a
+    /// window's spinner while its JSON loads), at `contentSize` when given, else at its content's size. Nil when
+    /// its windowWillPresent handler replaced it (a present or prepareWindow of the UUID destroyed it).
+    @discardableResult
+    private func openWindow(windowUUID: String, title: String, content: WidgetPointer, renderTree: AdwaitaWindow?, commandsKey: String?,
+                            contentSize: (width: Int, height: Int)?, options: WindowOptions,
+                            application: UnsafeMutablePointer<AdwApplication>) -> PresentedWindow? {
         let window: UnsafeMutablePointer<GtkWindow> = typed(adw_application_window_new(typed(application))!)
-        gtk_window_set_title(window, title ?? loaded.defaultTitle ?? name ?? ProcessInfo.processInfo.processName)
-        let toolbar = adw_toolbar_view_new()!
-        adw_application_window_set_content(typed(window), toolbar)
-        let size = WindowAssembly.assemble(window, toolbar: toolbar, content: content, renderTree: renderTree, windowUUID: windowUUID,
-                            subtitle: options.subtitle, contentSize: options.contentSize, presents: true,
-                            titleCarriesSubtitle: options.titleCarriesSubtitle, topBar: options.topBar.map { $0().assumingMemoryBound(to: GtkWidget.self) },
-                            bottomBar: options.bottomBar.map { $0().assumingMemoryBound(to: GtkWidget.self) })
+        gtk_window_set_title(window, title)
+        // Each made once for the window, as WindowOptions says.
+        let hostBars = (top: options.topBar.map { $0().assumingMemoryBound(to: GtkWidget.self) },
+                        bottom: options.bottomBar.map { $0().assumingMemoryBound(to: GtkWidget.self) })
+        let (size, toolbar) = assemble(window, content: content, renderTree: renderTree, windowUUID: windowUUID, contentSize: contentSize,
+                                       options: options, hostBars: hostBars)
         gtk_window_set_default_size(window, size.width, size.height)
         gtk_window_set_resizable(window, options.isResizable ? 1 : 0)
 
         let presented = PresentedWindow(window: window, renderTree: renderTree)
-        presented.commandsKey = loaded.commands?.key
+        presented.commandsKey = commandsKey
+        presented.toolbar = toolbar
+        presented.hostBars = hostBars
         windows[windowUUID] = presented
         WindowRegistry.shared.register(windowUUID, window: window, renderTree: renderTree, barsHeight: size.barsHeight)
         connectBooleanSignal(window, "close-request") { [weak self, weak presented] in
@@ -632,12 +662,60 @@ public final class AdwaitaApplication {
             self?.queueActiveCheck()
         }
         handlers.windowWillPresent?(windowUUID)
+        // A handler that replaced the window destroyed it, and GTK freed it: presenting it would use freed memory.
+        guard windows[windowUUID] === presented else { return nil }
         gtk_window_present(window)
         if holdsWhileWindowless {
             // The window holds the application now.
             holdsWhileWindowless = false
             g_application_release(typed(application))
         }
+        return presented
+    }
+
+    /// Puts `content` in `window`, in a new toolbar view (a header bar with the primary menu unless the JSON brings its
+    /// own, the host's bars, toasts over the content) that becomes the window's content, replacing what it showed;
+    /// the size the window opens at for it (WindowAssembly.assemble), and the toolbar view.
+    private func assemble(_ window: UnsafeMutablePointer<GtkWindow>, content: WidgetPointer, renderTree: AdwaitaWindow?, windowUUID: String,
+                          contentSize: (width: Int, height: Int)?, options: WindowOptions,
+                          hostBars: (top: WidgetPointer?, bottom: WidgetPointer?))
+        -> (size: (width: Int32, height: Int32, barsHeight: Int32), toolbar: WidgetPointer) {
+        let toolbar = adw_toolbar_view_new()!
+        adw_application_window_set_content(typed(window), toolbar)
+        let size = WindowAssembly.assemble(window, toolbar: toolbar, content: content, renderTree: renderTree, windowUUID: windowUUID,
+                                           subtitle: options.subtitle, contentSize: contentSize, presents: true,
+                                           titleCarriesSubtitle: options.titleCarriesSubtitle, topBar: hostBars.top, bottomBar: hostBars.bottom)
+        return (size, toolbar)
+    }
+
+    /// Shows the JSON fetched for a window that opened with a spinner (loadRemote) in that window, or the error it
+    /// could not be loaded with. The window keeps its size, as on Apple; it is titled by the JSON's WindowGroup, else
+    /// the address, unless the host gave a title.
+    private func fill(_ presented: PresentedWindow, with source: WindowSource, windowUUID: String, title: String?, options: WindowOptions) {
+        let loaded = load(source, windowUUID: windowUUID)
+        if let commands = loaded.commands {
+            AppCommands.shared.load(json: commands.json, once: commands.key)
+        }
+        let renderTree = loaded.error == nil ? AdwaitaWindow.forWindow(windowUUID) : nil
+        let content = renderTree?.contentWidget ?? WindowAssembly.errorContent(loaded.error ?? "The ActionUI JSON has no content")
+        if title == nil, let shown = loaded.defaultTitle {
+            gtk_window_set_title(presented.window, shown)
+        }
+        // The host's bars move from the spinner's toolbar view to the new one, held while they are in neither.
+        let bars = [presented.hostBars.top, presented.hostBars.bottom].compactMap { $0 }
+        for bar in bars {
+            g_object_ref(bar)
+            if let old = presented.toolbar {
+                adw_toolbar_view_remove(OpaquePointer(old), bar)
+            }
+        }
+        let (size, toolbar) = assemble(presented.window, content: content, renderTree: renderTree, windowUUID: windowUUID, contentSize: nil,
+                                       options: options, hostBars: presented.hostBars)
+        bars.forEach { g_object_unref($0) }
+        presented.toolbar = toolbar
+        presented.renderTree = renderTree
+        presented.commandsKey = loaded.commands?.key
+        WindowRegistry.shared.register(windowUUID, window: presented.window, renderTree: renderTree, barsHeight: size.barsHeight)
     }
 
     /// Builds a prepared window as presentWindow would, titled `title`, and draws it
@@ -905,24 +983,34 @@ public final class AdwaitaApplication {
         try ActionUIModel.shared.loadWindowContent(group.data, format: format, windowUUID: windowUUID, from: url)
     }
 
-    /// Whether `text` is an http or https URL, which loads before its window appears.
+    /// Whether `text` is an http or https URL, which loads after its window opens.
     private static func isRemote(_ text: String) -> Bool {
         let lowered = text.lowercased()
         return lowered.hasPrefix("http://") || lowered.hasPrefix("https://")
     }
 
-    /// Loads http or https JSON, then presents its window (with the error when it could not
+    /// Loads http or https JSON, then shows it in `presented` (fill; the error when it could not
     /// be loaded), unless a newer presentWindow or a closeWindow for the UUID came meanwhile.
-    private func loadRemote(_ text: String, windowUUID: String, title: String?, options: WindowOptions, application: UnsafeMutablePointer<AdwApplication>) {
+    private func loadRemote(_ text: String, into presented: PresentedWindow, windowUUID: String, title: String?, options: WindowOptions,
+                            application: UnsafeMutablePointer<AdwApplication>) {
         remoteLoadCounter &+= 1
         let load = remoteLoadCounter
         remoteLoads[windowUUID] = load
         g_application_hold(typed(application))
         URLLoader.fetch(text, maximumSize: URLLoader.maximumJSONFetchSize) { [weak self] bytes in
             guard let self, self.remoteLoads[windowUUID] == load else { return }
-            // present drops the load and its hold, and the window holds the application.
-            self.present(.fetched(text, bytes?.data, finalURL: bytes?.url), windowUUID: windowUUID, title: title, options: options)
+            // The window holds the application now.
+            self.dropRemoteLoad(windowUUID)
+            guard self.windows[windowUUID] === presented else { return }
+            self.fill(presented, with: .fetched(text, bytes?.data, finalURL: bytes?.url), windowUUID: windowUUID, title: title, options: options)
         }
+    }
+
+    /// The title a window loading from the address `text` opens with: the address's file name without its
+    /// extension, else the whole address ("https://example.com/").
+    static func addressTitle(_ text: String) -> String {
+        let lastPart = URL(string: text)?.deletingPathExtension().lastPathComponent ?? ""
+        return lastPart.isEmpty || lastPart == "/" ? text : lastPart
     }
 
     /// Ends `windowUUID`'s load, if one is running: its result is dropped, its hold released.
