@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
@@ -82,8 +84,10 @@ object Section : ActionUIViewConstruction {
                     } else {
                         FormRows(element.children.orEmpty(), logger) { nested ->
                             // A Section in a Form's Section is one row of this group, drawn as a Section
-                            // outside a Form (header above its rows).
-                            FormRow(nested) {
+                            // outside a Form (header above its rows). Offered no height limit, as in a
+                            // DisclosureGroup's rows: a Spacer in it takes its minimum, not the Form's remaining
+                            // room, which pushed the rows after it out of the window.
+                            FormRow(nested, Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)) {
                                 val builder = ActionUIRegistry.lookup(nested.type) ?: return@FormRow
                                 ProvideTextStyleEnvironment(nested.properties, logger) {
                                     builder.BuildViewWithModifiers(nested, Modifier.fillMaxWidth())

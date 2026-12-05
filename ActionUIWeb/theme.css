@@ -129,7 +129,7 @@
    or between two Spacers. */
 .aui-hstack.aui-default-spacing { gap: 8px; }
 /* The same in a vertical stack given no spacing where SwiftUI's default applies (a GroupBox's
-   card; a VStack's own default is 0 in ActionUI). */
+   card, a DisclosureGroup's content; a VStack's own default is 0 in ActionUI). */
 .aui-vstack.aui-default-spacing { gap: 8px; }
 .aui-vstack.aui-default-spacing > .aui-spacer,
 .aui-vstack.aui-default-spacing > .aui-group > .aui-spacer { margin-block: -8px; }
@@ -393,10 +393,10 @@
    leads the title (SwiftUI's chevron trails: accepted platform character).
    As macOS lays it out (disclosure-title-row, disclosure-vstack-children): the
    title row is 24 tall, collapsed or expanded, and the content starts right
-   under it, centered, 8 apart, not indented. */
+   under it, centered, 8 apart (a Spacer adding nothing), not indented. */
 .aui-disclosure { align-self: stretch; }
 .aui-disclosure-title { cursor: pointer; user-select: none; min-height: 24px; line-height: 24px; }
-.aui-disclosure-content { align-items: center; gap: 8px; padding: 0; }
+.aui-disclosure-content { align-items: center; padding: 0; } /* 8 apart: aui-default-spacing */
 
 .aui-divider { background: var(--aui-control-border); align-self: stretch; }
 .aui-vstack > .aui-divider, .aui-vstack > .aui-group > .aui-divider { height: 1px; }

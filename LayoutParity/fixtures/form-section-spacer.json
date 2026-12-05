@@ -1,0 +1,6 @@
+{"type": "VStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 300, "height": 400}}, "children": [{"type": "Form", "id": 2, "children": [
+  {"type": "Section", "id": 3, "children": [
+    {"type": "Color", "id": 4, "properties": {"color": "#FF0000", "frame": {"width": 50, "height": 20}}},
+    {"type": "Spacer", "id": 5},
+    {"type": "Color", "id": 6, "properties": {"color": "#00FF00", "frame": {"width": 50, "height": 20}}}]},
+  {"type": "Color", "id": 7, "properties": {"color": "#0000FF", "frame": {"width": 50, "height": 20}}}]}, {"type": "Spacer", "id": 8}]}

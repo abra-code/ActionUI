@@ -61,6 +61,7 @@ class LayoutParityTest {
     /** Fixtures Android does not lay out as iOS does yet, with the reason. */
     private val knownDifferences: Map<String, String> = mapOf(
         "disclosure-form-children" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards; the group's title and children are rows of their own, as on iOS (DisclosureGroupContentTest)",
+        "disclosure-form-spacer" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards; the Spacer is an empty row, as on iOS (FormSpacerTest)",
         "disclosure-list-children" to "a List's rows are bare on Android, not iOS's inset grouped rows; the group's children are rows of their own, leading and indented, as on iOS (DisclosureGroupContentTest)",
         "form-empty-control-title" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-empty-text-field-title" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
@@ -69,7 +70,9 @@ class LayoutParityTest {
         "form-nested-title-in-hstack" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-nested-titles-average" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-rows-hug" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
+        "form-section-spacer" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards; the Spacer is an empty row, as on iOS (FormSpacerTest)",
         "form-sections-add-no-space" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
+        "form-spacer-row" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards; the Spacer is an empty row, as on iOS (FormSpacerTest)",
         "form-text-row-spacing" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-title-on-content-bottom" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-titled-rows-on-baselines" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",

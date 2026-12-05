@@ -40,8 +40,8 @@ import kotlinx.serialization.json.JsonObject
  * [LocalInForm]). A labeled control in a row (Toggle, Stepper, DatePicker, menu
  * Picker) is given the row's width, so its label sits leading and its control
  * trailing (Helpers/LabeledControlRow.kt); a control that takes the room it is
- * offered (a TextField) fills the row. A `Spacer` child is not a row: it flexes by
- * taking remaining space, as in [VStack].
+ * offered (a TextField) fills the row. A `Spacer` child is an empty row, as on iOS
+ * (not a flexible gap as in [VStack]).
  *
  * **Scrolling (divergence).** SwiftUI's `Form` scrolls on its own. A Compose
  * container that scrolls cannot be measured with an unbounded main axis, which a
@@ -88,7 +88,7 @@ private val FORM_ROW_SPREAD_TYPES = setOf("Toggle", "Stepper", "DatePicker", "Pi
 /**
  * Lays out [children] as Form rows in a Column: each child a [FormRow], with no dividers between them (the
  * Material 3 settings list; owner, 2026-12-03). A child's own `weight` and `align` (buildChildModifier) go on
- * its row. A `Spacer` is no row: it takes the remaining space (weight 1). A `Section` is no row either:
+ * its row. A `Spacer` is an empty row, as on iOS. A `Section` is no row:
  * [section] builds it (its own group of rows); nor is a `DisclosureGroup`, whose title and shown children are rows
  * of their own (DisclosureGroup.kt). [indent] moves the rows' content in from the leading edge: a
  * DisclosureGroup's children are indented.
@@ -105,9 +105,6 @@ internal fun ColumnScope.FormRows(
         when (child.type) {
             // No row: a Table is an EmptyView off macOS (Views/Table.kt draws nothing).
             "EmptyView", "Table" -> Unit
-            "Spacer" -> ProvideTextStyleEnvironment(child.properties, logger) {
-                builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger).weight(1f))
-            }
             "Section" -> section(child)
             // No row either: its title is a row, and so is each child it shows (DisclosureGroup.kt).
             "DisclosureGroup" -> CompositionLocalProvider(LocalDisclosureRows provides DisclosureRows(inForm = true, indent = indent)) {
@@ -115,6 +112,9 @@ internal fun ColumnScope.FormRows(
                     builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger))
                 }
             }
+            // Any other child is a row; a Spacer an empty one, as on iOS (form-spacer-row, form-section-spacer,
+            // disclosure-form-spacer), sized by its own frame or padding as any row's content. As a weight it took the
+            // Form's remaining height, and in a Section or a DisclosureGroup pushed the Form's later rows out.
             else -> FormRow(child, buildChildModifier(child.properties, logger), indent) {
                 ProvideTextStyleEnvironment(child.properties, logger) {
                     builder.BuildViewWithModifiers(child, if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)

@@ -108,10 +108,10 @@ class DisclosureGroupContentTest {
     }
 
     // A nested group in a Form is indented 20 dp more, its own children 20 more again; tapping its title row shows
-    // and hides them. A Spacer among the rows takes its minimum, as in a VStack: it took the Form's remaining room
-    // and pushed the row after the group out of the window.
+    // and hides them. A Spacer among the rows is an empty row, as on iOS (disclosure-form-spacer): as a weight it
+    // took the Form's remaining room and pushed the row after the group out of the window.
     @Test
-    fun inAFormNestedGroupsIndentToggleAndKeepTheirSpacerSmall() {
+    fun inAFormNestedGroupsIndentToggleAndMakeTheirSpacerAnEmptyRow() {
         render("""{"type": "Form", "id": 1, "children": [
             {"type": "DisclosureGroup", "id": 2, "properties": {"title": "Outer", "isExpanded": true}, "children": [
                 {"type": "DisclosureGroup", "id": 3, "properties": {"title": "Inner"}, "children": [
@@ -125,8 +125,8 @@ class DisclosureGroupContentTest {
         rule.waitForIdle()
         assertEquals(56f, bounds("Leaf").left.value, 1f)
         assertEquals(56f, bounds("Leaf").top.value - bounds("Inner").top.value, 1f)
-        // The Spacer takes no room: Sibling is the row after Leaf, After the row after Sibling.
-        assertEquals(56f, bounds("Sibling").top.value - bounds("Leaf").top.value, 1f)
+        // The Spacer is one empty row between Leaf and Sibling; After is the row after Sibling.
+        assertEquals(112f, bounds("Sibling").top.value - bounds("Leaf").top.value, 1f)
         assertEquals(56f, bounds("After").top.value - bounds("Sibling").top.value, 1f)
         rule.onNodeWithText("Inner").performClick()
         rule.waitForIdle()

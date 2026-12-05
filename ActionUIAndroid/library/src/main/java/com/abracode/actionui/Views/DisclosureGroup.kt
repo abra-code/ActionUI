@@ -196,7 +196,7 @@ object DisclosureGroup : ActionUIViewConstruction {
      * In a Form (the Material settings list, Form.kt): the title is a Form row, the whole row tappable, and each
      * child shown is a Form row of its own, indented [ROW_INDENT] more than the title, as iOS indents them under
      * it. The rows are [FormRows], so a Section and a nested DisclosureGroup are what they are there; a Spacer
-     * takes its minimum, as in the content in a VStack.
+     * is an empty row, as on iOS (disclosure-form-spacer).
      */
     @Composable
     private fun FormDisclosure(
@@ -227,8 +227,8 @@ object DisclosureGroup : ActionUIViewConstruction {
                     }
                 }
             } else {
-                // Offered no height limit, as the content in a VStack (DisclosureContent): a Spacer among the rows
-                // takes its minimum, not the Form's remaining room, which pushed the Form's later rows out.
+                // Offered no height limit, as the content in a VStack (DisclosureContent): a child with a weight among
+                // the rows takes its minimum, not the Form's remaining room. (A Spacer is an empty row, FormRows.)
                 Column(Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true)) {
                     FormRows(element.children.orEmpty(), logger, indent = indent + ROW_INDENT) { section ->
                         // A Section among the rows is one row, drawn as a Section outside a Form, as in a Form's Section.

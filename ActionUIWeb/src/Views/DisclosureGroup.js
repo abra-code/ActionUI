@@ -51,7 +51,9 @@ register("DisclosureGroup", {
         details.appendChild(summary);
 
         const content = document.createElement("div");
-        content.className = "aui-stack aui-vstack aui-disclosure-content";
+        // Default spacing as a VStack's (theme.css): 8 apart, a Spacer adding nothing (measured on macOS and iOS,
+        // disclosure-vstack-spacer).
+        content.className = "aui-stack aui-vstack aui-default-spacing aui-disclosure-content";
         content.dataset.auiAxis = StackAxis.Vertical;
         for (const child of element.children()) {
             content.appendChild(ctx.build(child));
