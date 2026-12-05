@@ -513,8 +513,17 @@ public final class WinUIApplication {
 
     /// Loads `json` into the model of `windowUUID` without showing it: no WinUI object is made, so nothing
     /// in it starts (a WebView's page, an image's fetch). The JSON is the host's. A failed load is logged as
-    /// an error, as on Linux, so a host that collects the log sees it.
+    /// an error, as on Linux, so a host that collects the log sees it. A window still waiting under
+    /// `windowUUID` (before the start) is dropped, and so is a load from an address still under way, which
+    /// would otherwise overwrite this JSON in the model when it arrives, as on Linux. A window already on
+    /// screen stays until the prepared one is presented in its place (closing the last window would end the
+    /// application; Linux holds it open instead).
     public func prepareWindow(json: Data, windowUUID: String) -> PreparedWindow {
+        pending.removeAll { $0.windowUUID == windowUUID }
+        loading[windowUUID] = nil
+        if windows[windowUUID] != nil {
+            ActionUIModel.shared.logger.log("A window \(windowUUID) is already on screen; it stays until the prepared one replaces it", .warning)
+        }
         // Its model is in use again: a removal queued by an earlier window's closing must not take it.
         queuedModelRemovals.remove(windowUUID)
         do {

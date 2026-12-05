@@ -15,6 +15,11 @@ extension WindowAddress {
         address.hasPrefix("/")
     }
 
+    /// Never: a name in a Linux folder is a file, not a device (on Windows "NUL" is one, namesDevice).
+    static func namesDevice(_ name: String) -> Bool {
+        false
+    }
+
     /// `name` (a name or a relative path) in `folder`.
     static func joined(_ folder: String, _ name: String) -> String {
         folder.hasSuffix("/") ? folder + name : folder + "/" + name

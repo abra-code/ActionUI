@@ -14,7 +14,7 @@
 //  name ("Root.json").
 //
 //  This file is what both systems share. Each system's own part, in Linux/ or Windows/ (the package
-//  builds one of them), gives isAbsolutePath and joined:
+//  builds one of them), gives isAbsolutePath, namesDevice (always false on Linux) and joined:
 //  - Linux: a path that starts with "/".
 //  - Windows: a drive path ("C:\docs\a.json", "C:/docs/a.json"), a path from the current drive's root
 //    ("\docs\a.json"), or a network path ("\\server\share\a.json").
@@ -31,14 +31,16 @@ import Foundation
 public enum WindowAddress {
     /// The address or path to load for `address`: `address` itself when it is an absolute path
     /// (isAbsolutePath) or has a scheme ("https://...", "file:///..."); else the path of the regular file
-    /// `address` names in the first of `resourceFolders` that has one. nil for an empty address or a name
-    /// none of them has. A relative path is not looked up in the current folder.
+    /// `address` names in the first of `resourceFolders` that has one. nil for an empty address, a Windows
+    /// device name (namesDevice), or a name none of them has. A relative path is not looked up in the
+    /// current folder.
     public static func resolve(_ address: String, resourceFolders: [String]) -> String? {
         // A path first: on Windows "C:\docs" would otherwise read as the scheme "C".
         if isAbsolutePath(address) || hasScheme(address) {
             return address
         }
-        guard !address.isEmpty else {
+        // A name Windows opens as a device (NUL, COM1) is no file among the resources.
+        guard !address.isEmpty, !namesDevice(address) else {
             return nil
         }
         for folder in resourceFolders where !folder.isEmpty {

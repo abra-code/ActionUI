@@ -23,4 +23,20 @@ extension WindowAddressTests {
         XCTAssertEqual(WindowAddress.joined("C:\\app", "Root.json"), "C:\\app\\Root.json")
         XCTAssertEqual(WindowAddress.joined("C:\\app\\", "Root.json"), "C:\\app\\Root.json")
     }
+
+    func testWindowsDeviceNamesAreNoResources() throws {
+        let resources = try makeFolder("Resources")
+        for name in ["NUL", "nul.json", "Con.json", "AUX", "prn.txt", "COM1.json", "com9", "LPT1", "lpt0.json",
+                     "COM\u{B9}.json", "CONIN$", "conout$.json", "NUL .json", "views\\NUL.json", "views/COM3"] {
+            XCTAssertTrue(WindowAddress.namesDevice(name), name)
+            XCTAssertNil(WindowAddress.resolve(name, resourceFolders: [resources]), name)
+        }
+        for name in ["Null.json", "CONSOLE.json", "COM10.json", "COMA.json", "LPT.json", "AUXILIARY", "Root.json",
+                     "views\\Main.json"] {
+            XCTAssertFalse(WindowAddress.namesDevice(name), name)
+        }
+        // A file whose name only starts like a device is found.
+        let file = try makeFile("Null.json", in: resources)
+        XCTAssertEqual(WindowAddress.resolve("Null.json", resourceFolders: [resources]), file)
+    }
 }
