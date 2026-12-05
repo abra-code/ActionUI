@@ -77,6 +77,11 @@ pub extern "C" fn shopping_list_start() {
     app.on_action("item.rename", move |context| rename(&shared, context));
     let shared = state.clone();
     app.on_action("item.delete", move |context| delete(&shared, context));
+    // macOS only (ItemSheet.json's toolbar:macos): a macOS sheet has no swipe down. Closing the sheet runs
+    // item.sheet.closed, which forgets the item.
+    app.on_action("item.cancel", |context| {
+        let _ = context.window.dismiss_modal();
+    });
     let shared = state.clone();
     app.on_action("item.sheet.closed", move |context| {
         shared.borrow_mut().editing = None;

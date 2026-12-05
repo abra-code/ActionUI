@@ -30,7 +30,7 @@ ShoppingList/
   README.md
   shared/
     ShoppingList.json        the window
-    ItemSheet.json           the sheet (built into the Rust library with include_str!)
+    ItemSheet.json           the sheet (built into the Rust library with include_str!); Cancel on macOS
   rust/
     Cargo.toml               a static library; a workspace of its own
     include/shopping_list.h  the start function, for Swift (the app's bridging header)
@@ -68,7 +68,8 @@ The field's `actionID:ios` and the button's `keyboardShortcut:macos` are platfor
 | `item.selected` | List | opens ItemSheet.json as a sheet for the selected item |
 | `item.rename` | Save (sheet) | renames the item, saves, closes the sheet |
 | `item.delete` | Delete (sheet) | removes the item, saves, closes the sheet |
-| `item.sheet.closed` | the sheet's dismissal (also a swipe down) | forgets the item, clears the List's selection |
+| `item.cancel` | Cancel (sheet, macOS only: a macOS sheet has no swipe down; Esc triggers it) | closes the sheet; the name typed there is dropped |
+| `item.sheet.closed` | the sheet's dismissal (Save, Delete, Cancel, or a swipe down on iOS) | forgets the item, clears the List's selection |
 
 Lifecycle handlers: `on_did_finish_launching`, `on_did_become_active` (counts the times), `on_did_resign_active`. They only update the status line: the list is saved on every change.
 

@@ -4,6 +4,14 @@
     "type": "Form",
     "id": 20,
     "properties": { "navigationTitle": "Item" },
+    "toolbar:macos": [
+      {
+        "type": "ToolbarItem",
+        "id": 24,
+        "properties": { "placement": "cancellationAction" },
+        "content": { "type": "Button", "id": 25, "properties": { "title": "Cancel", "actionID": "item.cancel" } }
+      }
+    ],
     "children": [
       { "type": "TextField", "id": 21, "properties": { "title": "Name" } },
       {
