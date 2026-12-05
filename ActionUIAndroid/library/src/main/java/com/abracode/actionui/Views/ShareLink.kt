@@ -2,18 +2,20 @@ package com.abracode.actionui.Views
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import androidx.compose.foundation.clickable
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text as M3Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextDecoration
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Helpers.ChromeSymbolIcon
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import com.abracode.actionui.Helpers.LocalActionUITint
 import com.abracode.actionui.Helpers.stringProperty
@@ -25,8 +27,9 @@ import kotlinx.serialization.json.JsonObject
  * `SwiftUI.ShareLink`.
  *
  * SwiftUI's `ShareLink` presents the share sheet for an item; the Android analog
- * is an `Intent(ACTION_SEND)` launched through a chooser. It renders as a
- * tappable, tinted, underlined `"Share"` [M3Text].
+ * is an `Intent(ACTION_SEND)` launched through a chooser. It renders as SwiftUI's does on iOS and
+ * the Linux renderer's: the share icon, then "Share" and an ellipsis ([SHARE_LINK_TITLE]), tinted, as
+ * a borderless button (a Material [TextButton], with Material's share glyph).
  *
  * **Supported properties.**
  *   * `item` - the shared URL/text; missing/blank renders nothing (the Apple
@@ -43,17 +46,15 @@ object ShareLink : ActionUIViewConstruction {
         val logger = LocalActionUILogger.current
         val config = resolveShareConfig(element.properties, logger) ?: return
         val context = LocalContext.current
-        // SwiftUI `.disabled` (set here or on any ancestor): block the tap and
-        // dim the text with Material's standard disabled alpha.
+        // SwiftUI `.disabled` (set here or on any ancestor) blocks the tap; the button dims itself.
         val enabled = LocalActionUIEnabled.current
-        val color = (LocalActionUITint.current ?: MaterialTheme.colorScheme.primary)
-            .let { if (enabled) it else it.copy(alpha = 0.38f) }
+        val tint = LocalActionUITint.current
 
-        M3Text(
-            text = "Share",
-            color = color,
-            textDecoration = TextDecoration.Underline,
-            modifier = modifier.clickable(enabled = enabled) {
+        TextButton(
+            enabled = enabled,
+            colors = if (tint != null) ButtonDefaults.textButtonColors(contentColor = tint) else ButtonDefaults.textButtonColors(),
+            modifier = modifier,
+            onClick = {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, shareText(config))
@@ -65,7 +66,11 @@ object ShareLink : ActionUIViewConstruction {
                     logger.log("No activity found to share '${config.item}'", LoggerLevel.warning)
                 }
             },
-        )
+        ) {
+            ChromeSymbolIcon("share", contentDescription = null, sizeSp = ButtonDefaults.IconSize.value)
+            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+            M3Text(SHARE_LINK_TITLE)
+        }
     }
 }
 
@@ -93,3 +98,6 @@ internal fun resolveShareConfig(props: JsonObject?, logger: ActionUILogger): Sha
  */
 internal fun shareText(config: ShareConfig): String =
     if (config.message.isNullOrEmpty()) config.item else "${config.message} ${config.item}"
+
+/** The title SwiftUI's ShareLink shows, "Share" and an ellipsis, as the Linux renderer shows it too. */
+internal const val SHARE_LINK_TITLE = "Share\u2026"
