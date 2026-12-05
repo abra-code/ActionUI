@@ -3,6 +3,7 @@ package com.abracode.actionui.Views
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button as M3Button
@@ -16,6 +17,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,6 +39,7 @@ import com.abracode.actionui.Helpers.LocalActionUIButtonStyle
 import com.abracode.actionui.Helpers.LocalActionUIControlSize
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import com.abracode.actionui.Helpers.LocalActionUITint
+import com.abracode.actionui.Helpers.LocalControlGroupSegment
 import com.abracode.actionui.Helpers.LocalTemplateContext
 import com.abracode.actionui.Helpers.POPOVER_VISIBLE_STATE_KEY
 import com.abracode.actionui.Helpers.selectLabelIcon
@@ -230,6 +234,45 @@ object Button : ActionUIViewConstruction {
         // unless a `role` already dictates the color (destructive -> error),
         // matching that an explicit role wins.
         val destructive = role == "destructive"
+        // A ControlGroup segment, as SwiftUI draws a button in a ControlGroup on iOS: its icon alone
+        // when it has one (the title stays its accessibility label), else its title.
+        val segment = LocalControlGroupSegment.current
+        if (segment != null) {
+            val iconOnly = iconSource != null && title.isNotEmpty()
+            // Fills the segment also inside a popover or contextMenu anchor Box, which does not pass
+            // the segment's fixed width down as a minimum.
+            val segmentModifier = sizedModifier.fillMaxWidth()
+            ControlGroupSegmentButton(
+                segment = segment,
+                onClick = onClick,
+                enabled = enabled,
+                modifier = if (iconOnly) segmentModifier.semantics { contentDescription = title } else segmentModifier,
+                contentColor = when {
+                    destructive -> MaterialTheme.colorScheme.error
+                    tint != null -> tint
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+            ) {
+                if (iconOnly) {
+                    // The glyph sizes from the label font, so a controlSize reaches it as it does the title.
+                    val iconLabel: @Composable () -> Unit = {
+                        val iconDrawn = LabelIcon(
+                            source = iconSource,
+                            imageScale = imageScale,
+                            contentDescription = null,
+                            elementName = "Button",
+                            logger = logger,
+                        )
+                        // A glyph with no Material match draws nothing: the title keeps the segment labeled.
+                        if (!iconDrawn) M3Text(text = title)
+                    }
+                    if (textStyle != null) ProvideTextStyle(textStyle, iconLabel) else iconLabel()
+                } else {
+                    content()
+                }
+            }
+            return
+        }
         when (style) {
             ActionUIButtonStyle.AUTOMATIC, ActionUIButtonStyle.BORDERED_PROMINENT -> M3Button(
                 onClick = onClick,

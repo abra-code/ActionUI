@@ -24,6 +24,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Helpers.LabelIcon
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
+import com.abracode.actionui.Helpers.LocalControlGroupSegment
 import com.abracode.actionui.Helpers.selectLabelIcon
 import com.abracode.actionui.Helpers.stringProperty
 
@@ -61,10 +62,25 @@ object Menu : ActionUIViewConstruction {
         val items = element.children.orEmpty()
         var expanded by remember { mutableStateOf(false) }
 
-        Box(modifier = modifier) {
+        val segment = LocalControlGroupSegment.current
+        // As a segment the Box passes the segment's size down as a minimum (ControlGroup.kt).
+        Box(modifier = modifier, propagateMinConstraints = segment != null) {
             // SwiftUI `.disabled` (set here or on any ancestor) -> M3 `enabled`.
-            M3Button(onClick = { expanded = true }, enabled = LocalActionUIEnabled.current) {
-                M3Text(title.ifEmpty { "Menu" })
+            if (segment != null) {
+                // A ControlGroup segment (ControlGroup.kt), filling the segment's width.
+                ControlGroupSegmentButton(
+                    segment = segment,
+                    onClick = { expanded = true },
+                    enabled = LocalActionUIEnabled.current,
+                    modifier = Modifier,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    M3Text(title.ifEmpty { "Menu" })
+                }
+            } else {
+                M3Button(onClick = { expanded = true }, enabled = LocalActionUIEnabled.current) {
+                    M3Text(title.ifEmpty { "Menu" })
+                }
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 items.forEach { child -> MenuChild(child, logger) { expanded = false } }

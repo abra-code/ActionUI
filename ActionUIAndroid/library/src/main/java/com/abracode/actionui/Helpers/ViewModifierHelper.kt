@@ -142,7 +142,7 @@ fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, mo
     val logger = LocalActionUILogger.current
     // A hidden searchable element keeps its search field usable: its `hidden` narrows only
     // the content (SearchableHelper.kt), not this environment around the field.
-    ProvideReactiveEnvironment(searchableEnvironmentProperties(effective.properties), logger) {
+    ProvideReactiveEnvironment(searchableEnvironmentProperties(effective.properties), logger, entersElement = true) {
         if (enter != null) {
             val visibleState = remember(effective.id) { MutableTransitionState(false) }
             LaunchedEffect(effective.id) { visibleState.targetState = true }

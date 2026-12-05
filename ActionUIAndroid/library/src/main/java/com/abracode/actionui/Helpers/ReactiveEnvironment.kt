@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.abracode.actionui.Common.ActionUILogger
 import kotlinx.serialization.json.JsonObject
 
@@ -67,12 +68,36 @@ import kotlinx.serialization.json.JsonObject
  */
 val LocalActionUIForegroundStyled: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
 
+/**
+ * A ControlGroup child's place among the group's segments: a Button or Menu draws as segment
+ * [index] of [count] (Views/ControlGroup.kt).
+ */
+internal data class ControlGroupSegment(val index: Int, val count: Int)
+
+/**
+ * Set by a ControlGroup around each Button or Menu child. The child's own environment (entered
+ * with `entersElement`) hands it on as [LocalControlGroupSegment] for that element alone and
+ * clears it, so a Button in the child's popover or overlay stays an ordinary button.
+ */
+internal val LocalPendingControlGroupSegment = staticCompositionLocalOf<ControlGroupSegment?> { null }
+
+/** The ControlGroup segment this element draws as, or null; set for the element alone. */
+internal val LocalControlGroupSegment = staticCompositionLocalOf<ControlGroupSegment?> { null }
+
+/**
+ * [entersElement] is true only where an element enters its modifier pipeline
+ * (ViewModifierHelper.kt), so the ControlGroup segment passes to that element and no further.
+ */
 @Composable
 fun ProvideReactiveEnvironment(
     properties: JsonObject?,
     logger: ActionUILogger? = null,
+    entersElement: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    // Static locals: reading them subscribes nothing, and a segment changes only with the group.
+    val pendingSegment = if (entersElement) LocalPendingControlGroupSegment.current else null
+    val ownSegment = if (entersElement) LocalControlGroupSegment.current else null
     val foregroundName = properties?.stringProperty("foregroundStyle")
     val tintName = properties?.stringProperty("tint")
     val disabled = disabledLocalOverride(properties, logger)
@@ -92,6 +117,12 @@ fun ProvideReactiveEnvironment(
         }
         disabled?.let { add(LocalActionUIEnabled provides it) }
         input?.let { add(LocalActionUIInputEnabled provides it) }
+        if (pendingSegment != null) {
+            add(LocalPendingControlGroupSegment provides null)
+            add(LocalControlGroupSegment provides pendingSegment)
+        } else if (ownSegment != null) {
+            add(LocalControlGroupSegment provides null)
+        }
     }
     // Always the provider, even with nothing to provide (the class note: one shape).
     CompositionLocalProvider(*provided.toTypedArray()) { content() }
