@@ -39,12 +39,12 @@ import kotlinx.serialization.json.JsonPrimitive
  * Swift sets a `templateContext` on a throw-away `ViewModel` and lets container
  * views re-enter `TemplateHelper` for their children. Android instead does the
  * substitution **eagerly over the whole template subtree** ([substituteElement]
- * walks `properties` + `children` + `content`) and then renders the substituted
- * copy through the normal registry pipeline. A substituted container therefore
- * already holds substituted children, so no per-container special-casing is
- * needed. The one piece of context a leaf still needs - which `List`/`Section`
- * owns it and at which row, for action dispatch - is carried by
- * [LocalTemplateContext] (read by `Button` and `Toggle`).
+ * walks `properties` and every contained element but a nested `template`) and
+ * then renders the substituted copy through the normal registry pipeline. A
+ * substituted container therefore already holds substituted children, so no
+ * per-container special-casing is needed. The one piece of context a leaf still
+ * needs - which `List`/`Section` owns it and at which row, for action dispatch -
+ * is carried by [LocalTemplateContext] (read by `Button` and `Toggle`).
  *
  * **Boolean properties from row data.** `isOn`, `disabled` and `hidden` written as
  * a string in a template are read as a Boolean after substitution ([rowBool]):
@@ -229,19 +229,41 @@ object TemplateHelper {
 
     /**
      * Returns a copy of [template] with column references substituted across its
-     * `properties`, `children`, and `content` for the given [row]. The nested
-     * `template` field (if any) is left untouched.
+     * `properties` and every contained element (children, content, rows, a Menu's
+     * label, popover, overlay, background, contextMenu, swipeActions, safeAreaInset,
+     * toolbar, sheet, ...) for the given [row], as Web, Linux and Windows do. The
+     * nested `template` field (if any) is left untouched.
      */
     fun substituteElement(
         template: ActionUIElement,
         row: List<String>,
         logger: ActionUILogger? = null,
-    ): ActionUIElement =
-        template.copy(
+    ): ActionUIElement {
+        fun one(e: ActionUIElement?) = e?.let { substituteElement(it, row, logger) }
+        fun list(es: List<ActionUIElement>?) = es?.map { substituteElement(it, row, logger) }
+        return template.copy(
             properties = template.properties?.let { instanceProperties(template.type, it, row, logger) },
-            children = template.children?.map { substituteElement(it, row, logger) },
-            content = template.content?.let { substituteElement(it, row, logger) },
+            children = list(template.children),
+            content = one(template.content),
+            destination = one(template.destination),
+            destinations = list(template.destinations),
+            sidebar = one(template.sidebar),
+            detail = one(template.detail),
+            toolbar = list(template.toolbar),
+            persistentToolbar = list(template.persistentToolbar),
+            sheet = one(template.sheet),
+            fullScreenCover = one(template.fullScreenCover),
+            popover = one(template.popover),
+            rows = template.rows?.map { cells -> cells.map { substituteElement(it, row, logger) } },
+            overlay = one(template.overlay),
+            background = one(template.background),
+            contextMenu = list(template.contextMenu),
+            contextMenuPreview = one(template.contextMenuPreview),
+            swipeActions = list(template.swipeActions),
+            safeAreaInset = one(template.safeAreaInset),
+            label = one(template.label),
         )
+    }
 
     /**
      * Renders one template instance for [row]. Substitutes the subtree, looks up

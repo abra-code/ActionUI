@@ -93,4 +93,33 @@ class TemplateHelperTest {
         assertEquals("1", (out.children!![0].properties!!["text"] as JsonPrimitive).content)
         assertEquals("rocky", (out.content!!.properties!!["text"] as JsonPrimitive).content)
     }
+
+    @Test
+    fun `substituteElement reaches every contained element but a nested template`() {
+        fun t(text: String) = ActionUIElement(type = "Text", properties = buildJsonObject { put("text", text) })
+        val template = ActionUIElement(
+            type = "Menu",
+            destination = t("\$1"), destinations = listOf(t("\$1")),
+            sidebar = t("\$1"), detail = t("\$1"),
+            toolbar = listOf(t("\$1")), persistentToolbar = listOf(t("\$1")),
+            sheet = t("\$1"), fullScreenCover = t("\$1"), popover = t("\$1"),
+            rows = listOf(listOf(t("\$1"))),
+            overlay = t("\$1"), background = t("\$1"),
+            contextMenu = listOf(t("\$1")), contextMenuPreview = t("\$1"),
+            swipeActions = listOf(t("\$1")), safeAreaInset = t("\$1"), label = t("\$1"),
+            template = t("\$1"),
+        )
+
+        val out = TemplateHelper.substituteElement(template, row)
+
+        fun text(e: ActionUIElement?) = (e!!.properties!!["text"] as JsonPrimitive).content
+        val slots = listOf(
+            out.destination, out.destinations!![0], out.sidebar, out.detail, out.toolbar!![0],
+            out.persistentToolbar!![0], out.sheet, out.fullScreenCover, out.popover, out.rows!![0][0],
+            out.overlay, out.background, out.contextMenu!![0], out.contextMenuPreview,
+            out.swipeActions!![0], out.safeAreaInset, out.label,
+        )
+        slots.forEachIndexed { i, e -> assertEquals("slot $i", "Mercury", text(e)) }
+        assertEquals("\$1", text(out.template))
+    }
 }
