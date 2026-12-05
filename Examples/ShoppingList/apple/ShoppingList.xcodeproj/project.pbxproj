@@ -1,0 +1,673 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		33B39B90F2A62E2727D050AE /* ShoppingList.json in Resources */ = {isa = PBXBuildFile; fileRef = 87A36DAD415CEF582CF958CE /* ShoppingList.json */; };
+		4C515990DA74F7ED28E4DEA9 /* ActionUISwiftUIApplication in Frameworks */ = {isa = PBXBuildFile; productRef = B9C4B72604D038E3133C29FA /* ActionUISwiftUIApplication */; };
+		745F381F0C0E496FDE37CA80 /* ShoppingList.json in Resources */ = {isa = PBXBuildFile; fileRef = 87A36DAD415CEF582CF958CE /* ShoppingList.json */; };
+		7E403425DA1523AB675BCFCF /* ShoppingListApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 910EE9223EA412A26D94243E /* ShoppingListApp.swift */; };
+		B47C8FF9BD31543B99C09DA8 /* ActionUISwiftUIApplication in Frameworks */ = {isa = PBXBuildFile; productRef = 29A173F522E61544F1683CBB /* ActionUISwiftUIApplication */; };
+		C87F69BC999F18C0C9798BA1 /* ActionUI in Frameworks */ = {isa = PBXBuildFile; productRef = 07D4DF767A594CAF49AF9E07 /* ActionUI */; };
+		D2A45F34C86E96181544CBAA /* ShoppingListApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 910EE9223EA412A26D94243E /* ShoppingListApp.swift */; };
+		DEFCA16DFA08B1997C4D8C26 /* ActionUICAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 8A090F21C941F9340C824CBD /* ActionUICAdapter */; };
+		E045AEB28CE75D30E7BCD693 /* ShoppingListUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 249A10A0BA23E1A31BD39543 /* ShoppingListUITests.swift */; };
+		E7D27CC2535655B2B096934D /* ActionUI in Frameworks */ = {isa = PBXBuildFile; productRef = B24DA3AB01D874D0F70BA8CD /* ActionUI */; };
+		F5379B91D38FC48D179536B7 /* ActionUICAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 0F811A7618F7F215F67C8BB9 /* ActionUICAdapter */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D1527F9BAA2A6878A1EB7FE0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CB460190F557F7A7E7B28EC7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 695F3D738EA64F309198952A;
+			remoteInfo = ShoppingList_iOS;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		249A10A0BA23E1A31BD39543 /* ShoppingListUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingListUITests.swift; sourceTree = "<group>"; };
+		593B063D8F7CCE6BC6EE214B /* shopping_list.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = shopping_list.h; sourceTree = "<group>"; };
+		87A36DAD415CEF582CF958CE /* ShoppingList.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ShoppingList.json; sourceTree = "<group>"; };
+		9036C248C8CAB46F2627D637 /* ShoppingList.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ShoppingList.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		910EE9223EA412A26D94243E /* ShoppingListApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingListApp.swift; sourceTree = "<group>"; };
+		952A3C6A69A56C1041583246 /* ShoppingListUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ShoppingListUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB55738111809E20F5083D8D /* build_rust.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = build_rust.sh; sourceTree = "<group>"; };
+		D002997A3DA4B40EC9F79ADF /* ShoppingList.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShoppingList.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DEE8A45601CFBD6BCCD56D7C /* ActionUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ActionUI; path = ../../..; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		ABA616476464D09CA39198DD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C87F69BC999F18C0C9798BA1 /* ActionUI in Frameworks */,
+				4C515990DA74F7ED28E4DEA9 /* ActionUISwiftUIApplication in Frameworks */,
+				F5379B91D38FC48D179536B7 /* ActionUICAdapter in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C02FCE92F1FA29F5FA30A481 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E7D27CC2535655B2B096934D /* ActionUI in Frameworks */,
+				B47C8FF9BD31543B99C09DA8 /* ActionUISwiftUIApplication in Frameworks */,
+				DEFCA16DFA08B1997C4D8C26 /* ActionUICAdapter in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		04E88AFDA4CE49567DD754F2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9036C248C8CAB46F2627D637 /* ShoppingList.app */,
+				D002997A3DA4B40EC9F79ADF /* ShoppingList.app */,
+				952A3C6A69A56C1041583246 /* ShoppingListUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		087434C6E6B5F2408266BDE3 = {
+			isa = PBXGroup;
+			children = (
+				BB55738111809E20F5083D8D /* build_rust.sh */,
+				910EE9223EA412A26D94243E /* ShoppingListApp.swift */,
+				3670E46CAE476A17FE690E93 /* Packages */,
+				E5333D7BB2E04509A1D6B71F /* ShoppingList */,
+				CE5A2B4596614356138C8163 /* ShoppingListUITests */,
+				04E88AFDA4CE49567DD754F2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		36109BAC9AC6271B570B5DEA /* shared */ = {
+			isa = PBXGroup;
+			children = (
+				87A36DAD415CEF582CF958CE /* ShoppingList.json */,
+			);
+			path = shared;
+			sourceTree = "<group>";
+		};
+		3670E46CAE476A17FE690E93 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				DEE8A45601CFBD6BCCD56D7C /* ActionUI */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		8FC9F44BDB21B8589D14EB8B /* include */ = {
+			isa = PBXGroup;
+			children = (
+				593B063D8F7CCE6BC6EE214B /* shopping_list.h */,
+			);
+			path = include;
+			sourceTree = "<group>";
+		};
+		A21A085ED5CA4D0D1B382903 /* rust */ = {
+			isa = PBXGroup;
+			children = (
+				8FC9F44BDB21B8589D14EB8B /* include */,
+			);
+			path = rust;
+			sourceTree = "<group>";
+		};
+		CE5A2B4596614356138C8163 /* ShoppingListUITests */ = {
+			isa = PBXGroup;
+			children = (
+				249A10A0BA23E1A31BD39543 /* ShoppingListUITests.swift */,
+			);
+			path = ShoppingListUITests;
+			sourceTree = "<group>";
+		};
+		E5333D7BB2E04509A1D6B71F /* ShoppingList */ = {
+			isa = PBXGroup;
+			children = (
+				A21A085ED5CA4D0D1B382903 /* rust */,
+				36109BAC9AC6271B570B5DEA /* shared */,
+			);
+			name = ShoppingList;
+			path = ..;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		26009F7509A3BFD69DF024BD /* ShoppingList_macOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B19A7EE9C9ABC9D7E773FA3D /* Build configuration list for PBXNativeTarget "ShoppingList_macOS" */;
+			buildPhases = (
+				960B572357A801BA31D08894 /* Build the Rust guest */,
+				6435EEE1ABAB2D9194E2AFC1 /* Sources */,
+				207860A0668F3436F9FF6336 /* Resources */,
+				ABA616476464D09CA39198DD /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShoppingList_macOS;
+			packageProductDependencies = (
+				07D4DF767A594CAF49AF9E07 /* ActionUI */,
+				B9C4B72604D038E3133C29FA /* ActionUISwiftUIApplication */,
+				0F811A7618F7F215F67C8BB9 /* ActionUICAdapter */,
+			);
+			productName = ShoppingList_macOS;
+			productReference = D002997A3DA4B40EC9F79ADF /* ShoppingList.app */;
+			productType = "com.apple.product-type.application";
+		};
+		695F3D738EA64F309198952A /* ShoppingList_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E7268066ABE6AA4296E35791 /* Build configuration list for PBXNativeTarget "ShoppingList_iOS" */;
+			buildPhases = (
+				38ACDF31E0947167EA27F4BF /* Build the Rust guest */,
+				564A78E31D4BD42F29F6911E /* Sources */,
+				5818BF05771A0897CD02D1BE /* Resources */,
+				C02FCE92F1FA29F5FA30A481 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShoppingList_iOS;
+			packageProductDependencies = (
+				B24DA3AB01D874D0F70BA8CD /* ActionUI */,
+				29A173F522E61544F1683CBB /* ActionUISwiftUIApplication */,
+				8A090F21C941F9340C824CBD /* ActionUICAdapter */,
+			);
+			productName = ShoppingList_iOS;
+			productReference = 9036C248C8CAB46F2627D637 /* ShoppingList.app */;
+			productType = "com.apple.product-type.application";
+		};
+		83061284A828CC4476E8214E /* ShoppingListUITests_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2D3CBB4AEC376E83B1E1E6C1 /* Build configuration list for PBXNativeTarget "ShoppingListUITests_iOS" */;
+			buildPhases = (
+				13206D3E48BB33257CE6E09D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				93738350CE346ED1D745862C /* PBXTargetDependency */,
+			);
+			name = ShoppingListUITests_iOS;
+			packageProductDependencies = (
+			);
+			productName = ShoppingListUITests_iOS;
+			productReference = 952A3C6A69A56C1041583246 /* ShoppingListUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		CB460190F557F7A7E7B28EC7 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					83061284A828CC4476E8214E = {
+						TestTargetID = 695F3D738EA64F309198952A;
+					};
+				};
+			};
+			buildConfigurationList = 9EA0F8EF5FEB71245DEC06DE /* Build configuration list for PBXProject "ShoppingList" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 087434C6E6B5F2408266BDE3;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				DB7BB6D7420D715DE620FEAF /* XCLocalSwiftPackageReference "../../..//" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 04E88AFDA4CE49567DD754F2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				695F3D738EA64F309198952A /* ShoppingList_iOS */,
+				26009F7509A3BFD69DF024BD /* ShoppingList_macOS */,
+				83061284A828CC4476E8214E /* ShoppingListUITests_iOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		207860A0668F3436F9FF6336 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				745F381F0C0E496FDE37CA80 /* ShoppingList.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5818BF05771A0897CD02D1BE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				33B39B90F2A62E2727D050AE /* ShoppingList.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		38ACDF31E0947167EA27F4BF /* Build the Rust guest */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build the Rust guest";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/build_rust.sh\"";
+		};
+		960B572357A801BA31D08894 /* Build the Rust guest */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build the Rust guest";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/build_rust.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		13206D3E48BB33257CE6E09D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E045AEB28CE75D30E7BCD693 /* ShoppingListUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		564A78E31D4BD42F29F6911E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7E403425DA1523AB675BCFCF /* ShoppingListApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6435EEE1ABAB2D9194E2AFC1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D2A45F34C86E96181544CBAA /* ShoppingListApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		93738350CE346ED1D745862C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 695F3D738EA64F309198952A /* ShoppingList_iOS */;
+			targetProxy = D1527F9BAA2A6878A1EB7FE0 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		5182169F75DA745F0FA8AF94 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(TARGET_TEMP_DIR)/rust";
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = "-lshopping_list";
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ShoppingList;
+				PRODUCT_NAME = ShoppingList;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = ../rust/include/shopping_list.h;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		57327D5E00331FBFDF29DF59 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ShoppingListUITests;
+				PRODUCT_NAME = ShoppingListUITests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ShoppingList_iOS;
+			};
+			name = Release;
+		};
+		6389E5748AEBE61B3AF01A75 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(TARGET_TEMP_DIR)/rust";
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = "-lshopping_list";
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ShoppingList;
+				PRODUCT_NAME = ShoppingList;
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = ../rust/include/shopping_list.h;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		751C3A8F689CA150D2009427 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ShoppingListUITests;
+				PRODUCT_NAME = ShoppingListUITests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ShoppingList_iOS;
+			};
+			name = Debug;
+		};
+		764A41DF14AADDB0B8CA2673 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(TARGET_TEMP_DIR)/rust";
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = "-lshopping_list";
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ShoppingList;
+				PRODUCT_NAME = ShoppingList;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = ../rust/include/shopping_list.h;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		96B6C1AC4D23DA221984B0D6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		BBA88C6EF0BE6BF4E277C2AA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D9DB010F04BD234BFB2E3F52 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(TARGET_TEMP_DIR)/rust";
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = "-lshopping_list";
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ShoppingList;
+				PRODUCT_NAME = ShoppingList;
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = ../rust/include/shopping_list.h;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2D3CBB4AEC376E83B1E1E6C1 /* Build configuration list for PBXNativeTarget "ShoppingListUITests_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				751C3A8F689CA150D2009427 /* Debug */,
+				57327D5E00331FBFDF29DF59 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9EA0F8EF5FEB71245DEC06DE /* Build configuration list for PBXProject "ShoppingList" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BBA88C6EF0BE6BF4E277C2AA /* Debug */,
+				96B6C1AC4D23DA221984B0D6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B19A7EE9C9ABC9D7E773FA3D /* Build configuration list for PBXNativeTarget "ShoppingList_macOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6389E5748AEBE61B3AF01A75 /* Debug */,
+				D9DB010F04BD234BFB2E3F52 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E7268066ABE6AA4296E35791 /* Build configuration list for PBXNativeTarget "ShoppingList_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				764A41DF14AADDB0B8CA2673 /* Debug */,
+				5182169F75DA745F0FA8AF94 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		DB7BB6D7420D715DE620FEAF /* XCLocalSwiftPackageReference "../../..//" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../..//";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		07D4DF767A594CAF49AF9E07 /* ActionUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUI;
+		};
+		0F811A7618F7F215F67C8BB9 /* ActionUICAdapter */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUICAdapter;
+		};
+		29A173F522E61544F1683CBB /* ActionUISwiftUIApplication */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUISwiftUIApplication;
+		};
+		8A090F21C941F9340C824CBD /* ActionUICAdapter */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUICAdapter;
+		};
+		B24DA3AB01D874D0F70BA8CD /* ActionUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUI;
+		};
+		B9C4B72604D038E3133C29FA /* ActionUISwiftUIApplication */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUISwiftUIApplication;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = CB460190F557F7A7E7B28EC7 /* Project object */;
+}

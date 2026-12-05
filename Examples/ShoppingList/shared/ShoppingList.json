@@ -1,0 +1,28 @@
+{
+  "type": "NavigationStack",
+  "content": {
+    "type": "VStack",
+    "id": 1,
+    "properties": {
+      "spacing": 0,
+      "navigationTitle": "Shopping List",
+      "frame": { "minWidth": 320, "minHeight": 420, "idealWidth": 420, "idealHeight": 560 }
+    },
+    "children": [
+      {
+        "type": "HStack",
+        "properties": { "spacing": 8, "padding": 16 },
+        "children": [
+          { "type": "TextField", "id": 2, "properties": { "title": "New item", "actionID:ios": "item.add" } },
+          { "type": "Button", "id": 5, "properties": { "title": "Add", "actionID": "item.add", "buttonStyle": "borderedProminent", "keyboardShortcut:macos": { "key": "return" } } }
+        ]
+      },
+      { "type": "List", "id": 3, "properties": { "actionID": "item.selected", "listStyle": "plain" } },
+      {
+        "type": "Text",
+        "id": 4,
+        "properties": { "text": " ", "font": "footnote", "foregroundStyle": "secondary", "padding": 8 }
+      }
+    ]
+  }
+}

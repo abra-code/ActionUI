@@ -1,0 +1,23 @@
+# The Shopping List example's app logic: a static library that the Apple app links, as a guest of the
+# SwiftUI App shell (ActionUISwiftUIApplication). apple/build_rust.sh builds it from Xcode.
+[package]
+name = "shopping_list"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# A workspace of its own: the example is not part of ActionUIRust's workspace, so its tests and
+# builds stay apart from the crates'.
+[workspace]
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[features]
+# For a guest in a macOS app (build_rust.sh passes it): the crate links nothing itself, because the
+# app links ActionUI and the SwiftUI App shell. Implied on iOS.
+guest = ["actionui/guest"]
+
+[dependencies]
+actionui = { path = "../../../ActionUIRust/actionui" }
+serde_json = "1"

@@ -1,0 +1,18 @@
+{
+  "type": "NavigationStack",
+  "content": {
+    "type": "Form",
+    "id": 20,
+    "properties": { "navigationTitle": "Item" },
+    "children": [
+      { "type": "TextField", "id": 21, "properties": { "title": "Name" } },
+      {
+        "type": "Section",
+        "children": [
+          { "type": "Button", "id": 22, "properties": { "title": "Save", "actionID": "item.rename" } },
+          { "type": "Button", "id": 23, "properties": { "title": "Delete", "role": "destructive", "actionID": "item.delete" } }
+        ]
+      }
+    ]
+  }
+}
