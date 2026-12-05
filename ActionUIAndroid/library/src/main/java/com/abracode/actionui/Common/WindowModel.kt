@@ -588,6 +588,7 @@ class WindowModel(
         e.popover?.let { add(it) }
         e.overlay?.let { add(it) }
         e.background?.let { add(it) }
+        e.label?.let { add(it) }
     }
 
     /** Finds an element by id in the effective tree (override-aware), or null. */

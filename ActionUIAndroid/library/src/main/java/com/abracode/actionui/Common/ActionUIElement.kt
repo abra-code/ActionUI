@@ -116,6 +116,8 @@ interface ActionUIElementBase {
     // in the safe area on an edge, with the main content insetting to avoid it. The inset view's own
     // properties parameterize it: `safeAreaEdge` ("top"/"bottom"/"leading"/"trailing", default bottom).
     val safeAreaInset: ActionUIElement?
+    // label: a Menu's trigger view, shown instead of its title (SwiftUI `Menu { } label: { }`).
+    val label: ActionUIElement?
 }
 
 @Serializable
@@ -141,7 +143,8 @@ data class ActionUIElement(
     override val contextMenu: List<ActionUIElement>? = null,
     override val contextMenuPreview: ActionUIElement? = null,
     override val swipeActions: List<ActionUIElement>? = null,
-    override val safeAreaInset: ActionUIElement? = null
+    override val safeAreaInset: ActionUIElement? = null,
+    override val label: ActionUIElement? = null
 ) : ActionUIElementBase
 
 /**
@@ -188,6 +191,7 @@ fun ActionUIElement.droppingUntypedElements(logger: ActionUILogger?): ActionUIEl
         contextMenuPreview = one(contextMenuPreview),
         swipeActions = list(swipeActions),
         safeAreaInset = one(safeAreaInset),
+        label = one(label),
     )
 }
 
@@ -220,4 +224,5 @@ fun ActionUIElement.subElements(): List<ActionUIElement> = buildList {
     contextMenuPreview?.let { add(it) }
     swipeActions?.let { addAll(it) }
     safeAreaInset?.let { add(it) }
+    label?.let { add(it) }
 }

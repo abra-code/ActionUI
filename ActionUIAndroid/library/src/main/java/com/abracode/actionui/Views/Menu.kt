@@ -1,12 +1,17 @@
 package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Button as M3Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,22 +22,31 @@ import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIModel
+import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUIImageRegistry
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Helpers.ActionUIButtonStyle
+import com.abracode.actionui.Helpers.BuildViewWithModifiers
+import com.abracode.actionui.Helpers.ChromeSymbolIcon
 import com.abracode.actionui.Helpers.LabelIcon
+import com.abracode.actionui.Helpers.LocalActionUIButtonStyle
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
+import com.abracode.actionui.Helpers.LocalActionUITint
 import com.abracode.actionui.Helpers.LocalControlGroupSegment
+import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.selectLabelIcon
 import com.abracode.actionui.Helpers.stringProperty
 
 /**
  * Pull-down menu. Mirror of the Apple `Menu` element (`ActionUI/Views/Menu.swift`),
  * which wraps `SwiftUI.Menu`. Rendered with the native Material3 [DropdownMenu]:
- * a trigger button (the `title`) opens a dropdown whose items are built from the
- * `children`.
+ * a trigger button opens a dropdown whose items are built from the `children`. The
+ * trigger shows the `label` view when there is one, else the `title`, else Material's
+ * dropdown arrow; it is borderless by default as SwiftUI's Menu is, and takes the
+ * inherited `buttonStyle` and `tint` as a Button does ([MenuTrigger]).
  *
  * Children are interpreted as menu items (not rendered as standalone views):
  *   * `Button`  -> a [DropdownMenuItem] showing the button's `title`; tapping it
@@ -45,11 +59,7 @@ import com.abracode.actionui.Helpers.stringProperty
  *   * anything else -> a best-effort label item (warns); arbitrary view content in
  *     a menu has no Material analog.
  *
- * **Deferred vs. Apple.** The custom `label` trigger (a view shown instead of the
- * title - typically an SF Symbol like `ellipsis.circle`) is not supported yet: it
- * needs the `label` container and is usually an icon (the B2 image track). The
- * title is the trigger for now (defaulting to `"Menu"` when empty so the control
- * is visible). Nested submenus collapse to inline items.
+ * **Deferred vs. Apple.** Nested submenus collapse to inline items.
  */
 object Menu : ActionUIViewConstruction {
 
@@ -61,31 +71,89 @@ object Menu : ActionUIViewConstruction {
         val title = element.properties?.stringProperty("title").orEmpty()
         val items = element.children.orEmpty()
         var expanded by remember { mutableStateOf(false) }
+        // SwiftUI `.disabled` (set here or on any ancestor) -> M3 `enabled`.
+        val enabled = LocalActionUIEnabled.current
+        val open = { expanded = true }
+
+        // What the trigger shows, as in SwiftUI: the `label` view, else the title; with neither, Material's
+        // dropdown arrow (SwiftUI draws nothing there, which would leave a control nobody can see; GTK
+        // shows its arrow too).
+        // A label of a type nothing registered falls back to the title, with a warning.
+        val label = element.label
+        val labelBuilder = label?.let { ActionUIRegistry.lookup(it.type) }
+        if (label != null && labelBuilder == null) {
+            remember(label.type) {
+                logger.log("Menu ${element.id}: its label is a '${label.type}', which is not available; showing the title", LoggerLevel.warning)
+            }
+        }
+        val trigger: @Composable RowScope.() -> Unit = {
+            when {
+                label != null && labelBuilder != null -> ProvideTextStyleEnvironment(label.properties, logger) {
+                    labelBuilder.BuildViewWithModifiers(label, Modifier)
+                }
+                title.isNotEmpty() -> M3Text(title)
+                else -> ChromeSymbolIcon(MENU_ARROW_SYMBOL, contentDescription = MENU_FALLBACK_NAME)
+            }
+        }
 
         val segment = LocalControlGroupSegment.current
         // As a segment the Box passes the segment's size down as a minimum (ControlGroup.kt).
         Box(modifier = modifier, propagateMinConstraints = segment != null) {
-            // SwiftUI `.disabled` (set here or on any ancestor) -> M3 `enabled`.
             if (segment != null) {
                 // A ControlGroup segment (ControlGroup.kt), filling the segment's width.
                 ControlGroupSegmentButton(
                     segment = segment,
-                    onClick = { expanded = true },
-                    enabled = LocalActionUIEnabled.current,
+                    onClick = open,
+                    enabled = enabled,
                     modifier = Modifier,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    M3Text(title.ifEmpty { "Menu" })
-                }
+                    content = trigger,
+                )
             } else {
-                M3Button(onClick = { expanded = true }, enabled = LocalActionUIEnabled.current) {
-                    M3Text(title.ifEmpty { "Menu" })
-                }
+                MenuTrigger(onClick = open, enabled = enabled, content = trigger)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 items.forEach { child -> MenuChild(child, logger) { expanded = false } }
             }
         }
+    }
+}
+
+/** The Material Symbol a Menu with neither a title nor a label shows. */
+internal const val MENU_ARROW_SYMBOL = "arrow_drop_down"
+
+/** What accessibility tools read for a Menu with neither a title nor a label. */
+internal const val MENU_FALLBACK_NAME = "Menu"
+
+/**
+ * A Menu's trigger in the inherited `buttonStyle`, as SwiftUI styles a Menu: borderless by default (tinted
+ * text, a Material [TextButton]), `plain` in the text color, `bordered` tonal, `borderedProminent` filled.
+ * A tint colors it as it does a Button (Views/Button.kt).
+ */
+@Composable
+private fun MenuTrigger(onClick: () -> Unit, enabled: Boolean, content: @Composable RowScope.() -> Unit) {
+    val tint = LocalActionUITint.current
+    when (LocalActionUIButtonStyle.current) {
+        ActionUIButtonStyle.BORDERED_PROMINENT -> M3Button(
+            onClick = onClick, enabled = enabled, content = content,
+            colors = if (tint != null) ButtonDefaults.buttonColors(containerColor = tint) else ButtonDefaults.buttonColors(),
+        )
+        ActionUIButtonStyle.BORDERED -> FilledTonalButton(
+            onClick = onClick, enabled = enabled, content = content,
+            colors = if (tint != null) {
+                ButtonDefaults.filledTonalButtonColors(containerColor = tint.copy(alpha = 0.15f), contentColor = tint)
+            } else {
+                ButtonDefaults.filledTonalButtonColors()
+            },
+        )
+        ActionUIButtonStyle.PLAIN -> TextButton(
+            onClick = onClick, enabled = enabled, content = content,
+            colors = ButtonDefaults.textButtonColors(contentColor = tint ?: LocalContentColor.current),
+        )
+        else -> TextButton(
+            onClick = onClick, enabled = enabled, content = content,
+            colors = if (tint != null) ButtonDefaults.textButtonColors(contentColor = tint) else ButtonDefaults.textButtonColors(),
+        )
     }
 }
 

@@ -299,6 +299,21 @@ class ActionUIModelInsertionTest {
         }
     }
 
+    @Test
+    fun `a stack inside a Menu label is found as a parent`() {
+        ActionUIModel.loadDescription(
+            ActionUIElement(
+                id = 1, type = "Menu",
+                label = ActionUIElement(id = 2, type = "HStack", children = listOf(text(10))),
+            ),
+            windowUUID = "",
+        )
+        ActionUIModel.insertElement(parentID = 2, element = text(20))
+        assertEquals(listOf(10, 20), effectiveChildren(2))
+        ActionUIModel.removeElement(viewID = 20)
+        assertEquals(listOf(10), effectiveChildren(2))
+    }
+
     // ---- round trip ----
 
     @Test
