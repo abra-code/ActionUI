@@ -34,8 +34,10 @@ final class WindowModel {
     private let logger: any ActionUILogger
     /// When the window's recent LoadableView loads happened, for the load budget
     /// (ActionUIConfiguration.limits.loadBudget). Here, outside the view tree, so rendering again does not reset it.
-    /// Seconds of system uptime, not Date: setting the system clock back must not keep old loads counted.
-    @ObservationIgnored private var recentLoads: [TimeInterval] = []
+    /// A monotonic clock, not Date: setting the system clock back must not keep old loads counted. And
+    /// SuspendingClock, which like systemUptime does not count time asleep, and is not one of Apple's
+    /// required-reason APIs as systemUptime is: the load budget then needs no privacy-manifest reason.
+    @ObservationIgnored private var recentLoads: [SuspendingClock.Instant] = []
 
     /// The largest ActionUI JSON any load takes, in bytes, whoever loads it
     /// (ActionUIConfiguration.limits.maximumJSONSize, 16 MB by default).
@@ -82,8 +84,11 @@ final class WindowModel {
     // used the budget up in the last span.
     private func spendLoad() throws {
         let budget = ActionUIConfiguration.current.limits.loadBudget
-        let now = ProcessInfo.processInfo.systemUptime
-        recentLoads.removeAll { now - $0 >= budget.seconds }
+        let now = SuspendingClock.now
+        // Capped at about 31 million years: Duration.seconds traps above about 1.7e20 s, and the
+        // configuration takes any finite span.
+        let span = Duration.seconds(min(budget.seconds, 1e15))
+        recentLoads.removeAll { now - $0 >= span }
         guard recentLoads.count < budget.loads else {
             logger.log("Not loading a LoadableView in window \(windowUUID): \(budget.loads) loads in \(Int(exactly: budget.seconds).map(String.init) ?? "\(budget.seconds)") s already", .error)
             throw ActionUIError("too many loads in this window")

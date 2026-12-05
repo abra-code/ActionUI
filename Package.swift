@@ -175,6 +175,9 @@ Package(
         .target(
             name: "ActionUI",
             path: "ActionUI",
+            // The privacy manifest (required-reason APIs: fstat in AsyncImage), which Apple requires an SDK
+            // to ship itself: an app's own manifest cannot declare a library's use.
+            resources: [.copy("PrivacyInfo.xcprivacy")],
             // VideoPlayer.swift imports AVKit, but the code only references the SwiftUI overlay
             // (_AVKit_SwiftUI), so the linker records no dependency on AVKit.framework itself and
             // the overlay's VideoPlayerView then fails at runtime: "failed to demangle superclass of
@@ -377,6 +380,8 @@ Package(
                 "README.md",
                 "Shell",
             ],
+            // The privacy manifest (lstat on its own socket), which Apple requires an SDK to ship.
+            resources: [.copy("PrivacyInfo.xcprivacy")],
         ),
 
         // MARK: - ActionUIVerifier
@@ -448,7 +453,7 @@ package.targets += [
     .testTarget(name: "ActionUIVerifierTests", dependencies: ["ActionUIVerifier"], path: "ActionUIVerifierTests",
                 exclude: ["Parity"]),
     .target(name: "ActionUIRemote", dependencies: ["ActionUI"], path: "ActionUIRemote",
-            exclude: ["Node", "PROTOCOL.md", "Python", "README.md", "Shell"]),
+            exclude: ["Node", "PROTOCOL.md", "PrivacyInfo.xcprivacy", "Python", "README.md", "Shell"]),
     .testTarget(name: "ActionUIRemoteTests", dependencies: ["ActionUIRemote", "ActionUI"], path: "ActionUIRemoteTests"),
 ]
 #endif
@@ -567,6 +572,7 @@ Package(
             dependencies: ["ActionUI", "CLinuxSocket"],
             path: "ActionUIRemote",
             exclude: [
+                "PrivacyInfo.xcprivacy",
                 "Node",
                 "PROTOCOL.md",
                 "Python",
@@ -731,7 +737,7 @@ Package(
             name: "ActionUIRemote",
             dependencies: ["ActionUI"],
             path: "ActionUIRemote",
-            exclude: ["Node", "PROTOCOL.md", "Python", "README.md", "Shell"]
+            exclude: ["Node", "PROTOCOL.md", "PrivacyInfo.xcprivacy", "Python", "README.md", "Shell"]
         ),
         .target(
             name: "ActionUIWinUIApplication",

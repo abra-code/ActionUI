@@ -641,6 +641,17 @@ final class ActionUIContentLoaderTests: XCTestCase {
         XCTAssertNoThrow(try ActionUIContentLoader.load(data: panel, format: "json", windowUUID: windowUUID, isContentView: false, parentID: 100, source: nil))
     }
 
+    func testAHugeLoadBudgetSpanCountsLoadsWithoutCrashing() throws {
+        // Larger than Duration.seconds can hold (about 1.7e20 s); the configuration takes any finite span.
+        ActionUIModel.shared.logger = RecordingLogger()
+        defer { ActionUIConfiguration.updateForTesting { $0.limits.loadBudget = ActionUILoadBudget(loads: 256, seconds: 60) } }
+        ActionUIConfiguration.updateForTesting { $0.limits.loadBudget = ActionUILoadBudget(loads: 1, seconds: 1e30) }
+        _ = try ActionUIContentLoader.load(data: root, format: "json", windowUUID: windowUUID, isContentView: true, parentID: 0, source: nil)
+        _ = try ActionUIContentLoader.load(data: panel, format: "json", windowUUID: windowUUID, isContentView: false, parentID: 100, source: nil)
+        XCTAssertThrowsError(try ActionUIContentLoader.load(data: panel, format: "json", windowUUID: windowUUID, isContentView: false,
+                                                             parentID: 100, source: nil))
+    }
+
     func testJSONLargerThanTheCapIsRefused() throws {
         let recording = RecordingLogger()
         ActionUIModel.shared.logger = recording
