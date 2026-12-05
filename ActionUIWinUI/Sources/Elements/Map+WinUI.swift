@@ -24,8 +24,8 @@
    and as on Linux. Map tiles are light in dark mode too, so the text is dark whatever the theme. The
    pins take no input: dragging over one moves the map.
  - showsUserLocation: the user's location from Windows' location service, a dot in the accent color
-   with a white ring over the pins, while the map is in a window (one location service for every
-   map, running only while one shows it). Like Apple's UserAnnotation it never moves the map, sets the
+   with a white ring over the pins, while the map is in a window and not hidden (one location service for
+   every map, running only while one shows it). Like Apple's UserAnnotation it never moves the map, sets the
    value or fires an action. No position (the location turned off for the program in Windows'
    Settings, or refused when Windows asked): no dot; the tiles' report says why.
 */
@@ -109,9 +109,12 @@ extension Map: ActionUIWinUIRenderer {
         if !actionUIWinUIMapSetInteraction(state.map.pointer, modes.contains(.pan), modes.contains(.zoom)) {
             ActionUIModel.shared.logger.log("Map: \(WinUIError.last("setting its interaction modes"))", .error)
         }
-        if props.showsUserLocation != state.showsUserLocation {
-            state.showsUserLocation = props.showsUserLocation
-            if !actionUIWinUIMapSetShowsUserLocation(state.map.pointer, props.showsUserLocation) {
+        // Not while hidden (its own hidden or an ancestor's, which collapses it but keeps it loaded): a map no
+        // one sees does not keep the location service, and Windows' location indicator, on.
+        let showsUserLocation = props.showsUserLocation && !node.isHidden
+        if showsUserLocation != state.showsUserLocation {
+            state.showsUserLocation = showsUserLocation
+            if !actionUIWinUIMapSetShowsUserLocation(state.map.pointer, showsUserLocation) {
                 ActionUIModel.shared.logger.log("Map: \(WinUIError.last("showing the user's location"))", .error)
             }
         }

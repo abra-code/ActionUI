@@ -451,6 +451,10 @@ extension Chart: ActionUIWinUIRenderer {
             return false
         case ActionUIWinUIPointerInputExited:
             guard state.dragStart == nil, state.panStart == nil else { return false }
+            // Hiding the chart (its own hidden or an ancestor's, which collapses it) under a still pointer
+            // reports a leave too: that is no move of the user's, so the selection stays, as on Linux, whose
+            // renderer ignores what its own update causes (UpdateGuard).
+            guard state.node?.isHidden != true else { return false }
             clearValues(state)
             return false
         case ActionUIWinUIPointerInputWheel:
