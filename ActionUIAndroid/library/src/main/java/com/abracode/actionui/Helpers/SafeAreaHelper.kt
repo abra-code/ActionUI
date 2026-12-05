@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
+import com.abracode.actionui.Common.LocalStackAxis
+import com.abracode.actionui.Common.StackAxis
 import com.abracode.actionui.Common.applyInnerProperties
 import com.abracode.actionui.Common.applyOuterProperties
 import com.abracode.actionui.Common.expandsAlong
@@ -123,6 +125,8 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
     val acrossBar = alignmentName?.let { if (vertical) parseColumnAlignment(it, logger) else null } ?: Alignment.CenterHorizontally
     val downBar = alignmentName?.let { if (!vertical) parseRowAlignment(it, logger) else null } ?: Alignment.CenterVertically
     val colorScheme = MaterialTheme.colorScheme
+    // The element is still a child of its stack: a Divider's frame aligns it across that stack (as in BuildViewWithDecorations).
+    val stackHorizontal = LocalStackAxis.current == StackAxis.Horizontal
     // The element's background and overlay views cover the content, the safe area the inset leaves. One that
     // ignores the safe area on the inset's edge and fills along that axis covers the bar's area too; a fixed
     // one stays aligned within the content; the bar draws above them all - as in SwiftUI (measured on iOS,
@@ -152,7 +156,7 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
             {
                 // The element itself, with its frame, padding, paint and the decorations within the safe area.
                 DecorationsAround(inner, Modifier) { contentCarrier ->
-                    BuildView(element, contentCarrier.applyInnerProperties(element.properties, logger, animator, colorScheme, element))
+                    BuildView(element, contentCarrier.applyInnerProperties(element.properties, logger, animator, colorScheme, element, stackHorizontal))
                 }
             },
             { ElementContent(inset, logger, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(barSide))) },

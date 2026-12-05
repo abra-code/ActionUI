@@ -277,6 +277,7 @@ fun Modifier.applyInnerProperties(
     animator: ElementAnimator? = null,
     colorScheme: ColorScheme? = null,
     element: ActionUIElement? = null,
+    stackHorizontal: Boolean? = null,
 ): Modifier {
     if (properties == null) return this
     var m: Modifier = this
@@ -309,7 +310,7 @@ fun Modifier.applyInnerProperties(
 
     // ---- Frame content alignment (INNER: positions the content within the
     //      framed box, AFTER the decoration so the background filled the box) ----
-    frameObj?.let { m = m.applyFrameContentAlignment(it, logger, element) }
+    frameObj?.let { m = m.applyFrameContentAlignment(it, logger, element, stackHorizontal) }
 
     // ---- A control's (a Text's) minimum size in a fixed frame ----
     // A Compose constraint is a hard limit, where SwiftUI's proposal is one a view may refuse: a
@@ -698,7 +699,12 @@ private fun Modifier.applyFrameContentAlignment(
     frame: JsonObject,
     logger: ActionUILogger?,
     element: ActionUIElement? = null,
+    stackHorizontal: Boolean? = null,
 ): Modifier {
+    // A Divider's orientation follows the stack it is in (Divider.kt): in an HStack it is a vertical line, which
+    // fills its frame's height only and is centered across, as SwiftUI's is. Asked with no stack, it filled the
+    // frame's width and was drawn at its leading edge. Other content keeps the stack-less question.
+    val axis = if (element?.type == "Divider") stackHorizontal else null
     if (frame.isFixedFrame()) {
         val alignment = frame.stringProperty("alignment")
             ?.let { parseFrameAlignment(it, logger) } ?: Alignment.Center
@@ -714,9 +720,9 @@ private fun Modifier.applyFrameContentAlignment(
         // A labeled control in a frame with a width is handed that width, so it spreads as a Material list
         // item, as with a flexible frame below; a frame with only a height leaves it compact.
         val labeled = element != null && element.type in ActionUIRegistry.coreTypes && isLabeledControl(element)
-        val keepWidth = (content != null && !sharesOfferedRoom(content) && expandsAlong(content, horizontal = true, stackHorizontal = null)) ||
+        val keepWidth = (content != null && !sharesOfferedRoom(content) && expandsAlong(content, horizontal = true, stackHorizontal = axis)) ||
             (labeled && frame["width"] != null)
-        val keepHeight = content != null && !sharesOfferedRoom(content) && expandsAlong(content, horizontal = false, stackHorizontal = null)
+        val keepHeight = content != null && !sharesOfferedRoom(content) && expandsAlong(content, horizontal = false, stackHorizontal = axis)
         val bias = alignment as? BiasAlignment
         return when {
             keepWidth && keepHeight -> this
@@ -737,8 +743,8 @@ private fun Modifier.applyFrameContentAlignment(
             val content = element.copy(properties = element.properties?.let { JsonObject(it - "frame") })
             var m: Modifier = this
             val shares = sharesOfferedRoom(content)
-            if (shares || !expandsAlong(content, horizontal = true, stackHorizontal = null)) m = m.wrapContentWidth()
-            if (shares || !expandsAlong(content, horizontal = false, stackHorizontal = null)) m = m.wrapContentHeight()
+            if (shares || !expandsAlong(content, horizontal = true, stackHorizontal = axis)) m = m.wrapContentWidth()
+            if (shares || !expandsAlong(content, horizontal = false, stackHorizontal = axis)) m = m.wrapContentHeight()
             return m
         }
     }

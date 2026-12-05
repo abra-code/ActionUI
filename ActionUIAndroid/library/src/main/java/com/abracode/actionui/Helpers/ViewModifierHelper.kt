@@ -26,8 +26,10 @@ import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
+import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Common.StackAxis
 import com.abracode.actionui.Common.applyInnerProperties
 import com.abracode.actionui.Common.applyOuterProperties
 import com.abracode.actionui.Common.parseAlignment
@@ -333,8 +335,10 @@ internal fun ActionUIViewConstruction.BuildViewWithDecorations(
     // Captured here (in composition) so the inner-property appliers can resolve
     // Apple semantic color names to adaptive Material roles - see applyInnerProperties.
     val colorScheme = MaterialTheme.colorScheme
+    // A Divider's frame aligns it across the stack it is in (applyFrameContentAlignment).
+    val stackHorizontal = LocalStackAxis.current == StackAxis.Horizontal
     DecorationsAround(element, modifier) { carrier ->
-        BuildView(element, carrier.applyInnerProperties(element.properties, logger, animator, colorScheme, element))
+        BuildView(element, carrier.applyInnerProperties(element.properties, logger, animator, colorScheme, element, stackHorizontal))
     }
 }
 
