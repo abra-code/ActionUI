@@ -31,12 +31,15 @@ final class GuestAppTests: XCTestCase {
         ActionUIModel.shared.logger = logger
         savedResourceFolder = ActionUIResourceFolder.path
         ActionUIGuestApp.shared.resetForTesting()
+        // Presenting a window loads its JSON, which fixes the configuration; the resource folder test sets it.
+        ActionUIConfiguration.setFixedForTesting(false)
         events = []
     }
 
     override func tearDown() async throws {
         ActionUIGuestApp.shared.resetForTesting()
-        ActionUIResourceFolder.path = savedResourceFolder
+        // Not through ActionUIResourceFolder.path: a test that presented a window fixed the configuration.
+        ActionUIConfiguration.updateForTesting { $0.resourceFolder = savedResourceFolder }
         try await super.tearDown()
     }
 
@@ -75,6 +78,27 @@ final class GuestAppTests: XCTestCase {
         XCTAssertTrue(logger.messages.contains { $0.contains("'Missing.json' is not an address") }, "\(logger.messages)")
     }
 
+    // As under the AppKit host, a window's JSON is loaded when the guest presents it, so the guest can
+    // set its values at once (the scene draws it later).
+    func testAPresentedWindowCanBeSetAtOnce() {
+        actionUIAppLoadAndPresentWindowFromJSON(#"{"type": "Text", "id": 1, "properties": {"text": "Before"}}"#, "main", nil)
+        ActionUIModel.shared.setElementValue(windowUUID: "main", viewID: 1, value: "After")
+        XCTAssertEqual(ActionUIModel.shared.getElementValue(windowUUID: "main", viewID: 1) as? String, "After")
+        XCTAssertNotNil(ActionUIGuestApp.shared.content(for: "main"))
+        actionUIAppCloseWindow("main")
+        XCTAssertNil(ActionUIGuestApp.shared.content(for: "main"))
+    }
+
+    // As under the AppKit host, the will-present handler runs on every present, before the window shows.
+    func testEveryPresentTellsTheGuest() {
+        actionUIAppSetWindowWillPresentHandler { uuid in
+            events.append("present " + String(cString: uuid!))
+        }
+        actionUIAppLoadAndPresentWindowFromJSON(#"{"type": "Text", "id": 1}"#, "main", nil)
+        actionUIAppLoadAndPresentWindowFromJSON(#"{"type": "Text", "id": 2}"#, "main", nil)
+        XCTAssertEqual(events, ["present main", "present main"])
+    }
+
     func testClosingAWindowTellsTheGuestFirst() {
         actionUIAppSetWindowWillCloseHandler { uuid in
             events.append("close " + String(cString: uuid!))
@@ -104,18 +128,14 @@ final class GuestAppTests: XCTestCase {
         actionUIAppCloseWindow("second")
         XCTAssertEqual(events, ["close second"])
         XCTAssertEqual(windows.map(\.id), ["main", "second"])
+        XCTAssertNotNil(ActionUIGuestApp.shared.content(for: "second"), "the view the handler made stays")
     }
 
     func testAClosedWindowsModelGoesAfterTheTurnUnlessOpenedAgain() async {
         let json = #"{"type": "Text", "id": 1}"#
-        // The model a window's view makes as it loads (not by loading: that fixes the configuration,
-        // and the resource folder could not be set in the tests after this one).
-        func load(_ uuid: String) {
-            ActionUIModel.shared.windowModels[uuid] = WindowModel(windowUUID: uuid, logger: logger)
-        }
         for uuid in ["closed", "reopened"] {
+            // Presenting loads the JSON, which makes the window's model.
             actionUIAppLoadAndPresentWindowFromJSON(json, uuid, nil)
-            load(uuid)
             actionUIAppCloseWindow(uuid)
             XCTAssertTrue(ActionUIModel.shared.hasWindow(uuid), "the model stays for this turn")
         }

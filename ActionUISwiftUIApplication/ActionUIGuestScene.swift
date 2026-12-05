@@ -64,7 +64,7 @@ struct GuestWindowView: View {
     var body: some View {
         Group {
             if let window = app.window(windowUUID) {
-                GuestWindowContent(window: window).id(window.id)
+                GuestWindowContent(window: window, content: app.content(for: window.id)).id(window.id)
             } else {
                 // The guest opened no window yet, or closed this one.
                 Color.clear
@@ -139,27 +139,14 @@ struct GuestWindowView: View {
     }
 }
 
-/// One of the guest's windows: its JSON, from a file, an address or a string.
+/// One of the guest's windows: the view made when the guest presented it (ActionUIGuestApp.present).
 struct GuestWindowContent: View {
     let window: ActionUIGuestApp.Window
+    let content: AnyView?
 
     var body: some View {
-        content
+        (content ?? AnyView(Color.clear))
             .modifier(GuestWindowTitle(title: window.title))
-            .onAppear { GuestHandlers.windowWillPresent(window.id) }
-    }
-
-    @ViewBuilder private var content: some View {
-        let logger = ActionUIModel.shared.logger
-        switch window.source {
-        case .url(let url) where url.isFileURL:
-            FileLoadableView(fileURL: url, windowUUID: window.id, isContentView: true, logger: logger)
-        case .url(let url):
-            RemoteLoadableView(url: url, windowUUID: window.id, isContentView: true, logger: logger)
-        case .json(let json):
-            FileLoadableView(data: Data(json.utf8), sourceName: "\(window.id).json", windowUUID: window.id,
-                             isContentView: true, logger: logger)
-        }
     }
 }
 

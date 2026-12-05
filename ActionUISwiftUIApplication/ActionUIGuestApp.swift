@@ -77,6 +77,7 @@ public final class ActionUIGuestApp: ObservableObject {
     /// For tests: no windows, not started, not launched, no handlers.
     func resetForTesting() {
         windows = []
+        contents = [:]
         presented = []
         opening = []
         notShown = []
@@ -87,7 +88,19 @@ public final class ActionUIGuestApp: ObservableObject {
 
     // MARK: - Windows
 
+    /// Each window's content, made when the guest presents the window: a FileLoadableView loads its JSON
+    /// as it is made, so the guest can set the window's values right after presenting it, as under the
+    /// AppKit host (the scene draws the window later).
+    private var contents: [String: AnyView] = [:]
+
+    func content(for windowUUID: String) -> AnyView? {
+        contents[windowUUID]
+    }
+
     func present(_ window: Window) {
+        contents[window.id] = Self.makeContent(window)
+        // As under the AppKit host: on every present, before the window shows.
+        defer { GuestHandlers.windowWillPresent(window.id) }
         if let index = windows.firstIndex(where: { $0.id == window.id }) {
             windows[index] = window
         } else {
@@ -121,6 +134,7 @@ public final class ActionUIGuestApp: ObservableObject {
         // Out of the list before the handler, as under the AppKit host: a window the handler opens
         // again under the same UUID stays.
         windows.removeAll { $0.id == windowUUID }
+        contents[windowUUID] = nil
         // Opened again under this UUID, it is a new window: opened, or warned about, anew.
         opening.remove(windowUUID)
         notShown.remove(windowUUID)
@@ -133,6 +147,20 @@ public final class ActionUIGuestApp: ObservableObject {
                 guard self.window(windowUUID) == nil else { return }
                 ActionUIModel.shared.removeWindow(windowUUID)
             }
+        }
+    }
+
+    /// The view of a window's JSON: from a file, an address or a string.
+    private static func makeContent(_ window: Window) -> AnyView {
+        let logger = ActionUIModel.shared.logger
+        switch window.source {
+        case .url(let url) where url.isFileURL:
+            return AnyView(FileLoadableView(fileURL: url, windowUUID: window.id, isContentView: true, logger: logger))
+        case .url(let url):
+            return AnyView(RemoteLoadableView(url: url, windowUUID: window.id, isContentView: true, logger: logger))
+        case .json(let json):
+            return AnyView(FileLoadableView(data: Data(json.utf8), sourceName: "\(window.id).json", windowUUID: window.id,
+                                            isContentView: true, logger: logger))
         }
     }
 
