@@ -46,7 +46,7 @@ let package = Package(
             ],
             path: "Sources/ActionUIDiff",
             // The SwiftUI element.
-            exclude: ["Diff.swift"]
+            exclude: ["Diff.swift", "PrivacyInfo.xcprivacy"]
         ),
         .testTarget(
             name: "DiffTests",
@@ -82,7 +82,7 @@ let package = Package(
             ],
             path: "Sources/ActionUIDiff",
             // The SwiftUI element and the GTK one.
-            exclude: ["Diff.swift", "Diff+Adwaita.swift"]
+            exclude: ["Diff.swift", "Diff+Adwaita.swift", "PrivacyInfo.xcprivacy"]
         ),
     ]
 )
@@ -113,7 +113,9 @@ let package = Package(
                 .product(name: "DiffView", package: "DiffView"),
                 .product(name: "ActionUI", package: "ActionUI"),
             ],
-            path: "Sources/ActionUIDiff"
+            path: "Sources/ActionUIDiff",
+            // The privacy manifest (stat on the files it reads), which Apple requires an SDK to ship.
+            resources: [.copy("PrivacyInfo.xcprivacy")]
         ),
         // Bundles this add-on's Documentation/ (the per-element .md schema doc and .json insert
         // template) as SPM resources, the same way the core ActionUIDocumentation target bundles

@@ -45,7 +45,7 @@ let package = Package(
             ],
             path: "Sources/ActionUIHostSurface",
             // The SwiftUI element, the AppKit and UIKit view, and its input.
-            exclude: ["HostSurface.swift", "HostSurfaceView.swift", "HostSurfaceView+Input.swift", "HostSurfaceKeyCodes.swift"]
+            exclude: ["HostSurface.swift", "HostSurfaceView.swift", "HostSurfaceView+Input.swift", "HostSurfaceKeyCodes.swift", "PrivacyInfo.xcprivacy"]
         ),
         .testTarget(
             name: "HostSurfaceTests",
@@ -84,7 +84,7 @@ let package = Package(
             ],
             path: "Sources/ActionUIHostSurface",
             // The SwiftUI element with its AppKit and UIKit view, and the GTK one.
-            exclude: ["HostSurface.swift", "HostSurfaceView.swift", "HostSurfaceView+Input.swift", "HostSurfaceKeyCodes.swift",
+            exclude: ["HostSurface.swift", "HostSurfaceView.swift", "HostSurfaceView+Input.swift", "HostSurfaceKeyCodes.swift", "PrivacyInfo.xcprivacy",
                       "HostSurfaceSinks+Apple.swift", "HostSurface+Adwaita.swift", "HostSurfaceView+Adwaita.swift",
                       "HostSurfaceView+AdwaitaInput.swift", "HostSurfaceInputMapping+Adwaita.swift",
                       "HostSurfaceSinks+Adwaita.swift"]
@@ -118,7 +118,9 @@ let package = Package(
                 "CActionUIHostSurface",
                 .product(name: "ActionUI", package: "ActionUI"),
             ],
-            path: "Sources/ActionUIHostSurface"
+            path: "Sources/ActionUIHostSurface",
+            // The privacy manifest (systemUptime for event timestamps), which Apple requires an SDK to ship.
+            resources: [.copy("PrivacyInfo.xcprivacy")]
         ),
         .target(
             name: "ActionUIHostSurfaceDocumentation",
