@@ -16,6 +16,7 @@ import Dispatch
 import Glibc
 @testable import ActionUI
 @testable import ActionUIAdwaitaApplication
+import ActionUIAppServices
 
 /// What the C handlers record; C function pointers cannot capture, so they write here.
 nonisolated(unsafe) private var events: [String] = []
@@ -106,6 +107,46 @@ final class ActionUIAppFunctionTests: XCTestCase {
         actionUIAppSetResourceFolder(nil)
         XCTAssertEqual(AdwaitaApplication.shared.resourceFolder, AppBundle.defaultFolder(), "NULL: back to the program's folder")
     }
+
+    /// The string a C function returned, freed.
+    private func taken(_ pointer: UnsafeMutablePointer<CChar>?) -> String? {
+        guard let pointer else { return nil }
+        defer { free(pointer) }
+        return String(cString: pointer)
+    }
+
+    func testPreferencesAndTheDataFolderFollowTheApplicationID() throws {
+        // An application ID of this test's own, so the folders under ~/.config and ~/.local/share are
+        // new; only they are removed, and only when this test made them.
+        let id = "com.abracode.actionui.test.prefs-\(getpid())"
+        actionUIAppSetApplicationID(id)
+        let config = try XCTUnwrap(AppPlaces.configFolderPath())
+        let data = try XCTUnwrap(AppPlaces.dataFolderPath())
+        XCTAssertTrue(config.hasSuffix("/" + id) && data.hasSuffix("/" + id), "\(config) \(data)")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: config))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: data))
+        defer {
+            try? FileManager.default.removeItem(atPath: config)
+            try? FileManager.default.removeItem(atPath: data)
+        }
+
+        XCTAssertNil(taken(actionUIAppGetPreference("units")))
+        XCTAssertTrue(actionUIAppSetPreference("units", "metric"))
+        XCTAssertEqual(taken(actionUIAppGetPreference("units")), "metric")
+        let file = try XCTUnwrap(FileManager.default.contents(atPath: config + "/preferences.json"))
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: file), ["units": "metric"])
+        XCTAssertTrue(actionUIAppSetPreference("units", nil))
+        XCTAssertNil(taken(actionUIAppGetPreference("units")))
+        XCTAssertFalse(actionUIAppSetPreference("", "value"), "an empty key")
+        XCTAssertFalse(actionUIAppSetPreference(nil, "value"), "no key")
+        XCTAssertNil(taken(actionUIAppGetPreference(nil)))
+
+        XCTAssertEqual(taken(actionUIAppGetDataFolder()), data)
+        var isFolder: ObjCBool = false
+        XCTAssertTrue(FileManager.default.fileExists(atPath: data, isDirectory: &isFolder) && isFolder.boolValue)
+        XCTAssertEqual(taken(actionUIAppGetResourceFolder()), AdwaitaApplication.shared.resourceFolder)
+    }
+
 
     /// A socket path of its own in the temporary folder.
     private func remoteSocketPath() -> String {

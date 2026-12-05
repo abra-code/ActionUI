@@ -28,6 +28,7 @@ import Glibc
 #endif
 import Dispatch
 import Synchronization
+import ActionUIAppServices
 import ActionUI
 import ActionUIAppHeaders
 import ActionUIRemote
@@ -171,37 +172,63 @@ public func actionUIAppSetResourceFolder(_ path: UnsafePointer<CChar>?) {
 
 // MARK: - Preferences and folders
 
-// Apple systems only for now (ActionUIApp.h): on Linux each logs a warning and returns NULL or false.
+// The app's preferences and folders (ActionUIApp.h), kept by ActionUIAppServices: preferences.json in
+// $XDG_CONFIG_HOME/<name> (~/.config/<name>), the app's own files in $XDG_DATA_HOME/<name>
+// (~/.local/share/<name>), <name> the application ID (actionUIAppSetApplicationID, or the bundle's
+// Info.plist once the run starts), else the program's name. Any thread: a problem is logged on the main
+// thread's next turn, not waited for, as waiting would block a worker the main thread may be waiting on.
 
-private func preferencesNotAvailable(_ function: String) {
-    let message = "\(function): preferences and the app's folders are not available on Linux yet"
-    // Queued, not waited for: these are any-thread calls (ActionUIApp.h), and waiting for the main thread
-    // would block a worker the main thread may be waiting on, or be refused before the run.
+private func logPreferencesProblem(_ message: String) {
     runOnMainActorAsync { ActionUIModel.shared.logger.log(message, .warning) }
+}
+
+/// The preferences store, with a damaged file logged once; nil (logged) when there is no home folder.
+private func preferencesStore(_ function: String) -> PreferencesStore? {
+    guard let store = AppPreferences.store else {
+        logPreferencesProblem("\(function): there is no home folder for the preferences")
+        return nil
+    }
+    if store.takeDamageReport() {
+        logPreferencesProblem("\(function): \(store.filePath) could not be read as a JSON object of strings; it reads as no preferences and is renamed \(PreferencesStore.damagedFileName) at the next change")
+    }
+    return store
 }
 
 @c
 public func actionUIAppGetPreference(_ key: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
-    preferencesNotAvailable("actionUIAppGetPreference")
-    return nil
+    guard let key, key.pointee != 0 else { return nil }
+    guard let value = preferencesStore("actionUIAppGetPreference")?.string(forKey: String(cString: key)) else { return nil }
+    return strdup(value)
 }
 
 @c
 public func actionUIAppSetPreference(_ key: UnsafePointer<CChar>?, _ value: UnsafePointer<CChar>?) -> Bool {
-    preferencesNotAvailable("actionUIAppSetPreference")
-    return false
+    guard let key, key.pointee != 0 else { return false }
+    guard let store = preferencesStore("actionUIAppSetPreference") else { return false }
+    do {
+        try store.set(value.map { String(cString: $0) }, forKey: String(cString: key))
+        return true
+    } catch {
+        logPreferencesProblem("actionUIAppSetPreference: \(store.filePath) could not be saved: \(error)")
+        return false
+    }
 }
 
 @c
 public func actionUIAppGetResourceFolder() -> UnsafeMutablePointer<CChar>? {
-    preferencesNotAvailable("actionUIAppGetResourceFolder")
-    return nil
+    // As AppBundle.folder, from any thread: the host's folder, else the program's.
+    guard let folder = ActionUIResourceFolder.path ?? AppBundle.defaultFolder() else { return nil }
+    return strdup(folder)
 }
 
 @c
 public func actionUIAppGetDataFolder() -> UnsafeMutablePointer<CChar>? {
-    preferencesNotAvailable("actionUIAppGetDataFolder")
-    return nil
+    do {
+        return strdup(try AppPlaces.dataFolder())
+    } catch {
+        logPreferencesProblem("actionUIAppGetDataFolder: the app's data folder could not be made: \(error)")
+        return nil
+    }
 }
 
 /// Runs the application until it ends. Must be called from the main thread; from another

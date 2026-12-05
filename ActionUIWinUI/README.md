@@ -91,6 +91,8 @@ MyApp\
 | Node.js | `new actionui.Application({ resourceFolder: path.join(__dirname, 'ui') })`, or `actionui.configure({ resourceFolder })`; without it, the main script's folder |
 | Rust | `app.set_resource_folder(Some(path))` (`App`) |
 
+**Preferences and the data folder.** `actionUIAppGetPreference` and `actionUIAppSetPreference` (`ActionUIApp.h`; Rust `actionui::preferences`) keep strings by key in `preferences.json`, one JSON object of strings, in `%LOCALAPPDATA%\<name>`. `actionUIAppGetDataFolder` (Rust `actionui::places::data_folder`) gives the same folder for the app's own files, made if needed. `<name>` is the application ID (`actionUIAppSetApplicationID`), else the program's name without `.exe`. Each change saves the whole file; a file that is not such an object reads as no preferences and is renamed `preferences.json.damaged` at the next change. `actionUIAppGetResourceFolder` gives the first folder above that resources are looked up in.
+
 ## WebView and its DLL
 
 A WebView is WinUI's **WebView2** control. It needs two things, which are different:

@@ -126,6 +126,22 @@ package enum AppFolders {
         return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder ? path : nil
     }()
 
+    /// The first of resourceFolders(), from any thread: the host's folder, else the program's Resources folder
+    /// when it has one, else the program's folder. The app layer's actionUIAppGetResourceFolder reads it.
+    /// Logs nothing (the main-actor lookups log a missing program folder).
+    package nonisolated static func firstResourceFolder() -> String? {
+        if let host = ActionUIResourceFolder.path {
+            return host
+        }
+        guard let copy = actionUIWinUICopyProgramFolder() else { return nil }
+        defer { actionUIWinUIFreeString(copy) }
+        let program = String(cString: copy)
+        // resourcesName, written out: that constant is the main actor's.
+        let resources = program.hasSuffix("\\") ? program + "Resources" : program + "\\Resources"
+        var isFolder = false
+        return FileManager.default.fileExists(atPath: resources, isDirectory: &isFolder) && isFolder ? resources : program
+    }
+
     // MARK: Paths
 
     /// A name that stays in its folder: not empty, no separator, no drive or stream (":"), not "." or "..",

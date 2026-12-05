@@ -1,9 +1,13 @@
-//! The app's preferences: strings by key, kept between runs (`UserDefaults`, shared with the app's own
-//! Swift code; on Android the app's default `SharedPreferences`, shared with its Kotlin code). Apple
-//! systems and Android only for now. Any thread.
+//! The app's preferences: strings by key, kept between runs. Any thread.
 //!
-//! Store other values as text: a list as JSON, a number as its digits. A number other code stored reads
-//! as its text; other kinds of value (data, arrays) read as `None`.
+//! - Apple systems: `UserDefaults`, shared with the app's own Swift code. A number other code stored reads
+//!   as its text; other kinds of value (data, arrays) read as `None`.
+//! - Linux and Windows: preferences.json (one JSON object of strings) in `$XDG_CONFIG_HOME/<name>`
+//!   (`~/.config/<name>`) or `%LOCALAPPDATA%\<name>`, named after the application ID, else the program; each
+//!   change saves the whole file. A file that is no such object reads as no preferences and is set aside as
+//!   preferences.json.damaged at the next change.
+//!
+//! Store other values as text: a list as JSON, a number as its digits.
 
 use actionui_sys as sys;
 

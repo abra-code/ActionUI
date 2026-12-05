@@ -77,6 +77,7 @@ import Foundation
 #endif
 import CAdwaita
 import ActionUI
+import ActionUIAppServices
 import Dispatch
 
 @MainActor
@@ -161,7 +162,10 @@ public final class AdwaitaApplication {
     /// The reverse-DNS application ID; nil: the bundle's Info.plist gives it at run
     /// (CFBundleIdentifier), else one is made from the name. The name and icon also come from
     /// Info.plist when unset.
-    public var applicationID: String?
+    public var applicationID: String? {
+        // The app's folders are named after it (ActionUIAppServices).
+        didSet { AppPlaces.applicationID = applicationID }
+    }
     /// The folder of the app's resources (AppBundle): the running program's folder unless set (a
     /// host whose program is not in its bundle, such as python3, sets its own; nil: back to the
     /// program's, ActionUIResourceFolder). LoadableView names and Image resourceName and assetName

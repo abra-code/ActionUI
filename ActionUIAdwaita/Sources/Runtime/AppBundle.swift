@@ -48,8 +48,9 @@ package enum AppBundle {
     /// The name of the assets folder in the bundle's folder.
     static let assetsName = "Assets"
 
-    /// The running program's folder (nil only when it cannot be found).
-    static func defaultFolder() -> String? {
+    /// The running program's folder (nil only when it cannot be found). Any thread: the app layer's
+    /// actionUIAppGetResourceFolder reads it.
+    package nonisolated static func defaultFolder() -> String? {
         var buffer = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
         let length = readlink("/proc/self/exe", &buffer, buffer.count - 1)
         guard length > 0 else { return nil }

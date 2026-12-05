@@ -84,10 +84,9 @@ pub mod main_thread;
 // panels (a guest shows an alert in its window: Window::present_alert).
 #[cfg(all(any(target_os = "macos", target_os = "linux", target_os = "windows"), not(feature = "guest")))]
 pub mod panels;
-// Apple systems and Android guests for now: the Linux and Windows hosts do not keep preferences yet.
-#[cfg(any(target_os = "macos", target_os = "ios", all(target_os = "android", feature = "guest")))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub mod places;
-#[cfg(any(target_os = "macos", target_os = "ios", all(target_os = "android", feature = "guest")))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub mod preferences;
 #[cfg(actionui_c)]
 pub mod trust;

@@ -93,6 +93,8 @@ MyApp.app/
 | Node.js | `new actionui.Application({ resourceFolder: path.join(__dirname, 'ui') })`, or `actionui.configure({ resourceFolder })`; without it, the main script's folder |
 | Rust | `app.set_resource_folder(Some(path))` (`App`) |
 
+**Preferences and the data folder.** `actionUIAppGetPreference` and `actionUIAppSetPreference` (`ActionUIApp.h`; Rust `actionui::preferences`) keep strings by key in `preferences.json`, one JSON object of strings, in `$XDG_CONFIG_HOME/<name>` (by default `~/.config/<name>`). `actionUIAppGetDataFolder` (Rust `actionui::places::data_folder`) gives a folder for the app's own files, `$XDG_DATA_HOME/<name>` (by default `~/.local/share/<name>`), made if needed. `<name>` is the application ID (`actionUIAppSetApplicationID`, or `CFBundleIdentifier` in Info.plist), else the program's name. Each change saves the whole file; a file that is not such an object reads as no preferences and is renamed `preferences.json.damaged` at the next change. `actionUIAppGetResourceFolder` gives the resource folder above.
+
 ## Info.plist
 
 An app describes itself in an `Info.plist`, the same file and keys as an Apple bundle's. It is at the app folder's top level (the flat layout: the program's folder, or for Python and Node.js the main script's, the resource folder), or in `Contents` when the app has the macOS layout (the program in `Contents/Linux`, its resources in `Contents/Resources`):

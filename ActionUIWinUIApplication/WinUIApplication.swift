@@ -73,6 +73,7 @@ import FoundationEssentials
 import Foundation
 #endif
 import ActionUI
+import ActionUIAppServices
 import CWinUI
 import Dispatch
 import WinSDK
@@ -110,7 +111,10 @@ public final class WinUIApplication {
     public var name: String?
     /// The application's identifier (reverse DNS, as on Apple and Linux): the process's AppUserModelID, set
     /// as the application starts (see the header); nil: one made from the name.
-    public var applicationID: String?
+    public var applicationID: String? {
+        // The app's folders are named after it (ActionUIAppServices).
+        didSet { AppPlaces.applicationID = applicationID }
+    }
     /// The windows' icon: the path of an image file, or the name of an image in the app's Assets folder
     /// (see the header); nil: Windows' own. Every open window takes a new one, or Windows' own again.
     public var icon: String? {

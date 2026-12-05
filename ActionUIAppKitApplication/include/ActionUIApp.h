@@ -81,10 +81,12 @@ void actionUIAppTerminate(void) ACTIONUI_NOEXCEPT;
 void actionUIAppLoadMenuBar(const char *jsonString) ACTIONUI_NOEXCEPT;  // jsonString may be NULL; Linux: the commands go in each window's primary menu (GNOME has no menu bar)
 
 // Preferences and folders, for app logic in another language (a guest of the SwiftUI App shell, a Rust program). Any
-// thread. Apple systems only for now: on Linux and Windows each logs a warning and returns NULL or false.
+// thread. On Linux and Windows the preferences are preferences.json (one JSON object of strings) in $XDG_CONFIG_HOME/<name>
+// (~/.config/<name>) or %LOCALAPPDATA%\<name>, and the data folder is $XDG_DATA_HOME/<name> (~/.local/share/<name>) or
+// %LOCALAPPDATA%\<name>; <name> is the application ID (actionUIAppSetApplicationID), else the program's name.
 char *actionUIAppGetPreference(const char *key) ACTIONUI_NOEXCEPT;  // a string by key (Apple: UserDefaults.standard, shared with the app's Swift code); a number stored by other code reads as its text, other values as NULL; NULL when there is none or the key is NULL or empty
-bool actionUIAppSetPreference(const char *key, const char *value) ACTIONUI_NOEXCEPT;  // value NULL removes it; false for a NULL or empty key
-char *actionUIAppGetResourceFolder(void) ACTIONUI_NOEXCEPT;  // the folder actionUIAppSetResourceFolder set, else the app bundle's resources; NULL when there is none
+bool actionUIAppSetPreference(const char *key, const char *value) ACTIONUI_NOEXCEPT;  // value NULL removes it; false for a NULL or empty key (on Linux and Windows also when the file cannot be saved)
+char *actionUIAppGetResourceFolder(void) ACTIONUI_NOEXCEPT;  // the folder actionUIAppSetResourceFolder set, else the app bundle's resources (Linux: the program's folder; Windows: its Resources folder when it has one, else its folder); NULL when there is none
 char *actionUIAppGetDataFolder(void) ACTIONUI_NOEXCEPT;  // a folder for the app's own files, made if needed: Application Support (on macOS outside an app sandbox, a folder in it named after the bundle identifier, else the program); NULL when it cannot be made
 
 // Windows

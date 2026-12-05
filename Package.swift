@@ -448,7 +448,8 @@ let package = Package(
 #if os(Windows)
 // On Windows the core job also checks the document verifier, as portable as the core (no
 // resources, as on Linux: SchemaSet.swift says why), and the remote server over a named pipe
-// (ActionUIRemote/NamedPipeServer.swift), which needs no renderer.
+// (ActionUIRemote/NamedPipeServer.swift), which needs no renderer, and the app layer's preferences and folders
+// (ActionUIAppServices), which need nothing of ActionUI: their tests run here, as the WinUI job runs none.
 package.products.append(.library(name: "ActionUIVerifier", targets: ["ActionUIVerifier"]))
 package.targets += [
     .target(name: "ActionUIVerifier", path: "ActionUIVerifier", exclude: ["Schemas"]),
@@ -457,6 +458,9 @@ package.targets += [
     .target(name: "ActionUIRemote", dependencies: ["ActionUI"], path: "ActionUIRemote",
             exclude: ["Node", "PROTOCOL.md", "PrivacyInfo.xcprivacy", "Python", "README.md", "Shell"]),
     .testTarget(name: "ActionUIRemoteTests", dependencies: ["ActionUIRemote", "ActionUI"], path: "ActionUIRemoteTests"),
+    .target(name: "ActionUIAppServices", path: "ActionUIAppServices/Sources", exclude: ["Linux"]),
+    .testTarget(name: "ActionUIAppServicesTests", dependencies: ["ActionUIAppServices"], path: "ActionUIAppServices/Tests",
+                exclude: ["Linux"]),
 ]
 #endif
 return package
@@ -582,9 +586,24 @@ Package(
                 "Shell",
             ]
         ),
+        // The app's services that Linux and Windows share (its preferences and its folders), for the
+        // application layer. A module of its own, with no dependency on ActionUI: app services stay out
+        // of the UI library. Common/ holds what both systems share, Linux/ and Windows/ each system's own
+        // part: Linux here.
+        .target(
+            name: "ActionUIAppServices",
+            path: "ActionUIAppServices/Sources",
+            exclude: ["Windows"]
+        ),
+        .testTarget(
+            name: "ActionUIAppServicesTests",
+            dependencies: ["ActionUIAppServices"],
+            path: "ActionUIAppServices/Tests",
+            exclude: ["Windows"]
+        ),
         .target(
             name: "ActionUIAdwaitaApplication",
-            dependencies: ["ActionUI", "CAdwaita", "ActionUIAppHeaders", "ActionUIRemote"],
+            dependencies: ["ActionUI", "CAdwaita", "ActionUIAppHeaders", "ActionUIRemote", "ActionUIAppServices"],
             path: "ActionUIAdwaitaApplication"
         ),
         // The Swift adapter without its SwiftUI views (ActionUISwift+SwiftUI.swift), for Swift programs.
@@ -632,7 +651,7 @@ Package(
         // The renderer tests. They need a display and skip themselves without one.
         .testTarget(
             name: "ActionUIAdwaitaTests",
-            dependencies: ["ActionUI", "CAdwaita", "CSoup", "ActionUIAdwaitaApplication", "ActionUIAdwaitaAddOnFixture"],
+            dependencies: ["ActionUI", "CAdwaita", "CSoup", "ActionUIAdwaitaApplication", "ActionUIAdwaitaAddOnFixture", "ActionUIAppServices"],
             path: "ActionUIAdwaita/Tests",
             // The video VideoPlayer plays, and the add-on fixture, a target of its own.
             exclude: ["AddOnFixture", "Media"]
@@ -741,9 +760,24 @@ Package(
             path: "ActionUIRemote",
             exclude: ["Node", "PROTOCOL.md", "PrivacyInfo.xcprivacy", "Python", "README.md", "Shell"]
         ),
+        // The app's services that Linux and Windows share (its preferences and its folders), for the
+        // application layer. A module of its own, with no dependency on ActionUI: app services stay out
+        // of the UI library. Common/ holds what both systems share, Linux/ and Windows/ each system's own
+        // part: Windows here.
+        .target(
+            name: "ActionUIAppServices",
+            path: "ActionUIAppServices/Sources",
+            exclude: ["Linux"]
+        ),
+        .testTarget(
+            name: "ActionUIAppServicesTests",
+            dependencies: ["ActionUIAppServices"],
+            path: "ActionUIAppServices/Tests",
+            exclude: ["Linux"]
+        ),
         .target(
             name: "ActionUIWinUIApplication",
-            dependencies: ["ActionUI", "ActionUIAppHeaders", "CWinUI", "ActionUIRemote"],
+            dependencies: ["ActionUI", "ActionUIAppHeaders", "CWinUI", "ActionUIRemote", "ActionUIAppServices"],
             path: "ActionUIWinUIApplication"
         ),
         .target(

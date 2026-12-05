@@ -38,3 +38,72 @@ mod apple {
         assert_eq!(data, expected);
     }
 }
+
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod linux_and_windows {
+    use std::path::PathBuf;
+
+    use actionui::{places, preferences};
+
+    /// The folder the app's files are named after: the test program's name (no application ID is set).
+    fn program_name() -> std::ffi::OsString {
+        std::env::current_exe().unwrap().file_stem().unwrap().to_os_string()
+    }
+
+    /// Where the preferences and the data folder are expected, as ActionUIAppServices names them.
+    fn expected_folders() -> (PathBuf, PathBuf) {
+        #[cfg(target_os = "windows")]
+        {
+            let both = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join(program_name());
+            (both.clone(), both)
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+            let base = |variable: &str, default: &str| match std::env::var_os(variable).map(PathBuf::from) {
+                Some(path) if path.is_absolute() => path,
+                _ => home.join(default),
+            };
+            (base("XDG_CONFIG_HOME", ".config").join(program_name()), base("XDG_DATA_HOME", ".local/share").join(program_name()))
+        }
+    }
+
+    // One test for the files, so two tests never make or remove the same folders at once (on Windows the
+    // preferences and the data are in one folder).
+    #[test]
+    fn preferences_are_kept_in_a_file_and_the_folders_are_there() {
+        let (config, data) = expected_folders();
+        let (config_existed, data_existed) = (config.exists(), data.exists());
+
+        let key = format!("actionui.rust.test.{}", std::process::id());
+        assert_eq!(preferences::get(&key).unwrap(), None);
+        preferences::set(&key, r#"["9414290","8443970"]"#).unwrap();
+        assert_eq!(preferences::get(&key).unwrap().as_deref(), Some(r#"["9414290","8443970"]"#));
+        let file = std::fs::read_to_string(config.join("preferences.json")).unwrap();
+        assert!(file.contains(&key), "{file}");
+        preferences::remove(&key).unwrap();
+        assert_eq!(preferences::get(&key).unwrap(), None);
+
+        assert!(places::resource_folder().unwrap().is_dir());
+        let made = places::data_folder().unwrap();
+        let made_is_dir = made.is_dir();
+
+        // Only what this test made, only in the folders checked above: never another one a call might have
+        // returned. remove_dir takes only an empty folder.
+        if !config_existed {
+            let _ = std::fs::remove_file(config.join("preferences.json"));
+            let _ = std::fs::remove_dir(&config);
+        }
+        if !data_existed && made == data {
+            let _ = std::fs::remove_dir(&data);
+        }
+        assert!(made_is_dir, "{}", made.display());
+        assert_eq!(made, data);
+    }
+
+    #[test]
+    fn a_preference_needs_a_key() {
+        assert!(preferences::set("", "value").is_err());
+        assert_eq!(preferences::get("").ok().flatten(), None);
+    }
+}
