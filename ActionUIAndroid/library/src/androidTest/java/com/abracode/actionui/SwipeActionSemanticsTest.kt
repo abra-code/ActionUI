@@ -143,4 +143,39 @@ class SwipeActionSemanticsTest {
         val delete = rule.onNode(hasClickAction() and hasText("Delete")).fetchSemanticsNode()
         assertTrue("${delete.config}", delete.config.contains(SemanticsProperties.Disabled))
     }
+    // A full swipe fires the edge's first button, unless it is disabled or hidden: then it fires nothing, as a
+    // disabled or hidden Button does nothing on Apple.
+    private fun fullSwipeFires(firstButton: String): List<String> {
+        val fired = mutableListOf<String>()
+        for (id in listOf("first", "second")) {
+            ActionUIModel.registerActionHandler(id) { actionID, windowUUID, _, _, _ ->
+                if (windowUUID == "swipe-action-full") fired += actionID
+            }
+        }
+        try {
+            rule.setContent {
+                ActionUI.Render("""{"type": "List", "id": 1, "children": [
+                    {"type": "Text", "id": 2, "properties": {"text": "Row"},
+                     "swipeActions": [
+                        {"type": "Button", "id": 3, "properties": {"title": "First", "actionID": "first"$firstButton}},
+                        {"type": "Button", "id": 4, "properties": {"title": "Second", "actionID": "second"}}]}]}""",
+                    windowUUID = "swipe-action-full")
+            }
+            rule.waitForIdle()
+            rule.onNode(hasText("Row")).performTouchInput { swipeLeft(startX = right - 1f, endX = left + 1f) }
+            rule.waitForIdle()
+            return fired.toList()
+        } finally {
+            for (id in listOf("first", "second")) ActionUIModel.unregisterActionHandler(id)
+        }
+    }
+
+    @Test
+    fun aFullSwipeFiresTheFirstButton() = assertEquals(listOf("first"), fullSwipeFires(""))
+
+    @Test
+    fun aFullSwipeDoesNotFireADisabledFirstButton() = assertEquals(emptyList<String>(), fullSwipeFires(""", "disabled": true"""))
+
+    @Test
+    fun aFullSwipeDoesNotFireAHiddenFirstButton() = assertEquals(emptyList<String>(), fullSwipeFires(""", "hidden": true"""))
 }

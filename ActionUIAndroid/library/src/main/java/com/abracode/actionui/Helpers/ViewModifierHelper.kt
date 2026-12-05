@@ -240,7 +240,7 @@ private fun ActionUIViewConstruction.BuildViewModifierChainBody(
     }
     // The `swipeActions` modifier (List rows): a horizontal swipe reveals the row's
     // leading/trailing action Buttons; tapping one fires its actionID, and a full
-    // swipe of an `allowsFullSwipe` edge fires that edge's first Button (SwipeActionsHelper.kt).
+    // swipe of an `allowsFullSwipe` edge fires that edge's first Button if usable (SwipeActionsHelper.kt).
     // Like contextMenu, the wrapper takes the outer half and the carrier continues
     // through BuildViewWithDecorations inside. (contextMenu above takes precedence in the
     // rare same-row combo, as with the other modifier combos.)

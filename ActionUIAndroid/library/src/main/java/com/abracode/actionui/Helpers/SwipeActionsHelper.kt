@@ -66,8 +66,8 @@ import kotlin.math.roundToInt
  * translates with the drag, the edge's action Buttons sit behind it (leading pinned to
  * the start, trailing to the end) and are revealed as the row slides. Tapping a revealed
  * Button fires its `actionID` and closes the row; a full swipe of an `allowsFullSwipe`
- * edge (past half the row width) fires that edge's first Button - the iOS full-swipe
- * shortcut. The host decides what the action does (delete the row, etc.); the row itself
+ * edge (past half the row width) fires that edge's first Button, unless it is disabled or hidden - the iOS
+ * full-swipe shortcut. The host decides what the action does (delete the row, etc.); the row itself
  * snaps closed, never self-removing.
  *
  * Apple honors `.swipeActions` only inside a List; here the wrapper applies wherever the
@@ -111,13 +111,15 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
     }
 
     val rowEnabled = LocalActionUIEnabled.current
+    // A disabled or hidden button offers no action, as on Apple, where each swipe action is a Button: not to a
+    // screen reader, and not to a full swipe.
+    fun usable(button: ActionUIElement) = disabledLocalOverride(button.properties, logger) != false
     // The row is one screen-reader item (a control in it stays an item of its own) carrying its swipe
     // actions as custom actions, which TalkBack lists in its actions menu. The merge sits on this outer
     // Box, the node that carries the row's own accessibilityLabel (applyOuterProperties): on the inner
     // content Box the label stayed on a non-merging parent that TalkBack never reads.
-    // A disabled or hidden button offers no action, as on Apple, where each swipe action is a Button.
     val customActions = if (rowEnabled) {
-        (leading + trailing).filter { disabledLocalOverride(it.properties, logger) != false }.map { button ->
+        (leading + trailing).filter(::usable).map { button ->
             CustomAccessibilityAction(swipeActionName(button)) { fire(button); close(); true }
         }
     } else {
@@ -176,14 +178,14 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
                         val x = offsetX
                         val target = when {
                             x > 0f -> when { // leading side
-                                leadingFull && rowWidthPx > 0f && x > rowWidthPx * FULL_SWIPE_FRACTION -> {
+                                leadingFull && usable(leading.first()) && rowWidthPx > 0f && x > rowWidthPx * FULL_SWIPE_FRACTION -> {
                                     fire(leading.first()); 0f
                                 }
                                 x > leadingRevealPx * 0.5f -> leadingRevealPx
                                 else -> 0f
                             }
                             x < 0f -> when { // trailing side
-                                trailingFull && rowWidthPx > 0f && -x > rowWidthPx * FULL_SWIPE_FRACTION -> {
+                                trailingFull && usable(trailing.first()) && rowWidthPx > 0f && -x > rowWidthPx * FULL_SWIPE_FRACTION -> {
                                     fire(trailing.first()); 0f
                                 }
                                 -x > trailingRevealPx * 0.5f -> -trailingRevealPx
@@ -279,5 +281,5 @@ private fun swipeEdge(button: ActionUIElement): String =
 private val ACTION_WIDTH = 84.dp
 /** Minimum row height, so a revealed action's icon-over-title has room (a one-line Label clips it). */
 private val ROW_MIN_HEIGHT = 56.dp
-/** Drag past this fraction of the row width on an allowsFullSwipe edge fires its first button. */
+/** Drag past this fraction of the row width on an allowsFullSwipe edge fires its first button, if usable. */
 private const val FULL_SWIPE_FRACTION = 0.5f
