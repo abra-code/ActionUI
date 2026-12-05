@@ -340,7 +340,9 @@ Package(
             name: "ActionUISwiftUIApplication",
             dependencies: ["ActionUI", "ActionUIAppHeaders"],
             path: "ActionUISwiftUIApplication",
-            exclude: ["AppHeaders"]
+            exclude: ["AppHeaders"],
+            // The privacy manifest (UserDefaults for actionUIAppGetPreference and actionUIAppSetPreference).
+            resources: [.copy("PrivacyInfo.xcprivacy")]
         ),
         .testTarget(
             name: "ActionUISwiftUIApplicationTests",

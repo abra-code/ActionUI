@@ -248,6 +248,17 @@ unsafe extern "C" {
 
     pub fn actionUIAppLoadMenuBar(jsonString: *const c_char);
 
+    /// The app's preferences and folders (Apple systems only for now; on Linux and Windows each logs a
+    /// warning and returns NULL or false). Any thread; a returned string is freed with actionUIFreeString.
+    /// A preference by key (UserDefaults on Apple systems); NULL when there is none or the key is empty.
+    pub fn actionUIAppGetPreference(key: *const c_char) -> *mut c_char;
+    /// Sets a preference, or removes it when `value` is NULL; false for a NULL or empty key.
+    pub fn actionUIAppSetPreference(key: *const c_char, value: *const c_char) -> bool;
+    /// The folder actionUIAppSetResourceFolder set, else the app bundle's resources.
+    pub fn actionUIAppGetResourceFolder() -> *mut c_char;
+    /// A folder for the app's own files, made if needed; NULL when it cannot be made.
+    pub fn actionUIAppGetDataFolder() -> *mut c_char;
+
     pub fn actionUIAppStartRemoteServer(socketPath: *const c_char) -> bool;
     pub fn actionUIAppStopRemoteServer();
     pub fn actionUIAppRemoteServerToken() -> *const c_char;

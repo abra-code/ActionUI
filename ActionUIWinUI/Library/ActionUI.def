@@ -82,6 +82,10 @@ EXPORTS
     actionUIAppRun
     actionUIAppTerminate
     actionUIAppLoadMenuBar
+    actionUIAppGetPreference
+    actionUIAppSetPreference
+    actionUIAppGetResourceFolder
+    actionUIAppGetDataFolder
     actionUIAppLoadAndPresentWindow
     actionUIAppLoadAndPresentWindowFromJSON
     actionUIAppCloseWindow

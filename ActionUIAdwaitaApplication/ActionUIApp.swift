@@ -169,6 +169,41 @@ public func actionUIAppSetResourceFolder(_ path: UnsafePointer<CChar>?) {
     runOnMainActorSync { AdwaitaApplication.shared.resourceFolder = swiftPath }
 }
 
+// MARK: - Preferences and folders
+
+// Apple systems only for now (ActionUIApp.h): on Linux each logs a warning and returns NULL or false.
+
+private func preferencesNotAvailable(_ function: String) {
+    let message = "\(function): preferences and the app's folders are not available on Linux yet"
+    // Queued, not waited for: these are any-thread calls (ActionUIApp.h), and waiting for the main thread
+    // would block a worker the main thread may be waiting on, or be refused before the run.
+    runOnMainActorAsync { ActionUIModel.shared.logger.log(message, .warning) }
+}
+
+@c
+public func actionUIAppGetPreference(_ key: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
+    preferencesNotAvailable("actionUIAppGetPreference")
+    return nil
+}
+
+@c
+public func actionUIAppSetPreference(_ key: UnsafePointer<CChar>?, _ value: UnsafePointer<CChar>?) -> Bool {
+    preferencesNotAvailable("actionUIAppSetPreference")
+    return false
+}
+
+@c
+public func actionUIAppGetResourceFolder() -> UnsafeMutablePointer<CChar>? {
+    preferencesNotAvailable("actionUIAppGetResourceFolder")
+    return nil
+}
+
+@c
+public func actionUIAppGetDataFolder() -> UnsafeMutablePointer<CChar>? {
+    preferencesNotAvailable("actionUIAppGetDataFolder")
+    return nil
+}
+
 /// Runs the application until it ends. Must be called from the main thread; from another
 /// thread it is refused and logged.
 @c
