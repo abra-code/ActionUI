@@ -438,7 +438,8 @@ class WindowModel(
      * Removes the element with [viewID] from its flat / rows container, cascade-
      * cleaning the view models of it and all descendants. Refuses the window root;
      * single-child containers (`content` / `sidebar` / ...) are not removable (swap
-     * via property / LoadableView). For a `Grid` row, only individual cells (which
+     * via property / LoadableView), nor is a direct member of `toolbar`, `contextMenu`
+     * or `swipeActions` (Apple can remove those). For a `Grid` row, only individual cells (which
      * carry ids) are addressable. Mirrors the Swift `WindowModel.removeElement`.
      */
     fun removeElement(viewID: Int) {
@@ -575,7 +576,12 @@ class WindowModel(
         return ids
     }
 
-    /** Single-child / toolbar members - the non-insertable containers, walked for nested-parent lookup. */
+    /**
+     * Single-child, toolbar and decoration members - the non-insertable containers, walked for
+     * nested-parent lookup, so a stack inside one of them takes inserts and removals. Apple walks
+     * the same containers (ActionUISubviewContainers), but there a member of contextMenu, swipeActions or
+     * toolbar is in a flat container it can be removed from; on Android it is not.
+     */
     private fun nonInsertableSubElements(e: ActionUIElement): List<ActionUIElement> = buildList {
         e.content?.let { add(it) }
         e.destination?.let { add(it) }
@@ -589,6 +595,10 @@ class WindowModel(
         e.overlay?.let { add(it) }
         e.background?.let { add(it) }
         e.label?.let { add(it) }
+        e.contextMenu?.let { addAll(it) }
+        e.contextMenuPreview?.let { add(it) }
+        e.swipeActions?.let { addAll(it) }
+        e.safeAreaInset?.let { add(it) }
     }
 
     /** Finds an element by id in the effective tree (override-aware), or null. */

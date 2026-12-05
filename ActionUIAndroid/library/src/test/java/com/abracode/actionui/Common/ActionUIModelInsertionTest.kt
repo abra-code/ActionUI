@@ -314,6 +314,31 @@ class ActionUIModelInsertionTest {
         assertEquals(listOf(10), effectiveChildren(2))
     }
 
+    @Test
+    fun `stacks inside context menus, swipe actions and safe-area insets are found as parents`() {
+        fun stack(id: Int, child: Int) = ActionUIElement(id = id, type = "VStack", children = listOf(text(child)))
+        ActionUIModel.loadDescription(
+            ActionUIElement(
+                id = 1, type = "Text",
+                contextMenu = listOf(stack(2, 10)),
+                contextMenuPreview = stack(3, 11),
+                swipeActions = listOf(stack(4, 12)),
+                safeAreaInset = stack(5, 13),
+            ),
+            windowUUID = "",
+        )
+        for ((parent, child) in listOf(2 to 10, 3 to 11, 4 to 12, 5 to 13)) {
+            ActionUIModel.insertElement(parentID = parent, element = text(child + 10))
+            assertEquals(listOf(child, child + 10), effectiveChildren(parent))
+            ActionUIModel.removeElement(viewID = child)
+            assertEquals(listOf(child + 10), effectiveChildren(parent))
+            assertFalse(viewModels().containsKey(child))
+        }
+        // A direct member of contextMenu or swipeActions is not removable on Android (it is on Apple).
+        assertThrows(InsertError.ViewNotFound::class.java) { ActionUIModel.removeElement(viewID = 2) }
+        assertThrows(InsertError.ViewNotFound::class.java) { ActionUIModel.removeElement(viewID = 4) }
+    }
+
     // ---- round trip ----
 
     @Test
