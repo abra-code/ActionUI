@@ -217,7 +217,31 @@ private fun ActionUIViewConstruction.BuildViewModifierChain(effective: ActionUIE
     }
 }
 
-/** The rest of [BuildViewModifierChain]: the wrapping modifiers, then the decorations and the view. */
+/**
+ * What a wrapping modifier builds inside itself, given the modifier for it: the next wrapper in, or the
+ * decorated view. The element's outer half (accessibility, transforms, offset, opacity, hidden) goes on the
+ * outermost wrapper only, so a wrapper that is not outermost is passed `outer = false`.
+ */
+internal typealias WrappedContent = @Composable (Modifier) -> Unit
+
+/** [applyOuterProperties] when [outer], else this modifier as it is (a wrapper inside another). */
+internal fun Modifier.outerPropertiesIf(
+    outer: Boolean,
+    properties: JsonObject?,
+    logger: ActionUILogger?,
+    animator: ElementAnimator?,
+): Modifier = if (outer) applyOuterProperties(properties, logger, animator) else this
+
+/** The wrapping modifiers an element carries, outermost first. */
+private enum class Wrapper { Popover, Searchable, SwipeActions, ContextMenu, SafeAreaInset }
+
+/**
+ * The rest of [BuildViewModifierChain]: the wrapping modifiers, each inside the one before, then the
+ * decorations and the view. Apple applies them in this order, innermost first (View+SwiftUI.swift):
+ * safeAreaInset, contextMenu, swipeActions, searchable, popover. Each wrapper builds the next one inside
+ * itself, so an element keeps all of them; each used to build the view itself, and the first one found
+ * was the only one drawn (a row with swipe actions and a contextMenu lost its swipe actions).
+ */
 @Composable
 private fun ActionUIViewConstruction.BuildViewModifierChainBody(
     effective: ActionUIElement,
@@ -225,49 +249,59 @@ private fun ActionUIViewConstruction.BuildViewModifierChainBody(
     animator: ElementAnimator?,
 ) {
     val logger = LocalActionUILogger.current
-    // The `searchable` modifier (List / NavigationStack): wrap the element with a
-    // search field above its content (SearchableHelper.kt). Resolved before the
-    // popover/decoration split because it owns the outermost Column; the element
-    // then continues through the decoration path inside.
-    resolveSearchable(effective.properties, logger)?.let { searchable ->
-        BuildViewWithSearchable(effective, searchable, targeted, animator)
-        return
+    // The `searchable` modifier (List / NavigationStack): a search field above the content
+    // (SearchableHelper.kt). The `popover` modifier: an anchored surface toggled by a tap (PopoverHelper.kt).
+    // The `swipeActions` modifier (List rows): a horizontal swipe reveals the row's leading/trailing action
+    // Buttons; a full swipe of an `allowsFullSwipe` edge fires that edge's first Button if usable
+    // (SwipeActionsHelper.kt). The `contextMenu` modifier (any view): a long press floats a Material
+    // DropdownMenu of the element's `contextMenu` items, plus the optional `contextMenuPreview`
+    // (ContextMenuHelper.kt); it needs at least one item (a preview alone is no menu). The `safeAreaInset`
+    // modifier: a view in the safe area on an edge, the content taking the rest (SafeAreaHelper.kt).
+    val searchable = resolveSearchable(effective.properties, logger)
+    val wrappers = buildList {
+        if (effective.popover != null) add(Wrapper.Popover)
+        if (searchable != null) add(Wrapper.Searchable)
+        if (effective.swipeActions?.isNotEmpty() == true) add(Wrapper.SwipeActions)
+        if (effective.contextMenu?.isNotEmpty() == true) add(Wrapper.ContextMenu)
+        if (effective.safeAreaInset != null) add(Wrapper.SafeAreaInset)
     }
-    if (effective.popover != null) {
-        // PopoverHelper applies the outer half to the anchor Box itself and
-        // routes the carrier through BuildViewWithDecorations.
-        BuildViewWithPopover(effective, targeted, animator)
-        return
+    BuildWrapped(effective, wrappers, 0, targeted, outer = true, animator, searchable)
+}
+
+/** Wrapper [index] of [wrappers] around the rest, with [modifier]; past the last, the decorated view. */
+@Composable
+private fun ActionUIViewConstruction.BuildWrapped(
+    effective: ActionUIElement,
+    wrappers: List<Wrapper>,
+    index: Int,
+    modifier: Modifier,
+    outer: Boolean,
+    animator: ElementAnimator?,
+    searchable: SearchableConfig?,
+) {
+    val logger = LocalActionUILogger.current
+    val inner: WrappedContent = { contentModifier ->
+        BuildWrapped(effective, wrappers, index + 1, contentModifier, outer = false, animator, searchable)
     }
-    // The `contextMenu` modifier (any view): a long-press floats a Material
-    // DropdownMenu of the element's `contextMenu` action-item subviews (plus the
-    // optional `contextMenuPreview` block) anchored to the element (ContextMenuHelper.kt).
-    // Like popover, the wrapping Box takes the outer half and the carrier continues
-    // through BuildViewWithDecorations inside. Requires at least one menu item (an
-    // Apple context menu is its action list; a preview alone is not one). (Searchable/
-    // popover above take precedence in the rare same-element combo, as with other combos.)
-    if (effective.contextMenu?.isNotEmpty() == true) {
-        BuildViewWithContextMenu(effective, targeted, animator)
-        return
+    when (wrappers.getOrNull(index)) {
+        null -> BuildViewWithDecorations(effective, modifier.outerPropertiesIf(outer, effective.properties, logger, animator), animator)
+        // A hidden searchable element keeps its search field visible: `hidden` goes to the content inside the
+        // search wrapper (SearchableHelper.kt), so the popover anchor around the field takes the rest.
+        Wrapper.Popover -> if (outer && searchable != null) {
+            BuildViewWithPopover(
+                effective,
+                modifier.applyOuterProperties(searchableOuterProperties(effective.properties), logger, animator),
+                animator, outer = false, inner,
+            )
+        } else {
+            BuildViewWithPopover(effective, modifier, animator, outer, inner)
+        }
+        Wrapper.Searchable -> BuildViewWithSearchable(effective, searchable!!, modifier, animator, outer, inner)
+        Wrapper.SwipeActions -> BuildViewWithSwipeActions(effective, modifier, animator, outer, inner)
+        Wrapper.ContextMenu -> BuildViewWithContextMenu(effective, modifier, animator, outer, inner)
+        // Innermost on Apple: it lays out the view itself (SafeAreaHelper.kt).
+        Wrapper.SafeAreaInset -> BuildViewWithSafeAreaInset(effective, modifier, animator, outer)
     }
-    // The `swipeActions` modifier (List rows): a horizontal swipe reveals the row's
-    // leading/trailing action Buttons; tapping one fires its actionID, and a full
-    // swipe of an `allowsFullSwipe` edge fires that edge's first Button if usable (SwipeActionsHelper.kt).
-    // Like contextMenu, the wrapper takes the outer half and the carrier continues
-    // through BuildViewWithDecorations inside. (contextMenu above takes precedence in the
-    // rare same-row combo, as with the other modifier combos.)
-    if (effective.swipeActions?.isNotEmpty() == true) {
-        BuildViewWithSwipeActions(effective, targeted, animator)
-        return
-    }
-    // The `safeAreaInset` modifier: place a view in the safe area on an edge, the content taking
-    // the rest (SafeAreaHelper.kt). The wrapper owns the outer modifier; the element continues
-    // through BuildViewWithDecorations inside, like the other wrapping modifiers.
-    if (effective.safeAreaInset != null) {
-        BuildViewWithSafeAreaInset(effective, targeted, animator)
-        return
-    }
-    BuildViewWithDecorations(effective, targeted.applyOuterProperties(effective.properties, logger, animator), animator)
 }
 
 /**

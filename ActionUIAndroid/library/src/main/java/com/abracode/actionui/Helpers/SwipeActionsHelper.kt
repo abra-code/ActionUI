@@ -78,6 +78,8 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
     element: ActionUIElement,
     modifier: Modifier,
     animator: ElementAnimator?,
+    outer: Boolean,
+    content: WrappedContent,
 ) {
     val logger = LocalActionUILogger.current
     val dispatch = rememberActionDispatch()
@@ -85,7 +87,7 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
     val leading = all.filter { swipeEdge(it) == "leading" }
     val trailing = all.filter { swipeEdge(it) == "trailing" }
     if (leading.isEmpty() && trailing.isEmpty()) {
-        BuildViewWithDecorations(element, modifier.applyOuterProperties(element.properties, logger, animator), animator)
+        content(modifier.outerPropertiesIf(outer, element.properties, logger, animator))
         return
     }
 
@@ -133,7 +135,7 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
     Box(
         modifier
             .fillMaxWidth()
-            .applyOuterProperties(element.properties, logger, animator)
+            .outerPropertiesIf(outer, element.properties, logger, animator)
             .semantics(mergeDescendants = true) {
                 if (customActions.isNotEmpty()) this.customActions = customActions
             }
@@ -198,7 +200,7 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
                 ),
             contentAlignment = Alignment.CenterStart,
         ) {
-            BuildViewWithDecorations(element, Modifier, animator)
+            content(Modifier)
         }
     }
 }

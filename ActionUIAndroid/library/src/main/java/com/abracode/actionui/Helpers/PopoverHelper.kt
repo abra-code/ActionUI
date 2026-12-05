@@ -70,11 +70,13 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
     element: ActionUIElement,
     modifier: Modifier,
     animator: ElementAnimator? = null,
+    outer: Boolean,
+    content: WrappedContent,
 ) {
     val logger = LocalActionUILogger.current
     val popoverElement = element.popover ?: run {
         // Defensive: BuildViewWithModifiers only routes here for a popover carrier.
-        BuildViewWithDecorations(element, modifier.applyOuterProperties(element.properties, logger, animator), animator)
+        content(modifier.outerPropertiesIf(outer, element.properties, logger, animator))
         return
     }
 
@@ -84,7 +86,7 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
         LaunchedEffect(element.id) {
             logger.log("Not presenting a popover for element ${element.id}: the trust policy refuses it", LoggerLevel.warning)
         }
-        BuildViewWithDecorations(element, modifier.applyOuterProperties(element.properties, logger, animator), animator)
+        content(modifier.outerPropertiesIf(outer, element.properties, logger, animator))
         return
     }
 
@@ -96,7 +98,7 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
             "Popover on element id ${element.id} has no registered state; ignoring the subview.",
             LoggerLevel.warning,
         )
-        BuildViewWithDecorations(element, modifier.applyOuterProperties(element.properties, logger, animator), animator)
+        content(modifier.outerPropertiesIf(outer, element.properties, logger, animator))
         return
     }
 
@@ -127,9 +129,9 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
     // its bounds. The carrier continues through the decoration path inside,
     // which applies the inner half.
     // A ControlGroup segment is stretched to its row's height through the anchor (ControlGroup.kt).
-    Box(modifier.applyOuterProperties(element.properties, logger, animator).then(tapModifier),
+    Box(modifier.outerPropertiesIf(outer, element.properties, logger, animator).then(tapModifier),
         propagateMinConstraints = LocalControlGroupSegment.current != null) {
-        BuildViewWithDecorations(element, Modifier, animator)
+        content(Modifier)
         val visible = carrierModel.states[POPOVER_VISIBLE_STATE_KEY] as? Boolean ?: false
         if (visible) {
             Popup(

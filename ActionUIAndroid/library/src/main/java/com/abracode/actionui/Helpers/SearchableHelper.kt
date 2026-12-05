@@ -71,6 +71,8 @@ internal fun ActionUIViewConstruction.BuildViewWithSearchable(
     config: SearchableConfig,
     modifier: Modifier,
     animator: ElementAnimator?,
+    outer: Boolean,
+    content: WrappedContent,
 ) {
     val logger = LocalActionUILogger.current
     // The Column is the layout unit facing the parent: the parent data and the
@@ -87,11 +89,11 @@ internal fun ActionUIViewConstruction.BuildViewWithSearchable(
     // does not dispose and recompose the content.
     val hidden = element.properties?.booleanProperty("hidden") == true
     val contentProperties = if (hidden) HIDDEN_ONLY_PROPERTIES else null
-    Column(modifier.applyOuterProperties(searchableOuterProperties(element.properties), logger, animator)) {
+    Column(modifier.outerPropertiesIf(outer, searchableOuterProperties(element.properties), logger, animator)) {
         SearchField(config, element.id)
         ProvideReactiveEnvironment(contentProperties, logger) {
             val contentModifier = if (hidden) Modifier.applyOuterProperties(HIDDEN_ONLY_PROPERTIES, logger) else Modifier
-            BuildViewWithDecorations(element, contentModifier, animator)
+            content(contentModifier)
         }
     }
 }

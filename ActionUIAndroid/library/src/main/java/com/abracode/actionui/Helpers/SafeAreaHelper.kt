@@ -105,10 +105,11 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
     element: ActionUIElement,
     modifier: Modifier,
     animator: ElementAnimator?,
+    outer: Boolean,
 ) {
     val logger = LocalActionUILogger.current
     val inset = element.safeAreaInset ?: run {
-        BuildViewWithDecorations(element, modifier.applyOuterProperties(element.properties, logger, animator), animator)
+        BuildViewWithDecorations(element, modifier.outerPropertiesIf(outer, element.properties, logger, animator), animator)
         return
     }
     val edge = inset.properties?.stringProperty("safeAreaEdge") ?: "bottom"
@@ -163,7 +164,7 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
             { wholeBackground?.let { ElementContent(it, logger) } },
             { wholeOverlay?.let { ElementContent(it, logger) } },
         ),
-        modifier = modifier.applyOuterProperties(element.properties, logger, animator),
+        modifier = modifier.outerPropertiesIf(outer, element.properties, logger, animator),
     ) { slots, constraints ->
         val gap = spacing.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)

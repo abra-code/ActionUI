@@ -49,6 +49,8 @@ internal fun ActionUIViewConstruction.BuildViewWithContextMenu(
     element: ActionUIElement,
     modifier: Modifier,
     animator: ElementAnimator?,
+    outer: Boolean,
+    content: WrappedContent,
 ) {
     val logger = LocalActionUILogger.current
     val items = element.contextMenu.orEmpty()
@@ -57,13 +59,13 @@ internal fun ActionUIViewConstruction.BuildViewWithContextMenu(
 
     Box(
         modifier
-            .applyOuterProperties(element.properties, logger, animator)
+            .outerPropertiesIf(outer, element.properties, logger, animator)
             // Gated so a disabled - or hidden - element does not open its menu.
             .contextMenuLongPress(enabled = LocalActionUIEnabled.current) { expanded = true },
         // A ControlGroup segment is stretched to its row's height through the anchor (ControlGroup.kt).
         propagateMinConstraints = LocalControlGroupSegment.current != null,
     ) {
-        BuildViewWithDecorations(element, Modifier, animator)
+        content(Modifier)
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             // The preview subtree (when present) renders above the action items - the
             // Android stand-in for the iOS lift-and-enlarge preview.
