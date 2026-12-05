@@ -3,11 +3,9 @@
 import SwiftUI
 
 extension Button: ActionUISwiftUIRenderer {
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
-
     // Builds the Button view, relying on ActionUIRegistry.build for state initialization
     // Design decision: No value state is initialized, as Button has no stateful value (valueType is Void)
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         let title = props.title
         let systemImage = props.systemImage

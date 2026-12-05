@@ -42,7 +42,7 @@ struct QuickLook: ActionUIViewConstruction {
     // The element's runtime value is the source path / file-URL string.
     static var valueType: Any.Type = String.self
 
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         #if os(macOS)
         return QuickLookMacView(model: model, properties: properties, element: element,
                                 windowUUID: windowUUID, logger: logger)
@@ -54,8 +54,7 @@ struct QuickLook: ActionUIViewConstruction {
         #endif
     }
 
-    // Baseline View modifiers (frame, padding, background, ...) are applied by the registry.
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
+    // No applyModifiers of its own: the registry applies the baseline View modifiers (frame, padding, background, ...).
 
     // Value-primary element. The filePath JSON seed is resolved inside the representable (the
     // element's current properties stay internal to ActionUI, so initialValue cannot read them).

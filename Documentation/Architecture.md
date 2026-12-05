@@ -46,8 +46,8 @@ Maps type strings ("Button", "TextField", etc.) to view construction implementat
 ### ActionUIViewConstruction Protocol
 Every view type conforms to `ActionUIViewConstruction`, which names two protocols together: `ActionUIElementSpec` (what the element is, shared by every renderer: its value type, initial value and states, string conversions, insertable containers, how it reacts to a property change, and the base properties it applies itself) and `ActionUISwiftUIRenderer` (how it draws on Apple: `buildView` and `applyModifiers`). Each element reads its properties through a nested `Props` value:
 - **Props** - the element's typed properties, read from the raw JSON properties on every render. A value of the wrong type is ignored and a missing one gets its default, so an invalid document renders instead of failing. The base View properties (padding, frame, font, actionID, ...) are read the same way by `BaseModifiers`. Checking a document while it is written is the verifier's job (`actionui-verify`).
-- **buildView()** - Constructs the SwiftUI view from the element's `Props`
-- **applyModifiers()** — Applies styling and behavior modifiers (padding, frame, font, actionID, etc.)
+- **buildView()** - a static function on the main actor that builds the SwiftUI view from the element's `Props`.
+- **applyModifiers()** - the element's own modifiers on that view; optional, the default leaves the view as it is. The modifiers every view takes (padding, frame, font, actionID, ...) are applied after it, by `BaseModifiers`.
 
 ### ActionUIModel
 The central state manager. Holds view values, routes action callbacks, and provides the get/set API for client code to read and update view state.

@@ -3,7 +3,7 @@
 import SwiftUI
 
 extension RoundedRectangle: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { _, _, _, properties, _ in
+    static func buildView(_ _: any ActionUIElementBase, _ _: ViewModel, _ _: String, _ properties: [String: Any], _ _: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         let cornerRadius = CGFloat(props.cornerRadius)
         let style: RoundedCornerStyle = {
@@ -22,9 +22,5 @@ extension RoundedRectangle: ActionUISwiftUIRenderer {
             return shape.stroke(strokeStyle, lineWidth: lineWidth)
         }
         return shape
-    }
-
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in
-        return view
     }
 }

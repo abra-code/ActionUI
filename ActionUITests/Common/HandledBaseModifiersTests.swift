@@ -12,8 +12,7 @@ import SwiftUI
 /// An element that applies cornerRadius itself, as the CachedImage add-on does.
 private struct CornerHandlingElement: ActionUIViewConstruction {
     static var valueType: Any.Type = Void.self
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { _, _, _, _, _ in SwiftUI.EmptyView() }
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
+    static func buildView(_ _: any ActionUIElementBase, _ _: ViewModel, _ _: String, _ _: [String: Any], _ _: any ActionUILogger) -> any SwiftUI.View { SwiftUI.EmptyView() }
     static var initialValue: (ViewModel) -> Any? = { model in model.value }
     static var initialStates: (ViewModel) -> [String: Any] = { model in model.states }
     static var parseStringValue: ((String, String?, any ActionUILogger) -> Any?)? = nil

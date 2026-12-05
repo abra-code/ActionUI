@@ -3,7 +3,7 @@
 import SwiftUI
 
 extension Link: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         guard let urlString = props.url, let url = URL(string: urlString) else {
             logger.log("Link missing valid URL, returning EmptyView", .warning)
@@ -14,9 +14,5 @@ extension Link: ActionUISwiftUIRenderer {
         return SwiftUI.Link(destination: url) {
             SwiftUI.Text(title)
         }
-    }
-    
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, properties, logger in
-        return view
     }
 }

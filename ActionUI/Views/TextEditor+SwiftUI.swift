@@ -14,9 +14,7 @@ extension TextEditor: ActionUISwiftUIRenderer {
         attributedStringSerializeContent(value, contentType: contentType, logger: logger)
     }
 
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
-
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let initialValue = Self.initialValue(model) as? String ?? ""
         let props = Props(properties)
         let isReadOnly = props.readOnly

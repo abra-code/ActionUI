@@ -22,8 +22,6 @@ extension [String: Any] {
 }
 
 extension Map: ActionUISwiftUIRenderer {
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
-
     /// The stored center in MapKit's type: the ActionUICoordinate the element stores, or a
     /// CLLocationCoordinate2D that a Swift host set with setElementValue.
     private static func storedCenter(_ value: Any?) -> CLLocationCoordinate2D? {
@@ -56,7 +54,7 @@ extension Map: ActionUISwiftUIRenderer {
         [title, subtitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
     }
     
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         #if canImport(MapKit)
         let props = Props(properties)
         let initialCoordinate = Self.storedCenter(Self.initialValue(model)) ?? CLLocationCoordinate2D(latitude: 0.0, longitude: 0.0)

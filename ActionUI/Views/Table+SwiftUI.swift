@@ -54,9 +54,7 @@ struct TableToggleCell: SwiftUI.View {
 }
 
 extension Table: ActionUISwiftUIRenderer {
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
-
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         #if canImport(AppKit)
         let props = Props(properties)
         let columnTypes = props.columnTypes
@@ -64,7 +62,6 @@ extension Table: ActionUISwiftUIRenderer {
         let rows = (model.states["content"] as? [[String]]) ?? []
         let idealWidths = props.widths?.map { CGFloat($0) }
         let minWidths = props.minWidths?.map { CGFloat($0) }
-        let lastVisibleIndex = columns.count - 1
 
         var columnHeadersVisibility: SwiftUI.Visibility = .automatic
         switch props.columnHeadersVisibility {
@@ -163,10 +160,8 @@ extension Table: ActionUISwiftUIRenderer {
                             let url = ImageHelper.loadableImageURL(URL(string: value), windowUUID: windowUUID, viewID: element.id)
                             if let url, ImageHelper.isLessTrusted(windowUUID: windowUUID, viewID: element.id) {
                                 // Less-trusted content's image: fetched without the app's cookies, within size limits.
-                                // AnyView: an opaque view from buildView's plain closure into the generic view
-                                // warns that its conformance may be isolated.
                                 PrivateAsyncImage(url: url, logger: ActionUIModel.shared.logger) { image in
-                                    AnyView(image.resizable().scaledToFit())
+                                    image.resizable().scaledToFit()
                                 } placeholder: {
                                     SwiftUI.ProgressView()
                                 }

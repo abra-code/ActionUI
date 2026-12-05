@@ -87,7 +87,7 @@ struct RichTextView: ActionUIViewConstruction {
     // AsyncImage element and the ActionUICachedImage add-on).
     static var valueType: Any.Type = String.self
 
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         // Effective source: the runtime value (setElementValue) wins, else the "markdown" JSON property.
         // buildView receives the element's `properties` directly, whereas initialValue cannot read the
         // "markdown" seed (model.properties is internal to ActionUI), so the seed is resolved
@@ -123,8 +123,7 @@ struct RichTextView: ActionUIViewConstruction {
                                    showsFindBar: (properties["showFindBar"] as? Bool) ?? false, logger: logger)
     }
 
-    // Baseline View modifiers (frame, padding, background, cornerRadius, opacity, ...) are applied by the registry.
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
+    // No applyModifiers of its own: the registry applies the baseline View modifiers (frame, padding, background, cornerRadius, opacity, ...).
 
     // Value-primary element. The "markdown" JSON seed is resolved inside buildView (an external add-on
     // cannot read model.properties - it is internal to ActionUI), so initialValue only reflects

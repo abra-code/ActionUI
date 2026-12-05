@@ -87,7 +87,7 @@ extension List: ActionUISwiftUIRenderer {
 
     // MARK: - Protocol conformance
 
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         // Template mode: render one template instance per row in states["content"].
         // Replaces itemType with full ActionUI template support for richer cell layouts.
         let props = Props(properties)
@@ -229,7 +229,7 @@ extension List: ActionUISwiftUIRenderer {
         }
     }
 
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, element, windowUUID, properties, logger in
+    static func applyModifiers(_ view: any SwiftUI.View, _ element: any ActionUIElementBase, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         var modifiedView = view
         let props = Props(properties)
         if let onRefreshActionID = props.onRefreshActionID {

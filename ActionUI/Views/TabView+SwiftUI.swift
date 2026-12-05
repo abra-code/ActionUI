@@ -3,7 +3,7 @@
 import SwiftUI
 
 extension TabView: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         let children = element.subviews?["children"] as? [any ActionUIElementBase] ?? []
         
@@ -122,7 +122,7 @@ extension TabView: ActionUISwiftUIRenderer {
         (tabConfig["systemImage"] as? String, tabConfig["assetImage"] as? String)
     }
 
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, element, windowUUID, properties, logger in
+    static func applyModifiers(_ view: any SwiftUI.View, _ element: any ActionUIElementBase, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         var modifiedView = view
         let props = Props(properties)
 
@@ -171,9 +171,7 @@ extension TabView: ActionUISwiftUIRenderer {
 
 private extension SwiftUI.View {
     @ViewBuilder
-    // nonisolated: it is called from buildView's plain (not main-actor) closure on an opaque view, where a
-    // main-actor modifier warns that the view's conformance may be isolated. It only applies .badge.
-    nonisolated func applyBadge(_ badge: Any?) -> some SwiftUI.View {
+    func applyBadge(_ badge: Any?) -> some SwiftUI.View {
         if let intBadge = badge as? Int {
             if intBadge > 99 {
                 self.badge("99+")

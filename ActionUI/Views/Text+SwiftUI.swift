@@ -13,9 +13,7 @@ extension Text: ActionUISwiftUIRenderer {
         attributedStringSerializeContent(value, contentType: contentType, logger: logger)
     }
 
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
-
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { _, model, _, properties, _ in
+    static func buildView(_ _: any ActionUIElementBase, _ model: ViewModel, _ _: String, _ properties: [String: Any], _ _: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         // Runtime value (set via setElementValue) takes precedence - an AttributedString or a plain String;
         // otherwise the markdown / text property. ActionUIView already observes the ViewModel

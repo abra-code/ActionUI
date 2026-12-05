@@ -4,7 +4,7 @@
 import SwiftUI
 
 extension Color: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { _, model, _, properties, logger in
+    static func buildView(_ _: any ActionUIElementBase, _ model: ViewModel, _ _: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         // Runtime override takes precedence (ActionUIView re-builds this when model.value changes).
         if let spec = model.value as? ColorSpec {
             return ColorHelper.color(for: spec)
@@ -19,9 +19,5 @@ extension Color: ActionUISwiftUIRenderer {
             logger.log("Color view requires a 'color' string; rendering clear", .warning)
         }
         return SwiftUI.Color.clear
-    }
-
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in
-        return view
     }
 }

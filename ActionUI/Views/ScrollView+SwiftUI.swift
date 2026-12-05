@@ -3,7 +3,7 @@
 import SwiftUI
 
 extension ScrollView: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let content = element.subviews?["content"] as? any ActionUIElementBase ?? ActionUIElement(id: ActionUIElement.generateNegativeID(), type: "EmptyView", properties: [:], subviews: nil)
         let props = Props(properties)
         let axes: Axis.Set = {
@@ -24,7 +24,7 @@ extension ScrollView: ActionUISwiftUIRenderer {
         }
     }
     
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, element, windowUUID, properties, logger in
+    static func applyModifiers(_ view: any SwiftUI.View, _ element: any ActionUIElementBase, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         var modifiedView = view
         let props = Props(properties)
         modifiedView = modifiedView.scrollIndicators(props.showsIndicators ? .automatic : .hidden)

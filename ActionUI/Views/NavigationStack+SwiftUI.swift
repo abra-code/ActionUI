@@ -4,9 +4,7 @@ import SwiftUI
 import Combine
 
 extension NavigationStack: ActionUISwiftUIRenderer {
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
-
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let content = element.subviews?["content"] as? any ActionUIElementBase ?? ActionUIElement(id: ActionUIElement.generateNegativeID(), type: "EmptyView", properties: [:], subviews: nil)
         let destinations = element.subviews?["destinations"] as? [any ActionUIElementBase] ?? []
         let windowModel = ActionUIModel.shared.windowModels[windowUUID]
@@ -38,10 +36,8 @@ extension NavigationStack: ActionUISwiftUIRenderer {
             // and builds the content List with selection binding (like NavigationSplitView sidebar).
             let container = NavigationPathContainer(model: model, contentModel: contentModel!) { pathBinding in
                 SwiftUI.NavigationStack(path: pathBinding) {
-                    // AnyView: see NavigationSplitView (an opaque view from buildView's plain closure
-                    // into a main-actor generic warns that its conformance may be isolated).
                     PersistentToolbar.onScreen(
-                        AnyView(Self.buildContentList(
+                        Self.buildContentList(
                             content: content,
                             contentModel: contentModel!,
                             destinations: destinations,
@@ -49,7 +45,7 @@ extension NavigationStack: ActionUISwiftUIRenderer {
                             windowModel: windowModel,
                             windowUUID: windowUUID,
                             navStackElement: element
-                        )),
+                        ),
                         element: content,
                         windowUUID: windowUUID
                     )

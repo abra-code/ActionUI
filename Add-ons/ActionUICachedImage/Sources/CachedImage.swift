@@ -58,7 +58,7 @@ struct CachedImage: ActionUIViewConstruction {
     // centered image kept square corners.
     static var handledBaseModifiers: Set<String> { ["cornerRadius"] }
 
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         // Effective source: the runtime value (setElementValue) wins, else the "url" JSON property.
         // buildView receives the element's `properties` directly, whereas initialValue cannot read the
         // "url" seed (model.properties is internal to ActionUI), so the seed is resolved here -
@@ -89,9 +89,8 @@ struct CachedImage: ActionUIViewConstruction {
                                            maxPixelWidth: maxPixelWidth)
     }
 
-    // Baseline View modifiers (frame, padding, background, opacity, ...) are applied by the registry.
+    // No applyModifiers of its own: the registry applies the baseline View modifiers (frame, padding, background, opacity, ...).
     // (cornerRadius is the exception - this element consumes it and rounds the image itself; see above.)
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
 
     // Value-primary element. The "url" JSON seed is resolved inside buildView (an external add-on
     // cannot read model.properties - it is internal to ActionUI), so initialValue only

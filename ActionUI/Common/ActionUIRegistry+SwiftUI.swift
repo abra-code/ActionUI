@@ -142,8 +142,8 @@ extension ActionUIRegistry {
     // view-specific state to buildView
     func buildView(for element: any ActionUIElementBase, model: ViewModel, windowUUID: String, properties: [String: Any]) -> any SwiftUI.View {
         // Merge any runtime structural mutations (insertElement / removeElement) before
-        // passing the element to view-specific construction. The view-type closures still
-        // read element.subviews[container]; the merged element makes those reads see the live state.
+        // passing the element to view-specific construction. Each type's buildView still
+        // reads element.subviews[container]; the merged element makes those reads see the live state.
         let effectiveElement = applyDynamicSubviews(to: element, model: model)
 
         if let constructionType = renderers[effectiveElement.type] {

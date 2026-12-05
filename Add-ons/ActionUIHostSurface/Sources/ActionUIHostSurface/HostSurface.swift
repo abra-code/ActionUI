@@ -58,7 +58,7 @@ struct HostSurface: ActionUIViewConstruction {
     // identity: SwiftUI rebuilds the representable and the client's surface would be destroyed.
     static var handledBaseModifiers: Set<String> { ["hidden"] }
 
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let props = HostSurfaceProperties(properties, logger: logger)
         // Content the trust policy does not let show the host's surface (less-trusted content, by
         // default) gets the placeholder, and the client never hears of the element.
@@ -80,8 +80,7 @@ struct HostSurface: ActionUIViewConstruction {
             .accessibilityAddTraits(.isImage)
     }
 
-    // Baseline View modifiers (frame, padding, background, ...) are applied by the registry.
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
+    // No applyModifiers of its own: the registry applies the baseline View modifiers (frame, padding, background, ...).
 
     static var initialValue: (ViewModel) -> Any? = { model in model.value }
     static var initialStates: (ViewModel) -> [String: Any] = { model in model.states }

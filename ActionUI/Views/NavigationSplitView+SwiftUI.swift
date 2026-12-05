@@ -4,7 +4,7 @@ import SwiftUI
 import Combine
 
 extension NavigationSplitView: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         let sidebar = element.subviews?["sidebar"] as? any ActionUIElementBase ?? ActionUIElement(id: ActionUIElement.generateNegativeID(), type: "EmptyView", properties: [:], subviews: nil)
         let content = element.subviews?["content"] as? any ActionUIElementBase
@@ -63,10 +63,8 @@ extension NavigationSplitView: ActionUISwiftUIRenderer {
                 // 3-pane with destinations: sidebar selection drives detail switching
                 let container = ColumnVisibilityContainer(model: model, elementId: element.id, windowUUID: windowUUID, valueChangeActionID: props.valueChangeActionID) { visibilityBinding in
                     SwiftUI.NavigationSplitView(columnVisibility: visibilityBinding) {
-                        // AnyView: buildView is a plain (not main-actor) closure, and passing an opaque view
-                        // from it into a main-actor generic warns that its conformance may be isolated.
                         PersistentToolbar.onSplitViewColumn(
-                            AnyView(SelectionListHelper.buildSelectableList(selection: selectionBinding, children: sidebarChildren, listElement: sidebar, listModel: windowModel?.viewModels[sidebar.id], windowModel: windowModel, windowUUID: windowUUID)),
+                            SelectionListHelper.buildSelectableList(selection: selectionBinding, children: sidebarChildren, listElement: sidebar, listModel: windowModel?.viewModels[sidebar.id], windowModel: windowModel, windowUUID: windowUUID),
                             windowUUID: windowUUID, isDetail: false,
                             columnIsNavigationContainer: ToolbarHelper.isNavigationContainer(sidebar.type)
                         )
@@ -81,9 +79,8 @@ extension NavigationSplitView: ActionUISwiftUIRenderer {
                 // 2-pane with destinations: sidebar selection drives detail switching
                 let container = ColumnVisibilityContainer(model: model, elementId: element.id, windowUUID: windowUUID, valueChangeActionID: props.valueChangeActionID) { visibilityBinding in
                     SwiftUI.NavigationSplitView(columnVisibility: visibilityBinding) {
-                        // AnyView: as above.
                         PersistentToolbar.onSplitViewColumn(
-                            AnyView(SelectionListHelper.buildSelectableList(selection: selectionBinding, children: sidebarChildren, listElement: sidebar, listModel: windowModel?.viewModels[sidebar.id], windowModel: windowModel, windowUUID: windowUUID)),
+                            SelectionListHelper.buildSelectableList(selection: selectionBinding, children: sidebarChildren, listElement: sidebar, listModel: windowModel?.viewModels[sidebar.id], windowModel: windowModel, windowUUID: windowUUID),
                             windowUUID: windowUUID, isDetail: false,
                             columnIsNavigationContainer: ToolbarHelper.isNavigationContainer(sidebar.type)
                         )
@@ -247,7 +244,7 @@ extension NavigationSplitView: ActionUISwiftUIRenderer {
         }
     }
     
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, element, windowUUID, properties, logger in
+    static func applyModifiers(_ view: any SwiftUI.View, _ element: any ActionUIElementBase, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         var modifiedView = view
         let props = Props(properties)
         switch props.style {

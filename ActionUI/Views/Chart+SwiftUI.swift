@@ -4,7 +4,7 @@ import SwiftUI
 import Charts
 
 extension Chart: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         let cache: ChartRenderCache
         if let existing = model.elementCache as? ChartRenderCache {
@@ -32,10 +32,6 @@ extension Chart: ActionUISwiftUIRenderer {
             })
             .modifier(ChartSelector(binder: binder))
             .modifier(ChartScroller(spec: rendered.spec.scroll, described: cache.describedScroll))
-    }
-
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in
-        view
     }
 }
 

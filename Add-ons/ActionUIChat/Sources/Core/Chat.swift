@@ -364,7 +364,7 @@ struct Chat: ActionUIViewConstruction {
     // host sets it, in its own process. The remote bridge refuses to set it for a peer.
     static var hostOnlyStates: Set<String> { ["config"] }
 
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         // The Chat element's operational config (protocol + transport) is NOT read here and is NOT
         // document-declared: a host injects it at runtime into states["config"], which the component's
         // store observes (through ChatContentSource) and uses to build the transport once it is viable
@@ -416,8 +416,7 @@ struct Chat: ActionUIViewConstruction {
         }
     }
 
-    // Baseline View modifiers (frame, padding, background, ...) are applied by the registry.
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
+    // No applyModifiers of its own: the registry applies the baseline View modifiers (frame, padding, background, ...).
 
     // Void-value element: no initial value to seed (mirrors VStack and other containers).
     static var initialValue: (ViewModel) -> Any? = { model in model.value }

@@ -59,7 +59,7 @@ struct Diff: ActionUIViewConstruction {
 
     // STATELESS: resolve both sides from the passed properties and build the view fresh every
     // invocation. Capturing nothing is what makes a post-display setElementProperty re-render live.
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         // The trust policy is asked about each file, by the element's id (its template row's container's in a row).
         let readsFile: (String) -> Bool = { path in
             MainActor.assumeIsolated { ActionUIModel.shared.readsLocalFile(path, windowUUID: windowUUID, viewID: element.id, model: model) }
@@ -88,8 +88,7 @@ struct Diff: ActionUIViewConstruction {
                         contextLines: contextLines, maxRenderedLines: maxRenderedLines)
     }
 
-    // Baseline View modifiers (frame, padding, background, ...) are applied by the registry.
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
+    // No applyModifiers of its own: the registry applies the baseline View modifiers (frame, padding, background, ...).
 
     // Void-value element (display-only): initial value / states pass through from the model.
     static var initialValue: (ViewModel) -> Any? = { model in model.value }

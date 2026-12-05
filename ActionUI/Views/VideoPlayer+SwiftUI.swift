@@ -4,7 +4,7 @@ import SwiftUI
 import AVKit
 
 extension VideoPlayer: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         #if canImport(AVKit)
         let props = Props(properties)
         // Use viewModel.value if set, otherwise use initialValue
@@ -29,13 +29,8 @@ extension VideoPlayer: ActionUISwiftUIRenderer {
                                                                        windowUUID: windowUUID, viewID: element.id, model: model) {
                 return SwiftUI.Label("Not allowed", systemImage: "exclamationmark.triangle")
             }
-            // Hoist autoplay out of the closure: [String: Any] is non-Sendable.
-            let autoplay = props.autoplay
-            // Construction is delegated to a dedicated SwiftUI view: AVKit's VideoPlayer initializer
-            // carries main-actor-isolated default arguments that cannot be resolved from this nonisolated
-            // buildView closure under Swift 6. A View struct's body is @MainActor-isolated, so the AVKit
-            // view (and the player it owns) are built there instead.
-            return VideoPlayerContent(url: url, autoplay: autoplay)
+            // A view of its own builds the AVKit player and keeps it between renders (VideoPlayerContent).
+            return VideoPlayerContent(url: url, autoplay: props.autoplay)
         } else {
             logger.log("VideoPlayer missing or invalid URL, displaying error Label", .error)
             return SwiftUI.Label("Missing or invalid URL", systemImage: "exclamationmark.triangle")
@@ -45,19 +40,12 @@ extension VideoPlayer: ActionUISwiftUIRenderer {
         return SwiftUI.Label("VideoPlayer not supported on this platform", systemImage: "exclamationmark.triangle")
         #endif
     }
-    
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, properties, logger in
-        return view // No modifications needed, as autoplay is handled in buildView
-    }
 }
 
 #if canImport(AVKit)
 // SwiftUI view that constructs and owns the AVKit VideoPlayer.
 //
-// AVKit's VideoPlayer initializer carries main-actor-isolated default arguments that cannot be evaluated
-// from the nonisolated buildView closure under Swift 6 ("default argument cannot be both main actor-isolated
-// and nonisolated"). A View struct's body is @MainActor-isolated, so the AVKit view can be built here. The
-// AVPlayer is held in @State so it is created once and survives re-renders rather than being rebuilt.
+// The AVPlayer is held in @State so it is created once and survives re-renders rather than being rebuilt.
 //
 // Because @State keeps its first value, a new URL written to the element's value would otherwise rebuild
 // this struct around the old player and keep playing the first file. The URL is watched instead: a new one

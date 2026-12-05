@@ -6,7 +6,7 @@ import UIKit
 #endif
 
 extension ProgressView: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         let title: String? = props.title
 
@@ -29,7 +29,7 @@ extension ProgressView: ActionUISwiftUIRenderer {
             }
     }
     
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, properties, logger in
+    static func applyModifiers(_ view: any SwiftUI.View, _ _: any ActionUIElementBase, _ _: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         var modifiedView = view
         let props = Props(properties)
         switch props.style {

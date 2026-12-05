@@ -3,11 +3,9 @@
 import SwiftUI
 
 extension ColorPicker: ActionUISwiftUIRenderer {
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
-
     // Builds the ColorPicker view, binding selection to the view model's ColorSpec value
     // Design decision: Initializes value as the "selectedColor" property or clear if not set, preserving shared state (the view model) from ActionUIRegistry.buildView
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let initialSpec = Self.initialValue(model) as? ColorSpec ?? .named(.clear)
         let props = Props(properties)
         let title = props.title

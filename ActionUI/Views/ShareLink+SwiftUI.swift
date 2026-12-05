@@ -3,7 +3,7 @@
 import SwiftUI
 
 extension ShareLink: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, logger in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         // A local file the element may not read (its content is less trusted) is not offered for
         // sharing: sharing sends the file's contents. In a template row the container asks (the
@@ -19,9 +19,5 @@ extension ShareLink: ActionUISwiftUIRenderer {
         let subject = props.subject
         let message = props.message
         return SwiftUI.ShareLink(item: url, subject: SwiftUI.Text(subject ?? ""), message: SwiftUI.Text(message ?? ""))
-    }
-    
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, properties, logger in
-        return view
     }
 }

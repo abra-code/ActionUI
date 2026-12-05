@@ -17,11 +17,10 @@ import Observation
 private struct RowModelCapture: ActionUIViewConstruction {
     @MainActor static var captured: ViewModel?
     static var valueType: Any.Type = String.self
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { _, model, _, _, _ in
+    static func buildView(_ _: any ActionUIElementBase, _ model: ViewModel, _ _: String, _ _: [String: Any], _ _: any ActionUILogger) -> any SwiftUI.View {
         captured = model
         return SwiftUI.Text(model.value as? String ?? "")
     }
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in view }
     static var initialValue: (ViewModel) -> Any? = { model in model.value }
     static var initialStates: (ViewModel) -> [String: Any] = { model in model.states }
     static var parseStringValue: ((String, String?, any ActionUILogger) -> Any?)? = nil

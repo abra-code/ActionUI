@@ -3,7 +3,7 @@
 import SwiftUI
 
 extension Label: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { element, model, windowUUID, properties, _ in
+    static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ _: any ActionUILogger) -> any SwiftUI.View {
         
         let props = Props(properties)
         let initialValue = Self.initialValue(model) as? String ?? ""
@@ -15,10 +15,5 @@ extension Label: ActionUISwiftUIRenderer {
         }
         
         return SwiftUI.Label(initialValue, systemImage: "").labelStyle(.titleOnly)
-    }
-    
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, properties, logger in
-        var modifiedView = view
-        return modifiedView
     }
 }

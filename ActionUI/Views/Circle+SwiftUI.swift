@@ -3,7 +3,7 @@
 import SwiftUI
 
 extension Circle: ActionUISwiftUIRenderer {
-    static var buildView: (any ActionUIElementBase, ViewModel, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { _, _, _, properties, _ in
+    static func buildView(_ _: any ActionUIElementBase, _ _: ViewModel, _ _: String, _ properties: [String: Any], _ _: any ActionUILogger) -> any SwiftUI.View {
         let props = Props(properties)
         if let fillStr = props.fill, let style = ColorHelper.resolveShapeStyle(fillStr) {
             return SwiftUI.Circle().fill(style)
@@ -13,9 +13,5 @@ extension Circle: ActionUISwiftUIRenderer {
             return SwiftUI.Circle().stroke(style, lineWidth: lineWidth)
         }
         return SwiftUI.Circle()
-    }
-
-    static var applyModifiers: (any SwiftUI.View, any ActionUIElementBase, String, [String: Any], any ActionUILogger) -> any SwiftUI.View = { view, _, _, _, _ in
-        return view
     }
 }
