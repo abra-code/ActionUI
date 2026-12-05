@@ -18,6 +18,11 @@ public enum ActionUIWindowSize {
     /// instead of opening a window as wide as the line.
     public static let openingWidth: CGFloat = 900
 
+    /// The size a window opens at when its content loads after the window opens (from an http or https
+    /// address): SwiftUI WindowGroup's own default on macOS 27 (measured). Measuring such content would
+    /// measure its loading view, a 32-point spinner, and open the window that small.
+    public static let unmeasuredSize = NSSize(width: 900, height: 418)
+
     /// The layout size (the content area, without the titlebar) a window opens at for `view`: the
     /// content's fitting size, which a frame's ideal width and height set. Content wider than
     /// `openingWidth` opens at that width instead (`cappedSize`). Content that reports no size yet opens

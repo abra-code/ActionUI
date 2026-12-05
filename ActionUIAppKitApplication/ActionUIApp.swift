@@ -415,8 +415,9 @@ public func actionUIAppTerminate() {
 ///                 for all subsequent value and state operations.
 ///   - title:      Window title.  Pass NULL to derive from the URL filename.
 ///
-/// Window size is set to the SwiftUI view's fitting size; falls back to
-/// 480×320 if the view has not yet laid out (common for async JSON loads).
+/// A file's window opens at the SwiftUI view's fitting size (ActionUIWindowSize). An http or https
+/// address's window opens at ActionUIWindowSize.unmeasuredSize, 900 x 418, as a SwiftUI WindowGroup
+/// does: its content loads after the window opens.
 /// Safe to call from applicationDidFinishLaunching — runs on the main thread.
 @c
 public func actionUIAppLoadAndPresentWindow(
@@ -438,13 +439,19 @@ public func actionUIAppLoadAndPresentWindow(
 
     runOnMainActorSync {
         let logger = ActionUIModel.shared.logger
-        let view: any View = url.scheme == "file"
+        // A file loads during the call and is measured; anything else is fetched after the window opens.
+        let isFile = url.scheme == "file"
+        let view: any View = isFile
             ? ActionUI.FileLoadableView(fileURL: url, windowUUID: swiftUUID,
                                         isContentView: true, logger: logger)
+            // A flexible frame: the hosting controller keeps the window within its content's minimum and
+            // maximum sizes, and the loading view (a spinner) would hold the window at 40 x 40.
             : ActionUI.RemoteLoadableView(url: url, windowUUID: swiftUUID,
                                           isContentView: true, logger: logger)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         presentWindow(with: view, windowUUID: swiftUUID,
-                      title: swiftTitle ?? url.deletingPathExtension().lastPathComponent)
+                      title: swiftTitle ?? url.deletingPathExtension().lastPathComponent,
+                      measured: isFile)
     }
 }
 
@@ -482,15 +489,19 @@ public func actionUIAppLoadAndPresentWindowFromJSON(
     }
 }
 
-/// Create a window around `view`, register it under `windowUUID` and show it.
+/// Create a window around `view`, register it under `windowUUID` and show it. `measured` false: the content
+/// loads after the window opens (from an address), so the window opens at ActionUIWindowSize.unmeasuredSize
+/// instead of its loading view's size.
 @MainActor
-private func presentWindow(with view: any View, windowUUID: String, title: String) {
+private func presentWindow(with view: any View, windowUUID: String, title: String, measured: Bool = true) {
     let controller = NSHostingController(rootView: AnyView(view))
     controller.view.autoresizingMask = [.width, .height]
 
     // The content's fitting size, capped in width (ActionUIWindowSize, shared with the SwiftUI App
     // shell so a window opens at the same size under both).
-    let windowSize = ActionUIWindowSize.openingSize(of: controller.rootView, in: controller)
+    let windowSize = measured
+        ? ActionUIWindowSize.openingSize(of: controller.rootView, in: controller)
+        : ActionUIWindowSize.unmeasuredSize
 
     // .fullSizeContentView is required, not cosmetic. On macOS 27 a root NavigationSplitView
     // has to reach the top of the window, or AppKit paints its per-column titlebar bands over
