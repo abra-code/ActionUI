@@ -6,8 +6,10 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -177,6 +179,30 @@ private fun ActionUIViewConstruction.BuildViewModifierChain(effective: ActionUIE
     // descendant safeAreaInset no longer pads for them (Android is edge-to-edge by default).
     val targeted = scrollTargetModifier(effective, modifier).then(ignoresSafeAreaModifier(effective.properties))
     val animator = rememberElementAnimator(effective)
+    // An element that animates and sets its own foregroundStyle animates that color, as SwiftUI's
+    // `.animation(_:value:)` does: its subtree reads the animated content color (a shape's fill, a
+    // text's color). The element's own color is already provided (ProvideReactiveEnvironment). Always
+    // one provider, empty when nothing animates, so a runtime foregroundStyle write keeps the subtree's
+    // composition (ReactivePropertyKeepsCompositionTest), and the content color is read only here.
+    val provided = if (animator != null && effective.properties?.containsKey("foregroundStyle") == true &&
+        LocalActionUIForegroundStyled.current
+    ) {
+        arrayOf(LocalContentColor provides animator.color("foregroundStyle", LocalContentColor.current))
+    } else {
+        emptyArray()
+    }
+    CompositionLocalProvider(*provided) {
+        BuildViewModifierChainBody(effective, targeted, animator)
+    }
+}
+
+/** The rest of [BuildViewModifierChain]: the wrapping modifiers, then the decorations and the view. */
+@Composable
+private fun ActionUIViewConstruction.BuildViewModifierChainBody(
+    effective: ActionUIElement,
+    targeted: Modifier,
+    animator: ElementAnimator?,
+) {
     val logger = LocalActionUILogger.current
     // The `searchable` modifier (List / NavigationStack): wrap the element with a
     // search field above its content (SearchableHelper.kt). Resolved before the

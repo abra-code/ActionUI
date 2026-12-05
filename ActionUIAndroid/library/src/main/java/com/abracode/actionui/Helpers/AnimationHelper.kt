@@ -61,8 +61,9 @@ import kotlin.math.roundToLong
  * entry point (`ViewModifierHelper.kt`) creates one [ElementAnimator] per
  * decorated element and threads it into the common-property chain
  * (`ModifierResolver.kt`), where each animatable resolution - `opacity`,
- * `rotationEffect`, `scaleEffect`, `offset`, fixed `frame` width/height, and
- * the `background` color - reads its current value off a per-property
+ * `rotationEffect`, `scaleEffect`, `offset`, fixed `frame` width/height, the
+ * `background` color, and the element's own `foregroundStyle` color (provided to
+ * its subtree as the content color, `ViewModifierHelper.kt`) - reads its current value off a per-property
  * [Animatable] instead of using the target directly. When a target moves in
  * the same recomposition as the watched value, the [Animatable] springs/eases
  * to it; when it moves without the watched value (e.g. the JSON was
