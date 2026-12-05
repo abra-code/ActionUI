@@ -98,6 +98,10 @@ class HugeLengthsTest {
         {"type": "Color", "id": 5, "properties": {"color": "red", "frame": {"width": 1e6, "height": 10}}}]}"""), density = 4f)
     // A text's intrinsic width in a huge font is past the largest size a layout can report (StackLayout.kt, StackSlot).
     @Test fun aFontSizeOf1e300() = rendersBeside("""{"type": "Text", "id": 4, "properties": {"text": "Word", "font": {"size": 1e300}}}""")
+    // A text in a large font in a row offered 100,000 px across and less height than its line: the line it is
+    // offered must fit Constraints beside that width (Text.kt, atLeastOneLine).
+    @Test fun aLargeFontInAHorizontalScrollViewAtFourPixelsPerPoint() = rendersBeside("""{"type": "ScrollView", "id": 4, "properties": {"axis": "horizontal"}, "content":
+        {"type": "HStack", "id": 5, "children": [{"type": "Text", "id": 6, "properties": {"text": "Word", "font": {"size": 3000}}}]}}""", density = 4f)
     @Test fun aHugeFontSentenceAtFourPixelsPerPoint() = rendersBeside("""{"type": "Text", "id": 4, "properties": {"text": "Hello wide World", "font": {"size": 1e6}}}""", density = 4f)
 
     @Test fun aSpacerWithAHugeMinLength() = rendersBeside("""{"type": "Spacer", "id": 4, "properties": {"minLength": 1000000}}""")

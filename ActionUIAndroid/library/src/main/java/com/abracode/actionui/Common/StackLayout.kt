@@ -96,7 +96,7 @@ private class StackChildDataModifier(val data: StackChildData) : ParentDataModif
 fun Modifier.stackChild(data: StackChildData): Modifier = this.then(StackChildDataModifier(data))
 
 /** The largest width or height Compose's MeasureScope.layout accepts (16,777,215 px). */
-private const val MAX_LAYOUT_SIZE = 0xFFFFFF
+internal const val MAX_LAYOUT_SIZE = 0xFFFFFF
 
 /**
  * A stack child's slot: carries its [data] as parent data and lays its content out as a Box with

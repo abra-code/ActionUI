@@ -1,12 +1,23 @@
 package com.abracode.actionui.Views
 
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIValueType
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalWindowModel
+import com.abracode.actionui.Common.MAX_LAYOUT_SIZE
+import com.abracode.actionui.Helpers.MAX_LENGTH_DP
 import com.abracode.actionui.Helpers.stringProperty
 
 /**
@@ -35,6 +46,11 @@ import com.abracode.actionui.Helpers.stringProperty
  *
  * Inherited `font` / `foregroundStyle` and the universal modifiers arrive on
  * [modifier] / the ambient text style via the shared pipeline.
+ *
+ * **At least one line tall**, as SwiftUI's Text is: offered less height than its first line (a frame
+ * shorter than its line), it is one line tall and overflows its room centered, as Compose places a
+ * child larger than its constraints (measured on iOS: a line 20.5 tall in a frame 4 tall starts 8 above
+ * it). Offered a line or more, Compose's own measure applies, showing the lines that fit.
  */
 object Text : ActionUIViewConstruction {
     override val valueType = ActionUIValueType.STRING
@@ -50,9 +66,47 @@ object Text : ActionUIViewConstruction {
         val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
         val runtimeValue = viewModel?.value as? String
         val text = runtimeValue ?: resolveStaticText(element.properties)
-        M3Text(text = text, modifier = modifier)
+        val measurer = rememberTextMeasurer(cacheSize = 1)
+        val style = LocalTextStyle.current
+        M3Text(text = text, modifier = modifier.atLeastOneLine(text, style, measurer))
     }
 }
+
+/**
+ * Measures the text offered at least its first line's height: given less (a frame shorter than the line),
+ * it is measured one line tall and reports that, larger than its constraints, so its parent centers it on
+ * them. The line is measured only for a bounded height under three font sizes or line heights, whichever is
+ * larger (Compose's default 14 sp with no size given, as with no theme; any bounded height for a size in em),
+ * and not for a font past the longest layout length (MAX_LENGTH_DP), whose line
+ * Constraints cannot hold: such a text keeps Compose's measure (HugeLengthsTest).
+ */
+private fun Modifier.atLeastOneLine(text: String, style: TextStyle, measurer: TextMeasurer): Modifier =
+    layout { measurable, constraints ->
+        var offered = constraints
+        val longest = MAX_LENGTH_DP.toFloat().dp.roundToPx()
+        // Only sp has a pixel size: a host style in em (relative to the default size) is measured as one not known.
+        // With no size (no theme), Compose draws at its default 14 sp. A line height past the size counts too.
+        val fontSize = when {
+            style.fontSize.isSp -> style.fontSize.toPx()
+            !style.fontSize.isSpecified -> 14.sp.toPx()
+            else -> null
+        }?.let { size -> if (style.lineHeight.isSp) maxOf(size, style.lineHeight.toPx()) else size }
+        if (constraints.hasBoundedHeight && (fontSize == null || (constraints.maxHeight < fontSize * 3 && fontSize * 2 < longest))) {
+            val width = if (constraints.hasBoundedWidth) minOf(constraints.maxWidth, longest) else longest
+            val line = measurer.measure(text, style, maxLines = 1, constraints = Constraints(maxWidth = width)).size.height
+            if (constraints.maxHeight < line && line <= longest) {
+                // The line kept, the width cut to what Constraints can hold beside it (a row in a horizontal scroll
+                // view offers 100,000 across; a line past 8,191 px leaves room for 65,535).
+                offered = Constraints.fitPrioritizingHeight(constraints.minWidth, constraints.maxWidth, constraints.minHeight, line)
+            }
+        }
+        val placeable = measurable.measure(offered)
+        // At most the largest size a layout can report: asked for its intrinsic width, a text in a huge font is
+        // wider than that (StackSlot caps it the same way).
+        layout(placeable.width.coerceAtMost(MAX_LAYOUT_SIZE), placeable.height.coerceAtMost(MAX_LAYOUT_SIZE)) {
+            placeable.place(0, 0)
+        }
+    }
 
 /**
  * The authored text content for a `Text` element, before any runtime value:
