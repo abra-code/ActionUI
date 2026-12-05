@@ -1,13 +1,14 @@
 package com.abracode.actionui.Views
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Common.ActionUIElement
@@ -24,7 +26,12 @@ import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
-import com.abracode.actionui.Common.buildChildModifier
+import com.abracode.actionui.Common.DEFAULT_STACK_SPACING
+import com.abracode.actionui.Common.LocalStackAxis
+import com.abracode.actionui.Common.StackAxis
+import com.abracode.actionui.Common.StackSlot
+import com.abracode.actionui.Common.stackChildDataFor
+import com.abracode.actionui.Common.stackMeasurePolicy
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ChromeSymbolIcon
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
@@ -49,15 +56,16 @@ import com.abracode.actionui.Helpers.templateRows
  *
  * Compose has no `DisclosureGroup`, so it is composed from a clickable header
  * [androidx.compose.foundation.layout.Row] (`title` + a rotating Material Symbols
- * chevron) and, when expanded, a [Column] of `children`.
+ * chevron) and, when expanded, the `children` laid out as a [VStack]'s (StackLayout.kt) 8 dp under
+ * it: centered, 8 apart, not indented, as SwiftUI's DisclosureGroup lays them out on iOS.
  *
  * **Supported properties.**
  *   * `title` - header label String (defaults to `""`).
  *   * `isExpanded` - initial expanded state (Boolean, defaults to `false`).
  *   * `valueChangeActionID` - dispatched through [ActionUIModel] on each user
  *     expand/collapse (parity with the Apple binding setter).
- *   * `children` - the disclosed views (shown only when expanded); each gets the
- *     [androidx.compose.foundation.layout.ColumnScope] child modifier.
+ *   * `children` - the disclosed views (shown only when expanded), one stack slot each (a Group's
+ *     children one each, an EmptyView none), as in [VStack].
  *
  * **State.** ViewModel-backed when a [com.abracode.actionui.Common.WindowModel]
  * is in scope (host binding; needs a positive `id`), else local
@@ -114,24 +122,43 @@ object DisclosureGroup : ActionUIViewConstruction {
                 DisclosureChevron(expanded)
             }
             if (expanded) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // Template (data-driven) mode wins over children, as on Apple.
-                    val template = element.template
-                    if (template != null) {
-                        templateRows(element.id).forEachIndexed { rowIndex, row ->
-                            TemplateHelper.BuildTemplateRow(
-                                template = template, row = row, parentID = element.id, rowIndex = rowIndex,
-                            )
-                        }
-                    } else element.children.orEmpty().forEach { child ->
-                        val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                        ProvideTextStyleEnvironment(child.properties, logger) {
-                            builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger))
-                        }
-                    }
+                // The content is a VStack under the label, as SwiftUI lays it out (measured on iOS: 8 under
+                // the label row, centered, 8 apart, not indented): the stack layout the VStack uses
+                // (StackLayout.kt), as in GroupBox. One slot per child, as in VStack.
+                val slots = if (element.template != null) emptyList()
+                    else stackSlots(element.children.orEmpty(), liveGroupChildren())
+                CompositionLocalProvider(LocalStackAxis provides StackAxis.Vertical) {
+                    Layout(
+                        // Offered no height limit: the content takes its own height, a Spacer its minimum and a
+                        // flexible Color its ideal 10 (measured on iOS), not the room the group is offered.
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                            .wrapContentHeight(align = Alignment.Top, unbounded = true),
+                        content = {
+                            // Template (data-driven) mode wins over children, as on Apple.
+                            val template = element.template
+                            if (template != null) {
+                                templateRows(element.id).forEachIndexed { rowIndex, row ->
+                                    TemplateHelper.BuildTemplateRow(
+                                        template = template, row = row, parentID = element.id, rowIndex = rowIndex,
+                                    )
+                                }
+                            } else slots.forEach { child ->
+                                val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
+                                StackSlot(stackChildDataFor(child, horizontal = false)) {
+                                    ProvideTextStyleEnvironment(child.properties, logger) {
+                                        builder.BuildViewWithModifiers(child, Modifier)
+                                    }
+                                }
+                            }
+                        },
+                        measurePolicy = stackMeasurePolicy(
+                            horizontal = false,
+                            spacing = DEFAULT_STACK_SPACING,
+                            isDefaultSpacing = true,
+                            verticalAlignment = null,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ),
+                    )
                 }
             }
         }
