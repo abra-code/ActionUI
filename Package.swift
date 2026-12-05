@@ -108,6 +108,14 @@ Package(
             targets: ["ActionUICAdapter"]
         ),
 
+        // MARK: - SwiftUI application shell
+        // A SwiftUI App for app logic in another language (Rust, C, C++): the guest is a library the app
+        // starts from its init and that calls ActionUIC.h and ActionUIApp.h. iOS, iPadOS, visionOS and macOS.
+        .library(
+            name: "ActionUISwiftUIApplication",
+            targets: ["ActionUISwiftUIApplication"]
+        ),
+
         // MARK: - Objective-C adapter
         // Wraps ActionUI in Objective-C for integration with ObjC or mixed codebases.
         .library(
@@ -316,6 +324,25 @@ Package(
                 .copy("Schemas"),
                 .copy("Elements"),
             ]
+        ),
+
+        // MARK: - ActionUISwiftUIApplication
+        // ActionUIApp.h as the module ActionUIAppHeaders (as on Linux and Windows), and the SwiftUI App
+        // shell that defines its functions (ActionUISwiftUIApplication/ActionUIGuestApp.swift).
+        .systemLibrary(
+            name: "ActionUIAppHeaders",
+            path: "ActionUISwiftUIApplication/AppHeaders"
+        ),
+        .target(
+            name: "ActionUISwiftUIApplication",
+            dependencies: ["ActionUI", "ActionUIAppHeaders"],
+            path: "ActionUISwiftUIApplication",
+            exclude: ["AppHeaders"]
+        ),
+        .testTarget(
+            name: "ActionUISwiftUIApplicationTests",
+            dependencies: ["ActionUISwiftUIApplication", "ActionUI"],
+            path: "ActionUISwiftUIApplicationTests"
         ),
 
         // MARK: - Unit tests for ActionUI core

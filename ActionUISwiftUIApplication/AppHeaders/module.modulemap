@@ -1,0 +1,7 @@
+// The application functions' C header as the module ActionUIAppHeaders, which ActionUISwiftUIApplication
+// imports for the handler types (as ActionUIAdwaita/AppHeaders is for Linux's and ActionUIWinUI/AppHeaders
+// for Windows'): ActionUIApp.h alone is the C interface.
+module ActionUIAppHeaders {
+    header "../../ActionUIAppKitApplication/include/ActionUIApp.h"
+    export *
+}

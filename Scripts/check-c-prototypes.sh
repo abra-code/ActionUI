@@ -9,6 +9,7 @@
 #   ActionUICAdapter            -> ActionUICAdapter/include/ActionUIC.h
 #   ActionUIAppKitApplication   -> ActionUIAppKitApplication/include/ActionUIApp.h
 #   ActionUIAdwaitaApplication  -> ActionUIAppKitApplication/include/ActionUIApp.h (Linux, same header)
+#   ActionUISwiftUIApplication  -> ActionUIAppKitApplication/include/ActionUIApp.h (the SwiftUI App shell, same header)
 #   Add-ons/ActionUIHostSurface/Sources/ActionUIHostSurface
 #                               -> Add-ons/ActionUIHostSurface/Sources/CActionUIHostSurface/include/ActionUIHostSurface.h
 # ActionUIRemote has no hand-written header: its generated ActionUIRemote-Swift.h is its C
@@ -211,6 +212,11 @@ if [ "$status" -gt "$result" ]; then
     result=$status
 fi
 check_pair ActionUIAdwaitaApplication ActionUIAppKitApplication/include/ActionUIApp.h
+status=$?
+if [ "$status" -gt "$result" ]; then
+    result=$status
+fi
+check_pair ActionUISwiftUIApplication ActionUIAppKitApplication/include/ActionUIApp.h
 status=$?
 if [ "$status" -gt "$result" ]; then
     result=$status
