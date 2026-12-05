@@ -25,6 +25,7 @@
 #include <wincodec.h>
 
 #include <winrt/Microsoft.UI.Input.h>  // PointerDeviceType
+#include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>  // ButtonBase: a tap on a button
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.h>  // Color
@@ -1076,9 +1077,19 @@ bool actionUIWinUIElementOnTapped(ActionUIWinUIObject *element, ActionUIWinUICal
                                   ActionUIWinUICallback destroyContext) {
     return registerHandler("element on tapped", handler, context, destroyContext, [&](std::shared_ptr<EventHandler> const &holder) {
         objectAs<mux::UIElement>(element, L"UIElement")
-            .Tapped([holder](auto &&, mux::Input::TappedRoutedEventArgs const &arguments) {
+            .Tapped([holder](winrt::Windows::Foundation::IInspectable const &sender,
+                             mux::Input::TappedRoutedEventArgs const &arguments) {
                 // The element's own: an enclosing element does not see it.
                 arguments.Handled(true);
+                // A tap on a button inside the element (a Button, a CheckBox, a link) is the button's: a
+                // button handles the press and release for its Click but leaves the tap unhandled.
+                mux::DependencyObject current = arguments.OriginalSource().try_as<mux::DependencyObject>();
+                for (int depth = 0; current != nullptr && current != sender && depth < 512; ++depth) {
+                    if (current.try_as<muxc::Primitives::ButtonBase>() != nullptr) {
+                        return;
+                    }
+                    current = mux::Media::VisualTreeHelper::GetParent(current);
+                }
                 holder->fire();
             });
     });

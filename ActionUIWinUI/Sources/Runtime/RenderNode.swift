@@ -172,6 +172,7 @@ public final class RenderNode {
         // After the decorations: the overlay view is tracked too, takes drops and opens the context menu.
         NodeHover.watch(self)
         NodeDrop.watch(self)
+        NodeContainerTap.watch(self)
         contextMenu = NodeContextMenu.make(for: self)
     }
 

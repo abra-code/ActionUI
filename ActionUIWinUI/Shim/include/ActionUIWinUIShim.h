@@ -1872,7 +1872,8 @@ ACTIONUI_WINUI_API uint64_t actionUIWinUIForegroundWatchAdd(ActionUIWinUIFlagCal
 // destroyContext runs. An unknown token does nothing. UI thread.
 ACTIONUI_WINUI_API void actionUIWinUIForegroundWatchRemove(uint64_t token);
 // Tapped: a press and release on `element` (pointer, pen or touch). The event is handled there, so
-// an element around it does not see it.
+// an element around it does not see it. A tap on a button inside `element` (any ButtonBase: a Button,
+// a CheckBox, a link) does not fire: it is the button's, which WinUI leaves unhandled.
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnTapped(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
                                                      ActionUIWinUICallback destroyContext);
 

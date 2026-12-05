@@ -343,6 +343,15 @@ PREVIEW_OPTIONS = {
                "--delay", "800", "--drag", "12", "-15.5", "-16.5", "-15.5", "-16.5",
                "--delay", "800", "--drag", "6", "-15.5", "-16.5", "-15.5", "-16.5",
                "--delay", "800", "--drag", "9", "5.5", "60.5", "250.5", "60.5"],
+    # ContainerTaps (x64, real mouse; points in each Text's own view, so a cell's padding is at negative points):
+    # clicks (drags that do not move, each after a pause longer than a double click's time) in the empty padding of
+    # the blue cell, on the inner cell's text, on the Button beside it, and on the disabled cell's text. The blue
+    # cell and the inner cell fire, the Button fires its own action and the cell around them does not, the
+    # disabled cell does not (REAL_INPUT_EXPECTATIONS).
+    "ContainerTaps": ["420", "360", "--drag", "11", "-10.5", "-10.5", "-10.5", "-10.5",
+                      "--delay", "800", "--drag", "22", "5.5", "5.5", "5.5", "5.5",
+                      "--delay", "800", "--drag", "23", "5.5", "5.5", "5.5", "5.5",
+                      "--delay", "800", "--drag", "31", "5.5", "5.5", "5.5", "5.5"],
     "Sheets": ["--invoke", "2", "--delay", "500", "--expect-state", "2", "sheetVisible", "true",
                "--expect-automation", "11", "name", "A sheet", "--invoke", "13", "--expect-action", "sheet.done"],
     # JSON from a server presents no sheet or popover and titles no screen: the sheet's state changes, nothing
@@ -828,6 +837,8 @@ REAL_INPUT_EXPECTATIONS = {
     "Hovers": ["--expect-action", "hover.changed", "--expect-action", "hover.padding", "--expect-action", "canvas.direct",
                "--expect-action", "plain.behind.tapped", "--expect-action", "behind.tapped", "--forbid-action", "hover.clipped"],
     "ChartSelection": ["--expect-action", "chart.selection.changed"],
+    "ContainerTaps": ["--expect-action", "cell.tapped", "--expect-action", "inner.tapped", "--expect-action", "button.tapped",
+                      "--forbid-action", "outer.tapped", "--forbid-action", "disabled.tapped"],
     "ChartScroll": ["--expect-action", "chart.selection.changed"],
 }
 

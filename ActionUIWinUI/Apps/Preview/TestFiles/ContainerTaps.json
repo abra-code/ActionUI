@@ -1,0 +1,33 @@
+{
+ "type": "VStack",
+ "id": 1,
+ "properties": { "alignment": "leading", "padding": 16, "spacing": 12 },
+ "children": [
+  {
+   "type": "VStack",
+   "id": 10,
+   "properties": { "actionID": "cell.tapped", "padding": 20, "background": "#DDEEFF" },
+   "children": [ { "type": "Text", "id": 11, "properties": { "text": "A tappable cell" } } ]
+  },
+  {
+   "type": "HStack",
+   "id": 20,
+   "properties": { "actionID": "outer.tapped", "padding": 12, "spacing": 8, "background": "#EEEEEE" },
+   "children": [
+    {
+     "type": "VStack",
+     "id": 21,
+     "properties": { "actionID": "inner.tapped", "padding": 8, "background": "#FFEEDD" },
+     "children": [ { "type": "Text", "id": 22, "properties": { "text": "Inner cell" } } ]
+    },
+    { "type": "Button", "id": 23, "properties": { "title": "Button", "actionID": "button.tapped" } }
+   ]
+  },
+  {
+   "type": "VStack",
+   "id": 30,
+   "properties": { "actionID": "disabled.tapped", "disabled": true, "padding": 12, "background": "#EEEEEE" },
+   "children": [ { "type": "Text", "id": 31, "properties": { "text": "A disabled cell" } } ]
+  }
+ ]
+}
