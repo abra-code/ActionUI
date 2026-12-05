@@ -8,8 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.TextUnit
 import java.util.Locale
@@ -275,10 +277,15 @@ internal fun SymbolFontGlyph(
         symbolFontFamily(assets, font, weight, fill, grade, opsz)
     }
     val glyph = remember(codepoint) { String(Character.toChars(codepoint)) }
+    // The glyph is a private-use character: accessibility tools get the description as an image, as
+    // Compose's Icon gives it, or nothing at all (a decorative glyph), never the character itself.
     val described = if (contentDescription != null) {
-        modifier.semantics { this.contentDescription = contentDescription }
+        modifier.clearAndSetSemantics {
+            this.contentDescription = contentDescription
+            role = Role.Image
+        }
     } else {
-        modifier
+        modifier.clearAndSetSemantics {}
     }
 
     Text(
