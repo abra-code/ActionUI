@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.abracode.actionui.Common.ActionUIConfiguration
 import com.abracode.actionui.Common.ActionUIModel
 import java.io.File
 import org.junit.After
@@ -33,10 +34,14 @@ class LoadableViewNestingTest {
     fun setUp() {
         val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
         folder = File(cache, window).apply { mkdirs() }
+        // The files are the app's own, as a bundled screen is: these tests are about loading, not trust
+        // (a less-trusted file may not load another file, so the loads below would be refused).
+        ActionUIConfiguration.replaceForTesting(ActionUIConfiguration(resourceFolder = folder.path))
     }
 
     @After
     fun tearDown() {
+        ActionUIConfiguration.replaceForTesting()
         folder.deleteRecursively()
     }
 
