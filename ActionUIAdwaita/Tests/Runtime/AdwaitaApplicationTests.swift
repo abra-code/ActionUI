@@ -23,7 +23,9 @@
  window's removal. Prepared ActionUI JSON renders offscreen with nothing on screen and no window of the
  application's, at its size or a content size, with its toolbar in the header bar, says when it holds
  a WebView, and renders once, not before the start nor when it could not be loaded. A window's
- options open it again as it is: its subtitle, content size and resizability.
+ options open it again as it is: its subtitle, content size and resizability. A window from an
+ address, once its JSON is loaded, has the focus in its content as a window opened with that JSON
+ does, unless the user is in a host bar, where it stays, the typed text not selected.
 */
 
 import XCTest
@@ -960,6 +962,87 @@ final class AdwaitaApplicationTests: XCTestCase {
         XCTAssertEqual(app.run(), 0)
         XCTAssertTrue(runningAfterClose, "the host dropped its last load: the application keeps running")
         XCTAssertEqual(presented, ["app-w1", "app-w2"], "the loading window opened at once, as on Apple")
+    }
+
+    func testAWindowFromAnAddressFocusesItsFirstControlOnceLoaded() throws {
+        let fieldJSON = #"{"type": "VStack", "id": 1, "children": [{"type": "TextField", "id": 2, "properties": {"placeholder": "Name"}}]}"#
+        let server = try TestImageServer(png: [], json: fieldJSON)
+        defer { server.stop() }
+        let app = AdwaitaApplication()
+        var remoteFocus: String?
+        var jsonFocus: String?
+        func focusName(_ windowUUID: String) -> String? {
+            app.gtkWindow(windowUUID).flatMap { gtk_window_get_focus($0) }.map { String(cString: gtk_widget_get_css_name($0)) }
+        }
+        app.handlers.didFinishLaunching = {
+            // A watchdog: a load that never fills ends the test instead of hanging it.
+            _ = runAfter(milliseconds: 5000) { app.terminate() }
+            app.presentWindow(json: Data(fieldJSON.utf8), windowUUID: "app-json", title: nil)
+            app.presentWindow(url: server.base + "/view.json", windowUUID: "app-remote", title: nil)
+            @MainActor func check(_ tries: Int) {
+                _ = runAfter(milliseconds: 100) {
+                    if !app.showsContent("app-remote"), tries < 30 {
+                        check(tries + 1)
+                        return
+                    }
+                    // A turn of the loop after the fill.
+                    _ = runAfter(milliseconds: 100) {
+                        remoteFocus = focusName("app-remote")
+                        jsonFocus = focusName("app-json")
+                        app.terminate()
+                    }
+                }
+            }
+            check(0)
+        }
+        XCTAssertEqual(app.run(), 0)
+        XCTAssertEqual(jsonFocus, "text", "a window that opens with its JSON focuses its TextField")
+        XCTAssertEqual(remoteFocus, jsonFocus, "so does a window from an address, once its JSON is loaded")
+    }
+
+    func testAWindowFromAnAddressLeavesTheFocusInAHostBar() throws {
+        let fieldJSON = #"{"type": "VStack", "id": 1, "children": [{"type": "TextField", "id": 2, "properties": {"placeholder": "Name"}}]}"#
+        let server = try TestImageServer(png: [], json: fieldJSON)
+        defer { server.stop() }
+        let app = AdwaitaApplication()
+        var entry: UnsafeMutablePointer<GtkWidget>?
+        let options = AdwaitaApplication.WindowOptions(topBar: {
+            let made = gtk_entry_new()!
+            entry = made
+            return UnsafeMutableRawPointer(made)
+        })
+        var inEntry: Bool?
+        var selection: Bool?
+        app.handlers.didFinishLaunching = {
+            _ = runAfter(milliseconds: 5000) { app.terminate() }
+            app.presentWindow(url: server.base + "/view.json", windowUUID: "app-remote", title: nil, options: options)
+            // The user types in the host's bar while the JSON loads.
+            if let entry {
+                gtk_widget_grab_focus(entry)
+                gtk_editable_set_text(OpaquePointer(entry), "hello")
+                gtk_editable_set_position(OpaquePointer(entry), 5)
+            }
+            @MainActor func check(_ tries: Int) {
+                _ = runAfter(milliseconds: 100) {
+                    if !app.showsContent("app-remote"), tries < 30 {
+                        check(tries + 1)
+                        return
+                    }
+                    _ = runAfter(milliseconds: 100) {
+                        let focus = app.gtkWindow("app-remote").flatMap { gtk_window_get_focus($0) }
+                        if let focus, let entry {
+                            inEntry = focus == entry || gtk_widget_is_ancestor(focus, entry) != 0
+                            selection = gtk_editable_get_selection_bounds(OpaquePointer(entry), nil, nil) != 0
+                        }
+                        app.terminate()
+                    }
+                }
+            }
+            check(0)
+        }
+        XCTAssertEqual(app.run(), 0)
+        XCTAssertEqual(inEntry, true, "the focus stays in the host's bar")
+        XCTAssertEqual(selection, false, "what the user typed is not selected")
     }
 
     func testTheHostClosesAWindowShowingAModalAndAnAlert() throws {

@@ -703,6 +703,12 @@ public final class AdwaitaApplication {
         }
         // The host's bars move from the spinner's toolbar view to the new one, held while they are in neither.
         let bars = [presented.hostBars.top, presented.hostBars.bottom].compactMap { $0 }
+        // Taking the bars out of the window takes the focus out of them (the user typing in one while the JSON
+        // loads): it goes back once they are in the new toolbar view.
+        let barFocus = gtk_window_get_focus(presented.window).flatMap { focus in
+            bars.contains { focus == $0 || gtk_widget_is_ancestor(focus, $0) != 0 } ? focus : nil
+        }
+        barFocus.map { _ = g_object_ref($0) }
         for bar in bars {
             g_object_ref(bar)
             if let old = presented.toolbar {
@@ -716,6 +722,20 @@ public final class AdwaitaApplication {
         presented.renderTree = renderTree
         presented.commandsKey = loaded.commands?.key
         WindowRegistry.shared.register(windowUUID, window: presented.window, renderTree: renderTree, barsHeight: size.barsHeight)
+        if let barFocus {
+            // A text widget keeps what the user typed unselected.
+            if g_type_check_instance_is_a(typed(barFocus), gtk_text_get_type()) != 0 {
+                _ = gtk_text_grab_focus_without_selecting(typed(barFocus))
+            } else {
+                _ = gtk_widget_grab_focus(barFocus)
+            }
+            g_object_unref(barFocus)
+        } else {
+            // GTK gives a window its first focus as it shows it, and the spinner's window had only its header
+            // bar to give it to: the loaded content's first control takes it now, as in a window that opened
+            // with its JSON. Content with no control leaves the focus where it is.
+            _ = gtk_widget_child_focus(content, GTK_DIR_TAB_FORWARD)
+        }
     }
 
     /// Builds a prepared window as presentWindow would, titled `title`, and draws it
