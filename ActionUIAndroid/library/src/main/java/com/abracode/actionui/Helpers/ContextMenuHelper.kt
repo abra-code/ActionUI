@@ -62,7 +62,9 @@ internal fun ActionUIViewConstruction.BuildViewWithContextMenu(
                 indication = null, // no ripple on the whole element; the menu is the feedback
                 onLongClick = { expanded = true },
                 onClick = {},
-            )
+            ),
+        // A ControlGroup segment is stretched to its row's height through the anchor (ControlGroup.kt).
+        propagateMinConstraints = LocalControlGroupSegment.current != null,
     ) {
         BuildViewWithDecorations(element, Modifier, animator)
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

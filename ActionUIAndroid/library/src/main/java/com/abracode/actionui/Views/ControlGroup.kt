@@ -9,10 +9,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MultiContentMeasurePolicy
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
@@ -24,7 +27,6 @@ import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ControlGroupSegment
 import com.abracode.actionui.Helpers.LocalPendingControlGroupSegment
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
-import kotlinx.serialization.json.JsonObject
 
 /**
  * A visually grouped cluster of controls. Mirror of the Apple `ControlGroup`
@@ -41,8 +43,8 @@ import kotlinx.serialization.json.JsonObject
  *
  * **Supported properties.**
  *   * `title` - accepted and not shown, as on iOS.
- *   * `children` - the grouped controls, one equal segment each. A Button or Menu child's
- *     `padding` is not shown, as on iOS.
+ *   * `children` - the grouped controls, one equal segment each (a child that draws nothing, such as
+ *     an EmptyView, takes none). A Button or Menu child's `padding` is not shown, as on iOS.
  *   * plus the universal modifiers resolved by `applyCommonProperties` (via
  *     [modifier]).
  *
@@ -61,54 +63,72 @@ object ControlGroup : ActionUIViewConstruction {
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
         val logger = LocalActionUILogger.current
         val children = element.children.orEmpty().filter { ActionUIRegistry.lookup(it.type) != null }
+        // The children that draw something, by their place in `children`, as the last measure found
+        // them: a child that draws nothing (an EmptyView, a Link with no valid URL) takes no segment,
+        // so the segments' end shapes count only the others. Until the first measure, all of them.
+        val drawn = remember { mutableStateOf<List<Int>?>(null) }
+        val measurePolicy = remember(drawn) { segmentsMeasurePolicy(drawn) }
         Layout(
             modifier = modifier,
-            content = {
-                children.forEachIndexed { index, child ->
-                    val builder = ActionUIRegistry.lookup(child.type) ?: return@forEachIndexed
-                    val segment = if (child.type in SEGMENT_TYPES) ControlGroupSegment(index, children.size) else null
-                    // iOS draws a segment from the control's label and shows no padding set on the control
-                    // (measured: the demo's padded buttons are as tall as unpadded ones), so a segment drops it.
-                    val shown = if (segment != null && child.properties?.containsKey("padding") == true) {
-                        child.copy(properties = JsonObject(child.properties - "padding"))
-                    } else {
-                        child
-                    }
-                    CompositionLocalProvider(LocalPendingControlGroupSegment provides segment) {
-                        ProvideTextStyleEnvironment(shown.properties, logger) {
-                            builder.BuildViewWithModifiers(shown, Modifier)
+            contents = children.mapIndexed { index, child ->
+                @Composable {
+                    val builder = ActionUIRegistry.lookup(child.type)
+                    if (builder != null) {
+                        val slots = drawn.value ?: children.indices.toList()
+                        val position = slots.indexOf(index)
+                        // iOS draws a segment from the control's label and shows no padding set on the
+                        // control (measured: the demo's padded buttons are as tall as unpadded ones), so a
+                        // segment drops it, authored or set at runtime (BuildViewWithModifiers).
+                        val segment = if (child.type in SEGMENT_TYPES) {
+                            ControlGroupSegment(if (position >= 0) position else index, if (position >= 0) slots.size else children.size)
+                        } else {
+                            null
+                        }
+                        CompositionLocalProvider(LocalPendingControlGroupSegment provides segment) {
+                            ProvideTextStyleEnvironment(child.properties, logger) {
+                                builder.BuildViewWithModifiers(child, Modifier)
+                            }
                         }
                     }
                 }
             },
-            measurePolicy = SegmentsMeasurePolicy,
+            measurePolicy = measurePolicy,
         )
     }
 
     /**
      * Equal segments across the offered width, each overlapping the next by the border so neighbors
-     * share one line (Material's segmented row). Offered no width limit (a horizontal ScrollView),
-     * each segment is as wide as the widest child wants.
+     * share one line (Material's segmented row); the last one takes what the division leaves, so the
+     * row fills a width exactly. Offered no width limit (a horizontal ScrollView), each segment is as
+     * wide as the widest child wants. A child that draws nothing takes no segment; which children
+     * draw goes to [drawn] for their shapes (a change composes them again).
      */
-    private val SegmentsMeasurePolicy = MeasurePolicy { measurables, constraints ->
+    private fun segmentsMeasurePolicy(drawn: MutableState<List<Int>?>) = MultiContentMeasurePolicy { slots, constraints ->
+        val drawnSlots = slots.indices.filter { slots[it].isNotEmpty() }
+        if (drawn.value != drawnSlots) drawn.value = drawnSlots
+        val measurables = drawnSlots.flatMap { slots[it] }
         val count = measurables.size
-        if (count == 0) return@MeasurePolicy layout(constraints.minWidth, constraints.minHeight) {}
+        if (count == 0) return@MultiContentMeasurePolicy layout(constraints.minWidth, constraints.minHeight) {}
         val overlap = SegmentedButtonDefaults.BorderWidth.roundToPx()
+        val span = constraints.maxWidth + overlap * (count - 1)
         val segmentWidth = if (constraints.hasBoundedWidth) {
-            (constraints.maxWidth + overlap * (count - 1)) / count
+            span / count
         } else {
             measurables.maxOf { it.maxIntrinsicWidth(constraints.maxHeight) }
         }.coerceAtLeast(0)
+        val lastWidth = if (constraints.hasBoundedWidth) (span - segmentWidth * (count - 1)).coerceAtLeast(0) else segmentWidth
+        fun widthOf(index: Int) = if (index == count - 1) lastWidth else segmentWidth
         // All segments as tall as the tallest (a label wrapped in a narrow segment), as on iOS.
-        val height = measurables.maxOf { it.minIntrinsicHeight(segmentWidth) }
+        val height = measurables.withIndex().maxOf { (index, it) -> it.minIntrinsicHeight(widthOf(index)) }
             .coerceIn(constraints.minHeight, constraints.maxHeight)
         // A segment shorter than that is stretched to it; the others keep Material's touch-target
         // room around a 40 dp button.
-        val placeables = measurables.map {
-            val stretch = it.minIntrinsicHeight(segmentWidth) < height
-            it.measure(Constraints(segmentWidth, segmentWidth, if (stretch) height else 0, height))
+        val placeables = measurables.mapIndexed { index, it ->
+            val width = widthOf(index)
+            val stretch = it.minIntrinsicHeight(width) < height
+            it.measure(Constraints(width, width, if (stretch) height else 0, height))
         }
-        val width = (segmentWidth * count - overlap * (count - 1)).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val width = (segmentWidth * (count - 1) + lastWidth - overlap * (count - 1)).coerceIn(constraints.minWidth, constraints.maxWidth)
         layout(width, height) {
             placeables.forEachIndexed { index, placeable ->
                 placeable.place(index * (segmentWidth - overlap), (height - placeable.height) / 2)

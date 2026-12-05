@@ -126,7 +126,9 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
     // anchor bounds track the carrier's transforms) and the Popup anchors to
     // its bounds. The carrier continues through the decoration path inside,
     // which applies the inner half.
-    Box(modifier.applyOuterProperties(element.properties, logger, animator).then(tapModifier)) {
+    // A ControlGroup segment is stretched to its row's height through the anchor (ControlGroup.kt).
+    Box(modifier.applyOuterProperties(element.properties, logger, animator).then(tapModifier),
+        propagateMinConstraints = LocalControlGroupSegment.current != null) {
         BuildViewWithDecorations(element, Modifier, animator)
         val visible = carrierModel.states[POPOVER_VISIBLE_STATE_KEY] as? Boolean ?: false
         if (visible) {

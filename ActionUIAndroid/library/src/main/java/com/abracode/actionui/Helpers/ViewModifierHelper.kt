@@ -111,7 +111,14 @@ fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, mo
     // subscribes this composition to future writes. The element's `animation`
     // declaration (if any) is resolved against the same effective element, so
     // chain targets and the watched trigger move in one recomposition.
-    val effective = effectiveElement(element)
+    // A ControlGroup segment shows no padding, authored or set at runtime, as on iOS (ControlGroup.kt).
+    val effective = effectiveElement(element).let { merged ->
+        if (LocalPendingControlGroupSegment.current != null && merged.properties?.containsKey("padding") == true) {
+            merged.copy(properties = JsonObject(merged.properties - "padding"))
+        } else {
+            merged
+        }
+    }
     // The `transition` modifier (TransitionHelper.kt): a freshly-inserted element with a
     // `transition` plays its entrance once via AnimatedVisibility (gated by wasDynamicallyInserted
     // so initial-load views do not animate in). Removal/exit is instant - documented divergence
@@ -349,7 +356,8 @@ internal fun DecorationsAround(element: ActionUIElement, modifier: Modifier, bod
 
     // The Box sizes to the element alone (matchParentSize children are
     // excluded from its measurement), so decorations never change layout.
-    Box(modifier) {
+    // A ControlGroup segment is stretched to its row's height through this Box (ControlGroup.kt).
+    Box(modifier, propagateMinConstraints = LocalControlGroupSegment.current != null) {
         backgroundElement?.let {
             ElementContent(it, logger, decorationModifier(element.properties, "backgroundAlignment", it, logger))
         }
