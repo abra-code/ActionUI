@@ -79,6 +79,7 @@ class LayoutParityTest {
         "groupbox-titled-min-width" to "the title is Material's titleSmall (a 20 dp line), a little shorter than iOS's headline, so the content sits 1.5 dp higher; the widths match iOS (the box is no narrower than its content and inset)",
         "ignoressafearea-child-under-inset" to "a child of the content that ignores the safe area reaches under the inset view on iOS; here it stays within the content: not modeled",
         "ignoressafearea-fixed-at-edges" to "a fixed decoration that ignores the safe area and is aligned to a leading inset reaches into the inset on iOS (aligned to a bottom inset, or centered, it does not): not modeled",
+        "labeledcontent-long-title-shares-row" to "text metrics: Android's body font wraps the long title to fewer, shorter lines, so the rows sit higher, and 'Short' is narrower; the split of the long-title row matches iOS (content at 154, 146 wide; LabeledContentTitleTest)",
     )
 
     /** Fixtures that stop the renderer (an exception in measure), not rendered, with the reason. */

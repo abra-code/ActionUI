@@ -290,6 +290,9 @@ space differently from SwiftUI's stacks:
   (`geometry-fills-with-flexible-content`). In a ScrollView SwiftUI's reader is its ideal 10 points
   long, its content overflowing from its top leading corner; on the web it takes its content's
   length and centers it (`geometry-in-scrollview`). Fixed-size content at any alignment matches.
+- **A LabeledContent's long title does not wrap.** SwiftUI wraps a title longer than the row and
+  leaves the content its minimum width; on the web the title stays on one line and pushes the
+  content out of the row (`labeledcontent-long-title-shares-row`).
 - **LazyVGrid and LazyHGrid lay out differently.** SwiftUI gives fixed columns (rows of a
   LazyHGrid) their width, shares the rest among flexible ones 8 points apart, makes a flexible cell
   fill its column and its row and centers each cell in its row (column of a LazyHGrid). On the

@@ -25,6 +25,7 @@ final class LayoutParityTests: XCTestCase {
     private static let knownDifferences: [String: String] = [
         "hstack-nested-leaves-room-to-sibling": lazyGridInRowReason,
         "hstack-nested-takes-less-than-share": lazyGridInRowReason,
+        "labeledcontent-long-title-shares-row": "A LabeledContent with a title longer than the row: GTK keeps the title on one line and pushes the content past the end of the row, 0 wide; macOS wraps the title and leaves the content about its minimum (53 of 300). Wrapping the label alone made a Form at its natural width share the row as an HStack and break a short title beside a Slider; the macOS split needs its own measure.",
         "lazyhgrid-in-vstack-between-capped": lazyGridInRowReason,
         "lazyvgrid-fixed-column-in-hstack-beside-capped": lazyGridInRowReason,
         "lazyvgrid-in-hstack-before-fixed": lazyGridInRowReason,

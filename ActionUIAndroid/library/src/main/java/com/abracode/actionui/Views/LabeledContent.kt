@@ -1,9 +1,6 @@
 package com.abracode.actionui.Views
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
@@ -20,6 +17,7 @@ import com.abracode.actionui.Common.DEFAULT_STACK_SPACING
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
+import com.abracode.actionui.Common.StackChildData
 import com.abracode.actionui.Common.StackSlot
 import com.abracode.actionui.Common.expandsAlong
 import com.abracode.actionui.Common.frameCap
@@ -37,9 +35,9 @@ import com.abracode.actionui.Helpers.stringProperty
  * `SwiftUI.LabeledContent` - a leading label and trailing content that stays
  * visible in any container (unlike a control's built-in, often-hidden label).
  *
- * Rendered as a full-width [Row] (a Material 3 list item's look): the `title` leads, 8 before the
- * content (also when the title is empty, as on iOS; none when labels are hidden). The content is laid
- * out as an [HStack]'s children are (StackLayout.kt), 8 apart, as SwiftUI lays it out (measured on iOS
+ * Rendered full width (a Material 3 list item's look): the `title` leads, 8 before the content (also
+ * when the title is empty, as on iOS; none when labels are hidden), and wraps to its share of a narrow
+ * row. The title and the content are laid out as an [HStack]'s children are (StackLayout.kt), 8 apart, as SwiftUI lays it out (measured on iOS
  * and macOS, fixtures labeledcontent-*): where a child expands without a cap (a TextField, a Color, a
  * Spacer) the content takes the rest of the row and its flexible children share it; otherwise it sits
  * at the trailing edge. The cross axis is centered.
@@ -71,43 +69,49 @@ object LabeledContent : ActionUIViewConstruction {
         // The look is a Material 3 list item's: the label in the body style, a value in onSurfaceVariant (the
         // trailing supporting text; iOS draws the value in its secondary color too) unless it sets its own
         // foregroundStyle.
-        Row(
+        // The title is the first child of one stack with the content, a text that can wrap: the stack shares
+        // the row between them as an HStack does (measured on iOS, labeledcontent-long-title-shares-row: a long
+        // title wraps to about half the row and a flexible content takes the other half). Measured first in a
+        // Row before the content, it took the whole row and left the content less than its minimum.
+        // An author's foregroundStyle on the LabeledContent or an ancestor keeps its color for the value.
+        val valueColor = if (LocalActionUIForegroundStyled.current) LocalContentColor.current
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        Layout(
             modifier = modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!labelsHidden) {
-                if (title.isNotEmpty()) M3Text(title)
-                Spacer(Modifier.width(DEFAULT_STACK_SPACING))
-            }
-            if (!contentFills) Spacer(Modifier.weight(1f))
-            // An author's foregroundStyle on the LabeledContent or an ancestor keeps its color for the value.
-            val valueColor = if (LocalActionUIForegroundStyled.current) LocalContentColor.current
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            CompositionLocalProvider(LocalContentColor provides valueColor, LocalStackAxis provides StackAxis.Horizontal) {
-                // No weight when the content fills: offered the rest of a bounded row, its flexible children
-                // take all of it anyway. A weight in an unbounded row (a horizontal ScrollView) is 0 wide and
-                // hid a TextField; without one the content takes its natural width there.
-                Layout(
-                    modifier = Modifier,
-                    content = {
-                        slots.forEach { child ->
-                            val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                            StackSlot(stackChildDataFor(child, horizontal = true)) {
-                                ProvideTextStyleEnvironment(child.properties, logger) {
-                                    builder.BuildViewWithModifiers(child, Modifier)
-                                }
+            content = {
+                // An empty title has no width but keeps the 8 before the content, as on iOS; hidden labels take
+                // neither.
+                if (!labelsHidden) {
+                    StackSlot(if (title.isEmpty()) EMPTY_TITLE else TITLE) { if (title.isNotEmpty()) M3Text(title) }
+                }
+                // Content that does not fill sits at the trailing edge, after a Spacer (with no gap beside it), at
+                // least the 8 after a title: a wrapped title and an unbounded row (a horizontal ScrollView, where the
+                // stack gives the Spacer its minimum and the content its natural width) keep it.
+                if (!contentFills) StackSlot(if (labelsHidden) TRAILING_SPACER else TRAILING_SPACER_AFTER_TITLE) {}
+                CompositionLocalProvider(LocalContentColor provides valueColor, LocalStackAxis provides StackAxis.Horizontal) {
+                    slots.forEach { child ->
+                        val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
+                        StackSlot(stackChildDataFor(child, horizontal = true)) {
+                            ProvideTextStyleEnvironment(child.properties, logger) {
+                                builder.BuildViewWithModifiers(child, Modifier)
                             }
                         }
-                    },
-                    measurePolicy = stackMeasurePolicy(
-                        horizontal = true,
-                        spacing = DEFAULT_STACK_SPACING,
-                        isDefaultSpacing = true,
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalAlignment = null,
-                    ),
-                )
-            }
-        }
+                    }
+                }
+            },
+            measurePolicy = stackMeasurePolicy(
+                horizontal = true,
+                spacing = DEFAULT_STACK_SPACING,
+                isDefaultSpacing = true,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = null,
+            ),
+        )
     }
+
+    /** The title as a stack child: a text that wraps to its share (StackLayout.kt, compressible). */
+    private val TITLE = StackChildData(compressible = true)
+    private val EMPTY_TITLE = StackChildData(fixedMainDp = 0f)
+    private val TRAILING_SPACER = StackChildData(minMainDp = 0f, fill = true, isSpacer = true)
+    private val TRAILING_SPACER_AFTER_TITLE = StackChildData(minMainDp = DEFAULT_STACK_SPACING.value, fill = true, isSpacer = true)
 }

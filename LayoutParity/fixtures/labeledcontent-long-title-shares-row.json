@@ -1,0 +1,9 @@
+{"type": "VStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 300, "height": 200}}, "children": [
+  {"type": "LabeledContent", "id": 2, "properties": {"title": "A long title that does not fit on one line beside its content"}, "children": [
+    {"type": "Color", "id": 3, "properties": {"color": "#FF0000", "frame": {"minWidth": 50, "maxWidth": "infinity", "minHeight": 20, "maxHeight": 20}}}
+  ]},
+  {"type": "LabeledContent", "id": 4, "properties": {"title": "Short"}, "children": [
+    {"type": "Color", "id": 5, "properties": {"color": "#00FF00", "frame": {"minWidth": 50, "maxWidth": "infinity", "minHeight": 20, "maxHeight": 20}}}
+  ]},
+  {"type": "Spacer", "id": 6}
+]}

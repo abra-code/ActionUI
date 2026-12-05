@@ -104,6 +104,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - grid: a Grid's tracks are sized by their content, so a flexible cell (an unframed Color) is not drawn and the Grid does not share its stack, where SwiftUI shares the Grid's size among its columns and rows like a stack and the flexible cell fills its column and row; a Spacer or Divider in a Grid is such a cell, and an EmptyView keeps a cell (and a row of only EmptyViews a row and its spacing), where SwiftUI gives it none
     /// - geometry: a GeometryReader's share in a stack grows with its content, and flexible content in it is not drawn, where SwiftUI shares the stack like a Color and gives the content the reader's size; in a ScrollView it takes its content's length and centers it, where SwiftUI's is its ideal 10 with the content at its top leading corner
     /// - group: a Group's padding or frame goes on one box around the whole Group, which lays its children out in a column, where SwiftUI applies them to each child in the parent stack
+    /// - labeledtitle: a LabeledContent's title stays on one line, so a title longer than the row pushes the content out of it, where SwiftUI wraps the title and leaves the content its minimum; letting the title wrap made the VStack size the row from the title's narrowest layout (one word per line)
     /// - lazygrid: the web's LazyVGrid and LazyHGrid do not lay out as SwiftUI's: a cell without a width in a LazyVGrid (a height in a LazyHGrid), such as an unframed Color, is not drawn, where SwiftUI fills its column (row) with it; the tracks are not 8 points apart and their block starts at the leading (top) edge instead of at the grid's alignment; and a cell sits at the start of its line instead of centered in it
     /// - lazystack: the web's LazyVStack lays out as a VStack: a child that expands along its axis (an unframed Color) shares the stack's height with the stack's siblings, where SwiftUI gives it its ideal length (10) and the LazyVStack does not grow
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
@@ -166,6 +167,7 @@ final class WebLayoutParityTests: XCTestCase {
         "ignoressafearea-fixed-centered": "safearea",
         "ignoressafearea-other-edge": "safearea",
         "ignoressafearea-overlay-under-inset": "safearea",
+        "labeledcontent-long-title-shares-row": "labeledtitle",
         "lazyhgrid-fixed-alignment-top": "lazygrid",
         "lazyhgrid-in-vstack-between-capped": "lazygrid",
         "lazyhgrid-two-flexible": "lazygrid",
