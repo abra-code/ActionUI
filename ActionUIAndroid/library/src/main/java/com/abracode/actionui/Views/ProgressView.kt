@@ -36,6 +36,7 @@ import com.abracode.actionui.Helpers.LocalActionUITint
 import com.abracode.actionui.Helpers.numberProperty
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
+import com.abracode.actionui.Helpers.LocalActionUILabelsHidden
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -168,6 +169,9 @@ object ProgressView : ActionUIViewConstruction {
             val described = listOfNotNull(title, authored("accessibilityHint")).joinToString(". ")
             Modifier.semantics { contentDescription = described }
         }
+        // labelsHidden hides the title, which still names the item, as SwiftUI's .labelsHidden() (measured
+        // on iOS 27 and macOS 27: a titled bar or spinner is then the size of an untitled one).
+        val shownTitle = if (LocalActionUILabelsHidden.current) null else title
         val rangeInfo = if (determinate) ProgressBarRangeInfo(fraction, 0f..1f) else ProgressBarRangeInfo.Indeterminate
         val indicatorModifier = Modifier.semantics {
             hideFromAccessibility()
@@ -179,7 +183,7 @@ object ProgressView : ActionUIViewConstruction {
             },
             horizontalAlignment = if (linear) Alignment.Start else Alignment.CenterHorizontally,
         ) {
-            if (title != null && linear) M3Text(text = title, modifier = Modifier.clearAndSetSemantics { testTag = PROGRESS_TITLE_TAG })
+            if (shownTitle != null && linear) M3Text(text = shownTitle, modifier = Modifier.clearAndSetSemantics { testTag = PROGRESS_TITLE_TAG })
             when {
                 linear && determinate && tint != null ->
                     LinearProgressIndicator(progress = { fraction }, modifier = barModifier.then(indicatorModifier), color = tint)
@@ -192,11 +196,11 @@ object ProgressView : ActionUIViewConstruction {
                 tint != null -> CircularProgressIndicator(modifier = indicatorModifier, color = tint)
                 else -> CircularProgressIndicator(modifier = indicatorModifier)
             }
-            if (title != null && !linear) {
+            if (shownTitle != null && !linear) {
                 Spacer(Modifier.height(6.dp))
                 // An author's foregroundStyle on the view or an ancestor keeps its color.
                 M3Text(
-                    text = title,
+                    text = shownTitle,
                     modifier = Modifier.clearAndSetSemantics { testTag = PROGRESS_TITLE_TAG },
                     color = if (LocalActionUIForegroundStyled.current) LocalContentColor.current
                         else MaterialTheme.colorScheme.onSurfaceVariant,

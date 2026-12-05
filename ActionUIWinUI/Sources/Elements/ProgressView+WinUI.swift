@@ -14,7 +14,8 @@
  - The progress is Core's ProgressView.determinateProgress: states["progress"], else the value, out of
    total (1.0 when not given); none, or more than the total, is an unknown progress.
 
- The bar or ring carries the accessible name: accessibilityLabel, else the title, as on Linux.
+ The bar or ring carries the accessible name: accessibilityLabel, else the title, as on Linux; labelsHidden
+ hides the title, which still names it.
 
  Not yet: a tap running actionID; controlSize.
 */
@@ -167,7 +168,9 @@ extension ProgressView: ActionUIWinUIRenderer {
         let props = Props(node.properties)
         let progress = determinateProgress(node.model, props)
         let kind = kind(node, props)
-        layout.setTitle(props.title)
+        // labelsHidden hides the title, as SwiftUI's .labelsHidden() does (measured on macOS 27: a titled bar
+        // or spinner is then the size of an untitled one); the indicator is still named after it.
+        layout.setTitle(node.isLabelsHidden ? nil : props.title)
         let indicator = layout.show(kind)
         // A ring's title in the secondary color, as macOS draws it (measured), unless a foregroundStyle
         // is in effect; a bar's in the text color.

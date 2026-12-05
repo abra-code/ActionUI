@@ -15,6 +15,7 @@
  - A tap runs Core's ProgressView.userTapped (actionID).
  - Assistive technologies read the bar, spinner or ring, named after the title; the title label
    itself is left out of the tree, so it is read once. The ring is a progress bar for them.
+ - labelsHidden hides the title, which still names the indicator.
 */
 
 import CAdwaita
@@ -98,8 +99,10 @@ extension ProgressView: ActionUIAdwaitaRenderer {
         let props = Props(node.properties)
         let text = props.title ?? ""
         Gtk.Label(title).text = text
-        // An empty title still takes its line, as in SwiftUI (measured on macOS 27).
-        Gtk.Widget(title).isVisible = props.title != nil
+        // An empty title still takes its line, as in SwiftUI (measured on macOS 27); labelsHidden hides it,
+        // as SwiftUI's .labelsHidden() does (measured on macOS 27: a titled bar or spinner is then the size
+        // of an untitled one), and the indicator is still named after it.
+        Gtk.Widget(title).isVisible = props.title != nil && !node.environment.labelsHidden
         let size = node.environment.controlSize
         ControlSizeCSS.applyFont(node, to: widget)
         guard let state = attached(on: indicator, key: progressStateKey) else { return }

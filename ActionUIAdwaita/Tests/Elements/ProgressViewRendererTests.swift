@@ -4,8 +4,8 @@
  greedy in width; a spinner for an unknown one, 32 x 32 with the title under it; "linear" without a
  progress is a pulsing bar; "circular" with a progress is a ring, a progress bar for assistive
  technologies; states["progress"] moves the bar and can switch the form; the indicator is named
- after the title, which is read once; a click fires actionID; a bar takes a frame narrower than
- libadwaita's 150 px.
+ after the title, which is read once; labelsHidden hides the title; a click fires actionID; a bar
+ takes a frame narrower than libadwaita's 150 px.
 */
 
 import XCTest
@@ -221,5 +221,15 @@ final class ProgressViewRendererTests: XCTestCase {
         ActionUIModel.shared.windowModels[windowUUID] = nil
         let untitled = try render(#""value": 0.5"#)
         XCTAssertEqual(gtk_widget_get_visible(try XCTUnwrap(gtk_widget_get_first_child(untitled.widget))), 0)
+    }
+
+    func testLabelsHiddenHidesTheTitleWhichStillNamesTheIndicator() throws {
+        // Measured on macOS 27: with .labelsHidden() a titled bar or spinner is the size of an untitled one.
+        let bar = try render(#""value": 0.5, "title": "Copying", "labelsHidden": true"#)
+        XCTAssertEqual(gtk_widget_get_visible(try XCTUnwrap(gtk_widget_get_first_child(bar.widget))), 0)
+        XCTAssertNotEqual(gtk_test_accessible_has_property(OpaquePointer(indicator(bar)), GTK_ACCESSIBLE_PROPERTY_LABEL), 0)
+        ActionUIModel.shared.windowModels[windowUUID] = nil
+        let spinner = try render(#""title": "Loading", "labelsHidden": true"#)
+        XCTAssertEqual(gtk_widget_get_visible(try XCTUnwrap(gtk_widget_get_last_child(spinner.widget))), 0)
     }
 }

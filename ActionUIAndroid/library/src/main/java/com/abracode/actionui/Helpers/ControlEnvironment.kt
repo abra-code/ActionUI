@@ -48,8 +48,9 @@ import kotlinx.serialization.json.JsonPrimitive
  *
  * **`labelsHidden`** mirrors SwiftUI's `.labelsHidden()`: it hides the built-in
  * labels of the labeled controls in the subtree - `Toggle`, `Picker`,
- * `DatePicker`, `ColorPicker`, `Stepper`, and `LabeledContent` - while leaving
- * their values visible. Like `.labelsHidden()` (which takes no argument and
+ * `DatePicker`, `ColorPicker`, `Stepper`, `LabeledContent` and `ProgressView` (its
+ * title, which still names it for screen readers) - while leaving their values
+ * visible. Like `.labelsHidden()` (which takes no argument and
  * cannot be undone by a descendant), the provider only ever narrows:
  * `labelsHidden: true` provides `true`, `false` (or absent) inherits. Not
  * affected, matching SwiftUI: a `Gauge`'s title (part of its data display) and

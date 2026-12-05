@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.abracode.actionui.Views.PROGRESS_INDICATOR_TAG
@@ -140,4 +141,18 @@ class ProgressViewTitleTest {
         show("""{"type": "ProgressView", "id": 2, "properties": {"title": "Loading", "value": 0.5, "accessibilityLabel": 5}}""")
         assertEquals(listOf("Loading") to emptyList<String>(), spoken())
     }
+
+    // labelsHidden hides the title, as SwiftUI's (measured on iOS 27: a titled bar or spinner is then the
+    // size of an untitled one); the title still names the item.
+    private fun assertTitleHiddenButNamed(child: String) {
+        show(child)
+        assertEquals(0, rule.onAllNodes(hasTestTag(PROGRESS_TITLE_TAG), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(listOf("Loading") to emptyList<String>(), spoken())
+    }
+
+    @Test
+    fun labelsHiddenHidesABarsTitle() = assertTitleHiddenButNamed("""{"type": "ProgressView", "id": 2, "properties": {"title": "Loading", "value": 0.5, "labelsHidden": true}}""")
+
+    @Test
+    fun labelsHiddenHidesASpinnersTitle() = assertTitleHiddenButNamed("""{"type": "ProgressView", "id": 2, "properties": {"title": "Loading", "labelsHidden": true}}""")
 }

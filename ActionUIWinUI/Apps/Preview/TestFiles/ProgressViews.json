@@ -16,6 +16,7 @@
     },
     { "type": "ProgressView", "id": 7, "properties": { "title": "Given a value later" } },
     { "type": "ProgressView", "id": 8, "properties": { "title": "", "value": 0.5 } },
-    { "type": "ProgressView", "id": 9, "properties": { "value": 0.5 } }
+    { "type": "ProgressView", "id": 9, "properties": { "value": 0.5 } },
+    { "type": "ProgressView", "id": 10, "properties": { "title": "Hidden by labelsHidden", "value": 0.5, "labelsHidden": true } }
   ]
 }
