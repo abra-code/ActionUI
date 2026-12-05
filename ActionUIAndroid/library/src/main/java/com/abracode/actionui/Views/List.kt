@@ -29,6 +29,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
+import com.abracode.actionui.Helpers.effectiveElement
 import com.abracode.actionui.Helpers.boundHeightIfUnbounded
 import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
@@ -88,6 +89,10 @@ import kotlinx.serialization.json.JsonObject
  *     children under `List(selection:)`). Children mode keeps its children
  *     interactive and is not row-selectable; the value bridge is still live, so a
  *     host can set/read the selection programmatically.
+ *   * **Rows.** Each row is a Material list item, as a Form row is (Form.kt, [FormRow]): full width, at least
+ *     56 dp tall, 16 dp in at the sides, its content vertically centered at the leading edge, no dividers. A
+ *     DisclosureGroup or a Section among the children is what it is in a Form. iOS's rows are 44 points with
+ *     separators, inset or grouped by `listStyle`.
  *   * **`listStyle`** and the `listRow*` styling (background / separator / insets)
  *     are accepted in the schema but not honored here (no portable Compose
  *     `List` styling surface); they are ignored silently.
@@ -175,9 +180,12 @@ object ListView : ActionUIViewConstruction {
                     LazyColumn(state = listState, modifier = listModifier) {
                         itemsIndexed(rows) { index, row ->
                             SelectableRow(selectable, selected = selection == row, onClick = { onSelect(index, row) }) {
-                                TemplateHelper.BuildTemplateRow(
-                                    template = template, row = row, parentID = element.id, rowIndex = index,
-                                )
+                                FormRow(template) {
+                                    TemplateHelper.BuildTemplateRow(
+                                        template = template, row = row, parentID = element.id, rowIndex = index,
+                                        baseModifier = if (formRowFills(template)) Modifier.fillMaxWidth() else Modifier,
+                                    )
+                                }
                             }
                         }
                     }
@@ -187,12 +195,22 @@ object ListView : ActionUIViewConstruction {
                     LazyColumn(state = listState, modifier = listModifier) {
                         items(children) { child ->
                             val builder = ActionUIRegistry.lookup(child.type) ?: return@items
-                            // A DisclosureGroup's children are rows of their own under its title, as on iOS
-                            // (DisclosureGroup.kt).
-                            val rows = if (child.type == "DisclosureGroup") DisclosureRows(inForm = false) else null
-                            CompositionLocalProvider(LocalDisclosureRows provides rows) {
+                            val build: @Composable (Modifier) -> Unit = { childModifier ->
                                 ProvideTextStyleEnvironment(child.properties, logger) {
-                                    builder.BuildViewWithModifiers(child, Modifier)
+                                    builder.BuildViewWithModifiers(child, childModifier)
+                                }
+                            }
+                            when (child.type) {
+                                // No row, as in a Form: a Table is an EmptyView off macOS.
+                                "EmptyView", "Table" -> Unit
+                                // A group of rows, as in a Form (Section.kt).
+                                "Section" -> CompositionLocalProvider(LocalInForm provides true) { build(Modifier) }
+                                // Its title and each child it shows are rows of their own, as on iOS (DisclosureGroup.kt).
+                                "DisclosureGroup" -> CompositionLocalProvider(LocalDisclosureRows provides DisclosureRows()) {
+                                    build(Modifier)
+                                }
+                                else -> FormRow(effectiveElement(child)) {
+                                    build(if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
                                 }
                             }
                         }
@@ -205,7 +223,9 @@ object ListView : ActionUIViewConstruction {
                     LazyColumn(state = listState, modifier = listModifier) {
                         itemsIndexed(rows) { index, row ->
                             SelectableRow(selectable, selected = selection == row, onClick = { onSelect(index, row) }) {
-                                HomogeneousRow(itemType, row.firstOrNull().orEmpty(), index, element.id)
+                                FormRow(null) {
+                                    HomogeneousRow(itemType, row.firstOrNull().orEmpty(), index, element.id)
+                                }
                             }
                         }
                     }

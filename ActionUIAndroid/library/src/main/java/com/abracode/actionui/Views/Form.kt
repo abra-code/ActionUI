@@ -3,6 +3,7 @@ package com.abracode.actionui.Views
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import com.abracode.actionui.Common.buildChildModifier
 import com.abracode.actionui.Common.expandsAlong
 import com.abracode.actionui.Common.isMenuPicker
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
+import com.abracode.actionui.Helpers.LocalSwipeRowPadding
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.applyScrollContentBackground
 import kotlinx.serialization.json.JsonObject
@@ -107,7 +109,7 @@ internal fun ColumnScope.FormRows(
             "EmptyView", "Table" -> Unit
             "Section" -> section(child)
             // No row either: its title is a row, and so is each child it shows (DisclosureGroup.kt).
-            "DisclosureGroup" -> CompositionLocalProvider(LocalDisclosureRows provides DisclosureRows(inForm = true, indent = indent)) {
+            "DisclosureGroup" -> CompositionLocalProvider(LocalDisclosureRows provides DisclosureRows(indent = indent)) {
                 ProvideTextStyleEnvironment(child.properties, logger) {
                     builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger))
                 }
@@ -136,22 +138,34 @@ internal fun formRowFills(child: ActionUIElement): Boolean {
 }
 
 /**
- * The row of a Form holding [child]: full width (after [modifier], the child's own weight and align), at
+ * The row of a Form or a List holding [child], the element [content] builds (null for a List's one-column data
+ * row or a DisclosureGroup's title, whose swipe actions are not this row's): full width (after [modifier], the child's own weight and align), at
  * least [FORM_ROW_MIN_HEIGHT] tall, [FORM_ROW_PADDING] at the sides and [FORM_ROW_VERTICAL_PADDING] above
  * and below, its content vertically centered at the leading edge (the content's own modifier decides whether
  * it fills it), [indent] more at the leading side. A menu Picker draws its own 8 dp padding inside its clickable area, so its row's side padding
  * is 8 less: its title and chevron line up with the other rows' content.
  */
 @Composable
-internal fun FormRow(child: ActionUIElement, modifier: Modifier = Modifier, indent: Dp = 0.dp, content: @Composable () -> Unit) {
-    val side = if (child.type == "Picker" && isMenuPicker(child)) FORM_ROW_PADDING - 8.dp else FORM_ROW_PADDING
+internal fun FormRow(child: ActionUIElement?, modifier: Modifier = Modifier, indent: Dp = 0.dp, content: @Composable () -> Unit) {
+    val side = if (child?.type == "Picker" && isMenuPicker(child)) FORM_ROW_PADDING - 8.dp else FORM_ROW_PADDING
+    val padding = PaddingValues(start = side + indent, end = side, top = FORM_ROW_VERTICAL_PADDING, bottom = FORM_ROW_VERTICAL_PADDING)
+    // A row whose element has swipe actions: its insets go inside the swipe surface instead (LocalSwipeRowPadding),
+    // so the surface and the revealed buttons span the row; the surface has the same 56 dp minimum height. Around
+    // the surface, the row box made the row 72 tall and the buttons stopped 16 dp short of its trailing edge.
+    if (!child?.swipeActions.isNullOrEmpty()) {
+        Box(modifier.fillMaxWidth()) {
+            CompositionLocalProvider(LocalSwipeRowPadding provides padding, content = content)
+        }
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = FORM_ROW_MIN_HEIGHT)
-            .padding(start = side + indent, end = side, top = FORM_ROW_VERTICAL_PADDING, bottom = FORM_ROW_VERTICAL_PADDING),
+            .padding(padding),
         contentAlignment = Alignment.CenterStart,
     ) {
-        content()
+        // Not a swipe row's insets: those stop at its own surface (a popover's content is built outside it).
+        CompositionLocalProvider(LocalSwipeRowPadding provides null, content = content)
     }
 }

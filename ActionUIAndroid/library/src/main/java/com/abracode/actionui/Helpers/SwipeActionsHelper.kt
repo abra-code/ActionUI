@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,12 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -131,6 +134,9 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
     // every frame of offsetX. The other edge's buttons stay covered while one edge is open.
     val leadingCovered by remember { derivedStateOf { offsetX <= 0f } }
     val trailingCovered by remember { derivedStateOf { offsetX >= 0f } }
+    // A Form or List row's insets (Form.kt, FormRow) go inside the sliding surface, so the surface and the
+    // revealed buttons span the whole row. Not passed on to the content.
+    val rowPadding = LocalSwipeRowPadding.current ?: PaddingValues(0.dp)
 
     Box(
         modifier
@@ -197,10 +203,13 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
                         }
                         animate(offsetX, target) { v, _ -> offsetX = v }
                     },
-                ),
+                )
+                .padding(rowPadding),
             contentAlignment = Alignment.CenterStart,
         ) {
-            content(Modifier)
+            CompositionLocalProvider(LocalSwipeRowPadding provides null) {
+                content(Modifier)
+            }
         }
     }
 }
@@ -282,5 +291,11 @@ private fun swipeEdge(button: ActionUIElement): String =
 private val ACTION_WIDTH = 84.dp
 /** Minimum row height, so a revealed action's icon-over-title has room (a one-line Label clips it). */
 private val ROW_MIN_HEIGHT = 56.dp
+
+/**
+ * Set by a Form or List row (Form.kt, FormRow) whose element has swipe actions: the row's insets, which the swipe
+ * surface puts inside itself (around the content) in place of the row box around the whole. Null elsewhere.
+ */
+internal val LocalSwipeRowPadding = staticCompositionLocalOf<PaddingValues?> { null }
 /** Drag past this fraction of the row width on an allowsFullSwipe edge fires its first button, if usable. */
 private const val FULL_SWIPE_FRACTION = 0.5f

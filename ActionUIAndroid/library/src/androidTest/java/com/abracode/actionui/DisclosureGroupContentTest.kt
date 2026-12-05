@@ -133,18 +133,21 @@ class DisclosureGroupContentTest {
         assertTrue(rule.onAllNodesWithText("Leaf", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 
-    // In a List the children are leading, 20 dp in, one under the other with no spacing, right under the title.
+    // In a List too, the title and each child are rows, as in a Form (a List's rows are Form rows, ListRowsTest).
     @Test
-    fun inAListTheChildrenAreLeadingIndentedRows() {
+    fun inAListTheTitleAndEachChildAreRows() {
         render("""{"type": "List", "id": 1, "children": [
             {"type": "DisclosureGroup", "id": 2, "properties": {"title": "Details", "isExpanded": true}, "children": [
                 {"type": "Text", "id": 3, "properties": {"text": "First"}},
                 {"type": "Text", "id": 4, "properties": {"text": "Second line"}}]}]}""", "disclosure-list")
+        val title = bounds("Details")
         val first = bounds("First")
         val second = bounds("Second line")
-        assertEquals(20f, first.left.value, 1f)
-        assertEquals(20f, second.left.value, 1f)
-        assertEquals(first.bottom.value, second.top.value, 1f)
+        assertEquals(16f, title.left.value, 1f)
+        assertEquals(36f, first.left.value, 1f)
+        assertEquals(36f, second.left.value, 1f)
+        assertEquals(56f, (first.top.value + first.bottom.value) / 2 - (title.top.value + title.bottom.value) / 2, 1f)
+        assertEquals(56f, (second.top.value + second.bottom.value) / 2 - (first.top.value + first.bottom.value) / 2, 1f)
     }
 
     // Template rows are leading with no spacing, as on Apple (the children are centered, 8 apart).

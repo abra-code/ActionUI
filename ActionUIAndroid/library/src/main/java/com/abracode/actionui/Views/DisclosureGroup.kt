@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
@@ -61,9 +60,8 @@ import com.abracode.actionui.Helpers.templateRows
  * [androidx.compose.foundation.layout.Row] (`title` + a rotating Material Symbols
  * chevron) and, when expanded, the `children` laid out as a [VStack]'s (StackLayout.kt) right under
  * it: centered, 8 apart, not indented, as SwiftUI's DisclosureGroup lays them out on iOS. Template rows are
- * leading with no spacing, as on Apple. In a Form or a List each child is a row of its own, as on iOS: in a
- * Form the title and each child are Form rows, the children indented 20 dp; in a List the children are
- * leading, indented 20 dp, right under the title ([DisclosureRows]).
+ * leading with no spacing, as on Apple. In a Form or a List each child is a row of its own, as on iOS: the
+ * title and each child are Form rows, the children indented 20 dp ([DisclosureRows]).
  *
  * **Supported properties.**
  *   * `title` - header label String (defaults to `""`).
@@ -120,7 +118,7 @@ object DisclosureGroup : ActionUIViewConstruction {
         // In a Form or a List: rows of their own (DisclosureRows). Not passed on to the content.
         val rows = LocalDisclosureRows.current
         CompositionLocalProvider(LocalDisclosureRows provides null) {
-            if (rows?.inForm == true) {
+            if (rows != null) {
                 FormDisclosure(element, modifier, rows.indent, title, expanded, onToggle)
                 return@CompositionLocalProvider
             }
@@ -135,7 +133,7 @@ object DisclosureGroup : ActionUIViewConstruction {
                     DisclosureChevron(expanded)
                 }
                 if (expanded) {
-                    DisclosureContent(element, logger, inList = rows != null)
+                    DisclosureContent(element, logger)
                 }
             }
         }
@@ -144,13 +142,12 @@ object DisclosureGroup : ActionUIViewConstruction {
     /**
      * The expanded content under the title. As SwiftUI lays it out in a VStack (measured on iOS): the stack layout
      * the VStack uses (StackLayout.kt), right under the title row (28.5 tall on iOS, 28 here; disclosure-title-row), centered, 8 apart, not indented, as in GroupBox; one
-     * slot per child, as in VStack. Template rows, and the children in a List ([inList]: rows of their own on iOS),
-     * are leading with no spacing; in a List they are also indented [ROW_INDENT].
+     * slot per child, as in VStack. Template rows are leading with no spacing.
      */
     @Composable
-    private fun DisclosureContent(element: ActionUIElement, logger: ActionUILogger, inList: Boolean) {
+    private fun DisclosureContent(element: ActionUIElement, logger: ActionUILogger) {
         val template = element.template
-        val asRows = template != null || inList
+        val asRows = template != null
         val slots = if (template != null) emptyList()
             else stackSlots(element.children.orEmpty(), liveGroupChildren())
         CompositionLocalProvider(LocalStackAxis provides StackAxis.Vertical) {
@@ -158,7 +155,6 @@ object DisclosureGroup : ActionUIViewConstruction {
                 // Offered no height limit: the content takes its own height, a Spacer its minimum and a
                 // flexible Color its ideal 10 (measured on iOS), not the room the group is offered.
                 modifier = Modifier.fillMaxWidth()
-                    .padding(start = if (inList) ROW_INDENT else 0.dp)
                     .wrapContentHeight(align = Alignment.Top, unbounded = true),
                 content = {
                     // Template (data-driven) mode wins over children, as on Apple.
@@ -170,13 +166,9 @@ object DisclosureGroup : ActionUIViewConstruction {
                         }
                     } else slots.forEach { child ->
                         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                        // A DisclosureGroup among the rows lays its own children out as rows too.
-                        val nested = if (inList && child.type == "DisclosureGroup") DisclosureRows(inForm = false) else null
                         StackSlot(stackChildDataFor(child, horizontal = false)) {
-                            CompositionLocalProvider(LocalDisclosureRows provides nested) {
-                                ProvideTextStyleEnvironment(child.properties, logger) {
-                                    builder.BuildViewWithModifiers(child, Modifier)
-                                }
+                            ProvideTextStyleEnvironment(child.properties, logger) {
+                                builder.BuildViewWithModifiers(child, Modifier)
                             }
                         }
                     }
@@ -209,7 +201,9 @@ object DisclosureGroup : ActionUIViewConstruction {
     ) {
         val logger = LocalActionUILogger.current
         Column(modifier = modifier.fillMaxWidth()) {
-            FormRow(element, Modifier.clickable(enabled = LocalActionUIEnabled.current, onClick = onToggle), indent) {
+            // Not the group's element: the row holds only its title, so the group's own swipe actions, outside this
+            // view, are no swipe row of this FormRow.
+            FormRow(null, Modifier.clickable(enabled = LocalActionUIEnabled.current, onClick = onToggle), indent) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     M3Text(title, modifier = Modifier.weight(1f))
                     DisclosureChevron(expanded)
@@ -249,11 +243,11 @@ object DisclosureGroup : ActionUIViewConstruction {
 }
 
 /**
- * Set for a DisclosureGroup that is a row of a Form ([inForm]; [indent]: how far its title row's content is in
- * from the row's own) or of a List: its title and each child it shows are rows of their own, as on iOS, not one
- * row holding a VStack. Null elsewhere, and for the group's own content.
+ * Set for a DisclosureGroup that is a row of a Form or a List ([indent]: how far its title row's content is in
+ * from the row's own): its title and each child it shows are Form rows of their own, as on iOS, not one row
+ * holding a VStack. Null elsewhere, and for the group's own content.
  */
-internal data class DisclosureRows(val inForm: Boolean, val indent: Dp = 0.dp)
+internal data class DisclosureRows(val indent: Dp = 0.dp)
 
 internal val LocalDisclosureRows = staticCompositionLocalOf<DisclosureRows?> { null }
 
