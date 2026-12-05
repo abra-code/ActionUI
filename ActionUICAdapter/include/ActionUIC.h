@@ -20,6 +20,13 @@
 //  Bool types: the functions use Swift's CBool (= C stdbool.h bool) for all boolean
 //  parameters and return values; the generated header emits `bool`.
 //
+//  Threads: the functions may be called from any thread. Off the main thread, a call that
+//  reads or changes the UI and returns a value waits until the main thread has run it, as do
+//  actionUIRemoveWindow, actionUISetTrustPolicy and, in ActionUIApp.h, opening a window (and
+//  closing one under the SwiftUI App shell); most calls that return nothing are queued and
+//  return at once. So the main thread must never wait for a thread that calls these functions:
+//  both would wait forever.
+//
 
 #ifndef ActionUIC_h
 #define ActionUIC_h

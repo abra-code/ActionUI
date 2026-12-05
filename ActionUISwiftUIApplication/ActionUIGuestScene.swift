@@ -11,8 +11,11 @@
  - Where the system has one window (an iPhone), that window shows the guest's first window; a later
    one is refused with a warning (a guest shows a sheet there instead: actionUIPresentModal), and
    when the guest closes the window shown, the next one takes its place.
- Not done: with no window on screen (macOS, the user closed them all), the guest's new windows open
- only once a window is back.
+ - With no window on screen (macOS, the user closed them all), a window the guest presents opens all the
+   same, with the open-window action a window view kept (ActionUIGuestApp.openWindow).
+ - There is no File > New Window: the guest decides which windows there are, as under the AppKit host.
+   Only the view that showed a window first reports it closed, so a second view of the same window
+   (one the system opened again) closes nothing of the guest's when it goes.
  The app's scene phase reaches the guest's lifecycle handlers.
 */
 
@@ -36,6 +39,11 @@ public struct ActionUIGuestScene: Scene {
         .onChange(of: phase) { old, new in
             app.phaseChanged(from: old, to: new)
         }
+        // No File > New Window: the guest decides which windows there are, as under the AppKit host. The
+        // item would open a second window of the guest's first one.
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+        }
         #else
         WindowGroup {
             GuestWindowView(app: app, windowUUID: .constant(app.windows.first?.id ?? ""))
@@ -55,6 +63,8 @@ enum GuestSceneID {
 struct GuestWindowView: View {
     @ObservedObject var app: ActionUIGuestApp
     @Binding var windowUUID: String
+    /// Which view this is, for the window it owns (ActionUIGuestApp.owners).
+    @State private var token = UUID()
     #if os(macOS) || os(iOS) || os(visionOS)
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
@@ -71,13 +81,21 @@ struct GuestWindowView: View {
             }
         }
         .onAppear {
+            // sceneAppeared() runs the guest's did-finish-launching handler, which may present a window. The
+            // action is stored only after it: stored before, that present would find nothing on screen yet
+            // (this view is shown below) and the fallback would open a second window.
             app.sceneAppeared()
-            app.presented.insert(windowUUID)
+            #if os(macOS)
+            app.openWindow = openWindow
+            #endif
+            show(windowUUID)
             app.opening.remove(windowUUID)
             sync()
         }
         .onDisappear {
-            app.presented.remove(windowUUID)
+            // A second view of a window shown elsewhere (opened again by the system) leaves it alone.
+            guard app.owners[windowUUID] == token else { return }
+            hide(windowUUID)
             #if os(macOS)
             app.closedByUser(windowUUID)
             #endif
@@ -85,6 +103,21 @@ struct GuestWindowView: View {
         .onChange(of: app.windows) {
             sync()
         }
+    }
+
+    /// This view shows `uuid`: on screen, and its owner unless another view shows it already.
+    private func show(_ uuid: String) {
+        app.presented.insert(uuid)
+        if app.owners[uuid] == nil {
+            app.owners[uuid] = token
+        }
+    }
+
+    /// This view no longer shows `uuid`. Off screen only when this view was its owner.
+    private func hide(_ uuid: String) {
+        guard app.owners[uuid] == token else { return }
+        app.owners[uuid] = nil
+        app.presented.remove(uuid)
     }
 
     private var multipleWindows: Bool {
@@ -103,9 +136,9 @@ struct GuestWindowView: View {
             if windowUUID.isEmpty || !multipleWindows {
                 // Nothing shown yet, or the only window: show the guest's first window, if any.
                 if let first = app.windows.first {
-                    app.presented.remove(windowUUID)
+                    hide(windowUUID)
                     windowUUID = first.id
-                    app.presented.insert(first.id)
+                    show(first.id)
                 }
             } else {
                 // Closed by the guest, or restored by the system and never opened by the guest. It
@@ -131,7 +164,7 @@ struct GuestWindowView: View {
             }
         }
         if dismissed {
-            app.presented.remove(windowUUID)
+            hide(windowUUID)
             #if os(macOS) || os(iOS) || os(visionOS)
             dismissWindow(id: GuestSceneID.window, value: windowUUID)
             #endif

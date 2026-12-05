@@ -80,6 +80,10 @@ public final class ActionUIGuestApp: ObservableObject {
         contents = [:]
         presented = []
         opening = []
+        owners = [:]
+        #if os(macOS)
+        openWindow = nil
+        #endif
         notShown = []
         started = false
         launched = false
@@ -100,7 +104,10 @@ public final class ActionUIGuestApp: ObservableObject {
     func present(_ window: Window) {
         contents[window.id] = Self.makeContent(window)
         // As under the AppKit host: on every present, before the window shows.
-        defer { GuestHandlers.windowWillPresent(window.id) }
+        defer {
+            GuestHandlers.windowWillPresent(window.id)
+            openWithNoWindowOnScreen()
+        }
         if let index = windows.firstIndex(where: { $0.id == window.id }) {
             windows[index] = window
         } else {
@@ -112,6 +119,31 @@ public final class ActionUIGuestApp: ObservableObject {
     /// open the guest's windows that are in neither.
     var presented: Set<String> = []
     var opening: Set<String> = []
+
+    /// The view that shows each window UUID on screen, by its token: only that view reports the window
+    /// closed. A second view of the same UUID (a window the system opened again) closes nothing of the
+    /// guest's when it goes.
+    var owners: [String: UUID] = [:]
+
+    #if os(macOS)
+    /// The scene's open-window action, kept from a window view that appeared. With no window on screen (the
+    /// user closed them all), no view is there to open the guest's windows (GuestWindowView's sync), so a
+    /// present uses this. macOS only: on iPadOS and visionOS a scene the system disconnected stays in the
+    /// app switcher, and the guest's windows are not reopened behind the user's back.
+    var openWindow: OpenWindowAction?
+    #endif
+
+    /// Opens the guest's windows not on screen yet when no window is on screen to do it (the user closed
+    /// them all on a Mac). Windows already asked to open are skipped. Once the first view has appeared: until then the scene opens the first window.
+    private func openWithNoWindowOnScreen() {
+        #if os(macOS)
+        guard presented.isEmpty, let openWindow else { return }
+        for window in windows where !presented.contains(window.id) && !opening.contains(window.id) {
+            opening.insert(window.id)
+            openWindow(id: GuestSceneID.window, value: window.id)
+        }
+        #endif
+    }
     /// The windows a one-window device could not show, warned about once each.
     var notShown: Set<String> = []
 
