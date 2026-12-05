@@ -214,7 +214,7 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         minMainDp = if (element.type == "Spacer") {
             maxOf(spacerMinLength(element), num(minKey) ?: 0f)
         } else {
-            listOfNotNull(num(minKey), ownStackRange?.first).maxOrNull()
+            listOfNotNull(num(minKey), ownStackRange?.first, titledGroupBoxMinimum(element, horizontal)).maxOrNull()
         },
         maxMainDp = if (fill) frameCap(element, horizontal) ?: ownStackCap else null,
         fill = fill,

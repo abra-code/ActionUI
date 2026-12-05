@@ -4,7 +4,8 @@
  puts a GroupBox's title above its box. Measured on macOS 27 (the layout parity fixtures): the
  content is inset 5 points on every side, the children are centered and 8 points apart, none next
  to a Spacer (where a VStack of the same views puts none at all), and the box is as large as its children unless one of them
- fills. A title puts the box 17 points lower; here the title label and a 4 px gap do.
+ fills. A title puts the box 17 points lower; here the title label alone does, 18 pixels tall at
+ libadwaita's default font (groupbox-titled-min-width: with a 4 pixel gap below it the content sat 2 lower).
 
  The element widget is a group for assistive technologies, named after the title, which is read once
  (the visible title label has the presentation role).
@@ -23,8 +24,8 @@ let groupBoxMarkerKey = AttachKey<GroupBoxMarker>("actionui-groupbox")
 extension GroupBox: ActionUIAdwaitaRenderer {
     /// The content's inset on every side, measured on macOS 27.
     static let contentPadding = 5
-    /// The gap between the title and the box.
-    static let titleSpacing: Int32 = 4
+    /// The gap between the title and the box: none, the label's own height is macOS's offset.
+    static let titleSpacing: Int32 = 0
 
     static func makeWidget(_ node: RenderNode) -> WidgetPointer {
         let group = groupBox()

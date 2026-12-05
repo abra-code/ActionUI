@@ -2,7 +2,9 @@ package com.abracode.actionui.Common
 
 import com.abracode.actionui.Helpers.gridCellFill
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -240,6 +242,41 @@ class StackChildClassificationTest {
         assertFalse(expandsAlong(untitled, horizontal = true, stackHorizontal = true))
         val nullTitle = element("""{"type":"GroupBox","properties":{"title":null},"children":$fixed}""")
         assertFalse(expandsAlong(nullTitle, horizontal = true, stackHorizontal = true))
+    }
+
+    // iOS: a titled GroupBox is never narrower than its content and inset (groupbox-titled-min-width: content
+    // 150 wide gives 182 of a 200-wide row); its widest sized child counts, a fixed width, a minimum or a stack's.
+    @Test
+    fun `a titled GroupBox is at least its content and inset wide in an HStack`() {
+        fun data(children: String, title: String? = "T") = stackChildDataFor(element(
+            """{"type":"GroupBox","properties":{"title":${title?.let { "\"$it\"" } ?: "null"}},"children":$children}"""), horizontal = true)
+        val fixed = """[{"type":"Color","properties":{"frame":{"width":150,"height":20}}},""" +
+            """{"type":"Color","properties":{"frame":{"minWidth":60,"maxWidth":200}}}]"""
+        assertEquals(182f, data(fixed).minMainDp!!, 0.01f)
+        val stack = """[{"type":"HStack","properties":{"spacing":0},"children":[""" +
+            """{"type":"Color","properties":{"frame":{"width":40}}},{"type":"Color","properties":{"frame":{"minWidth":30,"maxWidth":90}}}]}]"""
+        assertEquals(102f, data(stack).minMainDp!!, 0.01f)
+        assertNull("text gives no width", data("""[{"type":"Text","properties":{"text":"x"}}]""").minMainDp)
+        assertNull("along a VStack", stackChildDataFor(element(
+            """{"type":"GroupBox","properties":{"title":"T"},"children":$fixed}"""), horizontal = false).minMainDp?.takeIf { it > 0f })
+    }
+
+    // SwiftUI's frame answers for the box (measured on macOS: framed maxWidth 100 it is 100 at any offer, framed
+    // minWidth 50 it is 50 offered nothing); its padding is inside its frame and adds to it; a nested titled box
+    // is its own minimum; a template's rows replace the children.
+    @Test
+    fun `a titled GroupBox minimum follows its frame, padding, nesting and template`() {
+        val content = """[{"type":"Color","properties":{"frame":{"width":150,"height":20}}}]"""
+        fun data(props: String, children: String = content, extra: String = "") = stackChildDataFor(element(
+            """{"type":"GroupBox","properties":{"title":"T"$props},"children":$children$extra}"""), horizontal = true)
+        assertEquals(100f, data(""","frame":{"maxWidth":100}""").minMainDp!!, 0.01f)
+        assertEquals(182f, data(""","frame":{"maxWidth":300}""").minMainDp!!, 0.01f)
+        assertEquals(182f, data(""","frame":{"maxWidth":"infinity"}""").minMainDp!!, 0.01f)
+        assertEquals(50f, data(""","frame":{"minWidth":50}""").minMainDp!!, 0.01f)
+        assertEquals(202f, data(""","padding":10""").minMainDp!!, 0.01f)
+        val nested = """[{"type":"GroupBox","properties":{"title":"Inner"},"children":$content}]"""
+        assertEquals(214f, data("", nested).minMainDp!!, 0.01f)
+        assertNull("template", data("", content, ""","template":{"type":"Text","properties":{"text":"x"}}""").minMainDp)
     }
 
     // With a safeAreaInset the element is its content (with its frame) plus the spacing and the inset

@@ -171,6 +171,31 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
         ranges.sumOf { it.second.toDouble() }.toFloat() + gaps + inset
 }
 
+/**
+ * The least width a GroupBox with a title takes in an HStack: its widest child that the tree sizes (a
+ * fixed width, a frame minimum, a stack's minimum) plus the inset on both sides, as SwiftUI never makes it
+ * narrower than its content (measured on iOS, groupbox-titled-min-width: content 150 wide gives 182 of a
+ * 200-wide row). Its own padding adds to it (inside its frame); a finite frame maximum caps it, and a frame
+ * width or minimum replaces it, as SwiftUI's frame answers so (measured on macOS: a titled GroupBox 160 wide
+ * framed maxWidth 100 is 100 at any offer, framed minWidth 50 is 50 when offered nothing). Null for one
+ * without a title (stackRange sizes it), along a vertical axis, built from a template, or when no child
+ * gives a width.
+ */
+internal fun titledGroupBoxMinimum(element: ActionUIElement, horizontal: Boolean): Float? {
+    if (element.type != "GroupBox" || !horizontal || element.properties.string("title") == null) return null
+    val frame = element.properties?.get("frame") as? JsonObject
+    if (frame?.get("width") != null || frame?.get("minWidth") != null || element.template != null) return null
+    val widths = element.children.orEmpty().mapNotNull { child ->
+        val childFrame = child.properties?.get("frame") as? JsonObject
+        val fixed = (childFrame?.get("width") as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)?.toFloat()
+        val minimum = (childFrame?.get("minWidth") as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)?.toFloat()
+        fixed ?: minimum ?: stackRange(child, horizontal = true)?.first ?: titledGroupBoxMinimum(child, horizontal = true)
+    }
+    val least = widths.maxOrNull()?.let { it + 2 * GROUP_BOX_INSET + (element.properties?.let { paddingAlong(it, true) } ?: 0f) }
+        ?: return null
+    return frameCap(element, horizontal)?.let { minOf(it, least) } ?: least
+}
+
 /** A GroupBox's inset around its content (dp), the same on iOS (measured: content 16 in from each edge). */
 internal const val GROUP_BOX_INSET = 16f
 
