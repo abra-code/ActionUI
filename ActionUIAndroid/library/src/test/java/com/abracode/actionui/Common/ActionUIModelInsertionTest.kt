@@ -339,6 +339,39 @@ class ActionUIModelInsertionTest {
         assertThrows(InsertError.ViewNotFound::class.java) { ActionUIModel.removeElement(viewID = 4) }
     }
 
+    /** Loads VStack 1 holding VStack 2 (holding Text 10) and Text 11. */
+    private fun loadNestedStack() {
+        ActionUIModel.loadDescription(
+            ActionUIElement(
+                id = 1, type = "VStack",
+                children = listOf(ActionUIElement(id = 2, type = "VStack", children = listOf(text(10))), text(11)),
+            ),
+            windowUUID = "",
+        )
+    }
+
+    @Test
+    fun `removing a stack takes along what was inserted into it`() {
+        loadNestedStack()
+        ActionUIModel.insertElement(parentID = 2, element = text(20))
+        ActionUIModel.removeElement(viewID = 2)
+        assertFalse(viewModels().containsKey(10))
+        assertFalse(viewModels().containsKey(20))
+        // Its id is free again.
+        ActionUIModel.insertElement(parentID = 1, element = text(20))
+        assertEquals(listOf(11, 20), effectiveChildren(1))
+    }
+
+    @Test
+    fun `removing a stack keeps an id an earlier removal freed and another insert reused`() {
+        loadNestedStack()
+        ActionUIModel.removeElement(viewID = 10)
+        ActionUIModel.insertElement(parentID = 1, element = text(10))
+        ActionUIModel.removeElement(viewID = 2)
+        assertTrue(viewModels().containsKey(10))
+        assertEquals(listOf(11, 10), effectiveChildren(1))
+    }
+
     // ---- round trip ----
 
     @Test

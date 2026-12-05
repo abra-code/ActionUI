@@ -472,7 +472,9 @@ class WindowModel(
         // A LoadableView inside the removed subtree takes the content it loaded along,
         // and its ownership record goes too, as on Apple: a record left behind would let
         // a later LoadableView with the same id remove models that now belong to others.
-        val descendantIDs = collectAllElementIDs(location.removedElement).toMutableSet()
+        // The subtree as it is now, not as loaded: elements inserted inside it go with it, and an
+        // element removed from it earlier may have had its id reused elsewhere, which must stay.
+        val descendantIDs = collectEffectiveElementIDs(location.removedElement).toMutableSet()
         for (id in descendantIDs.toList()) descendantIDs += collectAndRemoveSubViewIDs(id)
         for (id in descendantIDs) viewModels.remove(id)
         transitionPlayedIDs.removeAll(descendantIDs)
@@ -571,6 +573,24 @@ class WindowModel(
         fun walk(e: ActionUIElement) {
             if (e.id > 0) ids.add(e.id)
             e.subElements().forEach { walk(it) }
+        }
+        walk(element)
+        return ids
+    }
+
+    /**
+     * Every positive element id within [element]'s subtree in the effective tree (each
+     * container's override, else the authored one): the subtree as it is on screen now. Used for
+     * cascade cleanup on removal. Mirrors Swift's `collectEffectiveElementIDs(in:)`.
+     */
+    private fun collectEffectiveElementIDs(element: ActionUIElement): Set<Int> {
+        val ids = mutableSetOf<Int>()
+        fun walk(e: ActionUIElement) {
+            if (e.id > 0) ids.add(e.id)
+            effectiveFlatContainer(e, "children").forEach { walk(it) }
+            effectiveFlatContainer(e, "destinations").forEach { walk(it) }
+            effectiveRowsContainer(e, "rows").forEach { row -> row.forEach { walk(it) } }
+            nonInsertableSubElements(e).forEach { walk(it) }
         }
         walk(element)
         return ids
