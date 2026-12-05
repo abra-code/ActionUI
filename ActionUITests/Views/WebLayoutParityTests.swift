@@ -113,7 +113,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - scrollview: a ScrollView's share along its axis grows with its content, its content is not offered the ScrollView's size across the axis, and an unframed Color in it collapses (vertical) or fills the rest (horizontal), where SwiftUI shares the axis like a Color, sizes across to the content, and gives the content its ideal length
     /// - overflow: a stack wider than its frame (children whose minimums add up to more than the room) starts at the frame's leading edge and spills over the trailing one, where SwiftUI centers it in the frame and it spills over both edges
     /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
-    /// - textfield: a TextEditor framed to a height is drawn taller than its frame (the next view starts below it), and a TextField in a frame with a finite maxHeight keeps its own height, where SwiftUI keeps the editor in its frame and gives the framed field the frame's maximum
+    /// - textfield: a TextEditor framed to a height is drawn taller than its frame (the next view starts below it), where SwiftUI keeps the editor in its frame
     /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
         "contentunavailable-width-600": "padding",
@@ -212,10 +212,10 @@ final class WebLayoutParityTests: XCTestCase {
         "table-empty-in-vstack": "minimum",
         "table-empty-padded-in-vstack": "minimum",
         "texteditor-fixed-height-fills-width": "textfield",
-        "textfield-max-height-fills-width": "textfield",
         "vstack-default-spacing-around-lazyhgrid": "lazygrid",
         "vstack-default-spacing-around-lazyvgrid": "lazygrid",
         "vstack-ideal-exact-height-top": "ideal",
+        "zstack-spacer-in-scrollview": "scrollview",
     ]
 
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.

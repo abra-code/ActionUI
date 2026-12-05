@@ -1,0 +1,5 @@
+{"type": "VStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 300, "height": 300}}, "children": [
+  {"type": "ZStack", "id": 2, "children": [{"type": "Spacer", "id": 3, "properties": {"frame": {"width": 40, "height": 40}}}],
+   "background": {"type": "Color", "id": 4, "properties": {"color": "#00FF00"}}},
+  {"type": "Color", "id": 5, "properties": {"color": "#0000FF", "frame": {"width": 20, "height": 20}}}
+]}

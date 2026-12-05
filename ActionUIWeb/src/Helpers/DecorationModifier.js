@@ -41,6 +41,8 @@
 //   * An overlay receives pointer events where its content sits (faithful to a
 //     default SwiftUI .overlay, which is hit-testable).
 
+import { syncDecoratedExtent } from "../Common/ModifierResolver.js";
+
 // SwiftUI alignment -> [align-items (cross/vertical), justify-content (main/
 // horizontal)] for the flex decoration layer (default flex-direction: row).
 const DECO_ALIGN = {
@@ -98,7 +100,9 @@ export function applyDecorations(node, element, properties, ctx) {
     // Hand the parent-layout role to the wrapper (the new direct child of the parent):
     // fill classes (parent's `> .aui-fill-*` selectors) and a fixed frame's
     // flex-shrink. The element fills the wrapper via the grid item's default stretch.
-    for (const cls of ["aui-fill-width", "aui-fill-height", "aui-expands-w", "aui-expands-h"]) {
+    // The fill classes come from the element's own frame and move for good; the expansion and cap classes
+    // come from its extent pass, which can run again (refreshExpansion), so they are mirrored instead.
+    for (const cls of ["aui-fill-width", "aui-fill-height"]) {
         if (node.classList.contains(cls)) {
             node.classList.remove(cls);
             wrapper.classList.add(cls);
@@ -108,6 +112,9 @@ export function applyDecorations(node, element, properties, ctx) {
         wrapper.style.flexShrink = node.style.flexShrink;
         node.style.flexShrink = "";
     }
+    // And what its extent pass decided: expansion, a cap with its sizes, the extent (ModifierResolver.js).
+    wrapper.auiCarrier = node;
+    syncDecoratedExtent(wrapper);
 
     // DOM order is cosmetic (z-index decides paint), but keep it intuitive:
     // background, element, overlay.

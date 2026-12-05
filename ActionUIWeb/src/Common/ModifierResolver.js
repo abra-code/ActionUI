@@ -680,11 +680,39 @@ function markClass(node, name) {
     node.auiMarks.classes.push(name);
 }
 
+// A decoration wrapper (DecorationModifier.js) stands in its carrier's place in the parent's layout, so it
+// carries what the carrier's extent pass decided: the expansion and cap classes, the max sizes and the extent
+// itself. A ZStack holding only a Spacer framed maxWidth 50 is capped at 50; with a background, the wrapper
+// had no cap and the parent VStack left it 0 wide (measured on macOS and iOS, zstack-spacer-max-width).
+// What the last sync added is taken off first, so a refresh (refreshExpansion) does not leave a stale mark.
+export function syncDecoratedExtent(wrapper) {
+    const carrier = wrapper.auiCarrier;
+    if (!carrier) return;
+    for (const name of wrapper.auiMirrored ?? []) wrapper.classList.remove(name);
+    wrapper.auiMirrored = [];
+    for (const name of ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height"]) {
+        if (carrier.classList.contains(name) && !wrapper.classList.contains(name)) {
+            wrapper.classList.add(name);
+            wrapper.auiMirrored.push(name);
+        }
+    }
+    // With the cap goes the frame's minimum: the stacks' cap rules set min-width/min-height 0 and a flex basis
+    // of 0, so without it the wrapper shrinks below the carrier, which spills out of its decorations.
+    const capWidth = carrier.classList.contains("aui-cap-width");
+    const capHeight = carrier.classList.contains("aui-cap-height");
+    wrapper.style.maxWidth = capWidth ? carrier.style.maxWidth : "";
+    wrapper.style.minWidth = capWidth ? (carrier.style.minWidth ?? "") : "";
+    wrapper.style.maxHeight = capHeight ? carrier.style.maxHeight : "";
+    wrapper.style.minHeight = capHeight ? (carrier.style.minHeight ?? "") : "";
+    wrapper.auiExtent = carrier.auiExtent;
+}
+
 // After a child is inserted into or removed from `container` at run time: its extent pass runs
 // again, and each ancestor's, stack or frame box, up the tree, as the marks made at build time
 // no longer hold (a Text inserted beside a capped Color makes its stack unbounded again).
 export function refreshExpansion(container) {
     for (let node = container; node && node.nodeType === 1; node = node.parentNode) {
+        if (node.auiCarrier) syncDecoratedExtent(node);
         if (node.auiPass) markExpansion(node, node.auiPass.inset);
         if (node.auiBoxPass) markBoxExtent(node);
     }
