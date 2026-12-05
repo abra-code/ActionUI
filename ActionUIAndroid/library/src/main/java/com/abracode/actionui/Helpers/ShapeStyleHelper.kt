@@ -20,7 +20,8 @@ import kotlinx.serialization.json.JsonObject
  * Apple's shape builders (`ActionUI/Views/Rectangle.swift` et al.) resolve in
  * this order: a resolvable `fill` wins; otherwise a resolvable `stroke` is used;
  * otherwise the bare shape is rendered, which SwiftUI fills with its foreground
- * style (`.primary`). [resolveShapePaint] reproduces that fall-through exactly -
+ * style (an author's `foregroundStyle` on the shape or an ancestor, else
+ * `.primary`). [resolveShapePaint] reproduces that fall-through exactly -
  * including the subtle case where a *present-but-unresolvable* `fill` falls
  * through to `stroke` (Apple only enters the fill branch when the color
  * resolves).
@@ -33,8 +34,8 @@ import kotlinx.serialization.json.JsonObject
  * captures it from `MaterialTheme.colorScheme`), and literal named / `#RRGGBB` /
  * `#RRGGBBAA` hex fall through to `parseColor` - the same combined vocabulary the
  * universal `background` modifier now accepts. A genuinely unknown color still
- * warns and falls back to the [defaultColor] (the theme's foreground analog,
- * SwiftUI's `.primary` for an unstyled shape).
+ * warns and falls back to the [defaultColor] (the inherited foreground style,
+ * else the theme's analog of SwiftUI's `.primary`).
  */
 
 /** A resolved shape paint: a [color] applied either as a fill or as a stroke. */
@@ -50,8 +51,8 @@ internal data class ShapePaint(
  *
  * @param defaultColor the color used for a bare shape (no `fill`/`stroke`) or
  *   when a provided color string can't be parsed - the builder passes the
- *   theme's foreground analog (e.g. `MaterialTheme.colorScheme.onSurface`),
- *   matching SwiftUI's `.primary` default for an unstyled shape.
+ *   author's inherited foregroundStyle, else `MaterialTheme.colorScheme.onSurface`
+ *   (SwiftUI fills an unstyled shape with its foreground style, `.primary` by default).
  * @param colorScheme the active `MaterialTheme.colorScheme`, captured by the
  *   builder so a semantic `fill`/`stroke` (e.g. `"tint"`, `"fill.tertiary"`)
  *   resolves to its adaptive Material role. `null` resolves literal colors only.

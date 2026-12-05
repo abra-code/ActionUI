@@ -2,6 +2,7 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Spacer as LayoutSpacer
 import com.abracode.actionui.Common.fillOfferedOrIdeal
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.LocalActionUILogger
+import com.abracode.actionui.Helpers.LocalActionUIForegroundStyled
 import com.abracode.actionui.Helpers.resolveShapePaint
 
 /**
@@ -52,10 +54,11 @@ internal fun ShapeView(
 ) {
     val props = element.properties
     val logger = LocalActionUILogger.current
-    // SwiftUI fills an unstyled shape with `.primary`; onSurface is its analog.
+    // SwiftUI fills an unstyled shape with its foreground style: an author's foregroundStyle on the
+    // shape or an ancestor, else `.primary`, whose analog is onSurface.
     val colorScheme = MaterialTheme.colorScheme
-    val defaultColor = colorScheme.onSurface
-    val paint = remember(props, colorScheme) { resolveShapePaint(props, defaultColor, logger, colorScheme) }
+    val defaultColor = if (LocalActionUIForegroundStyled.current) LocalContentColor.current else colorScheme.onSurface
+    val paint = remember(props, colorScheme, defaultColor) { resolveShapePaint(props, defaultColor, logger, colorScheme) }
 
     LayoutSpacer(
         modifier = modifier.fillOfferedOrIdeal().drawBehind {
