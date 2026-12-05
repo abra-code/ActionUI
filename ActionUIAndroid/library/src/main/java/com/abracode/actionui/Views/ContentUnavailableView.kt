@@ -40,7 +40,8 @@ import com.abracode.actionui.Helpers.stringProperty
  *     runtime value when set.
  *   * `description` - optional secondary text.
  *   * `search` - when `true`, shows the search empty-state message built by
- *     [contentUnavailableSearchText]; `title`/`description` are then ignored.
+ *     [contentUnavailableSearchText] and SwiftUI's description under it
+ *     ([CONTENT_UNAVAILABLE_SEARCH_DESCRIPTION]); `title`/`description` are then ignored.
  *   * `query` - the search term shown in the search message (also settable via
  *     the runtime value).
  *   * `systemImage` - a large hero SF Symbol above the title, drawn through the
@@ -80,7 +81,7 @@ object ContentUnavailableView : ActionUIViewConstruction {
         val description: String?
         if (isSearch) {
             title = contentUnavailableSearchText(runtimeValue ?: props?.stringProperty("query") ?: "")
-            description = null
+            description = CONTENT_UNAVAILABLE_SEARCH_DESCRIPTION
         } else {
             title = runtimeValue ?: props?.stringProperty("title") ?: "No Content"
             description = props?.stringProperty("description")
@@ -135,8 +136,12 @@ object ContentUnavailableView : ActionUIViewConstruction {
 
 /**
  * The search empty-state message: `"No Results"` when [query] is empty, else
- * `"No Results for \"<query>\""` - the Android text form of SwiftUI's
- * `ContentUnavailableView.search` / `.search(text:)`. Pure and unit-testable.
+ * "No Results for" the query in curly quotes, as SwiftUI's
+ * `ContentUnavailableView.search` / `.search(text:)` titles it (the Linux renderer does the same).
+ * Pure and unit-testable.
  */
 internal fun contentUnavailableSearchText(query: String): String =
-    if (query.isEmpty()) "No Results" else "No Results for \"$query\""
+    if (query.isEmpty()) "No Results" else "No Results for \u201C$query\u201D"
+
+/** The search variant's description, as SwiftUI shows it under the title (English, as on Linux). */
+internal const val CONTENT_UNAVAILABLE_SEARCH_DESCRIPTION = "Check the spelling or try a new search."

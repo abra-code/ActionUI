@@ -60,7 +60,8 @@ class ContentUnavailableViewTest {
     @Test
     fun `search text reflects the query`() {
         assertEquals("No Results", contentUnavailableSearchText(""))
-        assertEquals("No Results for \"planets\"", contentUnavailableSearchText("planets"))
+        assertEquals("No Results for \u201Cplanets\u201D", contentUnavailableSearchText("planets"))
+        assertEquals("Check the spelling or try a new search.", CONTENT_UNAVAILABLE_SEARCH_DESCRIPTION)
     }
 
     @Test
