@@ -46,6 +46,11 @@ fn main() {
 
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     // On Linux the add-on is part of libActionUI.so: the host-surface feature links nothing more there.
+    // A guest (iOS always; macOS with the guest feature) is linked by the app that starts it, with
+    // ActionUI and the SwiftUI App shell (ActionUISwiftUIApplication): nothing is linked here.
+    if target_os == "ios" || env::var_os("CARGO_FEATURE_GUEST").is_some() {
+        return;
+    }
     match target_os.as_str() {
         "macos" => link_frameworks(),
         "linux" => link_library(),

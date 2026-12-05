@@ -5,7 +5,8 @@
 // https://polyformproject.org/licenses/small-business/1.0.0
 
 //! Native user interfaces described in JSON and driven from Rust, through ActionUI: SwiftUI
-//! on macOS, GTK and libadwaita on Linux.
+//! on macOS and iOS, GTK and libadwaita on Linux, WinUI on Windows. On iOS the program is a guest in
+//! an app that starts it (the SwiftUI App shell runs the app; see `App::present_window_from_resource`).
 //!
 //! The interface (windows, controls, the menu bar) is ActionUI JSON. The program reacts
 //! to named actions and reads and writes element values by their integer IDs.
@@ -45,10 +46,15 @@
 //! A panic in a handler is caught and written to standard error and to ActionUI's log,
 //! and the application keeps running.
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows", all(target_os = "android", feature = "host-surface"))))]
+// A guest has no App::run (the app that starts it runs the loop), and docs written for the
+// other hosts link to it: rendered as plain text there instead of a warning each.
+#![cfg_attr(any(target_os = "ios", feature = "guest"), allow(rustdoc::broken_intra_doc_links))]
+
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", all(target_os = "android", feature = "host-surface"))))]
 compile_error!(
-    "the actionui crate supports macOS, Linux and Windows, and Android with the host-surface feature only; put the \
-     dependency under [target.'cfg(any(target_os = \"macos\", target_os = \"linux\", target_os = \"windows\"))'.dependencies] \
+    "the actionui crate supports macOS, iOS (as a guest), Linux and Windows, and Android with the host-surface feature \
+     only; put the dependency under \
+     [target.'cfg(any(target_os = \"macos\", target_os = \"ios\", target_os = \"linux\", target_os = \"windows\"))'.dependencies] \
      (and, for a HostSurface client on Android, target_os = \"android\" with features = [\"host-surface\"])"
 );
 
@@ -56,46 +62,48 @@ compile_error!(
 // HostSurface elements (libactionui_hostsurface.so), so only the host_surface module, the errors
 // and main_thread::dispatch exist.
 
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 mod app;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub mod config;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 mod dialog;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "android"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", target_os = "android"))]
 mod error;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "android"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", target_os = "android"))]
 mod ffi;
-#[cfg(all(feature = "host-surface", any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "android")))]
+#[cfg(all(feature = "host-surface", any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", target_os = "android")))]
 pub mod host_surface;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub mod log;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "android"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", target_os = "android"))]
 pub mod main_thread;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+// Not in a guest (iOS, or the guest feature): the SwiftUI App shell has no application-modal alert or file
+// panels (a guest shows an alert in its window: Window::present_alert).
+#[cfg(all(any(target_os = "macos", target_os = "linux", target_os = "windows"), not(feature = "guest")))]
 pub mod panels;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub mod trust;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 mod window;
 
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub use app::{ActionContext, App};
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub use config::{configuration, configure};
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub use dialog::{ButtonRole, DialogButton, InsertPosition, ModalStyle};
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "android"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", target_os = "android"))]
 pub use error::{Error, Result};
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub use log::LogLevel;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub use trust::{Capability, Origin, Source, Trust, TrustPolicy, clear_trust_policy, set_trust_policy};
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub use window::{ContentSizeLimits, Window};
 
 /// The version of the ActionUI library linked into this program.
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
 pub fn version() -> String {
     unsafe { ffi::take_string(actionui_sys::actionUIGetVersion()) }.unwrap_or_default()
 }
@@ -115,6 +123,12 @@ pub fn running_from_bundle() -> bool {
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub fn running_from_bundle() -> bool {
     false
+}
+
+/// Whether this program was started from inside an application bundle: always on iOS.
+#[cfg(target_os = "ios")]
+pub fn running_from_bundle() -> bool {
+    true
 }
 
 #[cfg(target_os = "macos")]

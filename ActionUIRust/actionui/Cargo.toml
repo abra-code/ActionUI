@@ -1,6 +1,6 @@
 [package]
 name = "actionui"
-description = "Native macOS, Linux and Windows user interfaces described in JSON, driven from Rust, through ActionUI"
+description = "Native macOS, iOS, Linux and Windows user interfaces described in JSON, driven from Rust, through ActionUI"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,11 +9,15 @@ repository.workspace = true
 
 [features]
 # The HostSurface element and actionui::host_surface: a part of the window drawn by the program
-# with its own renderer. macOS, Linux and Windows (and Android, as a client only).
+# with its own renderer. macOS, iOS, Linux and Windows (and Android, as a client only).
 host-surface = ["actionui-sys/host-surface"]
 # actionui::host_surface::wgpu_surface: a wgpu surface on a HostSurface, and a device and frame
 # handling that work wherever the element does.
 wgpu = ["host-surface", "dep:wgpu"]
+# A guest: logic in an app whose own code starts it and links ActionUI (the SwiftUI App shell,
+# ActionUISwiftUIApplication). Nothing is linked from here, and App::run does not exist: the app runs.
+# Always so on iOS; on macOS for a guest in an app built with Xcode.
+guest = ["actionui-sys/guest"]
 
 [dependencies]
 actionui-sys = { path = "../actionui-sys", version = "0.10.0" }

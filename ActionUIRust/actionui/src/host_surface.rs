@@ -6,7 +6,7 @@
 
 //! The `HostSurface` element: a part of the window that the program draws with its own
 //! renderer (Metal, wgpu, ...), while ActionUI does the rest of the window. Needs the
-//! `host-surface` feature (macOS, Linux, Windows and Android); on macOS `App::new` registers the element.
+//! `host-surface` feature (macOS, iOS, Linux, Windows and Android); on macOS and iOS `App::new` registers the element.
 //!
 //! ActionUI JSON places the element and names it:
 //!
@@ -706,7 +706,7 @@ unsafe extern "C" fn on_input(
 
 /// Registers the element; called by [`App::new`]. On Linux libActionUI.so registers it itself, on Windows
 /// ActionUI.dll.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(crate) fn register_element() {
     unsafe { sys::ActionUIHostSurface_register() };
 }

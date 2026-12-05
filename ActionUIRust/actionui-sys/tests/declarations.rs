@@ -220,7 +220,7 @@ fn header_signatures(linked_dir: &Path) -> Signatures {
 
 /// The lines of src/lib.rs compiled on this system: without the `extern` blocks marked
 /// `#[cfg(target_os = "windows")]` (this test runs on macOS and Linux only) and, off macOS,
-/// those marked `#[cfg(target_os = "macos")]`.
+/// those marked `#[cfg(target_os = "macos")]` or Apple only (`#[cfg(any(target_os = "macos", target_os = "ios"))]`).
 fn compiled_rust_lines() -> Vec<&'static str> {
     let mut lines = Vec::new();
     let mut skipped_next = false;
@@ -231,7 +231,9 @@ fn compiled_rust_lines() -> Vec<&'static str> {
             continue;
         }
         if line == "#[cfg(target_os = \"windows\")]"
-            || (cfg!(not(target_os = "macos")) && line == "#[cfg(target_os = \"macos\")]")
+            || (cfg!(not(target_os = "macos"))
+                && (line == "#[cfg(target_os = \"macos\")]"
+                    || line == "#[cfg(any(target_os = \"macos\", target_os = \"ios\"))]"))
         {
             skipped_next = true;
             continue;

@@ -6,12 +6,13 @@
 
 //! Raw declarations of the ActionUI C functions, and the link setup for what implements
 //! them: the static frameworks on macOS, `libActionUI.so` from the ActionUI library
-//! package on Linux. No logic lives here; use the `actionui` crate.
+//! package on Linux. A guest (iOS, or the `guest` feature) links nothing: the app that starts it links
+//! ActionUI. No logic lives here; use the `actionui` crate.
 //!
 //! The declarations are written by hand, so a build needs no C header parser (bindgen
 //! and libclang). `tests/declarations.rs` compares this file with the frameworks'
 //! generated headers on macOS, and with the package's C headers on Linux, and fails on
-//! any difference. Declarations Linux lacks are in blocks marked macOS only.
+//! any difference. Declarations Linux lacks are in blocks marked Apple only (macOS and iOS).
 //!
 //! Rules that hold for every function, unless its comment says otherwise:
 //! - Strings are null-terminated UTF-8.
@@ -23,11 +24,11 @@
 
 // On Android only the HostSurface declarations are used (libactionui_hostsurface.so); the C
 // adapter's are declared but never called, so nothing links them.
-#![cfg(any(target_os = "macos", target_os = "linux", target_os = "windows", all(target_os = "android", feature = "host-surface")))]
+#![cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", all(target_os = "android", feature = "host-surface")))]
 #![allow(non_snake_case)]
 
 /// The HostSurface add-on: an element the program draws into with its own renderer.
-#[cfg(all(feature = "host-surface", any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "android")))]
+#[cfg(all(feature = "host-surface", any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", target_os = "android")))]
 pub mod host_surface;
 
 use std::ffi::{c_char, c_int, c_void};
@@ -189,13 +190,13 @@ unsafe extern "C" {
     pub fn actionUIDismissToast(windowUUID: *const c_char);
 }
 
-// MARK: - ActionUICAdapter, macOS only
+// MARK: - ActionUICAdapter, Apple only
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 #[rustfmt::skip] // tests/declarations.rs reads one declaration per line
 unsafe extern "C" {
-    /// Returns a retained `NSHostingController`; the caller owns it. For hosts that
-    /// create their own windows. Main thread only.
+    /// Returns a retained `NSHostingController` on macOS, a retained `UIView` (the hosting controller's view)
+    /// on iOS; the caller owns it. For hosts that create their own windows. Main thread only.
     pub fn actionUILoadHostingControllerFromURL(urlString: *const c_char, windowUUID: *const c_char, isContentView: bool) -> *mut c_void;
 }
 
@@ -273,7 +274,7 @@ unsafe extern "C" {
     pub fn actionUIRemoteRevokeTokensWithLabel(label: *const c_char);
     pub fn actionUIRemoteSetLimits(connections: isize, authenticationTimeoutSeconds: f64, unauthenticatedLargeLines: isize) -> bool;
     pub fn actionUIRemoteMintScopedToken(label: *const c_char, windowsJSON: *const c_char, valuesOnly: bool, outToken: *mut c_char, outTokenSize: isize) -> bool;
-    pub fn actionUIRemoteSetMethodPolicy(callback: Option<unsafe extern "C" fn(context: *mut c_void, method: *const c_char, paramsJSON: *const c_char, tokenLabel: *const c_char) -> bool>, context: *mut c_void) -> bool;
+    pub fn actionUIRemoteSetMethodPolicy(callback: Option<unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char, *const c_char) -> bool>, context: *mut c_void) -> bool;
     pub fn actionUIRemoteSetMethodPolicyValuesOnly() -> bool;
     pub fn actionUIRemoteIsValuesOnlyMethod(method: *const c_char) -> bool;
     pub fn actionUIRemoteSetRequiresToken(required: bool) -> bool;

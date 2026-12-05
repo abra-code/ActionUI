@@ -1,6 +1,6 @@
 [package]
 name = "actionui-sys"
-description = "Raw C declarations and link setup for the ActionUI native UI library (macOS, Linux and Windows)"
+description = "Raw C declarations and link setup for the ActionUI native UI library (macOS, iOS, Linux and Windows)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,3 +13,5 @@ build = "build.rs"
 # Links the ActionUIHostSurface add-on and declares its C interface (actionui_sys::host_surface).
 # On macOS build_frameworks.sh builds the add-on's framework; on Linux it is part of libActionUI.so.
 host-surface = []
+# A guest in an app that links ActionUI itself (the SwiftUI App shell): links nothing. Always so on iOS.
+guest = []

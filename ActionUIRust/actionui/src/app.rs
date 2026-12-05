@@ -92,6 +92,7 @@ thread_local! {
 }
 
 static APP_CREATED: AtomicBool = AtomicBool::new(false);
+#[cfg(not(any(target_os = "ios", feature = "guest")))]
 static APP_RUNNING: AtomicBool = AtomicBool::new(false);
 
 fn event_handler(select: impl FnOnce(&Handlers) -> Option<EventHandler>) -> Option<EventHandler> {
@@ -268,7 +269,7 @@ impl App {
             sys::actionUISetDefaultActionHandler(Some(action_trampoline));
         }
         // The add-on's element must be registered before the first ActionUI JSON loads.
-        #[cfg(all(feature = "host-surface", target_os = "macos"))]
+        #[cfg(all(feature = "host-surface", any(target_os = "macos", target_os = "ios")))]
         crate::host_surface::register_element();
         Ok(App::token())
     }
@@ -327,6 +328,10 @@ impl App {
     ///
     /// Panics when the event loop is already running, as when a handler calls it: a second
     /// loop would start inside that handler and the rest of the handler would never run.
+    ///
+    /// Not in a guest (iOS, or the `guest` feature): the app that starts the guest runs the loop, and the
+    /// guest's start function returns to it.
+    #[cfg(not(any(target_os = "ios", feature = "guest")))]
     pub fn run(self) -> ! {
         assert!(!APP_RUNNING.swap(true, Ordering::SeqCst), "App::run was called while the application is already running");
         unsafe { sys::actionUIAppRun() };
@@ -365,6 +370,19 @@ impl App {
         let title = ffi::optional_cstring("window title", title)?;
         unsafe { sys::actionUIAppLoadAndPresentWindow(url.as_ptr(), uuid.as_ptr(), ffi::optional_ptr(&title)) };
         Ok(window)
+    }
+
+    /// Opens a window showing a JSON file among the app's resources, by its name (`"Root.json"`): a
+    /// guest on a phone cannot know where its app's bundle is. The SwiftUI App shell looks it up in the
+    /// resource folder, then the app's bundle; the file is the app's own, so its content is trusted.
+    /// Guests only (iOS, or the `guest` feature).
+    #[cfg(any(target_os = "ios", feature = "guest"))]
+    pub fn present_window_from_resource(&self, name: &str, title: Option<&str>) -> Result<Window> {
+        // A name only: a path or an address would not be one of the app's own files, which this is for.
+        if name.trim().is_empty() || name.starts_with('/') || name.contains(':') {
+            return Err(Error::ActionUI(format!("'{name}' is not the name of a resource of the app")));
+        }
+        self.present_window_from_url(name, title)
     }
 
     /// Opens a window showing ActionUI JSON held in a string, typically one compiled into
