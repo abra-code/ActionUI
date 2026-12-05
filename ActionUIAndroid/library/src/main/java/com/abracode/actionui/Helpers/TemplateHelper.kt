@@ -1,6 +1,5 @@
 package com.abracode.actionui.Helpers
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
@@ -14,7 +13,6 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.ViewModel
-import com.abracode.actionui.Common.applyCommonProperties
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -287,7 +285,8 @@ object TemplateHelper {
         val substituted = substituteElement(template, row, logger)
         val builder = ActionUIRegistry.lookup(substituted.type) ?: return
         CompositionLocalProvider(LocalTemplateContext provides TemplateContext(parentID, rowIndex, row)) {
-            // Template rows build through BuildView directly (not BuildViewWithModifiers), so the
+            // Template rows build through the modifier pipeline without BuildViewWithModifiers's view-model
+            // merge (BuildTemplateRowWithModifiers), so the
             // runtime-reactive environment normally provided there is provided here too, off the
             // substituted row properties: foregroundStyle/tint and disabled/hidden, all via the
             // single ProvideReactiveEnvironment (ReactiveEnvironment.kt). disabled/hidden given as
@@ -295,7 +294,7 @@ object TemplateHelper {
             // they can differ per row.
             ProvideTextStyleEnvironment(substituted.properties, logger) {
                 ProvideReactiveEnvironment(substituted.properties, logger) {
-                    builder.BuildView(substituted, baseModifier.then(Modifier.applyCommonProperties(substituted.properties, logger, MaterialTheme.colorScheme)))
+                    builder.BuildTemplateRowWithModifiers(substituted, baseModifier)
                 }
             }
         }

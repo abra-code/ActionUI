@@ -14,8 +14,8 @@ import org.junit.runner.RunWith
 /**
  * A template row shows its data in every slot of the template, not only in properties, children and
  * content: a Menu's label view and an overlay included, as Web, Linux and Windows show them
- * (Helpers/TemplateHelper.kt substituteElement). The Menu sits inside the row's VStack: the root of a
- * template row draws no decorations on Android (it builds through BuildView, not BuildViewWithModifiers).
+ * (Helpers/TemplateHelper.kt substituteElement). The Menu sits inside the row's VStack; decorations on the
+ * row's root are in TemplateRowDecorationsTest.
  */
 @RunWith(AndroidJUnit4::class)
 class TemplateRowSlotsTest {

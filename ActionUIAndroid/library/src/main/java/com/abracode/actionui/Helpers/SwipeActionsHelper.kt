@@ -144,12 +144,12 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
         // instead (above), as VoiceOver offers a swipe action under "Actions available".
         if (leading.isNotEmpty()) {
             Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.Start) {
-                leading.forEach { SwipeActionButton(it, logger, close, leadingCovered) }
+                leading.forEach { SwipeActionButton(it, logger, ::fire, close, leadingCovered) }
             }
         }
         if (trailing.isNotEmpty()) {
             Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.End) {
-                trailing.forEach { SwipeActionButton(it, logger, close, trailingCovered) }
+                trailing.forEach { SwipeActionButton(it, logger, ::fire, close, trailingCovered) }
             }
         }
         // The row content: opaque (so the buttons hide when closed) and translated by the drag.
@@ -208,10 +208,10 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
 private fun SwipeActionButton(
     button: ActionUIElement,
     logger: ActionUILogger,
+    fire: (ActionUIElement) -> Unit,
     close: () -> Unit,
     covered: Boolean,
 ) {
-    val dispatch = rememberActionDispatch()
     val props = button.properties
     val title = props?.stringProperty("title").orEmpty()
     val role = props?.stringProperty("role")
@@ -238,9 +238,8 @@ private fun SwipeActionButton(
             .background(background)
             // The row's enabled state and the button's own `disabled`/`hidden` (Apple's Button honors both).
             .clickable(enabled = LocalActionUIEnabled.current && disabledLocalOverride(props, logger) != false, role = Role.Button) {
-                props?.stringProperty("actionID")?.let {
-                    dispatch.fire(it, viewID = button.id, viewPartID = 0)
-                }
+                // The row's fire, shared with the full swipe and the screen-reader actions.
+                fire(button)
                 close()
             }
             .padding(4.dp),

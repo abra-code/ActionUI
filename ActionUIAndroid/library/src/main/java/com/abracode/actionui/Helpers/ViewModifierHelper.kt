@@ -101,9 +101,8 @@ import kotlinx.serialization.json.JsonObject
  *     each child is its own copy of the Group (Views/Group.kt, stackSlots); Apple applies a `Group`'s
  *     layout and decorations to each child separately, its actions and search field once.
  *
- * The per-row `template` path is excluded, as for the modals and `popover`:
- * `TemplateHelper` keeps calling `BuildView` directly with a fused chain, and
- * throw-away row instances carry no decoration subviews.
+ * A `template` row's root takes the same chain through [BuildTemplateRowWithModifiers], without
+ * the view-model merge and the insertion transition (a template id names no single row).
  */
 @Composable
 fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, modifier: Modifier) {
@@ -169,6 +168,19 @@ fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, mo
         }
     }
 }
+
+/**
+ * A template row's substituted root through the same modifier pipeline as any element (decorations,
+ * contextMenu, swipeActions, safeAreaInset, searchable, the outer and inner properties), as Apple
+ * builds each row as a view of its own. Not through [BuildViewWithModifiers]: the row is not merged with
+ * a view model (a template id names the template, not a row) and plays no insertion transition. The
+ * caller (TemplateHelper.BuildTemplateRow) provides the row's reactive environment. A `popover` is left
+ * out: its visibility lives in the carrier's view model, and template elements have none
+ * (PopoverHelper.kt, which would warn on every recomposition of every row).
+ */
+@Composable
+internal fun ActionUIViewConstruction.BuildTemplateRowWithModifiers(row: ActionUIElement, modifier: Modifier) =
+    BuildViewModifierChain(if (row.popover != null) row.copy(popover = null) else row, modifier)
 
 /**
  * The resolved modifier pipeline for [effective] (the host-merged element from
