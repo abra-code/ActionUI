@@ -318,6 +318,29 @@ void actionUIAppSetResourceFolder(const char* path);
 // it to the main script's folder unless given resource_folder.
 ```
 
+### App preferences and folders
+
+```c
+char *actionUIAppGetPreference(const char *key);
+bool actionUIAppSetPreference(const char *key, const char *value);
+char *actionUIAppGetResourceFolder(void);
+char *actionUIAppGetDataFolder(void);
+// For app logic in another language (Rust: actionui::preferences and
+// actionui::places). Any thread. A returned string is freed with actionUIFreeString.
+// - Preferences: strings by key in UserDefaults.standard, shared with the app's
+//   Swift code. A NULL value removes the key. A number stored by other code reads
+//   as its text, other values as NULL. NULL when there is none, false for a NULL
+//   or empty key.
+// - The resource folder: the one actionUIAppSetResourceFolder set, else the app
+//   bundle's resources.
+// - The data folder: Application Support, made if needed (on macOS outside an
+//   app sandbox, a folder in it named after the bundle identifier). NULL when it
+//   cannot be made (the reason is logged).
+// Apple systems only for now: on Linux and Windows each logs a warning and
+// returns NULL or false.
+// Python: not wrapped; a script keeps its own files.
+```
+
 ### App control
 
 ```c

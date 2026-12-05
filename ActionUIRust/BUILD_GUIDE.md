@@ -84,6 +84,65 @@ strip = "none"
 
 Cargo strips the build tools of a release build, such as serde's derive macro, and the loader of macOS 27 refuses a library stripped by the `strip` tool of Xcode 27. The setting leaves those tools unstripped. It does not change your program.
 
+## Rust as a guest: iOS, and Xcode apps on macOS
+
+An iOS app cannot be a bare executable with its own event loop, so there the Rust code is a **guest**. It is a static library inside a SwiftUI app, and ActionUI's SwiftUI App shell (`ActionUISwiftUIApplication`) runs the app. The same setup works for a macOS app built with Xcode. [`Examples/ShoppingList`](../Examples/ShoppingList/) is a complete one, for iOS and macOS, with a UI test.
+
+```
+Your SwiftUI App (Swift: a few lines)
+    |  ActionUIGuestApp.start(my_app_start), ActionUIGuestScene()
+ActionUISwiftUIApplication    the scene, the windows, the lifecycle, the actionUIApp* functions
+    |  calls the start function once, from the App's init
+Your Rust static library      actionui crate: App, handlers, windows (no run)
+    |  C functions (ActionUIC.h, ActionUIApp.h)
+ActionUICAdapter + ActionUI   linked by the app, as Swift packages
+```
+
+The crates link nothing in a guest: the app links ActionUI. `build_frameworks.sh` is not needed.
+
+### The crate
+
+```toml
+# Cargo.toml
+[lib]
+crate-type = ["staticlib"]
+
+[features]
+guest = ["actionui/guest"]     # passed for macOS builds; implied on iOS
+
+[dependencies]
+actionui = { path = "/path/to/ActionUI/ActionUIRust/actionui" }
+```
+
+```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin
+cargo build --target aarch64-apple-ios-sim              # the iOS simulator on Apple silicon
+cargo build --target aarch64-apple-darwin --features guest   # a macOS app built with Xcode
+```
+
+Export one start function with `#[unsafe(no_mangle)] pub extern "C"`, declare it in a C header, and pass it to `ActionUIGuestApp.start` from the App's init. What a start function does, and what a guest lacks (`App::run`, `actionui::panels`), is in [RUST_API_REFERENCE.md](RUST_API_REFERENCE.md), "A guest of the SwiftUI App shell".
+
+**One Rust library per app.** Each Rust static library carries its own copy of the Rust standard library, and two of them in one app can clash at link time (duplicate symbols). If the app has other Rust code (UniFFI bindings, for one), build it and the `actionui` code as one static library.
+
+**Tests.** A guest build cannot link a test program: it links nothing, and the app is what supplies ActionUI. `cargo test --features guest` fails for that reason. Keep the logic in plain Rust and test it with a normal `cargo test` on the Mac, as the example does (`src/list.rs`), and test the app as a whole with an Xcode UI test.
+
+### The Xcode project
+
+- **Swift packages:** add the ActionUI package and link three of its products: `ActionUI`, `ActionUISwiftUIApplication` and `ActionUICAdapter` (the C functions the crate calls).
+- **The start function:** a C header that declares it, used as the target's bridging header (`SWIFT_OBJC_BRIDGING_HEADER`).
+- **A build phase before the sources compile:**
+  - It runs `cargo build` for `$PLATFORM_NAME` and each of `$ARCHS`: `aarch64-apple-ios` for a device, `aarch64-apple-ios-sim` for the simulator, `aarch64-apple-darwin` with `--features guest` for macOS.
+  - It joins the results with `lipo` into one library in `$TARGET_TEMP_DIR`.
+  - The example's `apple/build_rust.sh` does this. Xcode's search path does not include `~/.cargo/bin`, so the script names cargo by its full path.
+- **Linking:** `LIBRARY_SEARCH_PATHS` names that folder, and `OTHER_LDFLAGS` adds `-l<your crate>`.
+- **`ENABLE_USER_SCRIPT_SANDBOXING = NO`:** the phase reads the crate and writes its `target` folder, outside what a sandboxed phase may touch.
+- **The window's JSON:** add it to the app's resources. `present_window_from_resource("Root.json", ...)` finds it there.
+
+### Shipping
+
+- **Privacy manifests:** ActionUI's packages ship their own `PrivacyInfo.xcprivacy`, and Xcode puts them in the app. The SwiftUI shell declares `UserDefaults`, used by `actionui::preferences`. The app's own manifest needs nothing for ActionUI.
+- **License notices:** the Rust standard library is linked into the app, so the app's notices include its licenses. The toolchain's `COPYRIGHT-library.html` lists them, but not the crates the standard library uses for backtraces: `addr2line`, `object`, `memchr`, `miniz_oxide` and `adler2`. Those are linked into iOS apps too, so include their MIT license texts as well.
+
 ## Building on Linux
 
 The same crates build on Linux, against the ActionUI library package instead of the frameworks. No Swift installation is needed: `libActionUI.so` carries the Swift runtime, and ActionUI draws with GTK 4 and libadwaita.

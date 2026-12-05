@@ -19,6 +19,8 @@ For building and packaging see [BUILD_GUIDE.md](BUILD_GUIDE.md). The same text, 
 - [`actionui::trust`](#actionuitrust)
 - [`actionui::config`](#actionuiconfig)
 - [`actionui::host_surface`](#actionuihost_surface)
+- [`actionui::preferences` and `actionui::places`](#actionuipreferences-and-actionuiplaces)
+- [A guest of the SwiftUI App shell](#a-guest-of-the-swiftui-app-shell)
 - [Other functions](#other-functions)
 - [The raw layer: `actionui-sys`](#the-raw-layer-actionui-sys)
 
@@ -120,6 +122,7 @@ Two behaviors to know:
 | `present_window_from_json(&self, json: &str, title: Option<&str>) -> Result<Window>` | Opens a window from JSON in a string, typically `include_str!`. Without a title the window is named after the application. |
 | `present_window_from_file(&self, path, title: Option<&str>) -> Result<Window>` | Opens a window from a JSON file. Without a title the window is named after the file. |
 | `present_window_from_url(&self, url: &str, title: Option<&str>) -> Result<Window>` | Opens a window from a `file://`, `http://` or `https://` URL. Content from the network is loaded after the window appears. |
+| `present_window_from_resource(&self, name: &str, title: Option<&str>) -> Result<Window>` | A guest only (see [below](#a-guest-of-the-swiftui-app-shell)): opens a window from a JSON file among the app's resources, by name (`"Root.json"`), looked up in the resource folder, then in the app bundle. An error for a path or an address, so the window is always the app's own file. |
 
 Each call opens a new window and returns its `Window`. JSON that cannot be parsed is reported in ActionUI's log and shown as an error text in the window.
 
@@ -390,6 +393,8 @@ Elements inside a sheet are read and written through the same `Window`, by their
 
 Panels that belong to the application, not to a window. Each `run` blocks until the user answers and returns the answer. They take the `App`, so they can only be used on the main thread.
 
+Not in a guest: the SwiftUI App shell has no application-modal panels, and the module is left out of guest builds. A guest shows an alert in its window (`Window::present_alert`).
+
 The event loop keeps running underneath a blocking panel, so other handlers can run before `run` returns.
 
 ### `Alert`
@@ -598,12 +603,73 @@ With the `wgpu` feature, `host_surface::wgpu_surface` has:
 
 A render thread must not call the `Window` getters, which wait for the main thread, while `destroyed` may be joining it; pace it by the frame callback instead. `examples/host_surface.rs` is a sketch pad drawn with wgpu on the main thread, on a Metal layer on macOS and through the frame sink on Linux (wgpu's Vulkan or OpenGL ES backend there).
 
+## `actionui::preferences` and `actionui::places`
+
+The app's settings and folders, on macOS and iOS for now. Any thread.
+
+| Function | Description |
+|---|---|
+| `preferences::get(key: &str) -> Result<Option<String>>` | The preference `key`, or `None` when there is none. |
+| `preferences::set(key: &str, value: &str) -> Result<()>` | Sets the preference `key`. An error for an empty key. |
+| `preferences::remove(key: &str) -> Result<()>` | Removes the preference `key`; nothing happens when there is none. |
+| `places::resource_folder() -> Result<PathBuf>` | The folder of the app's resources: the one `App::set_resource_folder` set, else the app bundle's. |
+| `places::data_folder() -> Result<PathBuf>` | A folder for the app's own files, made if needed: Application Support (on macOS outside an app sandbox, a folder in it named after the bundle identifier, else the program). |
+
+Preferences are strings, kept between runs in `UserDefaults.standard`, which the app's own Swift code shares. Store other values as text: a list as JSON, a number as its digits. A number other code stored reads as its text; other kinds of value (data, arrays) read as `None`.
+
+```rust
+let saved = actionui::preferences::get("stations")?.unwrap_or_default();
+actionui::preferences::set("stations", &serde_json::to_string(&stations)?)?;
+let cache = actionui::places::data_folder()?.join("cache.json");
+```
+
+They are the application layer's `actionUIAppGetPreference`, `actionUIAppSetPreference`, `actionUIAppGetResourceFolder` and `actionUIAppGetDataFolder` (`ActionUIApp.h`).
+
+## A guest of the SwiftUI App shell
+
+On iOS, and in a macOS app built with Xcode, the Rust code is a static library inside a SwiftUI app: a guest of ActionUI's SwiftUI App shell (`ActionUISwiftUIApplication`). The app's Swift starts it:
+
+```swift
+import SwiftUI
+import ActionUISwiftUIApplication
+
+@main
+struct MyApp: App {
+    init() { ActionUIGuestApp.start(my_app_start) }   // declared in a C header the app imports
+    var body: some Scene { ActionUIGuestScene() }
+}
+```
+
+The start function is ordinary `actionui` code without `run`. It is called once, from the App's init, on the main thread, and it returns. The handlers live on after it returns.
+
+```rust
+#[unsafe(no_mangle)]
+pub extern "C" fn my_app_start() {
+    let Ok(app) = actionui::App::new() else { return };
+    app.on_action("tap", |context| {
+        let _ = context.window.set_string(2, "Tapped");
+    });
+    app.on_did_become_active(|| { /* refresh */ });
+    let _ = app.present_window_from_resource("Root.json", None);
+}
+```
+
+What differs in a guest:
+
+- **No `App::run` and no `actionui::panels`.** Both are left out of guest builds, so code that uses them does not compile. The shell runs the app and has no application-modal panels.
+- **Windows:** `present_window_from_resource` opens the app's own JSON by name. The first window is the app's scene. On a Mac more windows open as separate windows; on an iPhone a second window is refused with a warning. Values can be set right after a window is presented.
+- **Lifecycle:** the handlers run as the app becomes active and inactive. `on_did_finish_launching` runs before the first `on_did_become_active`.
+- **App identity:** `set_name` and `set_icon` do nothing, because the app's Info.plist and assets name it and give its icon. `terminate` does nothing on iOS, where the system ends apps.
+- **`actionui::running_from_bundle()`** is true.
+
+The build setup (the `guest` feature, the static library, the Xcode build phase) is in [BUILD_GUIDE.md](BUILD_GUIDE.md), "Rust as a guest: iOS, and Xcode apps on macOS".
+
 ## Other functions
 
 | Function | Description |
 |---|---|
 | `actionui::version() -> String` | The version of the ActionUI library linked into the program (the frameworks on macOS, `libActionUI.so` on Linux). |
-| `actionui::running_from_bundle() -> bool` | Whether the program was started from inside an `.app` bundle. Always false on Linux. |
+| `actionui::running_from_bundle() -> bool` | Whether the program was started from inside an `.app` bundle. Always false on Linux; always true on iOS. |
 
 ## The raw layer: `actionui-sys`
 

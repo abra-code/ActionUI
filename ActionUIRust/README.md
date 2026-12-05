@@ -1,6 +1,6 @@
 # ActionUI for Rust
 
-Native user interfaces described in ActionUI JSON, with the program's logic in Rust: SwiftUI windows on macOS, GTK and libadwaita windows on Linux, WinUI 3 windows on Windows.
+Native user interfaces described in ActionUI JSON, with the program's logic in Rust: SwiftUI windows on macOS and iOS, GTK and libadwaita windows on Linux, WinUI 3 windows on Windows.
 
 Two crates:
 
@@ -8,6 +8,8 @@ Two crates:
 - `actionui` - the safe API: `App`, `Window`, action and lifecycle handlers, element values, rows, properties, dialogs, file panels, the menu bar.
 
 The Rust program links ActionUI's application layer (`ActionUIAppKitApplication` on macOS, its GTK counterpart on Linux, its WinUI counterpart on Windows), the same one the Python and Node.js modules use. That layer creates the windows and the menu bar and runs the event loop; the Rust code describes the interface in JSON and reacts to named actions.
+
+On iOS, and in a macOS app built with Xcode, the Rust code is a **guest** instead: a static library inside a SwiftUI app whose Swift side is a few lines. ActionUI's SwiftUI App shell (`ActionUISwiftUIApplication`) runs the app and calls the Rust code's start function, which registers handlers and opens windows as a program does on macOS. See "Rust as a guest: iOS, and Xcode apps on macOS" in [BUILD_GUIDE.md](BUILD_GUIDE.md), and the example [`Examples/ShoppingList`](../Examples/ShoppingList/).
 
 Documentation:
 
@@ -19,6 +21,7 @@ Status: `actionui` covers everything the C adapter and the application layer off
 ## Requirements
 
 - macOS 14.6 or later, Xcode (to build the ActionUI frameworks), Rust 1.85 or later.
+- iOS 17.6 or later, as a guest: Xcode, and the Rust targets `aarch64-apple-ios` and `aarch64-apple-ios-sim`.
 - Linux: the ActionUI library package (`libActionUI.so`, made on a Linux machine with Swift), Rust 1.85 or later, and GTK 4, libadwaita and libsoup 3 (their run-time libraries, needed to link as well as to run). See "Building on Linux" in [BUILD_GUIDE.md](BUILD_GUIDE.md).
 
 ## Build
@@ -96,7 +99,7 @@ cargo build --release --example folder_contents
 ## Rules to know
 
 - **Threads.** `App` exists only on the main thread, which `App::run` hands to the event loop, and handlers run there. A `Window` can be moved to any thread and used from it: a setter returns at once and is applied later, a getter waits for the main thread. So never make the main thread wait for a worker that calls into a window; the two would wait for each other forever. `actionui::main_thread::dispatch(closure)` runs a closure on the main thread, for work that needs the `App`.
-- **`App::run` does not return.** Quitting ends the process from inside the event loop. Do final work in `App::on_will_terminate`. Calling it again while the application runs (from a handler) panics.
+- **`App::run` does not return.** Quitting ends the process from inside the event loop. Do final work in `App::on_will_terminate`. Calling it again while the application runs (from a handler) panics. A guest has no `run`: its start function returns, and the SwiftUI app runs the event loop.
 - **Handlers are `Fn`.** A handler can be entered again while it runs (one that shows a modal alert keeps the event loop going), so changing state goes in a `Cell` or `RefCell`.
 - **Panics.** A panic in a handler is caught, written to standard error and to ActionUI's log, and the application keeps running.
 - **Setters are queued.** A setter returns before the value is applied; an unknown element ID is reported in ActionUI's log, not as an error. Getters return `Ok(None)` when an element has no value.
@@ -112,7 +115,9 @@ cargo build --release --example folder_contents
 | Change a title, disable or hide a control | `Window::set_property` |
 | Add or remove controls while the window is open | `Window::insert_element`, `insert_row`, `remove_element` |
 | Show a sheet, an alert, a list of choices or a toast in a window | `Window::present_modal`, `present_alert`, `present_confirmation_dialog`, `present_toast` |
-| Ask with a standalone alert, or for files | `actionui::panels::Alert`, `OpenPanel`, `SavePanel` |
+| Ask with a standalone alert, or for files | `actionui::panels::Alert`, `OpenPanel`, `SavePanel` (not in a guest) |
+| Open a window from a JSON file among the app's resources, as a guest | `App::present_window_from_resource` |
+| Keep settings between runs; find the app's folders (Apple systems) | `actionui::preferences`, `actionui::places` |
 | Add menus and menu items | `App::load_menu_bar` |
 | Let child processes drive the windows | `App::start_remote_server` |
 
