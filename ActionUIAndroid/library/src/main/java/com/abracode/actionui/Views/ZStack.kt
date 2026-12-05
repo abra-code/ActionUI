@@ -91,16 +91,26 @@ object ZStack : ActionUIViewConstruction {
             // Template (data-driven) mode wins over children, as on Apple:
             // one substituted instance per row. See Helpers/TemplateHelper.kt.
             val template = element.template
-            if (template != null) {
-                templateRows(element.id).forEachIndexed { rowIndex, row ->
-                    TemplateHelper.BuildTemplateRow(
-                        template = template, row = row, parentID = element.id, rowIndex = rowIndex,
-                    )
-                }
-            } else element.children.orEmpty().forEach { child ->
-                val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-                ProvideTextStyleEnvironment(child.properties, logger) {
-                    builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger))
+            // A ZStack holding only Spacers fills the room it is offered both ways, as SwiftUI's does
+            // (measured on iOS and macOS: spacer-in-zstack-fills, zstack-spacer-decorated, whose background
+            // is drawn at the ZStack's full size): its Spacers fill it, inside their own frames (Views/Spacer.kt).
+            // Beside another view a Spacer takes no room (the ZStack keeps that view's size,
+            // zstack-spacer-beside-color; StackFlexibility.kt, expandsAlong). A Group's children are layers
+            // of their own (Views/Group.kt, stackSlots), as SwiftUI and the web lay them out.
+            val layers = if (template == null) stackSlots(element.children.orEmpty(), liveGroupChildren()) else emptyList()
+            val onlySpacers = layers.isNotEmpty() && layers.all { slotLeaf(it).type == "Spacer" }
+            CompositionLocalProvider(LocalSpacerFillsZStack provides onlySpacers) {
+                if (template != null) {
+                    templateRows(element.id).forEachIndexed { rowIndex, row ->
+                        TemplateHelper.BuildTemplateRow(
+                            template = template, row = row, parentID = element.id, rowIndex = rowIndex,
+                        )
+                    }
+                } else element.children.orEmpty().forEach { child ->
+                    val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
+                    ProvideTextStyleEnvironment(child.properties, logger) {
+                        builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger))
+                    }
                 }
             }
         }

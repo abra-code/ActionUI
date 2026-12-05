@@ -24,11 +24,40 @@ extension Spacer: ActionUIAdwaitaRenderer {
         let given = props.minLength.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         let length = Int32(StackSolver.length(given ?? defaultMinLength))
         let axis = parentAxis(node)
-        let horizontal = axis != .vertical
-        let vertical = axis != .horizontal
+        // In a ZStack beside another view it takes no room, and the ZStack keeps that view's size; alone
+        // (with only Spacers or EmptyViews) it fills the ZStack both ways (measured on iOS and macOS:
+        // zstack-spacer-beside-color, spacer-in-zstack-fills).
+        let inert = axis == nil && node.decoration == nil && besideAnotherView(node)
+        let horizontal = axis != .vertical && !inert
+        let vertical = axis != .horizontal && !inert
         gtk_widget_set_size_request(widget, horizontal ? length : -1, vertical ? length : -1)
         gtk_widget_set_hexpand(widget, horizontal ? 1 : 0)
         gtk_widget_set_vexpand(widget, vertical ? 1 : 0)
+    }
+
+    /// Whether the Spacer is in a ZStack that holds a view other than a Spacer or an EmptyView. A Group's
+    /// children are the ZStack's own layers, as SwiftUI lays them out (the ZStack lays out a Group's
+    /// children: Group.isFlattened), so a Spacer in a Group looks past it, and a Group holding only Spacers
+    /// is no other view (measured on macOS: a ZStack holding a Group of a Spacer beside a Color is the
+    /// Color's size).
+    private static func besideAnotherView(_ node: RenderNode) -> Bool {
+        var container = node.parent
+        while let group = container, group.element.type == "Group", Group.isFlattened(group.widget) {
+            container = group.parent
+        }
+        guard let zStack = container, zStack.element.type == "ZStack" else { return false }
+        return holdsAnotherView(zStack.effectiveElement.subviews?["children"] as? [any ActionUIElementBase] ?? [])
+    }
+
+    private static func holdsAnotherView(_ elements: [any ActionUIElementBase]) -> Bool {
+        elements.contains { element in
+            switch element.type {
+            case "Spacer", "EmptyView": return false
+            case "Group" where element.subviews?["template"] == nil:
+                return holdsAnotherView(element.subviews?["children"] as? [any ActionUIElementBase] ?? [])
+            default: return true
+            }
+        }
     }
 
     /// The axis of the stack the element is in (from its parent element's type); nil outside a stack

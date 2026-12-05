@@ -1,0 +1,5 @@
+{"type": "VStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 300, "height": 300}}, "children": [
+  {"type": "ScrollView", "id": 2, "properties": {"axis": "horizontal"}, "content": {"type": "Grid", "id": 3, "rows": [
+    [{"type": "Color", "id": 4, "properties": {"color": "#FF0000", "frame": {"height": 20}}},
+     {"type": "Color", "id": 5, "properties": {"color": "#0000FF", "frame": {"width": 20, "height": 20}}}]]}}
+]}

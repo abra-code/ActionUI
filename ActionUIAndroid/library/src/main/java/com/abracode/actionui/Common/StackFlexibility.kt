@@ -2,6 +2,8 @@ package com.abracode.actionui.Common
 
 import com.abracode.actionui.Helpers.clampFrameLength
 import com.abracode.actionui.Helpers.clampLength
+import com.abracode.actionui.Views.slotLeaf
+import com.abracode.actionui.Views.stackSlots
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -87,8 +89,16 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
     // Only a child that expands without a cap makes it expand: one capped by its frame stops the
     // container at its cap, as SwiftUI's stack does (measured to its natural size, the container
     // gives that child its cap).
-    val children = element.children.orEmpty() + listOfNotNull(element.content, element.template)
+    var children = element.children.orEmpty() + listOfNotNull(element.content, element.template)
     if (element.type !in CONTAINERS) return false
+    // A ZStack's Spacers make it expand only when it holds nothing else; beside another view they take no room
+    // and the ZStack keeps that view's size (measured on iOS and macOS: spacer-in-zstack-fills,
+    // zstack-spacer-beside-color). A Group's children are layers of their own (Views/Group.kt, stackSlots), as
+    // the web's markExpansion reads them (layoutChildren).
+    if (element.type == "ZStack") {
+        val layers = stackSlots(children)
+        if (layers.any { slotLeaf(it).type != "Spacer" }) children = layers.filter { slotLeaf(it).type != "Spacer" }
+    }
     return children.any { expandsAlong(it, horizontal, childStack) && frameCap(it, horizontal) == null }
 }
 

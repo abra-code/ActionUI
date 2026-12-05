@@ -96,12 +96,16 @@ object LazyHStack : ActionUIViewConstruction {
         // Template (data-driven) mode wins over children, as on Apple. The rows
         // are read here (composable scope) so the lazy DSL below stays plain.
         val template = element.template
+        // As in a stack (Views/Group.kt, stackSlots): each child of a Group is a lazy item of its own, with the
+        // item spacing between them, and an EmptyView is no item (measured on iOS, lazyvstack-group-item-spacing).
+        val slots = if (template == null) stackSlots(element.children.orEmpty(), liveGroupChildren()) else emptyList()
         val rows = if (template != null) templateRows(element.id) else emptyList()
 
         // Hoisted so an enclosing ScrollViewReader can drive scroll-to-row
-        // (no-op enrollment outside a reader; see ScrollReaderHelper.kt).
+        // (no-op enrollment outside a reader; see ScrollReaderHelper.kt), its item looked up among
+        // the slots, the items as composed (not the children: a Group or an EmptyView shifts the index).
         val listState = rememberLazyListState()
-        RegisterLazyScrollHandle(element, listState, vertical = false)
+        RegisterLazyScrollHandle(element, listState, vertical = false, cells = slots)
 
         // A hidden scroll container must not consume touch (Apple/web make `hidden`
         // non-interactive) - see ListView. When hidden, render a bare
@@ -127,7 +131,7 @@ object LazyHStack : ActionUIViewConstruction {
                             template = template, row = row, parentID = element.id, rowIndex = rowIndex,
                         )
                     }
-                } else items(element.children.orEmpty()) { child ->
+                } else items(slots) { child ->
                     val builder = ActionUIRegistry.lookup(child.type) ?: return@items
                     ProvideTextStyleEnvironment(child.properties, logger) {
                         builder.BuildViewWithModifiers(child, Modifier)

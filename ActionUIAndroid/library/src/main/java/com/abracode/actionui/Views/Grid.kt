@@ -92,8 +92,11 @@ object Grid : ActionUIViewConstruction {
         // An EmptyView takes no cell and a row of them takes no row, as in SwiftUI (measured on iOS), and
         // so does a Table (an EmptyView off macOS), also with a background or overlay. The measure policy
         // below also drops any other cell that makes no layout node.
+        // Each child of a Group takes a cell of its own, the Group's modifiers applying to each, as in a stack
+        // (Views/Group.kt, stackSlots; measured on iOS, grid-group-children-take-cells).
+        val liveChildren = liveGroupChildren()
         val rows = element.rows.orEmpty().map { row ->
-            row.filter { ActionUIRegistry.lookup(it.type) != null && it.type != "EmptyView" && it.type != "Table" }
+            stackSlots(row, liveChildren).filter { ActionUIRegistry.lookup(it.type) != null }
         }.filter { it.isNotEmpty() }
         val alignment = parseAlignment(config.alignment ?: "") ?: Alignment.Center
 

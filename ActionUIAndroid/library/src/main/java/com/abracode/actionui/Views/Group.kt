@@ -58,6 +58,10 @@ internal fun stackSlots(
     }
 }
 
+/** The view a [stackSlots] slot stands for: a Group copy's one child (through nested Groups), else the slot. */
+internal fun slotLeaf(slot: ActionUIElement): ActionUIElement =
+    (slot.children as? GroupSlotChildren)?.firstOrNull()?.let(::slotLeaf) ?: slot
+
 /** A Group's properties that act once for the whole Group, not once per child (see [stackSlots]). */
 internal val ONCE_PER_GROUP = setOf("onAppearActionID", "onDisappearActionID", "openURLActionID", "searchable")
 
