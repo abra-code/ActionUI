@@ -548,7 +548,7 @@ private val EllipseShape: Shape = GenericShape { size, _ ->
  * from the same property or TalkBack would announce the label twice
  * (`ContentDescription` semantics merge by list concatenation).
  */
-private fun Modifier.applyAccessibility(
+internal fun Modifier.applyAccessibility(
     properties: JsonObject,
     logger: ActionUILogger?
 ): Modifier {

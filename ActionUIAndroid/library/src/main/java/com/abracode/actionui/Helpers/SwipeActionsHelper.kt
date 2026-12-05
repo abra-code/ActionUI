@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUIImageRegistry
 import com.abracode.actionui.Common.LocalActionUILogger
+import com.abracode.actionui.Common.applyAccessibility
 import com.abracode.actionui.Common.applyOuterProperties
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -196,11 +198,14 @@ private fun SwipeActionButton(
     val iconSource = remember(props, imageRegistry) { selectLabelIcon(props, "assetImage", "Swipe action", logger, imageRegistry) }
 
     Column(
+        // The button's own accessibilityLabel, hint and identifier, as on Apple, where a swipe action is a
+        // Button (an icon-only action is named only this way).
         Modifier
+            .then(props?.let { Modifier.applyAccessibility(it, logger) } ?: Modifier)
             .width(ACTION_WIDTH)
             .fillMaxHeight()
             .background(background)
-            .clickable(enabled = LocalActionUIEnabled.current) {
+            .clickable(enabled = LocalActionUIEnabled.current, role = Role.Button) {
                 props?.stringProperty("actionID")?.let {
                     dispatch.fire(it, viewID = button.id, viewPartID = 0)
                 }
@@ -214,7 +219,8 @@ private fun SwipeActionButton(
             LabelIcon(
                 source = it,
                 imageScale = props?.stringProperty("imageScale"),
-                contentDescription = title,
+                // The title under it names the action: a description here would read it twice.
+                contentDescription = null,
                 elementName = "Swipe action",
                 tint = Color.White,
                 logger = logger,
