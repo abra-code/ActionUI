@@ -52,6 +52,7 @@ import com.abracode.actionui.Helpers.Chart.ChartResolvedMarks
 import com.abracode.actionui.Helpers.Chart.ChartSelectionCodec
 import com.abracode.actionui.Helpers.Chart.ChartSize
 import com.abracode.actionui.Helpers.Chart.ChartSpec
+import com.abracode.actionui.Helpers.Chart.keptScroll
 import com.abracode.actionui.Helpers.Chart.swiftRounded
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.rememberActionDispatch
@@ -256,9 +257,9 @@ object Chart : ActionUIViewConstruction {
             }
             state.reportedMarks = marks
         }
-        if (state.scrollSpec != spec.scroll) {
-            state.scrollSpec = spec.scroll
-            state.scroll = null to null
+        keptScroll(state.scroll, state.scrollSpec, spec.scroll).let { (place, keys) ->
+            state.scroll = place
+            state.scrollSpec = keys
         }
 
         val annotations = remember(marks) { annotationViews(marks) }

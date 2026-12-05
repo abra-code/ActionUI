@@ -243,11 +243,15 @@ final class ChartSelectionRendererTests: XCTestCase {
         return g_value_get_boolean(&handled) != 0
     }
 
-    /// The x the pointer selects at the plot's leading edge (a few points in).
-    private func leadingX(_ node: RenderNode) throws -> Double {
+    /// The x the pointer selects at the plot's leading edge (a few points in). Without a selection the
+    /// test is skipped (hovering selects nothing here), or with `failsWithoutSelection` fails.
+    private func leadingX(_ node: RenderNode, failsWithoutSelection: Bool = false) throws -> Double {
         try hover(node, x: 3, y: 100)
         let selection = ChartSelection.decode(value, spec: ChartSelectionSpec(x: .value, xType: .number))
-        guard case .value(.number(let x))? = selection.x else { throw XCTSkip("no selection: \(value)") }
+        guard case .value(.number(let x))? = selection.x else {
+            if failsWithoutSelection { XCTFail("no selection: \(value)"); return .nan }
+            throw XCTSkip("no selection: \(value)")
+        }
         return x
     }
 
@@ -263,6 +267,50 @@ final class ChartSelectionRendererTests: XCTestCase {
         XCTAssertTrue(try scroll(node, dx: 1000, dy: 0))
         XCTAssertEqual(try leadingX(node), 80, accuracy: 2)
         XCTAssertFalse(try scroll(node, dx: 5, dy: 0))
+    }
+
+    /// Points at x 0...100 from the rows API, 20 in view from `initialX`, selecting x by value, 300 x 200, on screen.
+    private func scrollingDescription(initialX: Int) -> [String: Any] {
+        ["columns": [["name": "x", "type": "number"], ["name": "y", "type": "number"]],
+         "chartXSelection": "value", "chartScrollableAxes": "horizontal", "chartXVisibleDomain": ["length": 20],
+         "chartScrollPosition": ["initialX": initialX],
+         "content": [["type": "ForEach", "content": [["type": "PointMark", "x": ["label": "X", "value": "$x"],
+                                                      "y": ["label": "Y", "value": "$y"]]]]]]
+    }
+
+    private func showScrolling(initialX: Int) throws -> RenderNode {
+        _ = try ActionUIModel.shared.loadDescription(
+            from: ["id": 1, "type": "Chart", "properties": ["frame": ["width": 300, "height": 200],
+                                                            "chart": scrollingDescription(initialX: initialX)]],
+            windowUUID: windowUUID)
+        ActionUIModel.shared.setElementRows(windowUUID: windowUUID, viewID: 1, rows: (0...100).map { [String($0), String($0 % 10)] })
+        let window = AdwaitaWindow(windowModel: try XCTUnwrap(ActionUIModel.shared.windowModels[windowUUID]))
+        windows.append(window)
+        let node = try XCTUnwrap(window.root)
+        let gtkWindow = gtk_window_new()!
+        shown.append(gtkWindow)
+        gtk_window_set_child(typed(gtkWindow), node.outerWidget)
+        gtk_window_present(typed(gtkWindow))
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { gtk_widget_get_mapped(node.widget) != 0 }))
+        waitForFrame()
+        return node
+    }
+
+    // A replaced description whose scroll keys differ starts at its own initial position, as on Apple
+    // (ChartLayout.keptScroll); new rows keep the place the user scrolled to.
+    func testAReplacedDescriptionStartsAtItsInitialPositionAndNewRowsKeepThePlace() throws {
+        let node = try showScrolling(initialX: 30)
+        XCTAssertEqual(try leadingX(node), 30, accuracy: 2)
+        XCTAssertTrue(try scroll(node, dx: 0, dy: 3))
+        let scrolled = try leadingX(node, failsWithoutSelection: true)
+        XCTAssertGreaterThan(scrolled, 35)
+        ActionUIModel.shared.setElementRows(windowUUID: windowUUID, viewID: 1, rows: (0...100).map { [String($0), "1"] })
+        waitForFrame()
+        XCTAssertEqual(try leadingX(node, failsWithoutSelection: true), scrolled, accuracy: 2, "new rows keep the place")
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "chart",
+                                                value: scrollingDescription(initialX: 60))
+        waitForFrame()
+        XCTAssertEqual(try leadingX(node, failsWithoutSelection: true), 60, accuracy: 2, "the replaced description starts at its initial position")
     }
 
     func testAChartThatDoesNotScrollLeavesTheScrollToItsHolder() throws {

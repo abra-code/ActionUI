@@ -96,6 +96,33 @@ final class ChartScrollLayoutTests: XCTestCase {
         XCTAssertEqual(past.xScroll?.leading, 80)
     }
 
+    // What the renderers do with each description (Chart+Adwaita.swift, Chart+WinUI.swift): the place the
+    // user scrolled to is kept while the scroll keys stay, and a description whose keys differ starts
+    // again at its own initial position, as on Apple.
+    func testAReplacedDescriptionStartsAtItsInitialPositionAndNewRowsKeepThePlace() throws {
+        var keys = ChartScrollSpec()
+        var place: (x: Double?, y: Double?) = (nil, nil)
+        // Lays out `description` over `rows` as a renderer does: the place kept or dropped first.
+        func show(_ description: [String: Any], _ rows: [[String]]) throws -> Double {
+            let spec = ChartDescription.parse(description, logger: nil).spec
+            place = ChartLayout.keptScroll(place, keys: &keys, described: spec.scroll)
+            let geometry = ChartLayout.laidOut(spec, marks: ChartMarkResolver.resolve(spec, rows: rows), width: 400, height: 300,
+                                               metrics: metrics, scroll: place).geometry
+            let window = try XCTUnwrap(geometry.xScroll)
+            place = (window.leading, nil)
+            return window.leading
+        }
+        let at30 = points(["chartXVisibleDomain": ["length": 20], "chartScrollPosition": ["initialX": 30]])
+        let at60 = points(["chartXVisibleDomain": ["length": 20], "chartScrollPosition": ["initialX": 60]])
+        XCTAssertEqual(try show(at30, pointRows), 30)
+        place.x = 45  // the user scrolls
+        XCTAssertEqual(try show(at30, pointRows), 45, "the same description keeps the place")
+        XCTAssertEqual(try show(at30, pointRows.map { [$0[0], "1"] }), 45, "new rows keep the place")
+        XCTAssertEqual(try show(at60, pointRows), 60, "a replaced description starts at its initial position")
+        place.x = 70
+        XCTAssertEqual(try show(at30, pointRows), 30, "and so does the first one again")
+    }
+
     func testACategoryLengthShowsNOverNMinusOneBandsPerCategory() throws {
         let three = try XCTUnwrap(laidOut(bars(["chartXVisibleDomain": ["length": 3]]), rows: barRows).geometry.xScroll)
         XCTAssertEqual(three.visible, 3.0 * 10 / 9, accuracy: 1e-9)

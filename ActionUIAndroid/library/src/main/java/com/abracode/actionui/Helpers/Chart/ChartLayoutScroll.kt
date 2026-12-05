@@ -153,3 +153,18 @@ internal fun ChartLayout.ticksInView(groups: List<ChartAxisGroup>, scale: ChartA
             },
         )
     }
+
+/**
+ * The place a chart's scrolled windows keep (each window's leading edge, null before the first layout)
+ * when a description arrives with the scroll keys `described`: kept while they are the keys the place
+ * was reached under (`keys`), else dropped, so the windows start again at the new description's initial
+ * position. New rows alone keep the place. `described` is the scroll keys as parsed, which new rows do
+ * not change. Returns the place and the keys to keep. The shared renderer's ChartLayout.keptScroll
+ * (ChartLayout+Scroll.swift) and Apple's ChartScrollPositioner keep the same rule.
+ */
+internal fun keptScroll(
+    place: Pair<Double?, Double?>,
+    keys: ChartScrollSpec?,
+    described: ChartScrollSpec,
+): Pair<Pair<Double?, Double?>, ChartScrollSpec> =
+    if (described == keys) place to described else (null to null) to described

@@ -144,3 +144,18 @@ extension ChartLayout {
         }
     }
 }
+
+extension ChartLayout {
+    /// The place a chart's scrolled windows keep (each window's leading edge, nil before the first
+    /// layout) when a description arrives with the scroll keys `described`: kept while they are the keys
+    /// the place was reached under (`keys`), else dropped, so the windows start again at the new
+    /// description's initial position. New rows alone keep the place: `described` is the scroll keys as
+    /// parsed, which new rows do not change. Apple keeps the same rule in ChartScrollPositioner
+    /// (ChartScrolling+SwiftUI.swift), keyed on the parsed keys too.
+    static func keptScroll(_ place: (x: Double?, y: Double?), keys: inout ChartScrollSpec,
+                           described: ChartScrollSpec) -> (x: Double?, y: Double?) {
+        guard described != keys else { return place }
+        keys = described
+        return (nil, nil)
+    }
+}

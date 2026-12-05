@@ -100,10 +100,7 @@ extension Chart: ActionUIAdwaitaRenderer {
             ChartDates.calendar.firstWeekday = firstWeekday
         }
         state.spec = ChartDescription.parse(description, logger: nil).spec
-        if state.spec.scroll != state.scrollSpec {
-            state.scrollSpec = state.spec.scroll
-            state.scroll = (nil, nil)
-        }
+        state.scroll = ChartLayout.keptScroll(state.scroll, keys: &state.scrollSpec, described: state.spec.scroll)
         let selection = ChartSelection.decode(node.model.value as? String, spec: state.spec.selection)
         state.marks = ChartMarkResolver.resolve(state.spec, rows: rows, selection: selection)
         report(state, viewID: node.element.id)
