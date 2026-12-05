@@ -113,8 +113,10 @@ final class WebLayoutParityTests: XCTestCase {
     /// - overflow: a stack wider than its frame (children whose minimums add up to more than the room) starts at the frame's leading edge and spills over the trailing one, where SwiftUI centers it in the frame and it spills over both edges
     /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
     /// - textfield: a TextEditor framed to a height is drawn taller than its frame (the next view starts below it), and a TextField in a frame with a finite maxHeight keeps its own height, where SwiftUI keeps the editor in its frame and gives the framed field the frame's maximum
+    /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
         "contentunavailable-width-600": "padding",
+        "disclosure-list-children": "recording",
         "divider-hstack-height": "minimum",
         "form-empty-control-title": "form",
         "form-empty-text-field-title": "form",

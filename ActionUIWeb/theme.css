@@ -390,11 +390,13 @@
 }
 
 /* DisclosureGroup: native <details>/<summary>. The native disclosure marker
-   leads the title (SwiftUI's chevron trails — accepted platform character).
-   Content insets mirror the Android start-16/top-8 padding. */
+   leads the title (SwiftUI's chevron trails: accepted platform character).
+   As macOS lays it out (disclosure-title-row, disclosure-vstack-children): the
+   title row is 24 tall, collapsed or expanded, and the content starts right
+   under it, centered, 8 apart, not indented. */
 .aui-disclosure { align-self: stretch; }
-.aui-disclosure-title { cursor: pointer; user-select: none; }
-.aui-disclosure-content { align-items: flex-start; gap: 8px; padding: 8px 0 0 16px; }
+.aui-disclosure-title { cursor: pointer; user-select: none; min-height: 24px; line-height: 24px; }
+.aui-disclosure-content { align-items: center; gap: 8px; padding: 0; }
 
 .aui-divider { background: var(--aui-control-border); align-self: stretch; }
 .aui-vstack > .aui-divider, .aui-vstack > .aui-group > .aui-divider { height: 1px; }
