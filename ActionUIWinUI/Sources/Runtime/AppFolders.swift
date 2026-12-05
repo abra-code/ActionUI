@@ -42,7 +42,13 @@ package enum AppFolders {
         if let host = ActionUIResourceFolder.path {
             return [host]
         }
-        return [programResources, programFolder].compactMap { $0 }
+        return programFolders()
+    }
+
+    /// The program's own folders, in order: its Resources folder when it has one, then its folder. A window
+    /// opened by name is looked for there after the host's folder (the app layer's actionUIAppLoadAndPresentWindow).
+    package static func programFolders() -> [String] {
+        [programResources, programFolder].compactMap { $0 }
     }
 
     /// The app's root, which holds the Assets folder: the host's folder, else the program's.

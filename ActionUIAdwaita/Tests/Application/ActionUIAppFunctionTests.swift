@@ -108,6 +108,38 @@ final class ActionUIAppFunctionTests: XCTestCase {
         XCTAssertEqual(AdwaitaApplication.shared.resourceFolder, AppBundle.defaultFolder(), "NULL: back to the program's folder")
     }
 
+    // A window opened by a bare name is found in the resource folder, as on the Apple hosts; a name found
+    // nowhere opens no window (the error is logged).
+    func testAWindowOpensByAResourcesName() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("actionui-by-name-\(ProcessInfo.processInfo.processIdentifier)-\(UUID().uuidString)").path
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        // Only the folder this test named: never a wildcard.
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Data(#"{"type": "Text", "id": 1, "properties": {"text": "By name"}}"#.utf8)
+            .write(to: URL(fileURLWithPath: folder).appendingPathComponent("Root.json"))
+        // Settable only before a window loads (ActionUIConfiguration): other tests have loaded some.
+        ActionUIConfiguration.setFixedForTesting(false)
+        defer {
+            ActionUIConfiguration.updateForTesting { $0.resourceFolder = nil }
+            ActionUIConfiguration.setFixedForTesting(true)
+            ActionUIModel.shared.windowModels["c-app-by-name"] = nil
+        }
+        actionUIAppSetResourceFolder(folder)
+        actionUIAppSetWindowWillPresentHandler { uuid in events.append("present \(uuid.map { String(cString: $0) } ?? "")") }
+        actionUIAppSetDidFinishLaunchingHandler {
+            let loaded = ActionUIModel.shared.windowModels["c-app-by-name"]?.viewModels.keys.contains(1) ?? false
+            events.append("loaded \(loaded)")
+            actionUIAppCloseWindow("c-app-by-name")
+            actionUIAppTerminate()
+        }
+        actionUIAppLoadAndPresentWindow("Missing.json", "c-app-missing", nil)
+        actionUIAppLoadAndPresentWindow("Root.json", "c-app-by-name", nil)
+        actionUIAppRun()
+        XCTAssertEqual(events, ["present c-app-by-name", "loaded true"])
+        XCTAssertNil(ActionUIModel.shared.windowModels["c-app-missing"])
+    }
+
     /// The string a C function returned, freed.
     private func taken(_ pointer: UnsafeMutablePointer<CChar>?) -> String? {
         guard let pointer else { return nil }

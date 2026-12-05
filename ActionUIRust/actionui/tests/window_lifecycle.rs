@@ -260,7 +260,6 @@ fn check_menu_bar() {
 }
 
 /// A window opened by a bare file name, found in the resource folder, as a guest opens its window.
-#[cfg(target_os = "macos")]
 fn check_window_by_name() {
     let Some(app) = App::get() else { return };
     let opened = app.present_window_from_url("by_name.json", Some("By Name"));
@@ -316,8 +315,7 @@ fn main() {
     // Before run(), with a name set: the menu bar is rebuilt as the application launches,
     // and the menu loaded here has to survive that.
     app.load_menu_bar(MENU_BAR).expect("load_menu_bar");
-    // Where the window opened by name is found. macOS only until the Linux and Windows hosts look names up.
-    #[cfg(target_os = "macos")]
+    // Where the window opened by name is found.
     app.set_resource_folder(Some(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures"))))
         .expect("set_resource_folder");
     app.on_will_finish_launching(|| SEEN.with(|seen| seen.will_finish_launching.set(true)));
@@ -373,7 +371,6 @@ fn main() {
         later(Duration::from_millis(1400), move || check_what_was_written(&for_written));
         let for_worker = window.clone();
         later(Duration::from_millis(1800), move || check_from_a_worker(for_worker));
-        #[cfg(target_os = "macos")]
         later(Duration::from_millis(2000), check_window_by_name);
         later(Duration::from_millis(2600), move || {
             let _ = window.close();

@@ -274,8 +274,10 @@ public func actionUIAppLoadMenuBar(_ jsonString: UnsafePointer<CChar>?) {
 
 // MARK: - Windows
 
-/// Loads the ActionUI JSON at `urlString` (a file URL or path, or an http or https URL, whose
-/// window appears once it has loaded) into a new window. `title` NULL: the file's name.
+/// Loads the ActionUI JSON at `urlString` into a new window: a file URL, an http or https URL, an
+/// absolute path, or the name (or relative path) of a file among the app's resources ("Root.json"),
+/// looked up in the resource folder, then the program's folder (WindowAddress), as the Apple hosts
+/// look a name up. `title` NULL: the file's name.
 @c
 public func actionUIAppLoadAndPresentWindow(_ urlString: UnsafePointer<CChar>,
                                             _ windowUUID: UnsafePointer<CChar>,
@@ -284,7 +286,13 @@ public func actionUIAppLoadAndPresentWindow(_ urlString: UnsafePointer<CChar>,
     let swiftUUID = String(cString: windowUUID)
     let swiftTitle = title.map { String(cString: $0) }
     runOnMainActorSync {
-        AdwaitaApplication.shared.presentWindow(url: swiftURL, windowUUID: swiftUUID, title: swiftTitle)
+        let folders = [ActionUIResourceFolder.path, AppBundle.defaultFolder()].compactMap { $0 }
+        guard let address = WindowAddress.resolve(swiftURL, resourceFolders: folders) else {
+            ActionUIModel.shared.logger.log(
+                "actionUIAppLoadAndPresentWindow: '\(swiftURL)' is not an address, a path or a resource of the app", .error)
+            return
+        }
+        AdwaitaApplication.shared.presentWindow(url: address, windowUUID: swiftUUID, title: swiftTitle)
     }
 }
 

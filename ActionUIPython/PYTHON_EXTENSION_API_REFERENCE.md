@@ -407,8 +407,10 @@ void actionUIAppLoadAndPresentWindow(const char* urlString,
 // urlString  — file:// or http(s):// URL of the ActionUI JSON definition, an
 //              absolute path, or the name of a file among the app's resources
 //              ("Root.json"): on Apple systems the resource folder, then the
-//              app bundle's; on Android the app's assets. Names work on Apple
-//              systems and Android for now.
+//              app bundle's; on Linux the resource folder, then the program's
+//              folder; on Windows the resource folder, then the program's
+//              Resources folder and its folder; on Android the app's assets.
+//              A name found in none of them opens no window and logs an error.
 // windowUUID — caller-supplied UUID for all subsequent value/state operations.
 // title      — window title; pass NULL to derive from the URL filename.
 

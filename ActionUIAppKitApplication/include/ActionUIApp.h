@@ -90,7 +90,7 @@ char *actionUIAppGetResourceFolder(void) ACTIONUI_NOEXCEPT;  // the folder actio
 char *actionUIAppGetDataFolder(void) ACTIONUI_NOEXCEPT;  // a folder for the app's own files, made if needed: Application Support (on macOS outside an app sandbox, a folder in it named after the bundle identifier, else the program); NULL when it cannot be made
 
 // Windows
-void actionUIAppLoadAndPresentWindow(const char *urlString, const char *windowUUID, const char *title) ACTIONUI_NOEXCEPT;  // a URL, an absolute path, or (Apple, Android) the name of a file among the app's resources: on Apple systems the resource folder, then the bundle; on Android the app's assets; title may be NULL
+void actionUIAppLoadAndPresentWindow(const char *urlString, const char *windowUUID, const char *title) ACTIONUI_NOEXCEPT;  // a URL, an absolute path, or the name of a file among the app's resources: on Apple systems the resource folder, then the bundle; on Linux the resource folder, then the program's folder; on Windows the resource folder, then the program's Resources folder and its folder; on Android the app's assets; title may be NULL
 void actionUIAppLoadAndPresentWindowFromJSON(const char *jsonString, const char *windowUUID, const char *title) ACTIONUI_NOEXCEPT;  // title may be NULL
 void actionUIAppCloseWindow(const char *windowUUID) ACTIONUI_NOEXCEPT;
 
