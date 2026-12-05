@@ -482,25 +482,15 @@ public func actionUIAppLoadAndPresentWindowFromJSON(
     }
 }
 
-/// The widest a window opens unless its content needs more: SwiftUI's WindowGroup opens 900
-/// points wide on macOS 27 whatever its content (measured), so a long line of text wraps
-/// instead of opening a window as wide as the line.
-private let openingWidth: CGFloat = 900
-
 /// Create a window around `view`, register it under `windowUUID` and show it.
 @MainActor
 private func presentWindow(with view: any View, windowUUID: String, title: String) {
     let controller = NSHostingController(rootView: AnyView(view))
     controller.view.autoresizingMask = [.width, .height]
 
-    // Use the SwiftUI fitting size; fall back if the view has not yet laid out. Content wider
-    // than openingWidth opens at that width instead (cappedSize).
-    let fittingSize = controller.view.fittingSize
-    let windowSize  = fittingSize.width > openingWidth
-        ? cappedSize(of: view, in: controller)
-        : (fittingSize.width >= 10 && fittingSize.height >= 10)
-        ? fittingSize
-        : NSSize(width: 480, height: 320)
+    // The content's fitting size, capped in width (ActionUIWindowSize, shared with the SwiftUI App
+    // shell so a window opens at the same size under both).
+    let windowSize = ActionUIWindowSize.openingSize(of: controller.rootView, in: controller)
 
     // .fullSizeContentView is required, not cosmetic. On macOS 27 a root NavigationSplitView
     // has to reach the top of the window, or AppKit paints its per-column titlebar bands over
@@ -519,18 +509,9 @@ private func presentWindow(with view: any View, windowUUID: String, title: Strin
     window.isReleasedWhenClosed  = false
     window.title                 = title
     window.contentViewController = controller
-    // windowSize is the LAYOUT size, and the content view now spans the titlebar, so the
-    // titlebar's height has to be added. It can only be measured at this point: assigning the
-    // controller shrinks the window to 1x1 until the setContentSize below, and the layout pass
-    // makes sure a SwiftUI toolbar, which makes the titlebar taller, is in place first.
-    // Measure in a window taller than any titlebar: contentLayoutRect's height stops at 0, so
-    // a window shorter than its own titlebar reports only part of it. windowSize can be that
-    // short - the fitting size is accepted from 10 points up - and the window would then come
-    // out smaller than the layout it has to hold.
-    window.setContentSize(NSSize(width: windowSize.width, height: max(windowSize.height, 200)))
-    window.layoutIfNeeded()
-    let titlebarHeight = max(0, window.frame.height - window.contentLayoutRect.height)
-    window.setContentSize(NSSize(width: windowSize.width, height: windowSize.height + titlebarHeight))
+    // windowSize is the LAYOUT size; the titlebar's height is added, measured now that the
+    // controller is in the window (assigning it shrinks the window to 1x1 until then).
+    ActionUIWindowSize.setOpeningSize(windowSize, of: window)
     window.center()
     window.delegate = ActionUIApplicationDelegate.shared
 
@@ -540,22 +521,6 @@ private func presentWindow(with view: any View, windowUUID: String, title: Strin
     }
     window.makeKeyAndOrderFront(nil)
     NSApplication.shared.activate()
-}
-
-/// The size a window opens at when its content is wider than openingWidth: that width, or the
-/// content's minimum when that is wider (offered openingWidth, the content reports the width it
-/// takes), and the content's ideal height at that width, so a long text wraps; both within the
-/// screen. The height is measured in a hosting view of its own, which is never shown: an
-/// unbounded height offered to the window's controller would make filling content (a Color) as
-/// tall as the offer, and a width constraint does not wrap text. A ScrollView's ideal height is
-/// its whole content's, hence the screen's limit.
-@MainActor
-private func cappedSize(of view: any View, in controller: NSHostingController<AnyView>) -> NSSize {
-    let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-    let minimum = controller.sizeThatFits(in: NSSize(width: openingWidth, height: 0)).width
-    let width = min(max(openingWidth, minimum), screen.width)
-    let measure = NSHostingView(rootView: AnyView(view).fixedSize(horizontal: false, vertical: true).frame(width: width))
-    return NSSize(width: width, height: min(measure.fittingSize.height, screen.height))
 }
 
 /// Close the window identified by `windowUUID`.

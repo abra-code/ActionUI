@@ -147,8 +147,73 @@ struct GuestWindowContent: View {
     var body: some View {
         (content ?? AnyView(Color.clear))
             .modifier(GuestWindowTitle(title: window.title))
+            #if os(macOS)
+            .background(GuestWindowSizer(content: window.measurable ? content : nil))
+            #endif
     }
 }
+
+#if os(macOS)
+private extension ActionUIGuestApp.Window {
+    /// Content loaded while the guest presented the window (a file or JSON), so it can be measured at once.
+    /// Content from an address shows a loading view first, which would size the window to a spinner; such a
+    /// window keeps SwiftUI's default size.
+    var measurable: Bool {
+        if case .url(let url) = source {
+            return url.isFileURL
+        }
+        return true
+    }
+}
+#endif
+
+#if os(macOS)
+/// Opens the window at its content's size, as the AppKit host does (ActionUIWindowSize): SwiftUI's
+/// WindowGroup opens every window 900 x 418 whatever its content. Once per window, when the content first
+/// reaches it, so a window the user resized keeps its size while it stays open.
+private struct GuestWindowSizer: NSViewRepresentable {
+    let content: AnyView?
+
+    func makeNSView(context: Context) -> SizerView {
+        SizerView(content: content)
+    }
+
+    func updateNSView(_ view: SizerView, context: Context) {}
+
+    final class SizerView: NSView {
+        private let content: AnyView?
+        private weak var sizedWindow: NSWindow?
+
+        init(content: AnyView?) {
+            self.content = content
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) is not used")
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window, window !== sizedWindow, let content else { return }
+            sizedWindow = window
+            // On the next turn of the main loop: SwiftUI gives the window its default size after the
+            // content reaches it.
+            DispatchQueue.main.async { [weak window] in
+                guard let window else { return }
+                ActionUIWindowSize.setOpeningSize(ActionUIWindowSize.openingSize(of: content), of: window)
+                window.center()
+            }
+        }
+
+        /// Never the target of a click: the view only sits behind the content.
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
+    }
+}
+#endif
 
 /// The window's title, when the guest gave one (the title bar on macOS).
 private struct GuestWindowTitle: ViewModifier {
