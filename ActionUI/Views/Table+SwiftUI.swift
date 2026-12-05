@@ -163,8 +163,10 @@ extension Table: ActionUISwiftUIRenderer {
                             let url = ImageHelper.loadableImageURL(URL(string: value), windowUUID: windowUUID, viewID: element.id)
                             if let url, ImageHelper.isLessTrusted(windowUUID: windowUUID, viewID: element.id) {
                                 // Less-trusted content's image: fetched without the app's cookies, within size limits.
+                                // AnyView: an opaque view from buildView's plain closure into the generic view
+                                // warns that its conformance may be isolated.
                                 PrivateAsyncImage(url: url, logger: ActionUIModel.shared.logger) { image in
-                                    image.resizable().scaledToFit()
+                                    AnyView(image.resizable().scaledToFit())
                                 } placeholder: {
                                     SwiftUI.ProgressView()
                                 }

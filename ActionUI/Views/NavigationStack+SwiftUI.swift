@@ -38,8 +38,10 @@ extension NavigationStack: ActionUISwiftUIRenderer {
             // and builds the content List with selection binding (like NavigationSplitView sidebar).
             let container = NavigationPathContainer(model: model, contentModel: contentModel!) { pathBinding in
                 SwiftUI.NavigationStack(path: pathBinding) {
+                    // AnyView: see NavigationSplitView (an opaque view from buildView's plain closure
+                    // into a main-actor generic warns that its conformance may be isolated).
                     PersistentToolbar.onScreen(
-                        Self.buildContentList(
+                        AnyView(Self.buildContentList(
                             content: content,
                             contentModel: contentModel!,
                             destinations: destinations,
@@ -47,7 +49,7 @@ extension NavigationStack: ActionUISwiftUIRenderer {
                             windowModel: windowModel,
                             windowUUID: windowUUID,
                             navStackElement: element
-                        ),
+                        )),
                         element: content,
                         windowUUID: windowUUID
                     )

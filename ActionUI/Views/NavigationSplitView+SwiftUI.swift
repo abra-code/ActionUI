@@ -63,8 +63,10 @@ extension NavigationSplitView: ActionUISwiftUIRenderer {
                 // 3-pane with destinations: sidebar selection drives detail switching
                 let container = ColumnVisibilityContainer(model: model, elementId: element.id, windowUUID: windowUUID, valueChangeActionID: props.valueChangeActionID) { visibilityBinding in
                     SwiftUI.NavigationSplitView(columnVisibility: visibilityBinding) {
+                        // AnyView: buildView is a plain (not main-actor) closure, and passing an opaque view
+                        // from it into a main-actor generic warns that its conformance may be isolated.
                         PersistentToolbar.onSplitViewColumn(
-                            SelectionListHelper.buildSelectableList(selection: selectionBinding, children: sidebarChildren, listElement: sidebar, listModel: windowModel?.viewModels[sidebar.id], windowModel: windowModel, windowUUID: windowUUID),
+                            AnyView(SelectionListHelper.buildSelectableList(selection: selectionBinding, children: sidebarChildren, listElement: sidebar, listModel: windowModel?.viewModels[sidebar.id], windowModel: windowModel, windowUUID: windowUUID)),
                             windowUUID: windowUUID, isDetail: false,
                             columnIsNavigationContainer: ToolbarHelper.isNavigationContainer(sidebar.type)
                         )
@@ -79,8 +81,9 @@ extension NavigationSplitView: ActionUISwiftUIRenderer {
                 // 2-pane with destinations: sidebar selection drives detail switching
                 let container = ColumnVisibilityContainer(model: model, elementId: element.id, windowUUID: windowUUID, valueChangeActionID: props.valueChangeActionID) { visibilityBinding in
                     SwiftUI.NavigationSplitView(columnVisibility: visibilityBinding) {
+                        // AnyView: as above.
                         PersistentToolbar.onSplitViewColumn(
-                            SelectionListHelper.buildSelectableList(selection: selectionBinding, children: sidebarChildren, listElement: sidebar, listModel: windowModel?.viewModels[sidebar.id], windowModel: windowModel, windowUUID: windowUUID),
+                            AnyView(SelectionListHelper.buildSelectableList(selection: selectionBinding, children: sidebarChildren, listElement: sidebar, listModel: windowModel?.viewModels[sidebar.id], windowModel: windowModel, windowUUID: windowUUID)),
                             windowUUID: windowUUID, isDetail: false,
                             columnIsNavigationContainer: ToolbarHelper.isNavigationContainer(sidebar.type)
                         )

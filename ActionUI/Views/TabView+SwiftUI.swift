@@ -171,7 +171,9 @@ extension TabView: ActionUISwiftUIRenderer {
 
 private extension SwiftUI.View {
     @ViewBuilder
-    func applyBadge(_ badge: Any?) -> some SwiftUI.View {
+    // nonisolated: it is called from buildView's plain (not main-actor) closure on an opaque view, where a
+    // main-actor modifier warns that the view's conformance may be isolated. It only applies .badge.
+    nonisolated func applyBadge(_ badge: Any?) -> some SwiftUI.View {
         if let intBadge = badge as? Int {
             if intBadge > 99 {
                 self.badge("99+")

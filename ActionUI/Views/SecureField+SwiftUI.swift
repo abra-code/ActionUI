@@ -32,9 +32,11 @@ extension SecureField: ActionUISwiftUIRenderer {
             }
         )
 
+        // AnyView, as TextField does: an opaque view from buildView's plain closure into the generic
+        // container warns that its conformance may be isolated.
         return TextFieldFocusContainer(onSubmit: onSubmit) {
-            SwiftUI.SecureField(title, text: textBinding, prompt: prompt)
-                .onSubmit(onSubmit)
+            AnyView(SwiftUI.SecureField(title, text: textBinding, prompt: prompt)
+                .onSubmit(onSubmit))
         }
     }
 
