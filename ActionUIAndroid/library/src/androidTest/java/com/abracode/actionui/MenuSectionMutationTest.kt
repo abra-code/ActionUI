@@ -1,5 +1,7 @@
 package com.abracode.actionui
 
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -66,5 +68,33 @@ class MenuSectionMutationTest {
         rule.onNode(hasText("Target")).performTouchInput { longClick() }
         rule.waitForIdle()
         assertTheLiveItems()
+    }
+    // A disabled item is drawn grayed and does nothing, as on Apple; a disabled Section disables its items; a
+    // hidden item is left out. Set at runtime, so the live properties are read.
+    @Test
+    fun disabledItemsAreGrayedAndHiddenOnesLeftOut() {
+        rule.setContent {
+            ActionUI.Render("""{"type": "Menu", "id": 1, "properties": {"title": "Open"}, "children": [
+                {"type": "Button", "id": 2, "properties": {"title": "Undo"}},
+                {"type": "Button", "id": 7, "properties": {"title": "Redo"}},
+                $section]}""", windowUUID = "menu-disabled")
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            ActionUIModel.setElementProperty("menu-disabled", viewID = 2, propertyName = "disabled", value = true)
+            ActionUIModel.setElementProperty("menu-disabled", viewID = 7, propertyName = "hidden", value = true)
+            ActionUIModel.setElementProperty("menu-disabled", viewID = 3, propertyName = "disabled", value = true)
+        }
+        rule.waitForIdle()
+        rule.onNode(hasClickAction() and hasText("Open")).performClick()
+        rule.waitForIdle()
+        rule.onNode(hasText("Undo")).assertIsNotEnabled()
+        assertEquals("hidden", 0, count("Redo"))
+        rule.onNode(hasText("Cut")).assertIsNotEnabled()
+        rule.onNode(hasText("Copy")).assertIsNotEnabled()
+
+        rule.runOnIdle { ActionUIModel.setElementProperty("menu-disabled", viewID = 3, propertyName = "disabled", value = false) }
+        rule.waitForIdle()
+        rule.onNode(hasText("Cut")).assertIsEnabled()
     }
 }

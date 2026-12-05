@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,8 @@ import com.abracode.actionui.Helpers.LocalActionUITint
 import com.abracode.actionui.Helpers.LocalControlGroupSegment
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.selectLabelIcon
+import com.abracode.actionui.Helpers.booleanProperty
+import com.abracode.actionui.Helpers.disabledLocalOverride
 import com.abracode.actionui.Helpers.stringProperty
 
 /**
@@ -183,6 +186,10 @@ internal fun menuItemKind(child: ActionUIElement): MenuItemKind = when (child.ty
 @Composable
 internal fun MenuChild(authored: ActionUIElement, logger: ActionUILogger, dismiss: () -> Unit) {
     val child = effectiveElement(authored)
+    // A hidden item is left out: a menu has no layout to keep its place in. A disabled one is drawn grayed
+    // and does nothing, as Apple draws a disabled menu Button; a disabled Section disables its items.
+    if (child.properties?.booleanProperty("hidden") == true) return
+    val enabled = LocalActionUIEnabled.current && disabledLocalOverride(child.properties, logger) != false
     when (menuItemKind(child)) {
         MenuItemKind.Action -> {
             val props = child.properties
@@ -210,6 +217,7 @@ internal fun MenuChild(authored: ActionUIElement, logger: ActionUILogger, dismis
                     dismiss()
                     actionID?.let { dispatch.fire(it, viewID = child.id, viewPartID = 0) }
                 },
+                enabled = enabled,
             )
         }
         MenuItemKind.Divider -> HorizontalDivider()
@@ -221,14 +229,16 @@ internal fun MenuChild(authored: ActionUIElement, logger: ActionUILogger, dismis
                     enabled = false,
                 )
             }
-            child.children.orEmpty().forEach { MenuChild(it, logger, dismiss) }
+            CompositionLocalProvider(LocalActionUIEnabled provides enabled) {
+                child.children.orEmpty().forEach { MenuChild(it, logger, dismiss) }
+            }
         }
         MenuItemKind.Other -> {
             logger.log("Menu child '${child.type}' is not a menu item; showing a plain label", LoggerLevel.warning)
             val label = child.properties?.stringProperty("title")
                 ?: child.properties?.stringProperty("text")
                 ?: child.type
-            DropdownMenuItem(text = { M3Text(label) }, onClick = { dismiss() })
+            DropdownMenuItem(text = { M3Text(label) }, onClick = { dismiss() }, enabled = enabled)
         }
     }
 }
