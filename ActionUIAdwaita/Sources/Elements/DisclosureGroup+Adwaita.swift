@@ -5,6 +5,7 @@
  macOS 27 with the parity recorder:
  - It takes the width it is offered and the height it needs (beside a filling Color in a row it
    takes half; above one in a column, only its own height).
+ - The title row is 24 points tall (macOS's), and the content starts right under it.
  - The children are a centered column with 8 points between them (none next to a Spacer, as in a
    VStack given no spacing) and no indent, offered the group's width and only their own height: a
    Color that fills is 10 points tall, its ideal. The column is as wide as a stack child would be,
@@ -18,7 +19,7 @@
    the title: GTK names it from its content, which takes in the children while expanded.
 
  - The template form shows one template instance per content row (setElementRows) as the
-   children.
+   children, leading and with no spacing between them, as on Apple.
 */
 
 import CAdwaita
@@ -29,6 +30,9 @@ extension DisclosureGroup: ActionUIAdwaitaRenderer {
         // As wide as it is offered, as tall as it needs, whatever its children do.
         gtk_widget_set_hexpand(expander, 1)
         gtk_widget_set_vexpand(expander, 0)
+        // macOS's title row is 24 points tall, collapsed or expanded, with the content right under it (measured
+        // on macOS 27); GTK's is as tall as its label, 18.
+        StyleSheet.shared.apply(["min-height: 24px;"], to: expander, slot: "disclosureTitle", selector: "{} > box > title")
         let column = StackLayout.makeStack(axis: .vertical)
         gtk_expander_set_child(OpaquePointer(expander), DisclosureContentLayout.makeHolder(column))
         connectUserSignal(expander, "notify::expanded", .instanceAndArgument) { [weak node] in
@@ -50,9 +54,10 @@ extension DisclosureGroup: ActionUIAdwaitaRenderer {
             gtk_expander_set_expanded(expander, expanded ? 1 : 0)
         }
         guard let holder = gtk_expander_get_child(expander), let column = DisclosureContentLayout.column(holder) else { return }
-        // SwiftUI's default spacing: 8 points between the children, none next to a Spacer (measured
-        // on macOS 27).
-        StackLayout.configure(column, spacing: nil, alignment: .center)
+        // SwiftUI's default spacing: 8 points between the children, none next to a Spacer, centered (measured
+        // on macOS 27). Template rows are leading with no spacing, as SwiftUI lays out the rows of a ForEach there.
+        let isTemplate = node.effectiveElement.subviews?["template"] != nil
+        StackLayout.configure(column, spacing: isTemplate ? 0 : nil, alignment: isTemplate ? .start : .center)
         syncContainerContent(node, column)
     }
 

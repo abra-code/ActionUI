@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
@@ -88,12 +89,15 @@ private val FORM_ROW_SPREAD_TYPES = setOf("Toggle", "Stepper", "DatePicker", "Pi
  * Lays out [children] as Form rows in a Column: each child a [FormRow], with no dividers between them (the
  * Material 3 settings list; owner, 2026-12-03). A child's own `weight` and `align` (buildChildModifier) go on
  * its row. A `Spacer` is no row: it takes the remaining space (weight 1). A `Section` is no row either:
- * [section] builds it (its own group of rows).
+ * [section] builds it (its own group of rows); nor is a `DisclosureGroup`, whose title and shown children are rows
+ * of their own (DisclosureGroup.kt). [indent] moves the rows' content in from the leading edge: a
+ * DisclosureGroup's children are indented.
  */
 @Composable
 internal fun ColumnScope.FormRows(
     children: List<ActionUIElement>,
     logger: ActionUILogger,
+    indent: Dp = 0.dp,
     section: @Composable (ActionUIElement) -> Unit,
 ) {
     children.forEach { child ->
@@ -105,7 +109,13 @@ internal fun ColumnScope.FormRows(
                 builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger).weight(1f))
             }
             "Section" -> section(child)
-            else -> FormRow(child, buildChildModifier(child.properties, logger)) {
+            // No row either: its title is a row, and so is each child it shows (DisclosureGroup.kt).
+            "DisclosureGroup" -> CompositionLocalProvider(LocalDisclosureRows provides DisclosureRows(inForm = true, indent = indent)) {
+                ProvideTextStyleEnvironment(child.properties, logger) {
+                    builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger))
+                }
+            }
+            else -> FormRow(child, buildChildModifier(child.properties, logger), indent) {
                 ProvideTextStyleEnvironment(child.properties, logger) {
                     builder.BuildViewWithModifiers(child, if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
                 }
@@ -129,17 +139,17 @@ internal fun formRowFills(child: ActionUIElement): Boolean {
  * The row of a Form holding [child]: full width (after [modifier], the child's own weight and align), at
  * least [FORM_ROW_MIN_HEIGHT] tall, [FORM_ROW_PADDING] at the sides and [FORM_ROW_VERTICAL_PADDING] above
  * and below, its content vertically centered at the leading edge (the content's own modifier decides whether
- * it fills it). A menu Picker draws its own 8 dp padding inside its clickable area, so its row's side padding
+ * it fills it), [indent] more at the leading side. A menu Picker draws its own 8 dp padding inside its clickable area, so its row's side padding
  * is 8 less: its title and chevron line up with the other rows' content.
  */
 @Composable
-internal fun FormRow(child: ActionUIElement, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun FormRow(child: ActionUIElement, modifier: Modifier = Modifier, indent: Dp = 0.dp, content: @Composable () -> Unit) {
     val side = if (child.type == "Picker" && isMenuPicker(child)) FORM_ROW_PADDING - 8.dp else FORM_ROW_PADDING
     Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = FORM_ROW_MIN_HEIGHT)
-            .padding(horizontal = side, vertical = FORM_ROW_VERTICAL_PADDING),
+            .padding(start = side + indent, end = side, top = FORM_ROW_VERTICAL_PADDING, bottom = FORM_ROW_VERTICAL_PADDING),
         contentAlignment = Alignment.CenterStart,
     ) {
         content()

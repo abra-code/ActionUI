@@ -13,6 +13,7 @@ import androidx.compose.material3.Button as M3Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -186,8 +187,13 @@ object ListView : ActionUIViewConstruction {
                     LazyColumn(state = listState, modifier = listModifier) {
                         items(children) { child ->
                             val builder = ActionUIRegistry.lookup(child.type) ?: return@items
-                            ProvideTextStyleEnvironment(child.properties, logger) {
-                                builder.BuildViewWithModifiers(child, Modifier)
+                            // A DisclosureGroup's children are rows of their own under its title, as on iOS
+                            // (DisclosureGroup.kt).
+                            val rows = if (child.type == "DisclosureGroup") DisclosureRows(inForm = false) else null
+                            CompositionLocalProvider(LocalDisclosureRows provides rows) {
+                                ProvideTextStyleEnvironment(child.properties, logger) {
+                                    builder.BuildViewWithModifiers(child, Modifier)
+                                }
                             }
                         }
                     }

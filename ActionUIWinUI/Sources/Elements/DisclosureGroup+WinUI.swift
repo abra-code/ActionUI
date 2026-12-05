@@ -7,7 +7,8 @@
  - It takes the width it is offered and the height it needs.
  - The children are a centered column with 8 points between them (none next to a Spacer, as in a
    VStack given no spacing), offered the group's width; the template form shows one template instance
-   per content row (setElementRows) as the children (TemplateRows).
+   per content row (setElementRows) as the children (TemplateRows), leading and with no spacing between
+   them, as on Apple.
  - Expanded is states["isExpanded"], which starts as the isExpanded property; the host changes it with
    setElementState. The user's expanding or collapsing runs Core's DisclosureGroup.userSetExpanded (the
    state, then valueChangeActionID); the renderer's own change fires nothing (WinUI reports it as it
@@ -85,9 +86,10 @@ extension DisclosureGroup: ActionUIWinUIRenderer {
                 state.shownExpanded = actionUIWinUIExpanderIsExpanded(view.pointer)
             }
         }
-        // SwiftUI's default spacing: 8 points between the children, none next to a Spacer (measured on
-        // macOS 27).
-        StackViews.configure(state.column, spacing: nil, alignment: .center)
+        // SwiftUI's default spacing: 8 points between the children, none next to a Spacer, centered (measured on
+        // macOS 27). Template rows are leading with no spacing, as SwiftUI lays out the rows of a ForEach there.
+        let isTemplate = node.effectiveElement.subviews?["template"] != nil
+        StackViews.configure(state.column, spacing: isTemplate ? 0 : nil, alignment: isTemplate ? .start : .center)
         syncStackContent(node, state.column)
     }
 }

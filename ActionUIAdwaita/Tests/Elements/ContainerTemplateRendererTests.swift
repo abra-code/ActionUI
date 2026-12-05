@@ -118,4 +118,26 @@ final class ContainerTemplateRendererTests: XCTestCase {
         setRows(1, [["Apple"], ["Cherry"]])
         XCTAssertEqual(texts(group.widget), ["Fruits", "Apple", "Cherry"])
     }
+
+    /// As on Apple: a DisclosureGroup's template rows are leading, with no spacing between them (its children
+    /// are centered, 8 apart).
+    func testADisclosureGroupsTemplateRowsAreLeadingWithNoSpacing() throws {
+        let group = try render(#"{"type": "DisclosureGroup", "id": 1, "properties": {"title": "Fruits", "isExpanded": true}, "template": {"type": "Text", "properties": {"text": "$1"}}}"#)
+        setRows(1, [["Fig"], ["Cherry and apple pie"]])
+        var minimum: Int32 = 0
+        var natural: Int32 = 0
+        gtk_widget_measure(group.widget, GTK_ORIENTATION_VERTICAL, 300, &minimum, &natural, nil, nil)
+        gtk_widget_allocate(group.widget, 300, natural, -1, nil)
+        let column = try XCTUnwrap(gtk_expander_get_child(OpaquePointer(group.widget)))
+        let rows = labels(column).map { label -> graphene_rect_t in
+            var bounds = graphene_rect_t()
+            _ = gtk_widget_compute_bounds(label, column, &bounds)
+            return bounds
+        }
+        XCTAssertEqual(rows.count, 2)
+        guard rows.count == 2 else { return }
+        XCTAssertNotEqual(rows[0].size.width, rows[1].size.width, "rows of different widths")
+        XCTAssertEqual(rows[0].origin.x, rows[1].origin.x, "leading")
+        XCTAssertEqual(rows[1].origin.y, rows[0].origin.y + rows[0].size.height, "no spacing")
+    }
 }

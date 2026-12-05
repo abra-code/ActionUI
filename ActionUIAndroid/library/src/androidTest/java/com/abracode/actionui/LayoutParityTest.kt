@@ -60,6 +60,8 @@ class LayoutParityTest {
 
     /** Fixtures Android does not lay out as iOS does yet, with the reason. */
     private val knownDifferences: Map<String, String> = mapOf(
+        "disclosure-form-children" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards; the group's title and children are rows of their own, as on iOS (DisclosureGroupContentTest)",
+        "disclosure-list-children" to "a List's rows are bare on Android, not iOS's inset grouped rows; the group's children are rows of their own, leading and indented, as on iOS (DisclosureGroupContentTest)",
         "form-empty-control-title" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-empty-text-field-title" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-filling-row" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
