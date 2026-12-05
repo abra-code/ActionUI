@@ -1,5 +1,6 @@
 //! The app's preferences: strings by key, kept between runs (`UserDefaults`, shared with the app's own
-//! Swift code). Apple systems only for now. Any thread.
+//! Swift code; on Android the app's default `SharedPreferences`, shared with its Kotlin code). Apple
+//! systems and Android only for now. Any thread.
 //!
 //! Store other values as text: a list as JSON, a number as its digits. A number other code stored reads
 //! as its text; other kinds of value (data, arrays) read as `None`.

@@ -17,6 +17,14 @@ Both kinds of header compile as plain C, C++ or Objective-C. A client may includ
 hand-written headers alone, or with the generated ones: the build fails if the two declarations
 of a function disagree.
 
+**On Android** the guest module (`ActionUIAndroid/guest`) builds `libactionui.so`, which
+exports the same functions over the Kotlin library, for app logic in C or Rust that
+`ActionUIGuestActivity` loads and starts. It shows one window. The functions that change a
+window's structure (`actionUIInsertElement`, `actionUIInsertRow`, `actionUIRemoveElement`),
+report origins, element info or content limits, set the trust policy, load a menu bar, run
+panels, start the remote server, load into a host window or terminate the app log that they
+are not available on Android and set the last error.
+
 For build instructions see **BUILD.md**.
 
 ---
@@ -336,8 +344,12 @@ char *actionUIAppGetDataFolder(void);
 // - The data folder: Application Support, made if needed (on macOS outside an
 //   app sandbox, a folder in it named after the bundle identifier). NULL when it
 //   cannot be made (the reason is logged).
-// Apple systems only for now: on Linux and Windows each logs a warning and
-// returns NULL or false.
+// - Android (the guest shell): preferences in the app's default
+//   SharedPreferences, shared with its Kotlin code; the data folder is the app's
+//   files folder; the resource folder is NULL unless set, since an app's
+//   resources are its assets, not a folder.
+// Apple systems and Android only for now: on Linux and Windows each logs a
+// warning and returns NULL or false.
 // Python: not wrapped; a script keeps its own files.
 ```
 

@@ -9,7 +9,7 @@ Two crates:
 
 The Rust program links ActionUI's application layer (`ActionUIAppKitApplication` on macOS, its GTK counterpart on Linux, its WinUI counterpart on Windows), the same one the Python and Node.js modules use. That layer creates the windows and the menu bar and runs the event loop; the Rust code describes the interface in JSON and reacts to named actions.
 
-On iOS, and in a macOS app built with Xcode, the Rust code is a **guest** instead: a static library inside a SwiftUI app whose Swift side is a few lines. ActionUI's SwiftUI App shell (`ActionUISwiftUIApplication`) runs the app and calls the Rust code's start function, which registers handlers and opens windows as a program does on macOS. See "Rust as a guest: iOS, and Xcode apps on macOS" in [BUILD_GUIDE.md](BUILD_GUIDE.md), and the example [`Examples/ShoppingList`](../Examples/ShoppingList/).
+On iOS, and in a macOS app built with Xcode, the Rust code is a **guest** instead: a static library inside a SwiftUI app whose Swift side is a few lines. ActionUI's SwiftUI App shell (`ActionUISwiftUIApplication`) runs the app and calls the Rust code's start function, which registers handlers and opens windows as a program does on macOS. On Android the same Rust code is a guest of ActionUI's guest shell (`ActionUIGuestActivity`), as a shared library the app's manifest names, with no Kotlin of its own. See "Rust as a guest: iOS, and Xcode apps on macOS" in [BUILD_GUIDE.md](BUILD_GUIDE.md), and the example [`Examples/ShoppingList`](../Examples/ShoppingList/). The Android setup is in "Rust as a guest on Android".
 
 Documentation:
 
@@ -22,6 +22,7 @@ Status: `actionui` covers everything the C adapter and the application layer off
 
 - macOS 14.6 or later, Xcode (to build the ActionUI frameworks), Rust 1.85 or later.
 - iOS 17.6 or later, as a guest: Xcode, and the Rust targets `aarch64-apple-ios` and `aarch64-apple-ios-sim`.
+- Android 12 or later, as a guest: the Android SDK with NDK 29, and the Rust target `aarch64-linux-android` (`x86_64-linux-android` for an x86_64 emulator).
 - Linux: the ActionUI library package (`libActionUI.so`, made on a Linux machine with Swift), Rust 1.85 or later, and GTK 4, libadwaita and libsoup 3 (their run-time libraries, needed to link as well as to run). See "Building on Linux" in [BUILD_GUIDE.md](BUILD_GUIDE.md).
 
 ## Build

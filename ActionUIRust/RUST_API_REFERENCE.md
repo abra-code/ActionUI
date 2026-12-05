@@ -664,6 +664,18 @@ What differs in a guest:
 
 The build setup (the `guest` feature, the static library, the Xcode build phase) is in [BUILD_GUIDE.md](BUILD_GUIDE.md), "Rust as a guest: iOS, and Xcode apps on macOS".
 
+### On Android
+
+The same start function runs on Android in ActionUI's guest shell, `ActionUIGuestActivity`, which the app's manifest names together with the Rust library and the start function. What differs there:
+
+- **Starting:** the start function is called once per process, on the main thread, when the activity is first created. An activity that finishes and is opened again in the same process does not call it again; the handlers and the window are still there.
+- **Windows:** one, as on an iPhone: a second is refused with a warning, so present a sheet instead. `present_window_from_resource` finds the JSON among the app's assets.
+- **Lifecycle:** `on_will_finish_launching` and `on_did_finish_launching` run right after the start function. The active handlers run as the activity resumes and pauses. **`on_will_terminate` never runs:** Android ends a process without telling it, so save in `on_will_resign_active` or `on_did_resign_active`, as on iOS.
+- **Preferences and places:** `actionui::preferences` uses the app's default `SharedPreferences`, which its Kotlin code shares. `places::data_folder` is the app's files folder. `places::resource_folder` is an error: an app's resources are its assets, not a folder, so build other files into the library with `include_str!`.
+- **Not available** (each logs a message and does nothing, or returns an error or `None`): `terminate`, `load_menu_bar`, `start_remote_server`, `Window::insert_element`, `remove_element`, `insert_row`, `element_origin`, `element_info`, `content_size_limits` and the trust policy. `set_name` and `set_icon` do nothing, because the manifest names the app and gives its icon. `running_from_bundle()` is true.
+
+The build setup (the `guest` feature, the shared library, the manifest) is in [BUILD_GUIDE.md](BUILD_GUIDE.md), "Rust as a guest on Android".
+
 ## Other functions
 
 | Function | Description |

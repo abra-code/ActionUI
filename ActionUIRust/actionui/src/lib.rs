@@ -5,8 +5,9 @@
 // https://polyformproject.org/licenses/small-business/1.0.0
 
 //! Native user interfaces described in JSON and driven from Rust, through ActionUI: SwiftUI
-//! on macOS and iOS, GTK and libadwaita on Linux, WinUI on Windows. On iOS the program is a guest in
-//! an app that starts it (the SwiftUI App shell runs the app; see `App::present_window_from_resource`).
+//! on macOS and iOS, GTK and libadwaita on Linux, WinUI on Windows, Jetpack Compose on Android. On iOS
+//! and Android the program is a guest in an app that starts it (the SwiftUI App shell or the Android guest
+//! shell runs the app; see `App::present_window_from_resource`).
 //!
 //! The interface (windows, controls, the menu bar) is ActionUI JSON. The program reacts
 //! to named actions and reads and writes element values by their integer IDs.
@@ -131,8 +132,9 @@ pub fn running_from_bundle() -> bool {
     false
 }
 
-/// Whether this program was started from inside an application bundle: always on iOS.
-#[cfg(target_os = "ios")]
+/// Whether this program was started from inside an application bundle: always on iOS and Android, where
+/// it is part of an app package that names it and gives its icon.
+#[cfg(any(target_os = "ios", target_os = "android"))]
 pub fn running_from_bundle() -> bool {
     true
 }

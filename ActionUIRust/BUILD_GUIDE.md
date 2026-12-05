@@ -98,7 +98,7 @@ Your Rust static library      actionui crate: App, handlers, windows (no run)
 ActionUICAdapter + ActionUI   linked by the app, as Swift packages
 ```
 
-The crates link nothing in a guest: the app links ActionUI. `build_frameworks.sh` is not needed.
+The crates link nothing in a guest on Apple systems: the app links ActionUI. `build_frameworks.sh` is not needed. (On Android they link `libactionui.so`; see "Rust as a guest on Android".)
 
 ### The crate
 
@@ -225,9 +225,59 @@ Differences from macOS:
 - `App::start_remote_server` listens on a named pipe (`\\.\pipe\...`), not a socket, and exports nothing to child processes: give a child the endpoint and a token of its own (`App::mint_remote_token`) in `ACTIONUI_REMOTE_ENDPOINT` and `ACTIONUI_REMOTE_TOKEN` (`ActionUIRemote/PROTOCOL.md`, section 12).
 - `actionui::running_from_bundle` returns false, and `make_app_bundle.sh` is for macOS.
 
+## Rust as a guest on Android
+
+On Android, ActionUI is the Kotlin library (`ActionUIAndroid`), and its guest shell runs Rust app logic the way the SwiftUI App shell does on iOS. The same crate and JSON can serve both: [`Examples/ShoppingList`](../Examples/ShoppingList/) runs one Rust crate on iOS, macOS and Android.
+
+```
+Your Android app (no Kotlin: a manifest)
+    |  names the activity, the Rust library and its start function
+ActionUIGuestActivity         the activity, the one window, the lifecycle (ActionUIAndroid :guest)
+    |  loads libactionui.so and your library, calls the start function once
+Your Rust shared library      actionui crate: App, handlers, windows (no run)
+    |  C functions (ActionUIC.h, ActionUIApp.h)
+libactionui.so                the same C functions over the Kotlin library, through JNI
+```
+
+### The crate
+
+The crate is the one an iOS app uses, with the `guest` feature. On Android it must be a shared library that names `libactionui.so`, so the Android loader can find ActionUI's functions. A shared library cannot link on Apple systems, where the app supplies ActionUI, so choose the crate type per build instead of in `Cargo.toml`:
+
+```sh
+rustup target add aarch64-linux-android                 # and x86_64-linux-android for an x86_64 emulator
+NDK=$HOME/Library/Android/sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/darwin-x86_64/bin
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK/aarch64-linux-android31-clang
+export CC_aarch64_linux_android=$NDK/aarch64-linux-android31-clang AR_aarch64_linux_android=$NDK/llvm-ar
+# The folder of libactionui.so for the ABI, after: cd ActionUIAndroid && ./gradlew :guest:assembleRelease
+export ACTIONUI_ANDROID_LIB_DIR=/path/to/ActionUIAndroid/guest/build/intermediates/cxx/Release/<id>/obj/local/arm64-v8a
+cargo rustc --lib --crate-type cdylib --release --features guest --target aarch64-linux-android
+```
+
+The result, `target/aarch64-linux-android/release/lib<your crate>.so`, goes among the app's native libraries for that ABI (`jniLibs/arm64-v8a`). The example's `android/shoppinglist/build.gradle.kts` does all of this in a Gradle task per ABI, which finds `libactionui.so` and the NDK's clang by itself.
+
+The start function is the one an iOS app calls: `#[unsafe(no_mangle)] pub extern "C" fn my_app_start()`. What differs on Android is in [RUST_API_REFERENCE.md](RUST_API_REFERENCE.md), "A guest of the SwiftUI App shell", under "On Android".
+
+### The Android project
+
+- **Gradle:** the app depends on `com.abracode.actionui:guest`, which brings the Kotlin library and `libactionui.so`. The example takes both from this repository with `includeBuild("../../../ActionUIAndroid")` in its `settings.gradle.kts`.
+- **The manifest:** the launcher activity is `com.abracode.actionui.guest.ActionUIGuestActivity`, with two meta-data entries:
+
+  ```xml
+  <meta-data android:name="com.abracode.actionui.guest.library" android:value="my_app" />       <!-- libmy_app.so -->
+  <meta-data android:name="com.abracode.actionui.guest.start" android:value="my_app_start" />   <!-- default: guest_start -->
+  ```
+
+- **The window's JSON:** among the app's assets. `present_window_from_resource("Root.json", ...)` finds it there. JSON the Rust code presents as a sheet can be built into the library with `include_str!`.
+- **Tests:** an instrumented Compose test of `ActionUIGuestActivity` reaches the Rust handlers through every tap; the example's `ShoppingListTest` is one.
+
+### Shipping
+
+- **License notices:** as on iOS, the app links the Rust standard library and the crates it uses for backtraces; include their licenses.
+- **ABIs:** build the library for each ABI the app ships, `arm64-v8a` at least, `x86_64` too for emulators on Intel Macs.
+
 ## HostSurface on Android
 
-On Android, ActionUI is the Kotlin library (`ActionUIAndroid`), so a Rust program there is a client of HostSurface elements only: a shared library the app loads, which binds a delegate with `actionui::host_surface::set_delegate` from a JNI function called on the main thread, and draws on the element's native window (`SurfaceHandle::NativeWindow`; with `wgpu`, `wgpu_surface::create` makes a Vulkan or OpenGL ES surface on it). The crates build for Android only with the `host-surface` feature, and link `libactionui_hostsurface.so`, the add-on's C interface, which `:addon-hostsurface` builds and puts in the app.
+Without the `guest` feature, a Rust library on Android is a client of HostSurface elements only: a shared library the app loads, which binds a delegate with `actionui::host_surface::set_delegate` from a JNI function called on the main thread, and draws on the element's native window (`SurfaceHandle::NativeWindow`; with `wgpu`, `wgpu_surface::create` makes a Vulkan or OpenGL ES surface on it). The crates build for Android only with the `host-surface` feature, and link `libactionui_hostsurface.so`, the add-on's C interface, which `:addon-hostsurface` builds and puts in the app.
 
 `examples/host_surface_android.rs` is such a library, for the "demo.rust" element of the add-on test app (`ActionUIAndroid/addon-testapp`):
 
@@ -314,6 +364,7 @@ ActionUIRust/
     tests/declarations.rs   compares the declarations with the framework headers
     tests/link.rs           links and calls one function
   actionui/
+    build.rs                sets the cfg actionui_c where ActionUI's C functions are linked
     src/                    the safe API
     examples/               temperature_converter, folder_contents
     tests/window_lifecycle.rs   a real window, run on request
@@ -358,6 +409,12 @@ With `--features host-surface`, `cargo test` also runs `actionui-sys/tests/host_
 **`error while loading shared libraries: libActionUI.so`**, on Linux, when the program is run outside cargo. Copy `libActionUI.so` beside the executable; if it is there, the program was built without the `$ORIGIN` rpath (check with `readelf -d`), so cargo was not started in a folder that has the `.cargo/config.toml` shown in "Building on Linux".
 
 **`ld: warning: object file ... was built for newer macOS version`**, many times. Set `MACOSX_DEPLOYMENT_TARGET = "14.6"` as shown above.
+
+**`Set ACTIONUI_ANDROID_LIB_DIR to the folder that holds libactionui.so ...`** from the build script, for an Android guest. Build the guest shell (`./gradlew :guest:assembleRelease` in `ActionUIAndroid`) and point the variable at the folder of `libactionui.so` for the target ABI, as in "Rust as a guest on Android".
+
+**The Android app stops at launch with `UnsatisfiedLinkError`.** The library the manifest names is not among the app's native libraries for the device's ABI. The `com.abracode.actionui.guest.library` value is the library's name without `lib` and `.so`.
+
+**The Android app shows an empty screen, and the log says `no function ... in ...`.** The start function is missing or not exported: export it with `#[unsafe(no_mangle)] pub extern "C"`, and check its name against the `com.abracode.actionui.guest.start` value (`guest_start` when there is none). `llvm-nm -D --defined-only lib<name>.so` lists what the library exports.
 
 **`missing in src/lib.rs: actionUI...`** from the declarations test. A C function was added to ActionUI after the declarations were written. Add it to `actionui-sys/src/lib.rs`.
 

@@ -374,8 +374,8 @@ impl App {
 
     /// Opens a window showing a JSON file among the app's resources, by its name (`"Root.json"`): a
     /// guest on a phone cannot know where its app's bundle is. The SwiftUI App shell looks it up in the
-    /// resource folder, then the app's bundle; the file is the app's own, so its content is trusted.
-    /// Guests only (iOS, or the `guest` feature).
+    /// resource folder, then the app's bundle; the Android guest shell, among the app's assets. The file is
+    /// the app's own, so its content is trusted. Guests only (iOS, or the `guest` feature).
     #[cfg(any(target_os = "ios", feature = "guest"))]
     pub fn present_window_from_resource(&self, name: &str, title: Option<&str>) -> Result<Window> {
         // A name only: a path or an address would not be one of the app's own files, which this is for.

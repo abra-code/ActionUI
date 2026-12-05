@@ -147,7 +147,7 @@ The Python module is built from `ActionUIPython/` using `build_and_install.sh`, 
 
 ## Rust Bridge
 
-The `actionui` crate pairs a native macOS, Linux or Windows interface described in JSON with program logic written in Rust. It is built on the C adapter and on `ActionUIAppKitApplication`, the application layer the Python and Node.js modules also use: that layer creates the windows and the menu bar and runs the event loop, and the Rust code opens windows from JSON and reacts to named actions.
+The `actionui` crate pairs a native macOS, iOS, Linux, Windows or Android interface described in JSON with program logic written in Rust. It is built on the C adapter and on `ActionUIAppKitApplication`, the application layer the Python and Node.js modules also use: that layer creates the windows and the menu bar and runs the event loop, and the Rust code opens windows from JSON and reacts to named actions.
 
 ```rust
 use actionui::App;
@@ -172,6 +172,7 @@ fn main() -> actionui::Result<()> {
 - `App` exists only on the main thread; a `Window` can be used from any thread, so a worker thread updates the interface directly.
 - A panic in a handler is caught and logged, and the application keeps running.
 - `make_app_bundle.sh` wraps the executable in an `.app` bundle.
+- On iOS, and in a macOS app built with Xcode, the Rust code is a guest of the SwiftUI App shell (`ActionUISwiftUIApplication`): a static library whose start function registers handlers and opens windows, while the shell runs the app. On Android it is a guest of the Android guest shell in the same way (see Android Architecture below). One Rust crate and one set of JSON files can serve all three, as `Examples/ShoppingList` shows.
 
 See `ActionUIRust/README.md`, `ActionUIRust/RUST_API_REFERENCE.md` and `ActionUIRust/BUILD_GUIDE.md`.
 
@@ -203,6 +204,8 @@ The Android renderer targets **Android 12.0+** and reproduces this architecture 
 - Platform-native chrome is Material: toolbars and menu icons use the Material Symbols font, the window-level toast is a Material snackbar, and semantic colors resolve to adaptive theme colors.
 - Optional capabilities that carry heavy dependencies (notably **Map**) ship as self-registering provider modules — `:map-osm` (Leaflet/OpenStreetMap, no API key) or `:map-google` (maps-compose) — so an app that shows no map links no map engine. This module-registration pattern is the same idea the Apple add-on architecture later adopted.
 - Add-ons exist on Android too (`:addon-cachedimage`, `:addon-richtext`), though a few Apple add-ons (e.g. the Chat element) are not yet ported.
+
+**App logic in C or Rust:** the guest module (`:guest`) gives Android the C interface the other platforms have. `libactionui.so` exports the functions of `ActionUIC.h` and `ActionUIApp.h` over the Kotlin library through JNI, with strings crossing as UTF-16 so no character is lost. `ActionUIGuestActivity` loads the guest library the app's manifest names, calls its start function once per process, shows the one window it presents, and reports the activity's lifecycle; preferences are the app's `SharedPreferences`. A call made off the main thread is carried to it: a setter returns at once, a getter waits for the answer. The Rust crates build for it with their `guest` feature.
 
 ## Web Architecture
 
