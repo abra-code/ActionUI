@@ -1,0 +1,7 @@
+{
+  "type": "VStack",
+  "properties": { "padding": 20 },
+  "children": [
+    { "type": "Text", "id": 1, "properties": { "text": "Opened by its name" } }
+  ]
+}

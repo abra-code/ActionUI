@@ -410,7 +410,8 @@ public func actionUIAppTerminate() {
 /// Load an ActionUI JSON view from `urlString` and present it in a new window.
 ///
 /// - Parameters:
-///   - urlString:  file:// or http(s):// URL of the ActionUI JSON definition.
+///   - urlString:  file:// or http(s):// URL of the ActionUI JSON definition, an absolute path, or
+///                 the name of a file among the app's resources ("Root.json"): see `windowURL(_:)`.
 ///   - windowUUID: Caller-supplied UUID; used as the ActionUI window identifier
 ///                 for all subsequent value and state operations.
 ///   - title:      Window title.  Pass NULL to derive from the URL filename.
@@ -429,16 +430,13 @@ public func actionUIAppLoadAndPresentWindow(
     let swiftUUID      = String(cString: windowUUID)
     let swiftTitle     = title.map { String(cString: $0) }
 
-    guard let url = URL(string: swiftURLString) else {
-        runOnMainActorAsync {
-            ActionUIModel.shared.logger.log(
-                "actionUIAppLoadAndPresentWindow: invalid URL '\(swiftURLString)'", .error)
-        }
-        return
-    }
-
     runOnMainActorSync {
         let logger = ActionUIModel.shared.logger
+        guard let url = windowURL(swiftURLString) else {
+            logger.log("actionUIAppLoadAndPresentWindow: '\(swiftURLString)' is not an address, a path or a resource of the app",
+                       .error)
+            return
+        }
         // A file loads during the call and is measured; anything else is fetched after the window opens.
         let isFile = url.scheme == "file"
         let view: any View = isFile
@@ -453,6 +451,31 @@ public func actionUIAppLoadAndPresentWindow(
                       title: swiftTitle ?? url.deletingPathExtension().lastPathComponent,
                       measured: isFile)
     }
+}
+
+/// A window's address: a URL with a scheme as it is, an absolute path as a file, else the name (or
+/// relative path) of a file among the app's resources: the resource folder (actionUIAppSetResourceFolder,
+/// a script's folder under Python or Node.js), then the app bundle's. The SwiftUI App shell looks a name
+/// up the same way, so code that opens its window by name runs under both. nil: none of these.
+@MainActor
+func windowURL(_ address: String) -> URL? {
+    if address.hasPrefix("/") {
+        return URL(fileURLWithPath: address)
+    }
+    if let url = URL(string: address), url.scheme != nil {
+        return url
+    }
+    guard !address.isEmpty else {
+        return nil
+    }
+    let folders = [ActionUIResourceFolder.path, Bundle.main.resourcePath].compactMap { $0 }
+    for folder in folders {
+        let candidate = URL(fileURLWithPath: folder).appendingPathComponent(address)
+        if FileManager.default.fileExists(atPath: candidate.path) {
+            return candidate
+        }
+    }
+    return nil
 }
 
 /// Load an ActionUI JSON view from a string and present it in a new window.

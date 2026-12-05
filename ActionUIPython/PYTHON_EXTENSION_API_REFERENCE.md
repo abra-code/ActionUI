@@ -404,7 +404,11 @@ void actionUIAppLoadAndPresentWindow(const char* urlString,
                                      const char* windowUUID,
                                      const char* title);
 // Load an ActionUI JSON view and present it in a new window.
-// urlString  — file:// or http(s):// URL of the ActionUI JSON definition.
+// urlString  — file:// or http(s):// URL of the ActionUI JSON definition, an
+//              absolute path, or the name of a file among the app's resources
+//              ("Root.json"): on Apple systems the resource folder, then the
+//              app bundle's; on Android the app's assets. Names work on Apple
+//              systems and Android for now.
 // windowUUID — caller-supplied UUID for all subsequent value/state operations.
 // title      — window title; pass NULL to derive from the URL filename.
 

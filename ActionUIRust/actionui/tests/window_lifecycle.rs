@@ -259,6 +259,20 @@ fn check_menu_bar() {
     check("the standard menus are there", ["File", "Edit", "Window", "Help"].iter().all(|name| titles.iter().any(|title| title == name)));
 }
 
+/// A window opened by a bare file name, found in the resource folder, as a guest opens its window.
+#[cfg(target_os = "macos")]
+fn check_window_by_name() {
+    let Some(app) = App::get() else { return };
+    let opened = app.present_window_from_url("by_name.json", Some("By Name"));
+    check(&format!("a window opens by a resource's name (got {opened:?})"), opened.is_ok());
+    let Ok(window) = opened else { return };
+    later(Duration::from_millis(300), move || {
+        let info = window.element_info().unwrap_or_default();
+        check(&format!("it shows that file (elements {info:?})"), info.get(&1).map(String::as_str) == Some("Text"));
+        let _ = window.close();
+    });
+}
+
 fn check_at_termination() {
     SEEN.with(|seen| {
         check("will-finish-launching ran", seen.will_finish_launching.get());
@@ -302,11 +316,20 @@ fn main() {
     // Before run(), with a name set: the menu bar is rebuilt as the application launches,
     // and the menu loaded here has to survive that.
     app.load_menu_bar(MENU_BAR).expect("load_menu_bar");
+    // Where the window opened by name is found. macOS only until the Linux and Windows hosts look names up.
+    #[cfg(target_os = "macos")]
+    app.set_resource_folder(Some(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures"))))
+        .expect("set_resource_folder");
     app.on_will_finish_launching(|| SEEN.with(|seen| seen.will_finish_launching.set(true)));
 
     app.on_window_will_present(|window| {
         let _ = window.set_string(INPUT, "100");
-        SEEN.with(|seen| *seen.will_present.borrow_mut() = Some(window.clone()));
+        // The first window only: the window opened by name later must not replace it.
+        SEEN.with(|seen| {
+            if seen.will_present.borrow().is_none() {
+                *seen.will_present.borrow_mut() = Some(window.clone());
+            }
+        });
     });
 
     app.on_window_will_close(|window| SEEN.with(|seen| *seen.will_close.borrow_mut() = Some(window.clone())));
@@ -350,6 +373,8 @@ fn main() {
         later(Duration::from_millis(1400), move || check_what_was_written(&for_written));
         let for_worker = window.clone();
         later(Duration::from_millis(1800), move || check_from_a_worker(for_worker));
+        #[cfg(target_os = "macos")]
+        later(Duration::from_millis(2000), check_window_by_name);
         later(Duration::from_millis(2600), move || {
             let _ = window.close();
         });
