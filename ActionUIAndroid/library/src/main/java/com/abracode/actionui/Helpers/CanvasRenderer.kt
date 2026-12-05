@@ -754,7 +754,12 @@ internal fun DrawScope.drawCanvasOperations(
                         fontWeight = op.fontWeight,
                         shadow = composeShadow,
                     ),
-                    size = frame.size,
+                    // The text is laid out in a box of the frame's size, which Compose's Constraints must
+                    // hold: a larger frame threw "Can't represent a width ..." and stopped the renderer.
+                    size = Size(
+                        frame.width.coerceIn(0f, pt(MAX_LENGTH_DP.toFloat())),
+                        frame.height.coerceIn(0f, pt(MAX_LENGTH_DP.toFloat())),
+                    ),
                     blendMode = layerBlend,
                 )
             }

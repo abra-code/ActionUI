@@ -49,8 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.abracode.actionui.Helpers.ElementAnimator
 import com.abracode.actionui.Helpers.booleanProperty
+import com.abracode.actionui.Helpers.clampLength
 import com.abracode.actionui.Helpers.dpProperty
 import com.abracode.actionui.Helpers.floatProperty
+import com.abracode.actionui.Helpers.lengthProperty
 import com.abracode.actionui.Helpers.numberProperty
 import com.abracode.actionui.Helpers.parseColor
 import com.abracode.actionui.Helpers.resolveColorOrSemantic
@@ -494,7 +496,7 @@ internal fun Modifier.applySizeAxis(
     if (value == null) return this
     val prim = value.jsonPrimitive
     prim.doubleOrNull?.let { n ->
-        val target = n.toFloat().dp
+        val target = clampLength(n).toFloat().dp
         val size = animator?.dp(if (horizontal) "frame.width" else "frame.height", target) ?: target
         // Kept whatever the room, as SwiftUI's frame(width:) is: wider than its parent's room it
         // overflows it, centered (measured on iOS, frame-wider-than-room-overflows); Compose's width()
@@ -645,8 +647,8 @@ private fun Modifier.applyFrameSizing(frame: JsonObject, logger: ActionUILogger?
         // A size modifier reports its content's size cut to its own constraints, so an inner fixed axis
         // larger than the room was hidden from the parent (overflowing unseen by a stack): both numbers
         // go in one requiredSize, and a numeric height alone goes outside the width's fill.
-        val width = (frame["width"] as? JsonPrimitive)?.doubleOrNull
-        val height = (frame["height"] as? JsonPrimitive)?.doubleOrNull
+        val width = (frame["width"] as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)
+        val height = (frame["height"] as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)
         if (width != null && height != null) {
             val w = width.toFloat().dp
             val h = height.toFloat().dp
@@ -781,10 +783,10 @@ private fun Modifier.applyFlexibleAxis(
         )
     }
 
-    val minDp = frame.numberProperty(minKey)?.toFloat()?.dp
+    val minDp = frame.lengthProperty(minKey)?.toFloat()?.dp
     val maxPrim = frame[maxKey]?.jsonPrimitive
     val maxInfinity = maxPrim?.contentOrNull == "infinity"
-    val maxDp = maxPrim?.doubleOrNull?.toFloat()?.dp
+    val maxDp = maxPrim?.doubleOrNull?.let(::clampLength)?.toFloat()?.dp
 
     var m: Modifier = this
     if (minDp != null || maxDp != null) {
@@ -848,10 +850,10 @@ private fun Modifier.applyClipShape(properties: JsonObject, logger: ActionUILogg
 private fun Modifier.applyPadding(properties: JsonObject): Modifier {
     (properties["padding"] as? JsonObject)?.let { insets ->
         return this.padding(
-            start = (insets.numberProperty("leading") ?: 0.0).toFloat().dp,
-            top = (insets.numberProperty("top") ?: 0.0).toFloat().dp,
-            end = (insets.numberProperty("trailing") ?: 0.0).toFloat().dp,
-            bottom = (insets.numberProperty("bottom") ?: 0.0).toFloat().dp
+            start = (insets.lengthProperty("leading") ?: 0.0).toFloat().dp,
+            top = (insets.lengthProperty("top") ?: 0.0).toFloat().dp,
+            end = (insets.lengthProperty("trailing") ?: 0.0).toFloat().dp,
+            bottom = (insets.lengthProperty("bottom") ?: 0.0).toFloat().dp
         )
     }
     properties.dpProperty("padding")?.let { return this.padding(it) }
@@ -865,7 +867,7 @@ private fun Modifier.applyPadding(properties: JsonObject): Modifier {
 internal fun paddingAlong(properties: JsonObject, horizontal: Boolean): Float {
     (properties["padding"] as? JsonObject)?.let { insets ->
         val edges = if (horizontal) listOf("leading", "trailing") else listOf("top", "bottom")
-        return edges.sumOf { insets.numberProperty(it) ?: 0.0 }.toFloat()
+        return edges.sumOf { insets.lengthProperty(it) ?: 0.0 }.toFloat()
     }
     properties.dpProperty("padding")?.let { return 2 * it.value }
     if (properties.stringProperty("padding")?.lowercase() == "default") return 2 * DEFAULT_PADDING.value
@@ -924,11 +926,11 @@ internal fun parseClipShape(element: JsonElement, logger: ActionUILogger? = null
     }
     (element as? JsonObject)?.let { obj ->
         if (obj.stringProperty("type") == "roundedRectangle") {
-            obj.numberProperty("cornerRadius")?.let {
+            obj.lengthProperty("cornerRadius")?.let {
                 return RoundedCornerShape(it.toFloat().dp)
             }
-            val rx = obj.numberProperty("cornerRadiusX")
-            val ry = obj.numberProperty("cornerRadiusY")
+            val rx = obj.lengthProperty("cornerRadiusX")
+            val ry = obj.lengthProperty("cornerRadiusY")
             if (rx != null && ry != null) {
                 logger?.log(
                     "clipShape per-axis cornerRadiusX/cornerRadiusY (elliptical " +

@@ -15,7 +15,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.abracode.actionui.Helpers.MAX_LENGTH_DP
 import com.abracode.actionui.Helpers.SAFE_AREA_DEFAULT_SPACING
+import com.abracode.actionui.Helpers.clampLength
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -154,7 +156,7 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
     val minKey = if (horizontal) "minWidth" else "minHeight"
     val maxKey = if (horizontal) "maxWidth" else "maxHeight"
 
-    fun num(key: String): Float? = (frame?.get(key) as? JsonPrimitive)?.doubleOrNull?.toFloat()
+    fun num(key: String): Float? = (frame?.get(key) as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)?.toFloat()
     fun isInfinity(key: String): Boolean = (frame?.get(key) as? JsonPrimitive)?.contentOrNull == "infinity"
 
     val fixed = num(fixedKey)
@@ -271,7 +273,7 @@ private fun safeAreaStackChildData(content: ActionUIElement, inset: ActionUIElem
 internal fun spacerMinLength(element: ActionUIElement): Float =
     (element.properties?.get("minLength") as? JsonPrimitive)
         ?.takeUnless { it.isString }?.doubleOrNull?.toFloat()
-        ?.takeIf { it.isFinite() && it >= 0f } ?: 8f
+        ?.takeIf { it.isFinite() && it >= 0f }?.coerceAtMost(MAX_LENGTH_DP.toFloat()) ?: 8f
 
 /** SwiftUI's spacing between the children of an HStack given none (measured on iOS: 8 points). */
 val DEFAULT_STACK_SPACING = 8.dp
