@@ -78,7 +78,8 @@ JSON schema and usage documentation for `Chart`.
                                               //   {"dateTime": {"year", "quarter", "month", "day", "weekday", "hour", "minute", "second"}}
                                               //   (Date.FormatStyle symbol names) or {"date": "abbreviated", "time": "omitted"}
        "chartXAxisLabel": "Week",             // Optional: axis title, or {"text", "position", "alignment", "spacing"};
-                                              //   also chartYAxisLabel
+                                              //   also chartYAxisLabel. On iOS, Swift Charts draws no y axis title
+                                              //   on a chart that scrolls horizontally (it shows on macOS and the other renderers)
        "chartLegend": "automatic",            // Optional: "automatic" | "visible" | "hidden", or {"position": "bottom"}
        "chartPlotStyle": { "background": "gray.opacity(0.1)", "cornerRadius": 4 }, // Optional: View properties for the plot area: padding,
                                               //   background, border, frame, cornerRadius, clipShape, shadow, opacity, offset, foregroundStyle
