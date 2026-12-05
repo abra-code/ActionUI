@@ -14,7 +14,9 @@
  - a column or row of Spacers only is placed after the others and gets no default spacing next to
    it, as a Spacer in a stack (StackSolver); one with any other cell is shared as usual;
  - an EmptyView takes no cell (the cells after it in its row move one column back), and a row of
-   nothing else takes no row and no spacing.
+   nothing else takes no row and no spacing;
+ - a Group's children each take a cell of their own, the Group's modifiers applying to each, as
+   in a stack (Group+Adwaita).
 
  The children are the cells in reading order; GridConfiguration says how many each row has.
 */
@@ -83,14 +85,20 @@ enum GridLayout {
 
     /// The cells, row by row. A child that takes no place (gtk_widget_should_layout false: an
     /// EmptyView's box) takes no cell, and a row left without cells is no row, as in SwiftUI
-    /// (measured: grid-emptyview-takes-no-cell, grid-emptyview-row-takes-no-row).
+    /// (measured: grid-emptyview-takes-no-cell, grid-emptyview-row-takes-no-row). A Group's
+    /// children each take a cell of their own, in the Group's place (measured:
+    /// grid-group-children-take-cells), as a stack lays them out as its own (stackChildren).
     private static func rows(_ widget: WidgetPointer, _ configuration: GridConfiguration) -> [[WidgetPointer]] {
         let children = ZOrder.elementOrder(widget)
         var rows: [[WidgetPointer]] = []
         var start = 0
         for length in configuration.rowLengths {
             let end = min(start + length, children.count)
-            let cells = children[start..<max(start, end)].filter { gtk_widget_should_layout($0) != 0 }
+            let cells = children[start..<max(start, end)].flatMap { child -> [WidgetPointer] in
+                guard gtk_widget_should_layout(child) != 0 else { return [] }
+                guard let group = Group.widget(inBox: child) else { return [child] }
+                return layoutChildren(group).filter(Group.takesPlace)
+            }
             if !cells.isEmpty {
                 rows.append(cells)
             }
@@ -188,6 +196,8 @@ enum GridLayout {
     private static func allocate(_ widget: WidgetPointer, width: Int, height: Int) {
         let configuration = configuration(widget)
         let rows = rows(widget, configuration)
+        // A Group's box spans the Grid, which places the Group's children (rows).
+        Group.allocateGroups(in: widget, width: width, height: height)
         guard !rows.isEmpty else { return }
         let (widths, columnGaps) = columnWidths(rows, configuration, width: width)
         let rowLines = rowLines(rows, widths: widths)

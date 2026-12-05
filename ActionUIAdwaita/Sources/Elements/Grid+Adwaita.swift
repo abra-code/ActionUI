@@ -3,8 +3,9 @@
  Grid on GTK: a container laid out by GridLayout, its rows' cells in reading order. Rows inserted
  or removed at run time (insertRow, removeElement) are reconciled like any container's children.
 
- Not yet: a Group in a row, whose children SwiftUI makes separate columns (here it is one cell
- laid out as a VStack); a Spacer's minimum, which SwiftUI does not set aside in a Grid (it
+ A Group in a row puts each of its children in a cell of its own, as SwiftUI does (GridLayout).
+
+ Not yet: a Spacer's minimum, which SwiftUI does not set aside in a Grid (it
  overflows by it, centered; here the other lines make room for it).
 */
 

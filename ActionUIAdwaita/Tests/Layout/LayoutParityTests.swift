@@ -25,7 +25,6 @@ final class LayoutParityTests: XCTestCase {
     private static let knownDifferences: [String: String] = [
         "form-long-title-column": "Fonts: the long title wraps and sets the label column, and every row's content starts after it, as on macOS, but GTK's longest title line is 225 where macOS's is 239, so the content starts at 233, not 247.",
         "form-long-title-wider-content-row": "A long title beside a content of minimum 50, and a short one beside a content of minimum 150: macOS lines both contents up at 199 and gives the second 101, less than its minimum; GTK wraps the long title so that every row keeps its content's minimum (FormRendererTests). Fonts differ too.",
-        "grid-group-children-take-cells": "SwiftUI gives each child of a Group in a Grid row a cell of its own; GTK puts the Group's children in one cell laid out as a VStack (Grid+Adwaita.swift, Not yet)",
         "grid-long-text-beside-flexible": "A long Text beside a flexible cell in a Grid row: both systems share the row, 146 and 146 (as iOS does); macOS wraps the text to 144 and gives the Color the 2 left. The leftover depends on the font's line breaks, so GTK keeps the share",
         "hstack-nested-leaves-room-to-sibling": lazyGridInRowReason,
         "hstack-nested-takes-less-than-share": lazyGridInRowReason,

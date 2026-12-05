@@ -16,6 +16,8 @@
    boxes are placed in the stack's coordinates; they measure 0 and contain no point of their own
    (passesPicks), so a click or hover beside the Group's children reaches the stack or a sibling
    before the Group, as SwiftUI's Group has no area of its own.
+ - In a Grid row each child box is a cell of its own, as in SwiftUI (GridLayout; measured:
+   grid-group-children-take-cells); the Group's box and widget span the Grid, as in a stack.
  - In an HSplitView or VSplitView each child box is a pane of its own, as on macOS (SplitLayout).
  - Among a List's children its children are the List's rows (List+Sections).
  - Elsewhere (a window's root, inside another Group's child box) the Group lays its children out
@@ -114,8 +116,8 @@ extension Group: ActionUIAdwaitaRenderer {
         return element
     }
 
-    /// True when `widget` is a Group's widget whose children a stack, a ZStack or a split view lays
-    /// out: the container of its box is one.
+    /// True when `widget` is a Group's widget whose children a stack, a ZStack, a Grid or a split
+    /// view lays out: the container of its box is one.
     static func isFlattened(_ widget: WidgetPointer) -> Bool {
         guard attached(on: widget, key: groupMarkerKey) != nil,
               let content = gtk_widget_get_parent(widget),
@@ -123,6 +125,7 @@ extension Group: ActionUIAdwaitaRenderer {
               let container = gtk_widget_get_parent(box) else { return false }
         return attached(on: container, key: stackConfigurationKey) != nil
             || attached(on: container, key: zStackConfigurationKey) != nil
+            || attached(on: container, key: gridConfigurationKey) != nil
             || attached(on: container, key: splitStateKey) != nil
     }
 
