@@ -137,6 +137,12 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertEqual(measure(stack, GTK_ORIENTATION_VERTICAL).0, 0)
     }
 
+    func testANegativeMinLengthIsIgnored() throws {
+        // As Apple's renderer, which passes no minLength to SwiftUI then: the usual 8.
+        let stack = try render(#"{"type": "HStack", "id": 1, "properties": {"spacing": 0}, "children": [{"type": "Spacer", "id": 2, "properties": {"minLength": -20}}]}"#)
+        XCTAssertEqual(measure(stack, GTK_ORIENTATION_HORIZONTAL).0, 8)
+    }
+
     func testExpandingChildrenOfAnHStackGetEqualWidths() throws {
         let stack = try render(#"{"type": "HStack", "id": 1, "properties": {"spacing": 0}, "children": [\#(block(2, 10, 20, fill: "h")), \#(block(3, 50, 20, fill: "h"))]}"#)
         XCTAssertEqual(frames(stack, 300, 20).map { $0[2] }, [150, 150])

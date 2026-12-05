@@ -3,7 +3,7 @@
  Spacer on GTK: an empty widget that expands along its parent stack's axis (vertically in a
  GroupBox, whose content is a vertical stack, horizontally in LabeledContent's row; in both axes
  outside a stack), at least minLength long in that axis (8, SwiftUI's usual spacing, when not
- given), as SwiftUI's Spacer(minLength:) is.
+ given, or when negative or infinite, as Apple ignores those), as SwiftUI's Spacer(minLength:) is.
 */
 
 import CAdwaita
@@ -20,7 +20,9 @@ extension Spacer: ActionUIAdwaitaRenderer {
 
     static func update(_ widget: WidgetPointer, _ node: RenderNode) {
         let props = Props(node.properties)
-        let length = Int32(StackSolver.length(props.minLength ?? defaultMinLength))
+        // A negative or infinite minLength is ignored (the default 8), as Apple ignores it.
+        let given = props.minLength.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        let length = Int32(StackSolver.length(given ?? defaultMinLength))
         let axis = parentAxis(node)
         let horizontal = axis != .vertical
         let vertical = axis != .horizontal
