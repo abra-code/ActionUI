@@ -5,7 +5,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -14,6 +13,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Measurable
@@ -87,7 +89,7 @@ import kotlinx.serialization.json.JsonObject
  * A decoration never affects the carrier's layout size (`matchParentSize`);
  * it is positioned by the `overlayAlignment` / `backgroundAlignment` property
  * (default `center`) against the carrier's box and may overflow it
- * (`wrapContentSize(unbounded = true)` - a 56dp `Circle` behind a 44dp `Text`
+ * (unbounded on each axis its frame fixes - a 56dp `Circle` behind a 44dp `Text`
  * sticks out on both sides, as SwiftUI's soft proposals allow). Draw order is
  * background, element, overlay - so a `background` sits behind the element's
  * own `background` color fill, exactly Apple's modifier order.
@@ -428,14 +430,16 @@ internal fun DecorationsAround(element: ActionUIElement, modifier: Modifier, bod
  *     the carrier's box as its bounds, so a greedy bare shape (`Capsule`,
  *     `RoundedRectangle` - `fillOfferedOrIdeal`, see `ShapeView.kt`) fills the
  *     decorated box exactly. The badge/card background idiom.
- *   * A fixed `frame` -> the decoration refuses: measured unbounded so its own
- *     size wins and may overflow the carrier, positioned by the alignment
- *     (a 56dp `Circle` behind a 44dp `Text` sticks out, as on Apple). The
- *     oversized-badge idiom. (Greedy content offered no limit takes its ideal
- *     size, 10, not the carrier's, which is why this path is opt-in by frame
- *     rather than the default. A frame that fixes one axis only leaves the other
- *     unbounded too: a `Color` framed `width: 40` is 10 tall here, the carrier's
- *     height in SwiftUI.)
+ *   * A fixed `frame` -> the decoration refuses on each axis the frame fixes:
+ *     measured unbounded there so its own size wins and may overflow the
+ *     carrier, positioned by the alignment (a 56dp `Circle` behind a 44dp `Text`
+ *     sticks out, as on Apple). The oversized-badge idiom. (Greedy content
+ *     offered no limit takes its ideal size, 10, not the carrier's, which is why
+ *     this path is opt-in by frame rather than the default.) On an axis the frame
+ *     leaves open the decoration is offered the carrier's size, as SwiftUI
+ *     proposes it: a `Color` framed `width: 40` behind a 100 x 30 carrier is
+ *     40 x 30, one framed `height: 10` over it 100 x 10 (measured on iOS and
+ *     macOS, decoration-background-width-only, decoration-overlay-height-only).
  */
 private fun BoxScope.decorationModifier(
     properties: JsonObject?,
@@ -443,10 +447,11 @@ private fun BoxScope.decorationModifier(
     decoration: ActionUIElement,
     logger: ActionUILogger?,
 ): Modifier {
-    val alignment = resolveDecorationAlignment(properties, key, logger)
+    val alignment = resolveDecorationAlignment(properties, key, logger) as? BiasAlignment ?: BiasAlignment(0f, 0f)
     val frame = decoration.properties?.get("frame") as? JsonObject
-    val hasFixedFrame = frame != null && (frame["width"] != null || frame["height"] != null)
-    return Modifier.matchParentSize().then(NoDecorationIntrinsics).wrapContentSize(alignment, unbounded = hasFixedFrame)
+    return Modifier.matchParentSize().then(NoDecorationIntrinsics)
+        .wrapContentWidth(BiasAlignment.Horizontal(alignment.horizontalBias), unbounded = frame?.get("width") != null)
+        .wrapContentHeight(BiasAlignment.Vertical(alignment.verticalBias), unbounded = frame?.get("height") != null)
 }
 
 /**

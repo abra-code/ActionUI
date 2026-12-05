@@ -540,7 +540,10 @@ function greedyAxes(type, properties) {
 function expansionOf(child, parentAxis) {
     const c = child.classList;
     if (!c) return [false, false];
+    // A Spacer expands along its stack; in a ZStack (no axis) it expands both ways, as in SwiftUI
+    // (measured on macOS and iOS, spacer-in-zstack-fills).
     if (c.contains("aui-spacer")) {
+        if (parentAxis === null) return [true, true];
         return [parentAxis === StackAxis.Horizontal, parentAxis === StackAxis.Vertical];
     }
     // A Divider fills across its stack: a vertical rule in an HStack, a horizontal one in a VStack.
@@ -570,7 +573,12 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     beginPass(node);
     node.auiPass = { inset };
     const axis = zstack ? null : (node.dataset.auiAxis ?? null);
-    const children = layoutChildren(node);
+    let children = layoutChildren(node);
+    // A ZStack's Spacers expand it both ways only when it holds nothing else (spacer-in-zstack-fills); beside
+    // another view they take no room, and the ZStack keeps that view's size (measured on macOS 27).
+    if (zstack && children.some((child) => !child.classList.contains("aui-spacer") && !child.classList.contains("aui-empty"))) {
+        children = children.filter((child) => !child.classList.contains("aui-spacer"));
+    }
     let width = false;
     let height = false;
     for (const child of children) {
@@ -629,7 +637,8 @@ function extentOf(child, a, parentAxis) {
     const c = child.classList;
     if (c?.contains("aui-empty")) return { kind: "fixed", value: 0 };
     const alongParent = a === "w" ? parentAxis === StackAxis.Horizontal : parentAxis === StackAxis.Vertical;
-    if (c?.contains("aui-spacer")) return alongParent ? { kind: "unbounded" } : { kind: "fixed", value: 0 };
+    // In a ZStack (no axis) a Spacer is unbounded both ways, as it expands both ways (expansionOf).
+    if (c?.contains("aui-spacer")) return alongParent || parentAxis === null ? { kind: "unbounded" } : { kind: "fixed", value: 0 };
     const [expandsWidth, expandsHeight] = expansionOf(child, parentAxis);
     const known = child.auiExtent?.[a];
     if (a === "w" ? expandsWidth : expandsHeight) {

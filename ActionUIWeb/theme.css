@@ -220,6 +220,14 @@
 .aui-deco { position: absolute; inset: 0; display: flex; }
 .aui-deco-background { z-index: -1; }  /* behind the element + its own background color */
 .aui-deco-overlay { z-index: 1; }      /* above the element */
+/* A decoration framed on one axis only takes the element's size on the other, as SwiftUI proposes it (a Color framed
+   40 wide behind a 100 x 30 element is 40 x 30; decoration-background-width-only, decoration-overlay-height-only). The
+   layer is a flex row: across it, stretch; along it, grow. */
+.aui-deco > .aui-expands-h { align-self: stretch; }
+.aui-deco > .aui-expands-w { flex: 1 1 auto; min-width: 0; }
+/* A decoration framed with a maximum grows to it (its max size caps the 100%) and is placed by the alignment. */
+.aui-deco > .aui-cap-width { width: 100%; }
+.aui-deco > .aui-cap-height { height: 100%; }
 
 /* A Spacer grows with a factor of 1 against the views' --aui-view-grow, so it takes only what
    the views leave (none beside a view that fills, the rest once capped views stop), as SwiftUI

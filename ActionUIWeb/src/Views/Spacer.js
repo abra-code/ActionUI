@@ -3,7 +3,7 @@
 //
 // Flexible empty space that pushes siblings apart. Maps to a flex-grow:1
 // filler (the `.aui-spacer` rule in theme.css). Property: minLength (Number) → the
-// minimum along its stack (--aui-spacer-min; 8 by default). A stack-less Spacer is inert, matching SwiftUI.
+// minimum along its stack (--aui-spacer-min; 8 by default). Outside an HStack or VStack it takes no room, as in SwiftUI, except alone in a ZStack, which it then fills both ways (markExpansion; spacer-in-zstack-fills).
 
 import { register } from "../Common/ActionUIRegistry.js";
 
