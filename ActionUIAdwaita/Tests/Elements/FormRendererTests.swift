@@ -92,6 +92,44 @@ final class FormRendererTests: XCTestCase {
         XCTAssertEqual(try frame(6, in: form)[0], column, "a row without a title starts at the content too")
     }
 
+    func testALongTitleWrapsLeavingEveryRowItsContentsMinimum() throws {
+        // A long title beside a content of minimum 50, and a short one beside a content of minimum 150.
+        let form = try render(##"""
+            {"type": "Form", "id": 1, "children": [
+              {"type": "LabeledContent", "id": 2, "properties": {"title": "A long title that does not fit on one line beside its content"}, "children": [
+                {"type": "Color", "id": 3, "properties": {"color": "#FF0000", "frame": {"minWidth": 50, "maxWidth": "infinity", "minHeight": 20, "maxHeight": 20}}}]},
+              {"type": "LabeledContent", "id": 4, "properties": {"title": "Short"}, "children": [
+                {"type": "Color", "id": 5, "properties": {"color": "#00FF00", "frame": {"minWidth": 150, "maxWidth": "infinity", "minHeight": 20, "maxHeight": 20}}}]}
+            ]}
+            """##)
+        var minimum: Int32 = 0
+        var natural: Int32 = 0
+        gtk_widget_measure(form.outerWidget, GTK_ORIENTATION_HORIZONTAL, -1, &minimum, &natural, nil, nil)
+        XCTAssertLessThan(minimum, 300, "the Form's minimum does not count the long title on one line")
+        // At its minimum, as the minimum promises, and wider: the rows stay in the Form, their contents in
+        // one column, each content at least its minimum.
+        for width in [minimum, 300, 400] {
+            var height: Int32 = 0
+            gtk_widget_measure(form.outerWidget, GTK_ORIENTATION_VERTICAL, width, nil, &height, nil, nil)
+            gtk_widget_allocate(form.outerWidget, width, height, -1, nil)
+            func span(_ id: Int) throws -> (x: Int, width: Int) {
+                var bounds = graphene_rect_t()
+                _ = gtk_widget_compute_bounds(try XCTUnwrap(node(id, in: form)).outerWidget, form.widget, &bounds)
+                return (Int(bounds.origin.x.rounded()), Int(bounds.size.width.rounded()))
+            }
+            for id in [2, 4] {
+                let row = try span(id)
+                XCTAssertGreaterThanOrEqual(row.x, 0, "row \(id) at \(width)")
+                XCTAssertLessThanOrEqual(row.x + row.width, Int(width), "row \(id) at \(width)")
+            }
+            let long = try span(3)
+            let short = try span(5)
+            XCTAssertEqual(long.x, short.x, "one column at \(width)")
+            XCTAssertGreaterThanOrEqual(long.width, 50, "at \(width)")
+            XCTAssertGreaterThanOrEqual(short.width, 150, "at \(width)")
+        }
+    }
+
     func testAnEmptyTitleMakesAColumnOfZero() throws {
         let form = try render(#"{"type": "Form", "id": 1, "children": [\#(labeled(2, "", block(3, 20, 20))), \#(block(4, 40, 20))]}"#)
         XCTAssertEqual(try frame(3, in: form)[0], 8)

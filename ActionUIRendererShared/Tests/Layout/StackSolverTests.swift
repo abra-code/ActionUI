@@ -105,6 +105,25 @@ final class StackSolverTests: XCTestCase {
         XCTAssertEqual(sizes([.spacer(minimum: 8), .expanding(minimum: 350)], 300), [8, 350])
     }
 
+    func testAHigherPriorityIsOfferedTheRowLessTheOthersMinimums() {
+        var title = StackChild.fixed(minimum: 20, natural: 200)
+        // One group: the title is offered half, (200 - 10) / 2.
+        XCTAssertEqual(sizes([title, .expanding(minimum: 50), .spacer(minimum: 10)], 200), [95, 95, 10])
+        // Three groups: the title first, offered 200 less the others' 50 and 10; each later group
+        // gets its minimums back.
+        title.priority = 1
+        XCTAssertEqual(sizes([title, .expanding(minimum: 50), .spacer(minimum: 10)], 200), [140, 50, 10])
+        // A title that fits keeps its natural width; the rest goes to the others.
+        XCTAssertEqual(sizes([title, .expanding(minimum: 50)], 400), [200, 200])
+        // A fitted title (its longest line, 239 of 242) leaves the rest to the content
+        // (labeledcontent-long-title-shares-row on macOS: 239, 8, 53).
+        var long = StackChild.fixed(minimum: 20, natural: 400)
+        long.priority = 1
+        let fitted = StackSolver.mainSizes([long, .expanding(minimum: 50)], available: 300, gaps: [8],
+                                           fit: { index, offered in index == 0 ? min(offered, 239) : offered })
+        XCTAssertEqual(fitted, [239, 53])
+    }
+
     func testAmongUnboundedChildrenTheLargerMinimumGoesFirst() {
         // In source order the first would take 100 and the second its 150, overflowing to 250.
         XCTAssertEqual(sizes([.expanding(minimum: 0), .expanding(minimum: 150)], 200), [50, 150])

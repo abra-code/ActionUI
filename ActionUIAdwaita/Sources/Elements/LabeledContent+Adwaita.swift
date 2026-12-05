@@ -6,6 +6,11 @@
  lines of text it is on the first line; beside a Color, on its bottom).
  It is as large as that unless a child fills, which then takes the rest of the row.
 
+ A title too long for the row wraps, as on macOS (measured: labeledcontent-long-title-shares-row):
+ the title is offered the row less the content's minimum and the gap first (a higher layout
+ priority, StackChild.priority), takes its longest line there, and the content gets the rest. A
+ title that fits keeps its natural width.
+
  Two stacks: the row of the title and the content, and the content's own row, which holds the
  children's boxes. An empty title keeps its gap, as in SwiftUI (measured: the content starts at 8).
 
@@ -22,6 +27,9 @@ extension LabeledContent: ActionUIAdwaitaRenderer {
         StackLayout.configure(row, spacing: nil, alignment: .center)
         let title = newWidget(gtk_label_get_type(), accessibleRole: GTK_ACCESSIBLE_ROLE_PRESENTATION)
         gtk_label_set_xalign(opaque(title), 0)
+        gtk_label_set_wrap(opaque(title), 1)
+        gtk_label_set_wrap_mode(opaque(title), PANGO_WRAP_WORD_CHAR)
+        attach(LayoutPriority(1), to: title, key: layoutPriorityKey)
         gtk_widget_set_parent(title, row)
         let content = StackLayout.makeStack(axis: .horizontal)
         StackLayout.configure(content, spacing: nil, alignment: .center)

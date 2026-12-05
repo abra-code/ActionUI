@@ -2,7 +2,9 @@
 /*
  Tests for the LabeledContent renderer on GTK: the title, then the children in a row, 8 points
  apart (measured on macOS 27); as large as that unless a child fills; an empty title keeps its
- gap, as in SwiftUI; the row is a group named after the title, which is read once.
+ gap, as in SwiftUI; a title too long for the row wraps and leaves the content its minimum, as on
+ macOS, and one that fits keeps its width; the row is a group named after the title, which is read
+ once.
 */
 
 import XCTest
@@ -64,6 +66,41 @@ final class LabeledContentRendererTests: XCTestCase {
         gtk_widget_allocate(node.outerWidget, Int32(titleWidth + 56), 40, -1, nil)
         XCTAssertEqual(span(try XCTUnwrap(node.childNodes[2]).outerWidget, in: node.widget), [titleWidth + 8, 20])
         XCTAssertEqual(span(try XCTUnwrap(node.childNodes[3]).outerWidget, in: node.widget), [titleWidth + 36, 20])
+    }
+
+    func testALongTitleWrapsAndLeavesTheContentItsMinimum() throws {
+        let node = try render(##"""
+            {"type": "LabeledContent", "id": 1, "properties": {"title": "A long title that does not fit on one line beside its content"}, "children": [
+              {"type": "Color", "id": 2, "properties": {"color": "#FF0000", "frame": {"minWidth": 50, "maxWidth": "infinity", "minHeight": 20, "maxHeight": 20}}}]}
+            """##)
+        let title = try XCTUnwrap(gtk_widget_get_first_child(node.widget))
+        XCTAssertGreaterThan(width(title), 300, "the title is longer than the row on one line")
+        gtk_widget_allocate(node.outerWidget, 300, 60, -1, nil)
+        let titleSpan = span(title, in: node.widget)
+        let content = span(try XCTUnwrap(node.childNodes[2]).outerWidget, in: node.widget)
+        // As macOS splits it (labeledcontent-long-title-shares-row: content at 247, 53 of 300): the title
+        // is offered 300 less the content's 50 and the gap, and takes its longest line; the content the rest.
+        XCTAssertEqual(titleSpan[0], 0)
+        XCTAssertLessThanOrEqual(titleSpan[1], 300 - 50 - 8)
+        XCTAssertEqual(content, [titleSpan[1] + 8, 300 - titleSpan[1] - 8])
+        var titleHeight: Int32 = 0
+        gtk_widget_measure(title, GTK_ORIENTATION_VERTICAL, Int32(titleSpan[1]), &titleHeight, nil, nil, nil)
+        var lineHeight: Int32 = 0
+        gtk_widget_measure(title, GTK_ORIENTATION_VERTICAL, -1, &lineHeight, nil, nil, nil)
+        XCTAssertGreaterThan(titleHeight, lineHeight, "the title wraps")
+    }
+
+    func testAShortTitleKeepsItsWidthBesideAFillingChild() throws {
+        let node = try render(##"""
+            {"type": "LabeledContent", "id": 1, "properties": {"title": "First name"}, "children": [
+              {"type": "Color", "id": 2, "properties": {"color": "#00FF00", "frame": {"minWidth": 50, "maxWidth": "infinity", "height": 20}}}]}
+            """##)
+        let title = try XCTUnwrap(gtk_widget_get_first_child(node.widget))
+        let natural = width(title)
+        // Just room for both: the title is not broken.
+        gtk_widget_allocate(node.outerWidget, Int32(natural + 8 + 50), 40, -1, nil)
+        XCTAssertEqual(span(title, in: node.widget), [0, natural])
+        XCTAssertEqual(span(try XCTUnwrap(node.childNodes[2]).outerWidget, in: node.widget), [natural + 8, 50])
     }
 
     func testAFillingChildTakesTheRestAndAnEmptyTitleKeepsItsGap() throws {

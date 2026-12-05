@@ -23,11 +23,14 @@ final class LayoutParityTests: XCTestCase {
     /// Fixtures GTK does not match yet, with the reason. A fixture that starts to match fails the
     /// test until it is removed here.
     private static let knownDifferences: [String: String] = [
+        "form-long-title-column": "Fonts: the long title wraps and sets the label column, and every row's content starts after it, as on macOS, but GTK's longest title line is 225 where macOS's is 239, so the content starts at 233, not 247.",
+        "form-long-title-wider-content-row": "A long title beside a content of minimum 50, and a short one beside a content of minimum 150: macOS lines both contents up at 199 and gives the second 101, less than its minimum; GTK wraps the long title so that every row keeps its content's minimum (FormRendererTests). Fonts differ too.",
         "grid-group-children-take-cells": "SwiftUI gives each child of a Group in a Grid row a cell of its own; GTK puts the Group's children in one cell laid out as a VStack (Grid+Adwaita.swift, Not yet)",
         "grid-long-text-beside-flexible": "A long Text beside a flexible cell in a Grid row: both systems share the row, 146 and 146 (as iOS does); macOS wraps the text to 144 and gives the Color the 2 left. The leftover depends on the font's line breaks, so GTK keeps the share",
         "hstack-nested-leaves-room-to-sibling": lazyGridInRowReason,
         "hstack-nested-takes-less-than-share": lazyGridInRowReason,
-        "labeledcontent-long-title-shares-row": "A LabeledContent with a title longer than the row: GTK keeps the title on one line and pushes the content past the end of the row, 0 wide; macOS wraps the title and leaves the content about its minimum (53 of 300). Wrapping the label alone made a Form at its natural width share the row as an HStack and break a short title beside a Slider; the macOS split needs its own measure.",
+        "labeledcontent-long-title-long-value": "Fonts: the title is offered the row less the value's minimum (its widest word) and wraps, as on macOS, but the title's longest line and both texts' line heights differ: the content starts at 245, not 228, and the row is taller.",
+        "labeledcontent-long-title-shares-row": "Fonts: the title wraps and the content takes the rest, as on macOS (LabeledContentRendererTests checks the split), but GTK's longest title line is 225 where macOS's is 239, and its two lines 36 tall where macOS's are 32.",
         "lazyhgrid-in-vstack-between-capped": lazyGridInRowReason,
         "lazyvgrid-fixed-column-in-hstack-beside-capped": lazyGridInRowReason,
         "lazyvgrid-in-hstack-before-fixed": lazyGridInRowReason,

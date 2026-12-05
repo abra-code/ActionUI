@@ -1,0 +1,8 @@
+{"type": "VStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 300, "height": 200}}, "children": [
+  {"type": "LabeledContent", "id": 2, "properties": {"title": "A title with several words that wraps"}, "children": [
+    {"type": "Color", "id": 5, "properties": {"color": "#0000FF", "frame": {"width": 4, "height": 4}}},
+    {"type": "Text", "id": 3, "properties": {"text": "A value with several words that also wraps here"}},
+    {"type": "Color", "id": 6, "properties": {"color": "#00FF00", "frame": {"width": 4, "height": 4}}}
+  ]},
+  {"type": "Spacer", "id": 4}
+]}

@@ -11,7 +11,8 @@
    children's first text baselines instead (Baselines; one without text by its bottom).
  - Main axis: StackSolver.mainSizes, the group centered when it does not fill the stack (aligned
    as its fixed frame aligns it when that frame proposes the stack its size). Spacers
-   (SpacerMarker on the child) come last and get no default spacing, as in SwiftUI.
+   (SpacerMarker on the child) come last and get no default spacing, as in SwiftUI; a child with a
+   LayoutPriority (a LabeledContent's title) is offered space before the others.
  - Height for width: a VStack's children are measured for the width they get, and an HStack's
    height is measured for the widths it gives its children, so wrapping text gets taller in a
    narrower stack.
@@ -60,8 +61,20 @@ final class StackConfiguration {
 @MainActor
 final class SpacerMarker {}
 
+/// Attached to a stack's child that SwiftUI offers space before its siblings (StackChild.priority):
+/// a LabeledContent's title.
+@MainActor
+final class LayoutPriority {
+    let value: Int
+
+    init(_ value: Int) {
+        self.value = value
+    }
+}
+
 let stackConfigurationKey = AttachKey<StackConfiguration>("actionui-stack")
 let spacerMarkerKey = AttachKey<SpacerMarker>("actionui-spacer")
+let layoutPriorityKey = AttachKey<LayoutPriority>("actionui-layout-priority")
 
 nonisolated(unsafe) private var stackLayoutType: GType = 0
 
@@ -157,6 +170,7 @@ enum StackLayout {
             result = .fixed(minimum: size.minimum, natural: size.natural)
         }
         result.isSpacer = isSpacer(child)
+        result.priority = attached(on: child, key: layoutPriorityKey)?.value ?? 0
         return result
     }
 
@@ -194,7 +208,7 @@ enum StackLayout {
     static func childWidths(_ widget: WidgetPointer, _ children: [WidgetPointer], width: Int) -> [Int] {
         let stack = configuration(widget)
         if stack.axis == .vertical {
-            return verticalChildWidths(children, offsets: leadingOffsets(widget, children), width: width)
+            return verticalChildWidths(widget, children, offsets: leadingOffsets(widget, children, width: width), width: width)
         }
         return horizontalWidths(widget, children, width: width, gaps: gaps(widget, children, stack),
                                 proposal: exactProposal(widget, GTK_ORIENTATION_HORIZONTAL)?.size)
@@ -236,9 +250,12 @@ enum StackLayout {
 
     /// A VStack's children's widths when it is `width` wide: each is offered the width less its
     /// offset, and a wrapping Text takes its longest line of it (FittedWidth).
-    private static func verticalChildWidths(_ children: [WidgetPointer], offsets: [Int], width: Int) -> [Int] {
-        children.enumerated().map {
-            FittedWidth.width($1, given: stackChild($1, GTK_ORIENTATION_HORIZONTAL).size(offered: width - offsets[$0]))
+    private static func verticalChildWidths(_ widget: WidgetPointer, _ children: [WidgetPointer], offsets: [Int], width: Int) -> [Int] {
+        // A Form row whose title wraps is as wide as the width its title was laid out at (FormLayout).
+        let caps = FormLayout.widthCaps(widget, children, width: width)
+        return children.enumerated().map { index, child in
+            let offered = min(width - offsets[index], caps?[index] ?? Int.max)
+            return FittedWidth.width(child, given: stackChild(child, GTK_ORIENTATION_HORIZONTAL).size(offered: offered))
         }
     }
 
@@ -261,8 +278,8 @@ enum StackLayout {
         let children = stackChildren(widget)
         guard !stack.isLazy, !Group.isFlattened(widget), !children.isEmpty else { return width }
         if stack.axis == .vertical {
-            let offsets = leadingOffsets(widget, children)
-            let widths = verticalChildWidths(children, offsets: offsets, width: width)
+            let offsets = leadingOffsets(widget, children, width: width)
+            let widths = verticalChildWidths(widget, children, offsets: offsets, width: width)
             return min(width, zip(offsets, widths).map(+).max() ?? width)
         }
         guard !children.contains(where: { Gtk.Widget($0).expands(GTK_ORIENTATION_HORIZONTAL) }) else { return width }
@@ -295,8 +312,8 @@ enum StackLayout {
                 return (x, size)
             }
         }
-        let offsets = leadingOffsets(widget, children)
-        let widths = verticalChildWidths(children, offsets: offsets, width: width)
+        let offsets = leadingOffsets(widget, children, width: width)
+        let widths = verticalChildWidths(widget, children, offsets: offsets, width: width)
         // A lazy stack's children are aligned in its whole width.
         let widest = zip(offsets, widths).map(+).max() ?? 0
         let block = stack.isLazy ? max(widest, width) : widest
@@ -307,9 +324,12 @@ enum StackLayout {
         }
     }
 
-    /// Each child's leading offset: after a Form's label column (FormLayout), else 0.
-    static func leadingOffsets(_ widget: WidgetPointer, _ children: [WidgetPointer]) -> [Int] {
-        FormLayout.offsets(widget, children) ?? Array(repeating: 0, count: children.count)
+    /// Each child's leading offset: after a Form's label column (FormLayout), else 0. `width`: the
+    /// stack's width, when known (nil: its rows at their natural widths, as when it is measured).
+    /// `atMinimum`: for the stack's minimum width (FormLayout.offsets).
+    static func leadingOffsets(_ widget: WidgetPointer, _ children: [WidgetPointer], width: Int? = nil,
+                               atMinimum: Bool = false) -> [Int] {
+        FormLayout.offsets(widget, children, width: width, atMinimum: atMinimum) ?? Array(repeating: 0, count: children.count)
     }
 
     // MARK: Measure
@@ -346,13 +366,15 @@ enum StackLayout {
         // Cross axis: the widest child, from its offset in a Form.
         let offsets = cross == GTK_ORIENTATION_HORIZONTAL
             ? leadingOffsets(widget, children) : Array(repeating: 0, count: children.count)
+        let minimumOffsets = cross == GTK_ORIENTATION_HORIZONTAL
+            ? leadingOffsets(widget, children, atMinimum: true) : offsets
         if stack.alignsBaselines, cross == GTK_ORIENTATION_VERTICAL {
             return baselineHeight(children, forSizes: forSizes)
         }
         var total = Measured(minimum: 0, natural: 0)
         for (index, child) in children.enumerated() {
             let size = measureChild(child, cross, forSize: forSizes[index])
-            total.minimum = max(total.minimum, offsets[index] + size.minimum)
+            total.minimum = max(total.minimum, minimumOffsets[index] + size.minimum)
             total.natural = max(total.natural, offsets[index] + size.natural)
         }
         return total

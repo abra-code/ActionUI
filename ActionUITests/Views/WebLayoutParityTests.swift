@@ -122,6 +122,8 @@ final class WebLayoutParityTests: XCTestCase {
         "form-empty-control-title": "form",
         "form-empty-text-field-title": "form",
         "form-filling-row": "form",
+        "form-long-title-column": "labeledtitle",
+        "form-long-title-wider-content-row": "labeledtitle",
         "form-nested-title-in-hstack": "form",
         "form-nested-titles-average": "form",
         "form-rows-hug": "form",

@@ -8,10 +8,11 @@
  so space one child does not use goes to the children after it. Flexibility is the range of sizes
  a child can take (its largest minus its smallest). Both reimplementations of SwiftUI that publish
  their code (OpenSwiftUI and SwiftCrossUI) and the published measurements of SwiftUI's stacks
- agree on this. ActionUI has no layoutPriority, but SwiftUI's Spacer has the lowest one (measured
- on macOS 27, and OpenSwiftUI's Spacer says -infinity): the spacers form a second group, placed
- after all the other children, which share the space left once the spacers' minimums are set
- aside; the spacers then get those back plus whatever the others left. Among unbounded children
+ agree on this. ActionUI JSON has no layoutPriority, but SwiftUI's Spacer has the lowest one
+ (measured on macOS 27, and OpenSwiftUI's Spacer says -infinity), and a renderer may give a child a
+ higher one (StackChild.priority): the children form groups by priority, the spacers last, and each
+ group shares the space left once the later groups' minimums are set aside; a later group then gets
+ those back plus whatever the earlier ones left. Among unbounded children
  the one with the larger minimum goes first (SwiftUI's FlexibilityEstimate). A stack given no
  spacing puts none next to a spacer (measured: a Spacer's spacing preference is zero).
 
@@ -27,6 +28,10 @@ struct StackChild: Equatable {
     var maximum: Int?
     /// A Spacer: placed after the other children, no default spacing next to it.
     var isSpacer = false
+    /// SwiftUI's layoutPriority: a child of a higher priority is offered space before the others, which
+    /// keep their minimums. ActionUI JSON has none; a renderer sets it where SwiftUI's own view does
+    /// (a LabeledContent's title on macOS). A Spacer is below every priority.
+    var priority = 0
 
     /// A child that does not expand: it takes up to its natural size.
     static func fixed(minimum: Int, natural: Int) -> StackChild {
@@ -93,10 +98,12 @@ enum StackSolver {
             return largest
         }
         var sizes = Array(repeating: 0, count: children.count)
-        // SwiftUI's priority groups: the spacers come after everything else. The first group's
-        // space leaves out the later groups' minimums, which they get back on their turn.
-        let groups = [children.indices.filter { !children[$0].isSpacer },
-                      children.indices.filter { children[$0].isSpacer }].filter { !$0.isEmpty }
+        // SwiftUI's priority groups, the highest first, the spacers after everything else. The first
+        // group's space leaves out the later groups' minimums, which they get back on their turn.
+        let rank = { (index: Int) -> Int in children[index].isSpacer ? Int.min : children[index].priority }
+        let groups = Set(children.indices.map(rank)).sorted(by: >).map { level in
+            children.indices.filter { rank($0) == level }
+        }
         for (position, group) in groups.enumerated() {
             let minimums = group.reduce(0) { $0 + children[$1].minimum }
             if position == 0 {

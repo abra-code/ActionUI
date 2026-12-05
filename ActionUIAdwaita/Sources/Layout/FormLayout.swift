@@ -10,7 +10,8 @@
  (measured).
 
  The column takes a title's trailing edge as its row lays the title out at the row's natural
- width, not the title's width alone (measured): a row's leading padding, or a frame wider than the
+ width (at the Form's width when that is narrower: a long title wraps), not the title's width
+ alone (measured): a row's leading padding, or a frame wider than the
  row's content, which is centered in it, moves the title and the column with it, and a Group's or
  Section's padding does the same to the rows it goes on.
 
@@ -58,15 +59,62 @@ let labeledRowMarkerKey = AttachKey<LabeledRowMarker>("actionui-labeled-row")
 @MainActor
 enum FormLayout {
     /// The leading offset of each of `children` (a stack's children as it lays them out) when
-    /// `widget` is a Form; nil when it is not.
-    static func offsets(_ widget: WidgetPointer, _ children: [WidgetPointer]) -> [Int]? {
+    /// `widget` is a Form `width` wide (nil: not known, as when it is measured); nil when it is not
+    /// a Form. `atMinimum`: for the Form's minimum width, each row laid out at its minimum (a long
+    /// title as narrow as its widest word), so the Form is not held wider than its one-line titles.
+    ///
+    /// Given a width, the column leaves every row the room it needs after it (laidWidths), and a row
+    /// whose title wraps there is that wide (widthCaps), as macOS narrows it (form-long-title-wider-
+    /// content-row: the long title's row ends before the Form's edge). At the minimum width this gives
+    /// the minimum's column again: measure and allocation agree. (macOS gives a row less than its
+    /// content's minimum in that case; here every row keeps it.)
+    static func offsets(_ widget: WidgetPointer, _ children: [WidgetPointer], width: Int? = nil,
+                        atMinimum: Bool = false) -> [Int]? {
         guard attached(on: widget, key: formConfigurationKey) != nil else { return nil }
-        let titles = children.map(labelEnd)
+        let gap = StackSolver.length(StackLayout.defaultSpacing)
+        let sizes = children.map { Gtk.Widget($0).measure(GTK_ORIENTATION_HORIZONTAL) }
+        let widths: [Int]
+        if !atMinimum, let width {
+            widths = laidWidths(children, sizes, width: width)
+        } else {
+            widths = sizes.map { atMinimum ? $0.minimum : $0.natural }
+        }
+        let titles = children.indices.map { roundedLabelEnd(children[$0], width: widths[$0]) }
         guard let column = titles.compactMap({ $0 }).max() else {
             return Array(repeating: 0, count: children.count)
         }
-        let gap = StackSolver.length(StackLayout.defaultSpacing)
         return titles.map { title in title.map { column - $0 } ?? column + gap }
+    }
+
+    /// The width each of a Form's `children` (rows) takes at most when the Form is `width` wide: the
+    /// width its title was laid out at, for a row whose title wraps there (it ends elsewhere than at
+    /// the row's natural width); nil for the others, and when `widget` is not a Form.
+    static func widthCaps(_ widget: WidgetPointer, _ children: [WidgetPointer], width: Int) -> [Int?]? {
+        guard attached(on: widget, key: formConfigurationKey) != nil else { return nil }
+        let sizes = children.map { Gtk.Widget($0).measure(GTK_ORIENTATION_HORIZONTAL) }
+        let widths = laidWidths(children, sizes, width: width)
+        return children.indices.map { index in
+            guard widths[index] < sizes[index].natural,
+                  let end = roundedLabelEnd(children[index], width: widths[index]),
+                  end != roundedLabelEnd(children[index], width: sizes[index].natural) else { return nil }
+            return widths[index]
+        }
+    }
+
+    /// The width each row is laid out at in a Form `width` wide: its natural width, but no more than the
+    /// Form's width less the most room any row needs after the column, plus its own room, so a long title
+    /// wraps there and every row's content keeps its minimum. A row's room: its minimum width less where
+    /// its title ends at that width (the gap and its content's minimum); with no title, the gap and all
+    /// of its minimum.
+    private static func laidWidths(_ children: [WidgetPointer], _ sizes: [Gtk.Measurement], width: Int) -> [Int] {
+        let gap = StackSolver.length(StackLayout.defaultSpacing)
+        let room = children.indices.map { index in
+            roundedLabelEnd(children[index], width: sizes[index].minimum).map { sizes[index].minimum - $0 } ?? gap + sizes[index].minimum
+        }
+        let reserved = room.max() ?? 0
+        return children.indices.map { index in
+            min(sizes[index].natural, max(width - reserved + room[index], sizes[index].minimum))
+        }
     }
 
     /// The space between each two of a Form's `children` (rows): its spacing (8), but 5 above a row
@@ -91,13 +139,14 @@ enum FormLayout {
         return Baselines.first(row, width: width, height: height) != nil
     }
 
-    /// Where a row's label ends in the row, at the row's natural width (labelEnd(_:width:)),
-    /// rounded; nil when nothing in the row has a title. It can be negative (a negative leading
-    /// padding on a short title; measured: the column is then negative too, and the other rows'
-    /// content starts 8 after it), so it is not a StackSolver length.
-    private static func labelEnd(_ row: WidgetPointer) -> Int? {
-        let natural = Gtk.Widget(row).measure(GTK_ORIENTATION_HORIZONTAL).natural
-        return labelEnd(row, width: natural).map { Int($0.rounded(.toNearestOrAwayFromZero)) }
+    /// Where a row's label ends in the row laid out `width` wide (labelEnd(_:width:)), rounded; nil
+    /// when nothing in the row has a title. A title too long for the row wraps, and the column is as
+    /// wide as its longest line (measured on macOS 27: form-long-title-column, every row's content
+    /// at 247 of 300). It can be negative (a negative leading padding on a short title; measured:
+    /// the column is then negative too, and the other rows' content starts 8 after it), so it is
+    /// not a StackSolver length.
+    private static func roundedLabelEnd(_ row: WidgetPointer, width: Int) -> Int? {
+        labelEnd(row, width: width).map { Int($0.rounded(.toNearestOrAwayFromZero)) }
     }
 
     /// Where the label of `widget` laid out `width` wide ends, from its leading edge, as SwiftUI
