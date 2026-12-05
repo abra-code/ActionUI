@@ -46,19 +46,50 @@ fn main() {
 
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     // On Linux the add-on is part of libActionUI.so: the host-surface feature links nothing more there.
-    // A guest (iOS always; macOS with the guest feature) is linked by the app that starts it, with
-    // ActionUI and the SwiftUI App shell (ActionUISwiftUIApplication): nothing is linked here.
-    if target_os == "ios" || env::var_os("CARGO_FEATURE_GUEST").is_some() {
+    // A guest on Apple systems (iOS always; macOS with the guest feature) is linked by the app that starts it,
+    // with ActionUI and the SwiftUI App shell (ActionUISwiftUIApplication): nothing is linked here. A guest on
+    // Android links libactionui.so (below): its library must name it, for the Android loader to find it.
+    let guest = env::var_os("CARGO_FEATURE_GUEST").is_some();
+    if target_os == "ios" || (guest && target_os != "android") {
         return;
     }
     match target_os.as_str() {
         "macos" => link_frameworks(),
         "linux" => link_library(),
         "windows" => link_windows_library(),
-        "android" => link_android_host_surface(),
+        "android" => {
+            if guest {
+                link_android_guest();
+            }
+            if host_surface_enabled() {
+                link_android_host_surface();
+            } else if !guest {
+                panic!("On Android the actionui crates need the guest feature (app logic in a shell Activity) or the host-surface feature (a HostSurface client).");
+            }
+        }
         // The crate is empty on other systems; nothing to link.
         _ => {}
     }
+}
+
+/// Android, a guest: libactionui.so, ActionUI's C interface over the Kotlin library, which the :guest module of
+/// ActionUIAndroid builds (ndk-build) and puts in the app. The build links it from ACTIONUI_ANDROID_LIB_DIR, the
+/// folder of the .so for the target ABI.
+fn link_android_guest() {
+    println!("cargo:rerun-if-env-changed=ACTIONUI_ANDROID_LIB_DIR");
+    let Some(dir) = env::var_os("ACTIONUI_ANDROID_LIB_DIR") else {
+        panic!(
+            "Set ACTIONUI_ANDROID_LIB_DIR to the folder that holds libactionui.so for the target ABI (ActionUIAndroid: \
+             ./gradlew :guest:assembleRelease, then \
+             guest/build/intermediates/stripped_native_libs/release/stripReleaseDebugSymbols/out/lib/<abi>)."
+        );
+    };
+    let dir = PathBuf::from(dir);
+    if !dir.join("libactionui.so").is_file() {
+        panic!("There is no libactionui.so in ACTIONUI_ANDROID_LIB_DIR ({}).", dir.display());
+    }
+    println!("cargo:rustc-link-search=native={}", dir.display());
+    println!("cargo:rustc-link-lib=dylib=actionui");
 }
 
 /// Android: only the HostSurface add-on's C interface, libactionui_hostsurface.so, which the
@@ -66,9 +97,6 @@ fn main() {
 /// build links it from ACTIONUI_HOSTSURFACE_LIB_DIR, the folder of the .so for the target ABI.
 fn link_android_host_surface() {
     println!("cargo:rerun-if-env-changed=ACTIONUI_HOSTSURFACE_LIB_DIR");
-    if !host_surface_enabled() {
-        panic!("On Android the actionui crates are a HostSurface client only: build with the host-surface feature.");
-    }
     let Some(dir) = env::var_os("ACTIONUI_HOSTSURFACE_LIB_DIR") else {
         panic!(
             "Set ACTIONUI_HOSTSURFACE_LIB_DIR to the folder that holds libactionui_hostsurface.so for the target \

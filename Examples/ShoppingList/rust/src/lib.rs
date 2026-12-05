@@ -6,7 +6,7 @@
 
 pub mod list;
 
-// iOS, or a macOS app with the guest feature (build_rust.sh): a plain `cargo test` on a Mac builds the list
-// logic only.
-#[cfg(any(target_os = "ios", all(target_os = "macos", feature = "guest")))]
+// iOS, or a macOS or Android app with the guest feature (build_rust.sh, the Android build): a plain `cargo test`
+// on a Mac builds the list logic only.
+#[cfg(any(target_os = "ios", all(any(target_os = "macos", target_os = "android"), feature = "guest")))]
 mod guest;

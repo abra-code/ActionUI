@@ -4,3 +4,10 @@ rust/target/
 # Xcode user-specific state (the generated .xcodeproj itself IS committed)
 apple/*.xcodeproj/xcuserdata/
 apple/*.xcodeproj/project.xcworkspace/xcuserdata/
+
+# Android build artifacts
+android/.gradle/
+android/.kotlin/
+android/build/
+android/shoppinglist/build/
+android/local.properties

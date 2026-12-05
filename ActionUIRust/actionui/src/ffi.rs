@@ -1,6 +1,7 @@
 //! Helpers shared by the modules that call into `actionui-sys`.
-// On Android only the HostSurface helpers are used; the rest call the C adapter, which is not there.
-#![cfg_attr(target_os = "android", allow(dead_code))]
+// On Android as a HostSurface client only (no actionui_c) the HostSurface helpers are used; the rest call the C
+// interface, which is not linked there.
+#![cfg_attr(not(actionui_c), allow(dead_code))]
 
 #[cfg(not(target_os = "windows"))]
 use std::ffi::c_int;
@@ -44,7 +45,7 @@ fn random_bytes(bytes: &mut [u8]) {
     }
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", not(actionui_c)))]
 unsafe extern "C" {
     fn gettid() -> c_int;
     fn getpid() -> c_int;
@@ -53,14 +54,14 @@ unsafe extern "C" {
 /// The thread ActionUI takes for the main one, the one its main queue runs on: the C
 /// adapter's answer. On Linux that is the thread that loaded libActionUI.so, a program's main
 /// thread at startup.
-#[cfg(not(target_os = "android"))]
+#[cfg(actionui_c)]
 pub(crate) fn is_main_thread() -> bool {
     unsafe { sys::actionUIIsMainThread() }
 }
 
-/// Android has no C adapter: the main thread's ID is the process ID, the app's main (Looper)
-/// thread.
-#[cfg(target_os = "android")]
+/// Android without the C interface (a HostSurface client): the main thread's ID is the process ID, the app's
+/// main (Looper) thread.
+#[cfg(not(actionui_c))]
 pub(crate) fn is_main_thread() -> bool {
     unsafe { gettid() == getpid() }
 }
@@ -109,13 +110,13 @@ pub(crate) unsafe fn copy_string(pointer: *const c_char) -> Option<String> {
     Some(unsafe { CStr::from_ptr(pointer) }.to_string_lossy().into_owned())
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(actionui_c)]
 pub(crate) fn last_error() -> Option<String> {
     unsafe { take_string(sys::actionUIGetLastError()) }
 }
 
-/// No C adapter on Android, so no recorded error.
-#[cfg(target_os = "android")]
+/// No C interface (Android as a HostSurface client), so no recorded error.
+#[cfg(not(actionui_c))]
 pub(crate) fn last_error() -> Option<String> {
     None
 }
@@ -175,13 +176,13 @@ pub(crate) fn guard<R>(what: &str, fallback: R, callback: impl FnOnce() -> R) ->
     }
 }
 
-/// ActionUI's log; on Android, where it is not linked, logcat.
-#[cfg(not(target_os = "android"))]
+/// ActionUI's log; on Android without the C interface, logcat.
+#[cfg(actionui_c)]
 fn log_error(message: &CString) {
     unsafe { sys::actionUILog(message.as_ptr(), sys::ACTIONUI_LOG_LEVEL_ERROR) };
 }
 
-#[cfg(target_os = "android")]
+#[cfg(not(actionui_c))]
 fn log_error(message: &CString) {
     android_log(6, message);
 }
@@ -189,16 +190,16 @@ fn log_error(message: &CString) {
 /// A warning in ActionUI's log; on Android, logcat.
 #[cfg(feature = "host-surface")]
 pub(crate) fn log_warning(message: &str) {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(actionui_c)]
     let _ = crate::log::log(crate::LogLevel::Warning, message);
-    #[cfg(target_os = "android")]
+    #[cfg(not(actionui_c))]
     if let Ok(message) = CString::new(message) {
         android_log(5, &message);
     }
 }
 
 /// Writes to logcat under the tag ActionUI; `priority` is ANDROID_LOG_WARN (5) or ANDROID_LOG_ERROR (6).
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", not(actionui_c)))]
 fn android_log(priority: c_int, message: &CString) {
     #[link(name = "log")]
     unsafe extern "C" {

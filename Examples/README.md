@@ -10,7 +10,7 @@ This folder is a living set, not a fixed syllabus. Only examples worth keeping f
 |---|---|
 | [Temperature Converter](TemperatureConverter/) | The canonical first loop: load JSON, handle actionIDs, read inputs by id, write outputs by id. Same JSON on all three hosts. |
 | [Tip & Bill Splitter](TipBillSplitter/) | Same loop with Slider + Stepper + currency formatting, and a **non-SwiftUI Apple shell** (AppKit on macOS, UIKit on iOS) hosting ActionUI's SwiftUI tree. |
-| [Shopping List](ShoppingList/) | All app logic in Rust, as a guest of ActionUI's SwiftUI App shell (ActionUISwiftUIApplication): the Swift side is the App struct alone. A list, a text field, a sheet, lifecycle events and saved preferences, on iOS and macOS. Apple only for now. |
+| [Shopping List](ShoppingList/) | All app logic in Rust, as a guest of ActionUI's SwiftUI App shell (ActionUISwiftUIApplication): the Swift side is the App struct alone. A list, a text field, a sheet, lifecycle events and saved preferences, on iOS, macOS and Android (the guest shells). |
 
 Start with Temperature Converter. Use Tip & Bill Splitter when you care about hosting ActionUI inside a classic AppKit/UIKit app.
 

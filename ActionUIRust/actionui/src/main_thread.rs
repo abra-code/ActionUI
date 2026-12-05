@@ -31,16 +31,18 @@ pub fn is_main_thread() -> bool {
 /// was bound (which attaches this crate to it); closures dispatched before that wait for it.
 pub fn dispatch(work: impl FnOnce() + Send + 'static) {
     let work: Box<Work> = Box::new(Box::new(work));
-    #[cfg(not(target_os = "android"))]
+    #[cfg(actionui_c)]
     unsafe {
         actionui_sys::actionUIRunOnMainThread(Some(run_work), Box::into_raw(work).cast());
     }
-    #[cfg(target_os = "android")]
+    #[cfg(not(actionui_c))]
     looper::post(work);
 }
 
 /// Android: the main Looper wakes for a pipe this crate writes a byte into when work is queued.
+/// A guest (actionui_c) dispatches through actionUIRunOnMainThread instead; HostSurface still attaches the Looper.
 #[cfg(target_os = "android")]
+#[cfg_attr(actionui_c, allow(dead_code))]
 pub(crate) mod looper {
     use std::collections::VecDeque;
     use std::ffi::{c_int, c_void};

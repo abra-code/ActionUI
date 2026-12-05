@@ -52,7 +52,7 @@ use std::ptr::NonNull;
 
 use actionui_sys::host_surface as sys;
 
-#[cfg(not(target_os = "android"))]
+#[cfg(actionui_c)]
 use crate::App;
 use crate::{Result, ffi};
 
@@ -491,8 +491,9 @@ thread_local! {
 /// Binds `delegate` to every HostSurface element whose `surfaceName` is `surface_name`, in every
 /// window, now and later. Live surfaces are announced to it at once. A delegate it replaces gets
 /// [`SurfaceDelegate::destroyed`] for its surfaces first. Called inside a delegate method, the
-/// change takes effect when the outermost callback returns. Main thread only. On Android, where a
-/// Rust program has no `App`, this is how it binds (from a JNI call on the main thread).
+/// change takes effect when the outermost callback returns. Main thread only. On Android as a
+/// HostSurface client, where a Rust program has no `App`, this is how it binds (from a JNI call on
+/// the main thread).
 pub fn set_delegate(surface_name: &str, delegate: impl SurfaceDelegate) -> Result<()> {
     bind(surface_name, Some(Box::new(delegate)))
 }
@@ -503,7 +504,7 @@ pub fn remove_delegate(surface_name: &str) -> Result<()> {
     bind(surface_name, None)
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(actionui_c)]
 impl App {
     /// [`set_delegate`], for a program with an `App`.
     pub fn set_surface_delegate(&self, surface_name: &str, delegate: impl SurfaceDelegate) -> Result<()> {

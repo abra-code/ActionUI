@@ -14,4 +14,5 @@ build = "build.rs"
 # On macOS build_frameworks.sh builds the add-on's framework; on Linux it is part of libActionUI.so.
 host-surface = []
 # A guest in an app that links ActionUI itself (the SwiftUI App shell): links nothing. Always so on iOS.
+# On Android a guest of ActionUIGuestActivity: links libactionui.so from ACTIONUI_ANDROID_LIB_DIR.
 guest = []

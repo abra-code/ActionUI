@@ -15,8 +15,9 @@ host-surface = ["actionui-sys/host-surface"]
 # handling that work wherever the element does.
 wgpu = ["host-surface", "dep:wgpu"]
 # A guest: logic in an app whose own code starts it and links ActionUI (the SwiftUI App shell,
-# ActionUISwiftUIApplication). Nothing is linked from here, and App::run does not exist: the app runs.
-# Always so on iOS; on macOS for a guest in an app built with Xcode.
+# ActionUISwiftUIApplication; ActionUIGuestActivity on Android). App::run does not exist: the app runs.
+# Always so on iOS; on macOS for a guest in an app built with Xcode, which links nothing from here; on
+# Android for app logic in ActionUIGuestActivity, which links libactionui.so (ACTIONUI_ANDROID_LIB_DIR).
 guest = ["actionui-sys/guest"]
 
 [dependencies]

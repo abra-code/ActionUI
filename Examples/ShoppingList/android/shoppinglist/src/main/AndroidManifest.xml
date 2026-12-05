@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Shopping List" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- The whole Kotlin side: ActionUI's guest shell loads libshopping_list.so (the Rust crate in ../../rust)
+             and calls shopping_list_start, which opens the window and registers the handlers. -->
+        <activity
+            android:name="com.abracode.actionui.guest.ActionUIGuestActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.abracode.actionui.guest.library" android:value="shopping_list" />
+            <meta-data android:name="com.abracode.actionui.guest.start" android:value="shopping_list_start" />
+        </activity>
+    </application>
+</manifest>

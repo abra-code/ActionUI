@@ -1,5 +1,6 @@
 # The Shopping List example's app logic: a static library that the Apple app links, as a guest of the
-# SwiftUI App shell (ActionUISwiftUIApplication). apple/build_rust.sh builds it from Xcode.
+# SwiftUI App shell (ActionUISwiftUIApplication). apple/build_rust.sh builds it from Xcode. On Android
+# the Gradle build makes it a shared library (cargo rustc --crate-type cdylib) for ActionUIGuestActivity.
 [package]
 name = "shopping_list"
 version = "0.1.0"
@@ -15,7 +16,8 @@ crate-type = ["staticlib", "rlib"]
 
 [features]
 # For a guest in a macOS app (build_rust.sh passes it): the crate links nothing itself, because the
-# app links ActionUI and the SwiftUI App shell. Implied on iOS.
+# app links ActionUI and the SwiftUI App shell. Implied on iOS. On Android (the Gradle build passes it)
+# the library links libactionui.so.
 guest = ["actionui/guest"]
 
 [dependencies]

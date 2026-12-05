@@ -2,7 +2,7 @@
 
 A shopping list: type an item and add it, tap an item to rename or delete it in a sheet. The list is kept between runs, and a status line reports what the app hears from the system (launched, active, inactive). One JSON screen, one JSON sheet.
 
-What makes this one different: **all of the app logic is Rust.** The Swift side is the `App` struct, a few lines long. It starts the Rust code with **ActionUISwiftUIApplication**, ActionUI's SwiftUI App shell for app logic written in another language (a "guest"). The Rust code opens the window, handles every action and lifecycle event, and keeps the list with `actionui::preferences`. The same Swift and Rust run on iOS and on macOS.
+What makes this one different: **all of the app logic is Rust.** The Swift side is the `App` struct, a few lines long. It starts the Rust code with **ActionUISwiftUIApplication**, ActionUI's SwiftUI App shell for app logic written in another language (a "guest"). The Rust code opens the window, handles every action and lifecycle event, and keeps the list with `actionui::preferences`. The same Swift and Rust run on iOS and on macOS, and the same Rust runs on Android in ActionUI's guest shell (ActionUIGuestActivity), with no Kotlin of its own.
 
 ## The one idea: a SwiftUI App shell around Rust
 
@@ -43,9 +43,13 @@ ShoppingList/
     ShoppingListApp.swift    the whole Swift side
     build_rust.sh            the Xcode phase that runs cargo for the platform being built
     ShoppingListUITests/     taps, typing and the sheet, in the iOS simulator
+  android/
+    settings.gradle.kts      takes ActionUI (the library and the guest shell) from ActionUIAndroid
+    shoppinglist/            the app: a manifest that names the Rust library, and a build step that runs cargo
+      src/androidTest/       adding, renaming and deleting, on a device or emulator
 ```
 
-There is no Android or web host yet: the shell is Apple-only for now.
+There is no web host: the guest shells are for native apps.
 
 ## Data contract (the JSON's ids)
 
@@ -100,3 +104,19 @@ xcodebuild -project Examples/ShoppingList/apple/ShoppingList.xcodeproj \
 ```
 
 The UI test adds an item, checks that it is still there after a relaunch, renames it in the sheet and deletes it. It uses a new name each run and leaves the saved list as it was.
+
+### Android
+
+The app is ActionUI's guest shell, `ActionUIGuestActivity`, named in `shoppinglist/src/main/AndroidManifest.xml` with two meta-data entries: the Rust library (`shopping_list`) and its start function (`shopping_list_start`). The shell loads `libactionui.so`, ActionUI's C interface on Android, and the Rust library, calls the start function, and shows the window it opens. There is no Kotlin in the app.
+
+You need Rust and its Android target (`rustup target add aarch64-linux-android`), and the Android SDK with NDK 29.0.14206865.
+
+```
+cd Examples/ShoppingList/android
+./gradlew :shoppinglist:assembleDebug                 # the app
+./gradlew :shoppinglist:connectedDebugAndroidTest     # the test, on a device or emulator
+```
+
+The build runs `cargo rustc --lib --crate-type cdylib --release --features guest --target aarch64-linux-android` for each ABI in `rustAbis` (`shoppinglist/build.gradle.kts`), linked against the guest shell's `libactionui.so`, and puts `libshopping_list.so` among the app's native libraries. It is a shared library on Android only: there the Rust library must name `libactionui.so` for the Android loader to find ActionUI, while an Apple app links ActionUI itself. Add `x86_64` and `x86_64-linux-android` for an x86_64 emulator.
+
+The test adds an item, renames it in the sheet and deletes it, with a new name each run. On Android a TextField reports no submit here (its `actionID` is `actionID:ios`), so the Add button adds.

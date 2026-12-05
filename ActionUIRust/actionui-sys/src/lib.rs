@@ -22,9 +22,9 @@
 //!   Setters do so asynchronously, getters wait for the result.
 //! - Callbacks are invoked on the main thread.
 
-// On Android only the HostSurface declarations are used (libactionui_hostsurface.so); the C
-// adapter's are declared but never called, so nothing links them.
-#![cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", all(target_os = "android", feature = "host-surface")))]
+// On Android as a HostSurface client only the HostSurface declarations are used (libactionui_hostsurface.so);
+// the C interface's are declared but never called, so nothing links them. A guest links libactionui.so.
+#![cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows", all(target_os = "android", any(feature = "guest", feature = "host-surface"))))]
 #![allow(non_snake_case)]
 
 /// The HostSurface add-on: an element the program draws into with its own renderer.
