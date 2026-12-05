@@ -30,6 +30,9 @@ include(":map-osm")
 include(":map-google")
 // The HostSurface add-on has no dependency beyond the core library, so it is always part of the build.
 include(":addon-hostsurface")
+// The shell for app logic in C or Rust (libactionui.so and ActionUIGuestActivity).
+include(":guest")
+include(":guest-testapp")
 
 // Add-ons are OPTIONAL, mirroring the Apple side where the core demo app links no add-ons and a separate
 // ActionUIAddOnTestApp exercises them. The CachedImage add-on depends on the AsyncImageCache library, consumed

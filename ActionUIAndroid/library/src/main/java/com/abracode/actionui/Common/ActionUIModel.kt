@@ -360,6 +360,11 @@ object ActionUIModel {
         windowModels.remove(windowUUID)
     }
 
+    /** Registers [windowModel] under [windowUUID] again: a preloaded window (ActionUI.LoadedWindow) shown again. */
+    internal fun registerWindow(windowUUID: String, windowModel: WindowModel) {
+        windowModels[windowUUID] = windowModel
+    }
+
     // MARK: - Window-level dialogs (alert / confirmationDialog)
     //
     // The Android port of the Swift `presentAlert` / `presentConfirmationDialog` /

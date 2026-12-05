@@ -1,5 +1,6 @@
 package com.abracode.actionui
 
+import android.content.res.AssetManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import com.abracode.actionui.Common.ActionUIElement
+import com.abracode.actionui.Common.WindowModel
 import com.abracode.actionui.Common.ActionUIImageRegistry
 import com.abracode.actionui.Common.ActionUIJson
 import com.abracode.actionui.Common.ActionUILogger
@@ -228,6 +230,91 @@ object ActionUI {
     }
 
     /**
+     * A window whose ActionUI JSON is loaded before it is shown, for a host that sets the window's values right
+     * after presenting it, as on Apple systems (the guest shell, com.abracode.actionui.guest: app logic in C or
+     * Rust). [loadWindow] makes it and [RenderLoaded] shows it.
+     *
+     * Its model is registered from [loadWindow] on, so the value and state API reaches the window's elements
+     * before its first composition. It stays registered when the window leaves the screen (an activity made
+     * again shows the same window, with its values) until [close]. JSON from an http or https address loads
+     * when the window is shown, as with [RenderSource], so its values can be set only after that.
+     */
+    class LoadedWindow internal constructor(
+        val windowUUID: String,
+        internal val element: ActionUIElement?,
+        internal val origin: JSONContentOrigin?,
+        internal val windowModel: WindowModel?,
+        internal val remoteSource: String?,
+        internal val failure: String?,
+    ) {
+        /** Whether the JSON was loaded and the model registered (not a remote source, not a failure). */
+        val isLoaded: Boolean get() = windowModel != null
+
+        /** Forgets the window's model and its values, as a window that closes does. */
+        fun close() {
+            if (windowModel != null) {
+                ActionUIModel.unregisterWindow(windowUUID, expected = windowModel)
+            }
+        }
+    }
+
+    /**
+     * Loads a window's ActionUI JSON now, from [jsonString], or from [source] (an asset name or a file path,
+     * classified as [RenderSource] does), and registers its model under [windowUUID]. A [source] that is an
+     * http or https address is loaded when the window is shown. A failure is logged, and [RenderLoaded] shows
+     * it as [Render] does.
+     */
+    fun loadWindow(
+        source: String?,
+        jsonString: String?,
+        assets: AssetManager,
+        windowUUID: String = "",
+        logger: ActionUILogger = defaultLogger,
+    ): LoadedWindow {
+        var origin: JSONContentOrigin? = null
+        val loaded: DescriptionLoad = when {
+            jsonString != null -> decodeDescription(jsonString, json, logger)
+            source != null -> {
+                val classified = classifyLoadableSource(source)
+                if (classified is LoadableSource.Remote) {
+                    return LoadedWindow(windowUUID, null, null, null, source, null)
+                }
+                origin = resolvedOrigin(classified, null, null)
+                loadLocalDescription(classified, assets, json, logger)
+            }
+            else -> return LoadedWindow(windowUUID, null, null, null, null, "No valid source provided")
+        }
+        return when (loaded) {
+            is DescriptionLoad.Loaded -> {
+                val windowOrigin = loaded.origin ?: origin
+                val model = ActionUIModel.loadDescription(loaded.element, windowUUID, logger, windowOrigin)
+                LoadedWindow(windowUUID, loaded.element, windowOrigin, model, null, null)
+            }
+            is DescriptionLoad.Failed -> LoadedWindow(windowUUID, null, null, null, null, "Failed to load view: ${loaded.message}")
+            is DescriptionLoad.Deferred -> LoadedWindow(windowUUID, null, null, null, null, loaded.message)
+            else -> LoadedWindow(windowUUID, null, null, null, null, "No valid source provided")
+        }
+    }
+
+    /** Shows a window [loadWindow] loaded, with the model it registered. */
+    @Composable
+    fun RenderLoaded(
+        window: LoadedWindow,
+        modifier: Modifier = Modifier,
+        logger: ActionUILogger = defaultLogger,
+        images: ActionUIImageRegistry? = defaultImageRegistry,
+    ) {
+        val element = window.element
+        val model = window.windowModel
+        when {
+            window.remoteSource != null -> RenderSource(window.remoteSource, modifier, logger, window.windowUUID, images)
+            element != null && model != null ->
+                RenderWindow(element, windowKey = window, modifier, logger, window.windowUUID, images, window.origin, preloaded = model)
+            else -> SourceError(window.failure ?: "Failed to load view", modifier)
+        }
+    }
+
+    /**
      * Builds + registers a window model for [element] and renders its root. The
      * model is built once per [windowKey] (the caller supplies a stable key - the
      * source text for [Render], the loaded element instance for [RenderSource] -
@@ -247,12 +334,21 @@ object ActionUI {
         windowUUID: String,
         images: ActionUIImageRegistry?,
         origin: JSONContentOrigin? = null,
+        preloaded: WindowModel? = null,
     ) {
+        // A preloaded window (LoadedWindow) keeps its model; registered again in case the window left the
+        // screen before (an activity made again shows it again).
         val windowModel = remember(windowUUID, windowKey) {
-            ActionUIModel.loadDescription(element, windowUUID, logger, origin)
+            preloaded?.also { ActionUIModel.registerWindow(windowUUID, it) }
+                ?: ActionUIModel.loadDescription(element, windowUUID, logger, origin)
         }
         DisposableEffect(windowModel) {
-            onDispose { ActionUIModel.unregisterWindow(windowUUID, expected = windowModel) }
+            // A preloaded window stays registered when it leaves the screen: its host closes it (LoadedWindow.close).
+            onDispose {
+                if (preloaded == null) {
+                    ActionUIModel.unregisterWindow(windowUUID, expected = windowModel)
+                }
+            }
         }
 
         val builder = ActionUIRegistry.lookup(element.type) ?: return

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app that uses the guest shell declares ActionUIGuestActivity itself, with the meta-data that names its
+     guest library (see ActionUIGuestActivity.kt). -->
+<manifest />
