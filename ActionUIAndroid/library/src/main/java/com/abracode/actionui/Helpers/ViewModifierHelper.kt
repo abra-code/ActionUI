@@ -277,7 +277,7 @@ private fun ActionUIViewConstruction.BuildViewModifierChainBody(
  * or no overrides (the overwhelmingly common case).
  */
 @Composable
-private fun effectiveElement(element: ActionUIElement): ActionUIElement {
+internal fun effectiveElement(element: ActionUIElement): ActionUIElement {
     if (element.id <= 0) return element
     val viewModel = LocalWindowModel.current?.viewModels?.get(element.id) ?: return element
     val overrides = viewModel.propertyOverrides

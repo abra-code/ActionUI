@@ -30,6 +30,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Helpers.ActionUIButtonStyle
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
+import com.abracode.actionui.Helpers.effectiveElement
 import com.abracode.actionui.Helpers.ChromeSymbolIcon
 import com.abracode.actionui.Helpers.LabelIcon
 import com.abracode.actionui.Helpers.LocalActionUIButtonStyle
@@ -175,10 +176,13 @@ internal fun menuItemKind(child: ActionUIElement): MenuItemKind = when (child.ty
  * action declaration (title / icon / `actionID`) whose presentation the menu
  * owns - a [DropdownMenuItem], not the filled `M3Button` the registry would
  * render. Same pattern as the toolbar chrome's `RenderChrome`
- * (`Helpers/ToolbarHelper.kt`), which documents the rationale.
+ * (`Helpers/ToolbarHelper.kt`), which documents the rationale. Not being built through
+ * BuildViewWithModifiers, an item reads the host's runtime changes here (effectiveElement): a
+ * Section's inserted or removed items, and an item's changed properties.
  */
 @Composable
-internal fun MenuChild(child: ActionUIElement, logger: ActionUILogger, dismiss: () -> Unit) {
+internal fun MenuChild(authored: ActionUIElement, logger: ActionUILogger, dismiss: () -> Unit) {
+    val child = effectiveElement(authored)
     when (menuItemKind(child)) {
         MenuItemKind.Action -> {
             val props = child.properties
