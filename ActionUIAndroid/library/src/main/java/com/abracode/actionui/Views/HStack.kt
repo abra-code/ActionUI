@@ -27,9 +27,9 @@ import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.containerActionModifier
 import com.abracode.actionui.Helpers.templateRows
+import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 object HStack : ActionUIViewConstruction {
 
@@ -43,11 +43,11 @@ object HStack : ActionUIViewConstruction {
         val props = element.properties
         val logger = LocalActionUILogger.current
         // No spacing given: SwiftUI's default between the children, none next to a Spacer.
-        val givenSpacing = props?.get("spacing")?.jsonPrimitive?.doubleOrNull
+        val givenSpacing = props?.get("spacing")?.primitiveOrNull?.doubleOrNull
         val spacing = givenSpacing?.toFloat()?.dp ?: DEFAULT_STACK_SPACING
         // SwiftUI HStack default alignment is .center - match it (Compose's own
         // Row default would be Top).
-        val alignmentName = props?.get("alignment")?.jsonPrimitive?.contentOrNull
+        val alignmentName = props?.get("alignment")?.primitiveOrNull?.contentOrNull
         // firstTextBaseline / lastTextBaseline: the stack lines its children's text baselines up
         // (stackMeasurePolicy), from Compose's FirstBaseline / LastBaseline lines.
         val baseline = when (alignmentName?.lowercase()) {

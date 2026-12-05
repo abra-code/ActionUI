@@ -21,8 +21,8 @@ import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.containerActionModifier
 import com.abracode.actionui.Helpers.templateRows
+import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Depth stack: children overlap in z-order, earlier children behind later ones.
@@ -74,7 +74,7 @@ object ZStack : ActionUIViewConstruction {
         val props = element.properties
         val logger = LocalActionUILogger.current
 
-        val alignment = props?.get("alignment")?.jsonPrimitive?.contentOrNull?.let { name ->
+        val alignment = props?.get("alignment")?.primitiveOrNull?.contentOrNull?.let { name ->
             parseAlignment(name) ?: run {
                 logger.log(
                     "ZStack alignment '$name' must be one of topLeading, top, topTrailing, " +

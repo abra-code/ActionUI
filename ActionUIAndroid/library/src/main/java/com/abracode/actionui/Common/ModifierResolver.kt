@@ -59,12 +59,12 @@ import com.abracode.actionui.Helpers.numberProperty
 import com.abracode.actionui.Helpers.parseColor
 import com.abracode.actionui.Helpers.resolveColorOrSemantic
 import com.abracode.actionui.Helpers.stringProperty
+import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Translates an [ActionUIElement]'s `properties` JSON into a Compose [Modifier]
@@ -500,8 +500,8 @@ internal fun Modifier.applySizeAxis(
     animator: ElementAnimator? = null
 ): Modifier {
     if (value == null) return this
-    val prim = value.jsonPrimitive
-    prim.doubleOrNull?.let { n ->
+    val prim = value.primitiveOrNull
+    prim?.doubleOrNull?.let { n ->
         val target = clampFrameLength(n).toFloat().dp
         val size = animator?.dp(if (horizontal) "frame.width" else "frame.height", target) ?: target
         // Kept whatever the room, as SwiftUI's frame(width:) is: wider than its parent's room it
@@ -509,12 +509,13 @@ internal fun Modifier.applySizeAxis(
         // gave way to the parent's maximum.
         return if (horizontal) this.requiredWidth(size) else this.requiredHeight(size)
     }
-    if (prim.contentOrNull == "infinity") {
+    if (prim?.contentOrNull == "infinity") {
         return if (horizontal) this.fillMaxWidth() else this.fillMaxHeight()
     }
+    // An object or an array is logged as it is written, as a wrong string is.
     logger?.log(
         "Unsupported frame.${if (horizontal) "width" else "height"} value " +
-            "'${prim.contentOrNull}'. Expected a number or 'infinity'. Ignored.",
+            "'${prim?.contentOrNull ?: value}'. Expected a number or 'infinity'. Ignored.",
         LoggerLevel.warning
     )
     return this
@@ -795,7 +796,7 @@ private fun Modifier.applyFlexibleAxis(
     }
 
     val minDp = frame.frameLengthProperty(minKey)?.toFloat()?.dp
-    val maxPrim = frame[maxKey]?.jsonPrimitive
+    val maxPrim = frame[maxKey]?.primitiveOrNull
     val maxInfinity = maxPrim?.contentOrNull == "infinity"
     val maxDp = maxPrim?.doubleOrNull?.let(::clampFrameLength)?.toFloat()?.dp
 

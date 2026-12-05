@@ -36,10 +36,10 @@ import com.abracode.actionui.Helpers.boundWidthIfUnbounded
 import com.abracode.actionui.Helpers.gridNaturalCrossExtent
 import com.abracode.actionui.Helpers.resolveGridTracks
 import com.abracode.actionui.Helpers.templateRows
+import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Horizontal grid that composes its children lazily - the Compose
@@ -82,9 +82,9 @@ object LazyHGrid : ActionUIViewConstruction {
         val props = element.properties
         val logger = LocalActionUILogger.current
 
-        val spacing = props?.get("spacing")?.jsonPrimitive?.doubleOrNull
+        val spacing = props?.get("spacing")?.primitiveOrNull?.doubleOrNull
         // SwiftUI LazyHGrid default alignment is .center - match it.
-        val verticalAlignment = props?.get("alignment")?.jsonPrimitive?.contentOrNull
+        val verticalAlignment = props?.get("alignment")?.primitiveOrNull?.contentOrNull
             ?.let { parseRowAlignment(it, logger) }
             ?: Alignment.CenterVertically
         val tracks = resolveGridTracks(props?.get("rows"), "LazyHGrid", "rows", logger)

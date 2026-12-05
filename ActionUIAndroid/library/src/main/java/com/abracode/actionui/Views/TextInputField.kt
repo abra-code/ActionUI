@@ -29,12 +29,12 @@ import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import com.abracode.actionui.Helpers.stringProperty
+import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Which flavor of text input to render. [Plain] is the analog of Apple's
@@ -256,7 +256,7 @@ private fun PlainTextInput(
  */
 internal fun textInputInitialValue(props: JsonObject?, kind: TextInputKind): String =
     props?.stringProperty("text")
-        ?: (props?.get("value")?.jsonPrimitive?.contentOrNull?.takeIf { kind == TextInputKind.Plain })
+        ?: (props?.get("value")?.primitiveOrNull?.contentOrNull?.takeIf { kind == TextInputKind.Plain })
         ?: ""
 
 /**

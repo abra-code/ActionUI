@@ -24,9 +24,9 @@ import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.containerActionModifier
 import com.abracode.actionui.Helpers.templateRows
+import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 object VStack : ActionUIViewConstruction {
 
@@ -39,10 +39,10 @@ object VStack : ActionUIViewConstruction {
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
         val props = element.properties
         val logger = LocalActionUILogger.current
-        val spacing = (props?.get("spacing")?.jsonPrimitive?.doubleOrNull ?: 0.0).toFloat().dp
+        val spacing = (props?.get("spacing")?.primitiveOrNull?.doubleOrNull ?: 0.0).toFloat().dp
         // SwiftUI VStack default alignment is .center - match it (Compose's own
         // Column default would be Start).
-        val horizontalAlignment = props?.get("alignment")?.jsonPrimitive?.contentOrNull
+        val horizontalAlignment = props?.get("alignment")?.primitiveOrNull?.contentOrNull
             ?.let { parseColumnAlignment(it, logger) }
             ?: Alignment.CenterHorizontally
         CompositionLocalProvider(LocalStackAxis provides StackAxis.Vertical) {

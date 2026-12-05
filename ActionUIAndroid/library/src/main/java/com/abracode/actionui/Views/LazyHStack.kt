@@ -29,10 +29,10 @@ import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.RegisterLazyScrollHandle
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.templateRows
+import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Horizontal stack that composes its children lazily - only those scrolled into
@@ -75,9 +75,9 @@ object LazyHStack : ActionUIViewConstruction {
         val props = element.properties
         val logger = LocalActionUILogger.current
 
-        val spacing = props?.get("spacing")?.jsonPrimitive?.doubleOrNull
+        val spacing = props?.get("spacing")?.primitiveOrNull?.doubleOrNull
         // SwiftUI LazyHStack default alignment is .center - match it.
-        val verticalAlignment = props?.get("alignment")?.jsonPrimitive?.contentOrNull
+        val verticalAlignment = props?.get("alignment")?.primitiveOrNull?.contentOrNull
             ?.let { parseRowAlignment(it, logger) }
             ?: Alignment.CenterVertically
 

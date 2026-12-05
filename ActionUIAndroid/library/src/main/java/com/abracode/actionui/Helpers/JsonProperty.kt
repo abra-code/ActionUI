@@ -3,11 +3,12 @@ package com.abracode.actionui.Helpers
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Typed accessors for reading element `properties` out of a [JsonObject]. The
@@ -20,11 +21,19 @@ import kotlinx.serialization.json.jsonPrimitive
  * call sites can `?.let { ... }` an optional property uniformly.
  */
 
+/**
+ * This element as a JSON primitive, or null when it is an object or an array: a property of the wrong JSON type
+ * reads as absent, as Apple's decoding ignores it, instead of stopping the renderer (kotlinx's jsonPrimitive throws
+ * "is not a JsonPrimitive").
+ */
+internal val JsonElement.primitiveOrNull: JsonPrimitive?
+    get() = this as? JsonPrimitive
+
 internal fun JsonObject.numberProperty(key: String): Double? =
-    get(key)?.jsonPrimitive?.doubleOrNull
+    get(key)?.primitiveOrNull?.doubleOrNull
 
 internal fun JsonObject.stringProperty(key: String): String? =
-    get(key)?.jsonPrimitive?.contentOrNull
+    get(key)?.primitiveOrNull?.contentOrNull
 
 /**
  * The longest length, in dp, a layout takes from the JSON. Far past any screen, and within what
@@ -57,7 +66,7 @@ internal fun JsonObject.floatProperty(key: String): Float? =
     numberProperty(key)?.toFloat()
 
 internal fun JsonObject.booleanProperty(key: String): Boolean? =
-    get(key)?.jsonPrimitive?.booleanOrNull
+    get(key)?.primitiveOrNull?.booleanOrNull
 
 internal fun JsonObject.intProperty(key: String): Int? =
-    get(key)?.jsonPrimitive?.intOrNull
+    get(key)?.primitiveOrNull?.intOrNull
