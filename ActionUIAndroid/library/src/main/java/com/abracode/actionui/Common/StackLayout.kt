@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Helpers.MAX_LENGTH_DP
 import com.abracode.actionui.Helpers.SAFE_AREA_DEFAULT_SPACING
-import com.abracode.actionui.Helpers.clampLength
+import com.abracode.actionui.Helpers.clampFrameLength
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -156,7 +156,7 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
     val minKey = if (horizontal) "minWidth" else "minHeight"
     val maxKey = if (horizontal) "maxWidth" else "maxHeight"
 
-    fun num(key: String): Float? = (frame?.get(key) as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)?.toFloat()
+    fun num(key: String): Float? = (frame?.get(key) as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)?.toFloat()
     fun isInfinity(key: String): Boolean = (frame?.get(key) as? JsonPrimitive)?.contentOrNull == "infinity"
 
     val fixed = num(fixedKey)

@@ -26,6 +26,7 @@ import com.abracode.actionui.Common.frameCap
 import com.abracode.actionui.Common.parseAlignment
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
+import com.abracode.actionui.Helpers.clampFrameLength
 import com.abracode.actionui.Helpers.numberProperty
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -149,7 +150,7 @@ object Grid : ActionUIViewConstruction {
             }
             fun frameLength(cell: Cell, key: String): Int? =
                 ((cell.element.properties?.get("frame") as? JsonObject)?.get(key) as? JsonPrimitive)
-                    ?.contentOrNull?.toDoubleOrNull()?.dp?.roundToPx()
+                    ?.contentOrNull?.toDoubleOrNull()?.let(::clampFrameLength)?.dp?.roundToPx()
             // A cell's length along an axis it does not fill: measured, or its frame's for a cell that
             // fills the other axis (measured only once its line is known).
             fun fixedWidth(cell: Cell): Int? = when {

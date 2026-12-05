@@ -44,6 +44,25 @@ class HugeLengthsTest {
     @Test fun aHugeFiniteFrameAtFourPixelsPerPoint() = rendersBeside(
         """{"type": "Color", "id": 4, "properties": {"color": "red", "frame": {"width": 1e6, "height": 1e6}}}""", density = 4f)
 
+    // A lazy grid as large as its tracks on both axes, at 4 px per dp.
+    @Test fun aLazyGridOfHugeTracksAtFourPixelsPerPoint() = rendersBeside(
+        """{"type": "LazyVGrid", "id": 4, "properties": {"columns": [{"minimum": 300000}, {"minimum": 300000}]}, "children": [
+            {"type": "Color", "id": 5, "properties": {"color": "red", "frame": {"height": 1e6}}}]}""", density = 4f)
+
+    // SwiftUI warns of a negative frame dimension and lays it out as 0 (frame-negative-size).
+    @Test fun aNegativeFixedFrame() = rendersBeside("""{"type": "Color", "id": 4, "properties": {"color": "red", "frame": {"width": -10, "height": -10}}}""")
+    @Test fun aNegativeFixedWidth() = rendersBeside("""{"type": "Color", "id": 4, "properties": {"color": "red", "frame": {"width": -10}}}""")
+    @Test fun aNegativeMinimumFrame() = rendersBeside(
+        """{"type": "Color", "id": 4, "properties": {"color": "red", "frame": {"minWidth": -10, "maxWidth": 60, "minHeight": -10, "maxHeight": 30}}}""")
+    @Test fun aMinimumAboveTheMaximum() = rendersBeside(
+        """{"type": "Color", "id": 4, "properties": {"color": "red", "frame": {"minWidth": 100, "maxWidth": 50}}}""")
+    @Test fun aNegativeFrameInANestedStack() = rendersBeside("""{"type": "HStack", "id": 4, "children": [
+        {"type": "Color", "id": 5, "properties": {"color": "red", "frame": {"width": -10, "minHeight": -5, "maxHeight": 10}}}]}""")
+    // A Grid sizes a column from the frame width of a cell that fills only its row (Views/Grid.kt, frameLength).
+    @Test fun aNegativeFrameInAGridCell() = rendersBeside("""{"type": "Grid", "id": 4, "rows": [[
+        {"type": "Color", "id": 5, "properties": {"color": "red", "frame": {"width": -10}}},
+        {"type": "Color", "id": 6, "properties": {"color": "blue", "frame": {"height": 20}}}]]}""")
+
     @Test fun aSpacerWithAHugeMinLength() = rendersBeside("""{"type": "Spacer", "id": 4, "properties": {"minLength": 1000000}}""")
     @Test fun aSpacerWithAHugeMinLengthInAVStack() = rendersBeside("""{"type": "Spacer", "id": 4, "properties": {"minLength": 1e300}}""", "VStack")
     @Test fun aHugeFixedFrame() = rendersBeside("""{"type": "Color", "id": 4, "properties": {"color": "red", "frame": {"width": 1e300, "height": 1e300}}}""")

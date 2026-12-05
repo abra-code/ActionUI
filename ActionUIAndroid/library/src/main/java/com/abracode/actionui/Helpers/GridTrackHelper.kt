@@ -29,9 +29,10 @@ internal sealed interface GridTrack {
 /**
  * The largest fixed track (`minimum`) a lazy grid lays out, in dp; larger ones are clamped (see
  * [resolveGridTracks]). Also the cap on the grid's natural cross extent ([gridNaturalCrossExtent]):
- * several capped tracks summed still passed what Compose's Constraints can hold.
+ * several capped tracks summed still passed what Compose's Constraints can hold. The layout's length limit
+ * ([MAX_LENGTH_DP]), so the two cannot drift apart.
  */
-internal const val MAX_FIXED_TRACK_DP = 10_000.0
+internal const val MAX_FIXED_TRACK_DP = MAX_LENGTH_DP
 
 /**
  * Resolves a grid's track-list property (`columns` on LazyVGrid, `rows` on

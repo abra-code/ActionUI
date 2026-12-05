@@ -55,7 +55,7 @@ import com.abracode.actionui.Helpers.hasRootToolbarChrome
 import com.abracode.actionui.Helpers.loadLocalDescription
 import com.abracode.actionui.Helpers.loadRemoteDescription
 import com.abracode.actionui.Helpers.remoteOrigin
-import com.abracode.actionui.Helpers.lengthProperty
+import com.abracode.actionui.Helpers.frameLengthProperty
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -424,7 +424,7 @@ object ActionUI {
         }
 
         val frameHeight = (element.properties?.get("frame") as? JsonObject)
-            ?.lengthProperty("height")?.toFloat()?.dp
+            ?.frameLengthProperty("height")?.toFloat()?.dp
         val hostModifier = modifier.height(frameHeight ?: DEFAULT_ROOT_SCREEN_EXTENT)
 
         ToolbarHost(element, logger, modifier = hostModifier) { inner ->

@@ -40,6 +40,16 @@ internal fun clampLength(value: Double): Double = value.coerceIn(-MAX_LENGTH_DP,
 /** A number property read as a layout length ([clampLength]). */
 internal fun JsonObject.lengthProperty(key: String): Double? = numberProperty(key)?.let(::clampLength)
 
+/**
+ * [value] as a frame's size: [clampLength], and 0 at least. SwiftUI warns of a negative frame dimension and lays it
+ * out as 0 (measured on iOS and macOS, frame-negative-size); Compose threw "maxWidth must be >= minWidth". Padding
+ * and spacing may be negative, so they keep [clampLength].
+ */
+internal fun clampFrameLength(value: Double): Double = clampLength(value).coerceAtLeast(0.0)
+
+/** A number property read as a frame's size ([clampFrameLength]). */
+internal fun JsonObject.frameLengthProperty(key: String): Double? = numberProperty(key)?.let(::clampFrameLength)
+
 internal fun JsonObject.dpProperty(key: String): Dp? =
     lengthProperty(key)?.let { it.toFloat().dp }
 

@@ -52,6 +52,21 @@ export function getInsertableContainers(type) {
     return constructions.get(type)?.insertableContainers ?? null;
 }
 
+// The frame's sizes as SwiftUI takes them: it warns of a negative one and lays it out as 0 (measured on iOS and
+// macOS, frame-negative-size), where CSS drops a negative length as invalid.
+const FRAME_SIZES = ["width", "height", "minWidth", "idealWidth", "maxWidth", "minHeight", "idealHeight", "maxHeight"];
+
+function withValidFrame(properties, logger) {
+    const frame = properties?.frame;
+    if (typeof frame !== "object" || frame === null) return properties;
+    const negative = FRAME_SIZES.filter((key) => typeof frame[key] === "number" && frame[key] < 0);
+    if (negative.length === 0) return properties;
+    logger.log(`Invalid frame dimension (negative): ${negative.join(", ")} laid out as 0`, "warning");
+    const fixed = { ...frame };
+    for (const key of negative) fixed[key] = 0;
+    return { ...properties, frame: fixed };
+}
+
 export function buildElementView(element, ctx) {
     const construction = constructions.get(element.type);
     if (!construction) {
@@ -62,7 +77,7 @@ export function buildElementView(element, ctx) {
         return placeholder;
     }
 
-    const properties = construction.validateProperties(element.properties, ctx.logger);
+    const properties = withValidFrame(construction.validateProperties(element.properties, ctx.logger), ctx.logger);
     const node = construction.buildView(element, properties, ctx);
     node.dataset.auiType = element.type;
     // A control that fills its proposal in SwiftUI (a TextField's width, a List) fills its stack,

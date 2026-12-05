@@ -1,5 +1,6 @@
 package com.abracode.actionui.Common
 
+import com.abracode.actionui.Helpers.clampFrameLength
 import com.abracode.actionui.Helpers.clampLength
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -139,7 +140,7 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
         // An ideal size: SwiftUI sizes such a stack from its children's ideals (fixtures
         // hstack-ideal-*), which its natural measurement gives; not a cap.
         if (childFrame?.get(if (horizontal) "idealWidth" else "idealHeight") != null) return null
-        val fixed = (childFrame?.get(if (horizontal) "width" else "height") as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)?.toFloat()
+        val fixed = (childFrame?.get(if (horizontal) "width" else "height") as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)?.toFloat()
         val nested = if (fixed == null) stackRange(child, horizontal) else null
         when {
             fixed != null -> fixed to fixed
@@ -150,7 +151,7 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
             expandsAlong(child, horizontal, stackAxisHorizontal) -> {
                 anyCapped = true
                 val cap = frameCap(child, horizontal) ?: return null
-                val minimum = (childFrame?.get(if (horizontal) "minWidth" else "minHeight") as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)?.toFloat()
+                val minimum = (childFrame?.get(if (horizontal) "minWidth" else "minHeight") as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)?.toFloat()
                 (minimum ?: 0f) to cap
             }
             else -> return null
@@ -177,7 +178,7 @@ internal const val GROUP_BOX_INSET = 16f
 internal fun frameCap(element: ActionUIElement, horizontal: Boolean): Float? {
     val frame = element.properties?.get("frame") as? JsonObject ?: return null
     if (frame[if (horizontal) "width" else "height"] != null) return null
-    return (frame[if (horizontal) "maxWidth" else "maxHeight"] as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)?.toFloat()
+    return (frame[if (horizontal) "maxWidth" else "maxHeight"] as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)?.toFloat()
 }
 
 private fun JsonObject?.string(key: String): String? = (this?.get(key) as? JsonPrimitive)?.contentOrNull

@@ -49,9 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.abracode.actionui.Helpers.ElementAnimator
 import com.abracode.actionui.Helpers.booleanProperty
-import com.abracode.actionui.Helpers.clampLength
+import com.abracode.actionui.Helpers.clampFrameLength
 import com.abracode.actionui.Helpers.dpProperty
 import com.abracode.actionui.Helpers.floatProperty
+import com.abracode.actionui.Helpers.frameLengthProperty
 import com.abracode.actionui.Helpers.lengthProperty
 import com.abracode.actionui.Helpers.numberProperty
 import com.abracode.actionui.Helpers.parseColor
@@ -496,7 +497,7 @@ internal fun Modifier.applySizeAxis(
     if (value == null) return this
     val prim = value.jsonPrimitive
     prim.doubleOrNull?.let { n ->
-        val target = clampLength(n).toFloat().dp
+        val target = clampFrameLength(n).toFloat().dp
         val size = animator?.dp(if (horizontal) "frame.width" else "frame.height", target) ?: target
         // Kept whatever the room, as SwiftUI's frame(width:) is: wider than its parent's room it
         // overflows it, centered (measured on iOS, frame-wider-than-room-overflows); Compose's width()
@@ -647,8 +648,8 @@ private fun Modifier.applyFrameSizing(frame: JsonObject, logger: ActionUILogger?
         // A size modifier reports its content's size cut to its own constraints, so an inner fixed axis
         // larger than the room was hidden from the parent (overflowing unseen by a stack): both numbers
         // go in one requiredSize, and a numeric height alone goes outside the width's fill.
-        val width = (frame["width"] as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)
-        val height = (frame["height"] as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)
+        val width = (frame["width"] as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)
+        val height = (frame["height"] as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)
         if (width != null && height != null) {
             val w = width.toFloat().dp
             val h = height.toFloat().dp
@@ -783,10 +784,10 @@ private fun Modifier.applyFlexibleAxis(
         )
     }
 
-    val minDp = frame.lengthProperty(minKey)?.toFloat()?.dp
+    val minDp = frame.frameLengthProperty(minKey)?.toFloat()?.dp
     val maxPrim = frame[maxKey]?.jsonPrimitive
     val maxInfinity = maxPrim?.contentOrNull == "infinity"
-    val maxDp = maxPrim?.doubleOrNull?.let(::clampLength)?.toFloat()?.dp
+    val maxDp = maxPrim?.doubleOrNull?.let(::clampFrameLength)?.toFloat()?.dp
 
     var m: Modifier = this
     if (minDp != null || maxDp != null) {
