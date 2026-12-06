@@ -254,6 +254,10 @@ space differently from SwiftUI's stacks:
   10 holding two 20-wide Colors puts them at 10 and 50. The web puts them on one box around the
   Group, which then stacks its children in a column (`group-padding-per-child`,
   `group-frame-per-child`, `group-frame-ideal-hstack`). A Group with no such modifiers matches.
+- **A Section outside a List or Form is a column.** SwiftUI lays out such a Section's children
+  as the parent stack's own, as it does a Group's: in an HStack they sit side by side, and a
+  Spacer in the Section takes the HStack's room. The web stacks them in a column of their own
+  (`section-hstack-children`, `section-group-hstack-spacer`). In a VStack it matches.
 - **A Form is a single column.** macOS lines a Form's labels up in a trailing-aligned column with
   the content beside it; the web stretches each LabeledContent row and puts its content at the
   trailing edge. A macOS Form is also as wide as its rows and centered like a VStack, where the

@@ -244,6 +244,19 @@ class StackChildClassificationTest {
         assertFalse(expandsAlong(nullTitle, horizontal = true, stackHorizontal = true))
     }
 
+    // A Section with no header in a stack is a Group there (Views/Group.kt, stackSlots): a Spacer in it is
+    // the HStack's own, so the HStack takes the width and not a VStack's height. A null header is no header.
+    @Test
+    fun `an HStack holding a Section with no header is as flexible as one holding a Group`() {
+        for (section in listOf("""{"type":"Section"""", """{"type":"Section","properties":{"header":null}""")) {
+            val hstack = element("""{"type":"HStack","children":[$section,"children":[{"type":"Spacer"}]}]}""")
+            assertTrue(expandsAlong(hstack, horizontal = true, stackHorizontal = false))
+            assertFalse(expandsAlong(hstack, horizontal = false, stackHorizontal = false))
+        }
+        val headed = element("""{"type":"HStack","children":[{"type":"Section","properties":{"header":"H"},"children":[{"type":"Spacer"}]}]}""")
+        assertFalse(expandsAlong(headed, horizontal = true, stackHorizontal = false))
+    }
+
     // iOS: a titled GroupBox is never narrower than its content and inset (groupbox-titled-min-width: content
     // 150 wide gives 182 of a 200-wide row); its widest sized child counts, a fixed width, a minimum or a stack's.
     @Test

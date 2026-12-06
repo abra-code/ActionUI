@@ -27,6 +27,7 @@ final class LayoutParityTests: XCTestCase {
     private static let knownDifferences: [String: String] = [
         "form-long-title-wider-content-row": "A long title beside a content of minimum 50, and a short one beside a content of minimum 150: macOS lines both contents up at 199 and gives the second 101, less than its minimum; GTK wraps the long title so that every row keeps its content's minimum (FormRendererTests). Fonts differ too.",
         "grid-long-text-beside-flexible": "A long Text beside a flexible cell in a Grid row: both systems share the row, 146 and 146 (as iOS does); macOS wraps the text to 144 and gives the Color the 2 left. The leftover depends on the font's line breaks, so GTK keeps the share",
+        "group-nested-hstack-spacer": nestedGroupReason,
         "hstack-nested-leaves-room-to-sibling": lazyGridInRowReason,
         "hstack-nested-takes-less-than-share": lazyGridInRowReason,
         "lazyhgrid-in-vstack-between-capped": lazyGridInRowReason,
@@ -36,6 +37,7 @@ final class LayoutParityTests: XCTestCase {
         "lazyvgrid-in-hstack-between-capped": lazyGridInRowReason,
         "lazyvgrid-group-children-take-cells": groupInLazyGridReason,
         "lazyvgrid-group-padding-per-cell": groupInLazyGridReason,
+        "section-group-hstack-spacer": nestedGroupReason,
         "textfield-own-background-height": "A TextField with its own background and padding: SwiftUI draws the plain field, a line of text inside the author's box (52 on macOS); GTK's entry keeps its own frame and 34-pixel minimum inside the padding (62)",
         "vstack-default-spacing-around-lazyhgrid": lazyGridInRowReason,
         "vstack-default-spacing-around-scrollview": "Not diagnosed: GTK draws a 20-tall framed ScrollView's content 19 points above where SwiftUI puts it (the spacing around it matches)",
@@ -57,6 +59,7 @@ final class LayoutParityTests: XCTestCase {
     /// applying to each (measured on iOS and macOS, lazyvgrid-group-*); GTK's grid puts the Group's
     /// children in one cell, stacked.
     private static let groupInLazyGridReason = "SwiftUI gives each child of a Group in a lazy grid a cell of its own, the Group's modifiers applying to each; GTK puts the Group's children in one cell"
+    private static let nestedGroupReason = "A Group in a Group or in a Section, in an HStack: SwiftUI lays out the inner Group's children as the HStack's own, so a Spacer in it takes the HStack's room; GTK lays out only one level of Group as the stack's (stackChildren, Group.isFlattened), so the inner Group is a column and its Spacer takes no width"
 
     /// SwiftUI's HStack ranks a LazyVGrid (a VStack a LazyHGrid) as having no flexibility, though the
     /// grid takes all it is offered (measured on iOS and macOS, lazyvgrid-in-hstack-*,

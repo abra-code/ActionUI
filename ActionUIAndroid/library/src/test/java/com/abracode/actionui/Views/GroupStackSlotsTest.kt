@@ -1,6 +1,7 @@
 package com.abracode.actionui.Views
 
 import com.abracode.actionui.Common.ActionUIElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
@@ -43,6 +44,23 @@ class GroupStackSlotsTest {
         val templated = ActionUIElement(id = 7, type = "Group", template = color(1))
         assertTrue(stackSlots(listOf(empty)).isEmpty())
         assertEquals(listOf(7), stackSlots(listOf(templated)).map { it.id })
+    }
+
+    @Test
+    fun `a Section with no header is a Group in a stack, one with a header stays one slot`() {
+        val section = ActionUIElement(id = 9, type = "Section", children = listOf(color(1), color(2)))
+        val slots = stackSlots(listOf(section))
+        assertEquals(listOf(9, 9), slots.map { it.id })
+        assertEquals(listOf("Group", "Group"), slots.map { it.type })
+        assertEquals(listOf(listOf(1), listOf(2)), slots.map { slot -> slot.children!!.map { it.id } })
+
+        val headed = section.copy(properties = buildJsonObject { put("header", JsonPrimitive("Title")) })
+        assertEquals(listOf(headed), stackSlots(listOf(headed)))
+        val templated = ActionUIElement(id = 7, type = "Section", template = color(1))
+        assertEquals(listOf(templated), stackSlots(listOf(templated)))
+        // A null header is no header, as Section.kt draws it.
+        val nullHeader = section.copy(properties = buildJsonObject { put("header", JsonNull) })
+        assertEquals(listOf("Group", "Group"), stackSlots(listOf(nullHeader)).map { it.type })
     }
 
     @Test

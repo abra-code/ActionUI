@@ -2,6 +2,7 @@ package com.abracode.actionui.Common
 
 import com.abracode.actionui.Helpers.clampFrameLength
 import com.abracode.actionui.Helpers.clampLength
+import com.abracode.actionui.Views.isStackGroupSection
 import com.abracode.actionui.Views.slotLeaf
 import com.abracode.actionui.Views.stackSlots
 import kotlinx.serialization.json.JsonObject
@@ -82,7 +83,9 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
     // the stack it is in).
     val childStack: Boolean? = when (element.type) {
         "HStack", "LazyHStack" -> true
-        "VStack", "LazyVStack", "GroupBox", "Section", "Form" -> false
+        // A Section with no header is a Group in a stack (Views/Group.kt, stackSlots); outside one, a column.
+        "Section" -> isStackGroupSection(element) && stackHorizontal == true
+        "VStack", "LazyVStack", "GroupBox", "Form" -> false
         "Group" -> stackHorizontal
         else -> null
     }

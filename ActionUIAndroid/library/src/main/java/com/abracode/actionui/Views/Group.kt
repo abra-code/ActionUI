@@ -12,6 +12,7 @@ import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.TemplateHelper
+import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.templateRows
 import kotlinx.serialization.json.JsonObject
 
@@ -43,6 +44,11 @@ internal fun stackSlots(
         // A Table is SwiftUI's EmptyView off macOS (Views/Table.kt draws nothing): no slot, no spacing
         // (measured on iOS: table-empty-*, hstack-table-takes-no-slot).
         child.type == "EmptyView" || child.type == "Table" -> emptyList()
+        // A Section with no header outside a List or Form is a Group: SwiftUI lays out its children as the
+        // stack's own, a Spacer in it included (measured on iOS and macOS: section-hstack-children puts them
+        // side by side in an HStack, section-group-vstack-spacer). With a header it stays a column (Section.kt).
+        isStackGroupSection(child) ->
+            stackSlots(listOf(child.copy(type = "Group")), liveChildren)
         child.type == "Group" && child.template == null -> {
             val slots = stackSlots(liveChildren(child), liveChildren)
             slots.mapIndexed { index, slot ->
@@ -57,6 +63,13 @@ internal fun stackSlots(
         else -> listOf(child)
     }
 }
+
+/**
+ * A Section that [stackSlots] lays out as a Group: one with no template and no header (as Section.kt reads it).
+ * expandsAlong (Common/StackFlexibility.kt) reads it so too, so a stack judges its flexibility from the children it really holds.
+ */
+internal fun isStackGroupSection(element: ActionUIElement): Boolean =
+    element.type == "Section" && element.template == null && element.properties?.stringProperty("header") == null
 
 /** The view a [stackSlots] slot stands for: a Group copy's one child (through nested Groups), else the slot. */
 internal fun slotLeaf(slot: ActionUIElement): ActionUIElement =
