@@ -13,6 +13,8 @@
    for the mobile renderers (Android), which match iOS, not macOS. xcodebuild passes the
    variable to the test as TEST_RUNNER_ACTIONUI_LAYOUT_RECORD=1. A fixture with no iOS recording
    yet is skipped.
+ - On macOS, a fixture whose SwiftUI layout changed in a macOS release (changedInRelease) is
+   not checked on a system older than that release.
 */
 
 #if os(macOS) || os(iOS)
@@ -67,6 +69,21 @@ final class LayoutParityTests: XCTestCase {
     static let expectedFolder = "expected"
     #endif
 
+    #if os(macOS)
+    /// Fixtures whose SwiftUI layout changed in a macOS release, with the first release that lays
+    /// them out as recorded. On an older system they are not checked (nor recorded), and the test
+    /// prints why. Measured: macOS 27.0.1 (CI's image) gives a Spacer in an expanded
+    /// DisclosureGroup the free height, so the views after it move down (in
+    /// disclosure-vstack-spacer the blue Color is at 252, not 52); macOS 27.2.1 gives it only its
+    /// minimum, as iOS does.
+    static let changedInRelease: [String: (since: OperatingSystemVersion, reason: String)] = [
+        "disclosure-form-spacer": (OperatingSystemVersion(majorVersion: 27, minorVersion: 2, patchVersion: 0),
+                                   "a Spacer in an expanded DisclosureGroup takes the free height before macOS 27.2"),
+        "disclosure-vstack-spacer": (OperatingSystemVersion(majorVersion: 27, minorVersion: 2, patchVersion: 0),
+                                     "a Spacer in an expanded DisclosureGroup takes the free height before macOS 27.2"),
+    ]
+    #endif
+
     func testTheSwiftUIRendererMatchesTheRecordedFrames() throws {
         let record = ProcessInfo.processInfo.environment["ACTIONUI_LAYOUT_RECORD"] == "1"
         let fixtures = try FileManager.default
@@ -78,6 +95,13 @@ final class LayoutParityTests: XCTestCase {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         for fixture in fixtures {
             let name = fixture.deletingPathExtension().lastPathComponent
+            #if os(macOS)
+            if let change = Self.changedInRelease[name], !ProcessInfo.processInfo.isOperatingSystemAtLeast(change.since) {
+                let since = change.since
+                print("[layout parity] \(name): not checked on macOS \(ProcessInfo.processInfo.operatingSystemVersionString): recorded on \(since.majorVersion).\(since.minorVersion) or later (\(change.reason))")
+                continue
+            }
+            #endif
             let measured = try measure(fixture)
             let expectedURL = Self.folder.appendingPathComponent(Self.expectedFolder).appendingPathComponent(name + ".json")
             if record {
