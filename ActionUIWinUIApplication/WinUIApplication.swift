@@ -16,7 +16,8 @@
    (WinUIWindow.fit and fittingSize); it is cloaked until then. Its title is the one given, else the
    application's name.
  - A file's ActionUI JSON is loaded as from that file, so it is the app's own only inside the app's
-   resources (JSONContentOrigin); JSON the host passes is the host's own. A window from an http or https
+   resources (JSONContentOrigin); JSON the host passes is the host's own. If the host set a resource
+   folder, a file opened from the program's folder is not the app's own (WindowAddress). A window from an http or https
    address opens at once, as on Apple and Linux: at 900 x 418 (the content size a SwiftUI WindowGroup
    opens at), with a spinner, and windowWillPresent fires then, before its JSON is there. The JSON loads
    (RemoteFetch: the cap on ActionUI JSON, 120 seconds, redirects only to http and https) into that

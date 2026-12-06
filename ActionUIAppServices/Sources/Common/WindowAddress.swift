@@ -13,6 +13,16 @@
 //  app's resources. App logic that is the same on every system (a Rust or C guest) opens its window by
 //  name ("Root.json").
 //
+//  Only a JSON file in the app's resource folder can add WindowGroup commands to the menu. That folder
+//  is the one the host set, else the program's folder. If the host set a resource folder, a JSON file
+//  opened by name from the program's folder still opens, but its commands are left out, with a
+//  warning. On Windows the same holds for the program's Resources folder. A Python or Node.js script
+//  runs in an interpreter, so its program's folder is the interpreter's: keep the script's JSON files
+//  in the resource folder it sets.
+//
+//  A name that matches only a folder, or nothing, opens no window and logs an error. The Apple hosts
+//  show a window with the error instead.
+//
 //  This file is what both systems share. Each system's own part, in Linux/ or Windows/ (the package
 //  builds one of them), gives isAbsolutePath, namesDevice (always false on Linux) and joined:
 //  - Linux: a path that starts with "/".

@@ -32,7 +32,9 @@
    LoadableView names and image resources are found.
  - A WindowGroup in ActionUI JSON (a SwiftUI app's window scene on Apple): its content is the window's
    content, its title the window's, and its commands join the primary menu (windowGroup) when
-   the JSON is the app's own: JSON the host passes, or a file in its resource folder. On
+   the JSON is the app's own: JSON the host passes, or a file in its resource folder (the folder
+   the host set, else the program's folder). If the host set a resource folder, a file opened from
+   the program's folder is not the app's own (WindowAddress). On
    Apple JSON cannot add menu commands at all (an app's scenes are compiled in), so the
    commands of JSON from an address or from a file elsewhere are dropped with a warning:
    they would add items and shortcuts to every window for the life of the process. A group's
