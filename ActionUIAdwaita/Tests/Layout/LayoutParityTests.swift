@@ -5,7 +5,9 @@
  against LayoutParity/expected/<fixture>.json, which the Apple side recorded from SwiftUI's own
  layout (ActionUITests/Views/LayoutParityTests.swift).
 
- Only frames are compared, not pixels.
+ Only frames are compared, not pixels. A fixture GTK does not match yet is listed with the
+ reason (knownDifferences); one whose outcome depends on the system's fonts passes either way
+ (fontDependent).
 */
 
 import XCTest
@@ -23,13 +25,10 @@ final class LayoutParityTests: XCTestCase {
     /// Fixtures GTK does not match yet, with the reason. A fixture that starts to match fails the
     /// test until it is removed here.
     private static let knownDifferences: [String: String] = [
-        "form-long-title-column": "Fonts: the long title wraps and sets the label column, and every row's content starts after it, as on macOS, but GTK's longest title line is 225 where macOS's is 239, so the content starts at 233, not 247.",
         "form-long-title-wider-content-row": "A long title beside a content of minimum 50, and a short one beside a content of minimum 150: macOS lines both contents up at 199 and gives the second 101, less than its minimum; GTK wraps the long title so that every row keeps its content's minimum (FormRendererTests). Fonts differ too.",
         "grid-long-text-beside-flexible": "A long Text beside a flexible cell in a Grid row: both systems share the row, 146 and 146 (as iOS does); macOS wraps the text to 144 and gives the Color the 2 left. The leftover depends on the font's line breaks, so GTK keeps the share",
         "hstack-nested-leaves-room-to-sibling": lazyGridInRowReason,
         "hstack-nested-takes-less-than-share": lazyGridInRowReason,
-        "labeledcontent-long-title-long-value": "Fonts: the title is offered the row less the value's minimum (its widest word) and wraps, as on macOS, but the title's longest line and both texts' line heights differ: the content starts at 245, not 228, and the row is taller.",
-        "labeledcontent-long-title-shares-row": "Fonts: the title wraps and the content takes the rest, as on macOS (LabeledContentRendererTests checks the split), but GTK's longest title line is 225 where macOS's is 239, and its two lines 36 tall where macOS's are 32.",
         "lazyhgrid-in-vstack-between-capped": lazyGridInRowReason,
         "lazyvgrid-fixed-column-in-hstack-beside-capped": lazyGridInRowReason,
         "lazyvgrid-in-hstack-before-fixed": lazyGridInRowReason,
@@ -40,6 +39,18 @@ final class LayoutParityTests: XCTestCase {
         "textfield-own-background-height": "A TextField with its own background and padding: SwiftUI draws the plain field, a line of text inside the author's box (52 on macOS); GTK's entry keeps its own frame and 34-pixel minimum inside the padding (62)",
         "vstack-default-spacing-around-lazyhgrid": lazyGridInRowReason,
         "vstack-default-spacing-around-scrollview": "Not diagnosed: GTK draws a 20-tall framed ScrollView's content 19 points above where SwiftUI puts it (the spacing around it matches)",
+    ]
+
+    /// Fixtures whose outcome depends on the system's fonts and text layout, not on the renderer:
+    /// the layout rule matches macOS, but where a long text wraps, and how tall its lines are,
+    /// differs between systems. These pass whether they match or not, and print which. With CI's
+    /// setup (Ubuntu 26.04, Adwaita Sans 11: Scripts/ci-linux.sh) form-long-title-column matches
+    /// and the others differ by the numbers given; a system with another text stack (Debian 13,
+    /// even with Adwaita Sans) differs in all three.
+    private static let fontDependent: [String: String] = [
+        "form-long-title-column": "The long title wraps and sets the label column, and every row's content starts after it, as on macOS; with other fonts the title's longest line, and so the column, differ (Debian 13: content at 233, not 247).",
+        "labeledcontent-long-title-long-value": "The title is offered the row less the value's minimum (its widest word) and wraps, as on macOS, but the title's longest line differs (CI: the value starts at 214, not 228; Debian 13: 245).",
+        "labeledcontent-long-title-shares-row": "The title wraps and the content takes the rest, as on macOS (LabeledContentRendererTests checks the split), but GTK's two title lines are 36 tall where macOS's are 32 (CI: the content's split matches within a point; Debian 13: the title's longest line is 225, not 239).",
     ]
 
     /// In SwiftUI each child of a Group in a lazy grid takes a cell of its own, the Group's modifiers
@@ -89,7 +100,10 @@ final class LayoutParityTests: XCTestCase {
             let expected = try JSONDecoder().decode(Expectation.self, from: Data(contentsOf:
                 Self.folder.appendingPathComponent("expected").appendingPathComponent(file)))
             let differences = try differences(name, expected)
-            if let reason = Self.knownDifferences[name] {
+            if let reason = Self.fontDependent[name] {
+                let outcome = differences.isEmpty ? "matches" : differences.joined(separator: "; ")
+                print("[layout parity] \(name): depends on fonts (\(reason)): \(outcome)")
+            } else if let reason = Self.knownDifferences[name] {
                 if differences.isEmpty {
                     XCTFail("\(name) now matches SwiftUI: remove it from knownDifferences")
                 } else {
