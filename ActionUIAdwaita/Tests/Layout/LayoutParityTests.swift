@@ -28,13 +28,8 @@ final class LayoutParityTests: XCTestCase {
         "form-long-title-wider-content-row": "A long title beside a content of minimum 50, and a short one beside a content of minimum 150: macOS lines both contents up at 199 and gives the second 101, less than its minimum; GTK wraps the long title so that every row keeps its content's minimum (FormRendererTests). Fonts differ too.",
         "grid-long-text-beside-flexible": "A long Text beside a flexible cell in a Grid row: both systems share the row, 146 and 146 (as iOS does); macOS wraps the text to 144 and gives the Color the 2 left. The leftover depends on the font's line breaks, so GTK keeps the share",
         "group-nested-hstack-spacer": nestedGroupReason,
-        "hstack-background-nested-spacer-edge": spacerEdgeReason,
         "hstack-nested-leaves-room-to-sibling": lazyGridInRowReason,
-        "hstack-nested-spacer-leading-edge": spacerEdgeReason,
-        "hstack-nested-spacer-trailing-edge": spacerEdgeReason,
         "hstack-nested-takes-less-than-share": lazyGridInRowReason,
-        "hstack-spacer-only-stack-no-spacing": spacerEdgeReason,
-        "hstack-spacer-stack-shares-room": spacerEdgeReason,
         "lazyhgrid-in-vstack-between-capped": lazyGridInRowReason,
         "lazyvgrid-fixed-column-in-hstack-beside-capped": lazyGridInRowReason,
         "lazyvgrid-in-hstack-before-fixed": lazyGridInRowReason,
@@ -65,7 +60,6 @@ final class LayoutParityTests: XCTestCase {
     /// children in one cell, stacked.
     private static let groupInLazyGridReason = "SwiftUI gives each child of a Group in a lazy grid a cell of its own, the Group's modifiers applying to each; GTK puts the Group's children in one cell"
     private static let nestedGroupReason = "A Group in a Group or in a Section, in an HStack: SwiftUI lays out the inner Group's children as the HStack's own, so a Spacer in it takes the HStack's room; GTK lays out only one level of Group as the stack's (stackChildren, Group.isFlattened), so the inner Group is a column and its Spacer takes no width"
-    private static let spacerEdgeReason = "A nested HStack whose first or last view is a Spacer, in an HStack given no spacing: SwiftUI puts no spacing on that side of it, as next to a Spacer; GTK marks only a Spacer's own widget (SpacerMarker), so the nested HStack gets the default 8 on both sides"
 
     /// SwiftUI's HStack ranks a LazyVGrid (a VStack a LazyHGrid) as having no flexibility, though the
     /// grid takes all it is offered (measured on iOS and macOS, lazyvgrid-in-hstack-*,

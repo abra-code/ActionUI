@@ -184,11 +184,50 @@ enum StackLayout {
         FormLayout.rowGaps(widget, children, stack) ?? uniformGaps(children, stack)
     }
 
-    /// The stack's spacing between every two neighbors (none next to a Spacer when the stack was
-    /// given no spacing).
+    /// The stack's spacing between every two neighbors (none next to a Spacer's edge when the stack
+    /// was given no spacing: spacerAtEdge).
     static func uniformGaps(_ children: [WidgetPointer], _ stack: StackConfiguration) -> [Int] {
-        let marks = children.map { StackChild(minimum: 0, maximum: nil, isSpacer: isSpacer($0)) }
-        return StackSolver.gaps(marks, spacing: stack.spacing, isDefaultSpacing: stack.isDefaultSpacing)
+        guard children.count > 1 else { return [] }
+        guard stack.isDefaultSpacing else { return Array(repeating: stack.spacing, count: children.count - 1) }
+        return (1..<children.count).map { index in
+            let besideSpacer = spacerAtEdge(children[index - 1], stack.axis, leading: false)
+                || spacerAtEdge(children[index], stack.axis, leading: true)
+            return besideSpacer ? 0 : stack.spacing
+        }
+    }
+
+    /// Whether `child`'s leading (else trailing) edge along `axis` is a Spacer's, so that a stack
+    /// given no spacing puts none on that side of it, as SwiftUI does: a Spacer's box
+    /// (SpacerMarker), or the box of a stack along the same axis whose first (last) child is such.
+    /// Measured on macOS and iOS: an HStack holding only a Spacer gets no spacing in an HStack
+    /// (hstack-spacer-only-stack-no-spacing); HStack { Spacer; Color } none before it and the
+    /// default after it, HStack { Color; Spacer } the reverse (hstack-nested-spacer-leading-edge,
+    /// hstack-nested-spacer-trailing-edge). It still shares the room as any expanding child
+    /// (StackChild.isSpacer stays a Spacer's own: hstack-spacer-stack-shares-room).
+    static func spacerAtEdge(_ child: WidgetPointer, _ axis: StackAxis, leading: Bool) -> Bool {
+        if isSpacer(child) {
+            return true
+        }
+        // The element's widget, through the boxes around it (a Group's child box wraps the
+        // element's own box).
+        // Padding or a frame hides the nested stack's edge, a background does not (measured on macOS
+        // and iOS: hstack-padded-nested-spacer-edge, hstack-framed-nested-spacer-edge,
+        // hstack-background-nested-spacer-edge).
+        var widget = child
+        while let layout = attached(on: widget, key: boxLayoutKey) {
+            if layout.padding.horizontal.total != 0 || layout.padding.vertical.total != 0
+                || layout.frame.horizontal != .none || layout.frame.vertical != .none {
+                return false
+            }
+            guard let content = ModifierBox.content(of: widget),
+                  let inner = ModifierBox.element(inContent: content) else { return false }
+            widget = inner
+        }
+        guard let inner = attached(on: widget, key: stackConfigurationKey), inner.axis == axis, !inner.isLazy,
+              let edge = leading ? stackChildren(widget).first : stackChildren(widget).last else {
+            return false
+        }
+        return spacerAtEdge(edge, axis, leading: leading)
     }
 
     private static func configuration(_ widget: WidgetPointer) -> StackConfiguration {

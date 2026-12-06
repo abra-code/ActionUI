@@ -165,6 +165,43 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertEqual(frames(spaced, 200, 20).map { [$0[0], $0[2]] }, [[0, 20], [30, 140], [180, 20]])
     }
 
+    func testAnHStackWithoutSpacingPutsNoneBesideANestedHStacksSpacerEdge() throws {
+        // SwiftUI on macOS and iOS (hstack-nested-spacer-leading-edge): none before HStack { Spacer;
+        // block }, the default 8 after it: 20 + 0 + 10 + 8 + 20.
+        let spacer = #"{"type": "Spacer", "id": 10, "properties": {"minLength": 0}}"#
+        let nested = #"{"type": "HStack", "id": 3, "children": [\#(spacer), \#(block(11, 10, 10))]}"#
+        let stack = try render(#"{"type": "HStack", "id": 1, "children": [\#(block(2, 20, 20)), \#(nested), \#(block(4, 20, 20))]}"#)
+        XCTAssertEqual(measure(stack, GTK_ORIENTATION_HORIZONTAL).1, 58)
+    }
+
+    func testANestedStacksSpacerEdgeIsFoundThroughGroupsBoxesAndNesting() throws {
+        let spacer = #"{"type": "Spacer", "id": 10, "properties": {"minLength": 0}}"#
+        func leadingEdges(_ middle: String) throws -> [Bool] {
+            ActionUIModel.shared.windowModels[windowUUID] = nil
+            let stack = try render(#"{"type": "HStack", "id": 1, "children": [\#(block(2, 20, 20)), \#(middle)]}"#)
+            return stackChildren(stack).map { StackLayout.spacerAtEdge($0, .horizontal, leading: true) }
+        }
+        let nested = #"{"type": "HStack", "id": 3, "children": [\#(spacer), \#(block(11, 10, 10))]}"#
+        XCTAssertEqual(try leadingEdges(nested), [false, true])
+        XCTAssertEqual(try leadingEdges(#"{"type": "Group", "id": 5, "children": [\#(nested)]}"#), [false, true],
+                       "a Group's child box around the nested stack")
+        XCTAssertEqual(try leadingEdges(#"{"type": "HStack", "id": 3, "properties": {"padding": 4}, "children": [\#(spacer), \#(block(11, 10, 10))]}"#),
+                       [false, false], "padding hides the edge (hstack-padded-nested-spacer-edge)")
+        XCTAssertEqual(try leadingEdges(#"{"type": "HStack", "id": 3, "properties": {"frame": {"width": 28}}, "children": [\#(spacer), \#(block(11, 10, 10))]}"#),
+                       [false, false], "a frame hides the edge (hstack-framed-nested-spacer-edge)")
+        XCTAssertEqual(try leadingEdges(##"{"type": "HStack", "id": 3, "properties": {"background": "#FFFF00"}, "children": [\##(spacer), \##(block(11, 10, 10))]}"##),
+                       [false, true], "a background does not (hstack-background-nested-spacer-edge)")
+        XCTAssertEqual(try leadingEdges(#"{"type": "Spacer", "id": 10, "properties": {"frame": {"width": 20}}}"#),
+                       [false, true], "a Spacer with a frame still counts (measured on macOS)")
+        XCTAssertEqual(try leadingEdges(#"{"type": "HStack", "id": 3, "children": [{"type": "Group", "id": 6, "children": [\#(spacer)]}, \#(block(11, 10, 10))]}"#),
+                       [false, true], "a Spacer in a Group at the nested stack's edge")
+        XCTAssertEqual(try leadingEdges(#"{"type": "HStack", "id": 7, "children": [\#(nested)]}"#), [false, true], "two levels down")
+        XCTAssertEqual(try leadingEdges(#"{"type": "VStack", "id": 3, "children": [\#(spacer), \#(block(11, 10, 10))]}"#),
+                       [false, false], "a stack across the axis (hstack-vstack-spacer-gets-spacing)")
+        XCTAssertEqual(try leadingEdges(#"{"type": "LazyHStack", "id": 3, "children": [\#(spacer), \#(block(11, 10, 10))]}"#),
+                       [false, false], "a lazy stack")
+    }
+
     func testASpacerYieldsToAnExpandingSibling() throws {
         // SwiftUI on macOS: the fixed child 50, the spacer its minimum 8, the expanding child 242.
         let stack = try render(#"{"type": "HStack", "id": 1, "properties": {"spacing": 0}, "children": [\#(block(2, 50, 20)), {"type": "Spacer", "id": 3}, \#(block(4, 0, 20, fill: "h"))]}"#)
