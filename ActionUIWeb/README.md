@@ -265,6 +265,10 @@ space differently from SwiftUI's stacks:
   `hstack-background-nested-spacer-edge`), so it also shares less room with a flexible sibling
   (`hstack-spacer-stack-shares-room`). With padding or a frame, SwiftUI gives that HStack the
   default spacing too, as the web does.
+- **A Spacer with a frame gets spacing.** SwiftUI puts no spacing next to a Spacer with a fixed
+  frame either, also inside a Group. The web gives it the default 8 on both sides
+  (`hstack-spacer-framed-fixed`, `hstack-group-framed-spacer-fixed`,
+  `hstack-group-of-framed-spacer-fixed`).
 - **A Form is a single column.** macOS lines a Form's labels up in a trailing-aligned column with
   the content beside it; the web stretches each LabeledContent row and puts its content at the
   trailing edge. A macOS Form is also as wide as its rows and centered like a VStack, where the

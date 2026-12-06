@@ -168,6 +168,9 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
     // content plus the spacing and the bar, so its frame is not its size in the stack.
     element.safeAreaInset?.let { return safeAreaStackChildData(element.copy(safeAreaInset = null), it, horizontal) }
     val props = element.properties
+    // A Spacer, or a Group's copy of one (stackSlots): its minLength and its fill hold either way (measured on
+    // iOS and macOS: hstack-group-spacer-min-length, vstack-group-spacer-min-length keep the default 8).
+    val spacer = slotLeaf(element).takeIf { it.type == "Spacer" }
     val frame = props?.get("frame") as? JsonObject
     val fixedKey = if (horizontal) "width" else "height"
     val minKey = if (horizontal) "minWidth" else "minHeight"
@@ -196,11 +199,11 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
     val ownStackRange = if (fixed == null && maxFinite == null) stackRange(element, horizontal) else null
     val ownStackCap = ownStackRange?.second
     val stackCapped = ownStackRange != null
-    // A child that takes the room it is offered along the stack (a Color, a shape, a stack of
+    // A child that takes the room it is offered along the stack (a Color, a shape, a Spacer with no fixed
+    // length, through Group copies and at every level of their frames, a stack of
     // them, a frame with a maximum: expandsAlong) shares the stack's room with the others, up to
     // its frame's maximum, as in SwiftUI; measured first to its natural size, it took all of it.
     val fill = isInfinity(fixedKey) || isInfinity(maxKey) ||
-        element.type == "Spacer" ||
         props?.get("weight") != null ||
         (mainGreedy && fixed == null && maxFinite == null) ||
         (fixed == null && expandsAlong(element, horizontal, stackHorizontal = horizontal)) ||
@@ -221,15 +224,15 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
     return StackChildData(
         fixedMainDp = if (fill) null else fixed,
         // A Spacer is at least its minLength long (SwiftUI's usual spacing, 8, when not given).
-        minMainDp = if (element.type == "Spacer") {
-            maxOf(spacerMinLength(element), num(minKey) ?: 0f)
+        minMainDp = if (spacer != null) {
+            maxOf(spacerMinLength(spacer), num(minKey) ?: 0f)
         } else {
             listOfNotNull(num(minKey), ownStackRange?.first, titledGroupBoxMinimum(element, horizontal)).maxOrNull()
         },
         maxMainDp = if (fill) frameCap(element, horizontal) ?: ownStackCap else null,
         fill = fill,
         crossFill = crossFill,
-        isSpacer = slotLeaf(element).type == "Spacer",
+        isSpacer = spacer != null,
         noSpacingBefore = spacerAtEdge(element, horizontal, leading = true),
         noSpacingAfter = spacerAtEdge(element, horizontal, leading = false),
         // A lazy grid across its tracks: SwiftUI's stack offers it its share with the rigid children, in

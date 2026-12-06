@@ -147,7 +147,7 @@ object Grid : ActionUIViewConstruction {
                             frameCap(element, horizontal = true) == null,
                         tall = expandsAlong(element, horizontal = false, stackHorizontal = null) &&
                             frameCap(element, horizontal = false) == null,
-                        spacer = element.type == "Spacer",
+                        spacer = slotLeaf(element).type == "Spacer", // a Group's copy of one too (grid-group-spacer-*)
                         wraps = wrapsInGrid(element),
                     )
                 }

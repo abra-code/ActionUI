@@ -216,6 +216,32 @@ class StackChildClassificationTest {
         }
     }
 
+    // Measured on iOS and macOS: hstack-group-spacer-min-length, vstack-group-spacer-min-length.
+    @Test
+    fun `a Group's copy of a Spacer keeps the Spacer's minLength`() {
+        fun groupCopy(spacer: String) = com.abracode.actionui.Views.stackSlots(
+            listOf(element("""{"type":"Group","children":[$spacer]}"""))
+        ).single()
+        for (horizontal in listOf(true, false)) {
+            val plain = stackChildDataFor(groupCopy("""{"type":"Spacer"}"""), horizontal)
+            assertTrue("horizontal $horizontal", plain.isSpacer && plain.fill && plain.minMainDp == 8f)
+        }
+        assertTrue(stackChildDataFor(groupCopy("""{"type":"Spacer","properties":{"minLength":20}}"""), horizontal = true).minMainDp == 20f)
+        assertTrue(stackChildDataFor(groupCopy("""{"type":"Spacer","properties":{"minLength":0}}"""), horizontal = true).minMainDp == 0f)
+        // A fixed length along the stack keeps it that long, the Group's frame or the Spacer's own.
+        val framedGroup = com.abracode.actionui.Views.stackSlots(
+            listOf(element("""{"type":"Group","properties":{"frame":{"width":50}},"children":[{"type":"Spacer"}]}"""))
+        ).single()
+        val framedSpacer = element("""{"type":"Spacer","properties":{"frame":{"width":50}}}""")
+        for (framed in listOf(framedGroup, framedSpacer)) {
+            val data = stackChildDataFor(framed, horizontal = true)
+            assertTrue(framed.type, !data.fill && data.fixedMainDp == 50f && data.isSpacer)
+        }
+        // A Group around a framed Spacer: the Spacer's frame sizes it when measured, so it does not fill either.
+        val groupOfFramedSpacer = stackChildDataFor(groupCopy("""{"type":"Spacer","properties":{"frame":{"width":50}}}"""), horizontal = true)
+        assertTrue(!groupOfFramedSpacer.fill && groupOfFramedSpacer.isSpacer)
+    }
+
     // A GroupBox is a VStack inside its card's 16 inset (iOS: a Color capped at 100 in one, beside a
     // Color in a 300-wide HStack, is 100 wide at 16, the box 132; fixture groupbox-capped-hstack).
     @Test

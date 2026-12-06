@@ -110,6 +110,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
     /// - spacerstack: a nested HStack whose first or last view is a Spacer gets the default spacing on that side in its HStack, where SwiftUI puts none there, as next to a Spacer (and the HStack then shares less room with a flexible sibling)
+    /// - framedspacer: a Spacer with a frame (or in a Group with one) gets the default spacing on both sides in its HStack, where SwiftUI puts none next to it, as next to any Spacer
     /// - safearea: a safeAreaInset view and its content are not laid out along the edge: filling content is not drawn, and a bar beside fixed content is drawn over it at the same place, where SwiftUI puts the bar along the edge, safeAreaSpacing (8 by default) away and aligned by safeAreaAlignment, and gives the content the rest of the room
     /// - scrollview: a ScrollView's share along its axis grows with its content, its content is not offered the ScrollView's size across the axis, and an unframed Color in it collapses (vertical) or fills the rest (horizontal), where SwiftUI shares the axis like a Color, sizes across to the content, and gives the content its ideal length
     /// - section: a Section outside a List or Form is a column of its own, where SwiftUI lays out its children as the stack's own, as a Group's (in an HStack side by side, a Spacer in it taking the HStack's room)
@@ -146,6 +147,8 @@ final class WebLayoutParityTests: XCTestCase {
         "grid-flexible-cell-in-horizontal-scrollview": "grid",
         "grid-flexible-lines": "grid",
         "grid-group-children-take-cells": "grid",
+        "grid-group-spacer-column-last": "grid",
+        "grid-group-spacer-row-last": "grid",
         "grid-ideal-in-leading-vstack": "grid",
         "grid-in-hstack-shares": "grid",
         "grid-long-text-beside-flexible": "grid",
@@ -164,6 +167,9 @@ final class WebLayoutParityTests: XCTestCase {
         "hstack-min-width-overflows": "overflow",
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
+        "hstack-group-framed-spacer-fixed": "framedspacer",
+        "hstack-group-of-framed-spacer-fixed": "framedspacer",
+        "hstack-spacer-framed-fixed": "framedspacer",
         "hstack-ideal-exact-width-leading": "ideal",
         "hstack-ideal-slightly-wider": "ideal",
         "hstack-larger-minimum-first": "minimum",
