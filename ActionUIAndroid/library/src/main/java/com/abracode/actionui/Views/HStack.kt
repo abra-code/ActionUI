@@ -72,12 +72,23 @@ object HStack : ActionUIViewConstruction {
                     // one substituted instance per row (Helpers/TemplateHelper.kt).
                     val template = element.template
                     if (template != null) {
+                        // Each row is a child of the stack, with its own stack data, as a ForEach's in SwiftUI
+                        // (measured on macOS: TemplateStackRowsTests).
                         templateRows(element.id).forEachIndexed { rowIndex, row ->
-                            TemplateHelper.BuildTemplateRow(
-                                template = template, row = row, parentID = element.id, rowIndex = rowIndex,
-                            )
+                            val substituted = TemplateHelper.substituteElement(template, row, logger)
+                            val build = @Composable {
+                                TemplateHelper.BuildTemplateRow(
+                                    template = template, row = row, parentID = element.id, rowIndex = rowIndex,
+                                )
+                            }
+                            // A row that is not one view (a Group: its children; an EmptyView: nothing) is
+                            // emitted into the stack as it is: one slot would put a Group's children on top
+                            // of each other, and give an EmptyView a gap.
+                            if (takesOneStackSlot(substituted)) {
+                                StackSlot(stackChildDataFor(substituted, horizontal = true)) { build() }
+                            } else build()
                         }
-                    } else stackSlots(element.children.orEmpty(), liveGroupChildren()).forEach { child ->
+                    } else stackSlots(element.children.orEmpty(), liveGroupChildren(), liveTemplateRows()).forEach { child ->
                         // One slot per child: a Group's children take one each, an EmptyView none.
                         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
                         // Wrap each child in a StackSlot carrying its main-axis flexibility as

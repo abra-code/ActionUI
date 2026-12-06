@@ -122,4 +122,19 @@ class TemplateHelperTest {
         slots.forEachIndexed { i, e -> assertEquals("slot $i", "Mercury", text(e)) }
         assertEquals("\$1", text(out.template))
     }
+
+    // stackSlots (Views/Group.kt) substitutes a Group's rows with no logger before the rows are built with one:
+    // that unlogged pass must not use up the warning.
+    @Test
+    fun `a warning met with no logger is still logged later`() {
+        val message = "TemplateHelperTest: a warning first met with no logger"
+        TemplateHelper.warnOnce(message, null)
+        val logged = mutableListOf<String>()
+        val logger = object : com.abracode.actionui.Common.ActionUILogger {
+            override fun log(message: String, level: com.abracode.actionui.Common.LoggerLevel) { logged.add(message) }
+        }
+        TemplateHelper.warnOnce(message, logger)
+        TemplateHelper.warnOnce(message, logger)
+        assertEquals(listOf(message), logged)
+    }
 }

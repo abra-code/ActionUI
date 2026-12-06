@@ -39,6 +39,7 @@ import kotlinx.serialization.json.JsonObject
 internal fun stackSlots(
     children: List<ActionUIElement>,
     liveChildren: (ActionUIElement) -> List<ActionUIElement> = { it.children.orEmpty() },
+    liveRows: (ActionUIElement) -> List<List<String>>? = { null },
 ): List<ActionUIElement> = children.flatMap { child ->
     when {
         // A Table is SwiftUI's EmptyView off macOS (Views/Table.kt draws nothing): no slot, no spacing
@@ -48,21 +49,55 @@ internal fun stackSlots(
         // stack's own, a Spacer in it included (measured on iOS and macOS: section-hstack-children puts them
         // side by side in an HStack, section-group-vstack-spacer). With a header it stays a column (Section.kt).
         isStackGroupSection(child) ->
-            stackSlots(listOf(child.copy(type = "Group")), liveChildren)
-        child.type == "Group" && child.template == null -> {
-            val slots = stackSlots(liveChildren(child), liveChildren)
-            slots.mapIndexed { index, slot ->
-                child.copy(
-                    children = GroupSlotChildren(slot, keepsOncePerGroup = index == 0),
-                    properties = if (index == 0) child.properties
-                        else child.properties?.let { props -> JsonObject(props.filterKeys { it !in ONCE_PER_GROUP }) },
-                    popover = if (slots.size == 1) child.popover else null,
-                )
+            stackSlots(listOf(child.copy(type = "Group")), liveChildren, liveRows)
+        child.type == "Group" && child.template == null ->
+            groupCopies(child, stackSlots(liveChildren(child), liveChildren, liveRows).map { it to null })
+        // A Group's template rows, when the caller reads them ([liveRows]): each row is a slot of its own, as
+        // SwiftUI lays out a ForEach in a Group in a stack (measured on macOS: TemplateStackRowsTests). The
+        // copy's one child is the substituted row, so the stack classifies the row ([slotLeaf]); Group builds
+        // only that row, with its template context ([TemplateRowSlot]).
+        child.type == "Group" -> child.template?.let { template ->
+            liveRows(child)?.let { rows ->
+                groupCopies(child, rows.mapIndexed { index, row ->
+                    TemplateHelper.substituteElement(template, row) to TemplateRowSlot(index, row)
+                })
             }
-        }
+        } ?: listOf(child)
         else -> listOf(child)
     }
 }
+
+/** A Group's single-child copies, one per slot (the child, and the template row it was built from, if any). */
+private fun groupCopies(group: ActionUIElement, slots: List<Pair<ActionUIElement, TemplateRowSlot?>>): List<ActionUIElement> =
+    slots.mapIndexed { index, (slot, templateRow) ->
+        group.copy(
+            children = GroupSlotChildren(slot, keepsOncePerGroup = index == 0, templateRow = templateRow),
+            properties = if (index == 0) group.properties
+                else group.properties?.let { props -> JsonObject(props.filterKeys { it !in ONCE_PER_GROUP }) },
+            popover = if (slots.size == 1) group.popover else null,
+        )
+    }
+
+/** A Group's template rows for [stackSlots]: the rows the host set, read in the calling composition. */
+@Composable
+internal fun liveTemplateRows(): (ActionUIElement) -> List<List<String>>? {
+    val viewModels = LocalWindowModel.current?.viewModels
+    return { group ->
+        @Suppress("UNCHECKED_CAST")
+        (if (group.id > 0) viewModels?.get(group.id)?.states?.get(ActionUIModel.ROWS_STATE_KEY) as? List<List<String>> else null)
+            ?: emptyList()
+    }
+}
+
+/**
+ * Whether [element] is one stack slot as it is: a registered view that [stackSlots] keeps whole (not a Group,
+ * a Section laid out as one, an EmptyView or a Table). A stack's own template rows take a slot each only then.
+ */
+internal fun takesOneStackSlot(element: ActionUIElement): Boolean =
+    ActionUIRegistry.lookup(element.type) != null && stackSlots(listOf(element)).singleOrNull() === element
+
+/** The template row a Group copy made by [stackSlots] stands for: its index and its data. */
+internal data class TemplateRowSlot(val index: Int, val row: List<String>)
 
 /**
  * A Section that [stackSlots] lays out as a Group: one with no template and no header (as Section.kt reads it).
@@ -86,11 +121,16 @@ internal val ONCE_PER_GROUP = setOf("onAppearActionID", "onDisappearActionID", "
 internal class GroupSlotChildren private constructor(
     private val list: List<ActionUIElement>,
     val keepsOncePerGroup: Boolean,
+    /** For a copy standing for one of the Group's template rows: that row (Group builds only it). */
+    val templateRow: TemplateRowSlot?,
 ) : List<ActionUIElement> by list {
-    constructor(child: ActionUIElement, keepsOncePerGroup: Boolean = true) : this(listOf(child), keepsOncePerGroup)
+    constructor(child: ActionUIElement, keepsOncePerGroup: Boolean = true, templateRow: TemplateRowSlot? = null) :
+        this(listOf(child), keepsOncePerGroup, templateRow)
 
-    // Equal as a list, as the listOf it stands for: interface delegation leaves equals to identity.
-    override fun equals(other: Any?): Boolean = list == other
+    // Equal as a list, as the listOf it stands for: interface delegation leaves equals to identity. Two
+    // copies of template rows are equal only for the same row.
+    override fun equals(other: Any?): Boolean =
+        list == other && (other !is GroupSlotChildren || other.templateRow == templateRow)
     override fun hashCode(): Int = list.hashCode()
     override fun toString(): String = list.toString()
 }
@@ -154,7 +194,14 @@ object Group : ActionUIViewConstruction {
         val logger = LocalActionUILogger.current
         // Template (data-driven) mode wins over children, as on Apple.
         val template = element.template
-        if (template != null) {
+        // A stack's copy for one template row (stackSlots) builds that row only.
+        val rowSlot = (element.children as? GroupSlotChildren)?.templateRow
+        if (template != null && rowSlot != null) {
+            TemplateHelper.BuildTemplateRow(
+                template = template, row = rowSlot.row, parentID = element.id, rowIndex = rowSlot.index,
+                baseModifier = modifier,
+            )
+        } else if (template != null) {
             templateRows(element.id).forEachIndexed { rowIndex, row ->
                 TemplateHelper.BuildTemplateRow(
                     template = template, row = row, parentID = element.id, rowIndex = rowIndex,

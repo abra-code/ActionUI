@@ -102,10 +102,12 @@ object TemplateHelper {
 
     /**
      * Logs a warning the first time it is seen: a template composes once per row on
-     * every refresh, so a per-row warning would otherwise repeat without end.
+     * every refresh, so a per-row warning would otherwise repeat without end. With no
+     * [logger] (stackSlots substitutes rows outside a composition) the message is not
+     * marked as seen, so the logged substitution that follows still reports it.
      */
     fun warnOnce(message: String, logger: ActionUILogger?) {
-        if (warned.add(message)) logger?.log(message, LoggerLevel.warning)
+        if (logger != null && warned.add(message)) logger.log(message, LoggerLevel.warning)
     }
 
     /**

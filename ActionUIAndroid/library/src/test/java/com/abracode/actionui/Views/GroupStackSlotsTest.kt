@@ -67,10 +67,26 @@ class GroupStackSlotsTest {
     fun `the slots follow a Group's live children and each copy keeps its one child`() {
         val group = ActionUIElement(id = 9, type = "Group", children = listOf(color(1), color(2)))
         val live = listOf(color(1), color(4), color(5))
-        val slots = stackSlots(listOf(group)) { if (it.id == 9) live else it.children.orEmpty() }
+        val slots = stackSlots(listOf(group), liveChildren = { if (it.id == 9) live else it.children.orEmpty() })
         assertEquals(listOf(listOf(1), listOf(4), listOf(5)), slots.map { slot -> slot.children!!.map { it.id } })
         assertTrue("a copy's child list is marked for effectiveElement", slots.all { it.children is GroupSlotChildren })
         assertEquals("a marked list equals the plain list", listOf(color(4)), slots[1].children)
+    }
+
+    // Measured on macOS (TemplateStackRowsTests): a Group's template rows in a stack are the stack's own children.
+    @Test
+    fun `a Group's template rows take a slot each when the caller reads them`() {
+        val template = ActionUIElement(id = 3, type = "Color", properties = kotlinx.serialization.json.JsonObject(
+            mapOf("color" to kotlinx.serialization.json.JsonPrimitive("\$1"))))
+        val group = ActionUIElement(id = 2, type = "Group", template = template)
+        assertEquals("without rows read: one slot, as before", listOf(group), stackSlots(listOf(group)))
+        val slots = stackSlots(listOf(group), liveRows = { listOf(listOf("#00FF00"), listOf("#0000FF")) })
+        assertEquals(2, slots.size)
+        assertEquals(listOf(0, 1), slots.map { (it.children as GroupSlotChildren).templateRow?.index })
+        assertEquals("the copy stands for the substituted row", listOf("#00FF00", "#0000FF"),
+            slots.map { slotLeaf(it).properties?.get("color")?.let { c -> (c as kotlinx.serialization.json.JsonPrimitive).content } })
+        assertTrue("copies of different rows differ", slots[0].children != slots[1].children)
+        assertEquals("no rows: no slot", emptyList<ActionUIElement>(), stackSlots(listOf(group), liveRows = { emptyList() }))
     }
 
     @Test
