@@ -154,6 +154,12 @@ Layout follows SwiftUI stacking rules:
 | `GroupBox` | Bordered group with optional title |
 | `Section` | Labeled section within Form or List |
 
+### Templates
+
+A container can show one row per item of data instead of fixed children: give it a `"template"` element in place of `"children"`, and an `id`. The program sets the rows at run time (`setElementRows`), and the container shows the template once per row, with `$1`, `$2`, ... in its string properties replaced by the row's columns (`$0` is all columns). HStack, VStack, ZStack, Group, LazyVStack, LazyHStack, LazyVGrid, LazyHGrid, List, Section and DisclosureGroup accept a template; their schemas give the details.
+
+Build the template itself from HStack, VStack, ZStack and Group, with controls and display elements inside them. Other containers inside a template, and a container with its own `"template"` inside another template, are not supported.
+
 ## Input Controls
 
 | Element | Description | Value type |
