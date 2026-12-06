@@ -672,7 +672,8 @@ handlers or lifecycle callbacks while the run loop is active.
 ```python
 # Load JSON and present a window.  Returns a Window object.
 window = app.load_and_present_window(
-    url,              # file path, file://, http://, or https://
+    url,              # file://, http://, https://, a file path (absolute or in the
+                      # current folder), or a name among the app's resources ("Root.json")
     window_uuid=None, # auto-generated UUID if omitted
     title=None,       # window title; derived from filename if omitted
 )

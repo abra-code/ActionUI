@@ -20,6 +20,21 @@ function fileURL(filePath) {
     return pathToFileURL(path.resolve(filePath)).href;
 }
 
+// What loadAndPresentWindow passes on for `url`. A URL with a scheme stays as it is. A path that is
+// absolute, or that names a file or folder in the current folder, becomes its file:// URL. Anything
+// else, a bare name such as "Root.json", stays as it is, and the app layer looks it up among the
+// app's resources: the resource folder, then the app bundle (Apple) or the program's folder (Linux,
+// Windows).
+function windowURL(url) {
+    if (url.startsWith('file://') || url.startsWith('http://') || url.startsWith('https://')) {
+        return url;
+    }
+    if (path.isAbsolute(url) || fs.existsSync(url)) {
+        return fileURL(url);
+    }
+    return url;
+}
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -596,9 +611,7 @@ class Application {
 
     loadAndPresentWindow(url, uuid, title) {
         if (uuid == null) uuid = randomUUID();
-        if (!url.startsWith('file://') && !url.startsWith('http://') && !url.startsWith('https://')) {
-            url = fileURL(url);
-        }
+        url = windowURL(url);
         const window = new Window(uuid);
         this._windows.set(uuid, window);
         _actionui.appLoadAndPresentWindow(url, uuid, title ?? null);
@@ -911,6 +924,7 @@ module.exports = {
     presentPixels,
     // Expose raw native module for advanced use
     _native: _actionui,
-    // The path-to-URL conversion of loadAndPresentWindow and Window.fromFile, for the tests
+    // The path-to-URL conversion of Window.fromFile, and loadAndPresentWindow's, for the tests
     _fileURL: fileURL,
+    _windowURL: windowURL,
 };

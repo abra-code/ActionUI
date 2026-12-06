@@ -24,6 +24,20 @@ def _file_url(path: str) -> str:
     return Path(os.path.abspath(path)).as_uri()
 
 
+def _window_url(url: str) -> str:
+    """What load_and_present_window passes on for *url*. A URL with a scheme stays as it is. A
+    path that is absolute, or that names a file or folder in the current folder, becomes its
+    file:// URL. Anything else, a bare name such as "Root.json", stays as it is, and the app layer
+    looks it up among the app's resources: the resource folder, then the app bundle (Apple) or the
+    program's folder (Linux, Windows)."""
+    import os
+    if url.startswith(('file://', 'http://', 'https://')):
+        return url
+    if os.path.isabs(url) or os.path.exists(url):
+        return _file_url(url)
+    return url
+
+
 # The remote bridge's environment contract (ActionUIRemote/PROTOCOL.md section 9). A child
 # process reads these two to find the host and the window it was started for.
 REMOTE_ENDPOINT_ENV = "ACTIONUI_REMOTE_ENDPOINT"
@@ -604,9 +618,12 @@ class Application:
 
         Args:
             url:         ``file://``, ``http://``, or ``https://`` URL of the
-                         ActionUI JSON definition.  A bare filesystem path is
-                         accepted and automatically converted to a
-                         ``file://`` URL.
+                         ActionUI JSON definition.  A filesystem path that is
+                         absolute, or names a file or folder in the current
+                         folder, is converted to a ``file://`` URL.  Any other name
+                         (``"Root.json"``) is looked up among the app's
+                         resources: the resource folder, then the app bundle
+                         (Apple) or the program's folder (Linux, Windows).
             window_uuid: Caller-supplied UUID; generated automatically if
                          ``None``.
             title:       Window title; derived from the URL filename if ``None``.
@@ -617,8 +634,7 @@ class Application:
         """
         if window_uuid is None:
             window_uuid = str(uuid.uuid4())
-        if not url.startswith(('file://', 'http://', 'https://')):
-            url = _file_url(url)
+        url = _window_url(url)
         # Create and register the Window before calling into C so that it is
         # available inside the window_will_present callback, which fires
         # synchronously before makeKeyAndOrderFront.

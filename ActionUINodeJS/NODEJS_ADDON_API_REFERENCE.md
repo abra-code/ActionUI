@@ -138,7 +138,9 @@ app.terminate()    // request graceful termination (async, safe from any thread)
 ```js
 // Load JSON and present a window.  Returns a Window object.
 const window = app.loadAndPresentWindow(url, uuid, title);
-// url   — file path (auto-converted to file://), file://, http://, or https://
+// url   — file://, http://, https://, a file path (absolute or in the current folder; converted
+//         to file://), or a name among the app's resources ("Root.json"; looked up in the
+//         resource folder, then the app bundle or the program's folder)
 // uuid  — caller-supplied UUID string; auto-generated if null/undefined
 // title — window title string; derived from the URL filename if null/undefined
 console.log(window.uuid);

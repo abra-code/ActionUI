@@ -198,18 +198,14 @@ check('Second Application() throws Error', singletonThrew);
 // URL conversion logic (JS layer)
 // ---------------------------------------------------------------------------
 console.log('\n=== URL conversion (JS layer) ===');
-const path = require('path');
-function convertURL(url) {
-    if (!url.startsWith('file://') && !url.startsWith('http://') && !url.startsWith('https://')) {
-        url = 'file://' + path.resolve(url);
-    }
-    return url;
-}
+// The conversion loadAndPresentWindow uses
+const convertURL = actionui._windowURL;
 // On Windows a path with no drive takes the current one; index.js converts paths with pathToFileURL there.
 if (process.platform !== 'win32') {
     check('bare /abs/path → file:///abs/path', convertURL('/tmp/ui.json') === 'file:///tmp/ui.json');
 }
-check('relative path → file:// + abspath', convertURL('ui.json').startsWith('file://'));
+const missingName = `no-such-window-${randomUUID()}.json`;
+check('a name with no such file in the current folder is passed through', convertURL(missingName) === missingName);
 check('file:// URL unchanged', convertURL('file:///tmp/ui.json') === 'file:///tmp/ui.json');
 check('http:// URL unchanged', convertURL('http://example.com/ui.json') === 'http://example.com/ui.json');
 check('https:// URL unchanged', convertURL('https://example.com/ui.json') === 'https://example.com/ui.json');

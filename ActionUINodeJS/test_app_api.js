@@ -10,6 +10,9 @@
  */
 
 const actionui = require('./index.js');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const native = actionui._native;
 
 let failures = [];
@@ -502,19 +505,30 @@ function testSingletonEnforcement() {
 // ---------------------------------------------------------------------------
 function testURLConversion() {
     console.log('\n=== URL conversion (JS layer) ===');
-    // The guard from loadAndPresentWindow, with the module's own path conversion
-    function convert(url) {
-        if (!url.startsWith('file://') && !url.startsWith('http://') && !url.startsWith('https://')) {
-            url = actionui._fileURL(url);
-        }
-        return url;
-    }
+    // The conversion loadAndPresentWindow uses
+    const convert = actionui._windowURL;
     // On Windows a path with no drive gets the current drive, so the paths there name one.
     const [absolute, absoluteURL, special, specialURL] = process.platform === 'win32'
         ? ['C:\\tmp\\ui.json', 'file:///C:/tmp/ui.json', 'C:\\tmp\\a b#c?d%41.json', 'file:///C:/tmp/a%20b%23c%3Fd%2541.json']
         : ['/tmp/ui.json', 'file:///tmp/ui.json', '/tmp/a b#c?d%41.json', 'file:///tmp/a%20b%23c%3Fd%2541.json'];
     check('bare /abs/path → file:///abs/path',       convert(absolute) === absoluteURL);
-    check('relative path → file:// + abspath',       convert('ui.json').startsWith('file://'));
+    // A name that is a file in the current folder is that file; any other name is passed on for the
+    // app layer to look up among the app's resources.
+    const previous = process.cwd();
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'aui'));
+    try {
+        process.chdir(folder);
+        fs.writeFileSync('ui.json', '{}');
+        check('a name of a file in the current folder -> file:// + abspath',
+              convert('ui.json') === actionui._fileURL(path.join(process.cwd(), 'ui.json')));
+        check('a name with no such file in the current folder is passed through',
+              convert('Root.json') === 'Root.json');
+        check('a relative path with no such file is passed through',
+              convert(path.join('windows', 'Root.json')) === path.join('windows', 'Root.json'));
+    } finally {
+        process.chdir(previous);
+        fs.rmSync(folder, { recursive: true, force: true });
+    }
     check('file:// URL unchanged',                   convert('file:///tmp/ui.json') === 'file:///tmp/ui.json');
     check('http:// URL unchanged',                   convert('http://example.com/ui.json') === 'http://example.com/ui.json');
     check('https:// URL unchanged',                  convert('https://example.com/ui.json') === 'https://example.com/ui.json');

@@ -192,14 +192,11 @@ def test_type_checking(app: actionui.Application):
 
 
 def test_url_conversion():
-    """load_and_present_window must convert bare paths to file:// URLs."""
+    """load_and_present_window converts paths to file:// URLs and passes bare names through."""
     print("\n=== URL conversion logic ===")
 
-    # The guard from Application.load_and_present_window, with the module's own path conversion
-    def convert(url: str) -> str:
-        if not url.startswith(("file://", "http://", "https://")):
-            url = actionui._file_url(url)
-        return url
+    # The conversion Application.load_and_present_window uses
+    convert = actionui._window_url
 
     # On Windows a path with no drive gets the current drive, so the paths there name one.
     if sys.platform == "win32":
@@ -212,8 +209,25 @@ def test_url_conversion():
     check("bare /abs/path → file:///abs/path",
           convert(absolute) == absolute_url)
 
-    check("relative path → file:// + abspath",
-          convert("ui.json").startswith("file://"))
+    # A name that is a file in the current folder is that file; any other name is passed on for the
+    # app layer to look up among the app's resources.
+    import tempfile
+    previous = os.getcwd()
+    folder = tempfile.mkdtemp(prefix="aui")
+    try:
+        os.chdir(folder)
+        with open("ui.json", "w") as here:
+            here.write("{}")
+        check("a name of a file in the current folder -> file:// + abspath",
+              convert("ui.json") == actionui._file_url(os.path.join(os.getcwd(), "ui.json")))
+        check("a name with no such file in the current folder is passed through",
+              convert("Root.json") == "Root.json")
+        check("a relative path with no such file is passed through",
+              convert(os.path.join("windows", "Root.json")) == os.path.join("windows", "Root.json"))
+    finally:
+        os.chdir(previous)
+        import shutil
+        shutil.rmtree(folder, ignore_errors=True)
 
     check("file:// URL unchanged",
           convert("file:///tmp/ui.json") == "file:///tmp/ui.json")
