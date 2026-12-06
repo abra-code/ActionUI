@@ -142,6 +142,14 @@ fun distributeMainAxis(
  * SwiftUI does (a Spacer's spacing preference is 0). [isSpacer] has one entry per child.
  */
 fun stackGaps(isSpacer: BooleanArray, spacing: Int, isDefaultSpacing: Boolean): IntArray =
-    IntArray(maxOf(isSpacer.size - 1, 0)) { i ->
-        if (isDefaultSpacing && (isSpacer[i] || isSpacer[i + 1])) 0 else spacing
+    stackGaps(isSpacer, isSpacer, spacing, isDefaultSpacing)
+
+/**
+ * The same, by each child's edges: with [isDefaultSpacing] no spacing before a child whose leading edge is
+ * a Spacer's ([noneBefore]) or after one whose trailing edge is ([noneAfter]): a stack whose first or last
+ * view is a Spacer (spacerAtEdge). One entry per child in each.
+ */
+fun stackGaps(noneBefore: BooleanArray, noneAfter: BooleanArray, spacing: Int, isDefaultSpacing: Boolean): IntArray =
+    IntArray(maxOf(noneBefore.size - 1, 0)) { i ->
+        if (isDefaultSpacing && (noneAfter[i] || noneBefore[i + 1])) 0 else spacing
     }

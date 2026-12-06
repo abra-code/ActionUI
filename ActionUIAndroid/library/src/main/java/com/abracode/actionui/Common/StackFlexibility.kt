@@ -173,12 +173,13 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
     if (!anyCapped) return null
     if (stackAxisHorizontal != horizontal) return ranges.maxOf { it.first } + inset to ranges.maxOf { it.second } + inset
     // Along the stack: the gaps too. An HStack given no spacing has SwiftUI's default, but none next to
-    // a Spacer (stackGaps; measured on macOS: none next to a Spacer with a frame either).
+    // a Spacer's edge (stackGaps, spacerAtEdge; measured on macOS: none next to a Spacer with a frame either).
     val given = (props?.get("spacing") as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)?.toFloat()
     val spacing = given ?: if (stackAxisHorizontal == true || element.type == "GroupBox") DEFAULT_STACK_SPACING.value else 0f
     val gaps = (0 until children.size - 1).sumOf { i ->
-        val besideSpacer = children[i].type == "Spacer" || children[i + 1].type == "Spacer"
-        (if (given == null && besideSpacer) 0f else spacing).toDouble()
+        val besideSpacer = given == null &&
+            (spacerAtEdge(children[i], horizontal, leading = false) || spacerAtEdge(children[i + 1], horizontal, leading = true))
+        (if (besideSpacer) 0f else spacing).toDouble()
     }.toFloat()
     return ranges.sumOf { it.first.toDouble() }.toFloat() + gaps + inset to
         ranges.sumOf { it.second.toDouble() }.toFloat() + gaps + inset

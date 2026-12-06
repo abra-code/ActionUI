@@ -171,6 +171,18 @@ class StackDistributionTest {
         assertEquals(0, stackGaps(booleanArrayOf(), spacing = 8, isDefaultSpacing = true).size)
     }
 
+    // By edges: a nested stack whose first view is a Spacer takes no spacing before it, the default after it.
+    @Test
+    fun noSpacingOnlyOnASpacersEdge() {
+        val gaps = stackGaps(
+            noneBefore = booleanArrayOf(false, true, false), noneAfter = booleanArrayOf(false, false, false),
+            spacing = 8, isDefaultSpacing = true,
+        )
+        assertTrue(gaps.contentEquals(intArrayOf(0, 8)))
+        val given = stackGaps(booleanArrayOf(false, true, false), booleanArrayOf(false, false, false), spacing = 8, isDefaultSpacing = false)
+        assertTrue(given.contentEquals(intArrayOf(8, 8)))
+    }
+
     // Spacers come last (SwiftUI's lowest layout priority; fixture hstack-spacer-yields on iOS):
     // beside a filling child a Spacer gets only its minimum.
     @Test

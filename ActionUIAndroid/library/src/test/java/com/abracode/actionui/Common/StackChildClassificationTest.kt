@@ -332,4 +332,42 @@ class StackChildClassificationTest {
         gridCellFill(divider, vertical = true).let { assertTrue(it.across && !it.along) }
         gridCellFill(divider, vertical = false).let { assertTrue(it.across && !it.along) }
     }
+
+    @Test
+    fun `a stack takes no default spacing on an edge where a Spacer is, along its own axis`() {
+        fun edges(text: String, horizontal: Boolean = true) =
+            stackChildDataFor(element(text), horizontal).let { it.noSpacingBefore to it.noSpacingAfter }
+        val spacerStack = """{"type":"HStack","children":[{"type":"Spacer"},{"type":"Group","children":[{"type":"Spacer"}]}]}"""
+        assertEquals("an HStack of Spacers in an HStack", true to true, edges(spacerStack))
+        assertFalse("an HStack of Spacers shares the room as any flexible view (measured on macOS)",
+            stackChildDataFor(element(spacerStack), horizontal = true).isSpacer)
+        assertEquals("an HStack of Spacers in a VStack", false to false, edges(spacerStack, horizontal = false))
+        assertEquals("a VStack of a Spacer in an HStack (measured: it gets spacing)", false to false,
+            edges("""{"type":"VStack","children":[{"type":"Spacer"}]}"""))
+        assertEquals("a Spacer first (measured: none before, the default after)", true to false,
+            edges("""{"type":"HStack","children":[{"type":"Spacer"},{"type":"Color"}]}"""))
+        assertEquals("a Spacer last (measured: the default before, none after)", false to true,
+            edges("""{"type":"HStack","children":[{"type":"Color"},{"type":"Spacer"}]}"""))
+        assertEquals("a Spacer first in a nested HStack", true to false,
+            edges("""{"type":"HStack","children":[{"type":"HStack","children":[{"type":"Spacer"},{"type":"Color"}]},{"type":"Color"}]}"""))
+        assertEquals("an empty stack", false to false, edges("""{"type":"HStack","children":[]}"""))
+        assertEquals("padding hides the edge (measured: hstack-padded-nested-spacer-edge)", false to false,
+            edges("""{"type":"HStack","properties":{"padding":4},"children":[{"type":"Spacer"},{"type":"Color"}]}"""))
+        assertEquals("a frame hides the edge (measured: hstack-framed-nested-spacer-edge)", false to false,
+            edges("""{"type":"HStack","properties":{"frame":{"width":28}},"children":[{"type":"Spacer"},{"type":"Color"}]}"""))
+        assertEquals("a background does not (measured: hstack-background-nested-spacer-edge)", true to false,
+            edges("""{"type":"HStack","properties":{"background":"#FFFF00"},"children":[{"type":"Spacer"},{"type":"Color"}]}"""))
+        assertEquals("a Spacer with a frame still counts (measured on macOS)", true to true,
+            edges("""{"type":"Spacer","properties":{"frame":{"width":20}}}"""))
+        val paddedGroupCopy = com.abracode.actionui.Views.stackSlots(listOf(element(
+            """{"type":"Group","properties":{"padding":4},"children":[{"type":"HStack","children":[{"type":"Spacer"},{"type":"Color"}]}]}"""
+        ))).single()
+        assertEquals("a padded Group around the nested stack", false to false,
+            stackChildDataFor(paddedGroupCopy, horizontal = true).let { it.noSpacingBefore to it.noSpacingAfter })
+        val groupCopy = com.abracode.actionui.Views.stackSlots(listOf(element("""{"type":"Group","children":[{"type":"Spacer"}]}"""))).single()
+        stackChildDataFor(groupCopy, horizontal = true).let {
+            assertEquals("a Group's copy of a Spacer", true to true, it.noSpacingBefore to it.noSpacingAfter)
+            assertTrue("a Group's copy of a Spacer is offered room last, as a Spacer (measured on macOS)", it.isSpacer)
+        }
+    }
 }

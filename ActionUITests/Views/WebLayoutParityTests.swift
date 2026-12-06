@@ -109,6 +109,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - lazystack: the web's LazyVStack lays out as a VStack: a child that expands along its axis (an unframed Color) shares the stack's height with the stack's siblings, where SwiftUI gives it its ideal length (10) and the LazyVStack does not grow
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
+    /// - spacerstack: a nested HStack whose first or last view is a Spacer gets the default spacing on that side in its HStack, where SwiftUI puts none there, as next to a Spacer (and the HStack then shares less room with a flexible sibling)
     /// - safearea: a safeAreaInset view and its content are not laid out along the edge: filling content is not drawn, and a bar beside fixed content is drawn over it at the same place, where SwiftUI puts the bar along the edge, safeAreaSpacing (8 by default) away and aligned by safeAreaAlignment, and gives the content the rest of the room
     /// - scrollview: a ScrollView's share along its axis grows with its content, its content is not offered the ScrollView's size across the axis, and an unframed Color in it collapses (vertical) or fills the rest (horizontal), where SwiftUI shares the axis like a Color, sizes across to the content, and gives the content its ideal length
     /// - section: a Section outside a List or Form is a column of its own, where SwiftUI lays out its children as the stack's own, as a Group's (in an HStack side by side, a Spacer in it taking the HStack's room)
@@ -166,6 +167,10 @@ final class WebLayoutParityTests: XCTestCase {
         "hstack-ideal-exact-width-leading": "ideal",
         "hstack-ideal-slightly-wider": "ideal",
         "hstack-larger-minimum-first": "minimum",
+        "hstack-spacer-only-stack-no-spacing": "spacerstack",
+        "hstack-nested-spacer-leading-edge": "spacerstack",
+        "hstack-background-nested-spacer-edge": "spacerstack",
+        "hstack-spacer-stack-shares-room": "spacerstack",
         "ignoressafearea-background-under-inset": "safearea",
         "ignoressafearea-child-under-inset": "safearea",
         "ignoressafearea-fixed-at-edges": "safearea",

@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Helpers.MAX_LENGTH_DP
 import com.abracode.actionui.Helpers.SAFE_AREA_DEFAULT_SPACING
 import com.abracode.actionui.Helpers.clampFrameLength
+import com.abracode.actionui.Views.GroupSlotChildren
+import com.abracode.actionui.Views.slotLeaf
+import com.abracode.actionui.Views.stackSlots
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -75,8 +78,15 @@ class StackChildData(
     // Fill the CROSS axis (not the main axis): a width-greedy text leaf in a VStack
     // stretches to the stack's width while hugging its (main-axis) height.
     val crossFill: Boolean = false,
-    // A Spacer: a stack given no spacing puts none next to it (stackMeasurePolicy).
+    // A Spacer (a Group's copy of one too): offered room after every other child (distributeMainAxis).
     val isSpacer: Boolean = false,
+    // Its leading (trailing) edge along the stack is a Spacer's (spacerAtEdge): a stack given no spacing puts
+    // none before (after) it (stackGaps). Not [isSpacer]: an HStack holding only a Spacer gets no spacing in
+    // an HStack, but shares the room as any flexible view (measured on macOS: beside a filling Color in a
+    // 200-wide HStack with a 40-wide Color, the Color is 80 wide; beside a Spacer or a Group holding one it is
+    // 160, hstack-spacer-stack-shares-room).
+    val noSpacingBefore: Boolean = isSpacer,
+    val noSpacingAfter: Boolean = isSpacer,
     // A fill child offered its share with the rigid ones (StackChildSizing.sharedFirst).
     val sharedFirst: Boolean = false,
     // A fill child measured as it is offered its share, taking what its own children take of it: an
@@ -219,7 +229,9 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
         maxMainDp = if (fill) frameCap(element, horizontal) ?: ownStackCap else null,
         fill = fill,
         crossFill = crossFill,
-        isSpacer = element.type == "Spacer",
+        isSpacer = slotLeaf(element).type == "Spacer",
+        noSpacingBefore = spacerAtEdge(element, horizontal, leading = true),
+        noSpacingAfter = spacerAtEdge(element, horizontal, leading = false),
         // A lazy grid across its tracks: SwiftUI's stack offers it its share with the rigid children, in
         // their order, before the flexible ones (measured on iOS, lazyvgrid-in-hstack-*,
         // lazyhgrid-in-vstack-between-capped). A frame with a maximum along the stack (or an infinite
@@ -282,6 +294,36 @@ internal fun spacerMinLength(element: ActionUIElement): Float =
         ?.takeUnless { it.isString }?.doubleOrNull?.toFloat()
         ?.takeIf { it.isFinite() && it >= 0f }?.coerceAtMost(MAX_LENGTH_DP.toFloat()) ?: 8f
 
+/**
+ * Whether a stack child's [leading] (else trailing) edge along the stack is a Spacer's, so that a stack given
+ * no spacing puts none on that side of it ([stackGaps]), as SwiftUI does: the child is a Spacer, a Group's copy
+ * of one ([stackSlots]), or a stack along the same axis whose first (last) view is such. Measured on iOS and
+ * macOS: an HStack holding only a Spacer gets no spacing in an HStack (hstack-spacer-only-stack-no-spacing);
+ * HStack { Spacer; Color } none before it and the default after it, HStack { Color; Spacer } the reverse
+ * (hstack-nested-spacer-leading-edge, hstack-nested-spacer-trailing-edge); a VStack holding a Spacer gets it
+ * on both sides in an HStack (hstack-vstack-spacer-gets-spacing). Padding or a frame on the nested stack hides
+ * its edge, a background does not (hstack-padded-nested-spacer-edge, hstack-framed-nested-spacer-edge,
+ * hstack-background-nested-spacer-edge); a Spacer with a frame still counts (measured on macOS). Vertically
+ * the same by symmetry (unmeasured: an ActionUI VStack has no default spacing, so only a GroupBox's children
+ * have one).
+ */
+internal fun spacerAtEdge(element: ActionUIElement, horizontal: Boolean, leading: Boolean): Boolean {
+    val leaf = slotLeaf(element)
+    val sameAxisStack = if (horizontal) "HStack" else "VStack"
+    return when (leaf.type) {
+        "Spacer" -> true
+        sameAxisStack -> leaf.template == null && !hidesSpacerEdge(element) && stackSlots(leaf.children.orEmpty()).let { slots ->
+            (if (leading) slots.firstOrNull() else slots.lastOrNull())?.let { spacerAtEdge(it, horizontal, leading) } == true
+        }
+        else -> false
+    }
+}
+
+/** Whether a slot, or a Group copy on the way to the view it stands for ([slotLeaf]), has padding or a frame. */
+private fun hidesSpacerEdge(slot: ActionUIElement): Boolean =
+    generateSequence(slot) { (it.children as? GroupSlotChildren)?.firstOrNull() }
+        .any { element -> element.properties?.let { it["padding"] != null || it["frame"] != null } == true }
+
 /** SwiftUI's spacing between the children of an HStack given none (measured on iOS: 8 points). */
 val DEFAULT_STACK_SPACING = 8.dp
 
@@ -308,7 +350,11 @@ internal fun stackMeasurePolicy(
 
     val spacingPx = spacing.roundToPx()
     val spacers = BooleanArray(n) { (measurables[it].parentData as? StackChildData)?.isSpacer == true }
-    val gaps = stackGaps(spacers, spacingPx, isDefaultSpacing)
+    val gaps = stackGaps(
+        noneBefore = BooleanArray(n) { (measurables[it].parentData as? StackChildData)?.noSpacingBefore == true },
+        noneAfter = BooleanArray(n) { (measurables[it].parentData as? StackChildData)?.noSpacingAfter == true },
+        spacing = spacingPx, isDefaultSpacing = isDefaultSpacing,
+    )
     val totalSpacing = gaps.sum()
     val mainMax = if (horizontal) constraints.maxWidth else constraints.maxHeight
     val crossMax = if (horizontal) constraints.maxHeight else constraints.maxWidth
