@@ -263,6 +263,25 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertTrue(expands(rows), "the live Group's new child is not in the row")
     }
 
+    /// A template ZStack's layers are its instances, as SwiftUI lays out ZStack { ForEach { ... } }
+    /// (measured on macOS 27.2: ForEach { Group { Spacer(); Color } } is the Color's size, and
+    /// ForEach { Spacer() } fills).
+    func testASpacerInATemplateZStacksInstanceTakesNoRoomBesideAnotherView() throws {
+        let stack = try render(#"{"type": "ZStack", "id": 1, "template": {"type": "Group", "id": 5, "children": [\#(spacer), \#(block(4, 40, 20))]}}"#)
+        ActionUIModel.shared.setElementRows(windowUUID: windowUUID, viewID: 1, rows: [["a"], ["b"]])
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertFalse(expands(stack), "beside the block in its instance, the Spacer takes no room")
+        XCTAssertEqual(measure(stack, GTK_ORIENTATION_HORIZONTAL).1, 40)
+        XCTAssertEqual(measure(stack, GTK_ORIENTATION_VERTICAL).1, 20)
+    }
+
+    func testASpacerThatIsATemplateZStacksInstanceFillsIt() throws {
+        let stack = try render(#"{"type": "ZStack", "id": 1, "template": \#(spacer)}"#)
+        ActionUIModel.shared.setElementRows(windowUUID: windowUUID, viewID: 1, rows: [["a"], ["b"]])
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertTrue(expands(stack), "with only Spacers for layers, the Spacer fills the ZStack")
+    }
+
     // MARK: Text baselines
 
     private func text(_ id: Int, _ value: String, padding: String = "") -> String {

@@ -39,13 +39,18 @@ extension Spacer: ActionUIAdwaitaRenderer {
     /// children are the ZStack's own layers, as SwiftUI lays them out (the ZStack lays out a Group's
     /// children: Group.isFlattened), so a Spacer in a Group looks past it, and a Group holding only Spacers
     /// is no other view (measured on macOS: a ZStack holding a Group of a Spacer beside a Color is the
-    /// Color's size).
+    /// Color's size). A ZStack with a template lays out one instance of its template per row
+    /// (syncContent), so the template decides; its elements have no view models in the window (measured
+    /// on macOS: ZStack { ForEach { Group { Spacer(); Color } } } is the Color's size).
     private static func besideAnotherView(_ node: RenderNode) -> Bool {
         var container = node.parent
         while let group = container, group.element.type == "Group", Group.isFlattened(group.widget) {
             container = group.parent
         }
         guard let zStack = container, zStack.element.type == "ZStack" else { return false }
+        if let template = zStack.effectiveElement.subviews?["template"] as? any ActionUIElementBase {
+            return holdsAnotherView([template], nil)
+        }
         return holdsAnotherView(zStack.effectiveElement.subviews?["children"] as? [any ActionUIElementBase] ?? [],
                                 zStack.model.templateContext == nil ? zStack.windowModel : nil)
     }
