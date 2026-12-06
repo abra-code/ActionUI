@@ -21,7 +21,20 @@ extension Group: ActionUISwiftUIRenderer {
         }
 
         let children = element.subviews?["children"] as? [any ActionUIElementBase] ?? []
-        
+        if let tc = model.templateContext {
+            // Template child mode: this Group is inside a template, so its children are blueprints with
+            // no registered ViewModels; build each with the row's data, as VStack does.
+            let childViews: [AnyView] = children.map { child in
+                TemplateHelper.buildTemplateView(
+                    template: child, row: tc.row, rowIndex: tc.rowIndex,
+                    parentID: tc.parentID, windowUUID: windowUUID, logger: logger
+                )
+            }
+            return SwiftUI.Group {
+                ForEach(childViews.indices, id: \.self) { i in childViews[i] }
+            }
+        }
+
         return SwiftUI.Group {
             let windowModel = ActionUIModel.shared.windowModels[windowUUID]
             ForEach(children, id: \.id) { child in
