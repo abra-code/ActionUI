@@ -62,6 +62,8 @@ import kotlin.math.roundToInt
  * it like `contextMenu`: `swipeActions` is an array subview of real `Button` elements,
  * each carrying its own title / systemImage / role / tint / actionID plus an optional
  * `edge` ("leading"/"trailing", default trailing) and `allowsFullSwipe` (default true).
+ * Each button reads the host's runtime changes (setElementProperty) through [effectiveElement], as
+ * Apple builds each one as an ActionUIView with its view model.
  *
  * **Gesture is the platform idiom, not a port.** Apple reveals the buttons on a
  * horizontal swipe of a List row; the Android idiom is the same swipe-to-reveal
@@ -86,7 +88,8 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
 ) {
     val logger = LocalActionUILogger.current
     val dispatch = rememberActionDispatch()
-    val all = element.swipeActions.orEmpty()
+    // Each button's live properties (a host's title, disabled or actionID), as Apple builds each as an ActionUIView.
+    val all = element.swipeActions.orEmpty().map { effectiveElement(it) }
     val leading = all.filter { swipeEdge(it) == "leading" }
     val trailing = all.filter { swipeEdge(it) == "trailing" }
     if (leading.isEmpty() && trailing.isEmpty()) {

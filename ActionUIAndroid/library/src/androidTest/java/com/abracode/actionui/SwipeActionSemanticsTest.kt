@@ -43,6 +43,28 @@ class SwipeActionSemanticsTest {
         assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
     }
 
+    // A host's change to a swipe action shows, as on Apple, where each is an ActionUIView with its view model: a new
+    // title names it, and disabled takes it off the row's actions.
+    @Test
+    fun aSwipeActionShowsTheHostsChanges() {
+        rule.setContent {
+            ActionUI.Render("""{"type": "List", "id": 1, "children": [
+                {"type": "Text", "id": 2, "properties": {"text": "Row"},
+                 "swipeActions": [{"type": "Button", "id": 3, "properties": {"title": "Delete", "systemImage": "trash", "actionID": "a"}}]}]}""",
+                windowUUID = "swipe-action-live")
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { ActionUIModel.setElementProperty("swipe-action-live", viewID = 3, propertyName = "title", value = "Archive") }
+        rule.waitForIdle()
+        assertEquals(1, rule.onAllNodes(hasClickAction() and hasText("Archive")).fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodes(hasText("Delete"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        val row = { rule.onNode(hasText("Row"), useUnmergedTree = false).fetchSemanticsNode() }
+        assertEquals(listOf("Archive"), row().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label })
+        rule.runOnIdle { ActionUIModel.setElementProperty("swipe-action-live", viewID = 3, propertyName = "disabled", value = true) }
+        rule.waitForIdle()
+        assertTrue(row().config.getOrNull(SemanticsActions.CustomActions).isNullOrEmpty())
+    }
+
     // An icon-only action is named by its accessibilityLabel, as the Button it is on Apple.
     @Test
     fun anIconOnlySwipeActionIsNamedByItsAccessibilityLabel() {

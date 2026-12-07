@@ -58,6 +58,27 @@ class ToolbarButtonEnabledTest {
         rule.onNode(hasClickAction() and hasText("Cancel")).assertIsEnabled()
     }
 
+    // A ToolbarItemGroup's Buttons are the bar's own items and show the host's changes too, as on Apple.
+    @Test
+    fun aToolbarGroupsButtonShowsARuntimeTitleAndDisabled() {
+        rule.setContent {
+            ActionUI.Render("""{"type": "NavigationStack", "id": 1, "content": {"type": "VStack", "id": 2,
+                "properties": {"navigationTitle": "Inbox"},
+                "children": [{"type": "Text", "id": 3, "properties": {"text": "Body"}}],
+                "toolbar": [{"type": "ToolbarItemGroup", "properties": {"placement": "topBarTrailing"}, "children": [
+                  {"type": "Button", "id": 7, "properties": {"title": "Edit"}},
+                  {"type": "Button", "id": 8, "properties": {"title": "Share"}}]}]}}""", windowUUID = "toolbar-group-runtime")
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            ActionUIModel.setElementProperty("toolbar-group-runtime", viewID = 7, propertyName = "title", value = "Done")
+            ActionUIModel.setElementProperty("toolbar-group-runtime", viewID = 8, propertyName = "disabled", value = true)
+        }
+        rule.waitForIdle()
+        rule.onNode(hasClickAction() and hasText("Done")).assertIsEnabled()
+        rule.onNode(hasClickAction() and hasText("Share")).assertIsNotEnabled()
+    }
+
     @Test
     fun aDisabledNavigationStackDisablesItsToolbar() {
         render("toolbar-host", """"disabled": true""")
