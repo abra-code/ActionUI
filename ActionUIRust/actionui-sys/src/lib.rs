@@ -200,6 +200,26 @@ unsafe extern "C" {
     pub fn actionUILoadHostingControllerFromURL(urlString: *const c_char, windowUUID: *const c_char, isContentView: bool) -> *mut c_void;
 }
 
+// MARK: - ActionUICAdapter, Linux only
+
+#[cfg(target_os = "linux")]
+#[rustfmt::skip] // tests/declarations.rs reads one declaration per line
+unsafe extern "C" {
+    /// Fills `gtkWindow` (a GtkWindow pointer) with the document; for a host that runs its own
+    /// GtkApplication.
+    pub fn actionUILoadIntoHostWindowFromURL(gtkWindow: *mut c_void, urlString: *const c_char, windowUUID: *const c_char, subtitle: *const c_char) -> bool;
+    pub fn actionUILoadIntoHostWindowFromJSON(gtkWindow: *mut c_void, jsonString: *const c_char, windowUUID: *const c_char, subtitle: *const c_char) -> bool;
+    /// Runs main-actor work under the GLib main loop from now on; main thread only.
+    pub fn actionUIInstallMainLoopBridge();
+    /// Adds menu commands (a JSON array of CommandMenu and CommandGroup elements) to every window's
+    /// header bar menu; false for JSON that is not an array.
+    pub fn actionUILoadMenuBarJSON(json: *const c_char) -> bool;
+    /// Loads such commands under `key`, in place of the ones loaded under it before.
+    pub fn actionUIReplaceMenuBarJSON(key: *const c_char, json: *const c_char) -> bool;
+    /// The height of the bars above the content of the window showing `windowUUID`; -1 for none.
+    pub fn actionUIGetWindowBarsHeight(windowUUID: *const c_char) -> f64;
+}
+
 // MARK: - ActionUICAdapter, Windows only
 
 #[cfg(target_os = "windows")]

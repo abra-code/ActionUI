@@ -9,7 +9,7 @@
 // Linux: the library package's hand-written C headers, leaving out their Apple-only part,
 // for both comparisons (the box build checks them against the generated ones), and the
 // generated header of ActionUIRemote, which has no hand-written one; src/lib.rs's blocks
-// marked macOS only are left out.
+// marked macOS only are left out. On macOS, its blocks marked Linux only are left out.
 //
 // On both, src/lib.rs's blocks marked Windows only are left out (and the headers' Windows part
 // on Linux); the test does not run on Windows.
@@ -231,6 +231,7 @@ fn compiled_rust_lines() -> Vec<&'static str> {
             continue;
         }
         if line == "#[cfg(target_os = \"windows\")]"
+            || (cfg!(not(target_os = "linux")) && line == "#[cfg(target_os = \"linux\")]")
             || (cfg!(not(target_os = "macos"))
                 && (line == "#[cfg(target_os = \"macos\")]"
                     || line == "#[cfg(any(target_os = \"macos\", target_os = \"ios\"))]"))

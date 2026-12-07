@@ -77,7 +77,7 @@ public class ActionUIRegistry {
             let initialValue = constructionType.initialValue(model)
             if initialValue == nil,
                 !isOptional(constructionType.valueType) { //any optional value type may be nil
-                logger.log("Inital value not provided for element of type \(type), which declares non-void valueType", .error)
+                logger.log("Initial value not provided for element of type \(type), which declares non-void valueType", .error)
             }
             return initialValue
         }
