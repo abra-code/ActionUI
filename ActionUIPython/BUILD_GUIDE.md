@@ -85,7 +85,7 @@ via CommandMenu/CommandGroup JSON.
 |-------------|-------|
 | macOS 14.6+ | arm64 or x86_64 |
 | Xcode 26.4+ + command-line tools | `xcode-select --install`; Swift 6.3 or later |
-| Python 3.8+ with dev headers | `python3-config` must work |
+| Python 3.9+ with dev headers | `python3-config` must work |
 | Pre-built static frameworks | `ActionUI.framework` + `ActionUICAdapter.framework` + `ActionUIAppKitApplication.framework` (see below) |
 
 ---

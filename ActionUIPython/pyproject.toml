@@ -1,15 +1,18 @@
 [build-system]
-requires = ["setuptools>=64", "wheel"]
+# setuptools 77 reads the license as an SPDX expression (PEP 639); it needs Python 3.9.
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "actionui"
 version = "0.10.0"
 description = "Python bindings for ActionUI: native GUI from Python, SwiftUI on macOS, GTK 4 with libadwaita on Linux and WinUI 3 on Windows"
-# ActionUI's license as its SPDX identifier; the text is ../LICENSE.txt. The table form, which every
-# setuptools from 64 reads (the plain-string form needs setuptools 77, which needs Python 3.9).
-license = {text = "PolyForm-Small-Business-1.0.0"}
-requires-python = ">=3.8"
+# ActionUI's license as its SPDX identifier; the text is ../LICENSE.txt, outside this folder, where
+# license-files cannot reach (PEP 639 allows no ".."). On Linux and Windows the extension's build puts
+# the library package's license texts beside the library (setup.py).
+license = "PolyForm-Small-Business-1.0.0"
+# 3.9.6 is the Python that comes with Xcode.
+requires-python = ">=3.9"
 
 # ActionUI and ActionUICAdapter are statically linked into the extension .so.
 # Only macOS system frameworks (Foundation, SwiftUI, AppKit) are runtime deps.
