@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIRegistry
@@ -145,8 +146,16 @@ object ScrollView : ActionUIViewConstruction {
 
             // Pull-to-refresh wraps the scroll Box when onRefreshActionID is set; otherwise
             // this renders the Box unchanged (see RefreshableScrollContainer).
+            val refreshable = element.properties?.stringProperty("onRefreshActionID") != null
             RefreshableScrollContainer(element) {
                 Box(modifier = scrollModifier) {
+                    // A Lazy child scrolls itself, so nothing scrollable covers the room below its rows: an empty
+                    // scrollable layer behind the content hands a pull that starts there to the refresh box, as
+                    // iOS refreshes from anywhere in the ScrollView. Kept out of the screen readers' tree (it has
+                    // nothing to read and nothing to scroll).
+                    if (deferred == ScrollAxis.Vertical && refreshable) {
+                        Box(Modifier.matchParentSize().clearAndSetSemantics {}.verticalScroll(rememberScrollState()))
+                    }
                     ProvideTextStyleEnvironment(content.properties, logger) {
                         builder.BuildViewWithModifiers(content, Modifier)
                     }
