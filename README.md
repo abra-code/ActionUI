@@ -111,7 +111,9 @@ app.run()
 
 ## License
 
-ActionUI is licensed under the PolyForm Small Business License 1.0.0 — free for personal projects, open source, education, internal tools, and qualifying small businesses (fewer than 100 people **and** under ~$1.3M adjusted revenue).
+ActionUI is licensed under the [PolyForm Small Business License 1.0.0](LICENSE.txt). It is free for individuals' personal projects, and for any use by or for an organization with fewer than 100 people (employees and contractors) **and** under about $1.3M in revenue in the prior year (1,000,000 USD in 2019, adjusted for inflation). The organizations that control yours, or that yours controls, count toward both limits.
 
-Larger commercial use requires a paid license — contact me for details. Free or low fee license may be granted for interesting projects which don't meet the PolyForm Small Business License criteria - at author's discretion.
+Any other organization needs a license for any use of ActionUI, including internal tools and open-source projects it runs - contact me for details. A free or low-fee license may be granted, at the author's discretion, for interesting projects that do not meet the small business criteria.
+
+The ActionUI tools are free for anyone to use, including companies of any size: the MCP server, the viewer, the verifier, the demo apps and the agent skill. The tools exception at the top of [LICENSE.txt](LICENSE.txt) gives the terms; it does not cover building ActionUI into software of your own. ActionUI as used through [OMC](https://github.com/abra-code/OMC) has an exception of its own.
 

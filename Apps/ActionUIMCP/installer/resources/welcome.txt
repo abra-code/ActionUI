@@ -11,3 +11,5 @@ After installing, add the server to your MCP client. For Claude Code:
     claude mcp add actionui -- /usr/local/libexec/actionui-mcp/actionui-mcp
 
 The server runs only while a client session uses it. It asks for no permissions: no Screen Recording, no Accessibility.
+
+actionui-mcp is free for anyone to use, including companies of any size: the license page that follows starts with the ActionUI Tools License Exception, which grants it.

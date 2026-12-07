@@ -310,4 +310,4 @@ https://github.com/abra-code/ActionUI/tree/main/ActionUISwiftTestApp/Resources/
 
 ## License
 
-ActionUI is licensed under the [PolyForm Small Business License 1.0.0](https://polyformproject.org/licenses/small-business/1.0.0) — free for personal projects, open source, education, internal tools, and qualifying small businesses (fewer than 100 people and under ~$1.3M adjusted revenue). Larger commercial use requires a paid license.
+ActionUI is licensed under the [PolyForm Small Business License 1.0.0](https://polyformproject.org/licenses/small-business/1.0.0). It is free for individuals' personal projects, and for any use by or for an organization with fewer than 100 people and under about $1.3M in revenue in the prior year (with the organizations that control it or that it controls). Any other organization needs a license for any use, including internal tools and open-source projects it runs; see the README.

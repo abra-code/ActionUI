@@ -1,3 +1,28 @@
+Required Notice: Copyright (c) 2025-2026 Tomasz Kukielka (https://github.com/abra-code/ActionUI)
+
+ActionUI Tools License Exception
+
+As the copyright holder of ActionUI, I grant the following additional permission for the tools built with or for ActionUI. It is given in addition to the PolyForm Small Business License 1.0.0 below, under which ActionUI is licensed.
+
+Exception Grant
+Notwithstanding the Small Business revenue and employee thresholds of the PolyForm Small Business License 1.0.0, anyone, including any company or other organization of any size, may, for any purpose:
+
+1. Download, install and run the ActionUI tools: the ActionUI MCP server (actionui-mcp), the viewer (ActionUIViewer), the verifier (actionui-verify and the Python verifier), the demo apps, and the ActionUI agent skill, as released by the licensor or built without changes from the licensor's source.
+
+2. Copy and install the tools for the people in their organization.
+
+3. Author ActionUI JSON with the tools, by hand, with any other tooling or with AI agents, and use what the tools produce: their windows, the answers given in them, screenshots and verification reports.
+
+4. Use the documentation, JSON schemas and element reference distributed with the tools for these purposes.
+
+Scope
+This exception covers the tools only. It does not cover using the ActionUI library or framework in other software (building, linking or bundling it into an app, a service or a tool of your own), or distributing changed versions of the tools: those uses remain under the PolyForm Small Business License 1.0.0. ActionUI as used through the OMC engine is covered by its own exception (ACTIONUI-EXCEPTION.txt in the OMC repository).
+
+No Warranty
+The tools are provided "as is", without warranty of any kind, as the No Liability section of the PolyForm Small Business License 1.0.0 below states.
+
+==============================================================================
+
 PolyForm Small Business License 1.0.0
 
 https://polyformproject.org/licenses/small-business/1.0.0
@@ -14,7 +39,7 @@ The licensor grants you an additional copyright license to distribute copies of 
 Notices
 You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software. For example:
 
-Required Notice: Copyright Yoyodyne, Inc.[](http://example.com)
+Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
 
 Changes and New Works License
 The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
