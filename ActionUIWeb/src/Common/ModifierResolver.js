@@ -696,14 +696,17 @@ export function syncDecoratedExtent(wrapper) {
             wrapper.auiMirrored.push(name);
         }
     }
-    // With the cap goes the frame's minimum: the stacks' cap rules set min-width/min-height 0 and a flex basis
-    // of 0, so without it the wrapper shrinks below the carrier, which spills out of its decorations.
+    // With the cap, or the fill class the wrapper took over (applyDecorations), goes the frame's minimum: the
+    // stacks' cap and fill rules set min-width/min-height 0 and a flex basis of 0, so without it the wrapper
+    // shrinks below the carrier, which spills out of its decorations.
     const capWidth = carrier.classList.contains("aui-cap-width");
     const capHeight = carrier.classList.contains("aui-cap-height");
+    const minWidth = capWidth || wrapper.classList.contains("aui-fill-width");
+    const minHeight = capHeight || wrapper.classList.contains("aui-fill-height");
     wrapper.style.maxWidth = capWidth ? carrier.style.maxWidth : "";
-    wrapper.style.minWidth = capWidth ? (carrier.style.minWidth ?? "") : "";
+    wrapper.style.minWidth = minWidth ? (carrier.style.minWidth ?? "") : "";
     wrapper.style.maxHeight = capHeight ? carrier.style.maxHeight : "";
-    wrapper.style.minHeight = capHeight ? (carrier.style.minHeight ?? "") : "";
+    wrapper.style.minHeight = minHeight ? (carrier.style.minHeight ?? "") : "";
     wrapper.auiExtent = carrier.auiExtent;
 }
 

@@ -1,0 +1,5 @@
+{"type": "HStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 300, "height": 40}}, "children": [
+  {"type": "Color", "id": 2, "properties": {"color": "#FF0000", "frame": {"minWidth": 200, "maxWidth": "infinity"}},
+   "overlay": {"type": "Color", "id": 3, "properties": {"color": "#0000FF", "frame": {"width": 10, "height": 10}}}},
+  {"type": "Color", "id": 4, "properties": {"color": "#00FF00"}}
+]}
