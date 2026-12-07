@@ -40,6 +40,7 @@ import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.ActionUIConfiguration
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.RootPlacement
+import com.abracode.actionui.Helpers.RootSafeAreaBackground
 import com.abracode.actionui.Helpers.rootSafeAreaModifier
 import com.abracode.actionui.Helpers.DescriptionLoad
 import com.abracode.actionui.Helpers.ElementModalsHost
@@ -414,10 +415,13 @@ object ActionUI {
             // SwiftUI, which insets the root content automatically (rootSafeAreaModifier
             // is a no-op when the root manages its own insets via ignoresSafeArea /
             // safeAreaInset).
-            // Offered the window's room and centered in it, as SwiftUI places a window's content.
-            RootPlacement(element, modifier.then(rootSafeAreaModifier(element))) {
-                ProvideTextStyleEnvironment(element.properties, logger) {
-                    builder.BuildViewWithModifiers(element, Modifier)
+            // Offered the window's room and centered in it, as SwiftUI places a window's content. Its color
+            // background reaches into the safe area where it reaches the safe area's edge (RootSafeAreaBackground).
+            RootSafeAreaBackground(element, modifier) { outer, area, root ->
+                RootPlacement(element, outer.then(rootSafeAreaModifier(element)).then(area)) {
+                    ProvideTextStyleEnvironment(element.properties, logger) {
+                        builder.BuildViewWithModifiers(element, root)
+                    }
                 }
             }
             return

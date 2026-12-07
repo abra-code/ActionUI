@@ -1,5 +1,6 @@
 package com.abracode.actionui.Helpers
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -8,12 +9,26 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIViewConstruction
@@ -270,3 +285,77 @@ private fun ignoresSafeAreaEdge(properties: JsonObject?, edge: String): Boolean 
         else -> edges == edge
     }
 }
+
+/**
+ * A chrome-less root's color `background` reaches into the safe area on each edge where the root reaches the
+ * safe area's edge, as SwiftUI's background(_:) with a color does (its ignoresSafeAreaEdges is all edges by
+ * default): a root that fills the window paints under the status and navigation bars, while one centered in
+ * the window keeps its background to itself. The root draws its own background ([content] builds it); this
+ * draws only the strips between the root and the window's edges it reaches, so a translucent color is not
+ * drawn twice. [content] gets the modifier the host gave (or none, when this box takes it), one that reports
+ * where the safe area is (to follow the safe-area padding) and one that reports where the root is.
+ */
+@Composable
+internal fun RootSafeAreaBackground(
+    element: ActionUIElement,
+    modifier: Modifier,
+    content: @Composable (outer: Modifier, area: Modifier, root: Modifier) -> Unit,
+) {
+    val properties = effectiveElement(element).properties
+    val name = properties?.stringProperty("background")
+    // Faded with the root (its opacity), and none around a hidden root, as SwiftUI's background goes with its view.
+    // Not followed: the root's offset, scale and rotation (the strips stay where the root is laid out).
+    val opacity = (properties?.floatProperty("opacity") ?: 1f).coerceIn(0f, 1f)
+    val color = name?.takeIf { properties.booleanProperty("hidden") != true }
+        ?.let { resolveColorOrSemantic(it, MaterialTheme.colorScheme) }
+        ?.let { it.copy(alpha = it.alpha * opacity) }
+    // The root keeps its composition (remembered state, focus, scroll positions) when a runtime `background`
+    // write adds or removes the color, and with it the box below.
+    val currentContent by rememberUpdatedState(content)
+    val body = remember {
+        movableContentOf { o: Modifier, a: Modifier, r: Modifier -> currentContent(o, a, r) }
+    }
+    if (color == null) {
+        body(modifier, Modifier, Modifier)
+        return
+    }
+    var window by remember { mutableStateOf(Rect.Zero) }
+    var area by remember { mutableStateOf(Rect.Zero) }
+    var root by remember { mutableStateOf(Rect.Zero) }
+    Box(
+        modifier
+            .onGloballyPositioned { window = it.unclippedBoundsInRoot() }
+            .drawBehind {
+                val safe = area.translate(-window.topLeft)
+                val placed = root.translate(-window.topLeft)
+                if (placed.isEmpty) return@drawBehind
+                val tolerance = 0.5f
+                val top = placed.top <= safe.top + tolerance
+                val bottom = placed.bottom >= safe.bottom - tolerance
+                val left = placed.left <= safe.left + tolerance
+                val right = placed.right >= safe.right - tolerance
+                val start = if (left) 0f else placed.left
+                val end = if (right) size.width else placed.right
+                if (top && placed.top > 0f) drawRect(color, Offset(start, 0f), Size(end - start, placed.top))
+                if (bottom && placed.bottom < size.height) {
+                    drawRect(color, Offset(start, placed.bottom), Size(end - start, size.height - placed.bottom))
+                }
+                if (left && placed.left > 0f) drawRect(color, Offset(0f, placed.top), Size(placed.left, placed.height))
+                if (right && placed.right < size.width) {
+                    drawRect(color, Offset(placed.right, placed.top), Size(size.width - placed.right, placed.height))
+                }
+            },
+        // The root's placement gets the room the host's modifier gives, as without this box.
+        propagateMinConstraints = true,
+    ) {
+        body(
+            Modifier,
+            Modifier.onGloballyPositioned { area = it.unclippedBoundsInRoot() },
+            Modifier.onGloballyPositioned { root = it.unclippedBoundsInRoot() },
+        )
+    }
+}
+
+/** Where this layout is in the root, not clipped: boundsInRoot clips to the ancestors (a scrolling host's
+ *  viewport), and the strips then landed on the root's own background, which showed a translucent color twice. */
+private fun LayoutCoordinates.unclippedBoundsInRoot(): Rect = Rect(positionInRoot(), size.toSize())
