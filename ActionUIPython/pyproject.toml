@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "actionui"
-version = "0.10.0"
+version = "0.11.0"
 description = "Python bindings for ActionUI: native GUI from Python, SwiftUI on macOS, GTK 4 with libadwaita on Linux and WinUI 3 on Windows"
 # ActionUI's license as its SPDX identifier; the text is ../LICENSE.txt, outside this folder, where
 # license-files cannot reach (PEP 639 allows no ".."). On Linux and Windows the extension's build puts
