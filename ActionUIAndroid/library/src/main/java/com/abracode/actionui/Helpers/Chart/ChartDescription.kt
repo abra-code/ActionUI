@@ -5,6 +5,7 @@ import com.abracode.actionui.Common.ActionUIJson
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Common.droppingUntypedElements
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -1382,7 +1383,11 @@ internal object ChartMarkParsing {
             return null
         }
         val resolved = if (insideForEach) resolvingNames(content, columns) as? JsonObject ?: content else content
-        val element = runCatching { ActionUIJson.decodeFromJsonElement(ActionUIElement.serializer(), resolved) }.getOrNull() ?: run {
+        // Through droppingUntypedElements as every decode of ActionUI JSON (Swift decodes the content with
+        // ActionUIElement's own decoder): an invalid frame, say, is dropped and not applied in part.
+        val element = runCatching {
+            ActionUIJson.decodeFromJsonElement(ActionUIElement.serializer(), resolved).droppingUntypedElements(logger)
+        }.getOrNull() ?: run {
             logger.warn("Chart: $role.content is not a valid element; ignoring the annotation")
             return null
         }

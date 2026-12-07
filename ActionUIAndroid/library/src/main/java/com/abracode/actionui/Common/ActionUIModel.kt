@@ -14,6 +14,7 @@ import com.abracode.actionui.Helpers.parseCoordinate
 import com.abracode.actionui.Helpers.stringProperty
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -869,8 +870,11 @@ object ActionUIModel {
             )
             return
         }
+        // A frame Apple ignores is no frame, also over an authored one (as when the JSON holds it).
+        val frameIssue = if (propertyName == "frame") invalidFrameReason(json) else null
+        if (frameIssue != null) logger.log(ignoredFrameMessage(viewModel.elementType, viewID, frameIssue), LoggerLevel.warning)
         viewModel.mutationToken += 1
-        viewModel.propertyOverrides[propertyName] = json
+        viewModel.propertyOverrides[propertyName] = if (frameIssue != null) JsonNull else json
         viewModel.elementType.takeIf { it.isNotEmpty() }?.let(ActionUIRegistry::lookup)?.didSetProperty(propertyName, viewModel, logger)
         logger.log("Set property '$propertyName' for viewID: $viewID, windowUUID: $windowUUID", LoggerLevel.debug)
     }

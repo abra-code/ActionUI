@@ -325,7 +325,8 @@ internal fun spacerAtEdge(element: ActionUIElement, horizontal: Boolean, leading
 /** Whether a slot, or a Group copy on the way to the view it stands for ([slotLeaf]), has padding or a frame. */
 private fun hidesSpacerEdge(slot: ActionUIElement): Boolean =
     generateSequence(slot) { (it.children as? GroupSlotChildren)?.firstOrNull() }
-        .any { element -> element.properties?.let { it["padding"] != null || it["frame"] != null } == true }
+        // A frame is an object: setElementProperty stores an ignored frame as JsonNull, which is no frame.
+        .any { element -> element.properties?.let { it["padding"] != null || it["frame"] is JsonObject } == true }
 
 /** SwiftUI's spacing between the children of an HStack given none (measured on iOS: 8 points). */
 val DEFAULT_STACK_SPACING = 8.dp

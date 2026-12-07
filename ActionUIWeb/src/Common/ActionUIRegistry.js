@@ -56,9 +56,31 @@ export function getInsertableContainers(type) {
 // macOS, frame-negative-size), where CSS drops a negative length as invalid.
 const FRAME_SIZES = ["width", "height", "minWidth", "idealWidth", "maxWidth", "minHeight", "idealHeight", "maxHeight"];
 
+// A frame SwiftUI's renderer ignores as a whole (ModifierParsing.frame): one that mixes keys of the fixed form
+// (width, height) with keys of the flexible form, or whose size is not a number or "inf" / "infinity" (any case).
+const FIXED_FRAME_SIZES = ["width", "height"];
+
+function invalidFrameReason(frame) {
+    const has = (key) => Object.prototype.hasOwnProperty.call(frame, key);
+    const flexible = FRAME_SIZES.filter((key) => !FIXED_FRAME_SIZES.includes(key));
+    if (FIXED_FRAME_SIZES.some(has) && flexible.some(has)) {
+        return "it mixes the fixed form (width, height) with the flexible form (minimum, ideal and maximum sizes)";
+    }
+    const isLength = (value) => typeof value === "number"
+        || (typeof value === "string" && ["inf", "infinity"].includes(value.toLowerCase()));
+    const wrong = FRAME_SIZES.find((key) => has(key) && !isLength(frame[key]));
+    return wrong === undefined ? null : `its "${wrong}" is not a number or "infinity"`;
+}
+
 function withValidFrame(properties, logger) {
     const frame = properties?.frame;
-    if (typeof frame !== "object" || frame === null) return properties;
+    if (typeof frame !== "object" || frame === null || Array.isArray(frame)) return properties;
+    const reason = invalidFrameReason(frame);
+    if (reason !== null) {
+        logger.log(`Ignoring the frame: ${reason}`, "warning");
+        const { frame: _ignored, ...rest } = properties;
+        return rest;
+    }
     const negative = FRAME_SIZES.filter((key) => typeof frame[key] === "number" && frame[key] < 0);
     if (negative.length === 0) return properties;
     logger.log(`Invalid frame dimension (negative): ${negative.join(", ")} laid out as 0`, "warning");

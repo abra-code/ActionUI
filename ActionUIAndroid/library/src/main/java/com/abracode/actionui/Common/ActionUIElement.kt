@@ -158,6 +158,9 @@ data class ActionUIElement(
  * Every decode of ActionUI JSON runs through here, so it also drops a negative id, with a warning: ids
  * in JSON are positive, and the element is then one without an id (0), as Swift and the Web renderer
  * replace it with a generated one.
+ *
+ * And it drops a `frame` that Apple ignores (one mixing the fixed and flexible forms, or with a size that
+ * is not a number: [invalidFrameReason]), with a warning, so no reader here applies part of it.
  */
 fun ActionUIElement.droppingUntypedElements(logger: ActionUILogger?): ActionUIElement {
     fun one(element: ActionUIElement?): ActionUIElement? = when {
@@ -170,8 +173,11 @@ fun ActionUIElement.droppingUntypedElements(logger: ActionUILogger?): ActionUIEl
     }
     fun list(elements: List<ActionUIElement>?): List<ActionUIElement>? = elements?.mapNotNull { one(it) }
     if (id < 0) logger?.log("Ignoring id $id on $type: an id must be a positive integer", LoggerLevel.warning)
+    val frameIssue = invalidFrameReason(properties?.get("frame"))
+    if (frameIssue != null) logger?.log(ignoredFrameMessage(type, id, frameIssue), LoggerLevel.warning)
     return copy(
         id = if (id < 0) 0 else id,
+        properties = if (frameIssue != null) properties?.let { JsonObject(it - "frame") } else properties,
         children = list(children),
         content = one(content),
         template = one(template),
