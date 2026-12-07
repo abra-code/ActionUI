@@ -690,8 +690,15 @@ export function syncDecoratedExtent(wrapper) {
     if (!carrier) return;
     for (const name of wrapper.auiMirrored ?? []) wrapper.classList.remove(name);
     wrapper.auiMirrored = [];
+    // A bare Color or shape (aui-shape, no frame box) fills its proposal by its own class, which the wrapper does
+    // not take: it expands in its place, or the wrapper is 0 x 0 and the shape is not drawn (as expansionOf reads it).
+    const shape = carrier.classList.contains("aui-shape");
+    const expandsWidth = shape && !carrier.style.width;
+    const expandsHeight = shape && !carrier.style.height;
     for (const name of ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height"]) {
-        if (carrier.classList.contains(name) && !wrapper.classList.contains(name)) {
+        const carried = carrier.classList.contains(name)
+            || (name === "aui-expands-w" && expandsWidth) || (name === "aui-expands-h" && expandsHeight);
+        if (carried && !wrapper.classList.contains(name)) {
             wrapper.classList.add(name);
             wrapper.auiMirrored.push(name);
         }
