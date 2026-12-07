@@ -874,7 +874,11 @@ object ActionUIModel {
         val frameIssue = if (propertyName == "frame") invalidFrameReason(json) else null
         if (frameIssue != null) logger.log(ignoredFrameMessage(viewModel.elementType, viewID, frameIssue), LoggerLevel.warning)
         viewModel.mutationToken += 1
-        viewModel.propertyOverrides[propertyName] = if (frameIssue != null) JsonNull else json
+        viewModel.propertyOverrides[propertyName] = when {
+            frameIssue != null -> JsonNull
+            propertyName == "frame" -> normalizingInfinity(json)
+            else -> json
+        }
         viewModel.elementType.takeIf { it.isNotEmpty() }?.let(ActionUIRegistry::lookup)?.didSetProperty(propertyName, viewModel, logger)
         logger.log("Set property '$propertyName' for viewID: $viewID, windowUUID: $windowUUID", LoggerLevel.debug)
     }

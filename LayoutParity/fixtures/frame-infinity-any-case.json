@@ -1,0 +1,11 @@
+{"type": "VStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 300, "height": 100}}, "children": [
+  {"type": "VStack", "id": 2, "properties": {"frame": {"maxWidth": "Infinity", "alignment": "leading"}}, "children": [
+    {"type": "Color", "id": 3, "properties": {"color": "#FF0000", "frame": {"width": 50, "height": 20}}}
+  ]},
+  {"type": "VStack", "id": 4, "properties": {"frame": {"maxWidth": "INF", "alignment": "trailing"}}, "children": [
+    {"type": "Color", "id": 5, "properties": {"color": "#00FF00", "frame": {"width": 50, "height": 20}}}
+  ]},
+  {"type": "HStack", "id": 6, "properties": {"frame": {"maxHeight": "Inf", "alignment": "bottom"}}, "children": [
+    {"type": "Color", "id": 7, "properties": {"color": "#0000FF", "frame": {"width": 50, "height": 20}}}
+  ]}
+]}

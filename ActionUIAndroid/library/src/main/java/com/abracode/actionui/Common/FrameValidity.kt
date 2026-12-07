@@ -37,6 +37,22 @@ private fun isFrameLength(value: JsonElement): Boolean {
     return primitive.doubleOrNull != null
 }
 
+/**
+ * [frame] with every spelling of infinity ("Infinity", "INF", "inf", ...) written "infinity", the one the
+ * readers compare against: Apple reads them all alike (measured on macOS and iOS, frame-infinity-any-case).
+ * Anything else, a frame without such a spelling included, is returned as it is.
+ */
+internal fun normalizingInfinity(frame: JsonElement): JsonElement {
+    val dict = frame as? JsonObject ?: return frame
+    val spelled = (FIXED_FRAME_FORM_KEYS + FLEXIBLE_FRAME_FORM_KEYS).filter { key ->
+        val primitive = dict[key] as? JsonPrimitive
+        primitive != null && primitive.isString && primitive.content != "infinity" &&
+            primitive.content.lowercase().let { it == "inf" || it == "infinity" }
+    }
+    if (spelled.isEmpty()) return frame
+    return JsonObject(dict + spelled.associateWith { JsonPrimitive("infinity") })
+}
+
 /** The warning logged when an element's frame is ignored ([invalidFrameReason]). */
 internal fun ignoredFrameMessage(type: String, id: Int, reason: String): String =
     "Ignoring the frame of $type${if (id > 0) " (id $id)" else ""}: $reason"

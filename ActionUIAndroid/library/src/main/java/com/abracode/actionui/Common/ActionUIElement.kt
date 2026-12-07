@@ -160,7 +160,8 @@ data class ActionUIElement(
  * replace it with a generated one.
  *
  * And it drops a `frame` that Apple ignores (one mixing the fixed and flexible forms, or with a size that
- * is not a number: [invalidFrameReason]), with a warning, so no reader here applies part of it.
+ * is not a number: [invalidFrameReason]), with a warning, so no reader here applies part of it. A frame it
+ * keeps has every spelling of infinity written "infinity" ([normalizingInfinity]).
  */
 fun ActionUIElement.droppingUntypedElements(logger: ActionUILogger?): ActionUIElement {
     fun one(element: ActionUIElement?): ActionUIElement? = when {
@@ -177,7 +178,13 @@ fun ActionUIElement.droppingUntypedElements(logger: ActionUILogger?): ActionUIEl
     if (frameIssue != null) logger?.log(ignoredFrameMessage(type, id, frameIssue), LoggerLevel.warning)
     return copy(
         id = if (id < 0) 0 else id,
-        properties = if (frameIssue != null) properties?.let { JsonObject(it - "frame") } else properties,
+        properties = when {
+            frameIssue != null -> properties?.let { JsonObject(it - "frame") }
+            else -> properties?.get("frame")
+                ?.let { frame -> normalizingInfinity(frame).takeIf { it !== frame } }
+                ?.let { frame -> JsonObject(properties + ("frame" to frame)) }
+                ?: properties
+        },
         children = list(children),
         content = one(content),
         template = one(template),

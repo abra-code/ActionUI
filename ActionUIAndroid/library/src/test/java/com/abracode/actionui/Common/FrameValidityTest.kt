@@ -129,4 +129,29 @@ class FrameValidityTest {
         assertTrue(spacerAtEdge(stack(JsonNull), horizontal = true, leading = true))
         assertFalse(spacerAtEdge(stack(frame("""{"width": 10}""")), horizontal = true, leading = true))
     }
+
+    @Test
+    fun `every spelling of infinity is written infinity, and other values are kept`() {
+        assertEquals(
+            frame("""{"maxWidth": "infinity", "maxHeight": "infinity", "minWidth": 10, "alignment": "leading"}"""),
+            normalizingInfinity(frame("""{"maxWidth": "Infinity", "maxHeight": "INF", "minWidth": 10, "alignment": "leading"}""")),
+        )
+        assertEquals(frame("""{"width": "infinity", "height": 30}"""), normalizingInfinity(frame("""{"width": "inf", "height": 30}""")))
+        val plain = frame("""{"maxWidth": "infinity", "minHeight": 5}""")
+        assertTrue(plain === normalizingInfinity(plain))
+    }
+
+    @Test
+    fun `a decoded frame and one set at run time have infinity spelled once`() {
+        val element = ActionUIElement(
+            id = 2, type = "VStack", properties = JsonObject(mapOf("frame" to frame("""{"maxWidth": "Inf"}"""))),
+        ).droppingUntypedElements(null)
+        assertEquals(frame("""{"maxWidth": "infinity"}"""), element.properties?.get("frame"))
+
+        ActionUIModel.logger = RecordingLogger()
+        ActionUIModel.loadDescription(ActionUIElement(id = 1, type = "Color"), windowUUID = "frames")
+        val viewModel = ActionUIModel.windowModels["frames"]!!.viewModels[1]!!
+        ActionUIModel.setElementProperty("frames", viewID = 1, propertyName = "frame", value = mapOf("maxHeight" to "INFINITY"))
+        assertEquals(frame("""{"maxHeight": "infinity"}"""), viewModel.propertyOverrides["frame"])
+    }
 }

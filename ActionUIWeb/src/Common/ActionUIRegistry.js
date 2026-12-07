@@ -32,6 +32,7 @@ import { wrapWithPullToRefresh } from "../Helpers/PullToRefreshHelper.js";
 import { wrapWithSwipeActions } from "../Helpers/SwipeActionsModifier.js";
 import { wrapWithSafeAreaInset } from "../Helpers/SafeAreaModifier.js";
 import { HOST_ORIGIN } from "./TrustPolicy.js";
+import { withValidFrame } from "./FrameValidity.js";
 
 const constructions = new Map();
 
@@ -52,43 +53,6 @@ export function getInsertableContainers(type) {
     return constructions.get(type)?.insertableContainers ?? null;
 }
 
-// The frame's sizes as SwiftUI takes them: it warns of a negative one and lays it out as 0 (measured on iOS and
-// macOS, frame-negative-size), where CSS drops a negative length as invalid.
-const FRAME_SIZES = ["width", "height", "minWidth", "idealWidth", "maxWidth", "minHeight", "idealHeight", "maxHeight"];
-
-// A frame SwiftUI's renderer ignores as a whole (ModifierParsing.frame): one that mixes keys of the fixed form
-// (width, height) with keys of the flexible form, or whose size is not a number or "inf" / "infinity" (any case).
-const FIXED_FRAME_SIZES = ["width", "height"];
-
-function invalidFrameReason(frame) {
-    const has = (key) => Object.prototype.hasOwnProperty.call(frame, key);
-    const flexible = FRAME_SIZES.filter((key) => !FIXED_FRAME_SIZES.includes(key));
-    if (FIXED_FRAME_SIZES.some(has) && flexible.some(has)) {
-        return "it mixes the fixed form (width, height) with the flexible form (minimum, ideal and maximum sizes)";
-    }
-    const isLength = (value) => typeof value === "number"
-        || (typeof value === "string" && ["inf", "infinity"].includes(value.toLowerCase()));
-    const wrong = FRAME_SIZES.find((key) => has(key) && !isLength(frame[key]));
-    return wrong === undefined ? null : `its "${wrong}" is not a number or "infinity"`;
-}
-
-function withValidFrame(properties, logger) {
-    const frame = properties?.frame;
-    if (typeof frame !== "object" || frame === null || Array.isArray(frame)) return properties;
-    const reason = invalidFrameReason(frame);
-    if (reason !== null) {
-        logger.log(`Ignoring the frame: ${reason}`, "warning");
-        const { frame: _ignored, ...rest } = properties;
-        return rest;
-    }
-    const negative = FRAME_SIZES.filter((key) => typeof frame[key] === "number" && frame[key] < 0);
-    if (negative.length === 0) return properties;
-    logger.log(`Invalid frame dimension (negative): ${negative.join(", ")} laid out as 0`, "warning");
-    const fixed = { ...frame };
-    for (const key of negative) fixed[key] = 0;
-    return { ...properties, frame: fixed };
-}
-
 export function buildElementView(element, ctx) {
     const construction = constructions.get(element.type);
     if (!construction) {
@@ -99,7 +63,7 @@ export function buildElementView(element, ctx) {
         return placeholder;
     }
 
-    const properties = withValidFrame(construction.validateProperties(element.properties, ctx.logger), ctx.logger);
+    const properties = withValidFrame(construction.validateProperties(element.properties, ctx.logger), ctx.logger, element);
     const node = construction.buildView(element, properties, ctx);
     node.dataset.auiType = element.type;
     // A control that fills its proposal in SwiftUI (a TextField's width, a List) fills its stack,
