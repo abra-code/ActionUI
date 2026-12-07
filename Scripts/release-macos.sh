@@ -374,7 +374,23 @@ stage_package_licenses() {
         if [ -z "$_license" ]; then
             die "$_name: the package ${_package##*/} has no LICENSE file in $_package"
         fi
-        run_step /bin/cp "$_license" "$STAGE_DIR/LICENSE-${_package##*/}.txt"
+        # Several products link the same packages (the viewer and the add-on demo app share
+        # AsyncImageCache, ChatView, DiffView and RichText), so a license may be staged already.
+        # SwiftPM checkouts are read-only and cp keeps the mode, so a second cp onto the first copy
+        # failed with "Permission denied". The same text is staged once; a different text (two pins of
+        # one package) is staged beside it under the product's name, so neither notice is dropped.
+        local _staged="$STAGE_DIR/LICENSE-${_package##*/}.txt"
+        if [ -f "$_staged" ]; then
+            /usr/bin/cmp -s "$_license" "$_staged"
+            local _cmp_status=$?
+            if [ $_cmp_status -eq 0 ]; then
+                continue
+            fi
+            _staged="$STAGE_DIR/LICENSE-${_package##*/}-$_name.txt"
+            warn "$_name: ${_package##*/}'s license differs from the one staged for another product; staging it as ${_staged##*/}"
+        fi
+        run_step /bin/cp "$_license" "$_staged"
+        run_step /bin/chmod 0644 "$_staged"
     done
     return 0
 }
