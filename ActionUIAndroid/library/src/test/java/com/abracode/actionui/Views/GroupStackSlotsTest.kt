@@ -64,6 +64,27 @@ class GroupStackSlotsTest {
     }
 
     @Test
+    fun `in a List or Form a Group's children are rows and a Section stays one, also inside a Group`() {
+        val section = ActionUIElement(id = 9, type = "Section", children = listOf(color(1), color(2)))
+        val group = ActionUIElement(id = 8, type = "Group", children = listOf(color(3), section))
+        val slots = stackSlots(listOf(group, color(4)), sectionsAsGroups = false)
+        assertEquals(listOf(8, 8, 4), slots.map { it.id })
+        assertEquals(listOf(3), slots[0].children!!.map { it.id })
+        assertEquals(listOf(section), slots[1].children)
+        assertEquals(listOf(section), stackSlots(listOf(section), sectionsAsGroups = false))
+    }
+
+    @Test
+    fun `a Group's row for a labeled control is given the row's width, unless the Group's frame sizes it`() {
+        val toggle = ActionUIElement(id = 1, type = "Toggle")
+        val group = ActionUIElement(id = 8, type = "Group", children = listOf(toggle))
+        assertTrue(formRowFills(toggle))
+        assertTrue(formRowFills(stackSlots(listOf(group), sectionsAsGroups = false).single()))
+        val framed = group.copy(properties = buildJsonObject { put("frame", buildJsonObject { put("width", JsonPrimitive(200)) }) })
+        assertEquals(false, formRowFills(stackSlots(listOf(framed), sectionsAsGroups = false).single()))
+    }
+
+    @Test
     fun `the slots follow a Group's live children and each copy keeps its one child`() {
         val group = ActionUIElement(id = 9, type = "Group", children = listOf(color(1), color(2)))
         val live = listOf(color(1), color(4), color(5))

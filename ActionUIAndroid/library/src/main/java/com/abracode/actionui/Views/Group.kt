@@ -41,6 +41,7 @@ internal fun stackSlots(
     children: List<ActionUIElement>,
     liveChildren: (ActionUIElement) -> List<ActionUIElement> = { it.children.orEmpty() },
     liveRows: (ActionUIElement) -> List<List<String>>? = { null },
+    sectionsAsGroups: Boolean = true,
 ): List<ActionUIElement> = children.flatMap { child ->
     when {
         // A Table is SwiftUI's EmptyView off macOS (Views/Table.kt draws nothing): no slot, no spacing
@@ -49,10 +50,11 @@ internal fun stackSlots(
         // A Section with no header outside a List or Form is a Group: SwiftUI lays out its children as the
         // stack's own, a Spacer in it included (measured on iOS and macOS: section-hstack-children puts them
         // side by side in an HStack, section-group-vstack-spacer). With a header it stays a column (Section.kt).
-        isStackGroupSection(child) ->
-            stackSlots(listOf(child.copy(type = "Group")), liveChildren, liveRows)
+        // In a List or a Form ([sectionsAsGroups] false) a Section is a group of rows of its own (Section.kt).
+        sectionsAsGroups && isStackGroupSection(child) ->
+            stackSlots(listOf(child.copy(type = "Group")), liveChildren, liveRows, sectionsAsGroups)
         child.type == "Group" && child.template == null ->
-            groupCopies(child, stackSlots(liveChildren(child), liveChildren, liveRows).map { it to null })
+            groupCopies(child, stackSlots(liveChildren(child), liveChildren, liveRows, sectionsAsGroups).map { it to null })
         // A Group's template rows, when the caller reads them ([liveRows]): each row is a slot of its own, as
         // SwiftUI lays out a ForEach in a Group in a stack, a lazy stack or a lazy grid (measured on macOS:
         // TemplateStackRowsTests). The copy's one child is the substituted row, so the stack classifies the
@@ -89,6 +91,16 @@ internal fun liveTemplateRows(): (ActionUIElement) -> List<List<String>>? {
             ?: emptyList()
     }
 }
+
+/**
+ * A List's or a Form's children as its rows: each child of a Group, and each of a Group's template rows, is a
+ * row of its own, as on iOS (a List or Form holding Group { Color; Color } and a Color has three rows, 52 apart);
+ * an EmptyView is no row; a Section stays one child, a group of rows of its own. Read in the calling
+ * composition, so the host's changes to a Group's children or rows re-make the rows.
+ */
+@Composable
+internal fun rowSlots(children: List<ActionUIElement>): List<ActionUIElement> =
+    stackSlots(children, liveGroupChildren(), liveTemplateRows(), sectionsAsGroups = false)
 
 /**
  * Whether [element] is one stack slot as it is: a registered view that [stackSlots] keeps whole (not a Group,

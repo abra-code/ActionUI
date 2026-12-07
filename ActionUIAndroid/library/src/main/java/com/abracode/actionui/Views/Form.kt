@@ -102,9 +102,10 @@ internal fun ColumnScope.FormRows(
     indent: Dp = 0.dp,
     section: @Composable (ActionUIElement) -> Unit,
 ) {
-    children.forEach { child ->
+    // Each child of a Group is a row of its own, as on iOS ([rowSlots]); a copy is sorted by the view it stands for.
+    rowSlots(children).forEach { child ->
         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
-        when (child.type) {
+        when (slotLeaf(child).type) {
             // No row: a Table is an EmptyView off macOS (Views/Table.kt draws nothing).
             "EmptyView", "Table" -> Unit
             "Section" -> section(child)
@@ -134,6 +135,8 @@ internal fun ColumnScope.FormRows(
 internal fun formRowFills(child: ActionUIElement): Boolean {
     val frame = child.properties?.get("frame") as? JsonObject
     if (frame?.get("width") != null || frame?.get("maxWidth") != null) return false
+    // A Group's copy for one of its children ([rowSlots]): the row of that child, a Toggle's spread as any Toggle's.
+    (child.children as? GroupSlotChildren)?.firstOrNull()?.let { return formRowFills(it) }
     return child.type in FORM_ROW_SPREAD_TYPES || expandsAlong(child, horizontal = true, stackHorizontal = null)
 }
 
@@ -147,12 +150,14 @@ internal fun formRowFills(child: ActionUIElement): Boolean {
  */
 @Composable
 internal fun FormRow(child: ActionUIElement?, modifier: Modifier = Modifier, indent: Dp = 0.dp, content: @Composable () -> Unit) {
-    val side = if (child?.type == "Picker" && isMenuPicker(child)) FORM_ROW_PADDING - 8.dp else FORM_ROW_PADDING
+    // A Group's copy for one of its children ([rowSlots]) is the row of that child.
+    val leaf = child?.let(::slotLeaf)
+    val side = if (leaf?.type == "Picker" && isMenuPicker(leaf)) FORM_ROW_PADDING - 8.dp else FORM_ROW_PADDING
     val padding = PaddingValues(start = side + indent, end = side, top = FORM_ROW_VERTICAL_PADDING, bottom = FORM_ROW_VERTICAL_PADDING)
     // A row whose element has swipe actions: its insets go inside the swipe surface instead (LocalSwipeRowPadding),
     // so the surface and the revealed buttons span the row; the surface has the same 56 dp minimum height. Around
     // the surface, the row box made the row 72 tall and the buttons stopped 16 dp short of its trailing edge.
-    if (!child?.swipeActions.isNullOrEmpty()) {
+    if (!child?.swipeActions.isNullOrEmpty() || !leaf?.swipeActions.isNullOrEmpty()) {
         Box(modifier.fillMaxWidth()) {
             CompositionLocalProvider(LocalSwipeRowPadding provides padding, content = content)
         }

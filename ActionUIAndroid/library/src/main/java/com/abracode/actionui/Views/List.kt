@@ -119,6 +119,8 @@ object ListView : ActionUIViewConstruction {
         val props = element.properties
         val template = element.template
         val children = element.children.orEmpty()
+        // Each child of a Group is a row of its own, as on iOS ([rowSlots]).
+        val childRows = if (template == null) rowSlots(children) else emptyList()
 
         // A LazyColumn is its own scroll viewport and needs a bounded height; an
         // inherited frame.height wins, else a default keeps an unbounded parent
@@ -153,7 +155,7 @@ object ListView : ActionUIViewConstruction {
         // Only children mode is addressable (template / homogeneous rows
         // carry no element ids); see ScrollReaderHelper.kt.
         val listState = rememberLazyListState()
-        RegisterLazyScrollHandle(element, listState, vertical = true)
+        RegisterLazyScrollHandle(element, listState, vertical = true, cells = childRows)
 
         // A hidden subtree must not consume touch - Apple's `.hidden()` and web's `visibility: hidden`
         // are non-interactive, but Android `hidden` is only `alpha(0f)` (invisible, still laid out
@@ -193,14 +195,14 @@ object ListView : ActionUIViewConstruction {
 
                 children.isNotEmpty() -> {
                     LazyColumn(state = listState, modifier = listModifier) {
-                        items(children) { child ->
+                        items(childRows) { child ->
                             val builder = ActionUIRegistry.lookup(child.type) ?: return@items
                             val build: @Composable (Modifier) -> Unit = { childModifier ->
                                 ProvideTextStyleEnvironment(child.properties, logger) {
                                     builder.BuildViewWithModifiers(child, childModifier)
                                 }
                             }
-                            when (child.type) {
+                            when (slotLeaf(child).type) {
                                 // No row, as in a Form: a Table is an EmptyView off macOS.
                                 "EmptyView", "Table" -> Unit
                                 // A group of rows, as in a Form (Section.kt).
