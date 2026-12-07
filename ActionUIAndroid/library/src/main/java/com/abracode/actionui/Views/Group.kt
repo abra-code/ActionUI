@@ -21,7 +21,8 @@ import kotlinx.serialization.json.JsonObject
  * of a Group takes a slot of its own (its own place and spacing), as a single-child copy of the Group so
  * the Group's modifiers apply to it alone; recursively for a Group in a Group. A Group with no children
  * takes no slot, and neither does an EmptyView: it makes no layout node, and a wrapping Box would be a
- * child of its own. A Group in template mode stays one slot (its rows are state, read when composed).
+ * child of its own. A Group in template mode takes a slot per row when the caller passes its rows (the stacks, lazy
+ * stacks and lazy grids, through [liveTemplateRows]); otherwise it stays one slot.
  *
  * Needed because a stack wraps each slot in a Box carrying its stack data: a Group emitting several
  * children into one Box would stack them on top of each other.
@@ -53,9 +54,9 @@ internal fun stackSlots(
         child.type == "Group" && child.template == null ->
             groupCopies(child, stackSlots(liveChildren(child), liveChildren, liveRows).map { it to null })
         // A Group's template rows, when the caller reads them ([liveRows]): each row is a slot of its own, as
-        // SwiftUI lays out a ForEach in a Group in a stack (measured on macOS: TemplateStackRowsTests). The
-        // copy's one child is the substituted row, so the stack classifies the row ([slotLeaf]); Group builds
-        // only that row, with its template context ([TemplateRowSlot]).
+        // SwiftUI lays out a ForEach in a Group in a stack, a lazy stack or a lazy grid (measured on macOS:
+        // TemplateStackRowsTests). The copy's one child is the substituted row, so the stack classifies the
+        // row ([slotLeaf]); Group builds only that row, with its template context ([TemplateRowSlot]).
         child.type == "Group" -> child.template?.let { template ->
             liveRows(child)?.let { rows ->
                 groupCopies(child, rows.mapIndexed { index, row ->

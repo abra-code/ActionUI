@@ -118,7 +118,7 @@ object LazyHGrid : ActionUIViewConstruction {
         // As in SwiftUI (measured on iOS): an EmptyView takes no cell (the next child takes its place), and
         // each child of a Group takes a cell of its own, the Group's modifiers applying to each
         // (lazyvgrid-group-*), as in a stack (Views/Group.kt, stackSlots).
-        val cells = stackSlots(element.children.orEmpty(), liveGroupChildren())
+        val cells = stackSlots(element.children.orEmpty(), liveGroupChildren(), liveTemplateRows())
 
         // Hoisted so an enclosing ScrollViewReader can drive scroll-to-cell: it scrolls to the cell's
         // column (no-op enrollment outside a reader; see ScrollReaderHelper.kt).

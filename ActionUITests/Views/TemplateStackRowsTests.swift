@@ -93,5 +93,33 @@ final class TemplateStackRowsTests: XCTestCase {
         XCTAssertEqual(frames["4"], [96, 135, 50, 20])
         XCTAssertEqual(frames["5"], [154, 135, 50, 20])
     }
+
+    private let itemRow = ##"{"type": "Color", "id": 3, "properties": {"color": "$1", "frame": {"width": 50, "height": 20}}}"##
+
+    // In a lazy stack or grid a Group's template rows are items (cells) of their own, with the item spacing
+    // between them, as a ForEach in a Group there.
+    func testAGroupsTemplateRowsInALazyVStackAreItems() throws {
+        let frames = try frames(page(##"{"type": "LazyVStack", "id": 6, "properties": {"spacing": 10}, "children": [{"type": "Group", "id": 2, "template": \##(itemRow)}]}"##))
+        XCTAssertEqual(frames["4"], [125, 120, 50, 20])
+        XCTAssertEqual(frames["5"], [125, 150, 50, 20])
+    }
+
+    func testAGroupsTemplateRowsInALazyHStackAreItems() throws {
+        let frames = try frames(page(##"{"type": "LazyHStack", "id": 6, "properties": {"spacing": 10}, "children": [{"type": "Group", "id": 2, "template": \##(itemRow)}]}"##))
+        XCTAssertEqual(frames["4"], [95, 135, 50, 20])
+        XCTAssertEqual(frames["5"], [155, 135, 50, 20])
+    }
+
+    func testAGroupsTemplateRowsInALazyVGridAreCells() throws {
+        let frames = try frames(page(##"{"type": "LazyVGrid", "id": 6, "properties": {"columns": [{"minimum": 50, "maximum": 50}, {"minimum": 50, "maximum": 50}], "spacing": 10}, "children": [{"type": "Group", "id": 2, "template": \##(itemRow)}]}"##))
+        XCTAssertEqual(frames["4"], [96, 135, 50, 20])
+        XCTAssertEqual(frames["5"], [154, 135, 50, 20])
+    }
+
+    func testAGroupsTemplateRowsInALazyHGridAreCells() throws {
+        let frames = try frames(page(##"{"type": "LazyHGrid", "id": 6, "properties": {"rows": [{"minimum": 20, "maximum": 20}, {"minimum": 20, "maximum": 20}], "spacing": 10, "frame": {"height": 100}}, "children": [{"type": "Group", "id": 2, "template": \##(itemRow)}]}"##))
+        XCTAssertEqual(frames["4"], [125, 121, 50, 20])
+        XCTAssertEqual(frames["5"], [125, 149, 50, 20])
+    }
 }
 #endif

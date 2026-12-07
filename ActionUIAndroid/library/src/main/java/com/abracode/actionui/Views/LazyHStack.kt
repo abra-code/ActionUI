@@ -97,8 +97,9 @@ object LazyHStack : ActionUIViewConstruction {
         // are read here (composable scope) so the lazy DSL below stays plain.
         val template = element.template
         // As in a stack (Views/Group.kt, stackSlots): each child of a Group is a lazy item of its own, with the
-        // item spacing between them, and an EmptyView is no item (measured on iOS, lazyvstack-group-item-spacing).
-        val slots = if (template == null) stackSlots(element.children.orEmpty(), liveGroupChildren()) else emptyList()
+        // item spacing between them, and an EmptyView is no item (measured on iOS, lazyvstack-group-item-spacing);
+        // so is each of a Group's template rows (measured on macOS, TemplateStackRowsTests).
+        val slots = if (template == null) stackSlots(element.children.orEmpty(), liveGroupChildren(), liveTemplateRows()) else emptyList()
         val rows = if (template != null) templateRows(element.id) else emptyList()
 
         // Hoisted so an enclosing ScrollViewReader can drive scroll-to-row

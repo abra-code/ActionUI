@@ -116,4 +116,54 @@ class TemplateStackRowsTest {
         assertEquals(listOf(96.0, 135.0, 50.0, 20.0), frames["green"])
         assertEquals(listOf(154.0, 135.0, 50.0, 20.0), frames["blue"])
     }
+
+    // In a lazy stack or grid a Group's template rows are items (cells) of their own, with the item spacing
+    // between them; one item for the whole Group drew them on top of each other.
+    private val itemRow = """{"type": "Color", "id": 3, "properties": {"color": "${'$'}1", "frame": {"width": 50, "height": 20}}}"""
+
+    @Test
+    fun aGroupsTemplateRowsInALazyVStackAreItems() {
+        val frames = frames(
+            page("""{"type": "LazyVStack", "id": 6, "properties": {"spacing": 10}, "children": [{"type": "Group", "id": 2, "template": $itemRow}]}"""),
+            "template-stack-rows-lazyvstack",
+        )
+        assertEquals(listOf(125.0, 120.0, 50.0, 20.0), frames["green"])
+        assertEquals(listOf(125.0, 150.0, 50.0, 20.0), frames["blue"])
+    }
+
+    @Test
+    fun aGroupsTemplateRowsInALazyHStackAreItems() {
+        val frames = frames(
+            page("""{"type": "LazyHStack", "id": 6, "properties": {"spacing": 10}, "children": [{"type": "Group", "id": 2, "template": $itemRow}]}"""),
+            "template-stack-rows-lazyhstack",
+        )
+        assertEquals(listOf(95.0, 135.0, 50.0, 20.0), frames["green"])
+        assertEquals(listOf(155.0, 135.0, 50.0, 20.0), frames["blue"])
+    }
+
+    @Test
+    fun aGroupsTemplateRowsInALazyVGridAreCells() {
+        val frames = frames(
+            page(
+                """{"type": "LazyVGrid", "id": 6, "properties": {"columns": [{"minimum": 50, "maximum": 50}, {"minimum": 50, "maximum": 50}], "spacing": 10}, """ +
+                    """"children": [{"type": "Group", "id": 2, "template": $itemRow}]}""",
+            ),
+            "template-stack-rows-lazyvgrid",
+        )
+        assertEquals(listOf(96.0, 135.0, 50.0, 20.0), frames["green"])
+        assertEquals(listOf(154.0, 135.0, 50.0, 20.0), frames["blue"])
+    }
+
+    @Test
+    fun aGroupsTemplateRowsInALazyHGridAreCells() {
+        val frames = frames(
+            page(
+                """{"type": "LazyHGrid", "id": 6, "properties": {"rows": [{"minimum": 20, "maximum": 20}, {"minimum": 20, "maximum": 20}], "spacing": 10, "frame": {"height": 100}}, """ +
+                    """"children": [{"type": "Group", "id": 2, "template": $itemRow}]}""",
+            ),
+            "template-stack-rows-lazyhgrid",
+        )
+        assertEquals(listOf(125.0, 121.0, 50.0, 20.0), frames["green"])
+        assertEquals(listOf(125.0, 149.0, 50.0, 20.0), frames["blue"])
+    }
 }
