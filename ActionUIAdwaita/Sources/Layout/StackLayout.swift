@@ -441,8 +441,12 @@ enum StackLayout {
     // MARK: Allocate
 
     private static func allocate(_ widget: WidgetPointer, width: Int, height: Int) {
-        // A Group's widget whose stack places its children: nothing to place here.
-        if Group.isFlattened(widget) { return }
+        // A Group's widget whose stack places its children: nothing to place here but the child
+        // boxes of a Group in it whose children the stack places too.
+        if Group.isFlattened(widget) {
+            Group.allocateNestedGroups(in: widget, width: width, height: height)
+            return
+        }
         Group.allocateGroups(in: widget, width: width, height: height)
         let children = stackChildren(widget)
         guard !children.isEmpty else { return }

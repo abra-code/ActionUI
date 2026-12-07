@@ -92,6 +92,11 @@ nonisolated(unsafe) private var containerParentWidgetClass: UnsafeMutablePointer
 
 private let templateRowsKey = AttachKey<TemplateRows>("actionui-template-rows")
 
+/// The template instances syncContent shows in `rowsOwner`; none without a template.
+@MainActor func templateRowNodes(_ rowsOwner: WidgetPointer) -> [RenderNode] {
+    attached(on: rowsOwner, key: templateRowsKey)?.nodes ?? []
+}
+
 /// Syncs what a container shows: with a template, one instance per content row (setElementRows;
 /// the template shown with the row's data, as on Apple), kept in a TemplateRows attached to
 /// `rowsOwner`; else its children. `insert` is called for every node shown, in order (also for

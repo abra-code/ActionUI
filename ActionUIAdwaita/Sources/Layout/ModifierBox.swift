@@ -921,7 +921,7 @@ enum ModifierBox {
     static func allocateBox(_ box: WidgetPointer, width: Int, height: Int) {
         guard let content = layoutChildren(box).first else { return }
         // A Group whose stack lays its children out as its own spans the stack (Group+Adwaita).
-        if let element = layoutElement(inContent: content), Group.isFlattened(element) {
+        if let element = layoutElement(inContent: content), Group.spansStack(element) {
             allocateWhole(content, width: width, height: height)
             return
         }
@@ -1146,7 +1146,7 @@ enum ModifierBox {
     /// a safe area inset view, its padding and its element's fitted width; else `width`.
     static func fittedWidth(_ box: WidgetPointer, given width: Int) -> Int {
         guard let content = layoutChildren(box).first, let element = layoutElement(inContent: content),
-              !Group.isFlattened(element), insetView(box) == nil else { return width }
+              !Group.spansStack(element), insetView(box) == nil else { return width }
         let layout = layout(ofBox: box)
         guard layout.frame.horizontal == .none else { return width }
         let elementWidth = elementSize(element, layout, GTK_ORIENTATION_HORIZONTAL, size: width)
@@ -1168,7 +1168,7 @@ enum ModifierBox {
 
     static func allocateContent(_ content: WidgetPointer, width: Int, height: Int) {
         guard let element = layoutElement(inContent: content) else { return }
-        if Group.isFlattened(element) {
+        if Group.spansStack(element) {
             allocateWhole(element, width: width, height: height)
             return
         }

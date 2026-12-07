@@ -62,7 +62,7 @@ enum Baselines {
     static func first(_ widget: WidgetPointer, width: Int, height: Int) -> Int? {
         if attached(on: widget, key: boxLayoutKey) != nil {
             guard let content = ModifierBox.content(of: widget), let element = ModifierBox.layoutElement(inContent: content),
-                  !Group.isFlattened(element) else { return nil }
+                  !Group.spansStack(element) else { return nil }
             let frame = ModifierBox.contentFrame(widget, width: width, height: height)
             let place = ModifierBox.elementFrame(content, width: frame.width, height: frame.height)
             return first(element, width: place.width, height: place.height).map { frame.y + place.y + $0 }

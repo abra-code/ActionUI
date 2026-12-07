@@ -183,6 +183,60 @@ final class GroupRendererTests: XCTestCase {
                       "hidden on the Group's widget takes its children out of the accessibility tree")
     }
 
+    func testAGroupInAGroupIsLaidOutAsTheStacksOwn() throws {
+        // As testAStackSpacesAGroupsChildrenAsItsOwn, one Group deeper (group-nested-hstack-spacer).
+        let root = try render(#"{"type": "HStack", "id": 1, "children": [\#(block(2, 20, 20)), {"type": "Group", "id": 3, "children": [{"type": "Group", "id": 6, "children": [\#(block(4, 20, 20)), \#(block(5, 20, 20))]}]}]}"#)
+        XCTAssertEqual(try frame(2, in: root, 200, 40), [62, 10, 20, 20])
+        XCTAssertEqual(try frame(4, in: root, 200, 40), [90, 10, 20, 20])
+        XCTAssertEqual(try frame(5, in: root, 200, 40), [118, 10, 20, 20])
+    }
+
+    func testAGroupInAPaddedGroupIsAColumnAndTurnsBackWhenThePaddingGoes() throws {
+        // A Group whose modifiers move or paint each child's box (padding) keeps a Group in it a
+        // column in that box; without them the inner Group's children are the stack's own.
+        let root = try render(#"{"type": "HStack", "id": 1, "properties": {"spacing": 0}, "children": [{"type": "Group", "id": 3, "properties": {"padding": 5}, "children": [{"type": "Group", "id": 6, "children": [\#(block(4, 20, 20)), \#(block(5, 20, 20))]}]}]}"#)
+        let window = try present(root)
+        defer { gtk_window_destroy(typed(window)) }
+        XCTAssertEqual(x(5, in: root), x(4, in: root), "a column")
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 3, propertyName: "padding", value: 0)
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { self.x(5, in: root) - self.x(4, in: root) == 20 }),
+                      "without the padding: side by side in the HStack")
+    }
+
+    func testAGroupInAGroupTurnsIntoAColumnWhenPaddingComes() throws {
+        // The other way: the inner Group, measured as part of the HStack (0), measures as a column
+        // again, and a Spacer in it runs down the column, then along the HStack once more.
+        let root = try render(#"{"type": "HStack", "id": 1, "properties": {"spacing": 0}, "children": [{"type": "Group", "id": 3, "children": [{"type": "Group", "id": 6, "children": [\#(block(4, 20, 20)), \#(block(5, 20, 20)), {"type": "Spacer", "id": 7, "properties": {"minLength": 0}}]}]}]}"#)
+        let window = try present(root)
+        defer { gtk_window_destroy(typed(window)) }
+        let spacer = try XCTUnwrap(node(7, in: root))
+        XCTAssertNotEqual(gtk_widget_get_hexpand(spacer.widget), 0)
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 3, propertyName: "padding", value: 5)
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { gtk_widget_get_width(root.widget) == 30 }), "a padded column 20 wide")
+        XCTAssertEqual(x(5, in: root), x(4, in: root), "a column")
+        XCTAssertEqual(gtk_widget_get_hexpand(spacer.widget), 0, "the Spacer runs down the column")
+        XCTAssertNotEqual(gtk_widget_get_vexpand(spacer.widget), 0)
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 3, propertyName: "padding", value: 0)
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { gtk_widget_get_hexpand(spacer.widget) != 0 }), "along the HStack again")
+    }
+
+    func testAGroupInAGroupTakesNoInputFromItsStack() throws {
+        // The outer Group's child box around the inner Group spans the stack too: a click on the
+        // sibling before them reaches the sibling.
+        let root = try render(#"{"type": "HStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 100, "height": 20}}, "children": [\#(block(2, 20, 20)), {"type": "Group", "id": 3, "children": [{"type": "Group", "id": 6, "children": [\#(block(4, 20, 20))]}]}]}"#)
+        let window = try present(root)
+        defer { gtk_window_destroy(typed(window)) }
+        let sibling = try XCTUnwrap(node(2, in: root))
+        let child = try XCTUnwrap(node(4, in: root))
+        var bounds = graphene_rect_t()
+        _ = gtk_widget_compute_bounds(sibling.widget, root.outerWidget, &bounds)
+        XCTAssertEqual(gtk_widget_pick(root.outerWidget, Double(bounds.origin.x) + 10, Double(bounds.origin.y) + 10, GTK_PICK_DEFAULT),
+                       sibling.widget, "the sibling before the Groups")
+        _ = gtk_widget_compute_bounds(child.widget, root.outerWidget, &bounds)
+        XCTAssertEqual(gtk_widget_pick(root.outerWidget, Double(bounds.origin.x) + 10, Double(bounds.origin.y) + 10, GTK_PICK_DEFAULT),
+                       child.widget, "the inner Group's child")
+    }
+
     func testAGroupNoStackLaysOutIsAVStack() throws {
         let root = try render(#"{"type": "Group", "id": 1, "children": [\#(block(2, 20, 20)), \#(block(3, 20, 20))]}"#)
         XCTAssertEqual(try frame(2, in: root, 100, 100), [40, 30, 20, 20])
