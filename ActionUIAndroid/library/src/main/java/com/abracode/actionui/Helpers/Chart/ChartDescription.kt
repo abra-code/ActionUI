@@ -566,7 +566,7 @@ internal object ChartDescription {
                         spec = spec.copy(domain = parsed)
                         cleanedScale["domain"] = domain
                     } else {
-                        logger.warn("Chart: $scaleKey.domain must be two numbers or two dates (a range), a list of strings, or {\"automatic\": {...}}, typed by the axis; ignoring it")
+                        logger.warn("Chart: $scaleKey.domain must be two numbers or two dates (a range), a list of one or more strings, or {\"automatic\": {...}}, typed by the axis; ignoring it")
                     }
                 }
                 obj["range"]?.let { range ->
@@ -678,7 +678,7 @@ internal object ChartDescription {
                     domain = parsed
                     cleanedScale["domain"] = rawDomain
                 } else {
-                    logger.warn("Chart: $key.domain must be two numbers or two dates (a range), a list of strings, or {\"automatic\": {...}}, typed by the {\"by\"} values it styles; ignoring it")
+                    logger.warn("Chart: $key.domain must be two numbers or two dates (a range), a list of one or more strings, or {\"automatic\": {...}}, typed by the {\"by\"} values it styles; ignoring it")
                 }
             }
             obj["range"]?.let { rawRange ->
@@ -826,6 +826,8 @@ internal object ChartDescription {
             }
         }
         val strings = items.map { it.asString ?: return null }
+        // An empty list would type as strings: a scale with no categories.
+        if (strings.isEmpty()) return null
         if (family == AxisFamily.date) {
             if (strings.size != 2) return null
             val low = ChartDates8601.parseDate(strings[0])?.let { axisDate(it, strings[0]) } ?: return null

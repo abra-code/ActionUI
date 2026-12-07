@@ -36,7 +36,7 @@
            "annotation": { "position": "top", "alignment": "leading",  // A view drawn next to the mark (below)
              "content": { "type": "Text", "properties": { "text": "Goal", "font": "caption" } } } }
        ],
-       "chartXScale": { "domain": [0, 100] },  // Optional: "domain": two numbers or two dates (a range; a date with no time of day is the start of that day), a list of strings
+       "chartXScale": { "domain": [0, 100] },  // Optional: "domain": two numbers or two dates (a range; a date with no time of day is the start of that day), a list of one or more strings
                                               //   (categories), or {"automatic": {"includesZero": false, "reversed": true}};
                                               //   "range": {"startPadding", "endPadding"}, {"padding"} or two numbers (points);
                                               //   "type": "linear" | "log" | "date" | "category" | "squareRoot" | "symmetricLog" |
@@ -48,7 +48,7 @@
        "chartYScale": { "domain": { "automatic": { "includesZero": true } } },
        "chartForegroundStyleScale": { "domain": ["iOS", "macOS"], "range": ["blue", "orange"] },
                                               // Optional style scales, each {"domain", "range"}: the domain is typed by the
-                                              //   {"by"} values the scale styles (a list of strings, two numbers or dates, or
+                                              //   {"by"} values the scale styles (a list of one or more strings, two numbers or dates, or
                                               //   {"automatic": {...}}). Ranges: chartForegroundStyleScale a list of colors or
                                               //   {"gradient": [colors]}; chartSymbolScale a list of symbol names;
                                               //   chartLineStyleScale a list of stroke styles; chartSymbolSizeScale two numbers,

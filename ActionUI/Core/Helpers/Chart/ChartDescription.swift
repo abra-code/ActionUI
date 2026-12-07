@@ -721,7 +721,7 @@ enum ChartDescription {
                         spec.domain = parsed
                         cleanedScale["domain"] = domain
                     } else {
-                        logger?.log("Chart: \(scaleKey).domain must be two numbers or two dates (a range), a list of strings, or {\"automatic\": {...}}, typed by the axis; ignoring it", .warning)
+                        logger?.log("Chart: \(scaleKey).domain must be two numbers or two dates (a range), a list of one or more strings, or {\"automatic\": {...}}, typed by the axis; ignoring it", .warning)
                     }
                 }
                 if let range = object["range"] {
@@ -819,7 +819,7 @@ enum ChartDescription {
                     domain = parsed
                     cleanedScale["domain"] = rawDomain
                 } else {
-                    logger?.log("Chart: \(key).domain must be two numbers or two dates (a range), a list of strings, or {\"automatic\": {...}}, typed by the {\"by\"} values it styles; ignoring it", .warning)
+                    logger?.log("Chart: \(key).domain must be two numbers or two dates (a range), a list of one or more strings, or {\"automatic\": {...}}, typed by the {\"by\"} values it styles; ignoring it", .warning)
                 }
             }
             if let rawRange = object["range"] {
@@ -968,7 +968,8 @@ enum ChartDescription {
            items.count == 2, let low = JSONNumber.plain(items[0]), let high = JSONNumber.plain(items[1]), low <= high {
             return .numbers(low...high)
         }
-        guard let strings = items as? [String] else { return nil }
+        // An empty list would type as strings: a scale with no categories, which Swift Charts is not given.
+        guard let strings = items as? [String], !strings.isEmpty else { return nil }
         if family == .date {
             guard strings.count == 2, let low = DateHelper.parseDate(from: strings[0]).map({ axisDate($0, writtenAs: strings[0]) }),
                   let high = DateHelper.parseDate(from: strings[1]).map({ axisDate($0, writtenAs: strings[1]) }),

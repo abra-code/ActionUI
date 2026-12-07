@@ -168,6 +168,20 @@ final class ChartDescriptionTests: XCTestCase {
         XCTAssertEqual(logger.warnings, [])
     }
 
+    // An empty list would be a string domain with no categories; it is ignored with a warning, as an empty range is.
+    func testAnEmptyDomainIsIgnored() {
+        let axis = ChartDescription.parse(chart([bar], ["chartXScale": ["domain": [Any]()]]), logger: logger)
+        XCTAssertEqual(axis.spec.x.domain, .automatic())
+        XCTAssertNil(axis.cleaned["chartXScale"].flatMap { ($0 as? [String: Any])?["domain"] })
+        XCTAssertEqual(logger.warnings.count, 1)
+        let style = ChartDescription.parse(chart([bar], ["chartForegroundStyleScale": ["domain": [Any]()]]), logger: logger)
+        XCTAssertEqual(style.spec.styles.foregroundDomain, .automatic())
+        XCTAssertEqual(logger.warnings.count, 2)
+        let kept = ChartDescription.parse(chart([bar], ["chartXScale": ["domain": ["Mon"]]]), logger: logger)
+        XCTAssertEqual(kept.spec.x.domain, .strings(["Mon"]))
+        XCTAssertEqual(logger.warnings.count, 2)
+    }
+
     func testAScaleRangeReadsABooleanAsOneOrZero() {
         let parsed = ChartDescription.parse(chart([bar], ["chartXScale": ["range": ["padding": true]]]), logger: logger)
         XCTAssertEqual(parsed.spec.x.range, .plotDimension(startPadding: 1, endPadding: 1))

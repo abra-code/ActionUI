@@ -59,6 +59,17 @@ class ChartRobustnessTest {
     }
 
     @Test
+    fun anEmptyDomainIsIgnored() {
+        // An empty list would be a string domain with no categories; as in Swift, it is ignored.
+        val mark = """{"type": "BarMark", "x": {"label": "Day", "value": "Mon"}, "y": {"label": "High", "value": 1}}"""
+        fun parse(extra: String) = ChartDescription.parse(ActionUIJson.parseToJsonElement("""{"content": [$mark], $extra}""") as JsonObject, null)
+        assertEquals(ChartDomain.automatic(), parse(""""chartXScale": {"domain": []}""").second.x.domain)
+        assertEquals(ChartDomain.automatic(), parse(""""chartForegroundStyleScale": {"domain": []}""").second.styles.foregroundDomain)
+        assertEquals(ChartDomain.strings(listOf("Mon")), parse(""""chartXScale": {"domain": ["Mon"]}""").second.x.domain)
+        layOut("""{"content": [$mark], "chartXScale": {"domain": []}}""")
+    }
+
+    @Test
     fun aTimeOfDayOutOfIntsRangeIsNoDate() {
         // Swift's Int("4294967305") is out of 0...23; a 32-bit Int wraps it to 9.
         assertNull(ChartDates8601.parseDate("4294967305:30"))
