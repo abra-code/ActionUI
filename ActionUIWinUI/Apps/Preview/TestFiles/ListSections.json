@@ -1,0 +1,21 @@
+{
+  "type": "VStack", "id": 1, "properties": {"padding": 16, "spacing": 12},
+  "children": [
+    {"type": "List", "id": 2, "properties": {"actionID": "planet.chosen"}, "children": [
+      {"type": "Section", "id": 3, "properties": {"header": "Inner planets"}, "children": [
+        {"type": "Text", "id": 4, "properties": {"text": "Mercury"}},
+        {"type": "Text", "id": 5, "properties": {"text": "Venus"}}
+      ]},
+      {"type": "Group", "id": 6, "properties": {"padding": 4}, "children": [
+        {"type": "Text", "id": 7, "properties": {"text": "Earth"}},
+        {"type": "Text", "id": 8, "properties": {"text": "Mars"}}
+      ]},
+      {"type": "Text", "id": 9, "properties": {"text": "Jupiter"}}
+    ]},
+    {"type": "List", "id": 20, "properties": {"actionID": "header.chosen"}, "children": [
+      {"type": "Section", "id": 21, "properties": {"header": "Moons"}, "children": [
+        {"type": "Text", "id": 22, "properties": {"text": "Phobos"}}
+      ]}
+    ]}
+  ]
+}

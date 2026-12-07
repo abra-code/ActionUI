@@ -97,7 +97,17 @@ ActionUIWinUIObject *actionUIWinUIListCreate(void) {
 
 bool actionUIWinUIListClear(ActionUIWinUIObject *list) {
     return guarded("list clear", [&]() {
-        objectAs<muxc::ListView>(list, L"ListView").Items().Clear();
+        auto items = objectAs<muxc::ListView>(list, L"ListView").Items();
+        // A header row is its own container (actionUIWinUIListAppendHeader), whose content the ListView does not
+        // clear as it clears the containers it made (Selector clears only those): it lets go of it here, so the
+        // element can be shown in a new header row (an element is the content of one ContentControl at a time).
+        for (wf::IInspectable const &item : items) {
+            muxc::ListViewItem header = item != nullptr ? item.try_as<muxc::ListViewItem>() : nullptr;
+            if (header != nullptr) {
+                header.Content(nullptr);
+            }
+        }
+        items.Clear();
         return true;
     });
 }
@@ -113,6 +123,20 @@ bool actionUIWinUIListAppendElement(ActionUIWinUIObject *list, ActionUIWinUIObje
     return guarded("list append element", [&]() {
         muxc::ListView typed = objectAs<muxc::ListView>(list, L"ListView");
         typed.Items().Append(objectAs<mux::UIElement>(element, L"UIElement"));
+        return true;
+    });
+}
+
+bool actionUIWinUIListAppendHeader(ActionUIWinUIObject *list, ActionUIWinUIObject *element) {
+    return guarded("list append header", [&]() {
+        muxc::ListView typed = objectAs<muxc::ListView>(list, L"ListView");
+        // Its own container (a ListViewItem among the items is one), so it can refuse the pointer and
+        // the keyboard's focus: a click on it selects nothing and it shows no pointer-over highlight.
+        muxc::ListViewItem item;
+        item.Content(objectAs<mux::UIElement>(element, L"UIElement"));
+        item.IsHitTestVisible(false);
+        item.IsTabStop(false);
+        typed.Items().Append(item);
         return true;
     });
 }

@@ -630,6 +630,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIListClear(ActionUIWinUIObject *list);
 ACTIONUI_WINUI_API bool actionUIWinUIListAppendText(ActionUIWinUIObject *list, const char *text);
 // Adds an item showing `element` (a child element's box).
 ACTIONUI_WINUI_API bool actionUIWinUIListAppendElement(ActionUIWinUIObject *list, ActionUIWinUIObject *element);
+// Adds an item showing `element` that takes no pointer input and no keyboard focus (a section's header):
+// a click on it selects nothing.
+ACTIONUI_WINUI_API bool actionUIWinUIListAppendHeader(ActionUIWinUIObject *list, ActionUIWinUIObject *element);
 // Shows `element` in the item at `index` (from 0) instead of what it showed; an index past the items
 // fails. A selected item loses its selection.
 ACTIONUI_WINUI_API bool actionUIWinUIListReplaceElement(ActionUIWinUIObject *list, int32_t index, ActionUIWinUIObject *element);

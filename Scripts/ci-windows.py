@@ -205,6 +205,12 @@ PREVIEW_OPTIONS = {
     "FormColumns": [],
     # A Group's children are the Form's rows: their titles end at the Form's label column (seen in the PNG).
     "FormGroups": [],
+    # A Section's and a Group's children are rows of the List, under the Section's header row, as in SwiftUI. The rows
+    # are the VStack's selectable parts in order (an element row has no name to check): the header, Mercury, Venus,
+    # Earth, then Mars, part 4, whose choice fires planet.chosen (with Mars's id, 8, seen in the log). The header row is
+    # not chosen: Moons, part 6, the second List's header, fires nothing.
+    "ListSections": ["--select-part", "1", "4", "--expect-action", "planet.chosen",
+                     "--select-part", "1", "6", "--forbid-action", "header.chosen"],
     "Grids": [],
     # A long Text in a Grid wraps in its column (each cell's height measured at its column's width), so the Grid takes
     # the 328 points inside the window's padding, not the Text's unwrapped width.

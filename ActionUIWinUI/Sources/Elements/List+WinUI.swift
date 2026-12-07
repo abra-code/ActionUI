@@ -12,7 +12,8 @@
    (Core RowSelection); a double click (or Return) fires doubleClickActionID with the row's index in
    the content, the row becoming the value first (and actionID firing when that changed it), as on
    Linux.
- - Children (Form 2): one row per child element's box. With an actionID, selectable: the value is
+ - Children (Form 2): one row per child element's box; a Section's or a Group's children are rows of their
+   own, under a Section's header (List+Sections.swift). With an actionID, selectable: the value is
    the selected child's id as text, and actionID fires with the id as its context; without one, the
    rows are not selectable and the children handle their own input. As a NavigationStack's content
    with destinations, choosing a child pushes the one its destinationViewId names (after the
@@ -65,10 +66,16 @@ import CWinUI
     var shownTexts: [String]?
     /// The cell the rows show (rows mode), as last made.
     var shownCell: RowCell?
-    /// The element id of each row's child, and the boxes the rows show (children mode): a child
-    /// replaced under the same id has a new node and box.
-    var childIDs: [Int]?
-    var shownBoxes: [WinUIObject]?
+    /// The element id of each row's child (nil for a Section's header row), and the rows shown (children
+    /// mode): a child replaced under the same id has a new node and box.
+    var childIDs: [Int?]?
+    var shownRows: [ShownRow]?
+
+    /// A row of the children form: a child's box, or a Section's header (List+Sections.swift).
+    struct ShownRow {
+        let view: WinUIObject
+        let isHeader: Bool
+    }
     /// What the element source's rows are (nil: the ListView shows its own items), the rows as given
     /// to it (a cell row's text, or a template row's columns), and the template.
     var sourceKind: SourceKind?
@@ -129,7 +136,7 @@ extension List: ActionUIWinUIRenderer {
             let index = actionUIWinUIListGetSelectedIndex(list.pointer)
             guard index != state.shownIndex else { return }
             state.shownIndex = index
-            userSelected(node, state, position: index >= 0 ? Int(index) : nil)
+            userSelected(list, node, state, position: index >= 0 ? Int(index) : nil)
         }
         WinUIEvents.connect(list, actionUIWinUIListOnActivated, "a List's activation") { [weak node, weak state, weak list] in
             guard let node, let state, let list, node.isAttached else { return }
@@ -193,7 +200,7 @@ extension List: ActionUIWinUIRenderer {
         state.shownTexts = nil
         state.shownCell = nil
         state.childIDs = nil
-        state.shownBoxes = nil
+        state.shownRows = nil
     }
 
     /// Gives the rows and the list `look` when it changed.
@@ -340,27 +347,59 @@ extension List: ActionUIWinUIRenderer {
 
     private static func updateChildren(_ view: WinUIObject, _ node: RenderNode, _ state: ListState, _ elements: [any ActionUIElementBase]) {
         leaveSource(view, node, state)
-        // A child with no object (its placeholder failed too) has no row: the ids stay in step with the rows.
-        // An EmptyView has none either, as in SwiftUI (measured on macOS 27).
-        let childNodes = node.syncChildren(elements).filter { $0.outerView != nil && !$0.takesNoPlace }
-        let ids = childNodes.map(\.element.id)
-        let boxes = childNodes.map { $0.outerView! }
-        state.childIDs = ids
-        if state.shownBoxes.map({ !$0.elementsEqual(boxes, by: ===) }) ?? true {
-            state.shownBoxes = boxes
+        _ = node.syncChildren(elements)
+        placeRows(view, node, state)
+    }
+
+    /// Places the rows of `node` (a List in the children form) again: a Section or Group among its children
+    /// calls it once its own rows have synced (ListSections).
+    static func placeRows(_ node: RenderNode) {
+        guard let state = node.state as? ListState, state.mode == .children, let view = node.view else { return }
+        placeRows(view, node, state)
+    }
+
+    /// Puts each row's box in a row of its own, in order: a child's box, or the rows of a Section or Group
+    /// among the children (ListSections), a Section's header row above them.
+    private static func placeRows(_ view: WinUIObject, _ node: RenderNode, _ state: ListState) {
+        var rows: [(id: Int?, row: ListState.ShownRow)] = []
+        for child in node.orderedChildren {
+            if ListSections.makesRows(child) {
+                let shown = ListSections.rows(of: child)
+                if let header = shown.header {
+                    rows.append((nil, ListState.ShownRow(view: header, isHeader: true)))
+                }
+                for row in shown.rows {
+                    guard let rowNode = row.node else { continue }
+                    rows.append((rowNode.element.id, ListState.ShownRow(view: row.view, isHeader: false)))
+                }
+            } else if !child.takesNoPlace, let box = child.outerView {
+                // A child with no object (its placeholder failed too) has no row: the ids stay in step with
+                // the rows. An EmptyView has none either, as in SwiftUI (measured on macOS 27).
+                rows.append((child.element.id, ListState.ShownRow(view: box, isHeader: false)))
+            }
+        }
+        state.childIDs = rows.map(\.id)
+        let shown = rows.map(\.row)
+        if state.shownRows.map({ !$0.elementsEqual(shown, by: { $0.view === $1.view && $0.isHeader == $1.isHeader }) }) ?? true {
+            state.shownRows = shown
             state.shownIndex = -1
             var filled = actionUIWinUIListClear(view.pointer)
-            for box in boxes where filled {
-                placeInRow(box)
-                filled = actionUIWinUIListAppendElement(view.pointer, box.pointer)
+            for row in shown where filled {
+                placeInRow(row.view)
+                filled = row.isHeader ? actionUIWinUIListAppendHeader(view.pointer, row.view.pointer)
+                                      : actionUIWinUIListAppendElement(view.pointer, row.view.pointer)
             }
             if !filled {
                 ActionUIModel.shared.logger.log("List: \(WinUIError.last("showing the children"))", .error)
-                state.shownBoxes = nil
+                state.shownRows = nil
             }
         }
-        let position = RowSelection.selectedChildID(value: node.model.value).flatMap { ids.firstIndex(of: $0) }
-        select(view, state, position)
+        select(view, state, selectedChildPosition(node, state))
+    }
+
+    /// The row of the child the value names (children mode), nil for none.
+    private static func selectedChildPosition(_ node: RenderNode, _ state: ListState) -> Int? {
+        RowSelection.selectedChildID(value: node.model.value).flatMap { id in state.childIDs?.firstIndex(of: id) }
     }
 
     /// At the row's leading edge, as SwiftUI's rows put their content (a box given the whole row would
@@ -460,7 +499,7 @@ extension List: ActionUIWinUIRenderer {
         state.sourceKind = nil
         state.sourceRows = []
         state.shownTexts = nil
-        state.shownBoxes = nil
+        state.shownRows = nil
     }
 
     /// The ListView shows row `index`: its element (a cell, or the template's instance, made and synced
@@ -519,7 +558,7 @@ extension List: ActionUIWinUIRenderer {
     // MARK: Input
 
     /// The user selected the row at `position` (nil: a deselect).
-    private static func userSelected(_ node: RenderNode, _ state: ListState, position: Int?) {
+    private static func userSelected(_ view: WinUIObject, _ node: RenderNode, _ state: ListState, position: Int?) {
         let props = Props(node.properties)
         switch state.mode {
         case .rows, .template:
@@ -529,6 +568,12 @@ extension List: ActionUIWinUIRenderer {
                                             windowUUID: node.windowModel.windowUUID, viewID: node.element.id)
         case .children:
             let ids = state.childIDs ?? []
+            if let position, ids.indices.contains(position), ids[position] == nil {
+                // A Section's header row, reached by the keyboard (it takes no pointer input): not a row to
+                // choose, so the selection goes back to the value's row, as the renderer's own.
+                select(view, state, selectedChildPosition(node, state))
+                return
+            }
             let childID = position.flatMap { ids.indices.contains($0) ? ids[$0] : nil }
             RowSelection.commitChildSelection(childID, model: node.model, actionID: props.actionID,
                                               windowUUID: node.windowModel.windowUUID, viewID: node.element.id)

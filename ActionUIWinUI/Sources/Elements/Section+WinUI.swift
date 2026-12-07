@@ -10,8 +10,9 @@
  The rows are the children, or one template instance per content row (TemplateRows), also in a Form's
  column.
 
- Not yet: a Section in a List is one row (header and rows), where SwiftUI shows its rows as the List's
- under a header; a Section in an HStack (Linux lays its rows out as the row's own); the Section's
+ In a List (among its children), its rows are the List's own, under a header row (List+Sections.swift).
+
+ Not yet: a Section in an HStack (Linux lays its rows out as the row's own); the Section's
  modifiers apply to the whole column, where the Linux renderer applies them to each row, as SwiftUI
  does.
 */
@@ -23,6 +24,8 @@ import CWinUI
     let stack: StackLayout
     let header: WinUIObject
     var shownHeader: String?
+    /// Its rows as a List's (ListSections): empty elsewhere, where they are in its column.
+    var listRows: [ListSectionRow] = []
 
     init(stack: StackLayout, header: WinUIObject) {
         self.stack = stack
@@ -92,7 +95,18 @@ extension Section: ActionUIWinUIRenderer {
         node.applyTextAppearance(to: state.header, what: "a Section's header")
         node.applyAccessibilityHidden(to: state.header)
         let headerItem = header.isEmpty ? [] : [StackLayout.Item(view: state.header, spacerMinimum: nil)]
-        state.stack.setItems(headerItem + stackItems(state.stack.templateRows.contentNodes(of: node)))
+        let rows = state.stack.templateRows.contentNodes(of: node)
+        if ListSections.makesRows(node) {
+            // Its rows are the List's (List+Sections.swift): its column holds only the header.
+            state.stack.setItems(headerItem)
+            state.listRows = rows.compactMap { child in
+                guard !child.takesNoPlace, let view = child.outerView else { return nil }
+                return ListSectionRow(node: child, view: view)
+            }
+            ListSections.placeRows(of: node)
+            return
+        }
+        state.stack.setItems(headerItem + stackItems(rows))
         // In a Form its rows may have changed without its size: the Form works its column out again.
         if let form = FormColumn.form(of: node) {
             StackViews.stack(of: form)?.invalidate()

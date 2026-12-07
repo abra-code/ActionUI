@@ -22,6 +22,8 @@
  ZStack, the children overlaid (a column for now); in an HSplitView or a VSplitView each child a pane
  of its own, and in a Grid's row each child a column of its own (the Group is one pane, one cell).
 
+ In a List (among its children), each child's box is a row of the List (List+Sections.swift), as on Linux.
+
  In a Form, each child is a row of the Form, its title in the Form's label column (FormColumn), as on
  Linux; the Group's padding does not move the column yet (Linux moves it; Form+WinUI.swift, Not yet).
 */
@@ -32,6 +34,8 @@ import CWinUI
 @MainActor final class GroupState {
     let stack: StackLayout
     var boxes: [ObjectIdentifier: ModifierBox] = [:]
+    /// Its boxes as a List's rows (ListSections), in order: empty elsewhere, where they are in its stack.
+    var listRows: [ListSectionRow] = []
     /// True after the first update: before it the Group has made no child nodes yet.
     var hasUpdated = false
 
@@ -106,6 +110,7 @@ extension Group: ActionUIWinUIRenderer {
         let trigger = animation?.trigger(node)
         var boxes: [ObjectIdentifier: ModifierBox] = [:]
         var items: [StackLayout.Item] = []
+        var rows: [ListSectionRow] = []
         for child in state.stack.templateRows.contentNodes(of: node) where !child.takesNoPlace {
             guard let content = child.outerView else { continue }
             let key = ObjectIdentifier(child)
@@ -132,11 +137,19 @@ extension Group: ActionUIWinUIRenderer {
             let spacerMinimum = child.element.type == "Spacer" ? (Spacer.Props(child.properties).minLength ?? Spacer.defaultMinLength) : nil
             items.append(StackLayout.Item(view: box.panel.object, spacerMinimum: spacerMinimum, expansion: grows.expansion, cap: grows.cap,
                                           compressible: grows.compression, node: child))
+            rows.append(ListSectionRow(node: child, view: box.panel.object))
         }
         let gone = state.boxes.filter { boxes[$0.key] == nil }.map(\.value)
         state.boxes = boxes
         state.hasUpdated = true
-        state.stack.setItems(items)
+        if ListSections.makesRows(node) {
+            // Its boxes are the List's rows (List+Sections.swift), not in its stack.
+            state.stack.setItems([])
+            state.listRows = rows
+            ListSections.placeRows(of: node)
+        } else {
+            state.stack.setItems(items)
+        }
         // In a Form its children are rows, which may have changed without its size (a new box has no
         // inset yet): the Form works its column out again (FormColumn), as for a Section's rows.
         if let form = FormColumn.form(of: node) {
