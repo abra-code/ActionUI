@@ -207,10 +207,10 @@ public final class WinUIApplication {
     public var resourceFolders: [String] { AppFolders.resourceFolders() }
 
     /// One window on screen: its WinUI window and the tree of its ActionUI JSON.
-    private final class Shown {
+    @MainActor private final class Shown {
         let window: WinUIObject
         /// The spinner's while the window waits for its ActionUI JSON from an address (presentRemote).
-        var tree: WinUIWindow
+        private(set) var tree: WinUIWindow
         /// False when the window shows the error its ActionUI JSON could not be loaded with, or a spinner.
         var showsContent: Bool
         /// When it was presented, among the windows: the latest is the largest.
@@ -220,12 +220,33 @@ public final class WinUIApplication {
         var commandsKey: String?
         /// The mark above its content, kept with the window (its row's layout refers to it).
         var mark: MarkView?
+        /// True once its tree left the model (detachTree).
+        private(set) var isTreeDetached = false
+        /// True once prepareWindow loaded new JSON under this window's UUID while the window was on screen:
+        /// the window still shows its old content, which no longer reacts (its tree is out of the model),
+        /// until presentWindow(prepared:) replaces the window with one showing the new JSON. Not set by a
+        /// failed fill, whose spinner's tree is out of the model too.
+        var isAwaitingReplacement = false
 
         init(window: WinUIObject, tree: WinUIWindow, showsContent: Bool, order: Int) {
             self.window = window
             self.tree = tree
             self.showsContent = showsContent
             self.order = order
+        }
+
+        /// Takes the tree out of the model, once (prepareWindow may have taken it out before present or
+        /// closed do).
+        func detachTree() {
+            guard !isTreeDetached else { return }
+            isTreeDetached = true
+            tree.detach()
+        }
+
+        /// Shows `newTree`, attached to the model, in place of the detached one.
+        func replaceTree(_ newTree: WinUIWindow) {
+            tree = newTree
+            isTreeDetached = false
         }
     }
 
@@ -339,7 +360,7 @@ public final class WinUIApplication {
         }
         isActive = false
         for (uuid, shown) in windows {
-            shown.tree.detach()
+            shown.detachTree()
             ActionUIModel.shared.removeWindow(uuid)
         }
         windows = [:]
@@ -473,7 +494,9 @@ public final class WinUIApplication {
     /// `defaultTitle`, unless the host gave `title`. A server's JSON brings no menu commands (WinUIWindow).
     private func fill(_ shown: Shown, windowUUID: String, title: String?, defaultTitle: String,
                       _ load: @MainActor () throws -> WinUIWindow) {
-        guard windows[windowUUID] === shown, !closingByHost.contains(windowUUID) else { return }
+        guard windows[windowUUID] === shown, !closingByHost.contains(windowUUID),
+              // Not into a model that now holds new JSON for the window replacing this one.
+              !shown.isAwaitingReplacement else { return }
         let logger = ActionUIModel.shared.logger
         // The size the window has now, which the user may have changed while it loaded: it keeps it. Before the
         // spinner is laid out (none yet), the size it opened at.
@@ -485,7 +508,7 @@ public final class WinUIApplication {
         // could not start), the window is still cloaked and that sizing goes with the spinner's tree: this one shows it.
         let spinnerSized = WinUIWindow.shownRoot(windowUUID: windowUUID) != nil
         // The spinner's tree leaves the model before the ActionUI JSON loads into it (the same WindowModel).
-        shown.tree.detach()
+        shown.detachTree()
         let tree: WinUIWindow
         var loaded = true
         do {
@@ -501,7 +524,7 @@ public final class WinUIApplication {
             tree.detach()
             return
         }
-        shown.tree = tree
+        shown.replaceTree(tree)
         shown.showsContent = loaded
         if title == nil, !actionUIWinUIWindowSetTitle(shown.window.pointer, tree.groupTitle ?? defaultTitle) {
             logger.log("WinUIApplication: \(WinUIError.last("titling \(windowUUID)"))", .warning)
@@ -516,14 +539,21 @@ public final class WinUIApplication {
     /// in it starts (a WebView's page, an image's fetch). The JSON is the host's. A failed load is logged as
     /// an error, as on Linux, so a host that collects the log sees it. A window still waiting under
     /// `windowUUID` (before the start) is dropped, and so is a load from an address still under way, which
-    /// would otherwise overwrite this JSON in the model when it arrives, as on Linux. A window already on
-    /// screen stays until the prepared one is presented in its place (closing the last window would end the
-    /// application; Linux holds it open instead).
+    /// would otherwise overwrite this JSON in the model when it arrives, as on Linux.
+    ///
+    /// A window already on screen under `windowUUID` shares its WindowModel with the new JSON. It stays on
+    /// screen until presentWindow(prepared:) replaces it (closing the last window would end the application;
+    /// Linux holds the application open instead), but its old content stops reacting now (its tree leaves
+    /// the model), so its controls cannot change the new JSON's values or fire its actions
+    /// (Shown.isAwaitingReplacement). Closed before it is replaced, it fires no windowWillClose and leaves the
+    /// model to the new window, as on Linux (closeForNewContent).
     public func prepareWindow(json: Data, windowUUID: String) -> PreparedWindow {
         pending.removeAll { $0.windowUUID == windowUUID }
         loading[windowUUID] = nil
-        if windows[windowUUID] != nil {
-            ActionUIModel.shared.logger.log("A window \(windowUUID) is already on screen; it stays until the prepared one replaces it", .warning)
+        if let shown = windows[windowUUID] {
+            ActionUIModel.shared.logger.log("A window \(windowUUID) is already on screen; its content stops reacting until the window showing the prepared JSON replaces it", .warning)
+            shown.isAwaitingReplacement = true
+            shown.detachTree()
         }
         // Its model is in use again: a removal queued by an earlier window's closing must not take it.
         queuedModelRemovals.remove(windowUUID)
@@ -586,7 +616,7 @@ public final class WinUIApplication {
         // same WindowModel); its WinUI window closes only once the new one is up, so the application
         // never has no window in between, which would end it. Out of `windows`, its Closed does nothing.
         let replaced = windows.removeValue(forKey: windowUUID)
-        replaced?.tree.detach()
+        replaced?.detachTree()
         releaseCommands(replaced?.commandsKey)
         defer {
             if let replaced {
@@ -700,8 +730,9 @@ public final class WinUIApplication {
     /// window loading from a server either, as on Linux), the shouldTerminate handler decides, as
     /// closing it ends the application.
     private func userMayClose(_ windowUUID: String) -> Bool {
-        // The host's own closing (closeWindow, terminate) never asks, should WinUI report it as the user's.
-        guard !closingByHost.contains(windowUUID), windows.count == 1, windows[windowUUID] != nil,
+        // The host's own closing (closeWindow, terminate) never asks, should WinUI report it as the user's;
+        // nor does the closing of a window awaiting replacement, which does not end the application (closed).
+        guard !closingByHost.contains(windowUUID), windows.count == 1, windows[windowUUID]?.isAwaitingReplacement == false,
               loading.keys.allSatisfy({ $0 == windowUUID }),
               let shouldTerminate = handlers.shouldTerminate else { return true }
         return shouldTerminate()
@@ -893,8 +924,16 @@ public final class WinUIApplication {
         queueActiveCheck()
         // The UUID is closed: a load replacing its window is dropped, as on Linux.
         loading[windowUUID] = nil
+        // A window awaiting replacement (prepareWindow loaded new JSON under its UUID): the model and the UUID
+        // belong to the window that will show the new JSON. No handler is told, the model stays, and the
+        // application waits for that window, as on Linux, where prepareWindow closes the old window and holds
+        // the application.
+        if shown.isAwaitingReplacement {
+            releaseCommands(shown.commandsKey)
+            return
+        }
         handlers.windowWillClose?(windowUUID)
-        shown.tree.detach()
+        shown.detachTree()
         releaseCommands(shown.commandsKey)
         // The model goes after the handler and after the disappear actions the detach queued on the
         // main queue (NodeAppearance), which read the values too, as on Linux; not when a window under
