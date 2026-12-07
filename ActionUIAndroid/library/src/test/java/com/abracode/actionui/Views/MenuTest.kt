@@ -25,7 +25,9 @@ class MenuTest {
         assertEquals(MenuItemKind.Action, menuItemKind(ActionUIElement(type = "Button")))
         assertEquals(MenuItemKind.Divider, menuItemKind(ActionUIElement(type = "Divider")))
         assertEquals(MenuItemKind.Section, menuItemKind(ActionUIElement(type = "Section")))
+        assertEquals(MenuItemKind.Submenu, menuItemKind(ActionUIElement(type = "Menu")))
+        assertEquals(MenuItemKind.Check, menuItemKind(ActionUIElement(type = "Toggle")))
         assertEquals(MenuItemKind.Other, menuItemKind(ActionUIElement(type = "Text")))
-        assertEquals(MenuItemKind.Other, menuItemKind(ActionUIElement(type = "Toggle")))
+        assertEquals(MenuItemKind.Other, menuItemKind(ActionUIElement(type = "Picker")))
     }
 }

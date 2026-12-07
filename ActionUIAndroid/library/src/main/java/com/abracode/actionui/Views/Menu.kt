@@ -18,7 +18,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import com.abracode.actionui.Common.LocalWindowModel
+import com.abracode.actionui.Helpers.CHROME_ICON_SIZE_SP
+import com.abracode.actionui.Helpers.LocalTemplateContext
+import com.abracode.actionui.Helpers.TemplateHelper
+import com.abracode.actionui.Helpers.intProperty
 import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
@@ -60,10 +75,12 @@ import com.abracode.actionui.Helpers.stringProperty
  *   * `Divider` -> a [HorizontalDivider] between items.
  *   * `Section` -> its `header` as a (disabled) label item, then its `children` as
  *     nested items - a named group.
+ *   * `Menu` -> a submenu, as on Apple and Linux: an item with its `title` and a trailing
+ *     arrow that opens its own `children` as items; choosing one closes every menu.
+ *   * `Toggle` -> a check item, as on Apple and Linux: its `title`, with a check mark
+ *     while it is on; choosing it flips the value and fires its `actionID`.
  *   * anything else -> a best-effort label item (warns); arbitrary view content in
  *     a menu has no Material analog.
- *
- * **Deferred vs. Apple.** Nested submenus collapse to inline items.
  */
 object Menu : ActionUIViewConstruction {
 
@@ -162,14 +179,21 @@ private fun MenuTrigger(onClick: () -> Unit, enabled: Boolean, content: @Composa
 }
 
 /** Classifies a `Menu` child into the kind of menu item it produces. Pure, testable. */
-internal enum class MenuItemKind { Action, Divider, Section, Other }
+internal enum class MenuItemKind { Action, Divider, Section, Submenu, Check, Other }
 
 internal fun menuItemKind(child: ActionUIElement): MenuItemKind = when (child.type) {
     "Button" -> MenuItemKind.Action
     "Divider" -> MenuItemKind.Divider
     "Section" -> MenuItemKind.Section
+    "Menu" -> MenuItemKind.Submenu
+    "Toggle" -> MenuItemKind.Check
     else -> MenuItemKind.Other
 }
+
+/** The Material Symbols a submenu item and a check item show. */
+internal const val SUBMENU_ARROW_SYMBOL = "arrow_right"
+internal const val SUBMENU_ARROW_SYMBOL_RTL = "arrow_left"
+internal const val MENU_CHECK_SYMBOL = "check"
 
 /**
  * Renders one menu child as item(s); [dismiss] closes the menu after an action.
@@ -196,6 +220,11 @@ internal fun MenuChild(authored: ActionUIElement, logger: ActionUILogger, dismis
             val label = props?.stringProperty("title").orEmpty()
             val actionID = props?.stringProperty("actionID")
             val dispatch = rememberActionDispatch()
+            // In a template row (a contextMenu on a List's rows) the action is the row's, as a Button's there
+            // (Button.kt): the container's id and the row index, so the host knows which row it came from.
+            val templateContext = LocalTemplateContext.current
+            val dispatchViewID = templateContext?.parentID ?: child.id
+            val dispatchPartID = templateContext?.rowIndex ?: 0
             // A Button's icon (`systemImage` / `materialName:android`) renders in the
             // Material leading-icon slot, through the same glyph helper as `Button`.
             val imageRegistry = LocalActionUIImageRegistry.current
@@ -215,7 +244,7 @@ internal fun MenuChild(authored: ActionUIElement, logger: ActionUILogger, dismis
                 },
                 onClick = {
                     dismiss()
-                    actionID?.let { dispatch.fire(it, viewID = child.id, viewPartID = 0) }
+                    actionID?.let { dispatch.fire(it, viewID = dispatchViewID, viewPartID = dispatchPartID) }
                 },
                 enabled = enabled,
             )
@@ -232,6 +261,70 @@ internal fun MenuChild(authored: ActionUIElement, logger: ActionUILogger, dismis
             CompositionLocalProvider(LocalActionUIEnabled provides enabled) {
                 child.children.orEmpty().forEach { MenuChild(it, logger, dismiss) }
             }
+        }
+        MenuItemKind.Submenu -> {
+            // Anchored to its item; an item chosen in it closes it and the menus it opened from. A disabled
+            // Menu is a disabled item, so its items cannot be reached, as in SwiftUI.
+            var open by remember { mutableStateOf(false) }
+            val arrow = if (LocalLayoutDirection.current == LayoutDirection.Rtl) SUBMENU_ARROW_SYMBOL_RTL else SUBMENU_ARROW_SYMBOL
+            Box {
+                DropdownMenuItem(
+                    text = { M3Text(child.properties?.stringProperty("title").orEmpty()) },
+                    trailingIcon = { ChromeSymbolIcon(arrow, contentDescription = null) },
+                    onClick = { open = true },
+                    enabled = enabled,
+                )
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    child.children.orEmpty().forEach { item ->
+                        MenuChild(item, logger) {
+                            open = false
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        }
+        MenuItemKind.Check -> {
+            val props = child.properties
+            val actionID = props?.stringProperty("actionID")
+            val dispatch = rememberActionDispatch()
+            // The Toggle's value lives in its view model, as for a Toggle drawn as a switch (Toggle.kt); in a
+            // template row it lives in the row, and a tap writes it there and fires for the container and row.
+            val windowModel = LocalWindowModel.current
+            val templateContext = LocalTemplateContext.current
+            val viewModel = if (templateContext != null) null else windowModel?.viewModels?.get(child.id)
+            val isOn = (viewModel?.value as? Boolean) ?: (Toggle.initialValue(child) as? Boolean ?: false)
+            // Apple gives an element with no id one of its own, so its state is kept; here it has no view model
+            // (only an element with an id has one) and the menu's items are made again each time it opens.
+            if (viewModel == null && templateContext == null) {
+                TemplateHelper.warnOnce("A Toggle in a menu needs an id to keep its state; \"${props?.stringProperty("title").orEmpty()}\" has none", logger)
+            }
+            DropdownMenuItem(
+                text = { M3Text(props?.stringProperty("title").orEmpty()) },
+                // The check's slot is kept when off, so the title does not move. Sized in sp, as the glyph is.
+                leadingIcon = {
+                    Box(Modifier.size(with(LocalDensity.current) { CHROME_ICON_SIZE_SP.sp.toDp() })) {
+                        if (isOn) ChromeSymbolIcon(MENU_CHECK_SYMBOL, contentDescription = null)
+                    }
+                },
+                onClick = {
+                    dismiss()
+                    if (templateContext != null) {
+                        TemplateHelper.commitRowToggle(
+                            !isOn, windowModel?.viewModels?.get(templateContext.parentID), templateContext,
+                            props?.intProperty(TemplateHelper.IS_ON_COLUMN_KEY), actionID, dispatch,
+                        )
+                    } else {
+                        viewModel?.value = !isOn
+                        actionID?.let { dispatch.fire(it, viewID = child.id, viewPartID = 0, context = !isOn) }
+                    }
+                },
+                enabled = enabled,
+                modifier = Modifier.semantics {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(isOn)
+                },
+            )
         }
         MenuItemKind.Other -> {
             logger.log("Menu child '${child.type}' is not a menu item; showing a plain label", LoggerLevel.warning)
