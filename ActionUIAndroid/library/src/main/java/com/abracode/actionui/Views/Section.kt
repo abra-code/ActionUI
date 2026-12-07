@@ -73,12 +73,16 @@ object Section : ActionUIViewConstruction {
                         )
                     }
                     if (template != null) {
+                        // A Group template: a row per child for each content row ([templateRowSlots]).
+                        val slots = templateRowSlots(template)
                         templateRows(element.id).forEachIndexed { rowIndex, row ->
-                            FormRow(template) {
-                                TemplateHelper.BuildTemplateRow(
-                                    template = template, row = row, parentID = element.id, rowIndex = rowIndex,
-                                    baseModifier = if (formRowFills(template)) Modifier.fillMaxWidth() else Modifier,
-                                )
+                            slots.forEach { slot ->
+                                FormRow(slot) {
+                                    TemplateHelper.BuildTemplateRow(
+                                        template = slot, row = row, parentID = element.id, rowIndex = rowIndex,
+                                        baseModifier = if (formRowFills(slot)) Modifier.fillMaxWidth() else Modifier,
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -111,10 +115,14 @@ object Section : ActionUIViewConstruction {
             }
 
             if (template != null) {
+                // A Group template: each child its own row of the column ([templateRowSlots]).
+                val slots = templateRowSlots(template)
                 templateRows(element.id).forEachIndexed { rowIndex, row ->
-                    TemplateHelper.BuildTemplateRow(
-                        template = template, row = row, parentID = element.id, rowIndex = rowIndex,
-                    )
+                    slots.forEach { slot ->
+                        TemplateHelper.BuildTemplateRow(
+                            template = slot, row = row, parentID = element.id, rowIndex = rowIndex,
+                        )
+                    }
                 }
             } else {
                 element.children.orEmpty().forEach { child ->

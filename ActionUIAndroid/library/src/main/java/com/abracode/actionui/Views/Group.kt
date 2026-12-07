@@ -103,6 +103,17 @@ internal fun rowSlots(children: List<ActionUIElement>): List<ActionUIElement> =
     stackSlots(children, liveGroupChildren(), liveTemplateRows(), sectionsAsGroups = false)
 
 /**
+ * What a container builds for each of its template rows: the template, or, when the template is a Group (with no
+ * template of its own), one single-child copy of it per child ([stackSlots]), each a row of its own with the
+ * Group's modifiers. SwiftUI's ForEach of a Group in a List makes each of the Group's views a row, and the Group's
+ * modifiers (contextMenu, swipeActions, overlay) apply to each. Built in one row's Box, the children were stacked
+ * on top of each other.
+ */
+internal fun templateRowSlots(template: ActionUIElement): List<ActionUIElement> =
+    if (template.type == "Group" && template.template == null) stackSlots(listOf(template), sectionsAsGroups = false)
+    else listOf(template)
+
+/**
  * Whether [element] is one stack slot as it is: a registered view that [stackSlots] keeps whole (not a Group,
  * a Section laid out as one, an EmptyView or a Table). A stack's own template rows take a slot each only then.
  */

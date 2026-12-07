@@ -212,12 +212,16 @@ object DisclosureGroup : ActionUIViewConstruction {
             if (!expanded) return@Column
             val template = element.template
             if (template != null) {
+                // A Group template: a row per child for each content row ([templateRowSlots]).
+                val slots = templateRowSlots(template)
                 templateRows(element.id).forEachIndexed { rowIndex, row ->
-                    FormRow(template, indent = indent + ROW_INDENT) {
-                        TemplateHelper.BuildTemplateRow(
-                            template = template, row = row, parentID = element.id, rowIndex = rowIndex,
-                            baseModifier = if (formRowFills(template)) Modifier.fillMaxWidth() else Modifier,
-                        )
+                    slots.forEach { slot ->
+                        FormRow(slot, indent = indent + ROW_INDENT) {
+                            TemplateHelper.BuildTemplateRow(
+                                template = slot, row = row, parentID = element.id, rowIndex = rowIndex,
+                                baseModifier = if (formRowFills(slot)) Modifier.fillMaxWidth() else Modifier,
+                            )
+                        }
                     }
                 }
             } else {

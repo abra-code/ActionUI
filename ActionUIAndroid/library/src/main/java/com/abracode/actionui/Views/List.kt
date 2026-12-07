@@ -179,13 +179,19 @@ object ListView : ActionUIViewConstruction {
             when {
                 template != null -> {
                     val rows = templateRows(element.id)
+                    // A Group template makes a row per child for each content row ([templateRowSlots]); the rows of
+                    // one content row are selected together, as SwiftUI tags each of them with the row's id.
+                    val slots = templateRowSlots(template)
                     LazyColumn(state = listState, modifier = listModifier) {
-                        itemsIndexed(rows) { index, row ->
+                        items(rows.size * slots.size) { flatIndex ->
+                            val index = flatIndex / slots.size
+                            val slot = slots[flatIndex % slots.size]
+                            val row = rows[index]
                             SelectableRow(selectable, selected = selection == row, onClick = { onSelect(index, row) }) {
-                                FormRow(template) {
+                                FormRow(slot) {
                                     TemplateHelper.BuildTemplateRow(
-                                        template = template, row = row, parentID = element.id, rowIndex = index,
-                                        baseModifier = if (formRowFills(template)) Modifier.fillMaxWidth() else Modifier,
+                                        template = slot, row = row, parentID = element.id, rowIndex = index,
+                                        baseModifier = if (formRowFills(slot)) Modifier.fillMaxWidth() else Modifier,
                                     )
                                 }
                             }
