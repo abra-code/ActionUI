@@ -111,15 +111,7 @@ app.run()
 
 ## License
 
-ActionUI is licensed under the PolyForm Small Business License 1.0.0 — free for personal projects, open source, education, internal tools, and qualifying small businesses (fewer than 100 people **and** under ~$1.3M adjusted revenue). Larger commercial use requires a paid license — contact me for details.
+ActionUI is licensed under the PolyForm Small Business License 1.0.0 — free for personal projects, open source, education, internal tools, and qualifying small businesses (fewer than 100 people **and** under ~$1.3M adjusted revenue).
 
-## Contribution-ware
+Larger commercial use requires a paid license — contact me for details. Free or low fee license may be granted for interesting projects which don't meet the PolyForm Small Business License criteria - at author's discretion.
 
-To encourage adoption, a free license will be granted to companies not meeting the small business criteria but making a **significant** contribution to the project. The contribution classification:
-- trivial (bug fix, minor docs),
-- non-trivial (new view/modifier, tests, examples),
-- significant (major feature, architecture, language adapter, 10+ non-trivial contributions).
-
-## Contributing
-
-By contributing you agree that your contribution may be included in commercial license without compensation or royalties. If you cannot accept these terms, do not contribute.
