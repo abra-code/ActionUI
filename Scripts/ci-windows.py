@@ -203,6 +203,8 @@ PREVIEW_OPTIONS = {
                      "--forbid-action", "empty.changed", "--forbid-action", "filled.changed"],
     "FormSections": [],
     "FormColumns": [],
+    # A Group's children are the Form's rows: their titles end at the Form's label column (seen in the PNG).
+    "FormGroups": [],
     "Grids": [],
     # A long Text in a Grid wraps in its column (each cell's height measured at its column's width), so the Grid takes
     # the 328 points inside the window's padding, not the Text's unwrapped width.
@@ -500,6 +502,13 @@ PREVIEW_OPTIONS = {
     "Shapes": [],
     "GreedyRows": [],
     "NestedStacks": [],
+    # A nested HStack whose first or last view is a Spacer gets no default spacing on that side, as in SwiftUI (the
+    # layout parity fixtures hstack-*-spacer-*): 200 less the two 40-wide Colors, less 8 on each side that is not a
+    # Spacer's edge; padding hides the edge (104), a Group around the stack does not. HStacks: a VStack's default
+    # spacing is 0 in ActionUI, so the rule shows only across. --expect-width runs on x64 only (REAL_INPUT_OPTIONS);
+    # on Arm64 the frames the preview prints show the widths.
+    "SpacerEdges": ["--expect-width", "4", "120", "--expect-width", "9", "112", "--expect-width", "15", "104",
+                    "--expect-width", "22", "120"],
     "ScrollShare": ["280", "260", "--scroll", "3", "0", "40"],
     "Controls": ["--invoke", "3", "--expect-action", "button.pressed",
                  "--on-action", "button.pressed", "2", "Pressed through UI Automation"],

@@ -1,0 +1,28 @@
+{
+  "type": "VStack", "id": 1, "properties": {"spacing": 8, "padding": 16, "alignment": "leading"},
+  "children": [
+    {"type": "HStack", "id": 2, "properties": {"frame": {"width": 200, "height": 20}}, "children": [
+      {"type": "Color", "id": 3, "properties": {"color": "#FF0000", "frame": {"width": 40, "height": 20}}},
+      {"type": "HStack", "id": 4, "children": [{"type": "Spacer", "id": 5, "properties": {"minLength": 0}}]},
+      {"type": "Color", "id": 6, "properties": {"color": "#0000FF", "frame": {"width": 40, "height": 20}}}
+    ]},
+    {"type": "HStack", "id": 7, "properties": {"frame": {"width": 200, "height": 20}}, "children": [
+      {"type": "Color", "id": 8, "properties": {"color": "#FF0000", "frame": {"width": 40, "height": 20}}},
+      {"type": "HStack", "id": 9, "properties": {"background": "#DDDDDD"}, "children": [
+        {"type": "Spacer", "id": 10, "properties": {"minLength": 0}},
+        {"type": "Color", "id": 11, "properties": {"color": "#00FF00", "frame": {"width": 20, "height": 20}}}
+      ]},
+      {"type": "Color", "id": 12, "properties": {"color": "#0000FF", "frame": {"width": 40, "height": 20}}}
+    ]},
+    {"type": "HStack", "id": 13, "properties": {"frame": {"width": 200, "height": 20}}, "children": [
+      {"type": "Color", "id": 14, "properties": {"color": "#FF0000", "frame": {"width": 40, "height": 20}}},
+      {"type": "HStack", "id": 15, "properties": {"padding": 4}, "children": [{"type": "Spacer", "id": 16, "properties": {"minLength": 0}}]},
+      {"type": "Color", "id": 17, "properties": {"color": "#0000FF", "frame": {"width": 40, "height": 20}}}
+    ]},
+    {"type": "HStack", "id": 18, "properties": {"frame": {"width": 200, "height": 20}}, "children": [
+      {"type": "Color", "id": 19, "properties": {"color": "#FF0000", "frame": {"width": 40, "height": 20}}},
+      {"type": "Group", "id": 21, "children": [{"type": "HStack", "id": 22, "children": [{"type": "Spacer", "id": 23, "properties": {"minLength": 0}}]}]},
+      {"type": "Color", "id": 24, "properties": {"color": "#0000FF", "frame": {"width": 40, "height": 20}}}
+    ]}
+  ]
+}

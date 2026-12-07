@@ -1,0 +1,11 @@
+{
+  "type": "Form", "id": 1, "properties": {"padding": 16},
+  "children": [
+    {"type": "TextField", "id": 2, "properties": {"title": "Name", "prompt": "A row of the Form"}},
+    {"type": "Group", "id": 3, "children": [
+      {"type": "Toggle", "id": 4, "properties": {"title": "Notifications in a Group", "isOn": true}},
+      {"type": "LabeledContent", "id": 5, "properties": {"title": "Version"}, "children": [{"type": "Text", "id": 6, "properties": {"text": "1.0"}}]}
+    ]},
+    {"type": "Text", "id": 7, "properties": {"text": "Every title ends at one column, the Group's two included"}}
+  ]
+}

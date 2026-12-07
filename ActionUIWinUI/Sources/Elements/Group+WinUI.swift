@@ -20,9 +20,10 @@
  Not yet: the boxes laid out among the stack's own children (Linux does): a Spacer in a Group shares
  the stack's room with the Group's siblings as one of the Group's children, not as the stack's; in a
  ZStack, the children overlaid (a column for now); in an HSplitView or a VSplitView each child a pane
- of its own, and in a Grid's row each child a column of its own (the Group is one pane, one cell); in
- a Form, its controls as the Form's rows, their titles in the Form's label column (the Group is one
- row without a title).
+ of its own, and in a Grid's row each child a column of its own (the Group is one pane, one cell).
+
+ In a Form, each child is a row of the Form, its title in the Form's label column (FormColumn), as on
+ Linux; the Group's padding does not move the column yet (Linux moves it; Form+WinUI.swift, Not yet).
 */
 
 import CWinUI
@@ -130,12 +131,17 @@ extension Group: ActionUIWinUIRenderer {
             let grows = boxed(child, geometry)
             let spacerMinimum = child.element.type == "Spacer" ? (Spacer.Props(child.properties).minLength ?? Spacer.defaultMinLength) : nil
             items.append(StackLayout.Item(view: box.panel.object, spacerMinimum: spacerMinimum, expansion: grows.expansion, cap: grows.cap,
-                                          compressible: grows.compression))
+                                          compressible: grows.compression, node: child))
         }
         let gone = state.boxes.filter { boxes[$0.key] == nil }.map(\.value)
         state.boxes = boxes
         state.hasUpdated = true
         state.stack.setItems(items)
+        // In a Form its children are rows, which may have changed without its size (a new box has no
+        // inset yet): the Form works its column out again (FormColumn), as for a Section's rows.
+        if let form = FormColumn.form(of: node) {
+            StackViews.stack(of: form)?.invalidate()
+        }
         // After the stack let go of them: their children may be put in other boxes.
         for box in gone {
             release(box)

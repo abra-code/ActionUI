@@ -2,10 +2,10 @@
 /*
  Form on WinUI: laid out as macOS lays out a Form (its columns style; measured on macOS 27 for the
  Linux renderer): a column of its rows, 8 points apart and aligned to its leading edge, as large as its
- rows unless one of them fills, and centered in its parent like a VStack. A Section's rows are laid out
- as the Form's own (Section+WinUI).
+ rows unless one of them fills, and centered in its parent like a VStack. A Section's rows, and a Group's
+ children, are laid out as the Form's own (Section+WinUI, Group+WinUI).
  The titles of its LabeledContent, Picker, DatePicker, Stepper, switch Toggle, TextField and SecureField
- rows (a Section's too) end at a label column as wide as the widest title, and every row's content starts
+ rows (a Section's and a Group's too) end at a label column as wide as the widest title, and every row's content starts
  8 points after it: a titled row is moved so its title ends at the column (its own title, gap and
  control kept: a frame on it holds all three, as on macOS), and a row without a title (a Text, a Button,
  a checkbox Toggle, a Section's header) starts 8 after it (FormColumn, as the Linux renderer's
@@ -91,17 +91,24 @@ extension Form: ActionUIWinUIRenderer {
         }
     }
 
-    /// The rows of `node` (a Form or a Section) in `stack`: a Section's header and rows are the Form's.
+    /// The rows of `node` (a Form, a Section or a Group) in `stack`: a Section's header and rows and a
+    /// Group's children are the Form's.
     private static func collect(_ node: RenderNode, _ stack: StackLayout, into rows: inout [Row]) {
-        // A Section's rows: its children, or its template instances.
-        let children = node.orderedChildren + ((node.state as? SectionState)?.stack.templateRows.nodes ?? [])
+        let group = node.state as? GroupState
+        // The rows: the children, or the template instances.
+        let rowsStack = (node.state as? SectionState)?.stack ?? group?.stack
+        let children = node.orderedChildren + (rowsStack?.templateRows.nodes ?? [])
         for child in children {
-            guard let view = child.outerView else { continue }
+            // A Group's stack holds the box it puts around each child (Group+WinUI).
+            let view: WinUIObject? = if let group { group.boxes[ObjectIdentifier(child)]?.panel.object } else { child.outerView }
+            guard let view else { continue }
             if let section = child.state as? SectionState {
                 if !(section.shownHeader ?? "").isEmpty {
                     rows.append(Row(view: section.header, stack: section.stack, labeled: nil))
                 }
                 collect(child, section.stack, into: &rows)
+            } else if let childGroup = child.state as? GroupState {
+                collect(child, childGroup.stack, into: &rows)
             } else {
                 rows.append(Row(view: view, stack: stack, labeled: labeledLayout(child)))
             }
@@ -122,13 +129,18 @@ extension Form: ActionUIWinUIRenderer {
         }
     }
 
-    /// Whether `node` is a row of a Form (of the Form or of its Sections): a switch, a TextField and a
+    /// Whether `node` is a row of a Form (of the Form or of its Sections and Groups): a switch, a TextField and a
     /// SecureField then show their title in its label column. Read when the element is made.
     static func isRow(_ node: RenderNode) -> Bool {
+        form(of: node) != nil
+    }
+
+    /// The Form `node` is a row of (of the Form or of its Sections and Groups), else nil.
+    static func form(of node: RenderNode) -> RenderNode? {
         var parent = node.parent
-        while let current = parent, current.element.type == "Section" {
+        while let current = parent, current.element.type == "Section" || current.element.type == "Group" {
             parent = current.parent
         }
-        return parent?.element.type == "Form"
+        return parent?.element.type == "Form" ? parent : nil
     }
 }

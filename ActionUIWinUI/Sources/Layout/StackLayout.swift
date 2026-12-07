@@ -18,7 +18,8 @@
    A ScrollView along its scroll axis can be made smaller than its content, to its padding and
    frame minimum, as in SwiftUI (two of them share the space), and is measured for the length it
    gets (layoutChildren).
- - Default spacing (none given) is 8, and 0 next to a Spacer, as SwiftUI's; a given spacing is used
+ - Default spacing (none given) is 8, and 0 next to a Spacer's edge (a Spacer, or a nested stack along
+   the axis that starts or ends with one: spacerAtEdge), as SwiftUI's; a given spacing is used
    everywhere.
  - The stack asks for its children's lengths and gaps along the axis (all it is offered when it
    holds a child that expands along it) and its widest child across.
@@ -74,6 +75,8 @@ final class StackLayout {
         /// WinUI's cap (WinUIObject.measureRequested); a fixed frame turns compression off
         /// (RenderNode.compression).
         var compressible: Expansion = []
+        /// The child's node, for its Spacer edges (spacerAtEdge); nil for an item that is no element's.
+        weak var node: RenderNode?
     }
 
     let axis: Axis
@@ -117,6 +120,7 @@ final class StackLayout {
     /// Makes the panel hold `items`, in order; asks for a new layout when the children or their
     /// order changed.
     func setItems(_ newItems: [Item]) {
+        let edgesBefore = spacerEdges()
         let current = items.map { ObjectIdentifier($0.view) }
         let wanted = newItems.map { ObjectIdentifier($0.view) }
         let spacersChanged = items.map(\.spacerMinimum) != newItems.map(\.spacerMinimum)
@@ -138,8 +142,21 @@ final class StackLayout {
             }
         }
         if current != wanted || spacersChanged {
-            panel.invalidateLayout()
+            // A Spacer's edge that came or went (HStack { Spacer; Color } made HStack { Color; Spacer })
+            // moves the gaps of the stack around this one (spacerAtEdge) although this one's size may stay
+            // the same, and WinUI then goes no further up (LayoutPanel.invalidateLayoutAndAncestors).
+            if spacerEdges() != edgesBefore {
+                panel.invalidateLayoutAndAncestors()
+            } else {
+                panel.invalidateLayout()
+            }
         }
+    }
+
+    /// Whether the first child's leading edge and the last child's trailing edge are a Spacer's
+    /// (spacerAtEdge).
+    private func spacerEdges() -> [Bool] {
+        [items.first.map { spacerAtEdge($0, leading: true) } ?? false, items.last.map { spacerAtEdge($0, leading: false) } ?? false]
     }
 
     /// Asks for a new layout, after the spacing or the alignment changed.
@@ -361,8 +378,49 @@ final class StackLayout {
         return (sizes, crossSizes, gaps)
     }
 
+    /// The spacing between neighbors: none next to a Spacer's edge when the stack was given no
+    /// spacing (spacerAtEdge), else the spacing given or the default. `children` are the items'.
     private func gaps(_ children: [StackChild]) -> [Int] {
-        StackSolver.gaps(children, spacing: StackSolver.length(spacing ?? Self.defaultSpacing), isDefaultSpacing: spacing == nil)
+        let length = StackSolver.length(spacing ?? Self.defaultSpacing)
+        guard children.count > 1 else { return [] }
+        guard spacing == nil, children.count == items.count else {
+            return StackSolver.gaps(children, spacing: length, isDefaultSpacing: spacing == nil)
+        }
+        return (1..<items.count).map { index in
+            spacerAtEdge(items[index - 1], leading: false) || spacerAtEdge(items[index], leading: true) ? 0 : length
+        }
+    }
+
+    private func spacerAtEdge(_ item: Item, leading: Bool) -> Bool {
+        if item.spacerMinimum != nil { return true }
+        guard let node = item.node else { return false }
+        return Self.spacerAtEdge(node, axis: axis, leading: leading)
+    }
+
+    /// Whether `node`'s leading (else trailing) edge along `axis` is a Spacer's, so that a stack given
+    /// no spacing puts none on that side of it, as SwiftUI does: a Spacer, or a stack along the same
+    /// axis (or a Group, laid out along it) whose first (last) child is such. Measured on macOS and
+    /// iOS: an HStack holding only a Spacer gets no spacing in an HStack
+    /// (hstack-spacer-only-stack-no-spacing); HStack { Spacer; Color } none before it and the default
+    /// after it, HStack { Color; Spacer } the reverse (hstack-nested-spacer-leading-edge,
+    /// hstack-nested-spacer-trailing-edge); padding or a frame hides the edge, a background does not
+    /// (hstack-padded-nested-spacer-edge, hstack-framed-nested-spacer-edge,
+    /// hstack-background-nested-spacer-edge). The nested stack still shares the room as any
+    /// expanding child (a real Spacer's place in the order stays its own). As on Linux and Android.
+    static func spacerAtEdge(_ node: RenderNode, axis: Axis, leading: Bool) -> Bool {
+        let type = node.element.type
+        if type == "Spacer" { return true }
+        guard type == "Group" || type == (axis == .horizontal ? "HStack" : "VStack") else { return false }
+        let modifiers = BaseModifiers(node.properties)
+        if modifiers.frame != nil { return false }
+        switch modifiers.padding {
+        case nil, .uniform(0), .edges(top: 0, leading: 0, bottom: 0, trailing: 0): break
+        default: return false
+        }
+        // The children, or the template instances (one or the other is empty).
+        let children = (node.orderedChildren + node.templateNodes).filter { !$0.takesNoPlace }
+        guard let edge = leading ? children.first : children.last else { return false }
+        return spacerAtEdge(edge, axis: axis, leading: leading)
     }
 
     private func measure(_ available: ActionUIWinUISize) -> ActionUIWinUISize {
@@ -408,6 +466,6 @@ final class StackLayout {
         guard !child.takesNoPlace, let view = child.outerView else { return nil }
         let spacerMinimum = child.element.type == "Spacer" ? (Spacer.Props(child.properties).minLength ?? Spacer.defaultMinLength) : nil
         return StackLayout.Item(view: view, spacerMinimum: spacerMinimum, expansion: child.expansion, cap: child.caps,
-                                compressible: child.compression)
+                                compressible: child.compression, node: child)
     }
 }
