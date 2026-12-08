@@ -266,13 +266,24 @@
    sharing the rest (measured on macOS: hstack-larger-minimum-first, 50 and 150 of 200 beside a minWidth 150 Color).
    With flex-basis auto the minimum is added on top of an even share of the rest, so a frame box that sets its own
    minimum starts from 0, as a Color does, its minimum a floor. Only that box: basis 0 on any filling child would
-   collapse one with no minimum (a List with padding) in a stack sized by its content, and on a nested HStack it lets
-   rigid content overflow the row (a nested stack of a 260-wide Color beside another gets 200 of 400, measured on
-   macOS 268). Only in an HStack, and not inside a ScrollView along its axis (or both), where SwiftUI gives each child
-   its ideal width; in a VStack a basis of 0 collapses content wherever the column is sized by its content. The :where
-   adds no specificity. */
+   collapse one with no minimum (a List with padding) in a stack sized by its content, and a nested HStack takes it
+   only with its content as its minimum (below), or rigid content overflows the row (a nested stack of a 260-wide
+   Color beside another would get 200 of 400, measured on macOS 268). Only in an HStack, and not inside a ScrollView
+   along its axis (or both), where SwiftUI gives each child its ideal width; in a VStack a basis of 0 collapses content
+   wherever the column is sized by its content. The :where adds no specificity. */
 .aui-hstack > .aui-frame-box.aui-expands-w[style*="min-width"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)),
 .aui-hstack > .aui-group > .aui-frame-box.aui-expands-w[style*="min-width"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) { flex-basis: 0; }
+/* A nested HStack that fills starts from 0 too, its content its minimum (min-width auto), so a Spacer's minimum in it
+   is not added to its share (measured on macOS: nested-unbounded-spacer, 200 and 200 of 400 where flex-basis auto gave
+   204 and 196) and rigid content still keeps its length (a nested stack holding a 260-wide Color gets 268 of 400). */
+.aui-hstack > .aui-hstack.aui-expands-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)),
+.aui-hstack > .aui-group > .aui-hstack.aui-expands-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) { flex-basis: 0; min-width: auto; }
+/* Not its content's minimum where that holds a text field, a Table or a horizontal ScrollView: CSS counts a field at
+   its default width and a scroll view at its content's, where SwiftUI shrinks them, so the row overflowed (a stack
+   of a TextField and a Button beside a Color in 200: SwiftUI 100 and 100, the web 233 from -17). It keeps the even
+   share and its content shrinks in it. */
+.aui-hstack > .aui-hstack.aui-expands-w:has(.aui-textfield, .aui-securefield, .aui-table-scroll, .aui-scroll:not(.aui-scroll-vertical)),
+.aui-hstack > .aui-group > .aui-hstack.aui-expands-w:has(.aui-textfield, .aui-securefield, .aui-table-scroll, .aui-scroll:not(.aui-scroll-vertical)) { min-width: 0; }
 .aui-hstack > .aui-expands-h, .aui-hstack > .aui-group > .aui-expands-h { align-self: stretch; }
 .aui-zstack > .aui-expands-w, .aui-zstack > .aui-group > .aui-expands-w, .aui-frame-box > .aui-expands-w { justify-self: stretch; }
 .aui-zstack > .aui-expands-h, .aui-zstack > .aui-group > .aui-expands-h, .aui-frame-box > .aui-expands-h { align-self: stretch; }

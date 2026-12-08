@@ -1,9 +1,9 @@
 // Tests for how an HStack shares among a child with its own minimum and a nested filling HStack (theme.css), as SwiftUI
 // shares (measured on macOS: hstack-larger-minimum-first, nested-unbounded-spacer): they start from 0 (flex-basis 0),
-// so a minimum is a floor, not an addition to an even share. Not inside a ScrollView along the axis, where SwiftUI
-// gives each child its ideal width, and not in a VStack, where a column sized by its content collapses a basis-0 child;
-// there only an HStack that fills its height through its Dividers starts from 0, its content its minimum
-// (divider-hstack-height).
+// so a minimum is a floor, not an addition to an even share; the nested HStack keeps its content as its minimum. Not
+// inside a ScrollView along the axis, where SwiftUI gives each child its ideal width, and not in a VStack, where a
+// column sized by its content collapses a basis-0 child; there only an HStack that fills its height through its
+// Dividers starts from 0, its content its minimum (divider-hstack-height).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,10 +16,6 @@ const notInScroll = String.raw`:not\(:where\(\.aui-scroll:not\(\.aui-scroll-vert
 test("a framed minimum starts from 0 in an HStack, outside a horizontal ScrollView", () => {
     assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-frame-box\.aui-expands-w\[style\*="min-width"\]${notInScroll},`));
     assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-group > \.aui-frame-box\.aui-expands-w\[style\*="min-width"\]${notInScroll} \{ flex-basis: 0; \}`));
-});
-
-test("no basis 0 for a nested filling HStack: rigid content would overflow the row", () => {
-    assert.doesNotMatch(css, /\.aui-hstack > (\.aui-group > )?\.aui-hstack\.aui-expands-w[^{,]*[,{][^}]*flex-basis: 0/);
 });
 
 test("no basis 0 for a framed minimum or a nested filling stack in a VStack", () => {
@@ -45,4 +41,20 @@ test("an HStack filling its height only through a Divider shares a VStack with i
     assert.ok(!filled.classList.contains("aui-fills-height-by-dividers"), "a Color that fills too is not only a Divider");
     // Only where no other child fills the height with a basis of its content (mixed with basis auto it shares worse).
     assert.match(css, /:where\(\.aui-vstack:not\(:has\(> \.aui-expands-h:not\(\.aui-fills-height-by-dividers\)[^{]*\)\)\)\) > \.aui-fills-height-by-dividers\.aui-fills-height-by-dividers,/);
+});
+
+// Its minimum must be its content's (min-width auto), or rigid content overflows the row (a nested stack of a 260-wide
+// Color beside another gets 268 of 400 on macOS).
+test("a nested filling HStack starts from 0 with its content as its minimum, not in a horizontal ScrollView", () => {
+    assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-hstack\.aui-expands-w${notInScroll},`));
+    assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-group > \.aui-hstack\.aui-expands-w${notInScroll} \{ flex-basis: 0; min-width: auto; \}`));
+});
+
+// CSS counts a text field at its default width and a horizontal ScrollView or a Table at its content's, where SwiftUI
+// shrinks them: with that as its minimum a nested stack of a TextField and a Button beside a Color in 200 overflowed
+// the row (233 wide from -17; macOS 100 and 100).
+test("a nested filling HStack holding a text field, Table or horizontal ScrollView keeps a minimum of 0", () => {
+    const holds = String.raw`:has\(\.aui-textfield, \.aui-securefield, \.aui-table-scroll, \.aui-scroll:not\(\.aui-scroll-vertical\)\)`;
+    assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-hstack\.aui-expands-w${holds},`));
+    assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-group > \.aui-hstack\.aui-expands-w${holds} \{ min-width: 0; \}`));
 });

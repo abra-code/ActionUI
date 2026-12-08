@@ -120,7 +120,6 @@ final class WebLayoutParityTests: XCTestCase {
         "ignoressafearea-fixed-at-edges": "ignoressafearea",
         "labeledcontent-long-title-shares-row": "wrapwidth",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
-        "nested-unbounded-spacer": "minimum",
         "table-empty-in-vstack": "minimum",
         "table-empty-padded-in-vstack": "minimum",
     ]
