@@ -34,7 +34,8 @@ register("Group", {
         // SwiftUI applies a Group's padding and frame to each child, which then sits in the parent's layout (measured
         // on macOS: group-padding-per-child, group-frame-per-child), so each child gets its own frame box with them,
         // a child the host inserts later too (the binding's wrap). The runtime paint and effect appliers reach every
-        // box (auiPaintsChildren); the Group's interactions stay on the Group node, which every child's events reach.
+        // box (auiPaintsChildren), and the Group's tap, hover, drop, help and context menu are wired on each box
+        // (applyViewModifiers, then node.auiWireChild for a child inserted later), as SwiftUI makes each child a target.
         if (!needsFrameBox(properties)) {
             buildFlatChildren(node, element, ctx);
             return node;
@@ -44,6 +45,7 @@ register("Group", {
             delete node.auiFrameBox;
             // An EmptyView stays empty in its box, as buildElementView marks a framed one.
             if (child.classList.contains("aui-empty") || child.classList.contains("aui-wraps-empty")) box.classList.add("aui-wraps-empty");
+            node.auiWireChild?.(box);
             return box;
         };
         node.auiPaintsChildren = true;

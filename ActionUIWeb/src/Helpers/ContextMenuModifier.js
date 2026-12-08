@@ -28,39 +28,54 @@ const LONG_PRESS_MS = 500; // touch hold to open (the platform long-press conven
 // Attaches a context menu to `node` when the element declares a non-empty `contextMenu`
 // subview array, otherwise a no-op. Called from ModifierResolver.applyViewModifiers, so
 // any view inherits it. A `contextMenuPreview` subview (optional) renders above the items.
-export function applyContextMenu(node, element, properties, ctx) {
+// `owner` is the element's node when `node` is one of several targets of its menu (each
+// child's box of a framed Group): the panel and its preview are built once per owner and
+// opened next to the target that asked, so the preview's ids are not mounted twice.
+export function applyContextMenu(node, element, properties, ctx, owner = node) {
     const items = element.subviews?.contextMenu;
     // An Apple context menu IS its action list; a preview with no items is not one.
     if (!Array.isArray(items) || items.length === 0) return;
-    const previewElement = element.subviews?.contextMenuPreview ?? null;
 
-    const panel = document.createElement("div");
-    panel.className = "aui-menu-items aui-context-menu";
-    panel.setAttribute("role", "menu");
+    let menu = owner.auiContextMenu;
+    if (!menu) {
+        const panel = document.createElement("div");
+        panel.className = "aui-menu-items aui-context-menu";
+        panel.setAttribute("role", "menu");
+        // The controller of the target the panel last opened at; an item closes that one.
+        menu = { panel, current: null };
+        const dismiss = () => menu.current?.close();
 
-    const controller = makeFloatingPanel(panel, node, { containmentRoots: [node] });
-    const dismiss = () => controller.close();
-
-    // The preview subtree (when present): an arbitrary element rendered as-is, above the
-    // items. Built through the registry (ctx.build), so it is a real view, not interpreted.
-    if (previewElement) {
-        const preview = document.createElement("div");
-        preview.className = "aui-context-menu-preview";
-        preview.appendChild(ctx.build(previewElement));
-        panel.appendChild(preview);
-    }
-
-    // The action items: real elements interpreted as menu rows (Button -> a row that fires
-    // its actionID and dismisses, Divider, Section), reusing Menu's interpretation exactly.
-    for (const item of items) {
-        for (const itemNode of buildMenuChildNodes(item, ctx, dismiss)) {
-            panel.appendChild(itemNode);
+        // The preview subtree (when present): an arbitrary element rendered as-is, above the
+        // items. Built through the registry (ctx.build), so it is a real view, not interpreted.
+        const previewElement = element.subviews?.contextMenuPreview ?? null;
+        if (previewElement) {
+            const preview = document.createElement("div");
+            preview.className = "aui-context-menu-preview";
+            preview.appendChild(ctx.build(previewElement));
+            panel.appendChild(preview);
         }
+
+        // The action items: real elements interpreted as menu rows (Button -> a row that fires
+        // its actionID and dismisses, Divider, Section), reusing Menu's interpretation exactly.
+        for (const item of items) {
+            for (const itemNode of buildMenuChildNodes(item, ctx, dismiss)) {
+                panel.appendChild(itemNode);
+            }
+        }
+
+        // Top-layer sibling (escapes ancestor overflow); rootNode is not set yet at build
+        // time, so the live renderer lands it on document.body (a test passes rootNode).
+        (ctx.model.rootNode ?? document.body).appendChild(panel);
+        owner.auiContextMenu = menu;
     }
 
-    // Top-layer sibling (escapes ancestor overflow); rootNode is not set yet at build
-    // time, so the live renderer lands it on document.body (a test passes rootNode).
-    (ctx.model.rootNode ?? document.body).appendChild(panel);
+    const controller = makeFloatingPanel(menu.panel, node, { containmentRoots: [node] });
+    // Shows the panel at this target, closing it first where another target opened it.
+    const showHere = () => {
+        if (menu.current !== controller) menu.current?.close();
+        menu.current = controller;
+        controller.show();
+    };
 
     // Suppress the host's NATIVE long-press behaviour so only our menu shows. On desktop
     // `preventDefault()` on contextmenu (below) cancels the browser menu, but iOS Safari's
@@ -79,7 +94,7 @@ export function applyContextMenu(node, element, properties, ctx) {
     // browser that fires BOTH the timer AND `contextmenu` (modern iOS / Android) opens once
     // instead of the two paths fighting - a toggle here would close the just-opened menu.
     // Dismiss is outside-click / Escape (makeFloatingPanel), so opening need not toggle.
-    const open = () => { cancelPress(); controller.show(); };
+    const open = () => { cancelPress(); showHere(); };
 
     // Right-click (desktop) + long-press where the browser fires `contextmenu` (modern
     // iOS/Android): suppress the browser's own menu and open ours.
@@ -91,7 +106,7 @@ export function applyContextMenu(node, element, properties, ctx) {
     // Long-press fallback (touch): a stationary hold opens the menu; movement / release cancels.
     node.addEventListener("touchstart", () => {
         cancelPress();
-        pressTimer = setTimeout(() => { pressTimer = null; controller.show(); }, LONG_PRESS_MS);
+        pressTimer = setTimeout(() => { pressTimer = null; showHere(); }, LONG_PRESS_MS);
     }, { passive: true });
     node.addEventListener("touchend", cancelPress, { passive: true });
     node.addEventListener("touchmove", cancelPress, { passive: true });

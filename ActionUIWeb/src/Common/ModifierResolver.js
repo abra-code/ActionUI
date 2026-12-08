@@ -344,7 +344,10 @@ const PROPERTY_APPLIERS = {
             }
         }
     },
-    help: (node, value) => { (node.auiFrameBox ?? node).title = typeof value === "string" ? value : ""; },
+    // On the boxes the help tag was wired on (each child's box of a framed Group, wireInteractions).
+    help: (node, value) => {
+        for (const target of paintTargets(node)) target.title = typeof value === "string" ? value : "";
+    },
     disabled: (node, value) => {
         const on = value === true;
         node.classList.toggle("aui-disabled", on);
@@ -1084,9 +1087,45 @@ export function applyViewModifiers(node, element, properties, ctx) {
     }
 
     // The interactions cover the frame box when there is one: its padding and background are
-    // part of the view a tap, a hover, a drop or a help tag reaches, as on Apple.
-    const hit = node.auiFrameBox ?? node;
+    // part of the view a tap, a hover, a drop or a help tag reaches, as on Apple. A Group with
+    // padding or a frame gives each child its own box (Group.js), and SwiftUI makes each child a
+    // target of the Group's tap, hover, drop and context menu, so each box is wired: the Group
+    // node generates no box, so it cannot take keyboard focus. A child the host inserts later is
+    // wired as Group.js boxes it (node.auiWireChild).
+    const wire = (hit) => wireInteractions(hit, node, element, properties, ctx);
+    if (node.auiPaintsChildren) {
+        // An EmptyView's box (aui-wraps-empty) is no target: SwiftUI gives an EmptyView nothing to tap.
+        const wireChild = (box) => { if (!box.classList.contains("aui-wraps-empty")) wire(box); };
+        for (const box of node.children) wireChild(box);
+        node.auiWireChild = wireChild;
+    } else {
+        wire(node.auiFrameBox ?? node);
+    }
 
+    // onAppearActionID: SwiftUI `.onAppear` parity (Apple/Android fire it when the
+    // element enters composition; see ActionHookHelper.kt / View.swift). The web has
+    // no reactive lifecycle, so we fire once after the synchronous mount via a
+    // microtask - by then the node is in the DOM and the host's app.action handlers
+    // are registered (they run in the same synchronous task as presentWindow). viewID
+    // is the element id and context is null, matching the native hosts. Guarded per
+    // node so a rebuild of the same node fires at most once. (onDisappearActionID has
+    // no web element-unmount lifecycle yet; deferred.)
+    if (typeof properties.onAppearActionID === "string" && !node.dataset.auiAppeared) {
+        node.dataset.auiAppeared = "1";
+        const onAppearActionID = properties.onAppearActionID;
+        const viewID = element.id;
+        queueMicrotask(() => ctx.model.dispatchAction(onAppearActionID, viewID, 0, null, ctx.origin ?? HOST_ORIGIN));
+    }
+
+    // ignoresSafeArea: extend this view into the safe area (negative env() margins on the chosen
+    // edges). A no-op when absent/false, or on a non-notched / desktop screen (env() is 0).
+    applyIgnoresSafeArea(node, properties);
+}
+
+// The help tag, the tap (actionID, with its keyboard and accessibility half), hover, drop and
+// context menu of `node`, wired on `hit`: the node itself, its frame box, or one child's box of a
+// framed Group.
+function wireInteractions(hit, node, element, properties, ctx) {
     if (typeof properties.help === "string") hit.title = properties.help;
 
     // A view carrying an actionID is tappable as a whole - the way a rich cell wants to
@@ -1158,32 +1197,13 @@ export function applyViewModifiers(node, element, properties, ctx) {
         });
     }
 
-    // onAppearActionID: SwiftUI `.onAppear` parity (Apple/Android fire it when the
-    // element enters composition; see ActionHookHelper.kt / View.swift). The web has
-    // no reactive lifecycle, so we fire once after the synchronous mount via a
-    // microtask - by then the node is in the DOM and the host's app.action handlers
-    // are registered (they run in the same synchronous task as presentWindow). viewID
-    // is the element id and context is null, matching the native hosts. Guarded per
-    // node so a rebuild of the same node fires at most once. (onDisappearActionID has
-    // no web element-unmount lifecycle yet; deferred.)
-    if (typeof properties.onAppearActionID === "string" && !node.dataset.auiAppeared) {
-        node.dataset.auiAppeared = "1";
-        const onAppearActionID = properties.onAppearActionID;
-        const viewID = element.id;
-        queueMicrotask(() => ctx.model.dispatchAction(onAppearActionID, viewID, 0, null, ctx.origin ?? HOST_ORIGIN));
-    }
-
     applyHoverDrop(hit, element, properties, ctx);
 
     // contextMenu (any view): a right-click / long-press floating menu of action
     // items (Helpers/ContextMenuModifier.js). A no-op unless a valid contextMenu is
     // declared. The Apple parity is `.contextMenu`; the Android parity is the
     // long-press DropdownMenu.
-    applyContextMenu(hit, element, properties, ctx);
-
-    // ignoresSafeArea: extend this view into the safe area (negative env() margins on the chosen
-    // edges). A no-op when absent/false, or on a non-notched / desktop screen (env() is 0).
-    applyIgnoresSafeArea(node, properties);
+    applyContextMenu(hit, element, properties, ctx, node);
 }
 
 // UTType identifiers that the web treats as a plain-text drag (DataTransfer

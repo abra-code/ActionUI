@@ -67,8 +67,67 @@ test("a framed Group's paint and interactions reach every child", async () => {
     const { applyElementProperty } = await import("../src/Common/ModifierResolver.js");
     const group = build({ type: "Group", id: 2, properties: { padding: 10, background: "blue", actionID: "tap" }, children: [color(3), color(4)] });
     assert.ok(group.children.every((box) => box.style.backgroundColor), "the background on each box");
-    assert.ok(group.children.every((box) => box.getAttribute("role") !== "button"), "no one box takes the tap");
-    assert.equal(group.getAttribute("role"), "button", "the Group node, which every child's events reach, takes it");
+    assert.ok(group.children.every((box) => box.getAttribute("role") === "button" && box.tabIndex === 0), "each box takes the tap and keyboard focus");
+    assert.notEqual(group.getAttribute("role"), "button", "not the Group node, which generates no box");
     applyElementProperty(group, "opacity", 0.5, makeLogger());
     assert.deepEqual(group.children.map((box) => box.style.opacity), ["0.5", "0.5"]);
+});
+
+test("each child box of a framed Group dispatches the Group's action, a child inserted later too", () => {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    const dispatched = [];
+    model.dispatchAction = (actionID, viewID, viewPartID) => dispatched.push([actionID, viewID, viewPartID]);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const element = ActionUIElement.fromObject({ type: "Group", id: 2, properties: { padding: 10, actionID: "tap", help: "Tip" }, children: [color(3), color(4)] }, logger);
+    const group = buildElementView(element, ctx);
+    model.containerBindings.get(2).children.insert(buildElementView(ActionUIElement.fromObject(color(5), logger), ctx), 5, 2);
+    assert.equal(group.children.length, 3);
+    for (const box of group.children) {
+        assert.equal(box.getAttribute("role"), "button");
+        assert.equal(box.title, "Tip");
+        box.fire("click");
+    }
+    assert.deepEqual(dispatched, [["tap", 2, 0], ["tap", 2, 0], ["tap", 2, 0]], "one dispatch per tap, with the Group's id");
+    group.children[2].fire("keydown", { key: "Enter" });
+    assert.equal(dispatched.length, 4, "Enter on a focused box taps it");
+});
+
+test("a framed Group's help and context menu: a runtime help reaches each box, one menu panel opens at the box asked", async () => {
+    const { applyElementProperty } = await import("../src/Common/ModifierResolver.js");
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.rootNode = document.createElement("div");
+    model.dispatchAction = () => {};
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const element = ActionUIElement.fromObject({
+        type: "Group", id: 2, properties: { padding: 10, help: "Tip" },
+        contextMenu: [{ type: "Button", id: 10, properties: { title: "Open", actionID: "open" } }],
+        contextMenuPreview: { type: "Text", id: 9, properties: { text: "Preview" } },
+        children: [color(3), color(4)],
+    }, logger);
+    const group = buildElementView(element, ctx);
+    model.rootNode.appendChild(group);
+    model.containerBindings.get(2).children.insert(buildElementView(ActionUIElement.fromObject(color(5), logger), ctx), 5, 2);
+    applyElementProperty(group, "help", "New", logger);
+    assert.deepEqual(group.children.map((box) => box.title), ["New", "New", "New"], "the box's title, not a stale one, shows");
+
+    const panels = model.rootNode.children.filter((n) => n.classList.contains("aui-context-menu"));
+    assert.equal(panels.length, 1, "one panel and one preview (id 9) for every box, a later one too");
+    global.document.documentElement = { clientWidth: 800, clientHeight: 600 };
+    for (const box of group.children) box.getBoundingClientRect = () => ({ top: 10, left: 10, right: 60, bottom: 30, width: 50, height: 20 });
+    const [first, , last] = group.children;
+    first.fire("contextmenu", { preventDefault() {} });
+    assert.ok(panels[0].classList.contains("is-open"));
+    last.fire("contextmenu", { preventDefault() {} });
+    assert.ok(panels[0].classList.contains("is-open"), "opened again at the other box");
+    panels[0].children.find((n) => n.classList.contains("aui-menu-item")).fire("click");
+    assert.ok(!panels[0].classList.contains("is-open"), "an item closes it, whichever box opened it");
+});
+
+test("an EmptyView's box in a framed Group takes no tap", () => {
+    const group = build({ type: "Group", id: 2, properties: { padding: 10, actionID: "tap" }, children: [color(3), { type: "EmptyView", id: 4 }] });
+    assert.equal(group.children[0].getAttribute("role"), "button");
+    assert.ok(group.children[1].classList.contains("aui-wraps-empty"));
+    assert.notEqual(group.children[1].getAttribute("role"), "button", "no focusable empty button");
 });
