@@ -5,8 +5,9 @@
 // GridRow (an array of cell elements), supplied under the top-level `rows` key
 // (the array-of-arrays named container, routed by ActionUIElement). Rendered as
 // CSS `display:grid`; every cell is placed by explicit `grid-row`/`grid-column`
-// so cells line up into columns the way SwiftUI's Grid aligns GridRows, even
-// when rows have different lengths (the column count is the longest row).
+// (InsertionHelper.placeGridCells) so cells line up into columns the way
+// SwiftUI's Grid aligns GridRows, even when rows have different lengths (the
+// column count is the most shown cells in a row). An EmptyView takes no cell.
 //
 // Properties (mirroring Grid.swift):
 //   alignment          9-way (topLeading … bottomTrailing) → place-items, the
@@ -17,7 +18,7 @@
 import { register } from "../Common/ActionUIRegistry.js";
 import { DEFAULT_SPACING } from "../Common/StackAxis.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
-import { gridRowsBinding } from "../Helpers/InsertionHelper.js";
+import { gridRowsBinding, placeGridCells } from "../Helpers/InsertionHelper.js";
 
 // 9-way alignment → [align-items (block/vertical), justify-items (inline/horizontal)].
 const PLACE_ITEMS = {
@@ -58,26 +59,22 @@ register("Grid", {
 
     buildView: (element, properties, ctx) => {
         const rows = element.subviews?.rows ?? [];
-        const columnCount = rows.reduce((max, row) => Math.max(max, row.length), 0);
 
         const node = document.createElement("div");
         node.className = "aui-grid aui-grid-explicit";
-        node.style.gridTemplateColumns = `repeat(${Math.max(columnCount, 1)}, auto)`;
         node.style.columnGap = `${properties.horizontalSpacing ?? DEFAULT_SPACING}px`;
         node.style.rowGap = `${properties.verticalSpacing ?? DEFAULT_SPACING}px`;
         const [alignItems, justifyItems] = PLACE_ITEMS[properties.alignment] ?? PLACE_ITEMS.center;
         node.style.alignItems = alignItems;
         node.style.justifyItems = justifyItems;
 
-        const cellRows = rows.map((row, rowIndex) => row.map((cell, columnIndex) => {
+        const cellRows = rows.map((row) => row.map((cell) => {
             const cellNode = ctx.build(cell);
-            // Explicit placement keeps columns aligned across uneven rows
-            // (CSS auto-placement would backfill short rows into the gaps).
-            cellNode.style.gridRow = String(rowIndex + 1);
-            cellNode.style.gridColumn = String(columnIndex + 1);
             node.appendChild(cellNode);
             return cellNode;
         }));
+        const columnCount = placeGridCells(cellRows);
+        node.style.gridTemplateColumns = `repeat(${Math.max(columnCount, 1)}, auto)`;
 
         // The rows container for insertRow: a new row's cells are placed and the
         // explicit grid coordinates reflow. A cell wider than the declared column

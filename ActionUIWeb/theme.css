@@ -344,6 +344,8 @@
    LazyVGrid grows down (template-columns), LazyHGrid across (template-rows +
    auto-flow:column), Grid is explicit GridRows. */
 .aui-grid { display: grid; }
+/* An EmptyView with a frame or padding takes no cell either (ActionUIRegistry.js, placeGridCells). */
+.aui-grid > .aui-wraps-empty { display: none; }
 
 /* Form containers. All five reuse the stack flex rules (.aui-vstack /
    .aui-hstack) for direction and Divider orientation; these classes add the

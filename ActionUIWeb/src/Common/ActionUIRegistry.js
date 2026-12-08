@@ -167,5 +167,10 @@ export function buildElementView(element, ctx) {
     // A `toolbar` / `navigationTitle` wraps the node in screen chrome (a top bar
     // + optional bottom bar). The data-aui-id stays on the inner node, so host
     // addressing (value/state/scroll) is unaffected by the wrap.
-    return wrapWithToolbar(searched, element, properties, ctx);
+    const outer = wrapWithToolbar(searched, element, properties, ctx);
+    // An EmptyView (or a Link / ShareLink with nothing to show) stays empty with a frame or padding around it: in a
+    // Grid it takes no cell (measured on macOS 27.2 by a reviewer, grid-emptyview-takes-no-cell with a frame or padding
+    // added). The outermost wrapper says so, for the Grid's placement and theme.css.
+    if (outer !== node && node.classList.contains("aui-empty")) outer.classList.add("aui-wraps-empty");
+    return outer;
 }

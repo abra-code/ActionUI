@@ -104,6 +104,27 @@ export function interpretiveFlatBinding(insertChild, removeChild, initialIds = [
     };
 }
 
+// Places a Grid's cell nodes by explicit row and column, so cells line up into columns even when rows have different
+// lengths (CSS auto-placement would backfill short rows). As in SwiftUI, an EmptyView (aui-empty, or aui-wraps-empty
+// on the wrapper of one with a frame or padding) takes no cell, and a row of nothing but EmptyViews takes no row and
+// no row spacing (measured on macOS: grid-emptyview-takes-no-cell, grid-emptyview-row-takes-no-row). Returns the
+// column count, the most cells a row shows.
+export function placeGridCells(rows) {
+    let rowNumber = 0;
+    let columnCount = 0;
+    for (const row of rows) {
+        const shown = row.filter((cell) => !cell.classList?.contains("aui-empty") && !cell.classList?.contains("aui-wraps-empty"));
+        if (shown.length === 0) continue;
+        rowNumber += 1;
+        shown.forEach((cell, column) => {
+            cell.style.gridRow = String(rowNumber);
+            cell.style.gridColumn = String(column + 1);
+        });
+        columnCount = Math.max(columnCount, shown.length);
+    }
+    return columnCount;
+}
+
 // A rows-container binding over a Grid `node` (display:grid). Cells are placed by
 // explicit grid-row/grid-column so columns line up across uneven rows (CSS
 // auto-placement would backfill short rows into the gaps); inserting/removing a
@@ -113,14 +134,7 @@ export function interpretiveFlatBinding(insertChild, removeChild, initialIds = [
 // the Swift note - removing a cell removes only that cell.
 export function gridRowsBinding(node, initialRows) {
     const rows = initialRows.map((row) => [...row]); // [[cellNode]]
-    const reflow = () => {
-        rows.forEach((row, r) => {
-            row.forEach((cell, c) => {
-                cell.style.gridRow = String(r + 1);
-                cell.style.gridColumn = String(c + 1);
-            });
-        });
-    };
+    const reflow = () => placeGridCells(rows);
     return {
         shape: ContainerShape.ROWS,
         rowCount() {
