@@ -58,5 +58,9 @@ test("a LabeledContent is an HStack with the default spacing, and an empty title
     assert.deepEqual(title.auiExtent, { w: { kind: "fixed", value: 0 }, h: { kind: "fixed", value: 0 } });
     const named = build("LabeledContent", { title: "Name" });
     assert.equal(named.querySelectorAll(".aui-labeled-content-title")[0].auiExtent, undefined, "its text decides");
-    assert.match(css, /\.aui-form \.aui-labeled-content-title \{ flex: 1; \}/, "the title flexes only in a Form");
+    assert.match(css, /\.aui-form \.aui-labeled-content-title \{ flex: 1 1 auto; \}/,
+        "the title flexes only in a Form, from its text's width");
+    assert.doesNotMatch(css, /\.aui-labeled-content-title[^{]*\{[^}]*white-space: nowrap/, "a long title wraps, as SwiftUI's");
+    assert.match(css, /\.aui-labeled-content\.aui-labeled-content > :not\(\.aui-labeled-content-title\),[^{]*\{ flex-shrink: 1000000; \}/,
+        "the content shrinks before the title wraps");
 });
