@@ -10,7 +10,7 @@
 #     with the Swift runtime linked in: the demo actionui-demo-<version>-linux-<arch>.tar.gz and the MCP server
 #     actionui-mcp-<mcp version>-linux-<arch>.tar.gz. Scripts/check-linux-glibc-floor.sh checks that they need
 #     no newer C library than Debian 13's (glibc 2.41).
-#   macOS: Scripts/release-macos.sh without its signing steps (the demo apps, the viewer and the agent skill in
+#   macOS: Scripts/release-macos.sh without its signing steps (the demo apps, the viewer, the verifier and the agent skill in
 #     ActionUI-Demo_<version>_macos_unsigned.zip, the browser demo in ActionUIWeb-Web_<version>.zip), and the MCP
 #     server staged as for its installer, actionui-mcp-<mcp version>-macos-unsigned.zip. The signed and notarized
 #     macOS files are made on a Mac with release-macos.sh and a Developer ID, and the MCP installer documents.
