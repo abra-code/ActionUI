@@ -71,6 +71,13 @@ export function buildElementView(element, ctx) {
         ...ctx,
         viewParentType: ctx.parentType,
         parentType: element.type === "Group" ? ctx.parentType : element.type,
+        // The rows of a Form are the views in it, or in a Section or Group in it (formRows); the view learns whether it
+        // is one (viewInFormRow). On macOS a row's title (a Picker or TextField's, empty too) goes in the Form's label
+        // column (ModifierResolver.placeFormRows).
+        viewInFormRow: ctx.formRows === true,
+        // labelsHidden reaches the view's own label and every one inside it, as SwiftUI's environment value does.
+        labelsHidden: ctx.labelsHidden === true || properties.labelsHidden === true,
+        formRows: element.type === "Form" || ((element.type === "Section" || element.type === "Group") && ctx.formRows === true),
     };
     childCtx.build = (child) => buildElementView(child, childCtx);
     const node = construction.buildView(element, properties, childCtx);

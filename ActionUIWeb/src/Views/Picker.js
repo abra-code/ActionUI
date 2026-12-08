@@ -127,7 +127,13 @@ register("Picker", {
 
         // Optional leading label, shown when "title" is present (Form-style),
         // reusing the shared labeled-field layout.
-        if (properties.title) {
+        // In a Form row the label is kept when empty: on macOS it still makes the Form's label column
+        // (ModifierResolver.placeFormRows). Hidden labels (labelsHidden) leave the title as the accessible name only.
+        if (ctx.labelsHidden) {
+            if (properties.title) select.setAttribute("aria-label", properties.title);
+            return select;
+        }
+        if (properties.title || ctx.viewInFormRow) {
             const wrapper = document.createElement("label");
             wrapper.className = "aui-labeled-field";
             const label = document.createElement("span");
@@ -191,7 +197,9 @@ function buildRadioGroup(element, properties, ctx, sections, initial) {
     if (properties.horizontalRadioGroupLayout === true) {
         fieldset.classList.add("aui-picker-radio-horizontal");
     }
-    if (properties.title) {
+    // Hidden labels (labelsHidden) leave the title as the accessible name only.
+    if (properties.title && ctx.labelsHidden) fieldset.setAttribute("aria-label", properties.title);
+    if (properties.title && !ctx.labelsHidden) {
         const legend = document.createElement("legend");
         legend.className = "aui-picker-legend";
         legend.textContent = properties.title;
@@ -309,8 +317,9 @@ function buildSegmented(element, properties, ctx, items, initial) {
     }
 
     // Optional leading label (a <div>, not a <label>, since it groups several
-    // radios), reusing the shared labeled-field layout.
-    if (properties.title) {
+    // radios), reusing the shared labeled-field layout; hidden labels (labelsHidden) leave only the group's
+    // aria-label.
+    if (properties.title && !ctx.labelsHidden) {
         const wrapper = document.createElement("div");
         wrapper.className = "aui-labeled-field";
         const label = document.createElement("span");

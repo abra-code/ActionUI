@@ -530,7 +530,7 @@ test("frame box: the element types that fill their proposal in SwiftUI (measured
     assert.deepEqual(expansion("TextField"), [true, false]);
     assert.deepEqual(expansion("Text"), [false, false]);
     assert.deepEqual(expansion("Picker", { pickerStyle: "segmented" }), [false, false], "a segmented Picker keeps its content width on macOS");
-    assert.deepEqual(expansion("Form"), [true, false], "a Form fills through its fields");
+    assert.deepEqual(expansion("Form"), [false, false], "a Form hugs its rows on a desktop width, as on macOS");
     assert.deepEqual(expansion("LazyVGrid"), [true, false]);
     assert.deepEqual(expansion("LazyHStack"), [false, true]);
     assert.deepEqual(expansion("ScrollView"), [false, true], "a vertical ScrollView fills its scroll axis only");

@@ -149,7 +149,11 @@ register("DatePicker", {
         }
 
         // Leading label (title always present, default "Date"), reusing the shared
-        // labeled-field layout.
+        // labeled-field layout; hidden labels (labelsHidden) leave it as the accessible name only.
+        if (ctx.labelsHidden) {
+            input.setAttribute("aria-label", title);
+            return input;
+        }
         const wrapper = document.createElement("label");
         wrapper.className = "aui-labeled-field";
         const label = document.createElement("span");

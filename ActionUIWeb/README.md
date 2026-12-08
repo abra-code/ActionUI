@@ -242,17 +242,15 @@ space differently from SwiftUI's stacks:
   apply to each child, which stays in the parent stack, as in SwiftUI; a Section with no header in
   a stack, which otherwise lays out as a Group, still puts them on one box around its children,
   and so does a Group nested in a framed Group (SwiftUI frames each of its children).
-- **A Form is a single column.** macOS lines a Form's labels up in a trailing-aligned column with
-  the content beside it; the web stretches each LabeledContent row and puts its content at the
-  trailing edge. A macOS Form is also as wide as its rows and centered like a VStack, where the
-  web's fills its parent's width (`form-rows-hug`, `form-sections-add-no-space`). An empty control
-  title makes a column of 0 on macOS, so every row starts 8 points in; on the web there is no
-  column (`form-empty-control-title`, `form-empty-text-field-title`), nor for the titled controls
-  inside a stack row, which macOS lines up too (`form-nested-title-in-hstack`,
-  `form-nested-titles-average`). A macOS Form row also puts its title on its content's first text
-  baseline, so beside a Color the row is the title's descent taller
-  (`form-title-on-content-bottom`, `form-titled-rows-on-baselines`), and a row with text sits 5
-  points below a row without, not 8 (`form-text-row-spacing`).
+- **A Form lines up only its rows' own titles.** On a desktop width a Form lays out as on macOS: a
+  row's title (a LabeledContent's, or a Picker's or TextField's, an empty one too) in a column at
+  its trailing edge, on the content's baseline, the content in a column at its leading edge, the
+  Form as wide as its rows and centered unless a row fills (a phone width keeps the iOS
+  inset-grouped column). macOS also lines up the titled controls inside a stack row, averaging
+  them over a VStack's rows (`form-nested-title-in-hstack`, `form-nested-titles-average`); a long
+  title that wraps takes its whole column where macOS's is as wide as its longest line
+  (`form-long-title-column`, `form-long-title-wider-content-row`); and a row with text sits 5
+  points below a row without on macOS, not 8 (`form-text-row-spacing`).
 - **Wrapped text is as wide as its room.** A Text that wraps takes the whole width it wraps in,
   where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less: a
   LabeledContent's long title leaves its content 50 wide where macOS gives it 53

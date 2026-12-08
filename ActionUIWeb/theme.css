@@ -568,6 +568,53 @@
     .aui-form > .aui-section > .aui-section-header { padding-top: 10px; }
 }
 
+/* Desktop Form (macOS 27, measured: form-rows-hug, form-empty-control-title, form-title-on-content-bottom,
+   form-spacer-row): two columns, a title at the label column's trailing edge and the content at the content column's
+   leading edge, the title on the content's baseline; the Form hugs its columns unless a row fills, its rows 8 apart,
+   a Section adding no space and a Spacer row taking the spare height. ModifierResolver.placeFormRows marks the rows
+   and lists their track sizes. A phone keeps the iOS column above. */
+@media (min-width: 481px) {
+    .aui-form.aui-form {
+        display: grid;
+        grid-template-columns: [content] auto;
+        grid-template-rows: var(--aui-form-rows, none);
+        grid-auto-rows: auto;
+        justify-items: start;
+        align-items: start;
+        align-content: start;
+        gap: 8px;
+    }
+    .aui-form.aui-form.aui-form-titled { grid-template-columns: [label] auto [content] auto; }
+    .aui-form.aui-form.aui-expands-w { grid-template-columns: [content] minmax(0, 1fr); }
+    .aui-form.aui-form.aui-form-titled.aui-expands-w { grid-template-columns: [label] auto [content] minmax(0, 1fr); }
+    .aui-form .aui-form-contents.aui-form-contents { display: contents; }
+    .aui-form .aui-form-row.aui-form-row { grid-column: content; margin: 0; }
+    /* A Divider row is a horizontal rule across the content column, as a filling row is (measured on macOS 27). */
+    .aui-form .aui-form-row:is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider) { justify-self: stretch; }
+    .aui-form .aui-form-row:is(.aui-expands-h, .aui-fill-height, .aui-spacer) { align-self: stretch; }
+    .aui-form .aui-form-row.aui-form-row-titled {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: subgrid;
+        justify-items: start;
+        align-items: baseline;
+    }
+    .aui-form-row-titled > :is(.aui-labeled-content-title, .aui-field-label) { grid-column: label; justify-self: end; text-align: end; }
+    .aui-form-row-titled > :not(.aui-labeled-content-title, .aui-field-label) { grid-column: content; }
+    .aui-form-row-titled.aui-expands-w > :not(.aui-labeled-content-title, .aui-field-label),
+    .aui-form-row-titled > :is(.aui-expands-w, .aui-fill-width) { justify-self: stretch; }
+    /* A LabeledContent's several views, side by side in the content cell on one baseline (LabeledContent.js;
+       measured on macOS 27: two Colors bottom-aligned, 0 apart). */
+    .aui-labeled-content-body.aui-labeled-content-body { align-items: baseline; gap: 0; }
+    /* An empty title keeps a line, so its row is as tall as on macOS (the title's baseline on the content's). */
+    .aui-form-row-titled > :is(.aui-labeled-content-title, .aui-field-label):empty::before { content: "\200b"; }
+}
+/* An empty control title outside a desktop Form row takes no room (Picker.js keeps it in a Form row). */
+.aui-labeled-field > .aui-field-label:empty { display: none; }
+@media (min-width: 481px) {
+    .aui-form-row-titled > .aui-field-label.aui-field-label:empty { display: block; }
+}
+
 /* DisclosureGroup: native <details>/<summary>. The native disclosure marker
    leads the title (SwiftUI's chevron trails: accepted platform character).
    As macOS lays it out (disclosure-title-row, disclosure-vstack-children): the

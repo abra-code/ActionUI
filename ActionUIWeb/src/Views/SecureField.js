@@ -99,7 +99,13 @@ register("SecureField", {
 
         // Optional leading label, shown when "title" is present (Form-style),
         // reusing TextField's labeled-field layout.
-        if (properties.title) {
+        // In a Form row the label is kept when empty: on macOS it still makes the Form's label column
+        // (ModifierResolver.placeFormRows). Hidden labels (labelsHidden) leave the title as the accessible name only.
+        if (ctx.labelsHidden) {
+            if (properties.title) input.setAttribute("aria-label", properties.title);
+            return input;
+        }
+        if (properties.title || ctx.viewInFormRow) {
             const wrapper = document.createElement("label");
             wrapper.className = "aui-labeled-field";
             const label = document.createElement("span");

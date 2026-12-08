@@ -1,0 +1,123 @@
+// Tests for the desktop Form's two columns (ModifierResolver.placeFormRows, theme.css), as macOS lays a Form out
+// (measured: form-rows-hug, form-empty-control-title, form-title-on-content-bottom, form-spacer-row,
+// form-hidden-labels-no-column): a row's title goes in a label column, its content in a content column, a Section's
+// rows are the Form's, and a Spacer row takes the spare height. A phone width keeps the iOS column and fills.
+
+import { test, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { installDom, makeLogger } from "./dom-stub.mjs";
+
+let buildElementView, ActionUIModel, ActionUIElement, dom;
+
+before(async () => {
+    dom = installDom();
+    await import("../src/ActionUI.js"); // registers every view
+    ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
+    ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
+    ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+});
+beforeEach(() => { dom = installDom(); });
+
+function build(raw) {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const element = ActionUIElement.fromObject(raw, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    return buildElementView(element, ctx);
+}
+
+const color = (id, frame = { width: 20, height: 20 }) => ({ type: "Color", id, properties: { color: "red", frame } });
+const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+
+test("a Form without titles has one column, hugs its rows, and lists one track per row", () => {
+    const form = build({ type: "Form", id: 1, children: [color(2), { type: "Spacer", id: 3 }, color(4)] });
+    assert.ok(!form.classList.contains("aui-form-titled"));
+    assert.ok(!form.classList.contains("aui-expands-w"), "a Form hugs its rows on a desktop width");
+    assert.ok([...form.children].every((row) => row.classList.contains("aui-form-row")));
+    assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto minmax(0, 1fr) auto", "the Spacer row is flexible");
+});
+
+test("a titled row and an empty control title make the label column; a Section's rows are the Form's", () => {
+    const form = build({ type: "Form", id: 1, children: [
+        { type: "Section", id: 2, children: [color(3), { type: "Picker", id: 4, properties: { title: "", options: ["One"] } }] },
+        { type: "LabeledContent", id: 5, properties: { title: "Name" }, children: [color(6)] },
+    ] });
+    assert.ok(form.classList.contains("aui-form-titled"));
+    const section = form.children[0];
+    assert.ok(section.classList.contains("aui-form-contents"), "the Section adds no box of its own");
+    const picker = section.children[1];
+    assert.ok(picker.classList.contains("aui-labeled-field") && picker.classList.contains("aui-form-row-titled"), "the empty title is kept in a Form row");
+    assert.equal(picker.children[0].textContent, "");
+    assert.ok(form.children[1].classList.contains("aui-form-row-titled"));
+    assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto auto auto");
+});
+
+test("an empty control title outside a Form takes no wrapper", () => {
+    const stack = build({ type: "VStack", id: 1, children: [{ type: "Picker", id: 2, properties: { title: "", options: ["One"] } }] });
+    assert.equal(stack.children[0].tagName, "SELECT");
+});
+
+test("hidden labels make no column and leave the title as the accessible name", () => {
+    const form = build({ type: "Form", id: 1, children: [
+        color(2),
+        { type: "Picker", id: 3, properties: { title: "Picker title", labelsHidden: true, options: ["One", "Two"] } },
+        { type: "LabeledContent", id: 4, properties: { title: "Hidden" }, children: [color(5)] },
+    ], properties: {} });
+    assert.ok(form.classList.contains("aui-form-titled"), "the LabeledContent's title still makes the column");
+    const picker = form.children[1];
+    assert.equal(picker.tagName, "SELECT");
+    assert.equal(picker.getAttribute("aria-label"), "Picker title");
+    const hidden = build({ type: "Form", id: 1, properties: { labelsHidden: true }, children: [
+        { type: "LabeledContent", id: 4, properties: { title: "Hidden" }, children: [color(5)] },
+        { type: "TextField", id: 6, properties: { title: "Name" } },
+    ] });
+    assert.ok(!hidden.classList.contains("aui-form-titled"), "a Form's labelsHidden reaches every row");
+    assert.equal(hidden.children[0].children.length, 1, "the LabeledContent keeps only its content");
+});
+
+test("a Form fills the width on a phone, the iOS inset-grouped list", () => {
+    dom.setViewportWidth(390);
+    const form = build({ type: "Form", id: 1, children: [color(2)] });
+    assert.ok(form.classList.contains("aui-expands-w"));
+});
+
+test("the desktop grid rules are scoped to a desktop width", () => {
+    const start = css.indexOf("@media (min-width: 481px) {\n    .aui-form.aui-form {");
+    assert.ok(start > 0, "the Form grid is inside the desktop query");
+    assert.match(css.slice(start, start + 2000), /grid-template-rows: var\(--aui-form-rows, none\)/);
+    assert.match(css, /\.aui-form\.aui-form\.aui-form-titled \{ grid-template-columns: \[label\] auto \[content\] auto; \}/);
+});
+
+test("hidden labels reach the segmented and radio-group Pickers too", () => {
+    const stack = build({ type: "VStack", id: 1, properties: { labelsHidden: true }, children: [
+        { type: "Picker", id: 2, properties: { title: "Segments", pickerStyle: "segmented", options: ["One", "Two"] } },
+        { type: "Picker", id: 3, properties: { title: "Radios", pickerStyle: "radioGroup", options: ["One", "Two"] } },
+    ] });
+    const [segmented, radios] = stack.children;
+    assert.ok(segmented.classList.contains("aui-picker-segmented"), "no label wrapper");
+    assert.equal(segmented.getAttribute("aria-label"), "Segments");
+    assert.ok(![...radios.children].some((child) => child.tagName === "LEGEND"), "no legend");
+    assert.equal(radios.getAttribute("aria-label"), "Radios");
+});
+
+test("a Divider row is a rule across the content column on a desktop width", () => {
+    assert.match(css, /\.aui-form \.aui-form-row:is\(.*\.aui-divider\) \{ justify-self: stretch; \}/);
+});
+
+test("a LabeledContent's several views share one content cell in a Form row", () => {
+    const form = build({ type: "Form", id: 1, children: [
+        { type: "LabeledContent", id: 2, properties: { title: "Two" }, children: [color(3), color(4, { width: 30, height: 30 })] },
+    ] });
+    const row = form.children[0];
+    assert.equal(row.children.length, 2, "the title and one content cell");
+    const body = row.children[1];
+    assert.ok(body.classList.contains("aui-labeled-content-body"));
+    assert.deepEqual([...body.children].map((child) => child.children[0]?.dataset?.auiId ?? child.dataset.auiId), ["3", "4"]);
+    const outside = build({ type: "VStack", id: 1, children: [
+        { type: "LabeledContent", id: 2, properties: { title: "Two" }, children: [color(3), color(4)] },
+    ] });
+    assert.equal(outside.children[0].children.length, 3, "outside a Form the views stay the row's own");
+});

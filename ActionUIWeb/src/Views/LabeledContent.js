@@ -11,6 +11,7 @@
 
 import { register } from "../Common/ActionUIRegistry.js";
 import { StackAxis } from "../Common/StackAxis.js";
+import { markExpansion } from "../Common/ModifierResolver.js";
 
 register("LabeledContent", {
     valueType: "none",
@@ -38,9 +39,22 @@ register("LabeledContent", {
         if (title.textContent === "") {
             title.auiExtent = { w: { kind: "fixed", value: 0 }, h: { kind: "fixed", value: 0 } };
         }
-        node.appendChild(title);
+        // Hidden labels (labelsHidden) leave the content alone, as in SwiftUI.
+        if (!ctx.labelsHidden) node.appendChild(title);
 
-        for (const child of element.children()) {
+        // In a Form row the content is one cell of the Form's content column, its views side by side, 0 apart and
+        // on one baseline (measured on macOS 27), so several views go in one box of their own.
+        const children = element.children();
+        if (ctx.viewInFormRow && !ctx.labelsHidden && children.length > 1) {
+            const body = document.createElement("div");
+            body.className = "aui-stack aui-hstack aui-labeled-content-body";
+            body.dataset.auiAxis = StackAxis.Horizontal;
+            for (const child of children) body.appendChild(ctx.build(child));
+            markExpansion(body);
+            node.appendChild(body);
+            return node;
+        }
+        for (const child of children) {
             node.appendChild(ctx.build(child));
         }
         return node;

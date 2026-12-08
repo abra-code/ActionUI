@@ -98,7 +98,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// Fixtures the web renderer does not match yet, with the causes. A fixture that starts to
     /// match fails the test until it is removed here. ActionUIWeb/README.md describes them for
     /// users ("Known layout differences from SwiftUI"). The causes, found with this test:
-    /// - form: a Form fills its parent's width with its rows at the leading edge, where macOS's hugs its rows and is centered like a VStack; no label column
+    /// - form: a Form's label column holds only its rows' own titles, where macOS also lines up a titled control nested in a row (averaged over a VStack); a wrapped long title takes its whole column, where macOS's is as wide as its longest line; and a row with text sits 5 below a row without, not 8
     /// - grid: a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
     /// - lazygrid: a LazyVGrid in an HStack beside another view (a LazyHGrid in a VStack) takes the length its siblings leave and splits it evenly among its flexible tracks, where SwiftUI sizes it from what the stack first offers it, sometimes leaving room unused or making columns of different widths (42 and 94 in lazyvgrid-in-hstack-before-fixed)
@@ -110,19 +110,11 @@ final class WebLayoutParityTests: XCTestCase {
     private static let knownDifferences: [String: String] = [
         "disclosure-list-children": "recording",
         "divider-hstack-height": "minimum",
-        "form-empty-control-title": "form",
-        "form-empty-text-field-title": "form",
         "form-long-title-column": "form",
         "form-long-title-wider-content-row": "form",
         "form-nested-title-in-hstack": "form",
         "form-nested-titles-average": "form",
-        "form-rows-hug": "form",
-        "form-section-spacer": "form",
-        "form-sections-add-no-space": "form",
-        "form-spacer-row": "form",
         "form-text-row-spacing": "form",
-        "form-title-on-content-bottom": "form",
-        "form-titled-rows-on-baselines": "form",
         "grid-long-text-beside-flexible": "grid",
         "group-frame-ideal-hstack": "ideal",
         "groupbox-titled-capped-in-hstack": "text",

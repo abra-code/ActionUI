@@ -78,7 +78,13 @@ register("ColorPicker", {
 
         // Leading label, shown only when a title is present (default is empty),
         // reusing the shared labeled-field layout.
-        if (title) {
+        // In a Form row the label is kept when empty: on macOS it still makes the Form's label column
+        // (ModifierResolver.placeFormRows). Hidden labels (labelsHidden) leave the title as the accessible name only.
+        if (ctx.labelsHidden) {
+            if (title) input.setAttribute("aria-label", title);
+            return input;
+        }
+        if (title || ctx.viewInFormRow) {
             const wrapper = document.createElement("label");
             wrapper.className = "aui-labeled-field";
             const label = document.createElement("span");

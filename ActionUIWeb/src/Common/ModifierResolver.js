@@ -36,6 +36,7 @@
 
 import { HOST_ORIGIN } from "./TrustPolicy.js";
 import { StackAxis } from "./StackAxis.js";
+import { isCompactWidth } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
 import { applyIgnoresSafeArea } from "../Helpers/SafeAreaModifier.js";
 
@@ -519,12 +520,12 @@ function markBoxExtent(box) {
 // Measured on macOS 27 (a view hosted alone in a 600 x 400 window): GroupBox, a segmented Picker
 // and the circular ProgressView keep their content size; the lazy stacks and grids fill their
 // scroll axis only (LazyVStack and LazyVGrid the width, LazyHStack and LazyHGrid the height); a
-// ScrollView fills the axes it scrolls. A Form and a NavigationStack fill only through their
-// children (a Form with a TextField fills the width, a NavigationStack with a List fills both),
-// which this list cannot see, so they are taken as filling, their usual content.
+// ScrollView fills the axes it scrolls. A NavigationStack fills only through its children (with a
+// List it fills both), which this list cannot see, so it is taken as filling, its usual content.
+// A Form fills the width on a phone only (greedyAxes).
 const GREEDY_BOTH = new Set(["List", "Table", "MapEmbed", "Map", "WebView", "VideoPlayer", "Canvas", "GeometryReader",
     "TabView", "NavigationStack", "NavigationSplitView", "TextEditor"]);
-const GREEDY_WIDTH = new Set(["TextField", "SecureField", "Slider", "DisclosureGroup", "Form", "LazyVGrid", "LazyVStack"]);
+const GREEDY_WIDTH = new Set(["TextField", "SecureField", "Slider", "DisclosureGroup", "LazyVGrid", "LazyVStack"]);
 const GREEDY_HEIGHT = new Set(["LazyHGrid", "LazyHStack"]);
 
 // Marks an element whose type fills its proposal in SwiftUI (greedyAxes: the GREEDY_* lists and
@@ -568,6 +569,9 @@ function greedyAxes(type, properties) {
     if (GREEDY_BOTH.has(type)) return [true, true];
     if (GREEDY_WIDTH.has(type)) return [true, false];
     if (GREEDY_HEIGHT.has(type)) return [false, true];
+    // A Form fills the width on a phone, an iOS inset-grouped list; on macOS it hugs its rows unless one fills (measured
+    // on macOS 27, form-rows-hug), as a VStack does (placeFormRows).
+    if (type === "Form") return [isCompactWidth(), false];
     if (type === "ProgressView") {
         // A bar fills the width; SwiftUI's automatic style draws a spinner of its content size
         // (62 x 53 with a title, measured on macOS 27) while there is no progress.
@@ -629,6 +633,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     if (!node.classList.contains("aui-stack") && !zstack) return;
     beginPass(node);
     node.auiPass = { inset };
+    if (node.classList.contains("aui-form")) placeFormRows(node);
     const axis = zstack ? null : (node.dataset.auiAxis ?? null);
     let children = layoutChildren(node);
     if (!zstack) markSpacerEdges(node, axis, children);
@@ -668,6 +673,41 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         total += inset[a];
         setExtent(node, a, expands ? "cap" : "fixed", total);
     }
+}
+
+// A Form on macOS lays out its rows in two columns (measured on macOS 27: form-rows-hug, form-empty-control-title,
+// form-title-on-content-bottom): a row with a title (a LabeledContent, a Picker or TextField, whose title makes the
+// column even when empty) puts it in a label column at its trailing edge, and its content in a content column at
+// its leading edge, the title on the content's baseline; a row without one sits in the content column. The Form
+// hugs its columns unless a row fills, and its rows are 8 apart; a Section adds no space of its own, its rows are
+// the Form's (its header one of them), and a Spacer row takes the height the Form has to spare. So the Form is a CSS
+// grid on a desktop width (theme.css): each row is marked here, a titled row a subgrid across both columns, and the
+// rows' track sizes are listed in --aui-form-rows, a Spacer's flexible. Called by markExpansion, so again after a
+// view is inserted or removed. A phone width keeps the iOS inset-grouped column, which ignores the marks.
+const FORM_TITLES = ["aui-labeled-content-title", "aui-field-label"];
+function formRows(node) {
+    const rows = [];
+    for (const child of node.children) {
+        const contents = child.classList.contains("aui-group") || child.classList.contains("aui-section");
+        child.classList.toggle("aui-form-contents", contents);
+        if (contents) rows.push(...formRows(child));
+        else rows.push(child);
+    }
+    return rows;
+}
+function placeFormRows(form) {
+    const rows = formRows(form);
+    let titled = false;
+    for (const row of rows) {
+        // A LabeledContent or a control's labeled field, unless its labels are hidden (it then has no title).
+        const hasTitle = [...row.children].some((child) => FORM_TITLES.some((name) => child.classList?.contains(name)));
+        row.classList.add("aui-form-row");
+        row.classList.toggle("aui-form-row-titled", hasTitle);
+        titled ||= hasTitle;
+    }
+    form.classList.toggle("aui-form-titled", titled);
+    const tracks = rows.map((row) => (row.classList.contains("aui-spacer") ? "minmax(0, 1fr)" : "auto"));
+    form.style.setProperty("--aui-form-rows", tracks.length > 0 ? tracks.join(" ") : "none");
 }
 
 // A Grid (Grid.js) shares its size among its columns and rows as a stack shares its own (measured on macOS:
