@@ -8,13 +8,10 @@
 // (.aui-group in theme.css): the group box generates no box, so its children flow
 // into the enclosing stack/grid as if the Group were not there.
 //
-// Divergence: because the box is
-// layout-transparent, decoration/geometry modifiers placed on the Group itself
-// (background / padding / frame / cornerRadius) are NOT honored - there is no box
-// to paint. SwiftUI applies such modifiers to the grouped result; on the web wrap
-// the children in a VStack/HStack to decorate them as a unit. This is the same
-// box-model tradeoff that shapes the layout engine: a box cannot be both
-// layout-transparent and a decoration surface.
+// A Group's padding and frame (with the background, corner radius, opacity and effects the frame box carries) go on
+// each child, as SwiftUI applies them to each child: each child gets its own frame box. Without padding or a frame,
+// that paint is not honored, as the Group node draws nothing; wrap the children in a VStack/HStack to decorate them
+// as a unit. A Group nested in a framed Group gets one box around all its children, where SwiftUI frames each.
 //
 // Deferral: the data-driven `template` / setElementRows mode is deferred with the
 // insertion API, as on the stacks and lazy grids - only `children` renders today.
@@ -22,6 +19,7 @@
 import { register } from "../Common/ActionUIRegistry.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
+import { needsFrameBox, wrapWithFrameBox } from "../Common/ModifierResolver.js";
 
 register("Group", {
     valueType: "none",
@@ -33,7 +31,23 @@ register("Group", {
     buildView: (element, properties, ctx) => {
         const node = document.createElement("div");
         node.className = "aui-group";
-        buildFlatChildren(node, element, ctx);
+        // SwiftUI applies a Group's padding and frame to each child, which then sits in the parent's layout (measured
+        // on macOS: group-padding-per-child, group-frame-per-child), so each child gets its own frame box with them,
+        // a child the host inserts later too (the binding's wrap). The runtime paint and effect appliers reach every
+        // box (auiPaintsChildren); the Group's interactions stay on the Group node, which every child's events reach.
+        if (!needsFrameBox(properties)) {
+            buildFlatChildren(node, element, ctx);
+            return node;
+        }
+        const wrap = (child) => {
+            const box = wrapWithFrameBox(child, node, properties, ctx.logger);
+            delete node.auiFrameBox;
+            // An EmptyView stays empty in its box, as buildElementView marks a framed one.
+            if (child.classList.contains("aui-empty") || child.classList.contains("aui-wraps-empty")) box.classList.add("aui-wraps-empty");
+            return box;
+        };
+        node.auiPaintsChildren = true;
+        buildFlatChildren(node, element, ctx, { wrap });
         return node;
     },
 });

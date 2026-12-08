@@ -302,7 +302,9 @@ function containerActionDisabled(node) {
 const PROPERTY_APPLIERS = {
     // Opacity, scale and rotation come after the background and the clip on Apple, so with a
     // frame box they apply to the box (its padding and background fade and turn with the element).
-    opacity: (node, value) => { (node.auiFrameBox ?? node).style.opacity = typeof value === "number" ? String(value) : ""; },
+    opacity: (node, value) => {
+        for (const target of paintTargets(node)) target.style.opacity = typeof value === "number" ? String(value) : "";
+    },
     hidden: (node, value) => {
         const on = value === true;
         node.style.visibility = on ? "hidden" : "";
@@ -328,13 +330,14 @@ const PROPERTY_APPLIERS = {
         }
     },
     cornerRadius: (node, value) => {
-        const target = node.auiFrameBox ?? node;
-        if (typeof value === "number") {
-            target.style.borderRadius = `${value}px`;
-            target.style.overflow = "hidden";
-        } else {
-            target.style.borderRadius = "";
-            target.style.overflow = "";
+        for (const target of paintTargets(node)) {
+            if (typeof value === "number") {
+                target.style.borderRadius = `${value}px`;
+                target.style.overflow = "hidden";
+            } else {
+                target.style.borderRadius = "";
+                target.style.overflow = "";
+            }
         }
     },
     help: (node, value) => { (node.auiFrameBox ?? node).title = typeof value === "string" ? value : ""; },
@@ -347,22 +350,31 @@ const PROPERTY_APPLIERS = {
     },
     foregroundStyle: (node, value, logger) => { node.style.color = resolveColor(value, logger) ?? ""; },
     background: (node, value, logger) => {
-        (node.auiFrameBox ?? node).style.backgroundColor = resolveColor(value, logger) ?? "";
+        for (const target of paintTargets(node)) target.style.backgroundColor = resolveColor(value, logger) ?? "";
     },
     // The independent CSS `translate` / `rotate` / `scale` properties (not `transform`), recomputed
     // from the element's stored effects (applyTransformEffects), so an offset and an anchor stay
     // right and each animates on its own.
     scaleEffect: (node, value) => {
-        const target = node.auiFrameBox ?? node;
-        target.auiEffects = { ...(target.auiEffects ?? {}), scale: parseScale(value) };
-        applyTransformEffects(target, target.auiEffects);
+        for (const target of paintTargets(node)) {
+            target.auiEffects = { ...(target.auiEffects ?? {}), scale: parseScale(value) };
+            applyTransformEffects(target, target.auiEffects);
+        }
     },
     rotationEffect: (node, value) => {
-        const target = node.auiFrameBox ?? node;
-        target.auiEffects = { ...(target.auiEffects ?? {}), rotation: typeof value === "number" ? value : null };
-        applyTransformEffects(target, target.auiEffects);
+        for (const target of paintTargets(node)) {
+            target.auiEffects = { ...(target.auiEffects ?? {}), rotation: typeof value === "number" ? value : null };
+            applyTransformEffects(target, target.auiEffects);
+        }
     },
 };
+
+// The nodes a runtime paint or effect goes on: the frame box when there is one, else the element; for a framed Group,
+// the frame box of each child (Group.js), which carries the Group's padding, frame and paint.
+function paintTargets(node) {
+    if (node.auiPaintsChildren) return [...node.children];
+    return [node.auiFrameBox ?? node];
+}
 
 // Lets a view module contribute a runtime `setElementProperty` applier for a
 // property it reads inside its own buildView (e.g. Picker `options`). Apple/Android

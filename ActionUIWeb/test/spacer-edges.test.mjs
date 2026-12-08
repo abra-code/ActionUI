@@ -103,16 +103,19 @@ test("the default spacing cancels the gap on a marked side, once between two", (
     assert.match(css, /\.aui-vstack\.aui-default-spacing > :is\(\.aui-spacer, \.aui-spacer-top\),[^{]*\{ margin-block-start: -8px; \}/);
 });
 
-test("a framed Spacer, or a framed Group of Spacers, is a Spacer edge on every side", () => {
+test("a framed Spacer, also one framed through its Group, is a Spacer edge on every side", () => {
     const all = ["aui-spacer-leading", "aui-spacer-trailing", "aui-spacer-top", "aui-spacer-bottom"];
     assert.deepEqual(marks(build({ type: "Spacer", id: 1, properties: { frame: { width: 50 } } })), all);
-    assert.deepEqual(marks(build({ type: "Group", id: 1, properties: { frame: { width: 50 } }, children: [spacer(2)] })), all);
+    // A Group's frame goes on each child (Group.js), so each child's box is marked on its own.
+    const group = build({ type: "Group", id: 1, properties: { frame: { width: 50 } }, children: [spacer(2)] });
+    assert.deepEqual(marks(group), [], "the Group has no box of its own");
+    assert.deepEqual(marks(group.children[0]), all);
     const mixed = build({ type: "Group", id: 1, properties: { frame: { width: 50 } }, children: [spacer(2), color(3)] });
-    assert.deepEqual(marks(mixed), [], "a Group holding another view is not");
+    assert.deepEqual(marks(mixed.children[0]), all);
+    assert.deepEqual(marks(mixed.children[1]), [], "the other view's box is not");
     const withEmpty = build({ type: "Group", id: 1, properties: { frame: { width: 50 } }, children: [spacer(2), { type: "EmptyView", id: 3 }] });
-    assert.deepEqual(marks(withEmpty), all, "an EmptyView is no view");
-    const onlyEmpty = build({ type: "Group", id: 1, properties: { frame: { width: 50 } }, children: [{ type: "EmptyView", id: 3 }] });
-    assert.deepEqual(marks(onlyEmpty), []);
+    assert.deepEqual(marks(withEmpty.children[0]), all);
+    assert.ok(withEmpty.children[1].classList.contains("aui-wraps-empty"), "a framed EmptyView stays empty");
     const padded = build({ type: "Spacer", id: 1, properties: { padding: 4, frame: { width: 50 } } });
     assert.deepEqual(marks(padded), [], "padding gives a Spacer the default spacing again");
 });

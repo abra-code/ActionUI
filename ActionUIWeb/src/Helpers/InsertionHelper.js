@@ -54,14 +54,16 @@ export function flatContainerBinding(mount, initialSlots, options = {}) {
 // binding - the one-liner for the simple direct-child containers (the stacks,
 // the lazy grids, Form, GroupBox, Section). `options` are passed through to
 // flatContainerBinding (`wrap`, `prepare`). The `container` name defaults
-// to "children".
+// to "children". A `wrap` wraps the built children too, so a slot is the node in `mount` (a framed Group's frame
+// box around each child).
 export function buildFlatChildren(mount, element, ctx, options = {}) {
     const slots = [];
     for (const child of element.children()) {
         const childNode = ctx.build(child);
         if (options.prepare) options.prepare(childNode);
-        mount.appendChild(childNode);
-        slots.push({ id: child.id, dom: childNode });
+        const dom = options.wrap ? options.wrap(childNode, child.id) : childNode;
+        mount.appendChild(dom);
+        slots.push({ id: child.id, dom });
     }
     if (element.id > 0) {
         const binding = flatContainerBinding(mount, slots, options);

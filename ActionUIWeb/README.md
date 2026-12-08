@@ -223,7 +223,8 @@ space differently from SwiftUI's stacks:
   SwiftUI offers each an even share of what is left and gives 47 and 44, centered; flexbox gives
   51 and 44 (`hstack-ideal-exact-width`, and aligned by the frame: `hstack-ideal-exact-width-leading`,
   `vstack-ideal-exact-height-top`). 110 wide, SwiftUI gives 49 and
-  44 (`hstack-ideal-slightly-wider`). Offered at least 114, where the first even share covers 51
+  44 (`hstack-ideal-slightly-wider`; a Group framed 107 wide around such an HStack,
+  `group-frame-ideal-hstack`, gives 51 and 44 against SwiftUI's 47 and 44). Offered at least 114, where the first even share covers 51
   (as a VStack 400 wide offers its width), SwiftUI gives 51 and 44 too.
 - **A view of fixed size that ignores the safe area stays out from under a safe area inset.** A
   background, an overlay or a filling child that ignores the safe area reaches under the inset view
@@ -240,12 +241,10 @@ space differently from SwiftUI's stacks:
   `maxHeight` 20 is 38 tall in a 60-tall VStack, against SwiftUI's 20; a titled GroupBox holding
   a Color framed to `maxWidth` 100 takes 166 of a 300-wide HStack beside a Color, against
   SwiftUI's 110, `groupbox-titled-capped-in-hstack`).
-- **A Group's modifiers apply to the Group as a whole.** SwiftUI applies a Group's padding,
-  frame and paint to each child, which stays in the parent stack: in an HStack, a Group padded
-  10 holding two 20-wide Colors puts them at 10 and 50. The web puts them on one box around the
-  Group, which then stacks its children in a column (`group-padding-per-child`,
-  `group-frame-per-child`, `group-frame-ideal-hstack`). A Group with no such modifiers matches.
-  A Section with no header in a stack, which lays out as a Group, does the same.
+- **A header-less Section's modifiers apply to it as a whole.** A Group's padding and frame
+  apply to each child, which stays in the parent stack, as in SwiftUI; a Section with no header in
+  a stack, which otherwise lays out as a Group, still puts them on one box around its children,
+  and so does a Group nested in a framed Group (SwiftUI frames each of its children).
 - **A Form is a single column.** macOS lines a Form's labels up in a trailing-aligned column with
   the content beside it; the web stretches each LabeledContent row and puts its content at the
   trailing edge. A macOS Form is also as wide as its rows and centered like a VStack, where the
@@ -275,8 +274,7 @@ space differently from SwiftUI's stacks:
   `lazyvgrid-in-hstack-beside-flexible`, `lazyvgrid-in-hstack-between-capped`,
   `lazyvgrid-fixed-column-in-hstack-beside-capped`, `lazyhgrid-in-vstack-between-capped`,
   `vstack-default-spacing-around-lazyhgrid`, `hstack-nested-leaves-room-to-sibling`,
-  `hstack-nested-takes-less-than-share`). Padding on a Group in a LazyVGrid pads the Group, where
-  SwiftUI pads each of its cells (`lazyvgrid-group-padding-per-cell`).
+  `hstack-nested-takes-less-than-share`).
 - **A LazyVStack's expanding child shares its height.** SwiftUI's LazyVStack gives each child
   its ideal height (an unframed Color is 10) and does not grow along its axis. On the web a child
   that expands along the axis grows as in a VStack, sharing the height with the stack's siblings

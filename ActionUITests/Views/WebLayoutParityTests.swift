@@ -101,9 +101,8 @@ final class WebLayoutParityTests: XCTestCase {
     /// - padding: a view's own CSS padding is a floor under its flex share (flex-basis 0 cannot go below it), so ContentUnavailableView takes 316 of 600 where SwiftUI shares 300 and 300
     /// - form: a Form fills its parent's width with its rows at the leading edge, where macOS's hugs its rows and is centered like a VStack; no label column
     /// - grid: a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them
-    /// - group: a Group's padding or frame goes on one box around the whole Group, which lays its children out in a column, where SwiftUI applies them to each child in the parent stack
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
-    /// - lazygrid: a LazyVGrid in an HStack beside another view (a LazyHGrid in a VStack) takes the length its siblings leave and splits it evenly among its flexible tracks, where SwiftUI sizes it from what the stack first offers it, sometimes leaving room unused or making columns of different widths (42 and 94 in lazyvgrid-in-hstack-before-fixed); and padding on a Group in a LazyVGrid pads the Group, where SwiftUI pads each of its cells
+    /// - lazygrid: a LazyVGrid in an HStack beside another view (a LazyHGrid in a VStack) takes the length its siblings leave and splits it evenly among its flexible tracks, where SwiftUI sizes it from what the stack first offers it, sometimes leaving room unused or making columns of different widths (42 and 94 in lazyvgrid-in-hstack-before-fixed)
     /// - lazystack: the web's LazyVStack lays out as a VStack: a child that expands along its axis (an unframed Color) shares the stack's height with the stack's siblings, where SwiftUI gives it its ideal length (10) and the LazyVStack does not grow
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
@@ -131,9 +130,7 @@ final class WebLayoutParityTests: XCTestCase {
         "form-title-on-content-bottom": "form",
         "form-titled-rows-on-baselines": "form",
         "grid-long-text-beside-flexible": "grid",
-        "group-frame-ideal-hstack": "group",
-        "group-frame-per-child": "group",
-        "group-padding-per-child": "group",
+        "group-frame-ideal-hstack": "ideal",
         "groupbox-titled-capped-in-hstack": "text",
         "hstack-ideal-exact-width": "ideal",
         "hstack-min-width-overflows": "overflow",
@@ -146,7 +143,6 @@ final class WebLayoutParityTests: XCTestCase {
         "labeledcontent-long-title-shares-row": "wrapwidth",
         "lazyhgrid-in-vstack-between-capped": "lazygrid",
         "lazyvgrid-fixed-column-in-hstack-beside-capped": "lazygrid",
-        "lazyvgrid-group-padding-per-cell": "lazygrid",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "lazyvgrid-in-hstack-beside-flexible": "lazygrid",
         "lazyvgrid-in-hstack-between-capped": "lazygrid",

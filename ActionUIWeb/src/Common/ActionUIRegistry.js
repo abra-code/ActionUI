@@ -109,7 +109,8 @@ export function buildElementView(element, ctx) {
     }
     // The frame box first (padding, frame, background), so the interactions applyViewModifiers
     // wires cover it; it takes the element once the element's own wrappers are made.
-    const box = needsFrameBox(properties) ? makeFrameBox(node, properties, ctx.logger) : null;
+    // A Group's padding and frame go on each of its children instead (Group.js).
+    const box = needsFrameBox(properties) && element.type !== "Group" ? makeFrameBox(node, properties, ctx.logger) : null;
     applyViewModifiers(node, element, properties, ctx);
     // The `animation` modifier: arm a CSS transition on the element node so a later
     // visual mutation (e.g. setElementProperty, which mutates this same node) eases
