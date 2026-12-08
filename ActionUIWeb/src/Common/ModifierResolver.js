@@ -623,41 +623,53 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
 // (an unframed Color) is flexible, and the flexible columns take equal shares of what the others leave; every other
 // column is as wide as its widest cell. Rows likewise with heights. So a flexible track is minmax(0, 1fr) and any
 // other auto, a filling cell stretches across its track (theme.css), and the Grid expands where a track is
-// flexible. Where every cell's extent in an axis is known, the Grid's own follows: the widest cell of each column
-// plus the spacing (the tallest of each row for the height). Cells are placed first (placeGridCells); an EmptyView
-// has no track.
+// flexible. A Spacer makes no track flexible: a track of nothing but Spacers takes no room, and with the default
+// spacing no spacing either side of it, as a stack puts none beside a Spacer; a given spacing stays (measured on
+// macOS: grid-spacer-column-last, grid-spacer-row-last, grid-spacer-explicit-spacing, grid-spacer-mixed-lines).
+// CSS gaps are all one size, so the spacing is its own track between each two (placeGridCells puts the cells on the
+// odd lines). Where every cell's extent in an axis is known, the Grid's own follows: the widest cell of each column
+// plus the spacing (the tallest of each row for the height). An EmptyView has no track.
 function markGridTracks(node) {
+    // Placed again first: a view inserted into or removed from a Group in a row moves the cells after it.
+    node.auiPlaceCells?.();
     beginPass(node);
     node.auiPass = { inset: { w: 0, h: 0 } };
-    const cells = [...node.children].filter((cell) => !cell.classList?.contains("aui-empty")
+    const cells = layoutChildren(node).filter((cell) => !cell.classList?.contains("aui-empty")
         && !cell.classList?.contains("aui-wraps-empty"));
     const tracks = { w: [], h: [] };
     for (const cell of cells) {
-        const expands = expansionOf(cell, null);
-        // parseInt, as a browser may read the shorthand back as "1 / auto".
-        const index = { w: parseInt(cell.style.gridColumn, 10) - 1, h: parseInt(cell.style.gridRow, 10) - 1 };
+        const spacer = cell.classList?.contains("aui-spacer");
+        const expands = spacer ? [false, false] : expansionOf(cell, null);
+        // parseInt, as a browser may read the shorthand back as "1 / auto"; a cell is on line 2i + 1.
+        const index = { w: (parseInt(cell.style.gridColumn, 10) - 1) / 2, h: (parseInt(cell.style.gridRow, 10) - 1) / 2 };
         for (const [a, flexible] of [["w", expands[0]], ["h", expands[1]]]) {
             const i = index[a];
             if (!Number.isInteger(i) || i < 0) continue;
-            const track = (tracks[a][i] ??= { flexible: false, extents: [] });
+            const track = (tracks[a][i] ??= { flexible: false, spacersOnly: true, extents: [] });
             track.flexible ||= flexible;
-            track.extents.push(extentOf(cell, a, null));
+            track.spacersOnly &&= spacer;
+            track.extents.push(spacer ? { kind: "fixed", value: 0 } : extentOf(cell, a, null));
         }
     }
     for (const a of ["w", "h"]) {
-        const list = Array.from(tracks[a], (track) => track ?? { flexible: false, extents: [] });
+        const list = Array.from(tracks[a], (track) => track ?? { flexible: false, spacersOnly: false, extents: [] });
+        const spacing = node.auiGridSpacing?.[a] ?? { value: 0, given: true };
+        // A negative spacing is 0, as a negative CSS gap was: a negative track size would drop the whole template.
+        const gaps = list.slice(1).map((track, i) => (!spacing.given && (track.spacersOnly || list[i].spacersOnly) ? 0 : Math.max(spacing.value, 0)));
         const flexible = list.some((track) => track.flexible);
-        const template = list.map((track) => (track.flexible ? "minmax(0, 1fr)" : "auto")).join(" ");
+        const template = list.flatMap((track, i) => [
+            ...(i > 0 ? [`${gaps[i - 1]}px`] : []),
+            track.flexible ? "minmax(0, 1fr)" : "auto",
+        ]).join(" ");
         if (a === "w") node.style.gridTemplateColumns = template || "auto";
-        else node.style.gridTemplateRows = flexible ? template : "";
+        else node.style.gridTemplateRows = template;
         const extents = list.flatMap((track) => track.extents);
         if (extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
             if (flexible) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
             continue;
         }
-        const gap = parseFloat(a === "w" ? node.style.columnGap : node.style.rowGap) || 0;
         const sizes = list.map((track) => track.extents.reduce((most, e) => Math.max(most, e.value), 0));
-        const total = sizes.reduce((sum, size) => sum + size, 0) + gap * Math.max(list.length - 1, 0);
+        const total = [...sizes, ...gaps].reduce((sum, size) => sum + size, 0);
         setExtent(node, a, flexible ? "cap" : "fixed", total);
     }
 }

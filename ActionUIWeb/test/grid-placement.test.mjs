@@ -34,15 +34,18 @@ function build(raw) {
 
 const color = (id) => ({ type: "Color", id, properties: { color: "red" } });
 const empty = (id) => ({ type: "EmptyView", id });
-const cellOf = (grid, id) => grid.children.find((child) => child.dataset.auiId === String(id));
-const place = (cell) => [cell.style.gridRow, cell.style.gridColumn];
+// The child of `parent` that holds the view with `id`: the view itself, or the frame box around it.
+const holds = (node, id) => node.dataset?.auiId === String(id) || [...node.children].some((child) => holds(child, id));
+const cellOf = (parent, id) => parent.children.find((child) => holds(child, id));
+// A cell's row and column, counted from 1: the cells are on the odd grid lines, the spacing tracks between them.
+const place = (cell) => [cell.style.gridRow, cell.style.gridColumn].map((line) => String((parseInt(line, 10) + 1) / 2));
 
 test("an EmptyView takes no cell: the next view moves into its column", () => {
     const grid = build({ type: "Grid", id: 1, rows: [[empty(2), color(3)], [color(4), color(5)]] });
     assert.deepEqual(place(cellOf(grid, 3)), ["1", "1"]);
     assert.deepEqual(place(cellOf(grid, 4)), ["2", "1"]);
     assert.deepEqual(place(cellOf(grid, 5)), ["2", "2"]);
-    assert.equal(grid.style.gridTemplateColumns, "minmax(0, 1fr) minmax(0, 1fr)", "two columns, not three");
+    assert.equal(grid.style.gridTemplateColumns, "minmax(0, 1fr) 8px minmax(0, 1fr)", "two columns, not three");
 });
 
 test("an EmptyView with a frame or padding takes no cell either", () => {
@@ -51,9 +54,9 @@ test("an EmptyView with a frame or padding takes no cell either", () => {
         const wrapper = grid.children.find((child) => child.classList.contains("aui-wraps-empty"));
         assert.ok(wrapper, "the wrapper says it holds an EmptyView");
         assert.deepEqual(place(cellOf(grid, 3)), ["1", "1"]);
-        assert.equal(grid.style.gridTemplateColumns, "minmax(0, 1fr) minmax(0, 1fr)");
+        assert.equal(grid.style.gridTemplateColumns, "minmax(0, 1fr) 8px minmax(0, 1fr)");
     }
-    assert.match(css, /\.aui-grid > \.aui-wraps-empty \{ display: none; \}/);
+    assert.match(css, /\.aui-grid > \.aui-wraps-empty,[^{]*\{ display: none; \}/);
 });
 
 test("a row of nothing but EmptyViews takes no row", () => {
@@ -95,18 +98,18 @@ const sized = (id, width, height) => ({ type: "Color", id, properties: { color: 
 
 test("a column or row holding a filling cell is flexible, and the Grid fills that way", () => {
     const grid = build({ type: "Grid", id: 1, rows: [[sized(2, 50, 20), color(3)], [sized(4, 80, 30), sized(5, 30, 10)]] });
-    assert.equal(grid.style.gridTemplateColumns, "auto minmax(0, 1fr)");
-    assert.equal(grid.style.gridTemplateRows, "minmax(0, 1fr) auto");
+    assert.equal(grid.style.gridTemplateColumns, "auto 8px minmax(0, 1fr)");
+    assert.equal(grid.style.gridTemplateRows, "minmax(0, 1fr) 8px auto");
     assert.ok(grid.classList.contains("aui-expands-w") && grid.classList.contains("aui-expands-h"));
     assert.match(css, /\.aui-grid-explicit > \.aui-expands-w,[^{]*\{ justify-self: stretch; \}/);
-    assert.match(css, /\.aui-grid-explicit > \.aui-cap-width \{ width: 100%; \}/, "a capped cell is placed by the alignment, not stretched");
+    assert.match(css, /\.aui-grid-explicit > \.aui-cap-width,[^{]*\{ width: 100%; \}/, "a capped cell is placed by the alignment, not stretched");
     assert.match(css, /\.aui-hstack > :is\(\.aui-grid-explicit\.aui-expands-w, \.aui-expands-w:has\(> \.aui-grid-explicit\.aui-expands-w, > \.aui-frame-box > \.aui-grid-explicit\.aui-expands-w\)\),[^{]*\{ flex-basis: 0; min-width: auto; \}/);
 });
 
 test("a Grid of fixed-size cells keeps content-sized tracks and knows its size", () => {
     const grid = build({ type: "Grid", id: 1, properties: { horizontalSpacing: 4 }, rows: [[sized(2, 50, 20), sized(3, 100, 40)], [sized(4, 80, 30)]] });
-    assert.equal(grid.style.gridTemplateColumns, "auto auto");
-    assert.equal(grid.style.gridTemplateRows, "");
+    assert.equal(grid.style.gridTemplateColumns, "auto 4px auto");
+    assert.equal(grid.style.gridTemplateRows, "auto 8px auto");
     assert.ok(!grid.classList.contains("aui-expands-w") && !grid.classList.contains("aui-expands-h"));
     assert.deepEqual(grid.auiExtent, { w: { kind: "fixed", value: 80 + 4 + 100 }, h: { kind: "fixed", value: 40 + 8 + 30 } });
 });
@@ -117,11 +120,64 @@ test("a row inserted at runtime updates the tracks", () => {
     model.dispatchAction = () => {};
     const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
     const grid = buildElementView(ActionUIElement.fromObject({ type: "Grid", id: 1, rows: [[sized(2, 50, 20), sized(3, 30, 20)]] }, logger), ctx);
-    assert.equal(grid.style.gridTemplateColumns, "auto auto");
+    assert.equal(grid.style.gridTemplateColumns, "auto 8px auto");
     const binding = model.containerBindings.get(1).rows;
     binding.insertRow([buildElementView(ActionUIElement.fromObject(sized(4, 20, 20), logger), ctx),
         buildElementView(ActionUIElement.fromObject(color(5), logger), ctx)], 1);
-    assert.equal(grid.style.gridTemplateColumns, "auto minmax(0, 1fr)");
-    assert.equal(grid.style.gridTemplateRows, "auto minmax(0, 1fr)");
+    assert.equal(grid.style.gridTemplateColumns, "auto 8px minmax(0, 1fr)");
+    assert.equal(grid.style.gridTemplateRows, "auto 8px minmax(0, 1fr)");
     assert.ok(grid.classList.contains("aui-expands-w"));
+});
+
+// A Spacer makes no track flexible: a track of only Spacers takes no room and, with the default spacing, no spacing
+// either side; a given spacing stays (measured on macOS: grid-spacer-column-last, grid-spacer-explicit-spacing,
+// grid-spacer-mixed-lines). A Group's views take a cell each (grid-group-children-take-cells).
+const spacer = (id) => ({ type: "Spacer", id, properties: { minLength: 0 } });
+
+test("a column of only Spacers takes no room and, with the default spacing, no spacing beside it", () => {
+    const grid = build({ type: "Grid", id: 1, rows: [[sized(2, undefined, 20), spacer(3), sized(4, 30, 10)]] });
+    assert.equal(grid.style.gridTemplateColumns, "minmax(0, 1fr) 0px auto 0px auto");
+    const spaced = build({ type: "Grid", id: 1, properties: { verticalSpacing: 8 }, rows: [[sized(2, 50)], [spacer(3)]] });
+    assert.equal(spaced.style.gridTemplateRows, "minmax(0, 1fr) 8px auto", "a given spacing stays");
+    const mixed = build({ type: "Grid", id: 1, rows: [[color(2), spacer(3)], [sized(4, 20, 20), color(5)]] });
+    assert.equal(mixed.style.gridTemplateColumns, "minmax(0, 1fr) 8px minmax(0, 1fr)", "a Spacer beside another view keeps the spacing");
+    const fixed = build({ type: "Grid", id: 1, rows: [[sized(2, 50, 20), spacer(3), sized(4, 30, 10)]] });
+    assert.deepEqual(fixed.auiExtent.w, { kind: "fixed", value: 80 }, "the Spacer column is 0 and has no spacing");
+});
+
+test("each of a Group's views takes a cell", () => {
+    const grid = build({ type: "Grid", id: 1, rows: [[{ type: "Group", id: 2, children: [sized(3, 20, 20), sized(4, 30, 20)] }, sized(5, 40, 20)], [sized(6, 50, 20)]] });
+    const group = cellOf(grid, 2);
+    assert.deepEqual(place(cellOf(group, 3)), ["1", "1"]);
+    assert.deepEqual(place(cellOf(group, 4)), ["1", "2"]);
+    assert.deepEqual(place(cellOf(grid, 5)), ["1", "3"]);
+    assert.deepEqual(place(cellOf(grid, 6)), ["2", "1"]);
+    assert.equal(grid.style.gridTemplateColumns, "auto 8px auto 8px auto");
+});
+
+test("a view inserted into or removed from a Group in a row moves the cells after it", () => {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const grid = buildElementView(ActionUIElement.fromObject({ type: "Grid", id: 1, rows: [[{ type: "Group", id: 2, children: [sized(3, 20, 20), sized(4, 30, 20)] }, sized(5, 40, 20)]] }, logger), ctx);
+    const binding = model.containerBindings.get(2).children;
+    binding.insert(buildElementView(ActionUIElement.fromObject(sized(6, 10, 20), logger), ctx), 6, 1);
+    const group = cellOf(grid, 2);
+    assert.deepEqual(place(cellOf(group, 6)), ["1", "2"]);
+    assert.deepEqual(place(cellOf(group, 4)), ["1", "3"]);
+    assert.deepEqual(place(cellOf(grid, 5)), ["1", "4"]);
+    binding.remove(3);
+    assert.deepEqual(place(cellOf(group, 6)), ["1", "1"]);
+    assert.deepEqual(place(cellOf(grid, 5)), ["1", "3"]);
+    assert.equal(grid.style.gridTemplateColumns, "auto 8px auto 8px auto", "no empty column is left behind");
+    assert.match(css, /\.aui-grid-explicit > \.aui-group > \.aui-shape:not\(\[style\*="width"\]\) \{ justify-self: stretch; \}/,
+        "a filling view in a Group stretches across its column");
+    assert.match(css, /\.aui-grid > \.aui-group > \.aui-wraps-empty \{ display: none; \}/);
+});
+
+test("a negative spacing is 0, so the track list stays valid", () => {
+    const grid = build({ type: "Grid", id: 1, properties: { horizontalSpacing: -4 }, rows: [[sized(2, 50, 20), sized(3, 30, 20)]] });
+    assert.equal(grid.style.gridTemplateColumns, "auto 0px auto");
+    assert.deepEqual(grid.auiExtent.w, { kind: "fixed", value: 80 });
 });

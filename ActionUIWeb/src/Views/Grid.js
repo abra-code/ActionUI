@@ -12,8 +12,9 @@
 // Properties (mirroring Grid.swift):
 //   alignment          9-way (topLeading … bottomTrailing) → place-items, the
 //                      default cell anchor. Default center.
-//   horizontalSpacing  Number → column-gap (default 8 ≈ SwiftUI's adaptive default).
-//   verticalSpacing    Number → row-gap (default 8).
+//   horizontalSpacing  Number - the spacing track between columns (default 8, about
+//                      SwiftUI's adaptive default; 0 beside a column of Spacers).
+//   verticalSpacing    Number - the spacing track between rows (default 8).
 
 import { register } from "../Common/ActionUIRegistry.js";
 import { DEFAULT_SPACING } from "../Common/StackAxis.js";
@@ -62,8 +63,12 @@ register("Grid", {
 
         const node = document.createElement("div");
         node.className = "aui-grid aui-grid-explicit";
-        node.style.columnGap = `${properties.horizontalSpacing ?? DEFAULT_SPACING}px`;
-        node.style.rowGap = `${properties.verticalSpacing ?? DEFAULT_SPACING}px`;
+        // The spacing is a track of its own between each two columns (rows), set by the pass with the templates
+        // (ModifierResolver.markGridTracks): beside a track of only Spacers the default spacing is 0.
+        node.auiGridSpacing = {
+            w: { value: properties.horizontalSpacing ?? DEFAULT_SPACING, given: properties.horizontalSpacing !== undefined },
+            h: { value: properties.verticalSpacing ?? DEFAULT_SPACING, given: properties.verticalSpacing !== undefined },
+        };
         const [alignItems, justifyItems] = PLACE_ITEMS[properties.alignment] ?? PLACE_ITEMS.center;
         node.style.alignItems = alignItems;
         node.style.justifyItems = justifyItems;
@@ -73,7 +78,10 @@ register("Grid", {
             node.appendChild(cellNode);
             return cellNode;
         }));
-        placeGridCells(cellRows);
+        // The pass places the cells again each time it runs (a Group's views can change); the rows binding takes
+        // this over with its own rows.
+        node.auiPlaceCells = () => placeGridCells(cellRows);
+        node.auiPlaceCells();
         // The column and row templates come from the stack pass (ModifierResolver.markGridTracks), which the
         // registry runs once the Grid is built and again when a cell changes.
 

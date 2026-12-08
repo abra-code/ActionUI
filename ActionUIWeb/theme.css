@@ -339,20 +339,27 @@
 }
 
 /* Grids → CSS grid. The track lists (grid-template-columns/rows), flow,
-   gaps, and place-items are set inline by each view from its JSON; Grid also
-   writes explicit grid-row/grid-column on each cell so uneven rows stay aligned.
+   gaps, and place-items are set inline by each view from its JSON; Grid instead
+   writes its spacing as tracks of their own between the cell tracks (no gaps, set
+   by ModifierResolver.markGridTracks) and explicit grid-row/grid-column on each
+   cell, on the odd lines, so uneven rows stay aligned.
    LazyVGrid grows down (template-columns), LazyHGrid across (template-rows +
    auto-flow:column), Grid is explicit GridRows. */
 .aui-grid { display: grid; }
 /* A Grid cell that fills its column's width or its row's height stretches across that track; the track itself is
    flexible (ModifierResolver.markGridTracks). A cell with a cap (a frame's maxWidth) grows to it and is placed by
-   the Grid's alignment, centered by default, as in SwiftUI (measured on macOS), not stretched to the leading edge. */
+   the Grid's alignment, centered by default, as in SwiftUI (measured on macOS), not stretched to the leading edge.
+   A Group's views are cells of their own (placeGridCells), so the rules reach into a Group too. */
 .aui-grid-explicit > .aui-expands-w, .aui-grid-explicit > .aui-fill-width,
-.aui-grid-explicit > .aui-shape:not([style*="width"]) { justify-self: stretch; }
+.aui-grid-explicit > .aui-shape:not([style*="width"]),
+.aui-grid-explicit > .aui-group > .aui-expands-w, .aui-grid-explicit > .aui-group > .aui-fill-width,
+.aui-grid-explicit > .aui-group > .aui-shape:not([style*="width"]) { justify-self: stretch; }
 .aui-grid-explicit > .aui-expands-h, .aui-grid-explicit > .aui-fill-height,
-.aui-grid-explicit > .aui-shape:not([style*="height"]) { align-self: stretch; }
-.aui-grid-explicit > .aui-cap-width { width: 100%; }
-.aui-grid-explicit > .aui-cap-height { height: 100%; }
+.aui-grid-explicit > .aui-shape:not([style*="height"]),
+.aui-grid-explicit > .aui-group > .aui-expands-h, .aui-grid-explicit > .aui-group > .aui-fill-height,
+.aui-grid-explicit > .aui-group > .aui-shape:not([style*="height"]) { align-self: stretch; }
+.aui-grid-explicit > .aui-cap-width, .aui-grid-explicit > .aui-group > .aui-cap-width { width: 100%; }
+.aui-grid-explicit > .aui-cap-height, .aui-grid-explicit > .aui-group > .aui-cap-height { height: 100%; }
 /* A Grid with a flexible column (row) is offered an equal share of its stack, as SwiftUI offers it, and keeps at
    least its fixed columns (rows): flex-basis 0 with the automatic minimum, its min-content (grid-in-hstack-shares).
    So is its frame box or decoration wrapper when it has padding or an overlay (measured on macOS). */
@@ -361,7 +368,7 @@
 .aui-vstack > :is(.aui-grid-explicit.aui-expands-h, .aui-expands-h:has(> .aui-grid-explicit.aui-expands-h, > .aui-frame-box > .aui-grid-explicit.aui-expands-h)),
 .aui-vstack > .aui-group > :is(.aui-grid-explicit.aui-expands-h, .aui-expands-h:has(> .aui-grid-explicit.aui-expands-h, > .aui-frame-box > .aui-grid-explicit.aui-expands-h)) { flex-basis: 0; min-height: auto; }
 /* An EmptyView with a frame or padding takes no cell either (ActionUIRegistry.js, placeGridCells). */
-.aui-grid > .aui-wraps-empty { display: none; }
+.aui-grid > .aui-wraps-empty, .aui-grid > .aui-group > .aui-wraps-empty { display: none; }
 
 /* Form containers. All five reuse the stack flex rules (.aui-vstack /
    .aui-hstack) for direction and Divider orientation; these classes add the

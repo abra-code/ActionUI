@@ -107,22 +107,31 @@ export function interpretiveFlatBinding(insertChild, removeChild, initialIds = [
 // Places a Grid's cell nodes by explicit row and column, so cells line up into columns even when rows have different
 // lengths (CSS auto-placement would backfill short rows). As in SwiftUI, an EmptyView (aui-empty, or aui-wraps-empty
 // on the wrapper of one with a frame or padding) takes no cell, and a row of nothing but EmptyViews takes no row and
-// no row spacing (measured on macOS: grid-emptyview-takes-no-cell, grid-emptyview-row-takes-no-row). Returns the
+// no row spacing (measured on macOS: grid-emptyview-takes-no-cell, grid-emptyview-row-takes-no-row); each of a
+// Group's views takes a cell of its own (grid-group-children-take-cells; the Group is display: contents). Cells go on
+// the odd lines, 2i + 1: the even ones are the spacing between them (ModifierResolver.markGridTracks). Returns the
 // column count, the most cells a row shows.
 export function placeGridCells(rows) {
     let rowNumber = 0;
     let columnCount = 0;
     for (const row of rows) {
-        const shown = row.filter((cell) => !cell.classList?.contains("aui-empty") && !cell.classList?.contains("aui-wraps-empty"));
+        const shown = row.flatMap(gridCellsOf)
+            .filter((cell) => !cell.classList?.contains("aui-empty") && !cell.classList?.contains("aui-wraps-empty"));
         if (shown.length === 0) continue;
-        rowNumber += 1;
         shown.forEach((cell, column) => {
-            cell.style.gridRow = String(rowNumber);
-            cell.style.gridColumn = String(column + 1);
+            cell.style.gridRow = String(2 * rowNumber + 1);
+            cell.style.gridColumn = String(2 * column + 1);
         });
+        rowNumber += 1;
         columnCount = Math.max(columnCount, shown.length);
     }
     return columnCount;
+}
+
+// The cells a row entry stands for: a Group's views (a Group within a Group too), else the entry itself.
+function gridCellsOf(cell) {
+    if (!cell.classList?.contains("aui-group")) return [cell];
+    return [...cell.children].flatMap(gridCellsOf);
 }
 
 // A rows-container binding over a Grid `node` (display:grid). Cells are placed by
@@ -134,12 +143,11 @@ export function placeGridCells(rows) {
 // the Swift note - removing a cell removes only that cell.
 export function gridRowsBinding(node, initialRows) {
     const rows = initialRows.map((row) => [...row]); // [[cellNode]]
-    // After the cells move, the Grid's tracks and extent follow (ModifierResolver.markGridTracks), and so do its
+    // The Grid's pass places the cells from these rows (ModifierResolver.markGridTracks).
+    node.auiPlaceCells = () => placeGridCells(rows);
+    // The pass places the cells again (auiPlaceCells above), then the Grid's tracks and extent follow, and so do its
     // parents', as a flat container's do.
-    const reflow = () => {
-        placeGridCells(rows);
-        refreshExpansion(node);
-    };
+    const reflow = () => refreshExpansion(node);
     return {
         shape: ContainerShape.ROWS,
         rowCount() {
