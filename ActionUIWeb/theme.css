@@ -619,7 +619,13 @@
     }
     .aui-form.aui-form.aui-form-titled { grid-template-columns: [label] auto [content] auto; }
     .aui-form.aui-form.aui-expands-w { grid-template-columns: [content] minmax(0, 1fr); }
-    .aui-form.aui-form.aui-form-titled.aui-expands-w { grid-template-columns: [label] auto [content] minmax(0, 1fr); }
+    /* The content column keeps its rows' minimum, so a long title wraps beside it instead of taking the whole width and
+       pushing the content out of the Form (macOS: form-long-title-column, the content 53 wide at 247 of 300). */
+    .aui-form.aui-form.aui-form-titled.aui-expands-w { grid-template-columns: [label] auto [content] minmax(min-content, 1fr); }
+    /* A Text breaks a word longer than its line, as SwiftUI's does, so a long path or URL value does not set that
+       minimum and push the Form's filling rows out of it (measured on macOS 27: the path wraps in its row and a filling
+       row beside it keeps the Form's width, 256 of 300). */
+    .aui-form .aui-text { overflow-wrap: anywhere; }
     .aui-form .aui-form-contents.aui-form-contents { display: contents; }
     .aui-form .aui-form-row.aui-form-row { grid-column: content; margin: 0; }
     /* A Divider row is a horizontal rule across the content column, as a filling row is (measured on macOS 27). */

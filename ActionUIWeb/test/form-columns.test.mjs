@@ -121,3 +121,10 @@ test("a LabeledContent's several views share one content cell in a Form row", ()
     ] });
     assert.equal(outside.children[0].children.length, 3, "outside a Form the views stay the row's own");
 });
+
+test("a titled Form that fills keeps its content column's minimum, so a long title wraps beside it", () => {
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    assert.match(css, /\.aui-form\.aui-form\.aui-form-titled\.aui-expands-w \{ grid-template-columns: \[label\] auto \[content\] minmax\(min-content, 1fr\); \}/);
+    // A long word (a path) breaks instead of setting that minimum and pushing the filling rows out of the Form.
+    assert.match(css, /\.aui-form \.aui-text \{ overflow-wrap: anywhere; \}/);
+});

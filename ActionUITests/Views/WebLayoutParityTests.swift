@@ -98,7 +98,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// Fixtures the web renderer does not match yet, with the causes. A fixture that starts to
     /// match fails the test until it is removed here. ActionUIWeb/README.md describes them for
     /// users ("Known layout differences from SwiftUI"). The causes, found with this test:
-    /// - form: a Form's label column holds only its rows' own titles, where macOS also lines up a titled control nested in a row (averaged over a VStack); a wrapped long title takes its whole column, where macOS's is as wide as its longest line; and a row with text sits 5 below a row without, not 8
+    /// - form: a Form's label column holds only its rows' own titles, where macOS also lines up a titled control nested in a row (averaged over a VStack); a wrapped long title is as wide as the room it wraps in, where macOS's is as wide as its longest line, and macOS gives the titles more beside a wider content minimum; and a row with text sits 5 below a row without, not 8
     /// - grid: a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
     /// - lazygrid: a lazy grid keeps its even share of a stack, as SwiftUI's does, only directly in the stack; nested in a stack sized by its share it takes what is left, and beside a rigid view that overflows SwiftUI lays its columns out for different lengths
