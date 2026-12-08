@@ -107,7 +107,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - lazystack: the web's LazyVStack lays out as a VStack: a child that expands along its axis (an unframed Color) shares the stack's height with the stack's siblings, where SwiftUI gives it its ideal length (10) and the LazyVStack does not grow
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
-    /// - ignoressafearea: a view that ignores the safe area inside a safeAreaInset's content stays in the content, where SwiftUI extends it under the inset view and the spacing (a background, a filling child, or a framed decoration aligned to the inset's edge)
+    /// - ignoressafearea: a view of fixed size that ignores the safe area inside a safeAreaInset's content stays where it is, where SwiftUI moves one aligned to the inset's leading edge under the inset view and the spacing
     /// - scrollview: a ZStack holding only a Spacer in a ScrollView is 0 long along the scroll axis, where SwiftUI gives it the Spacer's minimum length, 8
     /// - overflow: a stack wider than its frame (children whose minimums add up to more than the room) starts at the frame's leading edge and spills over the trailing one, where SwiftUI centers it in the frame and it spills over both edges
     /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
@@ -142,10 +142,7 @@ final class WebLayoutParityTests: XCTestCase {
         "hstack-ideal-exact-width-leading": "ideal",
         "hstack-ideal-slightly-wider": "ideal",
         "hstack-larger-minimum-first": "minimum",
-        "ignoressafearea-background-under-inset": "ignoressafearea",
-        "ignoressafearea-child-under-inset": "ignoressafearea",
         "ignoressafearea-fixed-at-edges": "ignoressafearea",
-        "ignoressafearea-overlay-under-inset": "ignoressafearea",
         "labeledcontent-long-title-shares-row": "wrapwidth",
         "lazyhgrid-in-vstack-between-capped": "lazygrid",
         "lazyvgrid-fixed-column-in-hstack-beside-capped": "lazygrid",

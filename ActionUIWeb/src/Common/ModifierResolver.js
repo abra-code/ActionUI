@@ -571,7 +571,7 @@ function greedyAxes(type, properties) {
 // views do: a Color or shape with no fixed size in that axis, a frame that fills or caps it,
 // a container one of whose children does (markExpansion), a Spacer along its stack's axis, and a
 // Divider across it.
-function expansionOf(child, parentAxis) {
+export function expansionOf(child, parentAxis) {
     const c = child.classList;
     if (!c) return [false, false];
     // A Spacer expands along its stack; in a ZStack (no axis) it expands both ways, as in SwiftUI
@@ -711,7 +711,7 @@ function markGridTracks(node) {
 }
 
 // A stack's children as its layout sees them: a Group's children (display: contents) in its place.
-function layoutChildren(node) {
+export function layoutChildren(node) {
     const result = [];
     for (const child of node.children) {
         if (child.classList?.contains("aui-group")) {
@@ -888,6 +888,7 @@ export function refreshExpansion(container) {
         if (node.auiPass) markExpansion(node, node.auiPass.inset);
         if (node.auiBoxPass) markBoxExtent(node);
         if (node.auiReaderPass) markReaderContent(node, node.auiReaderPass.content, node.auiReaderPass.place);
+        if (node.auiInsetPass) node.auiInsetPass();
     }
 }
 

@@ -9,7 +9,7 @@
 //   the edge, as SwiftUI lays them out; the inset view keeps that edge's env() margin (so it clears
 //   the notch / home indicator).
 
-import { markExpansion } from "../Common/ModifierResolver.js";
+import { markExpansion, layoutChildren, expansionOf } from "../Common/ModifierResolver.js";
 import { StackAxis } from "../Common/StackAxis.js";
 
 const EDGE_TO_CSS = { top: "top", bottom: "bottom", leading: "left", trailing: "right" };
@@ -42,9 +42,82 @@ export function applyIgnoresSafeArea(node, properties) {
     if (value === undefined || value === false) return;
     const token = (value === true) ? "all"
         : (value && typeof value === "object" && typeof value.edges === "string" ? value.edges : "all");
-    for (const edge of edgesFor(token)) {
+    const edges = edgesFor(token);
+    for (const edge of edges) {
         node.style[`margin-${edge}`] = `calc(-1 * env(safe-area-inset-${edge}))`;
     }
+    // For a safeAreaInset around it (extendUnderInset).
+    node.auiIgnoresSafeArea = edges;
+}
+
+// The node that carries a view's own properties, under the boxes the modifiers wrap around it (a frame box, a
+// decoration wrapper).
+function ownNode(box) {
+    let node = box;
+    for (let depth = 0; node && depth < 8; depth++) {
+        if (node.auiIgnoresSafeArea || node.dataset?.auiId) return node;
+        if (node.auiCarrier) node = node.auiCarrier;
+        else if (node.classList?.contains("aui-frame-box")) node = node.children?.[0];
+        else return node;
+    }
+    return node;
+}
+
+// Whether the view in `box` ignores the safe area on `edge` and fills along that edge's axis. A fixed-size view that
+// ignores it is not moved here: SwiftUI moves a leading-aligned one under a leading inset but leaves a centered one
+// and a bottom-aligned one under a bottom inset where they are (ignoressafearea-fixed-at-edges,
+// ignoressafearea-fixed-centered, ignoressafearea-fixed-bottom), a rule these measurements do not settle.
+function ignoresEdge(box, edge, vertical) {
+    if (!(ownNode(box)?.auiIgnoresSafeArea?.includes(edge) ?? false)) return false;
+    const [width, height] = expansionOf(box, null);
+    return vertical ? height : width;
+}
+
+// SwiftUI takes the inset view and the spacing out of the content's safe area, so a view in the content that ignores
+// the safe area on that edge and reaches it extends under the spacing and the inset view (measured on macOS:
+// ignoressafearea-background-under-inset, ignoressafearea-overlay-under-inset, ignoressafearea-child-under-inset). The views that reach the edge: the content itself, its background and
+// overlay, the edge-most child of a stack along the edge's axis, every child of a stack across it or of a ZStack.
+// They extend by --aui-inset-extent-<edge>, the inset view's length plus the spacing, which the wrapper measures (one
+// variable per edge, so a nested safeAreaInset on another edge does not hide it). A view that extends takes what it
+// holds with it, so the walk stops there. Each style it sets is pushed on `changes` with its old value, so the
+// wrapper can undo the walk and walk again when the content changes.
+function extendUnderInset(box, edge, vertical, depth, changes) {
+    if (!box || depth > 32) return;
+    const extent = `var(--aui-inset-extent-${edge}, 0px)`;
+    const set = (style, name, value) => {
+        changes.push({ style, name, prior: style[name] });
+        style[name] = value;
+    };
+    const own = ownNode(box);
+    if (ignoresEdge(box, edge, vertical)) {
+        set(box.style, `margin-${edge}`, own === box
+            ? `calc(-1 * env(safe-area-inset-${edge}) - ${extent})`
+            : `calc(-1 * ${extent})`);
+        return;
+    }
+    if (box.classList.contains("aui-decorated")) {
+        for (const child of box.children) {
+            if (child.classList.contains("aui-deco")) {
+                // A background or overlay layer is placed over the view (inset 0); its content ignoring the safe
+                // area moves the layer's edge.
+                if (child.children[0] && ignoresEdge(child.children[0], edge, vertical)) {
+                    set(child.style, edge, `calc(-1 * ${extent})`);
+                }
+            } else {
+                extendUnderInset(child, edge, vertical, depth + 1, changes);
+            }
+        }
+        return;
+    }
+    if (own !== box) return; // the content of a frame box is placed inside it
+    const stackAlong = box.classList.contains(vertical ? "aui-vstack" : "aui-hstack");
+    const stackAcross = box.classList.contains(vertical ? "aui-hstack" : "aui-vstack");
+    if (!stackAlong && !stackAcross && !box.classList.contains("aui-zstack")) return;
+    const children = layoutChildren(box);
+    const reaching = stackAlong
+        ? [edge === "top" || edge === "left" ? children[0] : children[children.length - 1]]
+        : children;
+    for (const child of reaching) extendUnderInset(child, edge, vertical, depth + 1, changes);
 }
 
 // safeAreaInset: SwiftUI lays the modified view and the inset view out as a stack along the edge's axis (measured on
@@ -81,5 +154,31 @@ export function wrapWithSafeAreaInset(node, element, properties, ctx) {
     if (cssEdge === "top" || cssEdge === "left") wrapper.append(bar, node);
     else wrapper.append(node, bar);
     markExpansion(wrapper);
+
+    // The inset view is drawn over the content, its overlay included, as in SwiftUI (theme.css).
+    bar.classList.add("aui-safe-area-bar");
+    // Walked again when a child is inserted or removed below it (refreshExpansion), so a view that is no longer at
+    // the edge does not keep its extension.
+    const changes = [];
+    const extend = () => {
+        for (const { style, name, prior } of changes.splice(0).reverse()) style[name] = prior;
+        extendUnderInset(node, cssEdge, vertical, 0, changes);
+    };
+    extend();
+    wrapper.auiInsetPass = extend;
+    const gap = parseFloat(wrapper.style.gap) || 0;
+    // A framed inset view's length is known now, so the first frame is already right; the observer follows any
+    // other size.
+    const frameLength = insetProperties.frame?.[vertical ? "height" : "width"];
+    if (typeof frameLength === "number" && Number.isFinite(frameLength) && frameLength >= 0 && insetProperties.padding === undefined) {
+        wrapper.style.setProperty(`--aui-inset-extent-${cssEdge}`, `${frameLength + gap}px`);
+    }
+    const observer = new ResizeObserver((entries) => {
+        const size = entries[0]?.borderBoxSize?.[0];
+        const length = size ? size.blockSize : (vertical ? bar.offsetHeight : bar.offsetWidth);
+        const along = size && !vertical ? size.inlineSize : length;
+        wrapper.style.setProperty(`--aui-inset-extent-${cssEdge}`, `${along + gap}px`);
+    });
+    observer.observe(bar);
     return wrapper;
 }

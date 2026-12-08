@@ -225,12 +225,11 @@ space differently from SwiftUI's stacks:
   `vstack-ideal-exact-height-top`). 110 wide, SwiftUI gives 49 and
   44 (`hstack-ideal-slightly-wider`). Offered at least 114, where the first even share covers 51
   (as a VStack 400 wide offers its width), SwiftUI gives 51 and 44 too.
-- **A view that ignores the safe area does not reach under a safe area inset.** SwiftUI's
-  background or overlay with ignoresSafeArea reaches through the inset view's room on the edge it
-  ignores when it touches the frame's edge there (a Color covers the room, a view of fixed size
-  aligned to that edge grows to the element's edge), and a filling child that ignores the safe
-  area covers the whole element. Here they stay in the content (`ignoressafearea-background-under-inset`,
-  `ignoressafearea-overlay-under-inset`, `ignoressafearea-child-under-inset`, `ignoressafearea-fixed-at-edges`).
+- **A view of fixed size that ignores the safe area stays out from under a safe area inset.** A
+  background, an overlay or a filling child that ignores the safe area reaches under the inset view
+  and the spacing as in SwiftUI, but a view of fixed size stays where it is; SwiftUI moves one
+  aligned to a leading inset's edge to the element's edge, while it leaves a centered one and a
+  bottom-aligned one under a bottom inset in place (`ignoressafearea-fixed-at-edges`).
 - **A view's own padding is a floor under its share.** In an HStack 600 wide, a
   ContentUnavailableView beside a Color gets 316 on the web where SwiftUI shares 300 and 300
   (`contentunavailable-width-600`): flexbox never shrinks a box below its padding.

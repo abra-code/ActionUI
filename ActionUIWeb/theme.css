@@ -1147,6 +1147,9 @@
 .aui-safe-area-inset { align-items: center; }
 :where(.aui-safe-area-inset > .aui-safe-area-start) { align-self: flex-start; }
 :where(.aui-safe-area-inset > .aui-safe-area-end) { align-self: flex-end; }
+/* The inset view is drawn over the content, its overlay included (an overlay that ignores the safe area reaches
+   under it), as in SwiftUI (measured on macOS: ignoressafearea-overlay-under-inset). */
+.aui-safe-area-inset > .aui-safe-area-bar { position: relative; z-index: 1; }
 
 /* ---- Table ---- */
 
