@@ -42,7 +42,7 @@ test("an EmptyView takes no cell: the next view moves into its column", () => {
     assert.deepEqual(place(cellOf(grid, 3)), ["1", "1"]);
     assert.deepEqual(place(cellOf(grid, 4)), ["2", "1"]);
     assert.deepEqual(place(cellOf(grid, 5)), ["2", "2"]);
-    assert.equal(grid.style.gridTemplateColumns, "repeat(2, auto)");
+    assert.equal(grid.style.gridTemplateColumns, "minmax(0, 1fr) minmax(0, 1fr)", "two columns, not three");
 });
 
 test("an EmptyView with a frame or padding takes no cell either", () => {
@@ -51,7 +51,7 @@ test("an EmptyView with a frame or padding takes no cell either", () => {
         const wrapper = grid.children.find((child) => child.classList.contains("aui-wraps-empty"));
         assert.ok(wrapper, "the wrapper says it holds an EmptyView");
         assert.deepEqual(place(cellOf(grid, 3)), ["1", "1"]);
-        assert.equal(grid.style.gridTemplateColumns, "repeat(2, auto)");
+        assert.equal(grid.style.gridTemplateColumns, "minmax(0, 1fr) minmax(0, 1fr)");
     }
     assert.match(css, /\.aui-grid > \.aui-wraps-empty \{ display: none; \}/);
 });
@@ -60,7 +60,7 @@ test("a row of nothing but EmptyViews takes no row", () => {
     const grid = build({ type: "Grid", id: 1, rows: [[color(2)], [empty(3), empty(4)], [color(5)]] });
     assert.deepEqual(place(cellOf(grid, 2)), ["1", "1"]);
     assert.deepEqual(place(cellOf(grid, 5)), ["2", "1"]);
-    assert.equal(grid.style.gridTemplateColumns, "repeat(1, auto)");
+    assert.equal(grid.style.gridTemplateColumns, "minmax(0, 1fr)");
 });
 
 test("placeGridCells: rows of different lengths, and the column count", () => {
@@ -86,4 +86,42 @@ test("a row inserted or a cell removed at runtime reflows past EmptyViews", () =
     assert.deepEqual(place(cellOf(grid, 2)), ["2", "1"]);
     binding.removeCell(2, cellOf(grid, 2));
     assert.deepEqual(place(cellOf(grid, 3)), ["2", "1"]);
+});
+
+// The tracks (ModifierResolver.markGridTracks): a column (row) holding a cell that fills its width (height) is
+// flexible, and flexible tracks share what the others leave, as SwiftUI shares a Grid's size (measured on macOS:
+// grid-flexible-cell, grid-flexible-lines, grid-in-hstack-shares).
+const sized = (id, width, height) => ({ type: "Color", id, properties: { color: "red", frame: { width, height } } });
+
+test("a column or row holding a filling cell is flexible, and the Grid fills that way", () => {
+    const grid = build({ type: "Grid", id: 1, rows: [[sized(2, 50, 20), color(3)], [sized(4, 80, 30), sized(5, 30, 10)]] });
+    assert.equal(grid.style.gridTemplateColumns, "auto minmax(0, 1fr)");
+    assert.equal(grid.style.gridTemplateRows, "minmax(0, 1fr) auto");
+    assert.ok(grid.classList.contains("aui-expands-w") && grid.classList.contains("aui-expands-h"));
+    assert.match(css, /\.aui-grid-explicit > \.aui-expands-w,[^{]*\{ justify-self: stretch; \}/);
+    assert.match(css, /\.aui-grid-explicit > \.aui-cap-width \{ width: 100%; \}/, "a capped cell is placed by the alignment, not stretched");
+    assert.match(css, /\.aui-hstack > :is\(\.aui-grid-explicit\.aui-expands-w, \.aui-expands-w:has\(> \.aui-grid-explicit\.aui-expands-w, > \.aui-frame-box > \.aui-grid-explicit\.aui-expands-w\)\),[^{]*\{ flex-basis: 0; min-width: auto; \}/);
+});
+
+test("a Grid of fixed-size cells keeps content-sized tracks and knows its size", () => {
+    const grid = build({ type: "Grid", id: 1, properties: { horizontalSpacing: 4 }, rows: [[sized(2, 50, 20), sized(3, 100, 40)], [sized(4, 80, 30)]] });
+    assert.equal(grid.style.gridTemplateColumns, "auto auto");
+    assert.equal(grid.style.gridTemplateRows, "");
+    assert.ok(!grid.classList.contains("aui-expands-w") && !grid.classList.contains("aui-expands-h"));
+    assert.deepEqual(grid.auiExtent, { w: { kind: "fixed", value: 80 + 4 + 100 }, h: { kind: "fixed", value: 40 + 8 + 30 } });
+});
+
+test("a row inserted at runtime updates the tracks", () => {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const grid = buildElementView(ActionUIElement.fromObject({ type: "Grid", id: 1, rows: [[sized(2, 50, 20), sized(3, 30, 20)]] }, logger), ctx);
+    assert.equal(grid.style.gridTemplateColumns, "auto auto");
+    const binding = model.containerBindings.get(1).rows;
+    binding.insertRow([buildElementView(ActionUIElement.fromObject(sized(4, 20, 20), logger), ctx),
+        buildElementView(ActionUIElement.fromObject(color(5), logger), ctx)], 1);
+    assert.equal(grid.style.gridTemplateColumns, "auto minmax(0, 1fr)");
+    assert.equal(grid.style.gridTemplateRows, "auto minmax(0, 1fr)");
+    assert.ok(grid.classList.contains("aui-expands-w"));
 });

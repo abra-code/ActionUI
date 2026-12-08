@@ -297,15 +297,17 @@ space differently from SwiftUI's stacks:
   its ideal height (an unframed Color is 10) and does not grow along its axis. On the web a child
   that expands along the axis grows as in a VStack, sharing the height with the stack's siblings
   (150 of 300 beside a Color in `lazyvstack-expanding-child`, where SwiftUI gives it 10).
-- **A Grid's flexible cells collapse.** SwiftUI shares a Grid's width among its columns and its
-  height among its rows as a stack shares its length, and a flexible cell (a Color without a
-  frame) fills its column and row; a Grid with one shares its parent stack like a Color. On the
-  web the Grid's tracks are sized by their content, so such a cell is not drawn, the other cells
-  sit closer together, and the Grid takes only its fixed cells' size in a stack
-  (`grid-flexible-cell`, `grid-flexible-lines`, `grid-in-hstack-shares`). A Spacer or a Divider
-  in a Grid is such a cell (`grid-spacer-column-last`, `grid-spacer-row-last`,
-  `grid-spacer-explicit-spacing`, `grid-spacer-mixed-lines`, `grid-divider-in-row`). Grids of fixed-size
-  cells match.
+- **A Grid's Spacers, Dividers, wrapping Text and Groups lay out differently.** Flexible
+  columns and rows share a Grid's size as in SwiftUI, but a Spacer in a Grid takes a flexible
+  track and the spacing beside it, where SwiftUI gives it no room and, with the default spacing,
+  no spacing beside it (`grid-spacer-column-last`, `grid-spacer-row-last`,
+  `grid-spacer-explicit-spacing`, `grid-group-spacer-column-last`, `grid-group-spacer-row-last`);
+  a Divider in a row takes no room, where SwiftUI's takes the row's free width
+  (`grid-divider-in-row`); a wrapping Text's column takes the Text's whole line before a flexible
+  column gets a share (`grid-long-text-beside-flexible`); in a horizontal ScrollView a flexible
+  cell fills the visible width, where SwiftUI gives it its ideal width
+  (`grid-flexible-cell-in-horizontal-scrollview`); and a Group's views do not take a cell each
+  (`grid-group-children-take-cells`).
 - **A non-uniform scale with a rotation** scales before it rotates (CSS's order for the
   independent `rotate` and `scale` properties), where SwiftUI rotates first. Each alone, and a
   uniform scale with a rotation, match.

@@ -73,12 +73,12 @@ register("Grid", {
             node.appendChild(cellNode);
             return cellNode;
         }));
-        const columnCount = placeGridCells(cellRows);
-        node.style.gridTemplateColumns = `repeat(${Math.max(columnCount, 1)}, auto)`;
+        placeGridCells(cellRows);
+        // The column and row templates come from the stack pass (ModifierResolver.markGridTracks), which the
+        // registry runs once the Grid is built and again when a cell changes.
 
-        // The rows container for insertRow: a new row's cells are placed and the
-        // explicit grid coordinates reflow. A cell wider than the declared column
-        // count falls into an implicit auto track (no template change needed).
+        // The rows container for insertRow: a new row's cells are placed, the
+        // explicit grid coordinates reflow, and the pass rebuilds the templates.
         if (element.id > 0) {
             ctx.model.bindContainer(element.id, "rows", gridRowsBinding(node, cellRows));
         }

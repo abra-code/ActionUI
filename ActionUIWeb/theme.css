@@ -344,6 +344,22 @@
    LazyVGrid grows down (template-columns), LazyHGrid across (template-rows +
    auto-flow:column), Grid is explicit GridRows. */
 .aui-grid { display: grid; }
+/* A Grid cell that fills its column's width or its row's height stretches across that track; the track itself is
+   flexible (ModifierResolver.markGridTracks). A cell with a cap (a frame's maxWidth) grows to it and is placed by
+   the Grid's alignment, centered by default, as in SwiftUI (measured on macOS), not stretched to the leading edge. */
+.aui-grid-explicit > .aui-expands-w, .aui-grid-explicit > .aui-fill-width,
+.aui-grid-explicit > .aui-shape:not([style*="width"]) { justify-self: stretch; }
+.aui-grid-explicit > .aui-expands-h, .aui-grid-explicit > .aui-fill-height,
+.aui-grid-explicit > .aui-shape:not([style*="height"]) { align-self: stretch; }
+.aui-grid-explicit > .aui-cap-width { width: 100%; }
+.aui-grid-explicit > .aui-cap-height { height: 100%; }
+/* A Grid with a flexible column (row) is offered an equal share of its stack, as SwiftUI offers it, and keeps at
+   least its fixed columns (rows): flex-basis 0 with the automatic minimum, its min-content (grid-in-hstack-shares).
+   So is its frame box or decoration wrapper when it has padding or an overlay (measured on macOS). */
+.aui-hstack > :is(.aui-grid-explicit.aui-expands-w, .aui-expands-w:has(> .aui-grid-explicit.aui-expands-w, > .aui-frame-box > .aui-grid-explicit.aui-expands-w)),
+.aui-hstack > .aui-group > :is(.aui-grid-explicit.aui-expands-w, .aui-expands-w:has(> .aui-grid-explicit.aui-expands-w, > .aui-frame-box > .aui-grid-explicit.aui-expands-w)) { flex-basis: 0; min-width: auto; }
+.aui-vstack > :is(.aui-grid-explicit.aui-expands-h, .aui-expands-h:has(> .aui-grid-explicit.aui-expands-h, > .aui-frame-box > .aui-grid-explicit.aui-expands-h)),
+.aui-vstack > .aui-group > :is(.aui-grid-explicit.aui-expands-h, .aui-expands-h:has(> .aui-grid-explicit.aui-expands-h, > .aui-frame-box > .aui-grid-explicit.aui-expands-h)) { flex-basis: 0; min-height: auto; }
 /* An EmptyView with a frame or padding takes no cell either (ActionUIRegistry.js, placeGridCells). */
 .aui-grid > .aui-wraps-empty { display: none; }
 

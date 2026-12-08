@@ -134,7 +134,12 @@ export function placeGridCells(rows) {
 // the Swift note - removing a cell removes only that cell.
 export function gridRowsBinding(node, initialRows) {
     const rows = initialRows.map((row) => [...row]); // [[cellNode]]
-    const reflow = () => placeGridCells(rows);
+    // After the cells move, the Grid's tracks and extent follow (ModifierResolver.markGridTracks), and so do its
+    // parents', as a flat container's do.
+    const reflow = () => {
+        placeGridCells(rows);
+        refreshExpansion(node);
+    };
     return {
         shape: ContainerShape.ROWS,
         rowCount() {

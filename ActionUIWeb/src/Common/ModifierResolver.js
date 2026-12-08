@@ -573,6 +573,10 @@ function expansionOf(child, parentAxis) {
 // that does not expand records its fixed size for its own parent. `inset` adds a container's
 // own CSS padding (a GroupBox card's 5 on each side). Called once the children are built.
 export function markExpansion(node, inset = { w: 0, h: 0 }) {
+    if (node.classList.contains("aui-grid-explicit")) {
+        markGridTracks(node);
+        return;
+    }
     const zstack = node.classList.contains("aui-zstack");
     if (!node.classList.contains("aui-stack") && !zstack) return;
     beginPass(node);
@@ -611,6 +615,50 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         }
         total += inset[a];
         setExtent(node, a, expands ? "cap" : "fixed", total);
+    }
+}
+
+// A Grid (Grid.js) shares its size among its columns and rows as a stack shares its own (measured on macOS:
+// grid-flexible-cell, grid-flexible-lines, grid-in-hstack-shares): a column holding a cell that fills its width
+// (an unframed Color) is flexible, and the flexible columns take equal shares of what the others leave; every other
+// column is as wide as its widest cell. Rows likewise with heights. So a flexible track is minmax(0, 1fr) and any
+// other auto, a filling cell stretches across its track (theme.css), and the Grid expands where a track is
+// flexible. Where every cell's extent in an axis is known, the Grid's own follows: the widest cell of each column
+// plus the spacing (the tallest of each row for the height). Cells are placed first (placeGridCells); an EmptyView
+// has no track.
+function markGridTracks(node) {
+    beginPass(node);
+    node.auiPass = { inset: { w: 0, h: 0 } };
+    const cells = [...node.children].filter((cell) => !cell.classList?.contains("aui-empty")
+        && !cell.classList?.contains("aui-wraps-empty"));
+    const tracks = { w: [], h: [] };
+    for (const cell of cells) {
+        const expands = expansionOf(cell, null);
+        // parseInt, as a browser may read the shorthand back as "1 / auto".
+        const index = { w: parseInt(cell.style.gridColumn, 10) - 1, h: parseInt(cell.style.gridRow, 10) - 1 };
+        for (const [a, flexible] of [["w", expands[0]], ["h", expands[1]]]) {
+            const i = index[a];
+            if (!Number.isInteger(i) || i < 0) continue;
+            const track = (tracks[a][i] ??= { flexible: false, extents: [] });
+            track.flexible ||= flexible;
+            track.extents.push(extentOf(cell, a, null));
+        }
+    }
+    for (const a of ["w", "h"]) {
+        const list = Array.from(tracks[a], (track) => track ?? { flexible: false, extents: [] });
+        const flexible = list.some((track) => track.flexible);
+        const template = list.map((track) => (track.flexible ? "minmax(0, 1fr)" : "auto")).join(" ");
+        if (a === "w") node.style.gridTemplateColumns = template || "auto";
+        else node.style.gridTemplateRows = flexible ? template : "";
+        const extents = list.flatMap((track) => track.extents);
+        if (extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
+            if (flexible) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
+            continue;
+        }
+        const gap = parseFloat(a === "w" ? node.style.columnGap : node.style.rowGap) || 0;
+        const sizes = list.map((track) => track.extents.reduce((most, e) => Math.max(most, e.value), 0));
+        const total = sizes.reduce((sum, size) => sum + size, 0) + gap * Math.max(list.length - 1, 0);
+        setExtent(node, a, flexible ? "cap" : "fixed", total);
     }
 }
 
