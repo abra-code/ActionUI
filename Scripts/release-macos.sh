@@ -3,9 +3,9 @@
 # release-macos.sh - build, sign, notarize and package ActionUI's macOS release.
 #
 # It archives the shipped macOS products, stages them into ActionUI-Demo_<version>/ alongside a freshly
-# built agent skill and the browser demo, signs everything with a Developer ID, zips, notarizes, staples,
-# and verifies. Without the signing steps (build skill assemble web zip) it makes the same release
-# unsigned, as the Release workflow does: nothing in it is specific to one machine or one developer, and
+# built agent skill, signs everything with a Developer ID, zips, notarizes, staples, and verifies. The
+# browser demo is staged beside that folder, not in it, and zipped on its own. Without the signing steps
+# (build skill assemble web zip) it makes the same release unsigned, as the Release workflow does: nothing in it is specific to one machine or one developer, and
 # the signing identity and the notary profile are given to it (--identity, --notary-profile, or the
 # environment), for instance by a script of your own that calls this one.
 #
@@ -16,8 +16,10 @@
 #   actionui-verify        the JSON verifier CLI - NEW in 0.11   (Apps/ActionUIVerifier, a SwiftPM package)
 #                          with ActionUI_ActionUIVerifier.bundle beside it: its schemas, the add-ons' included
 #   Skill/                 the agent skill, all three flavors    (Skill/build_skill.py)
-#   ActionUIWeb/           the browser demo + renderer - NEW in 0.7, also emitted as a
-#                          standalone zip ready to upload to a web host
+#
+# Shipped on its own, not in the macOS zip
+#   ActionUIWeb/           the browser demo + renderer - NEW in 0.7: ActionUIWeb-Web_<version>.zip, ready to
+#                          upload to a web host
 #
 # Requirements
 #   - Xcode + command line tools
@@ -275,7 +277,8 @@ LOG_DIR="$VER_DIR/logs"
 STAGE_NAME="ActionUI-Demo_$VERSION"
 STAGE_DIR="$VER_DIR/$STAGE_NAME"
 ZIP_PATH="$VER_DIR/$STAGE_NAME.zip"
-WEB_DIR="$STAGE_DIR/ActionUIWeb"
+# Beside the macOS payload, not in it: the web demo ships only in its own zip.
+WEB_DIR="$VER_DIR/ActionUIWeb"
 WEB_ZIP="$VER_DIR/ActionUIWeb-Web_$VERSION.zip"
 
 # Pure `case` on a string - no tool runs here, so this is safe to use as an `if` condition.
@@ -806,7 +809,6 @@ step_web() {
         die "missing ActionUIWeb"
     fi
 
-    run_step /bin/mkdir -p "$STAGE_DIR"
     run_step /bin/rm -rf "$WEB_DIR"
     run_step /bin/mkdir -p "$WEB_DIR"
 
@@ -841,7 +843,7 @@ step_web() {
 
     scrub_dir "$WEB_DIR"
 
-    # The same tree, zipped on its own: what gets uploaded to the web host.
+    # Zipped on its own: what gets uploaded to the web host. The macOS zip does not carry it.
     say "Packing the web upload bundle"
     run_step /bin/rm -f "$WEB_ZIP"
     run_step /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$WEB_DIR" "$WEB_ZIP"
