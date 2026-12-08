@@ -53,6 +53,9 @@ register("TextEditor", {
     buildView: (element, properties, ctx) => {
         const textarea = document.createElement("textarea");
         textarea.className = "aui-textfield aui-texteditor";
+        // A frame with a height sets the editor's height (its frame box holds that height, theme.css); otherwise the
+        // editor keeps its default height and scrolls inside it.
+        if (typeof properties.frame?.height === "number") textarea.classList.add("aui-texteditor-framed");
         textarea.value = properties.text ?? properties.markdown ?? "";
         if (properties.markdown !== undefined) {
             ctx.logger.log(

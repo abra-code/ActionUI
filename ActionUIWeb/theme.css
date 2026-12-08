@@ -1763,12 +1763,15 @@
 .aui-search-field::placeholder { color: var(--aui-color-secondary); }
 
 /* TextEditor: a <textarea> in the shared box. The default height bounds the
-   editor so it scrolls internally (an inline frame.height overrides it); the
-   resize grip is the browser's own — native platform character. */
+   editor so it scrolls internally; a frame with a height (on the frame box around
+   it) sets the height instead, as SwiftUI keeps the editor in its frame (measured
+   on macOS: texteditor-fixed-height-fills-width). The resize grip is the
+   browser's own - native platform character. */
 .aui-texteditor {
     height: 140px;
     resize: vertical;
 }
+.aui-texteditor.aui-texteditor-framed { height: 100%; }
 
 .aui-labeled-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .aui-labeled-field > .aui-textfield, .aui-labeled-field > .aui-securefield,

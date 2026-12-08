@@ -108,7 +108,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - ignoressafearea: a view of fixed size that ignores the safe area inside a safeAreaInset's content stays where it is, where SwiftUI moves one aligned to the inset's leading edge under the inset view and the spacing
     /// - scrollview: a ZStack holding only a Spacer in a ScrollView is 0 long along the scroll axis, where SwiftUI gives it the Spacer's minimum length, 8
     /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
-    /// - textfield: a TextEditor framed to a height is drawn taller than its frame (the next view starts below it), where SwiftUI keeps the editor in its frame
     /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
         "contentunavailable-width-600": "padding",
@@ -146,7 +145,6 @@ final class WebLayoutParityTests: XCTestCase {
         "nested-unbounded-spacer": "minimum",
         "table-empty-in-vstack": "minimum",
         "table-empty-padded-in-vstack": "minimum",
-        "texteditor-fixed-height-fills-width": "textfield",
         "vstack-default-spacing-around-lazyhgrid": "lazygrid",
         "vstack-ideal-exact-height-top": "ideal",
         "zstack-spacer-in-scrollview": "scrollview",
