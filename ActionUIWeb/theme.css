@@ -334,6 +334,20 @@
 .aui-hstack > .aui-cap-width, .aui-hstack > .aui-group > .aui-cap-width { flex: var(--aui-view-grow, 1000000) 1 0; min-width: 0; }
 .aui-vstack > .aui-cap-width, .aui-vstack > .aui-group > .aui-cap-width { width: 100%; }
 .aui-vstack > .aui-cap-height, .aui-vstack > .aui-group > .aui-cap-height { flex: var(--aui-view-grow, 1000000) 1 0; min-height: 0; }
+/* A stack directly in a frame of fixed length along its axis, whose children each get SwiftUI's share as a calc() of
+   that length (ModifierResolver.placeStackShares): the stack fills the frame, so the percentages have the length to
+   resolve against, its children take exactly their shares, and the room they leave is placed by the frame's alignment,
+   centered by default, as SwiftUI places the stack in its frame (measured on macOS: hstack-ideal-exact-width and its
+   variants). The stack's own cap (an inline max size, markExpansion) is lifted: it is the most its children take, not
+   the length it offers them (Colors framed 38 to 51 and 31 to 44 cap it at 107; in a frame 110 long SwiftUI gives them
+   49 and 44, measured on macOS, where the capped stack gave 47.5; a min-width of 100% lifts it in a row but not in a
+   column in WebKit). */
+.aui-box-fixed-w > .aui-stack-shares.aui-hstack > [style*="--aui-stack-share"],
+.aui-box-fixed-w > .aui-stack-shares.aui-hstack > .aui-group > [style*="--aui-stack-share"],
+.aui-box-fixed-h > .aui-stack-shares.aui-vstack > [style*="--aui-stack-share"],
+.aui-box-fixed-h > .aui-stack-shares.aui-vstack > .aui-group > [style*="--aui-stack-share"] { flex: 0 0 var(--aui-stack-share); }
+.aui-frame-box.aui-box-fixed-w > .aui-stack-shares.aui-hstack { justify-self: stretch; max-width: none !important; justify-content: var(--aui-frame-inline, center); }
+.aui-frame-box.aui-box-fixed-h > .aui-stack-shares.aui-vstack { align-self: stretch; max-height: none !important; justify-content: var(--aui-frame-block, center); }
 .aui-hstack > .aui-cap-height, .aui-hstack > .aui-group > .aui-cap-height { height: 100%; }
 
 /* Lazy stacks/grids share the flex/grid layout (and Divider orientation) of their

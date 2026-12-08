@@ -486,6 +486,8 @@ function markBoxExtent(box) {
         const minimum = a === "w" ? frame.minWidth : frame.minHeight;
         if (typeof fixed === "number") {
             box.auiExtent = { ...(box.auiExtent ?? {}), [a]: { kind: "fixed", value: fixed } };
+            // Its content is offered exactly this length: a stack in it shares that out (placeStackShares, theme.css).
+            if (properties.padding === undefined) markClass(box, a === "w" ? "aui-box-fixed-w" : "aui-box-fixed-h");
             continue;
         }
         if (typeof maximum === "number") {
@@ -645,6 +647,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     // Not a safeAreaInset's wrapper: its content takes what the inset view leaves (measured on macOS: a LazyVGrid with a
     // 50-wide trailing inset is 342 of 400).
     if (!zstack && !node.classList.contains("aui-safe-area-inset")) placeLazyGridShares(node, axis, children);
+    if (!zstack && !node.classList.contains("aui-safe-area-inset")) placeStackShares(node, axis, children);
     let width = false;
     let height = false;
     for (const child of children) {
@@ -876,6 +879,62 @@ function placeLazyGridShares(node, axis, children) {
         }
         grid.style.setProperty("--aui-lazygrid-share", `calc((100% - ${spacing + fixed}px) / ${views.length - sized})`);
     }
+}
+
+// SwiftUI's stack offers its children, least flexible first (the narrowest range between the smallest and largest size
+// each takes, in order where they tie), an even share of the length still left, and each takes that share held
+// between its smallest and largest size. Flexbox shares out from each child's own size instead, so where a child that
+// is neither rigid nor free has a minimum of its own the two differ: two Colors framed 38 to 51 and 31 to 44 in an
+// HStack 107 wide with spacing 12 are 47.5 and 44 in SwiftUI, centered, and 51 and 44 in flexbox (measured on macOS:
+// hstack-ideal-exact-width, hstack-ideal-slightly-wider, the leading and VStack variants, group-frame-ideal-hstack).
+// Where every child's range is known (stackRange), each gets its size as a calc() of the stack's length (theme.css),
+// when the stack is directly in a frame of fixed length along its axis, so it is offered exactly that length; with no
+// such child flexbox's sharing already matches. A stack sized by its parent's sharing is not covered: nested in an
+// HStack, or in a VStack aligned leading, SwiftUI gives each child its ideal size (hstack-ideal-nested-in-hstack,
+// hstack-ideal-in-leading-vstack), as flexbox does. A Spacer is sized after the other views, which share what the
+// spacing and the Spacers' minimum lengths leave; it then grows into the rest (theme.css) (measured on macOS: a Spacer
+// between Colors framed 38 to 51 and 31 to 44 in an HStack 100 wide leaves them 46 and 44, (100 - 8) / 2 first).
+const STACK_SHARE_LIMIT = 6; // each child's expression holds the ones before it twice over
+function placeStackShares(node, axis, children) {
+    for (const child of children) child.style?.setProperty("--aui-stack-share", "");
+    const a = axis === StackAxis.Horizontal ? "w" : axis === StackAxis.Vertical ? "h" : null;
+    if (!a || !node.classList.contains(a === "w" ? "aui-hstack" : "aui-vstack")) return;
+    const shown = children.filter((child) => !child.classList?.contains("aui-empty"));
+    if (shown.length < 2 || shown.length > STACK_SHARE_LIMIT) return;
+    const spacers = shown.filter((child) => child.classList?.contains("aui-spacer"));
+    const views = shown.filter((child) => !spacers.includes(child));
+    const ranges = views.map((child) => stackRange(child, a));
+    if (ranges.some((range) => range === null)) return;
+    if (!ranges.some(([min, max]) => min > 0 && Number.isFinite(max) && max > min)) return;
+    const order = views.map((_, i) => i).sort((i, j) => (ranges[i][1] - ranges[i][0]) - (ranges[j][1] - ranges[j][0]) || i - j);
+    const spacing = spacingTotal(node, axis, children) + spacers.reduce((sum, spacer) => sum + spacerMinLength(spacer), 0);
+    const sizes = [];
+    order.forEach((i, k) => {
+        const [min, max] = ranges[i];
+        const taken = sizes.map((size) => ` - ${size}`).join("");
+        const offered = `(100% - ${spacing}px${taken}) / ${views.length - k}`;
+        const size = Number.isFinite(max) ? `clamp(${min}px, ${offered}, ${max}px)` : `max(${min}px, ${offered})`;
+        views[i].style.setProperty("--aui-stack-share", size);
+        sizes.push(size);
+    });
+    markClass(node, "aui-stack-shares");
+}
+
+// The smallest and largest length a stack's child other than a Spacer takes along axis `a`, where a frame or the
+// child's kind sets both whatever it holds: a fixed size, a frame's minimum and maximum, or a shape's 0 and its frame's
+// maximum, if any. Null where its content decides.
+function stackRange(child, a) {
+    const c = child.classList;
+    if (c?.contains("aui-shape") && !child.style[a === "w" ? "width" : "height"]) return [0, Infinity];
+    const pass = child.auiBoxPass;
+    if (!pass || (pass.properties.padding !== undefined && paddingIsDrawn(pass.properties.padding))) return null;
+    const frame = typeof pass.properties.frame === "object" && pass.properties.frame !== null ? pass.properties.frame : {};
+    const [fixed, min, max] = a === "w" ? [frame.width, frame.minWidth, frame.maxWidth] : [frame.height, frame.minHeight, frame.maxHeight];
+    if (typeof fixed === "number") return [fixed, fixed];
+    const most = max === "infinity" ? Infinity : max;
+    if (typeof most !== "number") return null;
+    if (typeof min === "number") return [min, Math.max(min, most)];
+    return pass.content.classList?.contains("aui-shape") ? [0, most] : null;
 }
 
 // A Spacer's minimum length along its stack: its minLength (--aui-spacer-min, Spacer.js), else 8 (theme.css).

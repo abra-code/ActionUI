@@ -102,7 +102,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - grid: a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
     /// - lazygrid: a lazy grid keeps its even share of a stack, as SwiftUI's does, only directly in the stack; nested in a stack sized by its share it takes what is left, and beside a rigid view that overflows SwiftUI lays its columns out for different lengths
-    /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
     /// - ignoressafearea: a view of fixed size that ignores the safe area inside a safeAreaInset's content stays where it is, where SwiftUI moves one aligned to the inset's leading edge under the inset view and the spacing
     /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
@@ -115,20 +114,15 @@ final class WebLayoutParityTests: XCTestCase {
         "form-nested-titles-average": "form",
         "form-text-row-spacing": "form",
         "grid-long-text-beside-flexible": "grid",
-        "group-frame-ideal-hstack": "ideal",
         "groupbox-titled-capped-in-hstack": "text",
-        "hstack-ideal-exact-width": "ideal",
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
-        "hstack-ideal-exact-width-leading": "ideal",
-        "hstack-ideal-slightly-wider": "ideal",
         "ignoressafearea-fixed-at-edges": "ignoressafearea",
         "labeledcontent-long-title-shares-row": "wrapwidth",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "nested-unbounded-spacer": "minimum",
         "table-empty-in-vstack": "minimum",
         "table-empty-padded-in-vstack": "minimum",
-        "vstack-ideal-exact-height-top": "ideal",
     ]
 
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.

@@ -218,14 +218,12 @@ space differently from SwiftUI's stacks:
     `table-empty-padded-in-vstack`).
   - `flex-basis: 0` would share like SwiftUI here too, but it collapses a filling child that has
     padding (a List) to nothing in a stack sized by its content.
-- **A stack offered its ideal size, or a little more, gives each child its own.** An HStack 107
-  wide holding Colors with `minWidth` 38 and 31 and ideal and largest widths 51 and 44, 12 apart:
-  SwiftUI offers each an even share of what is left and gives 47 and 44, centered; flexbox gives
-  51 and 44 (`hstack-ideal-exact-width`, and aligned by the frame: `hstack-ideal-exact-width-leading`,
-  `vstack-ideal-exact-height-top`). 110 wide, SwiftUI gives 49 and
-  44 (`hstack-ideal-slightly-wider`; a Group framed 107 wide around such an HStack,
-  `group-frame-ideal-hstack`, gives 51 and 44 against SwiftUI's 47 and 44). Offered at least 114, where the first even share covers 51
-  (as a VStack 400 wide offers its width), SwiftUI gives 51 and 44 too.
+- **A stack shares as SwiftUI's only in a frame of fixed length.** SwiftUI offers a stack's
+  children, least flexible first, an even share of what is left, each held between its smallest
+  and largest size; flexbox starts from each child's own size. Where a child has a minimum and a
+  largest size of its own, the two differ, so the web computes SwiftUI's shares when the stack is
+  directly in a frame of fixed length along its axis and every child's range is set by a frame,
+  a fixed size, a Spacer or a Color. Nested in another stack, the web keeps flexbox's sharing.
 - **A view of fixed size that ignores the safe area stays out from under a safe area inset.** A
   background, an overlay or a filling child that ignores the safe area reaches under the inset view
   and the spacing as in SwiftUI, but a view of fixed size stays where it is; SwiftUI moves one
