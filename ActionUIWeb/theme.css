@@ -156,6 +156,20 @@
 .aui-vstack > .aui-spacer, .aui-vstack > .aui-group > .aui-spacer { min-height: var(--aui-spacer-min, 8px); }
 .aui-vstack { flex-direction: column; }
 .aui-hstack { flex-direction: row; }
+/* On a text baseline (firstTextBaseline, lastTextBaseline: align-items baseline) SwiftUI lines a view with no text
+   up by its bottom edge, where CSS takes a box's baseline from its first child (a stack of Colors, a frame with
+   padding) and leaves a stretched child out. A child made only of text-less boxes (shapes, images, Spacers,
+   Dividers, stacks, frames, decorations) gets layout containment, which gives it no baseline of its own, so its
+   bottom edge is used; one that fills the height keeps baseline alignment at the stack's full height (measured on
+   macOS: hstack-baseline-stack-without-text, hstack-baseline-frame-bottom, hstack-baseline-expanding). The list
+   names the boxes instead of testing for .aui-text because controls (TextField, Picker, Toggle) draw text without
+   that class and keep their text baseline. A symbol image (.aui-symbol, a font glyph) is left out: SwiftUI lines
+   an SF Symbol up by its own baseline, also inside a frame or a stack (measured on macOS 27.2). The same class list
+   appears eight times below (CSS has no variables for selectors): keep the copies in step. */
+.aui-hstack[style*="baseline"] > :is(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty):not(:has(:not(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty, img, svg, svg *))),
+.aui-hstack[style*="baseline"] > .aui-group > :is(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty):not(:has(:not(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty, img, svg, svg *))) { contain: layout; }
+.aui-hstack[style*="baseline"] > :is(.aui-expands-h, .aui-fill-height):is(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty):not(:has(:not(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty, img, svg, svg *))),
+.aui-hstack[style*="baseline"] > .aui-group > :is(.aui-expands-h, .aui-fill-height):is(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty):not(:has(:not(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty, img, svg, svg *))) { align-self: baseline; height: 100%; }
 
 .aui-zstack { display: grid; place-items: center; }
 /* Each child paints over the ones before it, as in SwiftUI. A child that is positioned or forms

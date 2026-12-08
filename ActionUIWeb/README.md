@@ -258,11 +258,6 @@ space differently from SwiftUI's stacks:
   baseline, so beside a Color the row is the title's descent taller
   (`form-title-on-content-bottom`, `form-titled-rows-on-baselines`), and a row with text sits 5
   points below a row without, not 8 (`form-text-row-spacing`).
-- **A view without text lines up by CSS's baseline.** In an HStack on `firstTextBaseline`,
-  SwiftUI lines a view without text up by its bottom, also a filling view, a framed one and a stack
-  holding no text; CSS gives such a box a baseline of its own, so it sits elsewhere
-  (`hstack-baseline-expanding`, `hstack-baseline-frame-bottom`,
-  `hstack-baseline-stack-without-text`). Plain Colors of different heights match.
 - **A ZStack of only a Spacer in a ScrollView is 0 long.** A ScrollView shares its stack and
   places its content as in SwiftUI, but a ZStack holding only a Spacer in it takes no length along
   the scroll axis, where SwiftUI gives it the Spacer's minimum length, 8
