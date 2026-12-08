@@ -7,28 +7,29 @@
 // the analog of SwiftUI's LazyHGrid). Renders eagerly (no virtualization — Phase
 // 4), like the lazy stacks.
 //
-// Row tracks (mirroring GridItem): `{ minimum: N }` → a fixed `Npx` track,
-// `{ flexible: true }` → `1fr`; no/empty `rows` → a single `1fr` row. The track
+// Row tracks (mirroring GridItem): `{ minimum: N }` -> a fixed `Npx` track,
+// `{ flexible: true }` -> `minmax(0, 1fr)`; no/empty `rows` -> a single flexible row. The track
 // validation/parsing is the twin of LazyVGrid's (key "columns"); kept inline so
 // each file mirrors its Swift file.
 //
 // Properties (mirroring LazyHGrid.swift):
 //   rows       array of { minimum?: Number, flexible?: Boolean } track defs.
-//   spacing    Number → CSS gap (default 0, like the lazy stacks).
-//   alignment  top|center|bottom → align-items (default center).
+//   spacing    Number -> the gap between the columns (default 0, like the lazy stacks);
+//              the rows are 8 apart, GridItem's default.
+//   alignment  top|center|bottom -> align-content and align-items (default center).
 
 import { register } from "../Common/ActionUIRegistry.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
 import { renderTemplateRows } from "../Helpers/TemplateHelper.js";
 
-// Validated track defs → a CSS track list. `{minimum}` → fixed px, `{flexible}`
-// → 1fr; anything else dropped; empty ⇒ a single "1fr" (Swift's [GridItem(.flexible())]).
+// Validated track defs -> a CSS track list. `{minimum}` -> fixed px, `{flexible}`
+// -> minmax(0, 1fr); anything else dropped; empty => a single flexible track (Swift's [GridItem(.flexible())]).
 function trackList(defs) {
     const tracks = (defs ?? [])
-        .map((d) => (typeof d.minimum === "number" ? `${d.minimum}px` : (d.flexible === true ? "1fr" : null)))
+        .map((d) => (typeof d.minimum === "number" ? `${d.minimum}px` : (d.flexible === true ? "minmax(0, 1fr)" : null)))
         .filter((t) => t !== null);
-    return tracks.length ? tracks.join(" ") : "1fr";
+    return tracks.length ? tracks.join(" ") : "minmax(0, 1fr)";
 }
 
 const ALIGN = { top: "start", center: "center", bottom: "end" };
@@ -84,8 +85,16 @@ register("LazyHGrid", {
         node.className = "aui-grid aui-lazyhgrid";
         node.style.gridTemplateRows = trackList(properties.rows);
         node.style.gridAutoFlow = "column";
-        node.style.gap = `${properties.spacing ?? 0}px`;
-        node.style.alignItems = ALIGN[properties.alignment] ?? "center";
+        // LazyVGrid's layout turned on its side (measured on macOS, the lazyhgrid-* fixtures): the rows are
+        // GridItem's default 8 apart and `spacing` is only between the columns; `alignment` places the block of rows
+        // when they do not fill the height and each cell within its row; a cell is centered in its column. A cell with
+        // no height fills its row and one with no width its column (theme.css).
+        node.style.rowGap = "8px";
+        node.style.columnGap = `${properties.spacing ?? 0}px`;
+        const align = ALIGN[properties.alignment] ?? "center";
+        node.style.alignContent = align;
+        node.style.alignItems = align;
+        node.style.justifyItems = "center";
         // Data-driven `template` mode: one substituted instance per states["content"]
         // row, flowing into the row tracks (column auto-flow). Precedes static children.
         const template = element.template();

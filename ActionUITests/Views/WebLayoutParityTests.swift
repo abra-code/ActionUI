@@ -105,7 +105,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - geometry: a GeometryReader's share in a stack grows with its content, and flexible content in it is not drawn, where SwiftUI shares the stack like a Color and gives the content the reader's size; in a ScrollView it takes its content's length and centers it, where SwiftUI's is its ideal 10 with the content at its top leading corner
     /// - group: a Group's padding or frame goes on one box around the whole Group, which lays its children out in a column, where SwiftUI applies them to each child in the parent stack
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
-    /// - lazygrid: the web's LazyVGrid and LazyHGrid do not lay out as SwiftUI's: a cell without a width in a LazyVGrid (a height in a LazyHGrid), such as an unframed Color, is not drawn, where SwiftUI fills its column (row) with it; the tracks are not 8 points apart and their block starts at the leading (top) edge instead of at the grid's alignment; and a cell sits at the start of its line instead of centered in it
+    /// - lazygrid: a LazyVGrid in an HStack beside another view (a LazyHGrid in a VStack) takes the length its siblings leave and splits it evenly among its flexible tracks, where SwiftUI sizes it from what the stack first offers it, sometimes leaving room unused or making columns of different widths (42 and 94 in lazyvgrid-in-hstack-before-fixed); and padding on a Group in a LazyVGrid pads the Group, where SwiftUI pads each of its cells
     /// - lazystack: the web's LazyVStack lays out as a VStack: a child that expands along its axis (an unframed Color) shares the stack's height with the stack's siblings, where SwiftUI gives it its ideal length (10) and the LazyVStack does not grow
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
@@ -157,24 +157,12 @@ final class WebLayoutParityTests: XCTestCase {
         "ignoressafearea-fixed-at-edges": "ignoressafearea",
         "ignoressafearea-overlay-under-inset": "ignoressafearea",
         "labeledcontent-long-title-shares-row": "wrapwidth",
-        "lazyhgrid-fixed-alignment-top": "lazygrid",
         "lazyhgrid-in-vstack-between-capped": "lazygrid",
-        "lazyhgrid-two-flexible": "lazygrid",
-        "lazyvgrid-alignment-leading": "lazygrid",
-        "lazyvgrid-emptyview-takes-no-cell": "lazygrid",
-        "lazyvgrid-fixed-and-flexible": "lazygrid",
         "lazyvgrid-fixed-column-in-hstack-beside-capped": "lazygrid",
-        "lazyvgrid-fixed-only": "lazygrid",
-        "lazyvgrid-flexible-cells": "lazygrid",
-        "lazyvgrid-group-children-take-cells": "lazygrid",
         "lazyvgrid-group-padding-per-cell": "lazygrid",
-        "lazyvgrid-in-hstack-after-fixed": "lazygrid",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
-        "lazyvgrid-in-hstack-beside-fixed": "lazygrid",
         "lazyvgrid-in-hstack-beside-flexible": "lazygrid",
         "lazyvgrid-in-hstack-between-capped": "lazygrid",
-        "lazyvgrid-in-vstack-hugs": "lazygrid",
-        "lazyvgrid-two-flexible": "lazygrid",
         "lazyvstack-expanding-child": "lazystack",
         "nested-unbounded-spacer": "minimum",
         "scrollview-horizontal-content": "scrollview",
@@ -188,7 +176,6 @@ final class WebLayoutParityTests: XCTestCase {
         "table-empty-padded-in-vstack": "minimum",
         "texteditor-fixed-height-fills-width": "textfield",
         "vstack-default-spacing-around-lazyhgrid": "lazygrid",
-        "vstack-default-spacing-around-lazyvgrid": "lazygrid",
         "vstack-ideal-exact-height-top": "ideal",
         "zstack-spacer-in-scrollview": "scrollview",
     ]

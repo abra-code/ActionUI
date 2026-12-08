@@ -287,12 +287,18 @@ space differently from SwiftUI's stacks:
   where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less: a
   LabeledContent's long title leaves its content 50 wide where macOS gives it 53
   (`labeledcontent-long-title-shares-row`).
-- **LazyVGrid and LazyHGrid lay out differently.** SwiftUI gives fixed columns (rows of a
-  LazyHGrid) their width, shares the rest among flexible ones 8 points apart, makes a flexible cell
-  fill its column and its row and centers each cell in its row (column of a LazyHGrid). On the
-  web a cell without a width (height in a LazyHGrid), such as an unframed Color, is not drawn, the
-  tracks are not 8 points apart and their block starts at the leading (top) edge, and a cell sits
-  at the start of its row (`lazyvgrid-*`, `lazyhgrid-*`).
+- **A LazyVGrid or LazyHGrid shares a stack differently.** The lazy grids' tracks, spacing,
+  alignment and cells lay out as in SwiftUI (except a Color inside a stack in a cell, which takes
+  no height where SwiftUI gives it 10, and an unframed Circle, which is 44 tall instead of
+  square), but a LazyVGrid in an HStack beside another view (a
+  LazyHGrid in a VStack) takes the length its siblings leave and splits it evenly among its
+  flexible tracks, where SwiftUI sizes it from what the stack first offers it, sometimes leaving
+  room unused or making columns of different widths (`lazyvgrid-in-hstack-before-fixed`,
+  `lazyvgrid-in-hstack-beside-flexible`, `lazyvgrid-in-hstack-between-capped`,
+  `lazyvgrid-fixed-column-in-hstack-beside-capped`, `lazyhgrid-in-vstack-between-capped`,
+  `vstack-default-spacing-around-lazyhgrid`, `hstack-nested-leaves-room-to-sibling`,
+  `hstack-nested-takes-less-than-share`). Padding on a Group in a LazyVGrid pads the Group, where
+  SwiftUI pads each of its cells (`lazyvgrid-group-padding-per-cell`).
 - **A LazyVStack's expanding child shares its height.** SwiftUI's LazyVStack gives each child
   its ideal height (an unframed Color is 10) and does not grow along its axis. On the web a child
   that expands along the axis grows as in a VStack, sharing the height with the stack's siblings

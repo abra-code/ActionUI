@@ -297,6 +297,33 @@
     contain-intrinsic-size: auto 44px;
 }
 
+/* A LazyVGrid cell with no width fills its column, and one with no height its row; a Color alone in its row takes
+   its ideal height, 10, as in SwiftUI (measured on macOS: lazyvgrid-flexible-cells, lazyvgrid-fixed-and-flexible).
+   A LazyHGrid the same, turned on its side. The block of tracks and the cells are placed inline (LazyVGrid.js,
+   LazyHGrid.js). */
+.aui-lazyvgrid > :is(.aui-shape:not([style*="width"]), .aui-expands-w, .aui-fill-width),
+.aui-lazyhgrid > :is(.aui-shape:not([style*="width"]), .aui-expands-w, .aui-fill-width),
+.aui-lazyvgrid > .aui-group > :is(.aui-shape:not([style*="width"]), .aui-expands-w, .aui-fill-width),
+.aui-lazyhgrid > .aui-group > :is(.aui-shape:not([style*="width"]), .aui-expands-w, .aui-fill-width) { justify-self: stretch; }
+.aui-lazyvgrid > :is(.aui-shape:not([style*="height"]), .aui-expands-h, .aui-fill-height),
+.aui-lazyhgrid > :is(.aui-shape:not([style*="height"]), .aui-expands-h, .aui-fill-height),
+.aui-lazyvgrid > .aui-group > :is(.aui-shape:not([style*="height"]), .aui-expands-h, .aui-fill-height),
+.aui-lazyhgrid > .aui-group > :is(.aui-shape:not([style*="height"]), .aui-expands-h, .aui-fill-height) { align-self: stretch; }
+/* So does a Color in a decoration wrapper or a frame box that does not size it in that direction (a frame with only
+   a width, padding), which would otherwise be 0 (measured on macOS). */
+.aui-lazyvgrid > .aui-shape:not([style*="height"]),
+.aui-lazyvgrid > .aui-group > .aui-shape:not([style*="height"]),
+.aui-lazyvgrid > :is(.aui-decorated, .aui-frame-box:not([style*="height"])) > .aui-shape:not([style*="height"]),
+.aui-lazyvgrid > .aui-group > :is(.aui-decorated, .aui-frame-box:not([style*="height"])) > .aui-shape:not([style*="height"]) { min-height: 10px; }
+.aui-lazyhgrid > .aui-shape:not([style*="width"]),
+.aui-lazyhgrid > .aui-group > .aui-shape:not([style*="width"]),
+.aui-lazyhgrid > :is(.aui-decorated, .aui-frame-box:not([style*="width"])) > .aui-shape:not([style*="width"]),
+.aui-lazyhgrid > .aui-group > :is(.aui-decorated, .aui-frame-box:not([style*="width"])) > .aui-shape:not([style*="width"]) { min-width: 10px; }
+/* A cell with a cap (a frame's maxWidth) grows to it and is placed by the alignment, centered by default, as in a
+   Grid (lazyvgrid-flexible-cells). */
+:is(.aui-lazyvgrid, .aui-lazyhgrid) > .aui-cap-width, :is(.aui-lazyvgrid, .aui-lazyhgrid) > .aui-group > .aui-cap-width { width: 100%; }
+:is(.aui-lazyvgrid, .aui-lazyhgrid) > .aui-cap-height, :is(.aui-lazyvgrid, .aui-lazyhgrid) > .aui-group > .aui-cap-height { height: 100%; }
+
 /* ScrollView: a viewport whose overflow is set per-axis inline by the view.
    showsIndicators:false hides the scrollbars (the .scrollIndicators(.hidden)
    analog) while keeping the content scrollable. */
