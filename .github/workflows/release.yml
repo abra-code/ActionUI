@@ -453,7 +453,10 @@ jobs:
           done
           cd "$release" || exit 1
           /usr/bin/sha256sum -c ./*.sha256 || exit 1
-          /bin/ls | /usr/bin/grep -v '\.sha256$' | /usr/bin/xargs /usr/bin/sha256sum > SHA256SUMS || exit 1
+          # Written outside the folder, then moved in, and left out by name: written in place, the file exists
+          # while ls runs and lists itself.
+          /bin/ls | /usr/bin/grep -v -e '\.sha256$' -e '^SHA256SUMS$' | /usr/bin/xargs /usr/bin/sha256sum > "$RUNNER_TEMP/SHA256SUMS" || exit 1
+          /bin/mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS || exit 1
           /bin/cat SHA256SUMS
 
       - name: Keep the release files
