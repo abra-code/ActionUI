@@ -275,10 +275,6 @@ space differently from SwiftUI's stacks:
   `lazyvgrid-fixed-column-in-hstack-beside-capped`, `lazyhgrid-in-vstack-between-capped`,
   `vstack-default-spacing-around-lazyhgrid`, `hstack-nested-leaves-room-to-sibling`,
   `hstack-nested-takes-less-than-share`).
-- **A LazyVStack's expanding child shares its height.** SwiftUI's LazyVStack gives each child
-  its ideal height (an unframed Color is 10) and does not grow along its axis. On the web a child
-  that expands along the axis grows as in a VStack, sharing the height with the stack's siblings
-  (150 of 300 beside a Color in `lazyvstack-expanding-child`, where SwiftUI gives it 10).
 - **A Grid's wrapping Text keeps its whole line.** Flexible columns and rows, Spacers, Dividers
   and Groups in a Grid lay out as in SwiftUI (a Divider with padding, a frame or a background
   still takes no room), but a wrapping Text's column takes the Text's whole line before a flexible

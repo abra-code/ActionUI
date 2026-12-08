@@ -103,7 +103,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - grid: a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
     /// - lazygrid: a LazyVGrid in an HStack beside another view (a LazyHGrid in a VStack) takes the length its siblings leave and splits it evenly among its flexible tracks, where SwiftUI sizes it from what the stack first offers it, sometimes leaving room unused or making columns of different widths (42 and 94 in lazyvgrid-in-hstack-before-fixed)
-    /// - lazystack: the web's LazyVStack lays out as a VStack: a child that expands along its axis (an unframed Color) shares the stack's height with the stack's siblings, where SwiftUI gives it its ideal length (10) and the LazyVStack does not grow
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
     /// - ignoressafearea: a view of fixed size that ignores the safe area inside a safeAreaInset's content stays where it is, where SwiftUI moves one aligned to the inset's leading edge under the inset view and the spacing
@@ -144,7 +143,6 @@ final class WebLayoutParityTests: XCTestCase {
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "lazyvgrid-in-hstack-beside-flexible": "lazygrid",
         "lazyvgrid-in-hstack-between-capped": "lazygrid",
-        "lazyvstack-expanding-child": "lazystack",
         "nested-unbounded-spacer": "minimum",
         "table-empty-in-vstack": "minimum",
         "table-empty-padded-in-vstack": "minimum",

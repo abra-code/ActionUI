@@ -641,6 +641,10 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         width ||= childWidth;
         height ||= childHeight;
     }
+    // A lazy stack gives each child its ideal length along its axis and does not grow there (measured on macOS:
+    // lazyvstack-expanding-child), so a child that fills that way does not make it fill (theme.css).
+    if (node.classList.contains("aui-lazyvstack")) height = false;
+    if (node.classList.contains("aui-lazyhstack")) width = false;
     const along = (a) => (a === "w" ? axis === StackAxis.Horizontal : axis === StackAxis.Vertical);
     // A container that fills an axis by type (a Form, a LazyVStack) is not held to its children.
     const [greedyWidth, greedyHeight] = greedyAxes(node.dataset?.auiType, {});

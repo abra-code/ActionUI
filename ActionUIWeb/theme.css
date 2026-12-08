@@ -331,6 +331,22 @@
    <table> cannot - CSS containment is not defined for internal table elements, so
    content-visibility is ignored on <tr>; Table laziness needs true windowing.) */
 .aui-lazyvstack, .aui-lazyhstack { /* reuse .aui-vstack / .aui-hstack rules */ }
+/* A lazy stack gives each child its ideal length along its axis, as SwiftUI does (measured on macOS:
+   lazyvstack-expanding-child): a child that fills that way does not grow (the doubled class outranks the stacks'
+   grow rules), and a Color in it with no length that way takes 10, except in a background or overlay layer or
+   under a box that sets that length (the ScrollView rule's pattern). A frame's maxHeight (maxWidth) caps that ideal
+   length, so a Color in it takes 10 (measured on macOS); a cap under 10 still leaves 10 of room, as the box's
+   max-height is min(cap, 100%), which has no length while the stack is sized by its content. */
+.aui-lazyvstack.aui-lazyvstack > :is(.aui-expands-h, .aui-fill-height, .aui-cap-height, .aui-shape:not([style*="height"])),
+.aui-lazyvstack.aui-lazyvstack > .aui-group > :is(.aui-expands-h, .aui-fill-height, .aui-cap-height, .aui-shape:not([style*="height"])) { flex-grow: 0; flex-basis: auto; }
+.aui-lazyhstack.aui-lazyhstack > :is(.aui-expands-w, .aui-fill-width, .aui-cap-width, .aui-shape:not([style*="width"])),
+.aui-lazyhstack.aui-lazyhstack > .aui-group > :is(.aui-expands-w, .aui-fill-width, .aui-cap-width, .aui-shape:not([style*="width"])) { flex-grow: 0; flex-basis: auto; }
+.aui-lazyvstack.aui-lazyvstack > .aui-cap-height:has(> .aui-shape:not([style*="height"])),
+.aui-lazyvstack.aui-lazyvstack > .aui-group > .aui-cap-height:has(> .aui-shape:not([style*="height"])) { height: 10px; }
+.aui-lazyhstack.aui-lazyhstack > .aui-cap-width:has(> .aui-shape:not([style*="width"])),
+.aui-lazyhstack.aui-lazyhstack > .aui-group > .aui-cap-width:has(> .aui-shape:not([style*="width"])) { width: 10px; }
+.aui-lazyvstack .aui-shape:not([style*="height"]):not(.aui-deco .aui-shape, .aui-lazyvstack [style*="height"] .aui-shape) { min-height: 10px; }
+.aui-lazyhstack .aui-shape:not([style*="width"]):not(.aui-deco .aui-shape, .aui-lazyhstack [style*="width"] .aui-shape) { min-width: 10px; }
 .aui-lazyvstack > *,
 .aui-lazyhstack > *,
 .aui-lazyvgrid > *,
