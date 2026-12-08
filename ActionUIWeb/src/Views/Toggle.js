@@ -63,8 +63,12 @@ register("Toggle", {
         title.textContent = properties.title ?? "Toggle";
 
         // SwiftUI switch toggles put the label before the control;
-        // checkboxes put the box first.
-        if (style === "switch") wrapper.append(title, input, visual);
+        // checkboxes put the box first. Hidden labels (labelsHidden, here or on a view
+        // around it) leave the title as the control's accessible name only, as in SwiftUI.
+        if (ctx.labelsHidden) {
+            input.setAttribute("aria-label", title.textContent);
+            wrapper.append(input, visual);
+        } else if (style === "switch") wrapper.append(title, input, visual);
         else wrapper.append(input, visual, title);
 
         const dispatchValueChange = () => {

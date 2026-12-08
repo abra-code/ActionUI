@@ -108,9 +108,13 @@ register("ProgressView", {
         renderValue();
 
         // A title wraps the bar in a column, matching ProgressView(title, …) and
-        // the Android Column; otherwise the bare bar is the root.
+        // the Android Column; otherwise the bare bar is the root. Hidden labels
+        // (labelsHidden) leave the title as the bar's accessible name only, the bar the
+        // size of an untitled one, as in SwiftUI (measured on macOS 27 and iOS 27).
         let root = bar;
-        if (properties.title) {
+        if (properties.title && ctx.labelsHidden) {
+            bar.setAttribute("aria-label", properties.title);
+        } else if (properties.title) {
             root = document.createElement("div");
             root.className = "aui-progress";
             const label = document.createElement("span");

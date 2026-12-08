@@ -101,11 +101,21 @@ register("Stepper", {
         controls.append(minus, plus);
 
         // Label text reflects labelFormat (re-evaluated per change) or the static
-        // label; the box collapses when there is nothing to show, like SwiftUI.
+        // label; the box collapses when there is nothing to show, like SwiftUI. Hidden
+        // labels (labelsHidden) hide it and leave it as the stepper's accessible name.
         const renderLabel = () => {
             const text = hasFormat ? stepperLabel(properties.labelFormat, current, ctx.logger) : (properties.label ?? "");
             labelText.textContent = text;
-            labelText.style.display = text === "" ? "none" : "";
+            labelText.style.display = text === "" || ctx.labelsHidden ? "none" : "";
+            if (ctx.labelsHidden) {
+                if (text === "") {
+                    wrapper.removeAttribute("role");
+                    wrapper.removeAttribute("aria-label");
+                } else {
+                    wrapper.setAttribute("role", "group");
+                    wrapper.setAttribute("aria-label", text);
+                }
+            }
         };
         renderLabel();
         wrapper.append(labelText, controls);
