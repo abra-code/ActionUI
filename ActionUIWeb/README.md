@@ -255,17 +255,17 @@ space differently from SwiftUI's stacks:
   where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less: a
   LabeledContent's long title leaves its content 50 wide where macOS gives it 53
   (`labeledcontent-long-title-shares-row`).
-- **A LazyVGrid or LazyHGrid shares a stack differently.** The lazy grids' tracks, spacing,
-  alignment and cells lay out as in SwiftUI (except a Color inside a stack in a cell, which takes
-  no height where SwiftUI gives it 10, and an unframed Circle, which is 44 tall instead of
-  square), but a LazyVGrid in an HStack beside another view (a
-  LazyHGrid in a VStack) takes the length its siblings leave and splits it evenly among its
-  flexible tracks, where SwiftUI sizes it from what the stack first offers it, sometimes leaving
-  room unused or making columns of different widths (`lazyvgrid-in-hstack-before-fixed`,
-  `lazyvgrid-in-hstack-beside-flexible`, `lazyvgrid-in-hstack-between-capped`,
-  `lazyvgrid-fixed-column-in-hstack-beside-capped`, `lazyhgrid-in-vstack-between-capped`,
-  `vstack-default-spacing-around-lazyhgrid`, `hstack-nested-leaves-room-to-sibling`,
-  `hstack-nested-takes-less-than-share`).
+- **A LazyVGrid or LazyHGrid in a nested stack shares it differently.** The lazy grids' tracks,
+  spacing, alignment and cells lay out as in SwiftUI (except a Color inside a stack in a cell,
+  which takes no height where SwiftUI gives it 10, and an unframed Circle, which is 44 tall
+  instead of square), and a lazy grid directly in a stack keeps an even share of it, as SwiftUI's
+  does (the stack's length less its spacing, its Spacers' minimum lengths and the fixed-size views
+  before the grid, over the views left), even when its siblings take less, the stack's views then
+  centered. A grid in a stack that is itself nested takes
+  what its siblings leave (`hstack-nested-leaves-room-to-sibling`,
+  `hstack-nested-takes-less-than-share`), and beside a rigid view that does not fit, SwiftUI lays
+  one column out for the room left and the other for the first share
+  (`lazyvgrid-in-hstack-before-fixed`).
 - **A Grid's wrapping Text keeps its whole line.** Flexible columns and rows, Spacers, Dividers
   and Groups in a Grid lay out as in SwiftUI (a Divider with padding, a frame or a background
   still takes no room), but a wrapping Text's column takes the Text's whole line before a flexible

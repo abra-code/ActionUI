@@ -642,6 +642,9 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     if (zstack && children.some((child) => !child.classList.contains("aui-spacer") && !child.classList.contains("aui-empty"))) {
         children = children.filter((child) => !child.classList.contains("aui-spacer"));
     }
+    // Not a safeAreaInset's wrapper: its content takes what the inset view leaves (measured on macOS: a LazyVGrid with a
+    // 50-wide trailing inset is 342 of 400).
+    if (!zstack && !node.classList.contains("aui-safe-area-inset")) placeLazyGridShares(node, axis, children);
     let width = false;
     let height = false;
     for (const child of children) {
@@ -827,6 +830,51 @@ function holdsSpacer(content) {
     if (!content.classList?.contains("aui-group")) return false;
     const children = layoutChildren(content).filter((child) => !child.classList?.contains("aui-empty"));
     return children.length > 0 && children.every((child) => child.classList?.contains("aui-spacer"));
+}
+
+// A lazy grid that fills along its stack's axis (a LazyVGrid in an HStack, a LazyHGrid in a VStack) lays out its
+// columns (rows) for an even share of the stack, and keeps that length even when its siblings then take less, so the
+// stack can be narrower than its frame: the stack's length, less its spacing, its Spacers' minimum lengths and the
+// fixed-size views before the grid, over the views not yet sized, a Spacer not counted (measured on macOS:
+// lazyvgrid-in-hstack-beside-flexible, 196 of 400 beside a Color capped at 50; lazyvgrid-in-hstack-between-capped, 128
+// between two; lazyvgrid-fixed-column-in-hstack-beside-capped; lazyhgrid-in-vstack-between-capped; before a Spacer and
+// a 50-wide Color, 196; lazyvgrid-in-hstack-beside-fixed, 342 after a 50-wide Color). So such a grid gets that share
+// as its flex basis (theme.css), shrinking where its siblings leave less (beside a 300-wide Color SwiftUI lays out one
+// column for 92 and the other for 196, lazyvgrid-in-hstack-before-fixed; the web gives both 42). Not beside a Text,
+// whose share is not measured. A grid nested in a stack that is itself sized by its share is not covered.
+const LAZY_GRID_ALONG = Object.freeze({ [StackAxis.Horizontal]: "aui-lazyvgrid", [StackAxis.Vertical]: "aui-lazyhgrid" });
+function placeLazyGridShares(node, axis, children) {
+    const gridClass = LAZY_GRID_ALONG[axis];
+    if (!gridClass) return;
+    const a = axis === StackAxis.Horizontal ? "w" : "h";
+    for (const child of children) {
+        if (child.classList?.contains(gridClass)) child.style.setProperty("--aui-lazygrid-share", "");
+    }
+    const views = children.filter((child) => !child.classList?.contains("aui-empty") && !child.classList?.contains("aui-spacer"));
+    const grids = views.filter((child) => child.classList?.contains(gridClass) && expansionOf(child, axis)[a === "w" ? 0 : 1]);
+    if (grids.length === 0) return;
+    const extents = views.map((child) => (grids.includes(child) ? null : extentOf(child, a, axis)));
+    if (extents.some((extent) => extent?.kind === "unknown")) return;
+    // Every gap the stack has, none beside a Spacer with the default spacing, and each Spacer's minimum length, wherever
+    // it is (measured on macOS: grid, Spacer, 50-wide Color 186 with spacing 10, (400 - 20 - 8) / 2).
+    const spacers = children.filter((child) => child.classList?.contains("aui-spacer"));
+    const spacing = spacingTotal(node, axis, children) + spacers.reduce((sum, spacer) => sum + spacerMinLength(spacer), 0);
+    for (const grid of grids) {
+        let fixed = 0;
+        let sized = 0;
+        for (const extent of extents.slice(0, views.indexOf(grid))) {
+            if (extent?.kind !== "fixed") continue;
+            fixed += extent.value;
+            sized += 1;
+        }
+        grid.style.setProperty("--aui-lazygrid-share", `calc((100% - ${spacing + fixed}px) / ${views.length - sized})`);
+    }
+}
+
+// A Spacer's minimum length along its stack: its minLength (--aui-spacer-min, Spacer.js), else 8 (theme.css).
+function spacerMinLength(spacer) {
+    const given = parseFloat(spacer.style.getPropertyValue("--aui-spacer-min"));
+    return Number.isFinite(given) ? given : 8;
 }
 
 // The spacing between a stack's shown children along its axis: its inline gap between each two, or SwiftUI's

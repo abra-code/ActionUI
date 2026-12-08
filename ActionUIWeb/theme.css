@@ -395,6 +395,18 @@
 /* A cell with a cap (a frame's maxWidth) grows to it and is placed by the alignment, centered by default, as in a
    Grid (lazyvgrid-flexible-cells). */
 :is(.aui-lazyvgrid, .aui-lazyhgrid) > .aui-cap-width, :is(.aui-lazyvgrid, .aui-lazyhgrid) > .aui-group > .aui-cap-width { width: 100%; }
+/* A lazy grid that fills along its stack keeps the share SwiftUI first offers it, shrinking where its siblings leave
+   less (ModifierResolver.placeLazyGridShares), not inside a ScrollView along that axis, where the stack's length is its
+   content's. */
+.aui-hstack > .aui-lazyvgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)),
+.aui-hstack > .aui-group > .aui-lazyvgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) { flex: 0 1 var(--aui-lazygrid-share); }
+.aui-vstack > .aui-lazyhgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)),
+.aui-vstack > .aui-group > .aui-lazyhgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)) { flex: 0 1 var(--aui-lazygrid-share); }
+/* The room such a grid leaves is split either side of the stack's views, as SwiftUI centers them, even in a VStack
+   aligned leading (measured on macOS: a nested HStack of a Color capped at 50 and a grid puts the Color at 73 of
+   400). No specificity, so a frame box's alignment (above) still places a stack directly in it. */
+:where(.aui-hstack:has(> .aui-lazyvgrid[style*="--aui-lazygrid-share"], > .aui-group > .aui-lazyvgrid[style*="--aui-lazygrid-share"])),
+:where(.aui-vstack:has(> .aui-lazyhgrid[style*="--aui-lazygrid-share"], > .aui-group > .aui-lazyhgrid[style*="--aui-lazygrid-share"])) { justify-content: center; }
 :is(.aui-lazyvgrid, .aui-lazyhgrid) > .aui-cap-height, :is(.aui-lazyvgrid, .aui-lazyhgrid) > .aui-group > .aui-cap-height { height: 100%; }
 
 /* ScrollView: a viewport whose overflow is set per-axis inline by the view.
