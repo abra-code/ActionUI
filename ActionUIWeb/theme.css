@@ -1028,19 +1028,14 @@
 
 /* ---- safeAreaInset (a view pinned in the safe area on an edge) ---- */
 
-/* The wrapper lays the inset bar and the content along the edge's axis (column for top/bottom,
-   row for leading/trailing - set inline). The content takes the remaining space; the bar wraps
-   to its content and carries that edge's env(safe-area-inset-*) padding (SafeAreaModifier.js) so
-   it clears the notch / home indicator. */
-.aui-safe-area-inset {
-    display: flex;
-    align-self: stretch;
-    min-width: 0;
-    min-height: 0;
-}
-.aui-safe-area-content { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
-.aui-safe-area-content > * { flex: 1 1 0; min-width: 0; min-height: 0; }
-.aui-safe-area-bar { flex: 0 0 auto; }
+/* safeAreaInset (SafeAreaModifier.js): the wrapper is a stack along the edge's axis (aui-vstack or aui-hstack),
+   its gap the safeAreaSpacing, so the stack rules place and stretch the content and the inset view. Across the
+   axis both are centered; safeAreaAlignment moves the inset view to the start or the end, unless it fills across
+   (:where keeps these at no specificity, so every stretch rule outranks them: the stack's two-class ones and the
+   one-class ones of a bare Color or a Divider, which come earlier in this file). */
+.aui-safe-area-inset { align-items: center; }
+:where(.aui-safe-area-inset > .aui-safe-area-start) { align-self: flex-start; }
+:where(.aui-safe-area-inset > .aui-safe-area-end) { align-self: flex-end; }
 
 /* ---- Table ---- */
 

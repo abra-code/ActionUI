@@ -109,7 +109,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - lazystack: the web's LazyVStack lays out as a VStack: a child that expands along its axis (an unframed Color) shares the stack's height with the stack's siblings, where SwiftUI gives it its ideal length (10) and the LazyVStack does not grow
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
-    /// - safearea: a safeAreaInset view and its content are not laid out along the edge: filling content is not drawn, and a bar beside fixed content is drawn over it at the same place, where SwiftUI puts the bar along the edge, safeAreaSpacing (8 by default) away and aligned by safeAreaAlignment, and gives the content the rest of the room
+    /// - ignoressafearea: a view that ignores the safe area inside a safeAreaInset's content stays in the content, where SwiftUI extends it under the inset view and the spacing (a background, a filling child, or a framed decoration aligned to the inset's edge)
     /// - scrollview: a ScrollView's share along its axis grows with its content, its content is not offered the ScrollView's size across the axis, and an unframed Color in it collapses (vertical) or fills the rest (horizontal), where SwiftUI shares the axis like a Color, sizes across to the content, and gives the content its ideal length
     /// - overflow: a stack wider than its frame (children whose minimums add up to more than the room) starts at the frame's leading edge and spills over the trailing one, where SwiftUI centers it in the frame and it spills over both edges
     /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
@@ -166,13 +166,10 @@ final class WebLayoutParityTests: XCTestCase {
         "hstack-ideal-exact-width-leading": "ideal",
         "hstack-ideal-slightly-wider": "ideal",
         "hstack-larger-minimum-first": "minimum",
-        "ignoressafearea-background-under-inset": "safearea",
-        "ignoressafearea-child-under-inset": "safearea",
-        "ignoressafearea-fixed-at-edges": "safearea",
-        "ignoressafearea-fixed-bottom": "safearea",
-        "ignoressafearea-fixed-centered": "safearea",
-        "ignoressafearea-other-edge": "safearea",
-        "ignoressafearea-overlay-under-inset": "safearea",
+        "ignoressafearea-background-under-inset": "ignoressafearea",
+        "ignoressafearea-child-under-inset": "ignoressafearea",
+        "ignoressafearea-fixed-at-edges": "ignoressafearea",
+        "ignoressafearea-overlay-under-inset": "ignoressafearea",
         "labeledcontent-long-title-shares-row": "wrapwidth",
         "lazyhgrid-fixed-alignment-top": "lazygrid",
         "lazyhgrid-in-vstack-between-capped": "lazygrid",
@@ -194,18 +191,6 @@ final class WebLayoutParityTests: XCTestCase {
         "lazyvgrid-two-flexible": "lazygrid",
         "lazyvstack-expanding-child": "lazystack",
         "nested-unbounded-spacer": "minimum",
-        "safearea-bottom-filling": "safearea",
-        "safearea-bottom-fixed": "safearea",
-        "safearea-bottom-spacing": "safearea",
-        "safearea-capped-content": "safearea",
-        "safearea-capped-width-leading": "safearea",
-        "safearea-fixed-filling-bar": "safearea",
-        "safearea-hstack-share": "safearea",
-        "safearea-inset-wider": "safearea",
-        "safearea-leading-filling": "safearea",
-        "safearea-scroll-list": "safearea",
-        "safearea-top-aligned": "safearea",
-        "safearea-unframed-bar": "safearea",
         "scrollview-horizontal-content": "scrollview",
         "scrollview-horizontal-in-hstack": "scrollview",
         "scrollview-horizontal-lazyhstack-in-vstack": "scrollview",
