@@ -1,6 +1,6 @@
 // ActionUISwiftUIApplicationTests/PreferencesAndFoldersTests.swift
 // The app's preferences, folders and resource files (ActionUIApp.h), called as a C program calls them. The AppKit host has
-// the same code (ActionUIApp+Preferences.swift).
+// the same code (ActionUIApp+Preferences.swift and ActionUIApp+Resources.swift).
 
 import XCTest
 import Foundation

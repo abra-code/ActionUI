@@ -108,6 +108,45 @@ final class ActionUIAppFunctionTests: XCTestCase {
         XCTAssertEqual(AdwaitaApplication.shared.resourceFolder, AppBundle.defaultFolder(), "NULL: back to the program's folder")
     }
 
+    // A resource file's bytes by its name, from the resource folder, as a C program reads them.
+    func testAResourceIsReadByNameFromTheResourceFolder() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("actionui-read-resource-\(ProcessInfo.processInfo.processIdentifier)-\(UUID().uuidString)").path
+        try FileManager.default.createDirectory(atPath: folder + "/folder.txt", withIntermediateDirectories: true)
+        // Only the folder this test named: never a wildcard.
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Data("one\ntwo\n".utf8).write(to: URL(fileURLWithPath: folder + "/stations.txt"))
+        // Settable only before a window loads (ActionUIConfiguration): other tests have loaded some.
+        ActionUIConfiguration.setFixedForTesting(false)
+        defer {
+            ActionUIConfiguration.updateForTesting { $0.resourceFolder = nil }
+            ActionUIConfiguration.setFixedForTesting(true)
+        }
+        actionUIAppSetResourceFolder(folder)
+
+        var length = -1
+        let bytes = try XCTUnwrap(actionUIAppReadResource("stations.txt", &length))
+        defer { free(bytes) }
+        XCTAssertEqual(length, 8)
+        XCTAssertEqual(String(cString: bytes), "one\ntwo\n")
+        // From a worker as well: any thread.
+        let fromWorker = DispatchQueue.global().sync { () -> Int in
+            var count = -1
+            guard let read = actionUIAppReadResource("stations.txt", &count) else { return -1 }
+            free(read)
+            return count
+        }
+        XCTAssertEqual(fromWorker, 8)
+
+        XCTAssertNil(actionUIAppReadResource("missing.txt", &length))
+        XCTAssertEqual(length, 0)
+        XCTAssertNil(actionUIAppReadResource("folder.txt", &length), "a folder is not a file")
+        let name = URL(fileURLWithPath: folder).lastPathComponent
+        XCTAssertNil(actionUIAppReadResource("../\(name)/stations.txt", &length), "a name, not a path")
+        XCTAssertNil(actionUIAppReadResource("", nil))
+        XCTAssertNil(actionUIAppReadResource(nil, nil))
+    }
+
     // A window opened by a bare name is found in the resource folder, as on the Apple hosts; a name found
     // nowhere opens no window (the error is logged).
     func testAWindowOpensByAResourcesName() throws {

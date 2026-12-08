@@ -29,15 +29,15 @@ pub fn data_folder() -> Result<PathBuf> {
 }
 
 /// The bytes of a file among the app's resources, by its name with its extension ("stations.txt"): on Apple
-/// systems the resource folder, then the app bundle; on Android the resource folder when the app set one, then
-/// the app's assets/ folder, where Android keeps the files an app bundles. A name with "/" is refused. Any
-/// thread. Not yet on Linux and Windows.
-#[cfg(any(target_vendor = "apple", target_os = "android"))]
+/// systems the resource folder, then the app bundle; on Linux the resource folder (the one the app set, else the
+/// program's folder); on Windows the one the app set alone, else the program's Resources folder, then its folder;
+/// on Android the resource folder when the app set one, then the app's assets/ folder, where Android keeps the
+/// files an app bundles. A name with "/" is refused (on Windows also one with "\" or ":", or a device's name). Any thread.
 pub fn read_resource(name: &str) -> Result<Vec<u8>> {
     let c_name = std::ffi::CString::new(name)
         .map_err(|_| Error::ActionUI(format!("the resource name {name:?} has a NUL in it")))?;
     let mut length: isize = 0;
-    // A failure on Apple systems records no error of its own: an older one must not be reported for it.
+    // A failure records no error of its own (but on Android): an older one must not be reported for it.
     unsafe { sys::actionUIClearError() };
     let bytes = unsafe { sys::actionUIAppReadResource(c_name.as_ptr(), &mut length) };
     if bytes.is_null() {

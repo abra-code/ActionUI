@@ -354,8 +354,10 @@ char *actionUIAppReadResource(const char *name, ptrdiff_t *outLength);
 //   files folder; the resource folder is NULL unless set, since an app's
 //   resources are its assets, not a folder. A resource file comes from the
 //   resource folder when one is set, else from the app's assets/ folder.
-// - Linux and Windows: preferences and folders as ActionUIApp.h describes;
-//   actionUIAppReadResource is not there yet.
+// - Linux and Windows: preferences and folders as ActionUIApp.h describes. A
+//   resource file comes from the resource folder: on Linux the host's, else the
+//   program's folder; on Windows the host's alone, else the program's Resources
+//   folder, then the program's folder.
 // Python: not wrapped; a script keeps its own files.
 ```
 
