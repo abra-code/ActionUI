@@ -100,7 +100,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// users ("Known layout differences from SwiftUI"). The causes, found with this test:
     /// - baseline: an HStack on firstTextBaseline aligns CSS baselines, and CSS gives a box without text a baseline from its content or edge where SwiftUI lines it up by its bottom (an expanding child, a framed child, a stack without text)
     /// - padding: a view's own CSS padding is a floor under its flex share (flex-basis 0 cannot go below it), so ContentUnavailableView takes 316 of 600 where SwiftUI shares 300 and 300
-    /// - form: a Form fills its parent's width with its rows at the leading edge, where macOS's hugs its rows and is centered like a VStack; its rows sit 4 lower beside a filling row; no label column
+    /// - form: a Form fills its parent's width with its rows at the leading edge, where macOS's hugs its rows and is centered like a VStack; no label column
     /// - grid: a Grid's tracks are sized by their content, so a flexible cell (an unframed Color) is not drawn and the Grid does not share its stack, where SwiftUI shares the Grid's size among its columns and rows like a stack and the flexible cell fills its column and row; a Spacer or Divider in a Grid is such a cell, and an EmptyView keeps a cell (and a row of only EmptyViews a row and its spacing), where SwiftUI gives it none
     /// - geometry: a GeometryReader's share in a stack grows with its content, and flexible content in it is not drawn, where SwiftUI shares the stack like a Color and gives the content the reader's size; in a ScrollView it takes its content's length and centers it, where SwiftUI's is its ideal 10 with the content at its top leading corner
     /// - group: a Group's padding or frame goes on one box around the whole Group, which lays its children out in a column, where SwiftUI applies them to each child in the parent stack
@@ -122,7 +122,6 @@ final class WebLayoutParityTests: XCTestCase {
         "divider-hstack-height": "minimum",
         "form-empty-control-title": "form",
         "form-empty-text-field-title": "form",
-        "form-filling-row": "form",
         "form-long-title-column": "labeledtitle",
         "form-long-title-wider-content-row": "labeledtitle",
         "form-nested-title-in-hstack": "form",

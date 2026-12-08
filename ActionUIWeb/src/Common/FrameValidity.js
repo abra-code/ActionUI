@@ -2,7 +2,8 @@
 //
 // The checks a `frame` passes before a renderer applies it, as Apple's ModifierParsing.frame makes them and
 // Android's FrameValidity.kt mirrors: a frame SwiftUI ignores as a whole is dropped, a negative size is laid out
-// as 0, and every spelling of infinity is written "infinity". Each warning names the element.
+// as 0, and every spelling of infinity is written "infinity". Each warning names the element. A minimum equal to
+// its maximum is then written as the fixed size it amounts to.
 
 // The frame's sizes as SwiftUI takes them: it warns of a negative one and lays it out as 0 (measured on iOS and
 // macOS, frame-negative-size), where CSS drops a negative length as invalid.
@@ -48,12 +49,36 @@ export function withValidFrame(properties, logger, element) {
     if (unbounded.length > 0) {
         logger.log(`Invalid frame dimension (non-finite) of ${name}: ${unbounded.join(", ")} not applied`, "warning");
     }
-    if (negative.length === 0 && spelled.length === 0) return properties;
     if (negative.length > 0) {
         logger.log(`Invalid frame dimension (negative) of ${name}: ${negative.join(", ")} laid out as 0`, "warning");
     }
     const fixed = { ...frame };
     for (const key of negative) fixed[key] = 0;
     for (const key of spelled) fixed[key] = "infinity";
+    const pinned = pinEqualBounds(fixed);
+    if (negative.length === 0 && spelled.length === 0 && pinned.length === 0) return properties;
     return { ...properties, frame: fixed };
+}
+
+// The axes of a flexible frame whose minimum and maximum are the same number: SwiftUI clamps the offer to that one
+// size, whatever the ideal, so the frame is that fixed size (frame(minHeight: 20, maxHeight: 20) is frame(height: 20);
+// measured on macOS, labeledcontent-long-title-shares-row: a row holding such a Color and a Text is as tall as the
+// Text). Written as the fixed size, so the frame neither grows to a cap nor makes its stack expand. Changes `frame`
+// in place; returns the axes it pinned.
+const AXIS_SIZES = [
+    { fixed: "width", minimum: "minWidth", ideal: "idealWidth", maximum: "maxWidth" },
+    { fixed: "height", minimum: "minHeight", ideal: "idealHeight", maximum: "maxHeight" },
+];
+function pinEqualBounds(frame) {
+    const pinned = [];
+    for (const axis of AXIS_SIZES) {
+        const minimum = frame[axis.minimum];
+        if (typeof minimum !== "number" || frame[axis.maximum] !== minimum) continue;
+        frame[axis.fixed] = minimum;
+        delete frame[axis.minimum];
+        delete frame[axis.ideal];
+        delete frame[axis.maximum];
+        pinned.push(axis.fixed);
+    }
+    return pinned;
 }

@@ -64,3 +64,23 @@ test("an ignored frame and a negative size name the element", () => {
     assert.ok(negative.logger.warned("Invalid frame dimension (negative) of Color: width laid out as 0"));
     assert.equal(negative.node.style.width, "0px");
 });
+
+test("a minimum equal to its maximum is that fixed size, whatever the ideal", () => {
+    const { node, logger } = framed({ type: "Color", id: 2, properties: { color: "red",
+        frame: { minWidth: 50, maxWidth: "infinity", minHeight: 20, idealHeight: 40, maxHeight: 20 } } });
+    assert.equal(node.style.height, "20px");
+    assert.ok(!node.style.minHeight && !node.style.maxHeight, "no minimum or cap left");
+    assert.ok(!node.classList.contains("aui-cap-height"), "it does not grow to a cap");
+    assert.ok(node.classList.contains("aui-fill-width"), "the other axis is untouched");
+    assert.equal(node.style.minWidth, "50px");
+    assert.equal(logger.warningCount(), 0);
+    // A Text beside it decides the height of their HStack, which does not expand (SwiftUI's row is the Text's height).
+    const { root } = build({ type: "HStack", id: 1, children: [
+        { type: "Text", id: 3, properties: { text: "Title" } },
+        { type: "Color", id: 4, properties: { color: "red", frame: { minHeight: 20, maxHeight: 20 } } },
+    ] });
+    assert.ok(!root.classList.contains("aui-expands-h"));
+    // A minimum below the maximum still grows to the cap.
+    const capped = framed({ type: "Color", id: 5, properties: { color: "red", frame: { minHeight: 10, maxHeight: 20 } } });
+    assert.ok(capped.node.classList.contains("aui-cap-height"));
+});
