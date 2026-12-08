@@ -113,7 +113,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - framedspacer: a Spacer with a frame (or in a Group with one) gets the default spacing on both sides in its HStack, where SwiftUI puts none next to it, as next to any Spacer
     /// - safearea: a safeAreaInset view and its content are not laid out along the edge: filling content is not drawn, and a bar beside fixed content is drawn over it at the same place, where SwiftUI puts the bar along the edge, safeAreaSpacing (8 by default) away and aligned by safeAreaAlignment, and gives the content the rest of the room
     /// - scrollview: a ScrollView's share along its axis grows with its content, its content is not offered the ScrollView's size across the axis, and an unframed Color in it collapses (vertical) or fills the rest (horizontal), where SwiftUI shares the axis like a Color, sizes across to the content, and gives the content its ideal length
-    /// - section: a Section outside a List or Form is a column of its own, where SwiftUI lays out its children as the stack's own, as a Group's (in an HStack side by side, a Spacer in it taking the HStack's room)
     /// - overflow: a stack wider than its frame (children whose minimums add up to more than the room) starts at the frame's leading edge and spills over the trailing one, where SwiftUI centers it in the frame and it spills over both edges
     /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
     /// - textfield: a TextEditor framed to a height is drawn taller than its frame (the next view starts below it), where SwiftUI keeps the editor in its frame
@@ -224,8 +223,6 @@ final class WebLayoutParityTests: XCTestCase {
         "scrollview-vertical-expanding-content": "scrollview",
         "scrollview-vertical-in-vstack": "scrollview",
         "scrollview-vertical-lazyvstack-in-hstack": "scrollview",
-        "section-group-hstack-spacer": "section",
-        "section-hstack-children": "section",
         "table-empty-in-vstack": "minimum",
         "table-empty-padded-in-vstack": "minimum",
         "texteditor-fixed-height-fills-width": "textfield",

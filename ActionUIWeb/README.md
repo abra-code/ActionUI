@@ -254,10 +254,7 @@ space differently from SwiftUI's stacks:
   10 holding two 20-wide Colors puts them at 10 and 50. The web puts them on one box around the
   Group, which then stacks its children in a column (`group-padding-per-child`,
   `group-frame-per-child`, `group-frame-ideal-hstack`). A Group with no such modifiers matches.
-- **A Section outside a List or Form is a column.** SwiftUI lays out such a Section's children
-  as the parent stack's own, as it does a Group's: in an HStack they sit side by side, and a
-  Spacer in the Section takes the HStack's room. The web stacks them in a column of their own
-  (`section-hstack-children`, `section-group-hstack-spacer`). In a VStack it matches.
+  A Section with no header in a stack, which lays out as a Group, does the same.
 - **A stack that starts or ends with a Spacer gets spacing there.** In an HStack given no
   spacing, SwiftUI puts none next to a Spacer, and none on the side of a nested HStack whose first
   or last view is a Spacer either. The web gives that HStack the default 8 on that side

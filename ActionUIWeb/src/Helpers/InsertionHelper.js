@@ -64,8 +64,11 @@ export function buildFlatChildren(mount, element, ctx, options = {}) {
         slots.push({ id: child.id, dom: childNode });
     }
     if (element.id > 0) {
-        ctx.model.bindContainer(element.id, options.container ?? "children",
-            flatContainerBinding(mount, slots, options));
+        const binding = flatContainerBinding(mount, slots, options);
+        // The type of the view an inserted child is placed in, as its siblings' contexts carry it
+        // (ctx.parentType), so a Section the host inserts in a stack lays out as the built ones do.
+        binding.parentType = ctx.parentType;
+        ctx.model.bindContainer(element.id, options.container ?? "children", binding);
     }
 }
 

@@ -64,7 +64,16 @@ export function buildElementView(element, ctx) {
     }
 
     const properties = withValidFrame(construction.validateProperties(element.properties, ctx.logger), ctx.logger, element);
-    const node = construction.buildView(element, properties, ctx);
+    // The view learns the type of the view that holds it (ctx.viewParentType), so it can follow its parent's layout,
+    // as a headerless Section in a stack does; its children learn its own (ctx.parentType). A Group passes its own
+    // parent's on: it lays out nothing itself.
+    const childCtx = {
+        ...ctx,
+        viewParentType: ctx.parentType,
+        parentType: element.type === "Group" ? ctx.parentType : element.type,
+    };
+    childCtx.build = (child) => buildElementView(child, childCtx);
+    const node = construction.buildView(element, properties, childCtx);
     node.dataset.auiType = element.type;
     // A control that fills its proposal in SwiftUI (a TextField's width, a List) fills its stack,
     // framed or not; a stack expands where its children do (SwiftUI's propagation).
@@ -89,6 +98,14 @@ export function buildElementView(element, ctx) {
         if (states !== undefined) {
             ctx.model.seedStates(element.id, states);
         }
+    }
+    // What a modifier builds from a subview (an overlay or background, a sheet, a safe-area inset bar, a toolbar
+    // item, a context menu preview) is not held by this view's parent, so it learns no parent type: a Section in
+    // it stays a column wherever this view sits.
+    if (element.subviews && ctx.parentType !== undefined) {
+        const modifierCtx = { ...ctx, viewParentType: undefined, parentType: undefined };
+        modifierCtx.build = (child) => buildElementView(child, modifierCtx);
+        ctx = modifierCtx;
     }
     // The frame box first (padding, frame, background), so the interactions applyViewModifiers
     // wires cover it; it takes the element once the element's own wrappers are made.

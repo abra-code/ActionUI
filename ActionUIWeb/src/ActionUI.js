@@ -207,7 +207,9 @@ export class Window {
         // (insertElement, insertRow, presentModal) is the host's, whatever the window's
         // JSON is.
         const hostCtx = { ...ctx, origin: HOST_ORIGIN };
-        hostCtx.build = (element) => buildElementView(element, hostCtx);
+        // An inserted element is placed in a container of the given type (ActionUIModel.insertElement).
+        hostCtx.build = (element, parentType) =>
+            buildElementView(element, parentType === undefined ? hostCtx : { ...hostCtx, parentType });
         this.model.setRenderContext(this.rootNode, hostCtx.build, this.rootElement.id);
         container.replaceChildren(this.rootNode);
         // Page-lifecycle action hooks declared on the root of the window's JSON
