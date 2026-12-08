@@ -328,6 +328,29 @@
    showsIndicators:false hides the scrollbars (the .scrollIndicators(.hidden)
    analog) while keeping the content scrollable. */
 .aui-scroll { max-height: 100%; max-width: 100%; }
+/* A ScrollView fills along its axis and takes an equal share of its stack there, as a Color does (flex-basis 0, not
+   its content's length); across, it takes its content's size (ModifierResolver.markScrollContent). It places its
+   content at the start along its axis, centered across it, stretched across when the content fills that way
+   (measured on macOS: scrollview-vertical-in-vstack, scrollview-horizontal-in-hstack,
+   scrollview-vertical-expanding-content). The content never shrinks along the axis, so it scrolls; `safe` keeps
+   wider content from being cut at both sides. No 0 basis in a stack inside a ScrollView along the same axis (or
+   both), whose length is its content's: there it leaves the inner ScrollView 0 long, where SwiftUI gives it its
+   content's length (measured on macOS: a vertical ScrollView in a VStack in a vertical ScrollView). */
+.aui-vstack > .aui-scroll-vertical:not(.aui-scroll:not(.aui-scroll-horizontal) *),
+.aui-vstack > .aui-group > .aui-scroll-vertical:not(.aui-scroll:not(.aui-scroll-horizontal) *) { flex-basis: 0; }
+.aui-hstack > .aui-scroll-horizontal:not(.aui-scroll:not(.aui-scroll-vertical) *),
+.aui-hstack > .aui-group > .aui-scroll-horizontal:not(.aui-scroll:not(.aui-scroll-vertical) *) { flex-basis: 0; }
+.aui-scroll-vertical { display: flex; flex-direction: column; align-items: safe center; }
+.aui-scroll-horizontal { display: flex; flex-direction: row; align-items: safe center; }
+.aui-scroll-vertical > *, .aui-scroll-horizontal > * { flex: 0 0 auto; }
+.aui-scroll-vertical > :is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"])) { align-self: stretch; }
+.aui-scroll-horizontal > :is(.aui-expands-h, .aui-fill-height, .aui-shape:not([style*="height"])) { align-self: stretch; }
+/* SwiftUI offers a ScrollView's content no length along the axis, so a Color in it, however deep, takes its ideal
+   length, 10 (scrollview-vertical-content, scrollview-horizontal-content). Not in a background or overlay layer,
+   which takes its view's size (zstack-spacer-in-scrollview), nor under a box that sets a length there (a frame's
+   height or maxHeight, which SwiftUI offers the Color: a 1-point separator stays 1). */
+.aui-scroll-vertical .aui-shape:not([style*="height"]):not(.aui-deco .aui-shape, .aui-scroll-vertical [style*="height"] .aui-shape) { min-height: 10px; }
+.aui-scroll-horizontal .aui-shape:not([style*="width"]):not(.aui-deco .aui-shape, .aui-scroll-horizontal [style*="width"] .aui-shape) { min-width: 10px; }
 .aui-scroll-no-indicators { scrollbar-width: none; }
 .aui-scroll-no-indicators::-webkit-scrollbar { display: none; }
 

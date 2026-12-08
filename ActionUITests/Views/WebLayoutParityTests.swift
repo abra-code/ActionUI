@@ -101,7 +101,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - baseline: an HStack on firstTextBaseline aligns CSS baselines, and CSS gives a box without text a baseline from its content or edge where SwiftUI lines it up by its bottom (an expanding child, a framed child, a stack without text)
     /// - padding: a view's own CSS padding is a floor under its flex share (flex-basis 0 cannot go below it), so ContentUnavailableView takes 316 of 600 where SwiftUI shares 300 and 300
     /// - form: a Form fills its parent's width with its rows at the leading edge, where macOS's hugs its rows and is centered like a VStack; no label column
-    /// - grid: a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them; and in a horizontal ScrollView a flexible cell fills the visible width, where SwiftUI gives it its ideal width (10 for a Color)
+    /// - grid: a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them
     /// - geometry: a GeometryReader's share in a stack grows with its content, and flexible content in it is not drawn, where SwiftUI shares the stack like a Color and gives the content the reader's size; in a ScrollView it takes its content's length and centers it, where SwiftUI's is its ideal 10 with the content at its top leading corner
     /// - group: a Group's padding or frame goes on one box around the whole Group, which lays its children out in a column, where SwiftUI applies them to each child in the parent stack
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
@@ -110,7 +110,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
     /// - ignoressafearea: a view that ignores the safe area inside a safeAreaInset's content stays in the content, where SwiftUI extends it under the inset view and the spacing (a background, a filling child, or a framed decoration aligned to the inset's edge)
-    /// - scrollview: a ScrollView's share along its axis grows with its content, its content is not offered the ScrollView's size across the axis, and an unframed Color in it collapses (vertical) or fills the rest (horizontal), where SwiftUI shares the axis like a Color, sizes across to the content, and gives the content its ideal length
+    /// - scrollview: a ZStack holding only a Spacer in a ScrollView is 0 long along the scroll axis, where SwiftUI gives it the Spacer's minimum length, 8
     /// - overflow: a stack wider than its frame (children whose minimums add up to more than the room) starts at the frame's leading edge and spills over the trailing one, where SwiftUI centers it in the frame and it spills over both edges
     /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
     /// - textfield: a TextEditor framed to a height is drawn taller than its frame (the next view starts below it), where SwiftUI keeps the editor in its frame
@@ -136,7 +136,6 @@ final class WebLayoutParityTests: XCTestCase {
         "geometry-in-hstack-shares": "geometry",
         "geometry-in-scrollview": "geometry",
         "geometry-in-vstack-shares": "geometry",
-        "grid-flexible-cell-in-horizontal-scrollview": "grid",
         "grid-long-text-beside-flexible": "grid",
         "group-frame-ideal-hstack": "group",
         "group-frame-per-child": "group",
@@ -165,13 +164,6 @@ final class WebLayoutParityTests: XCTestCase {
         "lazyvgrid-in-hstack-between-capped": "lazygrid",
         "lazyvstack-expanding-child": "lazystack",
         "nested-unbounded-spacer": "minimum",
-        "scrollview-horizontal-content": "scrollview",
-        "scrollview-horizontal-in-hstack": "scrollview",
-        "scrollview-horizontal-lazyhstack-in-vstack": "scrollview",
-        "scrollview-vertical-content": "scrollview",
-        "scrollview-vertical-expanding-content": "scrollview",
-        "scrollview-vertical-in-vstack": "scrollview",
-        "scrollview-vertical-lazyvstack-in-hstack": "scrollview",
         "table-empty-in-vstack": "minimum",
         "table-empty-padded-in-vstack": "minimum",
         "texteditor-fixed-height-fills-width": "textfield",

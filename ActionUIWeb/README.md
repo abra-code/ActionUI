@@ -263,19 +263,10 @@ space differently from SwiftUI's stacks:
   holding no text; CSS gives such a box a baseline of its own, so it sits elsewhere
   (`hstack-baseline-expanding`, `hstack-baseline-frame-bottom`,
   `hstack-baseline-stack-without-text`). Plain Colors of different heights match.
-- **A ScrollView sizes like a flex box.** SwiftUI's ScrollView shares space along its scroll
-  axis like a Color, takes its content's size across it, and gives the content its ideal length
-  along the axis (an unframed Color is 10) and the ScrollView's size across. On the web its share
-  along the axis grows with its content (250 of 400 beside a Color in
-  `scrollview-horizontal-in-hstack`, 175 of 300 in `scrollview-vertical-in-vstack`, where SwiftUI
-  shares the space equally), the content is not offered the ScrollView's size across the axis,
-  and an unframed Color in it is not drawn in a vertical ScrollView and fills the rest of a
-  horizontal one, where SwiftUI makes it 10 long (`scrollview-vertical-content`,
-  `scrollview-vertical-expanding-content`, `scrollview-horizontal-content`). Holding a lazy stack,
-  SwiftUI's ScrollView takes all the room across its axis, as the stack does: a horizontal one
-  takes the height its VStack has left, a vertical one the width its HStack has left, the stack's
-  children aligned in it; on the web it takes its content's size there
-  (`scrollview-horizontal-lazyhstack-in-vstack`, `scrollview-vertical-lazyvstack-in-hstack`).
+- **A ZStack of only a Spacer in a ScrollView is 0 long.** A ScrollView shares its stack and
+  places its content as in SwiftUI, but a ZStack holding only a Spacer in it takes no length along
+  the scroll axis, where SwiftUI gives it the Spacer's minimum length, 8
+  (`zstack-spacer-in-scrollview`).
 - **A GeometryReader sizes like a flex box.** SwiftUI's GeometryReader shares a stack like a Color
   and offers its content its whole size; on the web its share grows with its content (250 of 400
   beside a Color in `geometry-in-hstack-shares`, 175 of 300 in `geometry-in-vstack-shares`, where
@@ -303,12 +294,11 @@ space differently from SwiftUI's stacks:
   its ideal height (an unframed Color is 10) and does not grow along its axis. On the web a child
   that expands along the axis grows as in a VStack, sharing the height with the stack's siblings
   (150 of 300 beside a Color in `lazyvstack-expanding-child`, where SwiftUI gives it 10).
-- **A Grid's wrapping Text and a flexible cell in a horizontal ScrollView lay out differently.**
-  Flexible columns and rows, Spacers, Dividers and Groups in a Grid lay out as in SwiftUI (a
-  Divider with padding, a frame or a background still takes no room), but a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where
-  SwiftUI shares the width between them (`grid-long-text-beside-flexible`); and in a horizontal
-  ScrollView a flexible cell fills the visible width, where SwiftUI gives it its ideal width
-  (`grid-flexible-cell-in-horizontal-scrollview`).
+- **A Grid's wrapping Text keeps its whole line.** Flexible columns and rows, Spacers, Dividers
+  and Groups in a Grid lay out as in SwiftUI (a Divider with padding, a frame or a background
+  still takes no room), but a wrapping Text's column takes the Text's whole line before a flexible
+  column gets a share, where SwiftUI shares the width between them
+  (`grid-long-text-beside-flexible`).
 - **A non-uniform scale with a rotation** scales before it rotates (CSS's order for the
   independent `rotate` and `scale` properties), where SwiftUI rotates first. Each alone, and a
   uniform scale with a rotation, match.

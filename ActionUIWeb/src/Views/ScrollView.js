@@ -19,6 +19,7 @@
 //                    SwiftUI's .refreshable; see Helpers/PullToRefreshHelper.js).
 
 import { register } from "../Common/ActionUIRegistry.js";
+import { markScrollContent } from "../Common/ModifierResolver.js";
 
 // Maps the JSON axis to the pair of CSS overflow values [overflowY, overflowX].
 const OVERFLOW_FOR_AXIS = {
@@ -69,6 +70,9 @@ register("ScrollView", {
         const [overflowY, overflowX] = OVERFLOW_FOR_AXIS[axis] ?? OVERFLOW_FOR_AXIS.vertical;
         node.style.overflowY = overflowY;
         node.style.overflowX = overflowX;
+        // The content's place (theme.css): at the start along the scroll axis, centered across it, as SwiftUI
+        // places it (measured on macOS, the scrollview-* fixtures).
+        if (axis === "vertical" || axis === "horizontal") node.classList.add(`aui-scroll-${axis}`);
 
         // showsIndicators false → hide the scrollbars (the .scrollIndicators(.hidden) analog).
         if (properties.showsIndicators === false) {
@@ -77,7 +81,9 @@ register("ScrollView", {
 
         const content = element.subviews?.content;
         if (content) {
-            node.appendChild(ctx.build(content));
+            const contentNode = ctx.build(content);
+            node.appendChild(contentNode);
+            markScrollContent(node, contentNode, axis);
         }
         return node;
     },

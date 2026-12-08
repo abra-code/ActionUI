@@ -517,6 +517,18 @@ export function markGreedy(node, type, properties) {
     if (greedyHeight) node.classList.add("aui-expands-h");
 }
 
+// A ScrollView takes its content's size across its axis (measured on macOS: scrollview-vertical-in-hstack hugs its
+// 100-wide content, scrollview-vertical-expanding-content fills beside a fixed view because its content fills), so
+// it expands across when its content does. Called by ScrollView.js once the content is built, and again by
+// refreshExpansion after a view is inserted into or removed from the content. Across its axis only this pass marks
+// the ScrollView (greedyAxes marks it along), so the class is set or taken off here.
+export function markScrollContent(scroll, content, axis) {
+    scroll.auiScrollPass = { content, axis };
+    const [width, height] = expansionOf(content, null);
+    if (axis === "vertical") scroll.classList.toggle("aui-expands-w", width);
+    if (axis === "horizontal") scroll.classList.toggle("aui-expands-h", height);
+}
+
 function greedyAxes(type, properties) {
     if (GREEDY_BOTH.has(type)) return [true, true];
     if (GREEDY_WIDTH.has(type)) return [true, false];
@@ -531,7 +543,8 @@ function greedyAxes(type, properties) {
     }
     if (type === "Gauge") return [!(typeof properties.style === "string" && properties.style.includes("Circular")), false];
     if (type === "ScrollView") {
-        // As ScrollView.js reads it: a non-string axis scrolls vertically.
+        // As ScrollView.js reads it: a non-string axis scrolls vertically. Across its axis a ScrollView takes its
+        // content's size, so it fills that way only when the content does (markScrollContent).
         const axis = typeof properties.axis === "string" ? properties.axis : "vertical";
         return [axis !== "vertical", axis !== "horizontal"];
     }
@@ -854,6 +867,7 @@ export function syncDecoratedExtent(wrapper) {
 // no longer hold (a Text inserted beside a capped Color makes its stack unbounded again).
 export function refreshExpansion(container) {
     for (let node = container; node && node.nodeType === 1; node = node.parentNode) {
+        if (node.auiScrollPass) markScrollContent(node, node.auiScrollPass.content, node.auiScrollPass.axis);
         if (node.auiCarrier) syncDecoratedExtent(node);
         if (node.auiPass) markExpansion(node, node.auiPass.inset);
         if (node.auiBoxPass) markBoxExtent(node);
