@@ -129,3 +129,9 @@ test("a stack's known length counts no gap beside a framed Spacer", () => {
     const plain = [color(2, { frame: { width: 20, height: 10 } }), color(4, { frame: { width: 30, height: 10 } })];
     assert.deepEqual(build({ type: "HStack", id: 1, children: plain }).auiExtent.w, { kind: "fixed", value: 58 });
 });
+
+// A ZStack holding only a Spacer takes the Spacer's minimum length where nothing makes it fill (theme.css; measured on
+// macOS: zstack-spacer-in-scrollview gives it 8 in a ScrollView).
+test("a ZStack's only Spacer keeps its minimum length", () => {
+    assert.match(css, /\.aui-zstack > \.aui-spacer:only-child \{ min-width: var\(--aui-spacer-min, 8px\); min-height: var\(--aui-spacer-min, 8px\); \}/);
+});

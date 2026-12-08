@@ -256,10 +256,6 @@ space differently from SwiftUI's stacks:
   baseline, so beside a Color the row is the title's descent taller
   (`form-title-on-content-bottom`, `form-titled-rows-on-baselines`), and a row with text sits 5
   points below a row without, not 8 (`form-text-row-spacing`).
-- **A ZStack of only a Spacer in a ScrollView is 0 long.** A ScrollView shares its stack and
-  places its content as in SwiftUI, but a ZStack holding only a Spacer in it takes no length along
-  the scroll axis, where SwiftUI gives it the Spacer's minimum length, 8
-  (`zstack-spacer-in-scrollview`).
 - **Wrapped text is as wide as its room.** A Text that wraps takes the whole width it wraps in,
   where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less: a
   LabeledContent's long title leaves its content 50 wide where macOS gives it 53

@@ -106,7 +106,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - ideal: a stack offered its ideal length or a little more gives each child its ideal size (flex items keep their basis), where SwiftUI offers each child an even share of what is left and can leave one short
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
     /// - ignoressafearea: a view of fixed size that ignores the safe area inside a safeAreaInset's content stays where it is, where SwiftUI moves one aligned to the inset's leading edge under the inset view and the spacing
-    /// - scrollview: a ZStack holding only a Spacer in a ScrollView is 0 long along the scroll axis, where SwiftUI gives it the Spacer's minimum length, 8
     /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
     /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
@@ -147,7 +146,6 @@ final class WebLayoutParityTests: XCTestCase {
         "table-empty-padded-in-vstack": "minimum",
         "vstack-default-spacing-around-lazyhgrid": "lazygrid",
         "vstack-ideal-exact-height-top": "ideal",
-        "zstack-spacer-in-scrollview": "scrollview",
     ]
 
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.
