@@ -4,6 +4,9 @@
 mod apple {
     use actionui::{places, preferences};
 
+    /// Held by the tests that set or read the resource folder, which is one setting for the whole process.
+    static RESOURCE_FOLDER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn a_preference_is_set_read_and_removed() {
         let key = format!("actionui.rust.test.{}", std::process::id());
@@ -20,7 +23,31 @@ mod apple {
     }
 
     #[test]
+    fn a_resource_is_read_by_name_from_the_resource_folder() {
+        let _guard = RESOURCE_FOLDER.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let saved = actionui::configuration().unwrap()["resourceFolder"].clone();
+        let folder = std::env::temp_dir().join(format!("actionui-rust-resources-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("stations.txt"), b"one\ntwo\n").unwrap();
+        std::fs::write(folder.join("empty.txt"), b"").unwrap();
+        actionui::configure(&serde_json::json!({ "resourceFolder": folder.to_string_lossy() })).unwrap();
+        let read = places::read_resource("stations.txt");
+        let empty = places::read_resource("empty.txt");
+        let missing = places::read_resource("missing.txt");
+        // A path that names the file read above: refused all the same.
+        let path = places::read_resource(&format!("../{}/stations.txt", folder.file_name().unwrap().to_string_lossy()));
+        // The folder the other tests see again, before this one goes.
+        actionui::configure(&serde_json::json!({ "resourceFolder": saved })).unwrap();
+        let _ = std::fs::remove_dir_all(&folder);
+        assert_eq!(read.unwrap(), b"one\ntwo\n");
+        assert_eq!(empty.unwrap(), b"");
+        assert!(missing.is_err(), "no such file");
+        assert!(path.is_err(), "a name with a folder is refused");
+    }
+
+    #[test]
     fn the_folders_are_there() {
+        let _guard = RESOURCE_FOLDER.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         assert!(places::resource_folder().unwrap().is_dir());
         // The data folder exists after the call (Application Support/<the test program's name>), and goes
         // after the test when the test made it.

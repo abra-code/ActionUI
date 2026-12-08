@@ -80,4 +80,16 @@ EXPORT void guest_start(void) {
     snprintf(text, sizeof(text), "Saved: %s", saved != NULL ? saved : "none");
     actionUISetStringValue(window, 5, 0, text);
     actionUIFreeString(saved);
+
+    // A resource file by name, from the app's assets: this window's own JSON, and a name that is not there.
+    ptrdiff_t length = 0;
+    char *json = actionUIAppReadResource("GuestDemo.json", &length);
+    ptrdiff_t missingLength = -1;
+    char *missing = actionUIAppReadResource("Missing.json", &missingLength);
+    char resource[64];
+    snprintf(resource, sizeof(resource), "Resource: %td bytes, %s", json != NULL ? length : (ptrdiff_t)-1,
+             missing == NULL && missingLength == 0 ? "missing refused" : "missing read");
+    actionUISetStringValue(window, 6, 0, resource);
+    actionUIFreeString(json);
+    actionUIFreeString(missing);
 }

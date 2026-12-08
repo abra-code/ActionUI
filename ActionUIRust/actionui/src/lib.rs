@@ -84,9 +84,10 @@ pub mod main_thread;
 // panels (a guest shows an alert in its window: Window::present_alert).
 #[cfg(all(any(target_os = "macos", target_os = "linux", target_os = "windows"), not(feature = "guest")))]
 pub mod panels;
-#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
+// Wherever the C interface is linked: the Android guest shell answers them too.
+#[cfg(actionui_c)]
 pub mod places;
-#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "windows"))]
+#[cfg(actionui_c)]
 pub mod preferences;
 #[cfg(actionui_c)]
 pub mod trust;

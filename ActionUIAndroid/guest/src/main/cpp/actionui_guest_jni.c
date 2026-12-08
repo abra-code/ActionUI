@@ -55,7 +55,7 @@ static struct {
     jmethodID selectRowByIndex, selectRowWithContent, clearSelection;
     jmethodID presentModal, dismissModal, presentAlert, dismissDialog, presentToast, dismissToast;
     jmethodID setConfigurationJSON, configurationJSON, runOnMain;
-    jmethodID presentWindow, closeWindow, setResourceFolder, resourceFolder, dataFolder;
+    jmethodID presentWindow, closeWindow, setResourceFolder, resourceFolder, dataFolder, readResource;
     jmethodID getPreference, setPreference;
 } m;
 
@@ -420,6 +420,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"setResourceFolder", "(" S ")Z", &m.setResourceFolder},
         {"resourceFolder", "()" S, &m.resourceFolder},
         {"dataFolder", "()" S, &m.dataFolder},
+        {"readResource", "(" S ")[B", &m.readResource},
         {"getPreference", "(" S ")" S, &m.getPreference},
         {"setPreference", "(" S S ")Z", &m.setPreference},
     };
@@ -1453,6 +1454,46 @@ EXPORT char *actionUIAppGetResourceFolder(void) {
 EXPORT char *actionUIAppGetDataFolder(void) {
     JNIEnv *env = callEnv("actionUIAppGetDataFolder");
     return env == NULL ? NULL : callString(env, "actionUIAppGetDataFolder", m.dataFolder);
+}
+
+/// A resource file's bytes through the bridge (the resource folder, then the app's assets), copied with a NUL
+/// after them, so actionUIFreeString frees them.
+EXPORT char *actionUIAppReadResource(const char *name, ptrdiff_t *outLength) {
+    const char *what = "actionUIAppReadResource";
+    if (outLength != NULL) {
+        *outLength = 0;
+    }
+    if (!required(what, name, "name")) {
+        return NULL;
+    }
+    JNIEnv *env = callEnv(what);
+    if (env == NULL) {
+        return NULL;
+    }
+    jstring jname = newString(env, name);
+    jbyteArray bytes = (jbyteArray)(*env)->CallStaticObjectMethod(env, bridge, m.readResource, jname);
+    deleteLocal(env, jname);
+    if (takeException(env, what)) {
+        return NULL;
+    }
+    collectError(env);
+    if (bytes == NULL) {
+        return NULL;
+    }
+    jsize length = (*env)->GetArrayLength(env, bytes);
+    char *copy = malloc((size_t)length + 1);
+    if (copy == NULL) {
+        deleteLocal(env, bytes);
+        setError("%s: no memory for the %d bytes of %s", what, (int)length, name);
+        return NULL;
+    }
+    (*env)->GetByteArrayRegion(env, bytes, 0, length, (jbyte *)copy);
+    deleteLocal(env, bytes);
+    copy[length] = 0;
+    if (outLength != NULL) {
+        *outLength = (ptrdiff_t)length;
+    }
+    return copy;
 }
 
 // MARK: - The app: not on Android (panels, the remote server)

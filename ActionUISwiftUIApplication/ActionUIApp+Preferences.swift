@@ -7,7 +7,7 @@
 //
 //  ActionUIApp+Preferences.swift
 //
-//  The app's preferences and folders (ActionUIApp.h) on Apple systems, for app logic in another
+//  The app's preferences, folders and resource files (ActionUIApp.h) on Apple systems, for app logic in another
 //  language. The AppKit host (ActionUIAppKitApplication) and the SwiftUI App shell
 //  (ActionUISwiftUIApplication) each have this same file: an app links one of the two, so a change goes
 //  in both. Any thread: UserDefaults, FileManager and the resource folder are safe from any thread.
@@ -68,4 +68,30 @@ public func actionUIAppGetDataFolder() -> UnsafeMutablePointer<CChar>? {
         Task { @MainActor in ActionUIModel.shared.logger.log(message, .warning) }
         return nil
     }
+}
+
+/// The bytes of a file among the app's resources, by its name with its extension: the resource folder,
+/// then the bundle (see ActionUIApp.h). A NUL follows them, so actionUIFreeString frees them; *outLength
+/// is their count without it. NULL (and *outLength 0) when there is no such file or it cannot be read.
+@c
+public func actionUIAppReadResource(_ name: UnsafePointer<CChar>?,
+                                    _ outLength: UnsafeMutablePointer<Int>?) -> UnsafeMutablePointer<CChar>? {
+    outLength?.pointee = 0
+    guard let name, name.pointee != 0 else { return nil }
+    let resource = String(cString: name)
+    // A name, not a path: Bundle.main.path(forResource:) keeps "..", so a path could reach any file.
+    guard !resource.contains("/") else { return nil }
+    guard let path = ActionUIResourceFolder.file(resource) ?? Bundle.main.path(forResource: resource, ofType: nil),
+          let data = FileManager.default.contents(atPath: path) else {
+        return nil
+    }
+    guard let bytes = malloc(data.count + 1)?.assumingMemoryBound(to: CChar.self) else { return nil }
+    data.withUnsafeBytes { source in
+        if let base = source.baseAddress {
+            memcpy(bytes, base, data.count)
+        }
+    }
+    bytes[data.count] = 0
+    outLength?.pointee = data.count
+    return bytes
 }

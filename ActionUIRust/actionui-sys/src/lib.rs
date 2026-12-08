@@ -279,6 +279,10 @@ unsafe extern "C" {
     pub fn actionUIAppGetResourceFolder() -> *mut c_char;
     /// A folder for the app's own files, made if needed; NULL when it cannot be made.
     pub fn actionUIAppGetDataFolder() -> *mut c_char;
+    /// The bytes of a file among the app's resources, by its name with its extension, with a NUL after them
+    /// (freed with actionUIFreeString); `outLength` gets their count. NULL when there is none. Apple systems and
+    /// Android only for now.
+    pub fn actionUIAppReadResource(name: *const c_char, outLength: *mut isize) -> *mut c_char;
 
     pub fn actionUIAppStartRemoteServer(socketPath: *const c_char) -> bool;
     pub fn actionUIAppStopRemoteServer();

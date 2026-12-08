@@ -6,6 +6,7 @@
     { "type": "Text", "id": 2, "properties": { "text": "Not tapped" } },
     { "type": "Text", "id": 3, "properties": { "text": "No lifecycle event" } },
     { "type": "Text", "id": 5, "properties": { "text": "Saved: none" } },
+    { "type": "Text", "id": 6, "properties": { "text": "Resource: none" } },
     { "type": "Button", "id": 10, "properties": { "title": "Tap", "actionID": "demo.tap" } },
     { "type": "Button", "id": 11, "properties": { "title": "Add row", "actionID": "demo.row" } },
     { "type": "Button", "id": 12, "properties": { "title": "Show sheet", "actionID": "demo.sheet" } },
