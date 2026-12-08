@@ -184,6 +184,25 @@
    view sets flex-grow:0 inline), the same discipline the shapes use. */
 .aui-geometry-reader { display: grid; flex-grow: var(--aui-view-grow, 1000000); align-self: stretch; min-width: 0; min-height: 0; }
 .aui-geometry-reader > * { grid-area: 1 / 1; }
+/* In a stack a GeometryReader takes an equal share, as a Color does (flex-basis 0, not its content's size), unless
+   it has its own size there; in a ScrollView it takes its ideal length, 10, along the axis, its content drawn from
+   the top leading corner (measured on macOS: geometry-in-vstack-shares, geometry-in-hstack-shares,
+   geometry-in-scrollview). */
+.aui-vstack > .aui-geometry-reader:not([style*="height"]), .aui-vstack > .aui-group > .aui-geometry-reader:not([style*="height"]) { flex-basis: 0; }
+.aui-hstack > .aui-geometry-reader:not([style*="width"]), .aui-hstack > .aui-group > .aui-geometry-reader:not([style*="width"]) { flex-basis: 0; }
+/* The same for a reader in a frame box (padding, or a frame that sets only the other dimension) or a decoration
+   wrapper, which is the stack's child in its place. */
+.aui-vstack > :is(.aui-frame-box, .aui-decorated).aui-expands-h:has(> .aui-geometry-reader):not([style*="height"]),
+.aui-vstack > .aui-group > :is(.aui-frame-box, .aui-decorated).aui-expands-h:has(> .aui-geometry-reader):not([style*="height"]) { flex-basis: 0; }
+.aui-hstack > :is(.aui-frame-box, .aui-decorated).aui-expands-w:has(> .aui-geometry-reader):not([style*="width"]),
+.aui-hstack > .aui-group > :is(.aui-frame-box, .aui-decorated).aui-expands-w:has(> .aui-geometry-reader):not([style*="width"]) { flex-basis: 0; }
+/* Content with a cap (a frame's finite maxWidth) grows to it in the reader and keeps the alignment (GeometryReader.js
+   stretches only content that fills). */
+.aui-geometry-reader > .aui-cap-width { width: 100%; }
+.aui-geometry-reader > .aui-cap-height { height: 100%; }
+/* Three classes, to outrank the stacks' min-height: 0 and min-width: 0 for an expanding child. */
+.aui-scroll-vertical .aui-geometry-reader.aui-expands-h { min-height: 10px; }
+.aui-scroll-horizontal .aui-geometry-reader.aui-expands-w { min-width: 10px; }
 
 /* frame(alignment:) — position content within a larger frame box. The node
    becomes a grid box; place-content/place-items (set inline from the JSON) place

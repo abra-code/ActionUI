@@ -20,12 +20,12 @@
 //   * A ResizeObserver (the Canvas pattern) keeps a live border-box size that the
 //     state binding returns; size is reported in CSS px (the host's coordinate
 //     space), seeded [0, 0] until the first layout.
-//   * Bounded-axis caveat (same as Android's): on an unbounded axis — inside a
-//     vertical scroller, where height is intrinsic — "fill available space" has
-//     nothing to fill and the box collapses; give it an explicit frame extent
-//     there.
+//   * On an unbounded axis (inside a vertical or horizontal ScrollView) it takes its
+//     ideal length, 10, as SwiftUI does, its content overflowing from the top
+//     leading corner (theme.css); give it a frame extent there for more room.
 
 import { register } from "../Common/ActionUIRegistry.js";
+import { markReaderContent } from "../Common/ModifierResolver.js";
 
 // SwiftUI alignments -> CSS place-self (block/vertical + inline/horizontal),
 // the same mapping ZStack uses. GeometryReader's default is topLeading (NOT
@@ -72,8 +72,10 @@ register("GeometryReader", {
         const content = element.subviews?.content;
         if (content) {
             const child = ctx.build(content);
-            child.style.placeSelf = GR_ALIGN[properties.alignment] ?? GR_ALIGN.topLeading;
             node.appendChild(child);
+            // SwiftUI offers the content the reader's whole size, so content that fills a way fills the reader that
+            // way; fixed-size content keeps the alignment.
+            markReaderContent(node, child, GR_ALIGN[properties.alignment] ?? GR_ALIGN.topLeading);
         }
 
         // Live measured size (border box, CSS px), returned by the state binding.

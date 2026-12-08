@@ -102,7 +102,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - padding: a view's own CSS padding is a floor under its flex share (flex-basis 0 cannot go below it), so ContentUnavailableView takes 316 of 600 where SwiftUI shares 300 and 300
     /// - form: a Form fills its parent's width with its rows at the leading edge, where macOS's hugs its rows and is centered like a VStack; no label column
     /// - grid: a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them
-    /// - geometry: a GeometryReader's share in a stack grows with its content, and flexible content in it is not drawn, where SwiftUI shares the stack like a Color and gives the content the reader's size; in a ScrollView it takes its content's length and centers it, where SwiftUI's is its ideal 10 with the content at its top leading corner
     /// - group: a Group's padding or frame goes on one box around the whole Group, which lays its children out in a column, where SwiftUI applies them to each child in the parent stack
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
     /// - lazygrid: a LazyVGrid in an HStack beside another view (a LazyHGrid in a VStack) takes the length its siblings leave and splits it evenly among its flexible tracks, where SwiftUI sizes it from what the stack first offers it, sometimes leaving room unused or making columns of different widths (42 and 94 in lazyvgrid-in-hstack-before-fixed); and padding on a Group in a LazyVGrid pads the Group, where SwiftUI pads each of its cells
@@ -132,10 +131,6 @@ final class WebLayoutParityTests: XCTestCase {
         "form-text-row-spacing": "form",
         "form-title-on-content-bottom": "form",
         "form-titled-rows-on-baselines": "form",
-        "geometry-fills-with-flexible-content": "geometry",
-        "geometry-in-hstack-shares": "geometry",
-        "geometry-in-scrollview": "geometry",
-        "geometry-in-vstack-shares": "geometry",
         "grid-long-text-beside-flexible": "grid",
         "group-frame-ideal-hstack": "group",
         "group-frame-per-child": "group",

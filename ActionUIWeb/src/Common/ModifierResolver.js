@@ -529,6 +529,22 @@ export function markScrollContent(scroll, content, axis) {
     if (axis === "horizontal") scroll.classList.toggle("aui-expands-h", height);
 }
 
+// A GeometryReader offers its content its whole size (measured on macOS, geometry-fills-with-flexible-content): content
+// that fills a way (an unframed Color, a frame's maxWidth infinity, a stack that expands) is stretched that way; content
+// with a cap (a frame's finite maxWidth) grows to it (theme.css) and, like fixed-size content, keeps the reader's
+// alignment, `place` (CSS place-self). Called by GeometryReader.js once the content is built, and again by
+// refreshExpansion after a view is inserted into or removed from the content.
+export function markReaderContent(reader, content, place) {
+    reader.auiReaderPass = { content, place };
+    const [width, height] = expansionOf(content, null);
+    // The stretch an earlier pass set is taken off first (place-self alone sets both again).
+    content.style.justifySelf = "";
+    content.style.alignSelf = "";
+    content.style.placeSelf = place;
+    if (width && !content.classList.contains("aui-cap-width")) content.style.justifySelf = "stretch";
+    if (height && !content.classList.contains("aui-cap-height")) content.style.alignSelf = "stretch";
+}
+
 function greedyAxes(type, properties) {
     if (GREEDY_BOTH.has(type)) return [true, true];
     if (GREEDY_WIDTH.has(type)) return [true, false];
@@ -871,6 +887,7 @@ export function refreshExpansion(container) {
         if (node.auiCarrier) syncDecoratedExtent(node);
         if (node.auiPass) markExpansion(node, node.auiPass.inset);
         if (node.auiBoxPass) markBoxExtent(node);
+        if (node.auiReaderPass) markReaderContent(node, node.auiReaderPass.content, node.auiReaderPass.place);
     }
 }
 

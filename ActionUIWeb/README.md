@@ -267,13 +267,6 @@ space differently from SwiftUI's stacks:
   places its content as in SwiftUI, but a ZStack holding only a Spacer in it takes no length along
   the scroll axis, where SwiftUI gives it the Spacer's minimum length, 8
   (`zstack-spacer-in-scrollview`).
-- **A GeometryReader sizes like a flex box.** SwiftUI's GeometryReader shares a stack like a Color
-  and offers its content its whole size; on the web its share grows with its content (250 of 400
-  beside a Color in `geometry-in-hstack-shares`, 175 of 300 in `geometry-in-vstack-shares`, where
-  SwiftUI shares the space equally), and flexible content in it is not drawn
-  (`geometry-fills-with-flexible-content`). In a ScrollView SwiftUI's reader is its ideal 10 points
-  long, its content overflowing from its top leading corner; on the web it takes its content's
-  length and centers it (`geometry-in-scrollview`). Fixed-size content at any alignment matches.
 - **Wrapped text is as wide as its room.** A Text that wraps takes the whole width it wraps in,
   where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less: a
   LabeledContent's long title leaves its content 50 wide where macOS gives it 53
