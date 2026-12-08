@@ -131,7 +131,6 @@ final class WebLayoutParityTests: XCTestCase {
         "hstack-nested-takes-less-than-share": "lazygrid",
         "hstack-ideal-exact-width-leading": "ideal",
         "hstack-ideal-slightly-wider": "ideal",
-        "hstack-larger-minimum-first": "minimum",
         "ignoressafearea-fixed-at-edges": "ignoressafearea",
         "labeledcontent-long-title-shares-row": "wrapwidth",
         "lazyhgrid-in-vstack-between-capped": "lazygrid",

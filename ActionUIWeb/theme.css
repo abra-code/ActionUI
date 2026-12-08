@@ -255,6 +255,17 @@
 .aui-hstack > .aui-expands-w, .aui-hstack > .aui-group > .aui-expands-w { flex: var(--aui-view-grow, 1000000) 1 auto; min-width: 0; }
 .aui-vstack > .aui-expands-w, .aui-vstack > .aui-group > .aui-expands-w { align-self: stretch; }
 .aui-vstack > .aui-expands-h, .aui-vstack > .aui-group > .aui-expands-h { flex: var(--aui-view-grow, 1000000) 1 auto; min-height: 0; }
+/* SwiftUI offers each child of a stack an even share first and lets a child with a larger minimum keep it, the others
+   sharing the rest (measured on macOS: hstack-larger-minimum-first, 50 and 150 of 200 beside a minWidth 150 Color).
+   With flex-basis auto the minimum is added on top of an even share of the rest, so a frame box that sets its own
+   minimum starts from 0, as a Color does, its minimum a floor. Only that box: basis 0 on any filling child would
+   collapse one with no minimum (a List with padding) in a stack sized by its content, and on a nested HStack it lets
+   rigid content overflow the row (a nested stack of a 260-wide Color beside another gets 200 of 400, measured on
+   macOS 268). Only in an HStack, and not inside a ScrollView along its axis (or both), where SwiftUI gives each child
+   its ideal width; in a VStack a basis of 0 collapses content wherever the column is sized by its content. The :where
+   adds no specificity. */
+.aui-hstack > .aui-frame-box.aui-expands-w[style*="min-width"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)),
+.aui-hstack > .aui-group > .aui-frame-box.aui-expands-w[style*="min-width"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) { flex-basis: 0; }
 .aui-hstack > .aui-expands-h, .aui-hstack > .aui-group > .aui-expands-h { align-self: stretch; }
 .aui-zstack > .aui-expands-w, .aui-zstack > .aui-group > .aui-expands-w, .aui-frame-box > .aui-expands-w { justify-self: stretch; }
 .aui-zstack > .aui-expands-h, .aui-zstack > .aui-group > .aui-expands-h, .aui-frame-box > .aui-expands-h { align-self: stretch; }
