@@ -51,7 +51,7 @@ const COLS = { columns: ["Name", "Kind", "Action"], widths: [150, 60, 80] };
 
 test("the table is wrapped in a bounded scroll container", () => {
     const { scroll, table } = buildTable(COLS);
-    assert.equal(scroll.className, "aui-table-scroll");
+    assert.ok(scroll.className.split(" ").includes("aui-table-scroll"));
     assert.ok(table, "the <table> lives inside the scroll wrapper");
 });
 

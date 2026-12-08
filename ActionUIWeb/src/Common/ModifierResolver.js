@@ -574,6 +574,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     node.auiPass = { inset };
     const axis = zstack ? null : (node.dataset.auiAxis ?? null);
     let children = layoutChildren(node);
+    if (!zstack) markSpacerEdges(node, axis, children);
     // A ZStack's Spacers expand it both ways only when it holds nothing else (spacer-in-zstack-fills); beside
     // another view they take no room, and the ZStack keeps that view's size (measured on macOS 27).
     if (zstack && children.some((child) => !child.classList.contains("aui-spacer") && !child.classList.contains("aui-empty"))) {
@@ -620,6 +621,34 @@ function layoutChildren(node) {
         }
     }
     return result;
+}
+
+// The classes that say a stack's leading (top) or trailing (bottom) edge along its axis is a Spacer's.
+const SPACER_EDGE_CLASSES = Object.freeze({
+    [StackAxis.Horizontal]: ["aui-spacer-leading", "aui-spacer-trailing"],
+    [StackAxis.Vertical]: ["aui-spacer-top", "aui-spacer-bottom"],
+});
+const SPACER_EDGE_CLASS_NAMES = Object.freeze(Object.values(SPACER_EDGE_CLASSES).flat());
+const SPACER_EDGE_STACK_TYPES = Object.freeze({ [StackAxis.Horizontal]: "HStack", [StackAxis.Vertical]: "VStack" });
+
+// SwiftUI puts no spacing next to a Spacer, and a stack's edge along its axis is its first (last) view's: in an
+// HStack given no spacing, an HStack whose first view is a Spacer gets none before it, one whose last view is a
+// Spacer none after it, and one holding only a Spacer none on either side (measured on macOS and iOS,
+// hstack-nested-spacer-leading-edge, hstack-nested-spacer-trailing-edge, hstack-spacer-only-stack-no-spacing).
+// The stack is marked (SPACER_EDGE_CLASSES), and theme.css cancels the gap on that side as it does a Spacer's.
+// Padding or a frame on the nested stack hides its edge (hstack-padded-nested-spacer-edge,
+// hstack-framed-nested-spacer-edge): the parent then holds the frame box, which has no mark. A background keeps
+// it (hstack-background-nested-spacer-edge; a decoration wrapper carries the mark, syncDecoratedExtent). A VStack
+// holding a Spacer gets spacing in an HStack (hstack-vstack-spacer-gets-spacing): only a stack along the same
+// axis is marked. Vertically the same by symmetry (unmeasured: an ActionUI VStack has no default spacing).
+function markSpacerEdges(node, axis, children) {
+    if (axis === null || node.dataset.auiType !== SPACER_EDGE_STACK_TYPES[axis]) return;
+    const shown = children.filter((child) => !child.classList?.contains("aui-empty"));
+    if (shown.length === 0) return;
+    const [start, end] = SPACER_EDGE_CLASSES[axis];
+    const atEdge = (child, edge) => child.classList?.contains("aui-spacer") || child.classList?.contains(edge);
+    if (atEdge(shown[0], start)) markClass(node, start);
+    if (atEdge(shown[shown.length - 1], end)) markClass(node, end);
 }
 
 // The spacing between a stack's shown children: its inline gap, or 8 for SwiftUI's default
@@ -681,8 +710,8 @@ function markClass(node, name) {
 }
 
 // A decoration wrapper (DecorationModifier.js) stands in its carrier's place in the parent's layout, so it
-// carries what the carrier's extent pass decided: the expansion and cap classes, the max sizes and the extent
-// itself. A ZStack holding only a Spacer framed maxWidth 50 is capped at 50; with a background, the wrapper
+// carries what the carrier's extent pass decided: the expansion, cap and Spacer-edge classes, the max sizes
+// and the extent itself. A ZStack holding only a Spacer framed maxWidth 50 is capped at 50; with a background, the wrapper
 // had no cap and the parent VStack left it 0 wide (measured on macOS and iOS, zstack-spacer-max-width).
 // What the last sync added is taken off first, so a refresh (refreshExpansion) does not leave a stale mark.
 export function syncDecoratedExtent(wrapper) {
@@ -695,7 +724,8 @@ export function syncDecoratedExtent(wrapper) {
     const shape = carrier.classList.contains("aui-shape");
     const expandsWidth = shape && !carrier.style.width;
     const expandsHeight = shape && !carrier.style.height;
-    for (const name of ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height"]) {
+    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height", ...SPACER_EDGE_CLASS_NAMES];
+    for (const name of mirrored) {
         const carried = carrier.classList.contains(name)
             || (name === "aui-expands-w" && expandsWidth) || (name === "aui-expands-h" && expandsHeight);
         if (carried && !wrapper.classList.contains(name)) {

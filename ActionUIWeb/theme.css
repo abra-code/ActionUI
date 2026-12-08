@@ -131,18 +131,25 @@
 /* The same in a vertical stack given no spacing where SwiftUI's default applies (a GroupBox's
    card, a DisclosureGroup's content; a VStack's own default is 0 in ActionUI). */
 .aui-vstack.aui-default-spacing { gap: 8px; }
-.aui-vstack.aui-default-spacing > .aui-spacer,
-.aui-vstack.aui-default-spacing > .aui-group > .aui-spacer { margin-block: -8px; }
-.aui-vstack.aui-default-spacing > .aui-spacer:first-child,
-.aui-vstack.aui-default-spacing > .aui-spacer + .aui-spacer,
-.aui-vstack.aui-default-spacing > .aui-group > .aui-spacer + .aui-spacer { margin-block-start: 0; }
-.aui-vstack.aui-default-spacing > .aui-spacer:last-child { margin-block-end: 0; }
-.aui-hstack.aui-default-spacing > .aui-spacer,
-.aui-hstack.aui-default-spacing > .aui-group > .aui-spacer { margin-inline: -8px; }
-.aui-hstack.aui-default-spacing > .aui-spacer:first-child,
-.aui-hstack.aui-default-spacing > .aui-spacer + .aui-spacer,
-.aui-hstack.aui-default-spacing > .aui-group > .aui-spacer + .aui-spacer { margin-inline-start: 0; }
-.aui-hstack.aui-default-spacing > .aui-spacer:last-child { margin-inline-end: 0; }
+/* A nested stack whose first (last) view along the same axis is a Spacer is marked aui-spacer-leading
+   (aui-spacer-trailing; aui-spacer-top, aui-spacer-bottom vertically; markSpacerEdges) and gets no
+   gap on that side, as a Spacer gets none. */
+.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-top),
+.aui-vstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-top) { margin-block-start: -8px; }
+.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom),
+.aui-vstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-bottom) { margin-block-end: -8px; }
+.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-top):first-child,
+.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom) + :is(.aui-spacer, .aui-spacer-top),
+.aui-vstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-bottom) + :is(.aui-spacer, .aui-spacer-top) { margin-block-start: 0; }
+.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom):last-child { margin-block-end: 0; }
+.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-leading),
+.aui-hstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-leading) { margin-inline-start: -8px; }
+.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing),
+.aui-hstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-trailing) { margin-inline-end: -8px; }
+.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-leading):first-child,
+.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing) + :is(.aui-spacer, .aui-spacer-leading),
+.aui-hstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-trailing) + :is(.aui-spacer, .aui-spacer-leading) { margin-inline-start: 0; }
+.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing):last-child { margin-inline-end: 0; }
 /* A Spacer's minimum length along its stack: its minLength (--aui-spacer-min), else SwiftUI's
    usual spacing, 8; across the stack it has none. */
 .aui-hstack > .aui-spacer, .aui-hstack > .aui-group > .aui-spacer { min-width: var(--aui-spacer-min, 8px); }
@@ -376,8 +383,8 @@
    default spacing's gap and Spacer margins. */
 @media (max-width: 480px) {
     .aui-labeled-content.aui-labeled-content { flex-direction: column; align-items: stretch; gap: 4px; }
-    .aui-labeled-content.aui-labeled-content > .aui-spacer,
-    .aui-labeled-content.aui-labeled-content > .aui-group > .aui-spacer { margin-inline: 0; }
+    .aui-labeled-content.aui-labeled-content > :is(.aui-spacer, .aui-spacer-leading, .aui-spacer-trailing),
+    .aui-labeled-content.aui-labeled-content > .aui-group > :is(.aui-spacer, .aui-spacer-leading, .aui-spacer-trailing) { margin-inline: 0; }
     .aui-labeled-content-title.aui-labeled-content-title { flex: none; white-space: normal; }
 
     /* Inset-grouped Form (the iOS phone idiom): a Form renders its Sections as

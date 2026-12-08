@@ -37,8 +37,10 @@ test("an HStack given no spacing takes SwiftUI's default rules; given one, that 
     assert.equal(spaced.style.gap, "4px");
     assert.ok(!spaced.classList.contains("aui-default-spacing"));
     assert.match(css, /\.aui-hstack\.aui-default-spacing \{ gap: 8px; \}/);
-    assert.match(css, /\.aui-hstack\.aui-default-spacing > \.aui-spacer,[^{]*\{ margin-inline: -8px; \}/,
-        "a Spacer cancels the gap on its sides");
+    assert.match(css, /\.aui-hstack\.aui-default-spacing > :is\(\.aui-spacer, \.aui-spacer-leading\),[^{]*\{ margin-inline-start: -8px; \}/,
+        "a Spacer cancels the gap before it");
+    assert.match(css, /\.aui-hstack\.aui-default-spacing > :is\(\.aui-spacer, \.aui-spacer-trailing\),[^{]*\{ margin-inline-end: -8px; \}/,
+        "and after it");
 });
 
 test("a Spacer's minLength is its minimum along its stack only", () => {

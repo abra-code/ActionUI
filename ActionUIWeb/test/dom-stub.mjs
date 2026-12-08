@@ -35,7 +35,7 @@ let focusedElement = null;
 // no-op for the one element that most needs it - a test asserting indeterminate would
 // then pass in every state.
 const NODE_OWN_KEYS = new Set([
-    "style", "children", "classList", "className", "parentNode", "dataset",
+    "style", "children", "classList", "className", "parentNode", "dataset", "nodeType",
     "textContent", "tagName", "__events",
 ]);
 
@@ -52,12 +52,18 @@ export function makeElement(tag = "div") {
     const events = {};
     const el = {
         tagName: String(tag).toUpperCase(),
+        nodeType: 1, // an element node
         type: "",
         placeholder: "",
         value: "",
         title: "",
         textContent: "",
-        className: "",
+        // className and classList are one set of classes, as in the DOM: a class set either way is seen both ways.
+        get className() { return [...classes].join(" "); },
+        set className(value) {
+            classes.clear();
+            for (const c of String(value).split(/\s+/)) if (c) classes.add(c);
+        },
         disabled: false,
         // style is a plain bag of inline props; setProperty/getPropertyValue cover the
         // CSSOM custom-property path the renderer uses (e.g. --aui-swipe-color, --aui-gauge-fill).

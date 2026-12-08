@@ -255,13 +255,6 @@ space differently from SwiftUI's stacks:
   Group, which then stacks its children in a column (`group-padding-per-child`,
   `group-frame-per-child`, `group-frame-ideal-hstack`). A Group with no such modifiers matches.
   A Section with no header in a stack, which lays out as a Group, does the same.
-- **A stack that starts or ends with a Spacer gets spacing there.** In an HStack given no
-  spacing, SwiftUI puts none next to a Spacer, and none on the side of a nested HStack whose first
-  or last view is a Spacer either. The web gives that HStack the default 8 on that side
-  (`hstack-spacer-only-stack-no-spacing`, `hstack-nested-spacer-leading-edge`,
-  `hstack-background-nested-spacer-edge`), so it also shares less room with a flexible sibling
-  (`hstack-spacer-stack-shares-room`). With padding or a frame, SwiftUI gives that HStack the
-  default spacing too, as the web does.
 - **A Spacer with a frame gets spacing.** SwiftUI puts no spacing next to a Spacer with a fixed
   frame either, also inside a Group. The web gives it the default 8 on both sides
   (`hstack-spacer-framed-fixed`, `hstack-group-framed-spacer-fixed`,
