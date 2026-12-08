@@ -619,16 +619,17 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
 }
 
 // A Grid (Grid.js) shares its size among its columns and rows as a stack shares its own (measured on macOS:
-// grid-flexible-cell, grid-flexible-lines, grid-in-hstack-shares): a column holding a cell that fills its width
-// (an unframed Color) is flexible, and the flexible columns take equal shares of what the others leave; every other
+// grid-flexible-cell, grid-flexible-lines, grid-in-hstack-shares): a column holding a cell that fills its width (an
+// unframed Color) is flexible, and the flexible columns take equal shares of what the others leave; every other
 // column is as wide as its widest cell. Rows likewise with heights. So a flexible track is minmax(0, 1fr) and any
-// other auto, a filling cell stretches across its track (theme.css), and the Grid expands where a track is
-// flexible. A Spacer makes no track flexible: a track of nothing but Spacers takes no room, and with the default
-// spacing no spacing either side of it, as a stack puts none beside a Spacer; a given spacing stays (measured on
-// macOS: grid-spacer-column-last, grid-spacer-row-last, grid-spacer-explicit-spacing, grid-spacer-mixed-lines).
-// CSS gaps are all one size, so the spacing is its own track between each two (placeGridCells puts the cells on the
-// odd lines). Where every cell's extent in an axis is known, the Grid's own follows: the widest cell of each column
-// plus the spacing (the tallest of each row for the height). An EmptyView has no track.
+// other auto, a filling cell stretches across its track (theme.css), and the Grid expands where a track is flexible.
+// A Spacer makes no track flexible: a track of nothing but Spacers takes no room, and with the default spacing no
+// spacing either side of it, as a stack puts none beside a Spacer; a given spacing stays (measured on macOS:
+// grid-spacer-column-last, grid-spacer-row-last, grid-spacer-explicit-spacing, grid-spacer-mixed-lines). A Divider is
+// a horizontal rule that fills its column's width (grid-divider-in-row). CSS gaps are all one size, so the spacing is
+// its own track between each two (placeGridCells puts the cells on the odd lines). Where every cell's extent in an
+// axis is known, the Grid's own follows: the widest cell of each column plus the spacing (the tallest of each row for
+// the height). An EmptyView has no track.
 function markGridTracks(node) {
     // Placed again first: a view inserted into or removed from a Group in a row moves the cells after it.
     node.auiPlaceCells?.();
@@ -639,7 +640,10 @@ function markGridTracks(node) {
     const tracks = { w: [], h: [] };
     for (const cell of cells) {
         const spacer = cell.classList?.contains("aui-spacer");
-        const expands = spacer ? [false, false] : expansionOf(cell, null);
+        // A Divider in a row is a horizontal rule: its column takes the row's free width (measured on macOS,
+        // grid-divider-in-row), and it is 1 point tall (theme.css).
+        const divider = cell.classList?.contains("aui-divider");
+        const expands = spacer ? [false, false] : divider ? [true, false] : expansionOf(cell, null);
         // parseInt, as a browser may read the shorthand back as "1 / auto"; a cell is on line 2i + 1.
         const index = { w: (parseInt(cell.style.gridColumn, 10) - 1) / 2, h: (parseInt(cell.style.gridRow, 10) - 1) / 2 };
         for (const [a, flexible] of [["w", expands[0]], ["h", expands[1]]]) {
@@ -648,7 +652,10 @@ function markGridTracks(node) {
             const track = (tracks[a][i] ??= { flexible: false, spacersOnly: true, extents: [] });
             track.flexible ||= flexible;
             track.spacersOnly &&= spacer;
-            track.extents.push(spacer ? { kind: "fixed", value: 0 } : extentOf(cell, a, null));
+            const extent = spacer ? { kind: "fixed", value: 0 }
+                : divider ? (a === "w" ? { kind: "unbounded" } : { kind: "fixed", value: 1 })
+                : extentOf(cell, a, null);
+            track.extents.push(extent);
         }
     }
     for (const a of ["w", "h"]) {

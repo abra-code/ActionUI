@@ -181,3 +181,12 @@ test("a negative spacing is 0, so the track list stays valid", () => {
     assert.equal(grid.style.gridTemplateColumns, "auto 0px auto");
     assert.deepEqual(grid.auiExtent.w, { kind: "fixed", value: 80 });
 });
+
+test("a Divider in a row fills its column's width, as a horizontal rule", () => {
+    const grid = build({ type: "Grid", id: 1, rows: [[sized(2, 50, 20), { type: "Divider", id: 3 }, sized(4, 30, 10)]] });
+    assert.equal(grid.style.gridTemplateColumns, "auto 8px minmax(0, 1fr) 8px auto");
+    assert.equal(grid.style.gridTemplateRows, "auto");
+    assert.ok(grid.classList.contains("aui-expands-w") && !grid.classList.contains("aui-expands-h"));
+    assert.deepEqual(grid.auiExtent.h, { kind: "fixed", value: 20 }, "the Divider is 1 point tall");
+    assert.match(css, /\.aui-grid-explicit > \.aui-divider,[^{]*\{ height: 1px; justify-self: stretch; align-self: center; \}/);
+});

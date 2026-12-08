@@ -297,12 +297,12 @@ space differently from SwiftUI's stacks:
   its ideal height (an unframed Color is 10) and does not grow along its axis. On the web a child
   that expands along the axis grows as in a VStack, sharing the height with the stack's siblings
   (150 of 300 beside a Color in `lazyvstack-expanding-child`, where SwiftUI gives it 10).
-- **A Grid's Dividers and wrapping Text lay out differently.** Flexible columns and rows, Spacers
-  and Groups in a Grid lay out as in SwiftUI, but a Divider in a row takes no room, where SwiftUI's
-  takes the row's free width (`grid-divider-in-row`); a wrapping Text's column takes the Text's
-  whole line before a flexible column gets a share (`grid-long-text-beside-flexible`); and in a
-  horizontal ScrollView a flexible cell fills the visible width, where SwiftUI gives it its ideal
-  width (`grid-flexible-cell-in-horizontal-scrollview`).
+- **A Grid's wrapping Text and a flexible cell in a horizontal ScrollView lay out differently.**
+  Flexible columns and rows, Spacers, Dividers and Groups in a Grid lay out as in SwiftUI (a
+  Divider with padding, a frame or a background still takes no room), but a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where
+  SwiftUI shares the width between them (`grid-long-text-beside-flexible`); and in a horizontal
+  ScrollView a flexible cell fills the visible width, where SwiftUI gives it its ideal width
+  (`grid-flexible-cell-in-horizontal-scrollview`).
 - **A non-uniform scale with a rotation** scales before it rotates (CSS's order for the
   independent `rotate` and `scale` properties), where SwiftUI rotates first. Each alone, and a
   uniform scale with a rotation, match.

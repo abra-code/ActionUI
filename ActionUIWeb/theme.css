@@ -367,6 +367,9 @@
 .aui-hstack > .aui-group > :is(.aui-grid-explicit.aui-expands-w, .aui-expands-w:has(> .aui-grid-explicit.aui-expands-w, > .aui-frame-box > .aui-grid-explicit.aui-expands-w)) { flex-basis: 0; min-width: auto; }
 .aui-vstack > :is(.aui-grid-explicit.aui-expands-h, .aui-expands-h:has(> .aui-grid-explicit.aui-expands-h, > .aui-frame-box > .aui-grid-explicit.aui-expands-h)),
 .aui-vstack > .aui-group > :is(.aui-grid-explicit.aui-expands-h, .aui-expands-h:has(> .aui-grid-explicit.aui-expands-h, > .aui-frame-box > .aui-grid-explicit.aui-expands-h)) { flex-basis: 0; min-height: auto; }
+/* A Divider in a Grid row is a horizontal rule across its (flexible) column, centered in its row, as in SwiftUI
+   (ModifierResolver.markGridTracks). */
+.aui-grid-explicit > .aui-divider, .aui-grid-explicit > .aui-group > .aui-divider { height: 1px; justify-self: stretch; align-self: center; }
 /* An EmptyView with a frame or padding takes no cell either (ActionUIRegistry.js, placeGridCells). */
 .aui-grid > .aui-wraps-empty, .aui-grid > .aui-group > .aui-wraps-empty { display: none; }
 

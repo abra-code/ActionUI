@@ -101,7 +101,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - baseline: an HStack on firstTextBaseline aligns CSS baselines, and CSS gives a box without text a baseline from its content or edge where SwiftUI lines it up by its bottom (an expanding child, a framed child, a stack without text)
     /// - padding: a view's own CSS padding is a floor under its flex share (flex-basis 0 cannot go below it), so ContentUnavailableView takes 316 of 600 where SwiftUI shares 300 and 300
     /// - form: a Form fills its parent's width with its rows at the leading edge, where macOS's hugs its rows and is centered like a VStack; no label column
-    /// - grid: a Divider in a Grid row takes no room, where SwiftUI's takes the row's free width; a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them; and in a horizontal ScrollView a flexible cell fills the visible width, where SwiftUI gives it its ideal width (10 for a Color)
+    /// - grid: a wrapping Text's column takes the Text's whole line before a flexible column gets a share, where SwiftUI shares the width between them; and in a horizontal ScrollView a flexible cell fills the visible width, where SwiftUI gives it its ideal width (10 for a Color)
     /// - geometry: a GeometryReader's share in a stack grows with its content, and flexible content in it is not drawn, where SwiftUI shares the stack like a Color and gives the content the reader's size; in a ScrollView it takes its content's length and centers it, where SwiftUI's is its ideal 10 with the content at its top leading corner
     /// - group: a Group's padding or frame goes on one box around the whole Group, which lays its children out in a column, where SwiftUI applies them to each child in the parent stack
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
@@ -136,7 +136,6 @@ final class WebLayoutParityTests: XCTestCase {
         "geometry-in-hstack-shares": "geometry",
         "geometry-in-scrollview": "geometry",
         "geometry-in-vstack-shares": "geometry",
-        "grid-divider-in-row": "grid",
         "grid-flexible-cell-in-horizontal-scrollview": "grid",
         "grid-long-text-beside-flexible": "grid",
         "group-frame-ideal-hstack": "group",
