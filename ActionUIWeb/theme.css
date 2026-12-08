@@ -158,7 +158,15 @@
 .aui-hstack { flex-direction: row; }
 
 .aui-zstack { display: grid; place-items: center; }
-.aui-zstack > *, .aui-zstack > .aui-group > * { grid-area: 1 / 1; }
+/* Each child paints over the ones before it, as in SwiftUI. A child that is positioned or forms
+   a stacking context (a decorated view's wrapper, opacity, a transform) paints in a later layer
+   than a plain one, so it would cover a later plain sibling: every child forms its own, and
+   they all paint in that one layer, in order. Without the Popover API (no top layer), a
+   dropdown inside an earlier child (a Menu's items) stays within that child and can be
+   covered by a later sibling. A child that overflows its ZStack also paints over a plain view
+   after the ZStack, where SwiftUI paints that view on top, as a decorated view or one with
+   opacity already does anywhere. */
+.aui-zstack > *, .aui-zstack > .aui-group > * { grid-area: 1 / 1; isolation: isolate; }
 /* Each child is placed by its ZStack's alignment (place-items, set inline by ZStack.js; a child
    that is a ZStack itself is placed by its parent's, not its own), not by a view's own align-self
    for a stack (LabeledContent, Divider, Spacer): the doubled class outranks those single-class
