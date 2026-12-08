@@ -255,6 +255,16 @@
 .aui-hstack > .aui-expands-h, .aui-hstack > .aui-group > .aui-expands-h { align-self: stretch; }
 .aui-zstack > .aui-expands-w, .aui-zstack > .aui-group > .aui-expands-w, .aui-frame-box > .aui-expands-w { justify-self: stretch; }
 .aui-zstack > .aui-expands-h, .aui-zstack > .aui-group > .aui-expands-h, .aui-frame-box > .aui-expands-h { align-self: stretch; }
+/* A stack that fills its frame but whose children need more room than the frame has spills over both edges,
+   centered, as SwiftUI places it (measured on macOS: hstack-min-width-overflows); a frame aligned leading or
+   trailing (top or bottom) keeps that edge and spills over the other one. The stack stays the frame's size and
+   its children overflow it, placed by justify-content from the frame's alignment (--aui-frame-inline and
+   --aui-frame-block, set by applyFrameAlignment, reset on every box so a nested box does not inherit them). Not
+   min-content on the stack: that counts a ScrollView, TextField or Slider at its content's width, which SwiftUI
+   shrinks to fit. */
+.aui-frame-box { --aui-frame-block: center; --aui-frame-inline: center; }
+.aui-frame-box > .aui-hstack.aui-expands-w { justify-content: var(--aui-frame-inline); }
+.aui-frame-box > .aui-vstack.aui-expands-h { justify-content: var(--aui-frame-block); }
 
 /* View-valued overlay / background decorations (Helpers/DecorationModifier.js).
    The wrapper is a grid box: the element is its single in-flow grid item and so

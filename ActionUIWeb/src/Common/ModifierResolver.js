@@ -233,9 +233,13 @@ function applyFrameAlignment(node, alignment, logger) {
         return;
     }
     // A frame box holds one element in a track that fills it: the alignment places the
-    // element in the track.
+    // element in the track. Its parts are also the box's custom properties, for a filling
+    // stack whose children overflow the box (theme.css).
     if (node.classList.contains("aui-frame-box")) {
         node.style.placeItems = FRAME_ALIGN[alignment];
+        const [block, inline] = FRAME_ALIGN[alignment].split(" ");
+        node.style.setProperty("--aui-frame-block", block);
+        node.style.setProperty("--aui-frame-inline", inline);
         return;
     }
     // A container manages its own children's layout; converting it to a grid box

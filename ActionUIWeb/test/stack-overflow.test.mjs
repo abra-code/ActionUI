@@ -1,0 +1,53 @@
+// Tests for a filling stack whose children need more room than its frame (theme.css, ModifierResolver.js): its
+// children spill over both edges, centered, as SwiftUI places them (measured on macOS: hstack-min-width-overflows),
+// or over the trailing (bottom) edge only in a frame aligned leading (top), and the leading (top) one in a frame
+// aligned trailing (bottom).
+
+import { test, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { installDom, makeLogger } from "./dom-stub.mjs";
+
+const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+
+let buildElementView, ActionUIModel, ActionUIElement;
+
+before(async () => {
+    installDom();
+    globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
+    await import("../src/ActionUI.js"); // registers every view
+    ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
+    ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
+    ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+});
+beforeEach(() => { installDom(); globalThis.ResizeObserver ??= class { observe() {} disconnect() {} }; });
+
+function build(raw) {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const element = ActionUIElement.fromObject(raw, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    return buildElementView(element, ctx);
+}
+
+test("an overflowing filling stack is placed by its frame's alignment, centered by default", () => {
+    assert.match(css, /\.aui-frame-box \{ --aui-frame-block: center; --aui-frame-inline: center; \}/);
+    assert.match(css, /\.aui-frame-box > \.aui-hstack\.aui-expands-w \{ justify-content: var\(--aui-frame-inline\); \}/);
+    assert.match(css, /\.aui-frame-box > \.aui-vstack\.aui-expands-h \{ justify-content: var\(--aui-frame-block\); \}/);
+});
+
+test("a frame box exports its alignment for the stack it holds", () => {
+    const stack = (alignment) => ({ type: "HStack", id: 1, properties: { frame: { width: 300, height: 100, alignment } },
+        children: [{ type: "Color", id: 2, properties: { color: "red", frame: { minWidth: 300 } } }] });
+    const leading = build(stack("leading"));
+    assert.ok(leading.classList.contains("aui-frame-box"));
+    assert.equal(leading.style.getPropertyValue("--aui-frame-inline"), "start");
+    assert.equal(leading.style.getPropertyValue("--aui-frame-block"), "center");
+    const bottomTrailing = build(stack("bottomTrailing"));
+    assert.equal(bottomTrailing.style.getPropertyValue("--aui-frame-inline"), "end");
+    assert.equal(bottomTrailing.style.getPropertyValue("--aui-frame-block"), "end");
+    const none = build(stack(undefined));
+    assert.equal(none.style.getPropertyValue("--aui-frame-inline"), "", "the class rule's center applies");
+});
