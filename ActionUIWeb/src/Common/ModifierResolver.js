@@ -446,6 +446,11 @@ export function finishFrameBox(box, content, node, properties) {
 function markBoxExtent(box) {
     const { content, properties } = box.auiBoxPass;
     beginPass(box);
+    // Padding gives a Spacer the default spacing again (measured on macOS 27 by a reviewer's pixel probe; no fixture yet):
+    // only a box with no padding is a Spacer edge.
+    if (properties.padding === undefined && holdsSpacer(content)) {
+        for (const name of SPACER_EDGE_CLASS_NAMES) markClass(box, name);
+    }
     const frame = typeof properties.frame === "object" && properties.frame !== null ? properties.frame : {};
     const [expandsWidth, expandsHeight] = expansionOf(content, null);
     // The box's extent per axis, as SwiftUI's frame and padding give it: the frame's own size or
@@ -600,8 +605,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         const values = extents.map((e) => e.value);
         let total;
         if (along(a)) {
-            const shown = children.filter((child) => !child.classList.contains("aui-empty")).length;
-            total = values.reduce((sum, value) => sum + value, 0) + Math.max(shown - 1, 0) * stackSpacing(node);
+            total = values.reduce((sum, value) => sum + value, 0) + spacingTotal(node, axis, children);
         } else {
             total = values.reduce((most, value) => Math.max(most, value), 0);
         }
@@ -646,13 +650,44 @@ function markSpacerEdges(node, axis, children) {
     const shown = children.filter((child) => !child.classList?.contains("aui-empty"));
     if (shown.length === 0) return;
     const [start, end] = SPACER_EDGE_CLASSES[axis];
-    const atEdge = (child, edge) => child.classList?.contains("aui-spacer") || child.classList?.contains(edge);
-    if (atEdge(shown[0], start)) markClass(node, start);
-    if (atEdge(shown[shown.length - 1], end)) markClass(node, end);
+    if (spacerAtEdge(shown[0], start)) markClass(node, start);
+    if (spacerAtEdge(shown[shown.length - 1], end)) markClass(node, end);
 }
 
-// The spacing between a stack's shown children: its inline gap, or 8 for SwiftUI's default
-// (aui-default-spacing; no Spacer is among them when this is asked, a Spacer being unbounded).
+// Whether a stack child's edge (one of SPACER_EDGE_CLASSES) is a Spacer's: it is a Spacer, or marked so.
+function spacerAtEdge(child, edge) {
+    return child.classList?.contains("aui-spacer") || child.classList?.contains(edge);
+}
+
+// Whether a frame box holds a Spacer: the Spacer itself, or a Group of nothing but Spacers (an EmptyView is no
+// view). SwiftUI puts no spacing next to a Spacer with a frame either (measured on macOS, hstack-spacer-framed-fixed),
+// and frames each of a Group's children (hstack-group-framed-spacer-fixed), so the box gets every Spacer-edge mark
+// (markBoxExtent).
+function holdsSpacer(content) {
+    if (content.classList?.contains("aui-spacer")) return true;
+    if (!content.classList?.contains("aui-group")) return false;
+    const children = layoutChildren(content).filter((child) => !child.classList?.contains("aui-empty"));
+    return children.length > 0 && children.every((child) => child.classList?.contains("aui-spacer"));
+}
+
+// The spacing between a stack's shown children along its axis: its inline gap between each two, or SwiftUI's
+// default, 8, except beside a Spacer edge (a framed Spacer has a known size, so it can be among them; theme.css
+// cancels those gaps).
+function spacingTotal(node, axis, children) {
+    const shown = children.filter((child) => !child.classList.contains("aui-empty"));
+    if (shown.length < 2) return 0;
+    const spacing = stackSpacing(node);
+    if (!node.classList.contains("aui-default-spacing")) return (shown.length - 1) * spacing;
+    const [start, end] = SPACER_EDGE_CLASSES[axis];
+    let total = 0;
+    for (let i = 0; i + 1 < shown.length; i++) {
+        if (!spacerAtEdge(shown[i], end) && !spacerAtEdge(shown[i + 1], start)) total += spacing;
+    }
+    return total;
+}
+
+// The spacing between two of a stack's shown children: its inline gap, or 8 for SwiftUI's default
+// (aui-default-spacing).
 function stackSpacing(node) {
     if (node.classList.contains("aui-default-spacing")) return 8;
     const gap = parseFloat(node.style.gap);

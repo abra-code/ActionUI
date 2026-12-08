@@ -102,3 +102,27 @@ test("the default spacing cancels the gap on a marked side, once between two", (
     assert.match(css, /\.aui-hstack\.aui-default-spacing > :is\(\.aui-spacer, \.aui-spacer-trailing\) \+ :is\(\.aui-spacer, \.aui-spacer-leading\),/);
     assert.match(css, /\.aui-vstack\.aui-default-spacing > :is\(\.aui-spacer, \.aui-spacer-top\),[^{]*\{ margin-block-start: -8px; \}/);
 });
+
+test("a framed Spacer, or a framed Group of Spacers, is a Spacer edge on every side", () => {
+    const all = ["aui-spacer-leading", "aui-spacer-trailing", "aui-spacer-top", "aui-spacer-bottom"];
+    assert.deepEqual(marks(build({ type: "Spacer", id: 1, properties: { frame: { width: 50 } } })), all);
+    assert.deepEqual(marks(build({ type: "Group", id: 1, properties: { frame: { width: 50 } }, children: [spacer(2)] })), all);
+    const mixed = build({ type: "Group", id: 1, properties: { frame: { width: 50 } }, children: [spacer(2), color(3)] });
+    assert.deepEqual(marks(mixed), [], "a Group holding another view is not");
+    const withEmpty = build({ type: "Group", id: 1, properties: { frame: { width: 50 } }, children: [spacer(2), { type: "EmptyView", id: 3 }] });
+    assert.deepEqual(marks(withEmpty), all, "an EmptyView is no view");
+    const onlyEmpty = build({ type: "Group", id: 1, properties: { frame: { width: 50 } }, children: [{ type: "EmptyView", id: 3 }] });
+    assert.deepEqual(marks(onlyEmpty), []);
+    const padded = build({ type: "Spacer", id: 1, properties: { padding: 4, frame: { width: 50 } } });
+    assert.deepEqual(marks(padded), [], "padding gives a Spacer the default spacing again");
+});
+
+test("a stack's known length counts no gap beside a framed Spacer", () => {
+    const children = [color(2, { frame: { width: 20, height: 10 } }), { type: "Spacer", id: 3, properties: { frame: { width: 50 } } },
+        color(4, { frame: { width: 30, height: 10 } })];
+    assert.deepEqual(build({ type: "HStack", id: 1, children }).auiExtent.w, { kind: "fixed", value: 100 });
+    assert.deepEqual(build({ type: "HStack", id: 1, properties: { spacing: 4 }, children }).auiExtent.w,
+        { kind: "fixed", value: 108 }, "a given spacing goes between every two");
+    const plain = [color(2, { frame: { width: 20, height: 10 } }), color(4, { frame: { width: 30, height: 10 } })];
+    assert.deepEqual(build({ type: "HStack", id: 1, children: plain }).auiExtent.w, { kind: "fixed", value: 58 });
+});
