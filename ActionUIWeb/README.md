@@ -231,9 +231,6 @@ space differently from SwiftUI's stacks:
   and the spacing as in SwiftUI, but a view of fixed size stays where it is; SwiftUI moves one
   aligned to a leading inset's edge to the element's edge, while it leaves a centered one and a
   bottom-aligned one under a bottom inset in place (`ignoressafearea-fixed-at-edges`).
-- **A view's own padding is a floor under its share.** In an HStack 600 wide, a
-  ContentUnavailableView beside a Color gets 316 on the web where SwiftUI shares 300 and 300
-  (`contentunavailable-width-600`): flexbox never shrinks a box below its padding.
 - **A stack holding a Text has no size limit.** A stack whose children all stop growing
   somewhere (a frame's `maxWidth`, a fixed size) stops growing there too, as in SwiftUI. A Text's
   size depends on its font and the width it wraps at, so a stack that holds one is never given a

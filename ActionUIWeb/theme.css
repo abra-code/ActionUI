@@ -2076,17 +2076,21 @@
 .aui-sharelink:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 
 /* ContentUnavailableView: a centered empty-state block - hero glyph over a bold
-   title and a secondary description. */
+   title and a secondary description. The 16px side inset is a margin on its
+   parts, not padding on the block: a flex item never shrinks below its padding,
+   so padding would be a floor under its share of an HStack (316 of 600 where
+   SwiftUI shares 300 and 300, measured on macOS: contentunavailable-width-600). */
 .aui-content-unavailable {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 24px 16px;
+    padding: 24px 0;
     text-align: center;
     color: var(--aui-color-secondary);
 }
+.aui-content-unavailable > * { margin-inline: 16px; max-width: calc(100% - 32px); }
 .aui-content-unavailable-icon {
     font-size: 2.6em;
     color: var(--aui-color-secondary);
