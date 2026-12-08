@@ -1,7 +1,9 @@
 // Tests for how an HStack shares among a child with its own minimum and a nested filling HStack (theme.css), as SwiftUI
 // shares (measured on macOS: hstack-larger-minimum-first, nested-unbounded-spacer): they start from 0 (flex-basis 0),
 // so a minimum is a floor, not an addition to an even share. Not inside a ScrollView along the axis, where SwiftUI
-// gives each child its ideal width, and not in a VStack, where a column sized by its content collapses a basis-0 child.
+// gives each child its ideal width, and not in a VStack, where a column sized by its content collapses a basis-0 child;
+// there only an HStack that fills its height through its Dividers starts from 0, its content its minimum
+// (divider-hstack-height).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -23,4 +25,24 @@ test("no basis 0 for a nested filling HStack: rigid content would overflow the r
 test("no basis 0 for a framed minimum or a nested filling stack in a VStack", () => {
     assert.doesNotMatch(css, /\.aui-vstack > \.aui-frame-box\.aui-expands-h\[style\*="min-height"\]/);
     assert.doesNotMatch(css, /\.aui-vstack > (\.aui-group > )?\.aui-vstack\.aui-expands-h[^{]*\{ flex-basis: 0/);
+});
+
+test("an HStack filling its height only through a Divider shares a VStack with its content as its minimum", async () => {
+    const { installDom, makeLogger } = await import("./dom-stub.mjs");
+    installDom();
+    await import("../src/ActionUI.js");
+    const { buildElementView } = await import("../src/Common/ActionUIRegistry.js");
+    const { ActionUIModel } = await import("../src/Common/ActionUIModel.js");
+    const { ActionUIElement } = await import("../src/Common/ActionUIElement.js");
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const build = (raw) => buildElementView(ActionUIElement.fromObject(raw, logger), ctx);
+    const color = { type: "Color", id: 3, properties: { color: "red", frame: { width: 20, height: 20 } } };
+    const divided = build({ type: "HStack", id: 2, children: [color, { type: "Divider", id: 4 }] });
+    assert.ok(divided.classList.contains("aui-fills-height-by-dividers"));
+    const filled = build({ type: "HStack", id: 5, children: [{ type: "Color", id: 6, properties: { color: "red" } }, { type: "Divider", id: 7 }] });
+    assert.ok(!filled.classList.contains("aui-fills-height-by-dividers"), "a Color that fills too is not only a Divider");
+    // Only where no other child fills the height with a basis of its content (mixed with basis auto it shares worse).
+    assert.match(css, /:where\(\.aui-vstack:not\(:has\(> \.aui-expands-h:not\(\.aui-fills-height-by-dividers\)[^{]*\)\)\)\) > \.aui-fills-height-by-dividers\.aui-fills-height-by-dividers,/);
 });

@@ -656,6 +656,13 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     // lazyvstack-expanding-child), so a child that fills that way does not make it fill (theme.css).
     if (node.classList.contains("aui-lazyvstack")) height = false;
     if (node.classList.contains("aui-lazyhstack")) width = false;
+    // An HStack that fills its height only through its Dividers takes an even share of a VStack's height with its
+    // content as its minimum, as SwiftUI shares it (measured on macOS: divider-hstack-height, 30 and 30 of 60 beside a
+    // Color), where a flex basis of its content would add the content to its share (theme.css).
+    if (height && axis === StackAxis.Horizontal
+        && children.every((child) => child.classList?.contains("aui-divider") || !expansionOf(child, axis)[1])) {
+        markClass(node, "aui-fills-height-by-dividers");
+    }
     const along = (a) => (a === "w" ? axis === StackAxis.Horizontal : axis === StackAxis.Vertical);
     // A container that fills an axis by type (a Form, a LazyVStack) is not held to its children.
     const [greedyWidth, greedyHeight] = greedyAxes(node.dataset?.auiType, {});

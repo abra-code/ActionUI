@@ -255,6 +255,13 @@
 .aui-hstack > .aui-expands-w, .aui-hstack > .aui-group > .aui-expands-w { flex: var(--aui-view-grow, 1000000) 1 auto; min-width: 0; }
 .aui-vstack > .aui-expands-w, .aui-vstack > .aui-group > .aui-expands-w { align-self: stretch; }
 .aui-vstack > .aui-expands-h, .aui-vstack > .aui-group > .aui-expands-h { flex: var(--aui-view-grow, 1000000) 1 auto; min-height: 0; }
+/* An HStack that fills its height only through its Dividers shares a VStack evenly, its content its minimum
+   (ModifierResolver.markExpansion, divider-hstack-height); in a column sized by its content it keeps its content's.
+   Not beside another child that fills the height with a basis of its content (an HStack of a framed Color and a
+   Color): SwiftUI gives 30 and 30 of 60 there, which basis auto on both gives and basis 0 on one alone does not
+   (20 and 40, measured on macOS). */
+:where(.aui-vstack:not(:has(> .aui-expands-h:not(.aui-fills-height-by-dividers), > .aui-group > .aui-expands-h:not(.aui-fills-height-by-dividers)))) > .aui-fills-height-by-dividers.aui-fills-height-by-dividers,
+:where(.aui-vstack:not(:has(> .aui-expands-h:not(.aui-fills-height-by-dividers), > .aui-group > .aui-expands-h:not(.aui-fills-height-by-dividers)))) > .aui-group > .aui-fills-height-by-dividers.aui-fills-height-by-dividers { flex-basis: 0; min-height: auto; }
 /* SwiftUI offers each child of a stack an even share first and lets a child with a larger minimum keep it, the others
    sharing the rest (measured on macOS: hstack-larger-minimum-first, 50 and 150 of 200 beside a minWidth 150 Color).
    With flex-basis auto the minimum is added on top of an even share of the rest, so a frame box that sets its own

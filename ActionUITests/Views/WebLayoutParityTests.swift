@@ -109,7 +109,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
         "disclosure-list-children": "recording",
-        "divider-hstack-height": "minimum",
         "form-long-title-column": "form",
         "form-long-title-wider-content-row": "form",
         "form-nested-title-in-hstack": "form",

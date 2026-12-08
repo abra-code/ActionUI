@@ -207,12 +207,12 @@ space differently from SwiftUI's stacks:
   the rest among the others. Flexbox starts each child at its minimum (`flex-basis: auto`) and
   splits what is left evenly on top of it. In an HStack, a child framed with its own minimum
   shares as in SwiftUI (not inside a horizontal ScrollView, where SwiftUI gives each its ideal
-  width); these still differ:
+  width), and so does an HStack in a VStack that fills its height only through its Dividers
+  (unless another child of the VStack fills its height with content of its own); these still
+  differ:
   - An HStack 400 wide holding an HStack of a capped Color and a Spacer, beside a Color:
     SwiftUI gives 200 and 200, the web 204 and 196, the Spacer's minimum of 8 counted twice
     (`nested-unbounded-spacer`).
-  - A VStack 60 tall holding an HStack with a Divider (which fills the height) and a Color:
-    SwiftUI gives 30 and 30, the web 40 and 20 (`divider-hstack-height`).
   - A VStack holding an empty Table and a Color shares 280 points: SwiftUI gives 140 and 140, the
     web adds the Table's header row on top of its share (`table-empty-in-vstack`, and with padding
     `table-empty-padded-in-vstack`).
