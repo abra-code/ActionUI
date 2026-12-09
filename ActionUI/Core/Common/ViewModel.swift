@@ -57,6 +57,10 @@ final class ViewModelExtras {
     // A template row's presentation flags, when the renderer keeps them outside the row's model
     // (see ViewModel.presentationModel).
     var presentationHolder: ViewModel?
+    // On a template row's presentation holder: what a renderer that keeps the open sheet or popover
+    // with the holder has on screen for it (Linux, NodePresentations), so a row node made again for the
+    // row's own write takes it over. Not observed.
+    var presentedSurfaces: AnyObject?
     // Pull-to-refresh state (see ViewModel.endRefresh). A scrollable view's `.refreshable` action
     // suspends on `refreshContinuation` until the client signals done; `refreshSubtreeIDs` holds
     // this view and its descendant ids so a mutation to any of them ends the refresh. Both nil when
@@ -168,6 +172,11 @@ public final class ViewModel: Observable {
     var presentationHolder: ViewModel? {
         get { extras?.presentationHolder }
         set { requireExtras.presentationHolder = newValue }
+    }
+
+    var presentedSurfaces: AnyObject? {
+        get { extras?.presentedSurfaces }
+        set { requireExtras.presentedSurfaces = newValue }
     }
 
     // Container-keyed override of the element's static `subviews`. When a key is present here,

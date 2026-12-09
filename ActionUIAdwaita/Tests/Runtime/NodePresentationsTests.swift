@@ -7,7 +7,13 @@
  its clicks show and hide it and popoverActionID fires as it shows; a click on a Text toggles its
  popover; the user's close sets the state false; a node that leaves the tree takes its
  presentations down without an action, and a removed element's open popover is released with
- its node; the host's close of a window showing a sheet closes the window.
+ its node; the host's close of a window showing a sheet closes the window. In a template row: the
+ sheet shows the row's data and its actions name the container and the row; a write by the row's
+ own Toggle (in the sheet or popover) keeps it open, shown again with the new data; new data from
+ the host, or the row going, closes it and fires the dismiss action, also when the host answers
+ the row's Toggle with other data; a removed container takes its rows' sheets down without an
+ action; the host's close of the window takes a row's sheet down, and shows it again when the
+ window stays.
 */
 
 import XCTest
@@ -21,6 +27,8 @@ final class NodePresentationsTests: XCTestCase {
     private var gtkWindow: UnsafeMutablePointer<GtkWindow>?
     private var renderTree: AdwaitaWindow?
     private var fired: [String] = []
+    /// Each fired action's id, viewID and viewPartID.
+    private var targets: [String] = []
     private var actionIDs: [String] = []
 
     override func setUp() async throws {
@@ -30,6 +38,7 @@ final class NodePresentationsTests: XCTestCase {
         ActionUIRegistry.shared.loadBuiltIns()
         windowUUID = "node-presentations-\(name)"
         fired = []
+        targets = []
     }
 
     override func tearDown() async throws {
@@ -63,8 +72,11 @@ final class NodePresentationsTests: XCTestCase {
 
     private func record(_ actionID: String) {
         actionIDs.append(actionID)
-        ActionUIModel.shared.registerActionHandler(for: actionID) { [weak self] id, _, _, _, _ in
-            MainActor.assumeIsolated { self?.fired.append(id) }
+        ActionUIModel.shared.registerActionHandler(for: actionID) { [weak self] id, _, viewID, viewPartID, _ in
+            MainActor.assumeIsolated {
+                self?.fired.append(id)
+                self?.targets.append("\(id) \(viewID)/\(viewPartID)")
+            }
         }
     }
 
@@ -127,7 +139,7 @@ final class NodePresentationsTests: XCTestCase {
         let button = try XCTUnwrap(root.childNodes[2])
         let presentations = try XCTUnwrap(button.presentations)
         AdwaitaTestHost.emit("clicked", on: button.widget)
-        XCTAssertEqual(state(2, "sheetVisible"), true, "the click still sets the state")
+        XCTAssertNotEqual(state(2, "sheetVisible"), true, "a refused tap changes no state (Core's Button.userTapped)")
         XCTAssertFalse(wait { presentations.root(.sheet) != nil }, "nothing is shown over the window")
     }
 
@@ -360,5 +372,198 @@ final class NodePresentationsTests: XCTestCase {
             gtk_popover_popdown(typed(try XCTUnwrap(presentations.widget(.popover))))
             XCTAssertTrue(wait { presentations.root(.popover) == nil })
         }
+    }
+
+    // MARK: Template rows
+
+    /// A row of a stack's template: a Button whose sheet shows the row and holds a Toggle bound to
+    /// the row's first column, and a Text whose popover holds one too.
+    private static let rowsJSON = #"""
+        {"type": "VStack", "id": 1, "template": {"type": "HStack", "id": 2, "children": [
+            {"type": "Button", "id": 3, "properties": {"title": "$2", "sheetOnDismissActionID": "test.dismissed"},
+             "sheet": {"type": "VStack", "id": 30, "children": [
+                {"type": "Text", "id": 31, "properties": {"text": "Sheet $2 $1"}},
+                {"type": "Toggle", "id": 32, "properties": {"style": "checkbox", "isOn": "$1", "title": "Done"}}]}},
+            {"type": "Text", "id": 4, "properties": {"text": "Info $2", "popoverActionID": "test.popover"},
+             "popover": {"type": "VStack", "id": 40, "children": [
+                {"type": "Text", "id": 41, "properties": {"text": "Popover $2 $1"}},
+                {"type": "Toggle", "id": 42, "properties": {"style": "checkbox", "isOn": "$1", "title": "Done"}}]}}
+        ]}}
+        """#
+
+    private func presentRows(_ rows: [[String]]) throws -> RenderNode {
+        let root = try present(Self.rowsJSON)
+        record("test.dismissed")
+        record("test.popover")
+        setRows(rows)
+        return root
+    }
+
+    private func setRows(_ rows: [[String]]) {
+        ActionUIModel.shared.setElementRows(windowUUID: windowUUID, viewID: 1, rows: rows)
+        AdwaitaTestHost.drainMainLoop()
+    }
+
+    /// The carrier `id` in row `index` of the stack `root`.
+    private func carrier(_ root: RenderNode, row index: Int, _ id: Int) throws -> RenderNode {
+        let rows = templateRowNodes(root.widget)
+        guard index < rows.count else { throw XCTSkip("row \(index) of \(rows.count) not made") }
+        return try XCTUnwrap(rows[index].childNodes[id])
+    }
+
+    private func label(_ node: RenderNode?) -> String? {
+        node.flatMap { swiftString(gtk_label_get_text(opaque($0.widget))) }
+    }
+
+    func testARowsSheetShowsTheRowAndItsDismissNamesTheContainerAndTheRow() throws {
+        let root = try presentRows([["false", "Apple"], ["false", "Cherry"]])
+        let button = try carrier(root, row: 1, 3)
+        let presentations = try XCTUnwrap(button.presentations)
+        AdwaitaTestHost.emit("clicked", on: button.widget)
+        XCTAssertTrue(wait { presentations.root(.sheet) != nil })
+        XCTAssertEqual(label(presentations.root(.sheet)?.childNodes[31]), "Sheet Cherry false")
+        XCTAssertNil(try carrier(root, row: 0, 3).presentations?.root(.sheet), "the other row shows nothing")
+        let dialog: UnsafeMutablePointer<AdwDialog> = typed(try XCTUnwrap(presentations.widget(.sheet)))
+        XCTAssertNotEqual(adw_dialog_close(dialog), 0)
+        XCTAssertTrue(wait { presentations.root(.sheet) == nil })
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertEqual(targets, ["test.dismissed 1/1"])
+        XCTAssertEqual(button.model.presentationModel.states["sheetVisible"] as? Bool, false)
+    }
+
+    func testTheRowsOwnToggleInItsSheetKeepsTheSheetOpenWithTheNewData() throws {
+        let root = try presentRows([["false", "Apple"], ["false", "Cherry"]])
+        let button = try carrier(root, row: 0, 3)
+        AdwaitaTestHost.emit("clicked", on: button.widget)
+        XCTAssertTrue(wait { button.presentations?.root(.sheet) != nil })
+        let dialog = try XCTUnwrap(button.presentations?.widget(.sheet))
+        let check: UnsafeMutablePointer<GtkCheckButton> = typed(try XCTUnwrap(button.presentations?.root(.sheet)?.childNodes[32]).widget)
+        gtk_check_button_set_active(check, 1)
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertEqual(root.model.states["content"] as? [[String]], [["true", "Apple"], ["false", "Cherry"]])
+        let made = try carrier(root, row: 0, 3)
+        XCTAssertFalse(made === button, "the row is made again for its new data")
+        XCTAssertEqual(made.presentations?.widget(.sheet), dialog, "the same dialog stays on screen")
+        XCTAssertEqual(label(made.presentations?.root(.sheet)?.childNodes[31]), "Sheet Apple true", "shown with the new data")
+        let shown = try XCTUnwrap(made.presentations?.root(.sheet)?.widget)
+        XCTAssertTrue(wait { gtk_widget_get_mapped(shown) != 0 })
+        XCTAssertEqual(targets, [], "no dismissal")
+
+        // The new row node owns it now: closing it reports to that node.
+        XCTAssertNotEqual(adw_dialog_close(typed(dialog)), 0)
+        XCTAssertTrue(wait { made.presentations?.root(.sheet) == nil })
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertEqual(targets, ["test.dismissed 1/0"])
+        XCTAssertEqual(made.model.presentationModel.states["sheetVisible"] as? Bool, false)
+    }
+
+    func testTheRowsOwnToggleInItsPopoverKeepsThePopoverOpenOnTheNewRow() throws {
+        let root = try presentRows([["false", "Apple"]])
+        let text = try carrier(root, row: 0, 4)
+        release(try XCTUnwrap(clickGesture(on: text.outerWidget)))
+        XCTAssertTrue(wait { text.presentations?.root(.popover) != nil })
+        XCTAssertEqual(targets, ["test.popover 1/0"], "the popover action names the container and the row")
+        let popover = try XCTUnwrap(text.presentations?.widget(.popover))
+        let check: UnsafeMutablePointer<GtkCheckButton> = typed(try XCTUnwrap(text.presentations?.root(.popover)?.childNodes[42]).widget)
+        gtk_check_button_set_active(check, 1)
+        AdwaitaTestHost.drainMainLoop()
+        let made = try carrier(root, row: 0, 4)
+        XCTAssertFalse(made === text)
+        XCTAssertEqual(made.presentations?.widget(.popover), popover)
+        XCTAssertEqual(gtk_widget_get_parent(popover), made.outerWidget, "on the new row's box")
+        XCTAssertEqual(label(made.presentations?.root(.popover)?.childNodes[41]), "Popover Apple true")
+        XCTAssertTrue(wait { gtk_widget_get_mapped(popover) != 0 }, "still shown")
+    }
+
+    func testTheHostsNewDataForTheRowClosesItsSheetAndFiresTheDismiss() throws {
+        let root = try presentRows([["false", "Apple"], ["false", "Cherry"]])
+        let button = try carrier(root, row: 0, 3)
+        AdwaitaTestHost.emit("clicked", on: button.widget)
+        XCTAssertTrue(wait { button.presentations?.root(.sheet) != nil })
+        let presentations = try XCTUnwrap(button.presentations)
+        setRows([["false", "Plum"], ["false", "Cherry"]])
+        XCTAssertNil(presentations.root(.sheet))
+        XCTAssertNil(try carrier(root, row: 0, 3).presentations?.root(.sheet), "the new data shows no sheet")
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertEqual(targets, ["test.dismissed 1/0"])
+    }
+
+    func testARemovedRowsSheetClosesFiresTheDismissAndDoesNotComeBackWithTheRow() throws {
+        let root = try presentRows([["false", "Apple"], ["false", "Cherry"]])
+        let button = try carrier(root, row: 1, 3)
+        AdwaitaTestHost.emit("clicked", on: button.widget)
+        XCTAssertTrue(wait { button.presentations?.root(.sheet) != nil })
+        let presentations = try XCTUnwrap(button.presentations)
+        setRows([["false", "Apple"]])
+        XCTAssertNil(presentations.root(.sheet))
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertEqual(targets, ["test.dismissed 1/1"])
+        setRows([["false", "Apple"], ["false", "Cherry"]])
+        XCTAssertNil(try carrier(root, row: 1, 3).presentations?.root(.sheet), "the row coming back does not open it again")
+    }
+
+    func testTheHostsWindowCloseTakesDownARowsSheetAndRestoresIt() throws {
+        let root = try presentRows([["false", "Apple"]])
+        let button = try carrier(root, row: 0, 3)
+        AdwaitaTestHost.emit("clicked", on: button.widget)
+        XCTAssertTrue(wait { button.presentations?.root(.sheet) != nil })
+        root.takeDownPresentations()
+        XCTAssertNil(button.presentations?.root(.sheet), "a row is not a child node: the live presentations are walked")
+        root.restorePresentations()
+        XCTAssertNotNil(button.presentations?.root(.sheet), "a window that did not close shows it again")
+    }
+
+    func testTheHostAnsweringTheRowsToggleWithOtherDataClosesItsSheet() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "template": {"type": "Button", "id": 3, "properties": {"title": "$2", "sheetOnDismissActionID": "test.dismissed"},
+                 "sheet": {"type": "Toggle", "id": 32, "properties": {"style": "checkbox", "isOn": "$1", "title": "Done $2", "actionID": "test.toggled"}}}}
+            """#)
+        record("test.dismissed")
+        actionIDs.append("test.toggled")
+        let uuid = windowUUID
+        ActionUIModel.shared.registerActionHandler(for: "test.toggled") { _, _, _, _, _ in
+            MainActor.assumeIsolated {
+                // The host recomputes the row (a derived cell) in answer to the toggle.
+                ActionUIModel.shared.setElementRows(windowUUID: uuid, viewID: 1, rows: [["true", "Apple (done)"]])
+            }
+        }
+        setRows([["false", "Apple"]])
+        let button = try XCTUnwrap(templateRowNodes(root.widget).first)
+        AdwaitaTestHost.emit("clicked", on: button.widget)
+        XCTAssertTrue(wait { button.presentations?.root(.sheet) != nil })
+        let dialog = try XCTUnwrap(button.presentations?.widget(.sheet))
+        g_object_ref(dialog)
+        defer { g_object_unref(dialog) }
+        let check: UnsafeMutablePointer<GtkCheckButton> = typed(try XCTUnwrap(button.presentations?.root(.sheet)).widget)
+        gtk_check_button_set_active(check, 1)
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertEqual(root.model.states["content"] as? [[String]], [["true", "Apple (done)"]])
+        let made = try XCTUnwrap(templateRowNodes(root.widget).first)
+        XCTAssertFalse(made === button)
+        XCTAssertNil(made.presentations?.root(.sheet), "the host's data shows no sheet")
+        XCTAssertTrue(wait { gtk_widget_get_parent(dialog) == nil }, "not left on screen to no one")
+        XCTAssertEqual(targets, ["test.dismissed 1/0"])
+    }
+
+    func testARemovedContainerTakesItsRowsSheetDownWithoutAnAction() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 100, "children": [
+              {"type": "VStack", "id": 1, "template": {"type": "Button", "id": 3, "properties": {"title": "$2", "sheetOnDismissActionID": "test.dismissed"},
+                 "sheet": {"type": "Text", "id": 31, "properties": {"text": "Sheet $2"}}}},
+              {"type": "Text", "id": 101, "properties": {"text": "Other"}}]}
+            """#)
+        record("test.dismissed")
+        setRows([["false", "Apple"]])
+        let button = try XCTUnwrap(templateRowNodes(try XCTUnwrap(root.childNodes[1]).widget).first)
+        AdwaitaTestHost.emit("clicked", on: button.widget)
+        XCTAssertTrue(wait { button.presentations?.root(.sheet) != nil })
+        let dialog = try XCTUnwrap(button.presentations?.widget(.sheet))
+        g_object_ref(dialog)
+        defer { g_object_unref(dialog) }
+        try ActionUIModel.shared.removeElement(windowUUID: windowUUID, viewID: 1)
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertNil(root.childNodes[1])
+        XCTAssertTrue(wait { gtk_widget_get_parent(dialog) == nil }, "its rows leave with it (TemplateRows)")
+        XCTAssertEqual(targets, [], "as any element that leaves the tree: no action")
     }
 }

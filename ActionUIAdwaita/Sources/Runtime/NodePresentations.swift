@@ -55,17 +55,54 @@ final class NodePresentations {
     private weak var node: RenderNode?
     /// The kinds the element declares.
     let kinds: [Kind]
-    private var shown: [Kind: Shown] = [:]
+    /// What is on screen. A carrier in a template row shares it through the window's holder for the
+    /// row (ViewModel.presentedSurfaces), with the node made again for the row's own write.
+    private let store: Store
+    private var shown: [Kind: Shown] {
+        get { store.shown }
+        set { store.shown = newValue }
+    }
 
-    /// One presentation on screen: its GTK object (an AdwDialog or a GtkPopover) and its tree.
+    private final class Store {
+        var shown: [Kind: Shown] = [:]
+    }
+
+    /// One presentation on screen: its GTK object (an AdwDialog or a GtkPopover), its tree, and the
+    /// presentations it belongs to (nil while a row node made again for the row's own write has not
+    /// taken it over yet).
     private final class Shown {
         let widget: OwnedObject
-        let root: RenderNode
+        var root: RenderNode
+        weak var owner: NodePresentations?
+        /// A dialog's AdwToolbarView and the header bar above its content (nil: a popover, or content
+        /// that brings its own header bars).
+        let toolbar: UnsafeMutablePointer<GtkWidget>?
+        let header: UnsafeMutablePointer<GtkWidget>?
 
-        init(widget: consuming OwnedObject, root: RenderNode) {
+        init(widget: consuming OwnedObject, root: RenderNode, owner: NodePresentations,
+             toolbar: UnsafeMutablePointer<GtkWidget>? = nil, header: UnsafeMutablePointer<GtkWidget>? = nil) {
             self.widget = widget
             self.root = root
+            self.owner = owner
+            self.toolbar = toolbar
+            self.header = header
         }
+    }
+
+    private final class WeakPresentations {
+        weak var presentations: NodePresentations?
+        init(_ presentations: NodePresentations) { self.presentations = presentations }
+    }
+
+    /// Every NodePresentations alive, so the host's close of a window reaches the ones below
+    /// template rows and toolbar items too, which are not child nodes (RenderNode.takeDownPresentations).
+    private static var live: [ObjectIdentifier: WeakPresentations] = [:]
+
+    /// The attached nodes at or below `ancestor` that declare a presentation, a node before those
+    /// below it.
+    static func nodes(below ancestor: RenderNode) -> [RenderNode] {
+        live.values.compactMap { $0.presentations?.node }.filter { $0.isAttached && $0.isDescendant(of: ancestor) }
+            .sorted { $0.depth < $1.depth }
     }
 
     /// The presentations `node`'s element declares; nil when it declares none.
@@ -74,35 +111,116 @@ final class NodePresentations {
         return kinds.isEmpty ? nil : NodePresentations(node: node, kinds: kinds)
     }
 
+    isolated deinit {
+        Self.live[ObjectIdentifier(self)] = nil
+    }
+
     private init(node: RenderNode, kinds: [Kind]) {
         self.node = node
         self.kinds = kinds
+        if let holder = node.model.presentationHolder {
+            if let existing = holder.presentedSurfaces as? Store {
+                store = existing
+            } else {
+                store = Store()
+                holder.presentedSurfaces = store
+            }
+        } else {
+            store = Store()
+        }
+        Self.live[ObjectIdentifier(self)] = WeakPresentations(self)
         if kinds.contains(.popover), node.element.type != "Button" {
             addClickToggle(node)
         }
     }
 
-    /// Which presentations the states ask for: a tracked read, made in the node's sync.
+    /// Which presentations the states ask for: a tracked read, made in the node's sync. In a template
+    /// row the states are in the window's holder for the row (ViewModel.presentationModel).
     func requested() -> Set<Kind> {
         guard let node else { return [] }
-        return Set(kinds.filter { node.model.states[$0.stateKey] as? Bool ?? false })
+        return Set(kinds.filter { node.model.presentationModel.states[$0.stateKey] as? Bool ?? false })
     }
 
-    /// Shows what `requested` holds and takes down the rest (after the node's sync).
+    /// Shows what `requested` holds and takes down the rest (after the node's sync). A presentation
+    /// a row node left behind for the row's own write is taken over, its content made for the new data.
     func apply(_ requested: Set<Kind>) {
         for kind in kinds {
-            if requested.contains(kind), shown[kind] == nil {
-                show(kind)
-            } else if !requested.contains(kind), shown[kind] != nil {
+            if requested.contains(kind) {
+                if let current = shown[kind] {
+                    if current.owner !== self {
+                        adopt(kind, current)
+                    }
+                } else {
+                    show(kind)
+                }
+            } else if let current = shown[kind], current.owner === self || current.owner == nil {
+                // nil: left by a row node for the row's own write, and closed meanwhile.
                 close(kind, fireDismiss: true)
             }
         }
     }
 
-    /// The node left the tree: everything shown comes down, no action fires, the states stay.
+    /// Everything this node shows comes down, no action fires, the states stay (the host closes the
+    /// window: RenderNode.takeDownPresentations).
     func detach() {
-        for kind in Array(shown.keys) {
+        for kind in Array(shown.keys) where shown[kind]?.owner === self {
             close(kind, fireDismiss: false)
+        }
+    }
+
+    /// The node left the tree. Outside a template row, or with its container leaving too (the container
+    /// removed, its window closing), as detach: no action, the states kept, as for any element. A row
+    /// that left its still-attached container, by why it left:
+    /// - the row's own control wrote the row (the holder followed the row to its new data): what is
+    ///   shown stays, for the row's node made for the new data to take over;
+    /// - the host gave the row other data, or the row went: it closes, its dismiss action fires, and
+    ///   the holder's flags are cleared, so the same data coming back does not open it again (as on
+    ///   Apple, where SwiftUI fires onDismiss when the presenting row goes).
+    func nodeLeft() {
+        guard let node, let holder = node.model.presentationHolder, let context = node.model.templateContext,
+              let container = Self.container(of: node, context), container.isAttached else {
+            detach()
+            return
+        }
+        // Followed, and the container still shows that data there: the host may have answered the
+        // write with other data for the row in the same turn (its action handler), and the row's
+        // next node then gets a new holder, which would leave what is shown here to no one.
+        let followed = holder.templateContext?.row != context.row
+            && holder.templateContext?.row == Self.currentRow(context, container)
+        for kind in Array(shown.keys) where shown[kind]?.owner === self {
+            if followed {
+                shown[kind]?.owner = nil
+            } else {
+                close(kind, fireDismiss: true)
+            }
+        }
+        if !followed {
+            for kind in kinds {
+                holder.states[kind.stateKey] = false
+            }
+        }
+    }
+
+    /// The template container whose row `node` is in, or is: the first node above it with the container's
+    /// id (a carrier can be inside the row's element, which has left with it).
+    private static func container(of node: RenderNode, _ context: TemplateContext) -> RenderNode? {
+        var current = node.parent
+        while let candidate = current {
+            if candidate.element.id == context.parentID {
+                return candidate
+            }
+            current = candidate.parent
+        }
+        return nil
+    }
+
+    /// The row `container` holds now at the index of `context` (untracked: nodeLeft runs in the
+    /// container's sync). Its node's model, not the registered one: a container in a template row has
+    /// a model of its own.
+    private static func currentRow(_ context: TemplateContext, _ container: RenderNode) -> [String]? {
+        UntrackedReads.perform {
+            let rows = container.model.states["content"] as? [[String]] ?? []
+            return context.rowIndex < rows.count ? rows[context.rowIndex] : nil
         }
     }
 
@@ -123,33 +241,16 @@ final class NodePresentations {
             ActionUIModel.shared.logger.log("NodePresentations: element \(node.element.id) is not in a window; its \(kind.subviewKey) is not shown", .warning)
             return
         }
-        guard let model = node.windowModel.viewModels[element.id] else {
-            ActionUIModel.shared.logger.log("NodePresentations: no view model for the \(kind.subviewKey) element \(element.id) in window \(node.windowUUID)", .error)
-            return
-        }
-        let root = RenderNode(element: element, model: model, windowModel: node.windowModel, parent: nil)
-        // A NavigationStack in a sheet brings the dialog's header bars itself (its pages').
-        root.isWindowRoot = kind != .popover && AdwaitaWindow.headerBarTypes.contains(element.type)
-        root.sync()
+        guard let root = makeRoot(kind, element, node) else { return }
 
         let widget: OwnedObject
         if kind == .popover {
             widget = OwnedObject(retaining: gtk_popover_new()!)
             let popover: UnsafeMutablePointer<GtkPopover> = widget.typed()
-            gtk_popover_set_child(popover, root.outerWidget)
-            // Content with nothing to focus (text, an image) takes the focus itself, as a popover
-            // does on macOS: the keyboard is in the popover, so Escape closes it, and GTK's focus
-            // code, which expects a widget to focus, logs no critical.
-            if !Self.hasFocusableWidget(root.outerWidget) {
-                gtk_widget_set_focusable(root.outerWidget, 1)
-            }
             gtk_popover_set_position(popover, Self.position(BaseModifiers(node.properties).popoverArrowEdge))
-            gtk_widget_set_parent(widget.widget, node.outerWidget)
-            connectSignal(widget.pointer, "closed", .instanceOnly) { [weak self] in
-                self?.closedByUser(kind, root: root)
-            }
-            shown[kind] = Shown(widget: widget, root: root)
-            gtk_popover_popup(popover)
+            let current = Shown(widget: widget, root: root, owner: self)
+            shown[kind] = current
+            placePopover(current, root, on: node)
         } else {
             // Sized by its content's natural size (the header bar's included), as AdwDialog does.
             widget = OwnedObject(retaining: UnsafeMutableRawPointer(adw_dialog_new()!))
@@ -158,19 +259,91 @@ final class NodePresentations {
             if let line = WindowSubtitle.line(overWindowOf: node.outerWidget) {
                 adw_toolbar_view_add_top_bar(OpaquePointer(toolbar), line)
             }
+            var header: UnsafeMutablePointer<GtkWidget>?
             if !root.isWindowRoot {
-                let header = adw_header_bar_new()!
-                adw_toolbar_view_add_top_bar(OpaquePointer(toolbar), header)
-                // The presented view's toolbars show in it.
-                root.screenBar = ScreenBar(header: header, toolbarView: toolbar)
+                let bar = adw_header_bar_new()!
+                adw_toolbar_view_add_top_bar(OpaquePointer(toolbar), bar)
+                header = bar
             }
-            ToolbarContent.set(OpaquePointer(toolbar), root.outerWidget)
             adw_dialog_set_child(dialog, toolbar)
-            connectSignal(widget.pointer, "closed", .instanceOnly) { [weak self] in
-                self?.closedByUser(kind, root: root)
-            }
-            shown[kind] = Shown(widget: widget, root: root)
+            let current = Shown(widget: widget, root: root, owner: self, toolbar: toolbar, header: header)
+            shown[kind] = current
+            placeDialogContent(kind, current, root)
             adw_dialog_present(dialog, node.outerWidget)
+        }
+    }
+
+    /// The tree of `kind`'s subview `element`, synced: with the element's view model, or in a
+    /// template row with one made for the row (its "$1"... filled in from the row, its actions
+    /// naming the container and the row), as the row's own children are.
+    private func makeRoot(_ kind: Kind, _ element: any ActionUIElementBase, _ node: RenderNode) -> RenderNode? {
+        let model: ViewModel
+        if let context = node.model.templateContext {
+            model = RenderNode.templateModel(element, context, windowModel: node.windowModel)
+        } else if let registered = node.windowModel.viewModels[element.id] {
+            model = registered
+        } else {
+            ActionUIModel.shared.logger.log("NodePresentations: no view model for the \(kind.subviewKey) element \(element.id) in window \(node.windowUUID)", .error)
+            return nil
+        }
+        let root = RenderNode(element: element, model: model, windowModel: node.windowModel, parent: nil)
+        // A NavigationStack in a sheet brings the dialog's header bars itself (its pages').
+        root.isWindowRoot = kind != .popover && AdwaitaWindow.headerBarTypes.contains(element.type)
+        root.sync()
+        return root
+    }
+
+    /// Puts `root` in the popover, the popover on `node`'s box, and pops it up; "closed" reports to
+    /// these presentations.
+    private func placePopover(_ current: Shown, _ root: RenderNode, on node: RenderNode) {
+        let popover: UnsafeMutablePointer<GtkPopover> = current.widget.typed()
+        gtk_popover_set_child(popover, root.outerWidget)
+        // Content with nothing to focus (text, an image) takes the focus itself, as a popover
+        // does on macOS: the keyboard is in the popover, so Escape closes it, and GTK's focus
+        // code, which expects a widget to focus, logs no critical.
+        if !Self.hasFocusableWidget(root.outerWidget) {
+            gtk_widget_set_focusable(root.outerWidget, 1)
+        }
+        gtk_widget_set_parent(current.widget.widget, node.outerWidget)
+        connectSignal(current.widget.pointer, "closed", .instanceOnly) { [weak self] in
+            self?.closedByUser(.popover, root: root)
+        }
+        gtk_popover_popup(popover)
+    }
+
+    /// Puts `root` in the dialog below its header bar; "closed" reports to these presentations.
+    private func placeDialogContent(_ kind: Kind, _ current: Shown, _ root: RenderNode) {
+        guard let toolbar = current.toolbar else { return }
+        if let header = current.header {
+            // The presented view's toolbars show in it.
+            root.screenBar = ScreenBar(header: header, toolbarView: toolbar)
+        }
+        ToolbarContent.set(OpaquePointer(toolbar), root.outerWidget)
+        connectSignal(current.widget.pointer, "closed", .instanceOnly) { [weak self] in
+            self?.closedByUser(kind, root: root)
+        }
+    }
+
+    /// Takes over a presentation the row's node left behind when the row's own control wrote the
+    /// row (nodeLeft): the content is made again for the row's new data, a popover moves onto this
+    /// node's box. The dialog stays on screen (it is the window's, not the old box's).
+    private func adopt(_ kind: Kind, _ current: Shown) {
+        guard let node, node.isAttached,
+              let element = node.element.subviews?[kind.subviewKey] as? any ActionUIElementBase,
+              let root = makeRoot(kind, element, node) else { return }
+        let old = current.root
+        current.root = root
+        current.owner = self
+        old.detach()
+        if kind == .popover {
+            // Its old box may be gone already, which unparented it (the closed it reported then
+            // belonged to no one).
+            if gtk_widget_get_parent(current.widget.widget) != nil {
+                gtk_widget_unparent(current.widget.widget)
+            }
+            placePopover(current, root, on: node)
+        } else {
+            placeDialogContent(kind, current, root)
         }
     }
 
@@ -203,10 +376,10 @@ final class NodePresentations {
 
     /// "closed": the user closed it (a presentation the node closed itself is no longer in `shown`).
     private func closedByUser(_ kind: Kind, root: RenderNode) {
-        guard let current = shown[kind], current.root === root else { return }
+        guard let current = shown[kind], current.root === root, current.owner === self else { return }
         takeDown(kind, current)
         guard let node else { return }
-        node.model.states[kind.stateKey] = false
+        node.model.presentationModel.states[kind.stateKey] = false
         fireDismiss(kind, node)
     }
 
@@ -252,7 +425,10 @@ final class NodePresentations {
         case .popover: actionID = nil
         }
         guard let actionID, !actionID.isEmpty else { return }
-        ActionUIModel.shared.actionHandler(actionID, windowUUID: node.windowUUID, viewID: node.element.id, viewPartID: 0, origin: LinkTrust.origin(node))
+        // In a template row it names the container and the row, as the row's actionID does.
+        let row = node.model.templateContext
+        ActionUIModel.shared.actionHandler(actionID, windowUUID: node.windowUUID, viewID: row?.parentID ?? node.element.id,
+                                           viewPartID: row?.rowIndex ?? 0, origin: LinkTrust.origin(node))
     }
 
     // MARK: A click on an element other than a Button
@@ -261,10 +437,13 @@ final class NodePresentations {
         let click = gtk_gesture_click_new()!
         connectUserSignal(UnsafeMutableRawPointer(click), "released", .press) { [weak node] in
             guard let node else { return }
-            let willShow = !(node.model.states[Kind.popover.stateKey] as? Bool ?? false)
-            node.model.states[Kind.popover.stateKey] = willShow
+            let flags = node.model.presentationModel
+            let willShow = !(flags.states[Kind.popover.stateKey] as? Bool ?? false)
+            flags.states[Kind.popover.stateKey] = willShow
             if willShow, let actionID = BaseModifiers(node.properties).popoverActionID, !actionID.isEmpty {
-                ActionUIModel.shared.actionHandler(actionID, windowUUID: node.windowUUID, viewID: node.element.id, viewPartID: 0, origin: LinkTrust.origin(node))
+                let row = node.model.templateContext
+                ActionUIModel.shared.actionHandler(actionID, windowUUID: node.windowUUID, viewID: row?.parentID ?? node.element.id,
+                                                   viewPartID: row?.rowIndex ?? 0, origin: LinkTrust.origin(node))
             }
         }
         gtk_widget_add_controller(node.outerWidget, click)
