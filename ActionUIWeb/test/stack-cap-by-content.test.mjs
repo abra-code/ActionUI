@@ -1,6 +1,7 @@
 // Tests for a stack whose children fill across it only up to their caps beside a Text (ModifierResolver.capByContent,
 // theme.css), as SwiftUI caps it (measured on macOS: groupbox-titled-capped-in-hstack; a VStack of a Text and a Color
-// capped at 100 is 100 wide, a longer Text wrapping in it). Across the height a stack is not capped this way.
+// capped at 100 is 100 wide, a longer Text wrapping in it). Across the height, in a VStack, the cap is the stack's flex basis
+// with its content as the floor (an HStack of a large title and a Color capped at 20 is 31 tall, of a body Text 20).
 
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -38,11 +39,21 @@ test("a VStack of a Text and a Color capped in width is capped at that width", (
     assert.equal(stack.style.maxWidth, "min(100px, 100%)");
 });
 
-// A Text or a Button taller than the cap keeps its height in SwiftUI, and WebKit lets max-height win over a floor.
-test("an HStack of a Text and a Color capped in height is not capped by it", () => {
+// A Text or a Button taller than the cap keeps its height in SwiftUI, and WebKit lets max-height win over a floor, so
+// the cap is no max-height: in a VStack it is the stack's flex basis, and its content its floor.
+test("an HStack of a Text and a Color capped in height takes the cap as its basis in a VStack, its content as the floor", () => {
     const stack = build({ type: "HStack", id: 1, children: [text(2), capped(3, { maxHeight: 50 })] });
-    assert.ok(stack.classList.contains("aui-expands-h"));
-    assert.ok(!stack.classList.contains("aui-cap-height"));
+    assert.ok(stack.classList.contains("aui-expands-h"), "its parent's pass still sees a filling view");
+    assert.ok(stack.classList.contains("aui-cap-content-h"));
+    assert.ok(!stack.classList.contains("aui-cap-height"), "no max-height");
+    assert.equal(stack.style.getPropertyValue("--aui-cap-h"), "50px");
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    // Not inside a vertical ScrollView, where SwiftUI gives the stack its content's height.
+    const notInScroll = String.raw`:not\(:where\(\.aui-scroll:not\(\.aui-scroll-horizontal\) \*\)\)`;
+    assert.match(css, new RegExp(String.raw`\.aui-vstack > \.aui-cap-content-h\.aui-cap-content-h${notInScroll},\n`
+        + String.raw`\.aui-vstack > \.aui-group > \.aui-cap-content-h\.aui-cap-content-h${notInScroll} \{ flex: 0 1 var\(--aui-cap-h\); min-height: max-content; \}`));
+    const vstack = build({ type: "VStack", id: 1, children: [text(2), capped(3, { maxHeight: 50 })] });
+    assert.ok(!vstack.classList.contains("aui-cap-content-h"), "along a VStack's height the Text and the cap add up");
 });
 
 test("no cap beside a view that fills without one, or with no capped child", () => {

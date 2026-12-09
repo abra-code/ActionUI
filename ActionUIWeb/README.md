@@ -229,13 +229,16 @@ space differently from SwiftUI's stacks:
   stays where it is (SwiftUI moves it under the inset), and a filling background of a shorter
   child still extends under the inset (SwiftUI leaves it). Under two insets on the same edge, a
   view moves under the inner one only (SwiftUI moves it under both).
-- **A stack holding a Text has no height limit.** A stack whose children all stop growing
-  somewhere (a frame's `maxHeight`, a fixed size) stops growing there too, as in SwiftUI, and
-  across its width so does one holding a Text beside them. A Text's height is known only after it
-  wraps, and a tall Text or Button keeps its height past such a limit in SwiftUI, so across its
-  height a stack holding one is never given a limit and grows where SwiftUI's stops (a titled
-  LabeledContent with a child framed to `maxHeight` 20 is 38 tall in a 60-tall VStack, against
-  SwiftUI's 20).
+- **A stack holding a Text is held to its height limit only in a VStack.** A stack whose
+  children all stop growing somewhere (a frame's `maxHeight`, a fixed size) stops growing there
+  too, as in SwiftUI, and across its width so does one holding a Text beside them. Across its
+  height, beside a Text, SwiftUI makes it as tall as the larger of the limit and the Text (an
+  HStack of a large title and a Color capped at 20 is 31 tall, of a body Text and a Color capped
+  at 40 is 40, and a titled LabeledContent with a child capped at 20 is 20). The web does the
+  same in a VStack, where the limit is the stack's flex basis and its content the floor; a
+  `max-height` would let a tall Text spill over the next view; inside a vertical ScrollView it is
+  its content's height, as in SwiftUI. Elsewhere (in an HStack, a ZStack, a frame), and for the
+  VStack's own share of its parent, such a stack still grows without limit.
 - **A capped stack in a padded box can spill out of it.** A stack held to its children's width
   limit is still as wide as a Button or a long word in it, as in SwiftUI, but a padding or frame
   box around it keeps the limit, so the stack overflows the box (a VStack padded by 5 holding a

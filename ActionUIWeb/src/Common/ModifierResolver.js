@@ -509,6 +509,13 @@ function markBoxExtent(box) {
             setExtent(box, a, "cap", Math.max(known.value + pad[a], floor));
         } else if (expands) {
             markClass(box, a === "w" ? "aui-expands-w" : "aui-expands-h");
+            // A stack beside a Text whose height cap is its flex basis in a VStack (markExpansion): the box takes the
+            // cap and the padding, at least the frame's minimum.
+            if (a === "h" && content.classList.contains(CAP_CONTENT.h)) {
+                markClass(box, CAP_CONTENT.h);
+                const cap = parseFloat(content.style.getPropertyValue("--aui-cap-h")) || 0;
+                box.style.setProperty("--aui-cap-h", `${Math.max(cap + pad.h, floor)}px`);
+            }
         } else if (known?.kind === "fixed" && typeof minimum !== "number") {
             box.auiExtent = { ...(box.auiExtent ?? {}), [a]: { kind: "fixed", value: known.value + pad[a] } };
         }
@@ -681,6 +688,21 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             capByContent(node, a, extents, inset);
             continue;
         }
+        // Across its height, a stack of capped views beside a Text is as tall as the larger of the largest cap and the
+        // Text (measured on macOS 27: an HStack of a large title and a Color capped at 20 is 31 tall, of a body Text
+        // and that Color 20). A Text's height is known only after it wraps, so the stack stays a filling one for its
+        // parent's pass, and in a VStack theme.css gives it the cap as its flex basis with its content as the floor
+        // (--aui-cap-h); a max-height would beat that floor and let a tall Text spill over the next view.
+        if (expands && a === "h" && !greedy && !along(a)
+            && extents.some((e) => e.kind === "cap")
+            && extents.every((e) => e.kind === "cap" || e.kind === "fixed" || e.kind === "unknown")
+            && extents.some((e) => e.kind === "unknown")) {
+            const most = extents.reduce((largest, e) => (e.kind === "unknown" ? largest : Math.max(largest, e.value)), 0);
+            markClass(node, "aui-expands-h");
+            markClass(node, CAP_CONTENT.h);
+            node.style.setProperty("--aui-cap-h", `${most + inset.h}px`);
+            continue;
+        }
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
             if (expands) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
             continue;
@@ -708,7 +730,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
 // is the Button's 43 wide, one holding a Checkbox its 54, and one holding an Image its 17). The floor class goes on
 // to a stack capped by such a stack (markExpansion) and to its decoration (syncDecoratedExtent), so neither holds it
 // narrower.
-const CAP_CONTENT = { w: "aui-cap-content-w" };
+const CAP_CONTENT = { w: "aui-cap-content-w", h: "aui-cap-content-h" };
 function capByContent(node, a, extents, inset) {
     const most = extents.reduce((largest, e) => (e.kind === "unknown" ? largest : Math.max(largest, e.value)), 0);
     setExtent(node, a, "cap", most + inset[a]);
@@ -1195,6 +1217,8 @@ export function syncDecoratedExtent(wrapper) {
     wrapper.style.minWidth = minWidth ? (carrier.style.minWidth ?? "") : "";
     wrapper.style.maxHeight = capHeight ? carrier.style.maxHeight : "";
     wrapper.style.minHeight = minHeight ? (carrier.style.minHeight ?? "") : "";
+    // The height cap a stack beside a Text takes as its flex basis in a VStack (aui-cap-content-h) goes with its class.
+    wrapper.style.setProperty("--aui-cap-h", carrier.classList.contains(CAP_CONTENT.h) ? carrier.style.getPropertyValue("--aui-cap-h") : "");
     wrapper.auiExtent = carrier.auiExtent;
 }
 

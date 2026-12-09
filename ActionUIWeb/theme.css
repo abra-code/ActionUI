@@ -355,6 +355,12 @@
 /* A stack capped across its width by its children's caps, beside a Text, is at least its content's narrowest width
    (ModifierResolver.capByContent): a Button, an Image or a word that does not wrap keeps it wider than the cap. */
 .aui-cap-content-w.aui-cap-content-w { min-width: min-content; }
+/* A stack of capped views beside a Text, in a VStack: the largest cap is its flex basis and its content (the Text,
+   once wrapped) its floor, so it is as tall as the larger of the two, as in SwiftUI (ModifierResolver.markExpansion).
+   Not inside a vertical ScrollView, which offers no height: there SwiftUI gives it its content's height (measured on
+   macOS 27: an HStack of a body Text and a Color capped at 50 in a VStack in a ScrollView is 16 tall). */
+.aui-vstack > .aui-cap-content-h.aui-cap-content-h:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)),
+.aui-vstack > .aui-group > .aui-cap-content-h.aui-cap-content-h:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)) { flex: 0 1 var(--aui-cap-h); min-height: max-content; }
 /* A stack directly in a frame of fixed length along its axis, whose children each get SwiftUI's share as a calc() of
    that length (ModifierResolver.placeStackShares): the stack fills the frame, so the percentages have the length to
    resolve against, its children take exactly their shares, and the room they leave is placed by the frame's alignment,
