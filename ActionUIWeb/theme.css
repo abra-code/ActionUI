@@ -680,6 +680,9 @@
     .aui-form .aui-form-row.aui-form-row-titled.aui-toggle-switch { align-items: center; }
     .aui-form-row-titled.aui-expands-w > :not(.aui-labeled-content-title, .aui-field-label),
     .aui-form-row-titled > :is(.aui-expands-w, .aui-fill-width) { justify-self: stretch; }
+    /* A text field's minimum is small on macOS (a 208-wide title in a 300 Form leaves the field 84), where an input's
+       own minimum is its default size of about 20 characters, which widened the content column past the Form. */
+    .aui-form-row-titled.aui-expands-w > :is(.aui-textfield, .aui-securefield) { contain: inline-size; }
     /* A LabeledContent's several views, side by side in the content cell on one baseline (LabeledContent.js;
        measured on macOS 27: two Colors bottom-aligned, 0 apart). */
     .aui-labeled-content-body.aui-labeled-content-body { align-items: baseline; gap: 0; }

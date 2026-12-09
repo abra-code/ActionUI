@@ -146,3 +146,9 @@ test("an overlay appended to a root Form is not a row and takes no track", async
     assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto auto");
     assert.equal(layoutChildren(form).length, 2);
 });
+
+// On macOS a text field in a titled row shrinks to what the title leaves (a 208-wide title in a 300 Form leaves it 84);
+// an input's own minimum is its default size of about 20 characters, which widened the content column past the Form.
+test("a text field in a titled desktop Form row takes no minimum from its default size", () => {
+    assert.match(css, /\.aui-form-row-titled\.aui-expands-w > :is\(\.aui-textfield, \.aui-securefield\) \{ contain: inline-size; \}/);
+});
