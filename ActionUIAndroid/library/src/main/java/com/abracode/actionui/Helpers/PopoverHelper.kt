@@ -196,7 +196,8 @@ internal class PopoverPositionProvider(private val edge: PopoverEdge) : PopupPos
  * side: `top` -> above the anchor, `bottom` -> below, `leading` -> before it
  * in the layout direction, `trailing` -> after it. Centered on the cross axis,
  * then clamped into the window (an off-screen popover slides in rather than
- * clipping - SwiftUI repositions similarly when the preferred edge lacks room).
+ * clipping). When the preferred side has no room and the opposite side has, the
+ * popover opens on the opposite side, as UIKit's popovers and Android's menus do.
  */
 internal fun popoverPosition(
     anchorBounds: IntRect,
@@ -206,11 +207,27 @@ internal fun popoverPosition(
     edge: PopoverEdge,
 ): IntOffset {
     val ltr = layoutDirection == LayoutDirection.Ltr
-    val resolved = when (edge) {
+    val preferred = when (edge) {
         PopoverEdge.LEADING -> if (ltr) PopoverEdge.LEADING else PopoverEdge.TRAILING
         PopoverEdge.TRAILING -> if (ltr) PopoverEdge.TRAILING else PopoverEdge.LEADING
         else -> edge
     }
+    // Room on each side of the anchor (LEADING is the left side here, TRAILING the right).
+    fun fits(side: PopoverEdge): Boolean = when (side) {
+        PopoverEdge.TOP -> anchorBounds.top >= popupSize.height
+        PopoverEdge.BOTTOM -> windowSize.height - anchorBounds.bottom >= popupSize.height
+        PopoverEdge.LEADING -> anchorBounds.left >= popupSize.width
+        PopoverEdge.TRAILING -> windowSize.width - anchorBounds.right >= popupSize.width
+    }
+    val opposite = when (preferred) {
+        PopoverEdge.TOP -> PopoverEdge.BOTTOM
+        PopoverEdge.BOTTOM -> PopoverEdge.TOP
+        PopoverEdge.LEADING -> PopoverEdge.TRAILING
+        PopoverEdge.TRAILING -> PopoverEdge.LEADING
+    }
+    // No room on the preferred side but room on the other: the popover opens there, so it does not cover its
+    // anchor (a top-bar button's popover opens below it, as on iOS).
+    val resolved = if (!fits(preferred) && fits(opposite)) opposite else preferred
     val centeredX = anchorBounds.left + (anchorBounds.width - popupSize.width) / 2
     val centeredY = anchorBounds.top + (anchorBounds.height - popupSize.height) / 2
     val (x, y) = when (resolved) {

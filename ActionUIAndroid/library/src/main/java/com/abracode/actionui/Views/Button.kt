@@ -23,6 +23,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Helpers.rememberActionDispatch
+import com.abracode.actionui.Helpers.ActionDispatch
+import com.abracode.actionui.Common.ViewModel
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUIViewConstruction
@@ -161,28 +163,14 @@ object Button : ActionUIViewConstruction {
         val templateContext = LocalTemplateContext.current
         val dispatchViewID = templateContext?.parentID ?: element.id
         val dispatchPartID = templateContext?.rowIndex ?: 0
-        // A Button carrying a `sheet` / `fullScreenCover` subview opens it on tap
-        // (opened, not toggled - dismissal is swipe/back or a host
-        // setElementState(false)), mirroring `Button.swift`. The flag lives in the
-        // Button's own ViewModel states; `ElementModalHost` observes and presents.
-        // A `popover` subview *toggles* (Apple's distinction), firing
-        // `popoverActionID` on show; `PopoverHelper` anchors the popup and adds
-        // no extra tap gesture to a Button.
+        // A tap opens the sheet or cover the Button carries and toggles its popover
+        // (presentButtonModals); `PopoverHelper` anchors the popup and adds no extra
+        // tap gesture to a Button.
         val popoverActionID = props?.stringProperty("popoverActionID")
         val dispatch = rememberActionDispatch()
         val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
         val onClick = {
-            if (element.sheet != null) viewModel?.states?.set(SHEET_VISIBLE_STATE_KEY, true)
-            if (element.fullScreenCover != null) {
-                viewModel?.states?.set(FULL_SCREEN_COVER_VISIBLE_STATE_KEY, true)
-            }
-            if (element.popover != null && viewModel != null) {
-                val willShow = !(viewModel.states[POPOVER_VISIBLE_STATE_KEY] as? Boolean ?: false)
-                viewModel.states[POPOVER_VISIBLE_STATE_KEY] = willShow
-                if (willShow && popoverActionID != null) {
-                    dispatch.fire(popoverActionID, viewID = dispatchViewID, viewPartID = 0)
-                }
-            }
+            presentButtonModals(element, viewModel, popoverActionID, dispatch, dispatchViewID)
             if (actionID != null) {
                 dispatch.fire(actionID, viewID = dispatchViewID, viewPartID = dispatchPartID)
             }
@@ -377,4 +365,26 @@ private fun controlSizeTextStyle(metrics: ControlSizeMetrics): TextStyle = when 
     ActionUIControlSize.SMALL       -> MaterialTheme.typography.labelMedium
     ActionUIControlSize.EXTRA_LARGE -> MaterialTheme.typography.titleMedium
     else                            -> MaterialTheme.typography.labelLarge
+}
+
+/**
+ * A Button's tap on the subviews it carries, as in `Button.swift`: it opens a `sheet` or `fullScreenCover` (opened,
+ * not toggled: dismissal is a swipe, back or a host `setElementState(false)`) and toggles a `popover`, firing
+ * `popoverActionID` when it shows. The flags live in the Button's own ViewModel states, which `ElementModalHost`
+ * and `PopoverHelper` observe. Shared with the toolbar's own Button (ToolbarHelper.kt).
+ */
+internal fun presentButtonModals(
+    element: ActionUIElement,
+    viewModel: ViewModel?,
+    popoverActionID: String?,
+    dispatch: ActionDispatch,
+    viewID: Int,
+) {
+    if (element.sheet != null) viewModel?.states?.set(SHEET_VISIBLE_STATE_KEY, true)
+    if (element.fullScreenCover != null) viewModel?.states?.set(FULL_SCREEN_COVER_VISIBLE_STATE_KEY, true)
+    if (element.popover != null && viewModel != null) {
+        val willShow = !(viewModel.states[POPOVER_VISIBLE_STATE_KEY] as? Boolean ?: false)
+        viewModel.states[POPOVER_VISIBLE_STATE_KEY] = willShow
+        if (willShow && popoverActionID != null) dispatch.fire(popoverActionID, viewID = viewID, viewPartID = 0)
+    }
 }

@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import com.abracode.actionui.Common.LocalActionUIImageRegistry
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Views.MenuChild
+import com.abracode.actionui.Views.presentButtonModals
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
@@ -269,6 +271,10 @@ fun ToolbarHost(
         }
     }
     val title = declaredTitle.takeIf { titleAllowed }
+    // The environment around the view that carries the toolbar, read before the Scaffold and the bars restyle it,
+    // and before that view's own (its pipeline runs inside body): what a toolbar item's sheet, cover or popover
+    // takes, as on iOS, where the items are made at the .toolbar modifier, outside the view's own modifiers.
+    val around = currentModalEnvironment(null)
 
     // Nothing for the top bar to show: no title and no item that lands in it. Rendering it
     // anyway leaves a blank strip above the content, which a screen carrying only
@@ -287,16 +293,16 @@ fun ToolbarHost(
                     // (RenderChrome would render nothing and eat the title).
                     val principal = buckets.principal.firstOrNull()
                     if (principal != null && !chromeHidden(principal)) {
-                        RenderChrome(principal, logger)
+                        RenderChrome(principal, logger, around)
                     } else {
                         M3Text(title ?: "")
                     }
                 }
                 val navSlot: @Composable () -> Unit = {
-                    Row { buckets.leading.forEach { RenderChrome(it, logger) } }
+                    Row { buckets.leading.forEach { RenderChrome(it, logger, around) } }
                 }
                 val actionsSlot: @Composable RowScope.() -> Unit = {
-                    buckets.trailing.forEach { RenderChrome(it, logger) }
+                    buckets.trailing.forEach { RenderChrome(it, logger, around) }
                     // Overflow items bypass RenderChrome (MenuChild), so the live
                     // hidden filter applies here; an all-hidden overflow drops the
                     // three-dot trigger entirely.
@@ -315,7 +321,7 @@ fun ToolbarHost(
         },
         bottomBar = {
             if (buckets.bottom.isNotEmpty()) {
-                BottomAppBar { buckets.bottom.forEach { RenderChrome(it, logger) } }
+                BottomAppBar { buckets.bottom.forEach { RenderChrome(it, logger, around) } }
             }
         },
     ) { inner -> body(inner) }
@@ -340,7 +346,9 @@ fun ToolbarHost(
  * fallback is for content that renders itself the same everywhere. A deliberate
  * consequence: this branch skips `applyCommonProperties`, so layout modifiers
  * (padding / frame) on a toolbar button are ignored, consistent with SwiftUI
- * toolbar items, which largely ignore layout modifiers too.
+ * toolbar items, which largely ignore layout modifiers too. Its own `sheet`,
+ * `fullScreenCover` and `popover` still open on tap ([presentButtonModals]), as
+ * for a Button anywhere else.
  *
  * A Button's icon resolves through the shared `SymbolIcon` helper exactly as on a
  * standalone `Button` ([selectLabelIcon] -> [LabelIcon]): `systemImage` (SF
@@ -364,7 +372,7 @@ private fun chromeHidden(element: ActionUIElement): Boolean {
 }
 
 @Composable
-private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger) {
+private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger, around: ModalEnvironment) {
     // Runtime `hidden` removes a chrome action ENTIRELY (the role-gating
     // contract: controls are absent, not disabled or blank space). The Button
     // branch below reads authored properties statically and the registry
@@ -382,39 +390,71 @@ private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger) {
         val contentDescription = props?.stringProperty("accessibilityLabel")
         val imageRegistry = LocalActionUIImageRegistry.current
         val iconSource = remember(props, imageRegistry) { selectLabelIcon(props, "assetImage", "ToolbarItem", logger, imageRegistry) }
+        // A sheet, cover or popover the Button carries opens on tap, as for a Button anywhere else, and takes the
+        // environment around the toolbar's carrier (ToolbarHost), not the bar's own colors.
+        val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
+        val carriesModal = element.sheet != null || element.fullScreenCover != null || element.popover != null
+        if (carriesModal) {
+            SideEffect { viewModel?.modalEnvironment = around }
+        }
+        val popoverActionID = props?.stringProperty("popoverActionID")
         val onClick = {
+            presentButtonModals(element, viewModel, popoverActionID, dispatch, element.id)
             actionID?.let { dispatch.fire(it, viewID = element.id, viewPartID = 0) }
             Unit
         }
-        if (iconSource != null && title.isEmpty()) {
-            IconButton(onClick = onClick, enabled = enabled) {
-                LabelIcon(
-                    source = iconSource,
-                    imageScale = imageScale,
-                    contentDescription = contentDescription,
-                    elementName = "ToolbarItem",
-                    logger = logger,
-                )
-            }
+        val button: @Composable (Modifier) -> Unit = { modifier -> ChromeButton(iconSource, title, imageScale, contentDescription, enabled, onClick, modifier, logger) }
+        val builder = if (element.popover != null) ActionUIRegistry.lookup(element.type) else null
+        if (builder != null) {
+            // The popover anchors to the button, as PopoverHelper does for a Button in the page; the Button's own
+            // tap toggles it, and its layout properties stay off (outer = false), as for any toolbar Button.
+            builder.BuildViewWithPopover(element, Modifier, outer = false, content = button)
         } else {
-            TextButton(onClick = onClick, enabled = enabled) {
-                val iconDrawn = LabelIcon(
-                    source = iconSource,
-                    imageScale = imageScale,
-                    contentDescription = contentDescription,
-                    elementName = "ToolbarItem",
-                    logger = logger,
-                )
-                if (iconDrawn && title.isNotEmpty()) {
-                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                }
-                M3Text(title)
-            }
+            button(Modifier)
         }
     } else {
         val builder = ActionUIRegistry.lookup(element.type) ?: return
         ProvideTextStyleEnvironment(element.properties, logger) {
             builder.BuildViewWithModifiers(element, Modifier)
+        }
+    }
+}
+
+/** A toolbar Button's Material widget: an [IconButton] for an icon alone, else a [TextButton] (RenderChrome). */
+@Composable
+private fun ChromeButton(
+    iconSource: ImageSource?,
+    title: String,
+    imageScale: String?,
+    contentDescription: String?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    logger: ActionUILogger,
+) {
+    if (iconSource != null && title.isEmpty()) {
+        IconButton(onClick = onClick, enabled = enabled, modifier = modifier) {
+            LabelIcon(
+                source = iconSource,
+                imageScale = imageScale,
+                contentDescription = contentDescription,
+                elementName = "ToolbarItem",
+                logger = logger,
+            )
+        }
+    } else {
+        TextButton(onClick = onClick, enabled = enabled, modifier = modifier) {
+            val iconDrawn = LabelIcon(
+                source = iconSource,
+                imageScale = imageScale,
+                contentDescription = contentDescription,
+                elementName = "ToolbarItem",
+                logger = logger,
+            )
+            if (iconDrawn && title.isNotEmpty()) {
+                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+            }
+            M3Text(title)
         }
     }
 }

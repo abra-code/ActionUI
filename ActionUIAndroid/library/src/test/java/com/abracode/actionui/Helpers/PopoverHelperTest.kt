@@ -151,16 +151,24 @@ class PopoverHelperTest {
     }
 
     @Test
-    fun `placement clamps into the window`() {
-        // Anchor at the top edge: a top-arrow popover would overflow above.
+    fun `with no room on the preferred side the popover opens on the opposite side`() {
+        // Anchor at the top edge (a top-bar button): a top-arrow popover opens below it.
         val topAnchor = IntRect(400, 0, 600, 50)
-        val clamped = popoverPosition(topAnchor, window, LayoutDirection.Ltr, popup, PopoverEdge.TOP)
-        assertEquals(IntOffset(450, 0), clamped)
+        assertEquals(IntOffset(450, 50), popoverPosition(topAnchor, window, LayoutDirection.Ltr, popup, PopoverEdge.TOP))
 
-        // Anchor at the left edge: a leading-arrow popover would overflow left.
+        // Anchor at the left edge: a leading-arrow popover opens after it.
         val leftAnchor = IntRect(0, 900, 50, 1000)
-        val pinned = popoverPosition(leftAnchor, window, LayoutDirection.Ltr, popup, PopoverEdge.LEADING)
-        assertEquals(IntOffset(0, 925), pinned)
+        assertEquals(IntOffset(50, 925), popoverPosition(leftAnchor, window, LayoutDirection.Ltr, popup, PopoverEdge.LEADING))
+    }
+
+    @Test
+    fun `with no room on either side the popover keeps its side and clamps into the window`() {
+        // A popup taller than the room above and below a mid-window anchor stays above it, clamped to the top.
+        val tall = IntSize(100, 1100)
+        assertEquals(IntOffset(450, 0), popoverPosition(anchor, window, LayoutDirection.Ltr, tall, PopoverEdge.TOP))
+        // Room on neither side horizontally: the leading popover is clamped to the left edge.
+        val wide = IntSize(500, 50)
+        assertEquals(IntOffset(0, 925), popoverPosition(anchor, window, LayoutDirection.Ltr, wide, PopoverEdge.LEADING))
     }
 
     @Test
