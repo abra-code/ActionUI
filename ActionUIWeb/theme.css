@@ -462,6 +462,14 @@
    content's length (measured on macOS: a vertical ScrollView in a VStack in a vertical ScrollView). */
 .aui-vstack > .aui-scroll-vertical:not(.aui-scroll:not(.aui-scroll-horizontal) *),
 .aui-vstack > .aui-group > .aui-scroll-vertical:not(.aui-scroll:not(.aui-scroll-horizontal) *) { flex-basis: 0; }
+/* A List and a Table scroll their rows too, so in a VStack they share from 0 as well, not from their rows' (or
+   header's) height: a List of 20 rows beside a Color took the whole height and left the Color 0 tall (measured on
+   macOS: an empty Table beside a Color shares 280 as 140 and 140, table-empty-in-vstack, also with padding, whose
+   frame box is the flex item). Not inside a vertical ScrollView, as above. 0%, not 0: in a VStack with no definite
+   height (an unframed root, a NavigationStack's, a Tab's or a sidebar's content, a Form's Section) a percentage
+   basis falls back to the rows' height, where 0 left the List 2 points tall (its border; SwiftUI fills there). */
+.aui-vstack > :is(.aui-list, .aui-table-scroll, .aui-frame-box:where(:has(> :is(.aui-list, .aui-table-scroll)))).aui-expands-h:not(.aui-scroll:not(.aui-scroll-horizontal) *),
+.aui-vstack > .aui-group > :is(.aui-list, .aui-table-scroll, .aui-frame-box:where(:has(> :is(.aui-list, .aui-table-scroll)))).aui-expands-h:not(.aui-scroll:not(.aui-scroll-horizontal) *) { flex-basis: 0%; }
 .aui-hstack > .aui-scroll-horizontal:not(.aui-scroll:not(.aui-scroll-vertical) *),
 .aui-hstack > .aui-group > .aui-scroll-horizontal:not(.aui-scroll:not(.aui-scroll-vertical) *) { flex-basis: 0; }
 .aui-scroll-vertical { display: flex; flex-direction: column; align-items: safe center; }

@@ -3,7 +3,8 @@
 // so a minimum is a floor, not an addition to an even share; the nested HStack keeps its content as its minimum. Not
 // inside a ScrollView along the axis, where SwiftUI gives each child its ideal width, and not in a VStack, where a
 // column sized by its content collapses a basis-0 child; there only an HStack that fills its height through its
-// Dividers starts from 0, its content its minimum (divider-hstack-height).
+// Dividers starts from 0, its content its minimum (divider-hstack-height), and a List or a Table, which scroll their
+// rows, as a vertical ScrollView does (table-empty-in-vstack).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -65,4 +66,13 @@ test("a text field in an HStack starts from 0, not in a horizontal ScrollView", 
     const field = String.raw`:is\(\.aui-textfield, \.aui-securefield, \.aui-labeled-field:where\(:has\(> :is\(\.aui-textfield, \.aui-securefield\)\)\), \.aui-frame-box:where\(:has\(> :is\(\.aui-textfield, \.aui-securefield\), > \.aui-labeled-field > :is\(\.aui-textfield, \.aui-securefield\)\)\)\)`;
     assert.match(css, new RegExp(String.raw`\.aui-hstack > ${field}\.aui-expands-w${notInScroll},`));
     assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-group > ${field}\.aui-expands-w${notInScroll} \{ flex-basis: 0; \}`));
+});
+
+// A List or a Table shares a VStack from 0, as a vertical ScrollView does, not from its rows' height (measured on macOS:
+// a List of 20 rows, or an empty Table, beside a Color in 280: 140 and 140).
+test("a List or a Table in a VStack starts from 0, padded too, not inside a vertical ScrollView", () => {
+    const notInVerticalScroll = String.raw`:not\(\.aui-scroll:not\(\.aui-scroll-horizontal\) \*\)`;
+    const items = String.raw`:is\(\.aui-list, \.aui-table-scroll, \.aui-frame-box:where\(:has\(> :is\(\.aui-list, \.aui-table-scroll\)\)\)\)\.aui-expands-h`;
+    assert.match(css, new RegExp(String.raw`\.aui-vstack > ${items}${notInVerticalScroll},`));
+    assert.match(css, new RegExp(String.raw`\.aui-vstack > \.aui-group > ${items}${notInVerticalScroll} \{ flex-basis: 0%; \}`));
 });
