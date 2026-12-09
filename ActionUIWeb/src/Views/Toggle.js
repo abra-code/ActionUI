@@ -2,7 +2,9 @@
 // Web analog of ActionUI/Views/Toggle.swift (PoC subset).
 //
 // Properties: isOn (Boolean, defaults to false), title (String, defaults to
-// "Toggle"), style ("switch" | "checkbox"; "button" style is out of PoC scope).
+// "Toggle"), style ("switch" | "checkbox"; "button" style is out of PoC scope). With no style a Toggle takes the
+// platform's default, as ActionUI's SwiftUI Toggle does: a checkbox on a desktop width, as on macOS (measured on
+// macOS 27: 39 x 16 for "On", as the web's checkbox), and a switch on a compact width, as on iOS.
 // actionID fires on user change; valueChangeActionID on any change.
 // Observable value: Boolean on/off state.
 //
@@ -17,7 +19,27 @@
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { markHandlesAction } from "../Common/ModifierResolver.js";
+import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { IS_ON_COLUMN_KEY, rowBoolText, warnOnce } from "../Helpers/TemplateHelper.js";
+
+// The drawn style of a Toggle with no style of its own (aui-toggle-default): it follows the width, so a window moved
+// across the compact width redraws them all.
+function defaultStyle() {
+    return isCompactWidth() ? "switch" : "checkbox";
+}
+function setDrawnStyle(wrapper, style) {
+    wrapper.classList.toggle("aui-toggle-switch", style === "switch");
+    wrapper.classList.toggle("aui-toggle-checkbox", style === "checkbox");
+}
+let watchingWidth = false;
+function watchWidth() {
+    if (watchingWidth) return;
+    watchingWidth = true;
+    onCompactWidthChange(() => {
+        const style = defaultStyle();
+        for (const wrapper of document.querySelectorAll?.(".aui-toggle-default") ?? []) setDrawnStyle(wrapper, style);
+    });
+}
 
 register("Toggle", {
     valueType: "boolean",
@@ -42,7 +64,8 @@ register("Toggle", {
     initialValue: (element, properties) => properties.isOn ?? false,
 
     buildView: (element, properties, ctx) => {
-        let style = properties.style ?? "switch";
+        const byDefault = properties.style === undefined;
+        let style = properties.style ?? defaultStyle();
         if (style === "button") {
             // Web has no button-style toggle yet; render as a switch.
             ctx.logger.log("Toggle style 'button' is not yet supported on web; using 'switch'", "warning");
@@ -50,6 +73,10 @@ register("Toggle", {
         }
         const wrapper = document.createElement("label");
         wrapper.className = `aui-toggle aui-toggle-${style}`;
+        if (byDefault) {
+            wrapper.classList.add("aui-toggle-default");
+            watchWidth();
+        }
 
         const input = document.createElement("input");
         input.type = "checkbox";
@@ -63,12 +90,13 @@ register("Toggle", {
         title.textContent = properties.title ?? "Toggle";
 
         // SwiftUI switch toggles put the label before the control;
-        // checkboxes put the box first. Hidden labels (labelsHidden, here or on a view
+        // checkboxes put the box first (a default Toggle is built in the checkbox order, and theme.css moves its title
+        // first when it is drawn as a switch). Hidden labels (labelsHidden, here or on a view
         // around it) leave the title as the control's accessible name only, as in SwiftUI.
         if (ctx.labelsHidden) {
             input.setAttribute("aria-label", title.textContent);
             wrapper.append(input, visual);
-        } else if (style === "switch") wrapper.append(title, input, visual);
+        } else if (style === "switch" && !byDefault) wrapper.append(title, input, visual);
         else wrapper.append(input, visual, title);
 
         const dispatchValueChange = () => {

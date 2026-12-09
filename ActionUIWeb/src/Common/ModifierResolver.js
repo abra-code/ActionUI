@@ -739,8 +739,12 @@ function placeFormRows(form) {
     const rows = formRows(form);
     let titled = false;
     for (const row of rows) {
-        // A LabeledContent or a control's labeled field, unless its labels are hidden (it then has no title).
-        const hasTitle = [...row.children].some((child) => FORM_TITLES.some((name) => child.classList?.contains(name)));
+        // A LabeledContent or a control's labeled field, unless its labels are hidden (it then has no title). A switch
+        // Toggle's title goes in the label column too, where a checkbox keeps its title beside the box (measured on
+        // macOS 27: a switch titled "On" at 110 of a Form whose other rows start at 136, a checkbox at 136).
+        const switchTitle = row.classList.contains("aui-toggle-switch");
+        const hasTitle = [...row.children].some((child) => FORM_TITLES.some((name) => child.classList?.contains(name))
+            || (switchTitle && child.classList?.contains("aui-toggle-title")));
         row.classList.add("aui-form-row");
         row.classList.toggle("aui-form-row-titled", hasTitle);
         titled ||= hasTitle;
@@ -763,10 +767,13 @@ function placeFormRows(form) {
 // other views in a row adds nothing (measured on macOS 27). A control's title (a TextField's, measured 8 apart), a Link
 // and any other view are not text. A frame that sets only a width keeps its content's edges (a Text framed 50 wide or
 // maxWidth infinity, an HStack framed 60 wide); padding or a frame that sets a height hides them (a Text padded 2, or
-// framed 40 tall, is 8 apart). theme.css pulls a row up by its class.
+// framed 40 tall, is 8 apart). A titled switch Toggle is mixed (5 below a Color, 8 above one), and a titled checkbox
+// Toggle is a kind of its own: 6 apart from a row without text and from another checkbox, otherwise as a row without
+// text (8 below a Text or a switch, 5 above one; measured on macOS 27). theme.css pulls a row up by its class.
 const FORM_FRAME_HEIGHTS = ["height", "minHeight", "idealHeight", "maxHeight"];
 const FORM_EDGE_TEXT = 1;
 const FORM_EDGE_OTHER = 2;
+const FORM_EDGE_CHECKBOX = 4;
 function formEdge(node, top, depth = 0) {
     const c = node?.classList;
     if (!c || depth > 16) return FORM_EDGE_OTHER;
@@ -775,6 +782,11 @@ function formEdge(node, top, depth = 0) {
     if (/(^|\s)aui-font-(?!body(\s|$))/.test(node.className ?? "")) return FORM_EDGE_OTHER;
     if (c.contains("aui-text") || c.contains("aui-labeled-content-title") || c.contains("aui-section-header")
         || c.contains("aui-label")) return FORM_EDGE_TEXT;
+    if (c.contains("aui-toggle")) {
+        if (![...node.children].some((child) => child.classList?.contains("aui-toggle-title"))) return FORM_EDGE_OTHER;
+        if (c.contains("aui-toggle-checkbox")) return FORM_EDGE_CHECKBOX;
+        return c.contains("aui-toggle-switch") ? FORM_EDGE_TEXT | FORM_EDGE_OTHER : FORM_EDGE_OTHER;
+    }
     if (c.contains("aui-decorated")) {
         const own = [...node.children].find((child) => !child.classList?.contains("aui-deco"));
         return formEdge(own, top, depth + 1);
@@ -790,15 +802,24 @@ function formEdge(node, top, depth = 0) {
     if (c.contains("aui-labeled-content") || c.contains("aui-hstack") || c.contains("aui-zstack")) {
         const views = shown.filter((child) => !child.classList?.contains("aui-spacer"));
         if (views.length === 0) return FORM_EDGE_OTHER;
-        return views.reduce((bits, child) => bits | formEdge(child, top, depth + 1), 0);
+        return views.reduce((bits, child) => {
+            const edge = formEdge(child, top, depth + 1);
+            return bits | (edge === FORM_EDGE_CHECKBOX ? FORM_EDGE_OTHER : edge);
+        }, 0);
     }
     if (c.contains("aui-vstack") && !c.contains("aui-form")) return formEdge(top ? shown[0] : shown[shown.length - 1], top, depth + 1);
     return FORM_EDGE_OTHER;
 }
-const FORM_GAP = { [FORM_EDGE_OTHER]: { 2: 8, 3: 5, 1: 5 }, 3: { 2: 8, 3: 8, 1: 5 }, [FORM_EDGE_TEXT]: { 2: 8, 3: 8, 1: 0 } };
+const FORM_GAP = {
+    [FORM_EDGE_OTHER]: { 2: 8, 3: 5, 1: 5, 4: 6 },
+    3: { 2: 8, 3: 8, 1: 5, 4: 8 },
+    [FORM_EDGE_TEXT]: { 2: 8, 3: 8, 1: 0, 4: 8 },
+    [FORM_EDGE_CHECKBOX]: { 2: 6, 3: 5, 1: 5, 4: 6 },
+};
 function placeFormGaps(rows) {
     rows.forEach((row, i) => {
         const gap = i === 0 ? 8 : FORM_GAP[formEdge(rows[i - 1], false)][formEdge(row, true)];
+        row.classList.toggle("aui-form-gap-6", gap === 6);
         row.classList.toggle("aui-form-gap-5", gap === 5);
         row.classList.toggle("aui-form-gap-0", gap === 0);
     });

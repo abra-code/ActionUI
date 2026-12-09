@@ -29,6 +29,14 @@ export function isCompactWidth() {
     return mediaMatches(`(max-width: ${COMPACT_MAX_WIDTH}px)`);
 }
 
+// Calls `listener` whenever the window moves into or out of the compact width. One query is shared by every caller.
+let compactQuery = null;
+export function onCompactWidthChange(listener) {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    compactQuery ??= window.matchMedia(`(max-width: ${COMPACT_MAX_WIDTH}px)`);
+    compactQuery.addEventListener?.("change", listener);
+}
+
 export function prefersReducedMotion() {
     return mediaMatches("(prefers-reduced-motion: reduce)");
 }

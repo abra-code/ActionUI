@@ -30,7 +30,8 @@ function build(raw) {
 
 const color = (id) => ({ type: "Color", id, properties: { color: "red", frame: { width: 20, height: 20 } } });
 const text = (id) => ({ type: "Text", id, properties: { text: "x" } });
-const gapOf = (row) => (row.classList.contains("aui-form-gap-0") ? 0 : row.classList.contains("aui-form-gap-5") ? 5 : 8);
+const gapOf = (row) => (row.classList.contains("aui-form-gap-0") ? 0 : row.classList.contains("aui-form-gap-5") ? 5
+    : row.classList.contains("aui-form-gap-6") ? 6 : 8);
 
 test("rows are 5 below a row without text, 0 between rows of text only, and 8 otherwise", () => {
     const form = build({ type: "Form", id: 1, children: [
@@ -83,4 +84,15 @@ test("a Text in a font other than body is not text here: its gaps depend on the 
     const title = (id) => ({ type: "Text", id, properties: { text: "x", font: "title" } });
     const form = build({ type: "Form", id: 1, children: [color(2), title(3), title(4), color(5), text(6)] });
     assert.deepEqual([...form.children].map(gapOf), [8, 8, 8, 8, 5]);
+});
+
+// Measured on macOS 27: a checkbox Toggle row is 6 from a Color row or another checkbox, 8 below a Text, 5 above one;
+// a titled switch is mixed, and its title goes in the label column.
+test("a checkbox row is 6 apart from rows without text, and a switch is a titled, mixed row", () => {
+    const toggle = (id, style) => ({ type: "Toggle", id, properties: { title: "On", ...(style ? { style } : {}) } });
+    const form = build({ type: "Form", id: 1, children: [color(2), toggle(3), toggle(4), color(5), text(6), toggle(7), text(8),
+        toggle(9, "switch"), color(10)] });
+    assert.deepEqual([...form.children].map(gapOf), [8, 6, 6, 6, 5, 8, 5, 8, 8]);
+    assert.ok(form.children[7].classList.contains("aui-form-row-titled"), "a switch's title is in the label column");
+    assert.ok(!form.children[1].classList.contains("aui-form-row-titled"), "a checkbox keeps its title beside the box");
 });
