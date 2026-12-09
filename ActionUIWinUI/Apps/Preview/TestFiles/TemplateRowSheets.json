@@ -1,0 +1,58 @@
+{
+ "type": "VStack",
+ "id": 1,
+ "properties": {
+  "alignment": "leading",
+  "padding": 16,
+  "spacing": 12
+ },
+ "template": {
+  "type": "HStack",
+  "id": 2,
+  "properties": {
+   "spacing": 8
+  },
+  "children": [
+   {
+    "type": "Text",
+    "id": 4,
+    "properties": {
+     "text": "$2"
+    }
+   },
+   {
+    "type": "Button",
+    "id": 3,
+    "properties": {
+     "title": "Edit",
+     "sheetOnDismissActionID": "row.sheet.dismissed"
+    },
+    "sheet": {
+     "type": "VStack",
+     "id": 30,
+     "properties": {
+      "padding": 20,
+      "spacing": 12
+     },
+     "children": [
+      {
+       "type": "Text",
+       "id": 31,
+       "properties": {
+        "text": "Sheet $2 $1"
+       }
+      },
+      {
+       "type": "Toggle",
+       "id": 32,
+       "properties": {
+        "isOn": "$1",
+        "title": "Done"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

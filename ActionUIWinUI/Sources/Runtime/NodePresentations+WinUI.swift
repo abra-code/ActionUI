@@ -35,7 +35,10 @@
  tree of its own, its root without a parent node, as a presentation is its own context on Apple.
  A presentation asked for before the element is in a window (a state true from the start) is
  shown once it is. When the node leaves the tree its presentations come down, the states left as
- they are.
+ they are. In a template row the states are in the window's holder for the row, the content is made
+ for the row, and the actions name the container and the row index; a write by the row's own control
+ keeps what is shown (the row's new node takes it over), while new data from the host or the row going
+ closes it and fires the dismiss action, as on Apple and Linux.
 */
 
 import CWinUI
@@ -76,22 +79,35 @@ package final class NodePresentations {
     private weak var node: RenderNode?
     /// The kinds the element declares.
     let kinds: [Kind]
-    private var shown: [Kind: Shown] = [:]
+    /// What is on screen. A carrier in a template row shares it through the window's holder for the
+    /// row (ViewModel.presentedSurfaces), with the node made again for the row's own write.
+    private let store: Store
+    private var shown: [Kind: Shown] {
+        get { store.shown }
+        set { store.shown = newValue }
+    }
+
+    private final class Store {
+        var shown: [Kind: Shown] = [:]
+    }
     /// Whether the element's box entering a window (its Loaded) applies the states again: connected
     /// the first time a show finds it in no window, once.
     private var watchesLoaded = false
 
-    /// One presentation on screen: its WinUI object (a ContentDialog or a Flyout) and its tree. Also the
-    /// window presenter's modal (WindowPresenter), a dialog as a sheet is.
+    /// One presentation on screen: its WinUI object (a ContentDialog or a Flyout), its tree, and the
+    /// presentations it belongs to (nil while a row node made again for the row's own write has not
+    /// taken it over yet). Also the window presenter's modal (WindowPresenter), a dialog as a sheet is.
     final class Shown {
         let host: WinUIObject
-        let root: RenderNode
+        var root: RenderNode
+        weak var owner: NodePresentations?
         /// The window's content size before a sheet grew it, and the size it grew to.
         var grown: (before: ActionUIWinUISize, after: ActionUIWinUISize)?
 
-        init(host: WinUIObject, root: RenderNode) {
+        init(host: WinUIObject, root: RenderNode, owner: NodePresentations? = nil) {
             self.host = host
             self.root = root
+            self.owner = owner
         }
     }
 
@@ -110,45 +126,122 @@ package final class NodePresentations {
     private init(node: RenderNode, kinds: [Kind]) {
         self.node = node
         self.kinds = kinds
+        if let holder = node.model.presentationHolder {
+            if let existing = holder.presentedSurfaces as? Store {
+                store = existing
+            } else {
+                store = Store()
+                holder.presentedSurfaces = store
+            }
+        } else {
+            store = Store()
+        }
         if kinds.contains(.popover), node.element.type != "Button", let outer = node.outerView {
             WinUIEvents.connect(outer, actionUIWinUIElementOnTapped, "a popover's tap") { [weak node] in
                 guard let node, node.isAttached else { return }
-                let willShow = !(node.model.states[Kind.popover.stateKey] as? Bool ?? false)
-                node.model.states[Kind.popover.stateKey] = willShow
+                let flags = node.model.presentationModel
+                let willShow = !(flags.states[Kind.popover.stateKey] as? Bool ?? false)
+                flags.states[Kind.popover.stateKey] = willShow
                 if willShow, let actionID = BaseModifiers(node.properties).popoverActionID, !actionID.isEmpty {
-                    ActionUIModel.shared.actionHandler(actionID, windowUUID: node.windowModel.windowUUID,
-                                                       viewID: node.element.id, viewPartID: 0, origin: LinkTrust.origin(node))
+                    // In a template row it names the container and the row, as the row's actionID does.
+                    let row = node.model.templateContext
+                    ActionUIModel.shared.actionHandler(actionID, windowUUID: node.windowModel.windowUUID, viewID: row?.parentID ?? node.element.id,
+                                                       viewPartID: row?.rowIndex ?? 0, origin: LinkTrust.origin(node))
                 }
             }
         }
     }
 
-    /// Which presentations the states ask for: a tracked read, made in the node's sync.
+    /// Which presentations the states ask for: a tracked read, made in the node's sync. In a template
+    /// row the states are in the window's holder for the row (ViewModel.presentationModel).
     func requested() -> Set<Kind> {
         guard let node else { return [] }
-        return Set(kinds.filter { node.model.states[$0.stateKey] as? Bool ?? false })
+        return Set(kinds.filter { node.model.presentationModel.states[$0.stateKey] as? Bool ?? false })
     }
 
-    /// Shows what `requested` holds and takes down the rest (after the node's sync).
+    /// Shows what `requested` holds and takes down the rest (after the node's sync). A presentation
+    /// a row node left behind for the row's own write is taken over (adopt).
     func apply(_ requested: Set<Kind>) {
         for kind in kinds {
-            if requested.contains(kind), shown[kind] == nil {
-                show(kind)
-            } else if !requested.contains(kind), shown[kind] != nil {
+            if requested.contains(kind) {
+                if let current = shown[kind] {
+                    if current.owner !== self {
+                        adopt(kind, current)
+                    }
+                } else {
+                    show(kind)
+                }
+            } else if let current = shown[kind], current.owner === self || current.owner == nil {
+                // nil: left by a row node for the row's own write, and closed meanwhile.
                 close(kind, fireDismiss: true)
             }
         }
     }
 
-    /// The node left the tree: everything shown comes down, no action fires, the states stay.
+    /// Everything this node shows comes down, no action fires, the states stay.
     func detach() {
-        for kind in Array(shown.keys) {
+        for kind in Array(shown.keys) where shown[kind]?.owner === self {
             close(kind, fireDismiss: false)
         }
     }
 
-    /// The roots of the trees shown now (the preview finds elements in them).
-    package var roots: [RenderNode] { Kind.allCases.compactMap { shown[$0]?.root } }
+    /// The node left the tree. Outside a template row, or with its container leaving too (the window
+    /// closing), as detach. A row that left its still-attached container, by why it left:
+    /// - the row's own control wrote the row (the holder followed the row to its new data): what is
+    ///   shown stays, for the row's node made for the new data to take over;
+    /// - the host gave the row other data, or the row went: it closes, its dismiss action fires, and
+    ///   the holder's flags are cleared, so the same data coming back does not open it again (as on
+    ///   Apple, where SwiftUI fires onDismiss when the presenting row goes).
+    func nodeLeft() {
+        guard let node, let holder = node.model.presentationHolder, let context = node.model.templateContext,
+              let container = Self.container(of: node, context), container.isAttached else {
+            detach()
+            return
+        }
+        // Followed, and the container still shows that data there: the host may have answered the
+        // write with other data for the row in the same turn (its action handler), and the row's
+        // next node then gets a new holder, which would leave what is shown here to no one.
+        let followed = holder.templateContext?.row != context.row
+            && holder.templateContext?.row == Self.currentRow(context, container)
+        for kind in Array(shown.keys) where shown[kind]?.owner === self {
+            if followed {
+                shown[kind]?.owner = nil
+            } else {
+                close(kind, fireDismiss: true)
+            }
+        }
+        if !followed {
+            for kind in kinds {
+                holder.states[kind.stateKey] = false
+            }
+        }
+    }
+
+    /// The template container whose row `node` is in, or is: the first node above it with the container's
+    /// id (a carrier can be inside the row's element, which has left with it).
+    private static func container(of node: RenderNode, _ context: TemplateContext) -> RenderNode? {
+        var current = node.parent
+        while let candidate = current {
+            if candidate.element.id == context.parentID {
+                return candidate
+            }
+            current = candidate.parent
+        }
+        return nil
+    }
+
+    /// The row `container` holds now at the index of `context` (untracked: nodeLeft runs in the
+    /// container's sync). Its node's model, not the registered one: a container in a template row has
+    /// a model of its own.
+    private static func currentRow(_ context: TemplateContext, _ container: RenderNode) -> [String]? {
+        UntrackedReads.perform {
+            let rows = container.model.states["content"] as? [[String]] ?? []
+            return context.rowIndex < rows.count ? rows[context.rowIndex] : nil
+        }
+    }
+
+    /// The roots of the trees this node shows now (the preview finds elements in them).
+    package var roots: [RenderNode] { Kind.allCases.compactMap { kind in shown[kind].flatMap { $0.owner === self ? $0.root : nil } } }
 
     // MARK: Showing
 
@@ -161,16 +254,7 @@ package final class NodePresentations {
             showWhenLoaded(anchor)
             return
         }
-        guard let model = node.windowModel.viewModels[element.id] else {
-            ActionUIModel.shared.logger.log("NodePresentations: no view model for the \(kind.subviewKey) element \(element.id) in window \(node.windowModel.windowUUID)", .error)
-            return
-        }
-        let root = RenderNode(element: element, model: model, windowModel: node.windowModel, parent: nil)
-        root.sync()
-        guard let content = root.outerView else {
-            root.detach()
-            return
-        }
+        guard let (root, content) = makeRoot(kind, element, node) else { return }
         if kind == .popover {
             guard let flyout = WinUIObject(adopting: actionUIWinUIFlyoutCreate(content.pointer)) else {
                 ActionUIModel.shared.logger.log("NodePresentations: \(WinUIError.last("making a popover"))", .error)
@@ -185,7 +269,7 @@ package final class NodePresentations {
                 guard let root else { return }
                 self?.closedByUser(kind, root: root)
             }
-            shown[kind] = Shown(host: flyout, root: root)
+            shown[kind] = Shown(host: flyout, root: root, owner: self)
             let placement = Self.placement(BaseModifiers(node.properties).popoverArrowEdge)
             if !actionUIWinUIFlyoutShow(flyout.pointer, anchor.pointer, placement) {
                 ActionUIModel.shared.logger.log("NodePresentations: \(WinUIError.last("showing a popover"))", .error)
@@ -201,7 +285,7 @@ package final class NodePresentations {
                 guard let root else { return }
                 self?.closedByUser(kind, root: root)
             }
-            let presented = Shown(host: dialog, root: root)
+            let presented = Shown(host: dialog, root: root, owner: self)
             shown[kind] = presented
             if !actionUIWinUIDialogShow(dialog.pointer, anchor.pointer) {
                 ActionUIModel.shared.logger.log("NodePresentations: \(WinUIError.last("showing a \(kind.subviewKey)")); it is not shown", .warning)
@@ -209,6 +293,65 @@ package final class NodePresentations {
                 return
             }
             Self.growWindow(for: presented, content: content, windowUUID: node.windowModel.windowUUID)
+        }
+    }
+
+    /// The tree of `kind`'s subview `element`, synced, and its box: with the element's view model, or
+    /// in a template row with one made for the row (its "$1"... filled in from the row, its actions
+    /// naming the container and the row), as the row's own children are. Nil when it cannot be made.
+    private func makeRoot(_ kind: Kind, _ element: any ActionUIElementBase, _ node: RenderNode) -> (RenderNode, WinUIObject)? {
+        let model: ViewModel
+        if let context = node.model.templateContext {
+            model = RenderNode.templateModel(element, context, windowModel: node.windowModel)
+        } else if let registered = node.windowModel.viewModels[element.id] {
+            model = registered
+        } else {
+            ActionUIModel.shared.logger.log("NodePresentations: no view model for the \(kind.subviewKey) element \(element.id) in window \(node.windowModel.windowUUID)", .error)
+            return nil
+        }
+        let root = RenderNode(element: element, model: model, windowModel: node.windowModel, parent: nil)
+        root.sync()
+        guard let content = root.outerView else {
+            root.detach()
+            return nil
+        }
+        return (root, content)
+    }
+
+    /// Takes over a presentation the row's node left behind when the row's own control wrote the row
+    /// (nodeLeft). A sheet's dialog belongs to the window: it stays, its content made again for the
+    /// row's new data. A popover's Flyout belongs to the element it showed at, which left the tree, and
+    /// WinUI closes it in its own time: it is taken down without an action and shown again on this
+    /// node's box.
+    private func adopt(_ kind: Kind, _ current: Shown) {
+        guard let node, node.isAttached,
+              let element = node.element.subviews?[kind.subviewKey] as? any ActionUIElementBase else { return }
+        if kind == .popover {
+            takeDown(kind)
+            if !actionUIWinUIFlyoutHide(current.host.pointer) {
+                ActionUIModel.shared.logger.log("NodePresentations: \(WinUIError.last("closing a popover"))", .warning)
+            }
+            show(kind)
+            return
+        }
+        current.owner = self
+        if let (root, content) = makeRoot(kind, element, node) {
+            if actionUIWinUIDialogSetContent(current.host.pointer, content.pointer) {
+                let old = current.root
+                current.root = root
+                old.detach()
+            } else {
+                // The old content stays, with the old data.
+                ActionUIModel.shared.logger.log("NodePresentations: \(WinUIError.last("showing a \(kind.subviewKey)'s new content"))", .error)
+                root.detach()
+            }
+        }
+        // Its closing reports here now, whatever content it shows: the old node's handler goes to
+        // presentations that no longer own it, and a closing no one takes would leave the state true.
+        let shownRoot = current.root
+        WinUIEvents.connect(current.host, actionUIWinUIDialogOnClosed, "a \(kind.subviewKey)'s closing") { [weak self, weak shownRoot] in
+            guard let shownRoot else { return }
+            self?.closedByUser(kind, root: shownRoot)
         }
     }
 
@@ -283,10 +426,10 @@ package final class NodePresentations {
 
     /// Closed: the user closed it (a presentation the node closed itself is no longer in `shown`).
     private func closedByUser(_ kind: Kind, root: RenderNode) {
-        guard let current = shown[kind], current.root === root else { return }
+        guard let current = shown[kind], current.root === root, current.owner === self else { return }
         takeDown(kind)
         guard let node else { return }
-        node.model.states[kind.stateKey] = false
+        node.model.presentationModel.states[kind.stateKey] = false
         fireDismiss(kind, node)
     }
 
@@ -321,6 +464,9 @@ package final class NodePresentations {
         case .popover: actionID = nil
         }
         guard let actionID, !actionID.isEmpty else { return }
-        ActionUIModel.shared.actionHandler(actionID, windowUUID: node.windowModel.windowUUID, viewID: node.element.id, viewPartID: 0, origin: LinkTrust.origin(node))
+        // In a template row it names the container and the row, as the row's actionID does.
+        let row = node.model.templateContext
+        ActionUIModel.shared.actionHandler(actionID, windowUUID: node.windowModel.windowUUID, viewID: row?.parentID ?? node.element.id,
+                                           viewPartID: row?.rowIndex ?? 0, origin: LinkTrust.origin(node))
     }
 }

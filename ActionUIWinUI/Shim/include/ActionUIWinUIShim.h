@@ -1407,6 +1407,10 @@ ACTIONUI_WINUI_API bool actionUIWinUIListScrollIntoView(ActionUIWinUIObject *lis
 // A new dialog over a window showing `content` (a ContentDialog with no title or buttons, as large as
 // its content and the window allow), for a sheet. `content` must have no parent. NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIDialogCreate(ActionUIWinUIObject *content);
+// Shows `content` in `dialog` (from actionUIWinUIDialogCreate) in place of what it showed, open or not: a
+// template row's sheet shown again with the row's new data. `content` must have no parent; the old content
+// is let go of. An open dialog keeps the keyboard focus, on its holder.
+ACTIONUI_WINUI_API bool actionUIWinUIDialogSetContent(ActionUIWinUIObject *dialog, ActionUIWinUIObject *content);
 // Shows `dialog` over the window `anchor` is in. Fails when `anchor` is in no window, or another dialog
 // is open in it (WinUI shows one at a time).
 ACTIONUI_WINUI_API bool actionUIWinUIDialogShow(ActionUIWinUIObject *dialog, ActionUIWinUIObject *anchor);

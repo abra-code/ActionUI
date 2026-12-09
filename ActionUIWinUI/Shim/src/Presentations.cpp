@@ -68,6 +68,25 @@ ActionUIWinUIObject *actionUIWinUIDialogCreate(ActionUIWinUIObject *content) {
     });
 }
 
+bool actionUIWinUIDialogSetContent(ActionUIWinUIObject *dialog, ActionUIWinUIObject *content) {
+    return guarded("dialog set content", [&]() {
+        muxc::ContentDialog typed = objectAs<muxc::ContentDialog>(dialog, L"ContentDialog");
+        mux::UIElement child = objectAs<mux::UIElement>(content, L"UIElement");
+        // The focusable holder actionUIWinUIDialogCreate put around the content.
+        muxc::ContentControl holder = typed.Content().try_as<muxc::ContentControl>();
+        if (holder == nullptr) {
+            return fail("dialog set content", "the dialog has no content holder");
+        }
+        holder.Content(child);
+        // The focused control (the row's Toggle that wrote the row) went with the old content: the focus
+        // stays in the open dialog, on the holder, so Escape still closes it.
+        if (typed.XamlRoot() != nullptr) {
+            holder.Focus(mux::FocusState::Programmatic);
+        }
+        return true;
+    });
+}
+
 bool actionUIWinUIDialogShow(ActionUIWinUIObject *dialog, ActionUIWinUIObject *anchor) {
     return guarded("dialog show", [&]() {
         muxc::ContentDialog typed = objectAs<muxc::ContentDialog>(dialog, L"ContentDialog");
