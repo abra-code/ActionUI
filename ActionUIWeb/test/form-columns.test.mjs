@@ -40,6 +40,11 @@ test("a Form without titles has one column, hugs its rows, and lists one track p
     assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto minmax(0, 1fr) auto", "the Spacer row is flexible");
 });
 
+test("a hidden row takes no track, so no empty track and gap is left at the Form's end", () => {
+    const form = build({ type: "Form", id: 1, children: [color(2), { type: "EmptyView", id: 3 }, { type: "Spacer", id: 4 }, color(5)] });
+    assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto minmax(0, 1fr) auto");
+});
+
 test("a titled row and an empty control title make the label column; a Section's rows are the Form's", () => {
     const form = build({ type: "Form", id: 1, children: [
         { type: "Section", id: 2, children: [color(3), { type: "Picker", id: 4, properties: { title: "", options: ["One"] } }] },

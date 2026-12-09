@@ -750,8 +750,11 @@ function placeFormRows(form) {
         titled ||= hasTitle;
     }
     form.classList.toggle("aui-form-titled", titled);
-    placeFormGaps(rows.filter((row) => !row.classList.contains("aui-empty") && row.style?.display !== "none"));
-    const tracks = rows.map((row) => (row.classList.contains("aui-spacer") ? "minmax(0, 1fr)" : "auto"));
+    // Only the shown rows take tracks: a hidden one (an EmptyView, a view hidden by display) takes no cell, and its
+    // track would be left empty at the end, a gap with it.
+    const shown = rows.filter((row) => !row.classList.contains("aui-empty") && row.style?.display !== "none");
+    placeFormGaps(shown);
+    const tracks = shown.map((row) => (row.classList.contains("aui-spacer") ? "minmax(0, 1fr)" : "auto"));
     form.style.setProperty("--aui-form-rows", tracks.length > 0 ? tracks.join(" ") : "none");
 }
 
