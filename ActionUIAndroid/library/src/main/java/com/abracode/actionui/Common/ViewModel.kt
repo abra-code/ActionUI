@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -87,6 +88,12 @@ class ViewModel {
      * mirroring the Swift `@Published var states`.
      */
     val states: SnapshotStateMap<String, Any> = mutableStateMapOf()
+
+    /**
+     * The foregroundStyle around this element, which its sheet, full-screen cover or popover takes (null for
+     * none); set where the element is composed, outside its own style (ViewModifierHelper.kt).
+     */
+    internal var modalForeground: Color? by mutableStateOf(null)
 
     /** The element's type name (e.g. "TextField"). Used by the value-string API. */
     var elementType: String = ""

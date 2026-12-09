@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import com.abracode.actionui.Common.ActionUILogger
 import kotlinx.serialization.json.JsonObject
 
@@ -126,4 +127,25 @@ fun ProvideReactiveEnvironment(
     }
     // Always the provider, even with nothing to provide (the class note: one shape).
     CompositionLocalProvider(*provided.toTypedArray()) { content() }
+}
+
+/** The foregroundStyle color in force here, or null where none was set above (the theme's text color). */
+@Composable
+internal fun inheritedForeground(): Color? = if (LocalActionUIForegroundStyled.current) LocalContentColor.current else null
+
+/**
+ * Gives a sheet's, full-screen cover's or popover's content the foregroundStyle around the element that
+ * presents it, as on iOS, where the modal takes the style of the element's ancestors but not the element's own:
+ * SwiftUI attaches it outside the element's own modifiers (measured on iOS 27.2). [color] is that style
+ * (ViewModel.modalForeground), or null for none: the modal's Surface color then holds, and the styled flag is
+ * cleared so a button in it takes the accent color. One provider for both cases (the class note: one shape),
+ * so a style that comes or goes while the modal is open does not compose its content anew.
+ */
+@Composable
+internal fun ProvideModalForeground(color: Color?, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalContentColor provides (color ?: LocalContentColor.current),
+        LocalActionUIForegroundStyled provides (color != null),
+        content = content,
+    )
 }

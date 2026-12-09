@@ -60,8 +60,8 @@ import com.abracode.actionui.Common.subElements
  * **Not covered** (parity with the registration walk): a `sheet` declared inside
  * a `template` repeater - template instances are throw-away renders without
  * registered [com.abracode.actionui.Common.ViewModel]s, so they have no states to
- * observe (the same is true on Apple). `popover` stays deferred - no Android
- * popover subsystem yet.
+ * observe (the same is true on Apple). A `popover` is presented in place, by its
+ * carrier (PopoverHelper.kt).
  */
 @Composable
 fun ElementModalsHost(root: ActionUIElement) {
@@ -117,7 +117,9 @@ private fun ElementModal(element: ActionUIElement) {
                 onDismissRequest = { carrierModel.states[SHEET_VISIBLE_STATE_KEY] = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
-                ClearPersistentToolbarItems { ElementContent(sheetElement, logger) }
+                ProvideModalForeground(carrierModel.modalForeground) {
+                    ClearPersistentToolbarItems { ElementContent(sheetElement, logger) }
+                }
             }
         }
     }
@@ -131,7 +133,9 @@ private fun ElementModal(element: ActionUIElement) {
                 properties = DialogProperties(usePlatformDefaultWidth = false),
             ) {
                 Surface(Modifier.fillMaxSize()) {
-                    ClearPersistentToolbarItems { ElementContent(coverElement, logger) }
+                    ProvideModalForeground(carrierModel.modalForeground) {
+                        ClearPersistentToolbarItems { ElementContent(coverElement, logger) }
+                    }
                 }
             }
         }

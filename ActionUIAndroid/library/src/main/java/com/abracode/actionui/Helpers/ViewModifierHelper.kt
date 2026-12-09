@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
+import com.abracode.actionui.Common.ViewModel
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.StackAxis
@@ -149,6 +151,10 @@ fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, mo
     // the parent's static ProvideTextStyleEnvironment still carries the non-reactive
     // font/alignment/selection/control style. See ReactiveEnvironment.kt for why the
     // reactive environment is one provider bounded by axis, not one per property.
+    // The style around this element, read outside its own: what its sheet, cover or popover takes (ProvideModalForeground).
+    if (effective.sheet != null || effective.fullScreenCover != null || effective.popover != null) {
+        RecordModalForeground(windowModel?.viewModels?.get(effective.id))
+    }
     val logger = LocalActionUILogger.current
     // A hidden searchable element keeps its search field usable: its `hidden` narrows only
     // the content (SearchableHelper.kt), not this environment around the field.
@@ -498,4 +504,15 @@ internal fun resolveDecorationAlignment(
         LoggerLevel.warning,
     )
     return Alignment.Center
+}
+
+/**
+ * Records on a modal carrier's model the foregroundStyle around it (ProvideModalForeground). A function of its
+ * own, so a change to that color (each frame of an ancestor's animated style) re-runs only this read, not the
+ * carrier's whole pipeline.
+ */
+@Composable
+private fun RecordModalForeground(model: ViewModel?) {
+    val around = inheritedForeground()
+    SideEffect { model?.modalForeground = around }
 }
