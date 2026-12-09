@@ -376,6 +376,21 @@
 .aui-frame-box.aui-box-fixed-w > .aui-stack-shares.aui-hstack { justify-self: stretch; max-width: none !important; justify-content: var(--aui-frame-inline, center); }
 .aui-frame-box.aui-box-fixed-h > .aui-stack-shares.aui-vstack { align-self: stretch; max-height: none !important; justify-content: var(--aui-frame-block, center); }
 .aui-hstack > .aui-cap-height, .aui-hstack > .aui-group > .aui-cap-height { height: 100%; }
+/* In a desktop Form a LabeledContent row is a grid row on the title's baseline: a height of 100% of the row makes
+   WebKit leave the view out of the row's baseline sizing and push it above the row. There the view takes its cap
+   (macOS 27: a Color capped at 50 in a LabeledContent row is 50, the title on its bottom edge). */
+@media (min-width: 481px) {
+    .aui-form .aui-form-row-titled > .aui-cap-height.aui-cap-height:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)) { height: var(--aui-frame-max-h, auto); }
+    /* An untitled row of capped views beside a Text is as tall as the larger of its cap and its content
+       (ModifierResolver placeFormRows), from its top: stretched, a row pulled up to a 5-point gap would be 3 taller.
+       Its floor is fit-content: with max-content WebKit kept the row at its cap and a Text wrapping to two lines
+       spilled over the rows around it. */
+    .aui-form .aui-form-row.aui-cap-content-h.aui-cap-content-h:not(.aui-form-row-titled, :where(.aui-scroll:not(.aui-scroll-horizontal) *)) { align-self: start; height: var(--aui-cap-h); min-height: fit-content; }
+    /* In a vertical ScrollView such rows are their content's height, not their caps (measured on macOS 27: a Color
+       capped at 50 in a LabeledContent row, or beside a Text, is 16, as in a VStack there): the rules above skip
+       them, and their tracks (placeFormRows) drop the cap. */
+    .aui-form:where(.aui-scroll:not(.aui-scroll-horizontal) *) { --aui-form-row-caps: 0; }
+}
 
 /* Lazy stacks/grids share the flex/grid layout (and Divider orientation) of their
    eager twins; the .aui-lazy* classes mark the lazy-only styling. They are eager in

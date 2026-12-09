@@ -185,3 +185,29 @@ test("an unframed Color row gets a flexible track; a framed or capped one does n
         { type: "Color", id: 4, properties: { color: "green", frame: { maxWidth: "infinity", minHeight: 10, maxHeight: 10 } } }, color(5)] });
     assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto minmax(0, 1fr) auto auto");
 });
+
+// A row of capped views beside a Text is no filling row in a desktop Form (macOS 27: a LabeledContent, or an HStack of
+// a Text, with a Color capped at 50 is 50 tall): a titled one grows to its cap in its track, an untitled one has its
+// own height; a view capped in a titled row takes its cap, not 100% of the row.
+test("a capped row beside a Text takes its cap in a desktop Form, not the free height", () => {
+    const capped = { type: "Color", id: 5, properties: { color: "green", frame: { maxWidth: 100, maxHeight: 50 } } };
+    const form = build({ type: "Form", id: 1, children: [color(2),
+        { type: "LabeledContent", id: 4, properties: { title: "Name" }, children: [capped] },
+        { type: "HStack", id: 7, children: [{ type: "Text", id: 8, properties: { text: "x" } }, { ...capped, id: 9 }] },
+        { type: "VStack", id: 10, children: [{ type: "Spacer", id: 11 }, { type: "Text", id: 12, properties: { text: "x" } }] }] });
+    assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto minmax(max-content, calc(50px * var(--aui-form-row-caps, 1))) auto minmax(0, 1fr)");
+    assert.equal(form.children[1].children[1].style.getPropertyValue("--aui-frame-max-h"), "50px");
+    assert.match(css, /\.aui-form \.aui-form-row-titled > \.aui-cap-height\.aui-cap-height:not\(:where\(\.aui-scroll:not\(\.aui-scroll-horizontal\) \*\)\) \{ height: var\(--aui-frame-max-h, auto\); \}/);
+    assert.match(css, /\.aui-form \.aui-form-row\.aui-cap-content-h\.aui-cap-content-h:not\(\.aui-form-row-titled, :where\(\.aui-scroll:not\(\.aui-scroll-horizontal\) \*\)\) \{ align-self: start; height: var\(--aui-cap-h\); min-height: fit-content; \}/);
+});
+
+// A stack capped by its views (setExtent) records its cap as a frame does, so in a titled row it takes it, not an auto
+// height its views' zero flex basis would leave 0 tall (macOS 27: a VStack of Colors capped at 50 and 30 is 80).
+test("a stack capped by its views carries its cap for a titled Form row", () => {
+    const capped = (id, maxHeight) => ({ type: "Color", id, properties: { color: "green", frame: { maxWidth: 100, maxHeight } } });
+    const form = build({ type: "Form", id: 1, children: [
+        { type: "LabeledContent", id: 2, properties: { title: "Name" }, children: [{ type: "VStack", id: 3, properties: { spacing: 0 }, children: [capped(4, 50), capped(5, 30)] }] }] });
+    const stack = form.children[0].children[1];
+    assert.ok(stack.classList.contains("aui-cap-height"));
+    assert.equal(stack.style.getPropertyValue("--aui-frame-max-h"), "80px");
+});

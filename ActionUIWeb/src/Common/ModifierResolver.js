@@ -209,6 +209,8 @@ function applyFrame(node, frame, logger) {
         // Grow to the cap on the height axis too (see the width axis above).
         if (frame.height === undefined && frame.idealHeight === undefined) {
             node.classList.add("aui-cap-height");
+            // The cap itself, for a desktop Form row, where a height of 100% of the row is no size (theme.css).
+            node.style.setProperty("--aui-frame-max-h", `${Math.max(frame.maxHeight, typeof frame.minHeight === "number" ? frame.minHeight : 0)}px`);
         }
     }
 
@@ -782,10 +784,19 @@ function placeFormRows(form) {
     // other row fills: beside one it keeps its minimum (Color, that VStack, Spacer, Color puts the Text at 348 too).
     // An unframed Color fills too (macOS 27: a Color row between two Colors spans the free height); one with a set or
     // capped height does not.
-    const fills = (row) => row.classList.contains("aui-expands-h") || row.classList.contains("aui-fill-height")
-        || (row.classList.contains("aui-shape") && !row.style.height && !row.style.maxHeight);
+    // A row of capped views beside a Text (aui-cap-content-h, markExpansion) is no filling row: it is as tall as the
+    // larger of its cap and its content (macOS 27: a LabeledContent, or an HStack of a Text, with a Color capped at 50
+    // is 50). A titled one gets a track that grows to its cap, so the title on the content's bottom edge (on its
+    // baseline) still adds its descent below; an untitled one has its own height (theme.css) in an auto track, as
+    // a row stretched across the track would be 3 taller when pulled up to a 5-point gap. In a vertical ScrollView the
+    // row is its content's height (macOS 27: 16), so theme.css sets --aui-form-row-caps to 0 there and the cap is off.
+    const capped = (row) => row.classList.contains(CAP_CONTENT.h);
+    const fills = (row) => !capped(row) && (row.classList.contains("aui-expands-h") || row.classList.contains("aui-fill-height")
+        || (row.classList.contains("aui-shape") && !row.style.height && !row.style.maxHeight));
     const flexible = shown.some(fills) ? fills : (row) => row.classList.contains("aui-spacer");
-    const tracks = shown.map((row) => (flexible(row) ? "minmax(0, 1fr)" : "auto"));
+    const tracks = shown.map((row) => (flexible(row) ? "minmax(0, 1fr)"
+        : capped(row) && row.classList.contains("aui-form-row-titled") ? `minmax(max-content, calc(${row.style.getPropertyValue("--aui-cap-h")} * var(--aui-form-row-caps, 1)))`
+        : "auto"));
     form.style.setProperty("--aui-form-rows", tracks.length > 0 ? tracks.join(" ") : "none");
 }
 
@@ -1158,6 +1169,8 @@ function setExtent(node, a, kind, value) {
         node.auiMarks.maxWidth = true;
     } else {
         node.style.maxHeight = `min(${value}px, 100%)`;
+        // The cap itself, as a frame's (applyFrame): in a desktop Form titled row the stack takes it (theme.css).
+        node.style.setProperty("--aui-frame-max-h", `${value}px`);
         node.auiMarks.maxHeight = true;
     }
 }
@@ -1169,7 +1182,10 @@ function beginPass(node) {
     if (marks) {
         for (const name of marks.classes) node.classList.remove(name);
         if (marks.maxWidth) node.style.maxWidth = "";
-        if (marks.maxHeight) node.style.maxHeight = "";
+        if (marks.maxHeight) {
+            node.style.maxHeight = "";
+            node.style.setProperty("--aui-frame-max-h", "");
+        }
     }
     node.auiMarks = { classes: [], maxWidth: false, maxHeight: false };
     node.auiExtent = undefined;
@@ -1217,6 +1233,8 @@ export function syncDecoratedExtent(wrapper) {
     wrapper.style.minWidth = minWidth ? (carrier.style.minWidth ?? "") : "";
     wrapper.style.maxHeight = capHeight ? carrier.style.maxHeight : "";
     wrapper.style.minHeight = minHeight ? (carrier.style.minHeight ?? "") : "";
+    // The height cap itself, which a desktop Form titled row gives the wrapper in place of 100% (theme.css).
+    wrapper.style.setProperty("--aui-frame-max-h", capHeight ? carrier.style.getPropertyValue("--aui-frame-max-h") : "");
     // The height cap a stack beside a Text takes as its flex basis in a VStack (aui-cap-content-h) goes with its class.
     wrapper.style.setProperty("--aui-cap-h", carrier.classList.contains(CAP_CONTENT.h) ? carrier.style.getPropertyValue("--aui-cap-h") : "");
     wrapper.auiExtent = carrier.auiExtent;
