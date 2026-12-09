@@ -9,6 +9,8 @@
     { "type": "Text", "id": 5, "properties": { "text": "**Not markdown**: the text property is shown as written" } },
     { "type": "Text", "id": 6, "properties": { "markdown": "No styles at all: plain text" } },
     { "type": "Text", "id": 7, "properties": { "markdown": "Styled until its value is set: **bold**" } },
-    { "type": "Text", "id": 8, "properties": { "markdown": "**Same text, bold until its value is set**" } }
+    { "type": "Text", "id": 8, "properties": { "markdown": "**Same text, bold until its value is set**" } },
+    { "type": "Text", "id": 9, "properties": { "markdown": "One link in two styles: [go **now**](https://example.com/one), then [two](https://example.com/two)" } },
+    { "type": "Text", "id": 10, "properties": { "markdown": "Disabled: [a link](https://example.com/disabled) that looks like one", "disabled": true } }
   ]
 }

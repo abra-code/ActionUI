@@ -255,6 +255,10 @@ PREVIEW_OPTIONS = {
                      "--set-value", "7", "Plain now", "--expect-automation", "7", "name", "Plain now",
                      # The same characters as plain text: the PNG shows element 8 no longer bold.
                      "--set-value", "8", "Same text, bold until its value is set",
+                     # One link however many styles its text has: part 1 is the second link, not the bold word.
+                     "--invoke-part", "9", "1", "--expect-log", "element 9: opening https://example.com/two",
+                     "--forbid-log", "opening https://example.com/one",
+                     # Text 10, disabled: the PNG shows its link drawn as one (no option checks that it has no parts).
                      "--forbid-log", "Text: "],
     # The app's own links open whatever they name; links in JSON from a server or from a file outside the
     # app's resources open only web and mail addresses. --no-launch: nothing is opened.

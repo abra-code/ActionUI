@@ -26,10 +26,10 @@
  styles only, bold, italic, strikethrough, code in the monospaced face, and links, blocks run together.
  A text with a style or a link is the TextBlock's runs, else its plain text. A link is a Hyperlink in
  the theme's link color that opens nothing itself: a click, or Enter on it, asks the trust policy
- (RenderNode.openLink) as Link does, and Linux's Text.
-
- Not yet: a link whose text has several styles ("[go **now**](...)") is one Hyperlink per styled piece,
- each a tab stop; Linux makes it one link.
+ (RenderNode.openLink) as Link does, and Linux's Text. A link whose text has several styles
+ ("[go **now**](...)") is one Hyperlink, one tab stop, as on Apple and Linux. In a disabled Text the
+ links look the same and are no links, as in SwiftUI's disabled Text: WinUI disables only controls,
+ and a TextBlock is none.
 */
 
 #if canImport(FoundationEssentials)
@@ -82,9 +82,11 @@ extension Text: ActionUIWinUIRenderer {
         // parents out again.
         let attributed = displayedAttributedText(node.model.value, node.properties)
         if MarkdownText.hasStylesOrLinks(attributed) {
-            if state.runs != attributed {
+            // Set again when the node is disabled, hidden or shown again: then its links are no links.
+            if state.runs != attributed || state.linksWereOff != linksAreOff(node) {
                 if setRuns(attributed, of: view, node) {
                     state.runs = attributed
+                    state.linksWereOff = linksAreOff(node)
                     state.text = nil
                 } else {
                     // The TextBlock may hold part of the runs: neither text is remembered, so the next update
@@ -113,19 +115,37 @@ extension Text: ActionUIWinUIRenderer {
 
     /// Replaces the TextBlock's text with `attributed`'s runs: each in its markdown styles, a run with a
     /// link as a link that opens it when the node's content may (RenderNode.openLink: the trust policy,
-    /// as on Linux), a new line in a run as a line break. False when a step failed (WinUIError.last).
+    /// as on Linux), a new line in a run as a line break. Runs in a row with one address are one link, as
+    /// in Apple's AttributedString, however many styles its text has. A disabled node's links look the
+    /// same and are no links, as in SwiftUI's disabled Text. False when a step failed (WinUIError.last).
     private static func setRuns(_ attributed: AttributedString, of view: WinUIObject, _ node: RenderNode) -> Bool {
         guard actionUIWinUITextBlockClearRuns(view.pointer) else { return false }
+        // The address of the link the TextBlock ends with, which the next run with that address continues.
+        var openLink: URL?
         for run in attributed.runs {
             let text = String(attributed[run.range].characters)
             let style = runStyle(run[MarkdownStyleAttribute.self] ?? [])
             if let link = run.link {
-                let context = Unmanaged.passRetained(TextLinkTarget(url: link.absoluteString, node: node)).toOpaque()
-                guard actionUIWinUITextBlockAddLink(view.pointer, text, style, openTextLink, context, releaseTextLink) else {
-                    return false
+                if linksAreOff(node) {
+                    // The theme's link color and underline, as a Hyperlink is drawn.
+                    let underline = UInt32(truncatingIfNeeded: ActionUIWinUIRunUnderline.rawValue)
+                    guard actionUIWinUITextBlockAddThemeRun(view.pointer, text, style | underline, linkBrush) else {
+                        return false
+                    }
+                } else if link == openLink {
+                    guard actionUIWinUITextBlockAddLinkRun(view.pointer, text, style) else {
+                        return false
+                    }
+                } else {
+                    let context = Unmanaged.passRetained(TextLinkTarget(url: link.absoluteString, node: node)).toOpaque()
+                    guard actionUIWinUITextBlockAddLink(view.pointer, text, style, openTextLink, context, releaseTextLink) else {
+                        return false
+                    }
+                    openLink = link
                 }
                 continue
             }
+            openLink = nil
             // A new line inside a run (a hard break, the end of a code block) is a LineBreak: a Run's text
             // is one line.
             var first = true
@@ -140,6 +160,13 @@ extension Text: ActionUIWinUIRenderer {
             }
         }
         return true
+    }
+
+    /// Whether the node's links are drawn as plain text: when it is disabled, as SwiftUI's disabled Text,
+    /// or hidden. A hidden box is only transparent (ModifierBox), and a Hyperlink is no control, so it
+    /// would still take the keyboard focus, unseen, and Enter would open it.
+    private static func linksAreOff(_ node: RenderNode) -> Bool {
+        node.isDisabled || node.isHidden
     }
 
     /// The shim's run style flags for markdown's inline styles.
@@ -177,6 +204,9 @@ extension Text: ActionUIWinUIRenderer {
     var text: String?
     /// The styled text last set as runs; nil when the TextBlock shows plain text.
     var runs: AttributedString?
+    /// Whether the node was disabled or hidden when the runs were set, which drew its links as no links
+    /// (Text.linksAreOff).
+    var linksWereOff = false
     /// The line alignment last given to the TextBlock; nil before the first.
     var alignment: ActionUIWinUITextAlignment?
     /// Whether the TextBlock was last made selectable; nil before the first.
@@ -194,6 +224,11 @@ private final class TextLinkTarget {
         self.node = node
     }
 }
+
+/// The theme brush a disabled Text's links are drawn in. It is the color a Hyperlink takes (its
+/// HyperlinkForeground resource names it) and the one Paint uses for .link, and it follows the theme
+/// of the Text's own section.
+private let linkBrush = "AccentTextFillColorPrimaryBrush"
 
 private let openTextLink: ActionUIWinUICallback = { context in
     let target = context.map { Unmanaged<TextLinkTarget>.fromOpaque($0).takeUnretainedValue() }

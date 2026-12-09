@@ -20,8 +20,16 @@ inline void applyRunStyle(winrt::Microsoft::UI::Xaml::Documents::TextElement con
     if ((style & ActionUIWinUIRunItalic) != 0) {
         element.FontStyle(winrt::Windows::UI::Text::FontStyle::Italic);
     }
+    using winrt::Windows::UI::Text::TextDecorations;
+    TextDecorations decorations = TextDecorations::None;
     if ((style & ActionUIWinUIRunStrikethrough) != 0) {
-        element.TextDecorations(winrt::Windows::UI::Text::TextDecorations::Strikethrough);
+        decorations = decorations | TextDecorations::Strikethrough;
+    }
+    if ((style & ActionUIWinUIRunUnderline) != 0) {
+        decorations = decorations | TextDecorations::Underline;
+    }
+    if (decorations != TextDecorations::None) {
+        element.TextDecorations(decorations);
     }
     if ((style & ActionUIWinUIRunMonospace) != 0) {
         element.FontFamily(winrt::Microsoft::UI::Xaml::Media::FontFamily(L"Cascadia Mono, Consolas"));
