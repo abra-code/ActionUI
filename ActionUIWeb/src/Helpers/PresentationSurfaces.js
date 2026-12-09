@@ -1,0 +1,67 @@
+// Helpers/PresentationSurfaces.js
+//
+// A sheet's <dialog> and a popover's panel are added at the window's root, not inside
+// their carrier (the top layer needs it). Removing the carrier - a template row the host
+// removed or gave other data, an element removed at run time - would leave them behind:
+// in the document for good, and on screen when open. Each shown surface is tracked here
+// with its carrier; when the carrier leaves the document, the surface is closed (a
+// sheet's close fires its on-dismiss action, as SwiftUI does when the presenting view
+// goes away) and removed. A MutationObserver on the window's root watches while any
+// surface is tracked, and stops when none is.
+
+// Keyed by the window's root node, not the model: a dismissed Window can be presented
+// again with a new root and the same model, and an observer left on the old root would
+// never see the new one's changes.
+const trackers = new WeakMap(); // root -> { entries: Map(surface -> { carrier, close }), observer }
+
+// Whether `node` is in the document. A browser answers with isConnected; a DOM without
+// it (the tests' stub) is walked up to the window's root.
+function attached(node, root) {
+    if (typeof node.isConnected === "boolean") return node.isConnected;
+    for (let n = node; n; n = n.parentNode) if (n === root) return true;
+    return false;
+}
+
+function rootOf(model) {
+    return model.rootNode ?? globalThis.document?.body ?? null;
+}
+
+// Closes and removes the surfaces whose carrier left the document. Removing one can take
+// a carrier inside it out too (a popover's carrier in a sheet), so it repeats until none
+// is left.
+function sweep(root) {
+    const tracker = trackers.get(root);
+    if (!tracker) return;
+    let removed = true;
+    while (removed) {
+        removed = false;
+        for (const [surface, { carrier, close }] of tracker.entries) {
+            if (attached(carrier, root)) continue;
+            tracker.entries.delete(surface);
+            close();
+            surface.remove?.();
+            removed = true;
+        }
+    }
+    if (tracker.entries.size === 0) {
+        tracker.observer?.disconnect();
+        trackers.delete(root);
+    }
+}
+
+// Tracks `surface`, shown for `carrier`; `close` closes it (firing what a close fires).
+// Call it each time the surface is shown.
+export function trackPresentedSurface(model, carrier, surface, close) {
+    const root = rootOf(model);
+    if (!root) return;
+    let tracker = trackers.get(root);
+    if (!tracker) {
+        tracker = { entries: new Map(), observer: null };
+        if (typeof MutationObserver === "function") {
+            tracker.observer = new MutationObserver(() => sweep(root));
+            tracker.observer.observe(root, { childList: true, subtree: true });
+        }
+        trackers.set(root, tracker);
+    }
+    tracker.entries.set(surface, { carrier, close });
+}

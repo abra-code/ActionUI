@@ -38,6 +38,7 @@
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { allows } from "../Common/TrustPolicy.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
+import { trackPresentedSurface } from "./PresentationSurfaces.js";
 // At phone width Apple presents a popover as a sheet (and the bottom-sheet theme
 // rules for .sheet apply at the same 480px breakpoint).
 import { isCompactWidth } from "./Modality.js";
@@ -145,6 +146,8 @@ function wireDialogPresentation(node, element, contentElement, style, key, onDis
         const d = ensureDialog();
         if (d.parentNode !== host) host.appendChild(d);
         d.showModal();
+        // Closed and removed if the carrier leaves the document (PresentationSurfaces.js).
+        trackPresentedSurface(ctx.model, node, d, requestClose);
     };
     const requestClose = () => { if (dialog && dialog.open) dialog.close(); }; // -> close listener
 
@@ -165,7 +168,6 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
     const panel = document.createElement("div");
     panel.className = "aui-overlay aui-popover-panel";
     panel.appendChild(ctx.build(contentElement)); // built up front: registers the content's bindings
-    let appended = false;
 
     const controller = makeFloatingPanel(panel, node, {
         side,
@@ -174,10 +176,9 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
     });
 
     const show = () => {
-        if (!appended) {
-            (ctx.model.rootNode ?? document.body).appendChild(panel); // top-layer overlay sibling
-            appended = true;
-        }
+        if (!panel.parentNode) (ctx.model.rootNode ?? document.body).appendChild(panel); // top-layer overlay sibling
+        // Closed and removed if the carrier leaves the document (PresentationSurfaces.js).
+        trackPresentedSurface(ctx.model, node, panel, () => controller.close());
         // Compact (phone): present as a bottom sheet, the way Apple presents a
         // popover in a compact size class. The class makes the theme override the
         // anchored placement with a bottom-sheet shape; the controller still owns

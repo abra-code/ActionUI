@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
 let buildElementView, ActionUIModel, ActionUIElement;
+const observers = new Set();
+const observed = () => [...observers].forEach((o) => o.callback([]));
 
 before(async () => {
     installDom();
@@ -15,6 +17,12 @@ before(async () => {
     ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
     // What the stub document does not have: a viewport, a layout box for every new node (a popover places
     // itself by its anchor), and a dialog's showModal / close (a close fires "close", as in a browser).
+    // A MutationObserver the test triggers (observed()): the stub DOM reports no changes of its own.
+    globalThis.MutationObserver = class {
+        constructor(callback) { this.callback = callback; }
+        observe() { observers.add(this); }
+        disconnect() { observers.delete(this); }
+    };
     globalThis.document.documentElement ??= { clientWidth: 1000, clientHeight: 800 };
     const create = globalThis.document.createElement;
     globalThis.document.createElement = (tag) => {
@@ -41,6 +49,7 @@ function build(template) {
     const element = ActionUIElement.fromObject(raw, logger);
     const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
     const root = buildElementView(element, ctx);
+    model.rootNode.appendChild(root); // in the document, as in a window
     model.setElementState(600, "content", [["a"], ["b"], ["c"]]);
     return { root, dispatched, model };
 }
@@ -84,4 +93,52 @@ test("a non-Button popover carrier in a row: its tap names the container and the
     third.fire("click");
     const fired = dispatched.filter((d) => d.id === "row.popover");
     assert.deepEqual(fired.map((d) => [d.viewID, d.viewPartID]), [[600, 2]]);
+});
+
+// ---- A surface outlives no carrier ----
+
+const surfaces = (model, tag) => model.rootNode.children.filter((n) => n.tagName === tag);
+
+test("a removed row's open popover is closed and removed from the window", () => {
+    const { root, model } = build({
+        type: "Button",
+        properties: { title: "$1" },
+        popover: { type: "Text", properties: { text: "About $1" } },
+    });
+    findAll(root, (n) => n.tagName === "BUTTON")[2].fire("click");
+    const panel = surfaces(model, "DIV").find((n) => String(n.className).split(/\s+/).includes("aui-popover-panel"));
+    assert.ok(panel, "row 2's popover opened");
+    model.setElementState(600, "content", [["a"], ["b"]]);
+    observed();
+    assert.equal(panel.parentNode, null, "the removed row's popover panel stayed in the window");
+});
+
+test("a removed row's open sheet is closed, removed, and its dismiss action names the row", () => {
+    const { root, dispatched, model } = build({
+        type: "Button",
+        properties: { title: "$1", sheetOnDismissActionID: "row.dismissed" },
+        sheet: { type: "Text", properties: { text: "Sheet $1" } },
+    });
+    findAll(root, (n) => n.tagName === "BUTTON")[2].fire("click");
+    const dialog = surfaces(model, "DIALOG").at(-1);
+    assert.ok(dialog?.open, "row 2's sheet opened");
+    model.setElementState(600, "content", [["a"], ["b"]]);
+    observed();
+    assert.equal(dialog.open, false);
+    assert.equal(dialog.parentNode, null, "the removed row's sheet stayed in the window");
+    assert.deepEqual(dispatched.filter((d) => d.id === "row.dismissed").map((d) => [d.viewID, d.viewPartID]), [[600, 2]]);
+});
+
+test("a row's open sheet stays while its carrier stays in the window", () => {
+    const { root, model } = build({
+        type: "Button",
+        properties: { title: "$1" },
+        sheet: { type: "Text", properties: { text: "Sheet $1" } },
+    });
+    findAll(root, (n) => n.tagName === "BUTTON")[0].fire("click");
+    const dialog = surfaces(model, "DIALOG").at(-1);
+    model.setElementState(600, "content", [["a"], ["b"]]); // row 0 is unchanged and kept
+    observed();
+    assert.equal(dialog.open, true);
+    assert.ok(dialog.parentNode, "row 0's sheet was removed though its row stayed");
 });
