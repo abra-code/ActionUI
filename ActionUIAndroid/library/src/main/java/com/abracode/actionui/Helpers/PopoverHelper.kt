@@ -144,7 +144,7 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
                     tonalElevation = 3.dp,
                     shadowElevation = 3.dp,
                 ) {
-                    ProvideModalForeground(carrierModel.modalForeground) {
+                    ProvideModalEnvironment(carrierModel.modalEnvironment) {
                         ClearPersistentToolbarItems { ElementContent(popoverElement, logger) }
                     }
                 }

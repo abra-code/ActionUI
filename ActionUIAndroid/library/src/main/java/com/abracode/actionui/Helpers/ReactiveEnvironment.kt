@@ -1,6 +1,7 @@
 package com.abracode.actionui.Helpers
 
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -8,6 +9,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import com.abracode.actionui.Common.ActionUILogger
 import kotlinx.serialization.json.JsonObject
 
@@ -129,23 +131,63 @@ fun ProvideReactiveEnvironment(
     CompositionLocalProvider(*provided.toTypedArray()) { content() }
 }
 
-/** The foregroundStyle color in force here, or null where none was set above (the theme's text color). */
-@Composable
-internal fun inheritedForeground(): Color? = if (LocalActionUIForegroundStyled.current) LocalContentColor.current else null
+/**
+ * The environment a sheet, full-screen cover or popover takes from the views around the element that presents it,
+ * as on iOS: SwiftUI attaches the modal outside the element's own modifiers, so the modal takes its ancestors'
+ * foregroundStyle, tint, font and disabled state, and not the element's own (measured on iOS 27.2; the control
+ * styles are environment values in SwiftUI too, carried the same way). Recorded on the element's model
+ * (ViewModel.modalEnvironment) where the element is composed, outside its own environment; given to the
+ * modal's content by [ProvideModalEnvironment]. Layout locals (a stack's axis, a ControlGroup segment) are left
+ * out: the modal's content is not laid out in the element's parent.
+ */
+internal data class ModalEnvironment(
+    /** The foregroundStyle in force, or null for none (the modal's Surface color then holds). */
+    val foreground: Color?,
+    val tint: Color?,
+    val enabled: Boolean,
+    val textStyle: TextStyle,
+    val labelsHidden: Boolean,
+    val buttonStyle: ActionUIButtonStyle?,
+    val controlSize: ActionUIControlSize?,
+)
 
 /**
- * Gives a sheet's, full-screen cover's or popover's content the foregroundStyle around the element that
- * presents it, as on iOS, where the modal takes the style of the element's ancestors but not the element's own:
- * SwiftUI attaches it outside the element's own modifiers (measured on iOS 27.2). [color] is that style
- * (ViewModel.modalForeground), or null for none: the modal's Surface color then holds, and the styled flag is
- * cleared so a button in it takes the accent color. One provider for both cases (the class note: one shape),
- * so a style that comes or goes while the modal is open does not compose its content anew.
+ * The [ModalEnvironment] around the element whose authored properties are [ownProperties], read outside its
+ * reactive environment. Its static environment (font, alignment, control styles) is already in force here,
+ * provided by the parent around it, so that part is taken from before it ([StaticEnvironmentAround]).
  */
 @Composable
-internal fun ProvideModalForeground(color: Color?, content: @Composable () -> Unit) {
+internal fun currentModalEnvironment(ownProperties: JsonObject?): ModalEnvironment {
+    val around = LocalStaticEnvironmentAround.current?.takeIf { ownProperties != null && it.owner === ownProperties }
+    return ModalEnvironment(
+        foreground = if (LocalActionUIForegroundStyled.current) LocalContentColor.current else null,
+        tint = LocalActionUITint.current,
+        enabled = LocalActionUIEnabled.current,
+        textStyle = around?.textStyle ?: LocalTextStyle.current,
+        labelsHidden = around?.labelsHidden ?: LocalActionUILabelsHidden.current,
+        buttonStyle = if (around != null) around.buttonStyle else LocalActionUIButtonStyle.current,
+        controlSize = if (around != null) around.controlSize else LocalActionUIControlSize.current,
+    )
+}
+
+/**
+ * Gives a modal's content the [environment] recorded around its carrier. Before the carrier was first composed
+ * (null), the content keeps what is in force where the modal is composed, without a foregroundStyle. One
+ * provider in both cases (the class note: one shape), so an environment that changes while the modal is open
+ * keeps the modal's content.
+ */
+@Composable
+internal fun ProvideModalEnvironment(environment: ModalEnvironment?, content: @Composable () -> Unit) {
+    val foreground = environment?.foreground
     CompositionLocalProvider(
-        LocalContentColor provides (color ?: LocalContentColor.current),
-        LocalActionUIForegroundStyled provides (color != null),
+        LocalContentColor provides (foreground ?: LocalContentColor.current),
+        LocalActionUIForegroundStyled provides (foreground != null),
+        LocalActionUITint provides (if (environment != null) environment.tint else LocalActionUITint.current),
+        LocalActionUIEnabled provides (environment?.enabled ?: LocalActionUIEnabled.current),
+        LocalTextStyle provides (environment?.textStyle ?: LocalTextStyle.current),
+        LocalActionUILabelsHidden provides (environment?.labelsHidden ?: LocalActionUILabelsHidden.current),
+        LocalActionUIButtonStyle provides (if (environment != null) environment.buttonStyle else LocalActionUIButtonStyle.current),
+        LocalActionUIControlSize provides (if (environment != null) environment.controlSize else LocalActionUIControlSize.current),
         content = content,
     )
 }

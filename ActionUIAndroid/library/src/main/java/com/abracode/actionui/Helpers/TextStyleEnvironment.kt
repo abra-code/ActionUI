@@ -122,6 +122,13 @@ fun ProvideTextStyleEnvironment(
     val selectable = resolveTextSelection(properties.stringProperty("textSelection"), logger)
 
     val provided = buildList {
+        if (fontStyle != null || textAlign != null || labelsHidden || buttonStyle != null || controlSize != null) {
+            // What was in force before this element's own, for its modals (ModalEnvironment).
+            add(LocalStaticEnvironmentAround provides StaticEnvironmentAround(
+                properties, LocalTextStyle.current, LocalActionUILabelsHidden.current,
+                LocalActionUIButtonStyle.current, LocalActionUIControlSize.current,
+            ))
+        }
         if (fontStyle != null || textAlign != null) {
             var merged = LocalTextStyle.current
             fontStyle?.let { merged = merged.merge(it) }
@@ -143,6 +150,24 @@ fun ProvideTextStyleEnvironment(
     }
     CompositionLocalProvider(*provided.toTypedArray()) { wrapped() }
 }
+
+/**
+ * The static environment in force around an element before [ProvideTextStyleEnvironment] adds the element's
+ * own (its [owner] properties): a parent provides an element's font, alignment and control styles around the
+ * element, so the element's modals, which take only its ancestors' environment (ModalEnvironment), read it here.
+ * Set only where the element provides something of its own; the reader compares [owner] by identity, so a
+ * value set for an ancestor is not taken for the element.
+ */
+internal class StaticEnvironmentAround(
+    val owner: JsonObject,
+    val textStyle: TextStyle,
+    val labelsHidden: Boolean,
+    val buttonStyle: ActionUIButtonStyle?,
+    val controlSize: ActionUIControlSize?,
+)
+
+internal val LocalStaticEnvironmentAround: ProvidableCompositionLocal<StaticEnvironmentAround?> =
+    compositionLocalOf { null }
 
 /**
  * Maps `multilineTextAlignment` (SwiftUI: how *wrapped lines* align within a

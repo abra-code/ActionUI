@@ -9,7 +9,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,12 +34,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A sheet or popover takes the foregroundStyle of the views around the element that presents it, and not that
- * element's own, as on iOS (measured on iOS 27.2: SwiftUI attaches the modal outside the element's own modifiers).
- * With no style around it, a button in it takes the accent color.
+ * A sheet or popover takes the environment of the views around the element that presents it (foregroundStyle,
+ * tint, font, disabled), and not that element's own, as on iOS (measured on iOS 27.2: SwiftUI attaches the modal
+ * outside the element's own modifiers). With no style around it, a button in it takes the accent color.
  */
 @RunWith(AndroidJUnit4::class)
-class ModalForegroundTest {
+class ModalEnvironmentTest {
     @get:Rule
     val rule = createComposeRule()
 
@@ -131,5 +136,59 @@ class ModalForegroundTest {
         assertEquals("the sheet content is remembered once", 1, remembers)
         assertEquals("the sheet content's view is made once", 1, factories)
         assertEquals("the sheet content's view is not released", 0, releases)
+    }
+
+    private val green = Color(0xFF00AA00)
+
+    /** Renders [json] and shows the sheet or popover of element 2 from the host, without a tap. */
+    private fun show(json: String, window: String, key: String) {
+        rule.setContent {
+            primary = MaterialTheme.colorScheme.primary
+            Box(Modifier.size(300.dp, 300.dp)) { ActionUI.Render(json, windowUUID = window) }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { ActionUIModel.setElementState(window, 2, key, true) }
+        rule.waitForIdle()
+    }
+
+    private fun insideButton() = rule.onNode(hasClickAction() and hasText("Button inside"))
+
+    @Test
+    fun aSheetTakesTheTintAndFontAroundItsCarrier() {
+        show("""{"type": "VStack", "id": 1, "properties": {"tint": "#00AA00", "font": "largeTitle"},
+            "children": [{"type": "Button", "id": 2, "properties": {"title": "Anchor", "actionID": "a"}, "sheet": $inside}]}""",
+            "modal-env-sheet", "sheetVisible")
+        assertTrue("the button takes the tint", colorsOf("Button inside").contains(green))
+        val bounds = rule.onNodeWithText("Text inside").getUnclippedBoundsInRoot()
+        val height = bounds.bottom - bounds.top
+        assertTrue("the text takes the large title font ($height)", height.value > 30f)
+    }
+
+    @Test
+    fun aSheetDoesNotTakeItsCarriersOwnFont() {
+        show("""{"type": "VStack", "id": 1, "children": [{"type": "Button", "id": 2,
+            "properties": {"title": "Anchor", "actionID": "a", "font": "largeTitle"}, "sheet": $inside}]}""",
+            "modal-env-own-font", "sheetVisible")
+        val bounds = rule.onNodeWithText("Text inside").getUnclippedBoundsInRoot()
+        val height = bounds.bottom - bounds.top
+        assertTrue("the text does not take its carrier's font ($height)", height.value < 30f)
+    }
+
+    @Test
+    fun aSheetTakesTheDisabledStateAroundItsCarrier() {
+        show("""{"type": "VStack", "id": 1, "properties": {"disabled": true},
+            "children": [{"type": "Button", "id": 2, "properties": {"title": "Anchor", "actionID": "a"}, "sheet": $inside}]}""",
+            "modal-env-disabled", "sheetVisible")
+        insideButton().assertIsNotEnabled()
+    }
+
+    @Test
+    fun aPopoverDoesNotTakeItsCarriersOwnTintOrDisabledState() {
+        show("""{"type": "Button", "id": 2, "properties": {"title": "Anchor", "actionID": "a", "tint": "#00AA00", "disabled": true},
+            "popover": $inside}""", "modal-env-own-popover", "popoverVisible")
+        val button = colorsOf("Button inside")
+        assertFalse("the button does not take its carrier's tint", button.contains(green))
+        assertTrue("the button is in the accent color", button.contains(primary))
+        insideButton().assertIsEnabled()
     }
 }

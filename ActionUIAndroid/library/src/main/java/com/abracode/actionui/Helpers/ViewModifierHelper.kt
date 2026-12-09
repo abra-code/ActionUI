@@ -151,9 +151,9 @@ fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, mo
     // the parent's static ProvideTextStyleEnvironment still carries the non-reactive
     // font/alignment/selection/control style. See ReactiveEnvironment.kt for why the
     // reactive environment is one provider bounded by axis, not one per property.
-    // The style around this element, read outside its own: what its sheet, cover or popover takes (ProvideModalForeground).
+    // The environment around this element, read outside its own: what its sheet, cover or popover takes (ModalEnvironment).
     if (effective.sheet != null || effective.fullScreenCover != null || effective.popover != null) {
-        RecordModalForeground(windowModel?.viewModels?.get(effective.id))
+        RecordModalEnvironment(windowModel?.viewModels?.get(effective.id), element.properties)
     }
     val logger = LocalActionUILogger.current
     // A hidden searchable element keeps its search field usable: its `hidden` narrows only
@@ -507,12 +507,12 @@ internal fun resolveDecorationAlignment(
 }
 
 /**
- * Records on a modal carrier's model the foregroundStyle around it (ProvideModalForeground). A function of its
- * own, so a change to that color (each frame of an ancestor's animated style) re-runs only this read, not the
+ * Records on a modal carrier's model the environment around it (ModalEnvironment). A function of its own, so a
+ * change to that environment (each frame of an ancestor's animated color) re-runs only this read, not the
  * carrier's whole pipeline.
  */
 @Composable
-private fun RecordModalForeground(model: ViewModel?) {
-    val around = inheritedForeground()
-    SideEffect { model?.modalForeground = around }
+private fun RecordModalEnvironment(model: ViewModel?, ownProperties: JsonObject?) {
+    val around = currentModalEnvironment(ownProperties)
+    SideEffect { model?.modalEnvironment = around }
 }

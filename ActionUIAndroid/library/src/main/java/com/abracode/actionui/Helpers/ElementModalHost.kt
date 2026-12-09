@@ -117,7 +117,7 @@ private fun ElementModal(element: ActionUIElement) {
                 onDismissRequest = { carrierModel.states[SHEET_VISIBLE_STATE_KEY] = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
-                ProvideModalForeground(carrierModel.modalForeground) {
+                ProvideModalEnvironment(carrierModel.modalEnvironment) {
                     ClearPersistentToolbarItems { ElementContent(sheetElement, logger) }
                 }
             }
@@ -133,7 +133,7 @@ private fun ElementModal(element: ActionUIElement) {
                 properties = DialogProperties(usePlatformDefaultWidth = false),
             ) {
                 Surface(Modifier.fillMaxSize()) {
-                    ProvideModalForeground(carrierModel.modalForeground) {
+                    ProvideModalEnvironment(carrierModel.modalEnvironment) {
                         ClearPersistentToolbarItems { ElementContent(coverElement, logger) }
                     }
                 }
