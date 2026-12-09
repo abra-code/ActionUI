@@ -751,7 +751,8 @@
     line-height: 1.4;
     text-align: center;
 }
-.aui-tabview-content { padding-top: 10px; }
+.aui-tabview-content { padding-top: 10px; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.aui-tab-panel { flex: 1 1 auto; min-height: 0; }
 
 /* `style: sidebarAdaptable` — the tab items run down a left rail and the content
    fills the rest (the desktop/expanded form of Apple's adaptive sidebar). The
@@ -1551,8 +1552,32 @@
    filling child still works; min-height:0 lets a child scroll rather than grow
    the stack. */
 .aui-nav-stack { display: flex; flex-direction: column; min-height: 0; align-self: stretch; }
-.aui-nav-stack-pane { display: flex; flex-direction: column; min-height: 0; }
-.aui-nav-stack-body { min-height: 0; }
+.aui-nav-stack-pane { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.aui-nav-stack-body { min-height: 0; flex: 1 1 auto; }
+/* A view that fills its height fills the page, as SwiftUI's NavigationStack, TabView and split view give their content
+   the whole pane (measured on macOS: a VStack of a Color, a List and a Color in a 300-tall NavigationStack, Tab or
+   sidebar puts the last Color at 280, where the web gave the VStack its content's height). In a NavigationStack page
+   or a tab the view fits the pane and scrolls inside it; a split view's panes scroll, so there it fills at least the
+   pane and grows past it with taller content.
+   The view may sit in a navigationTitle/toolbar host or under a search field (the wrappers do not carry
+   aui-expands-h), so those pass the height on. Only a pane that holds such a view (a shown one: the split view's
+   detail nodes are hidden by an inline display) becomes a flex column: a column would stretch a Button, a Toggle or a
+   Text across the pane, where a block pane leaves them at their own width. :where keeps the gate at one class, below
+   the split view's compact and columnVisibility rules that hide a pane. */
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail):where(:has(
+    > .aui-expands-h:not([style*="display: none"]),
+    > .aui-searchable:not([style*="display: none"]) > .aui-expands-h,
+    > .aui-toolbar-host:not([style*="display: none"]) > .aui-toolbar-body > .aui-expands-h,
+    > .aui-toolbar-host:not([style*="display: none"]) > .aui-toolbar-body > .aui-searchable > .aui-expands-h)) { display: flex; flex-direction: column; }
+:is(.aui-nav-stack-body, .aui-tab-panel) > :is(.aui-expands-h, .aui-searchable, .aui-toolbar-host) { flex: 1 1 auto; min-height: 0; }
+:is(.aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-expands-h,
+    .aui-searchable:has(> .aui-expands-h),
+    .aui-toolbar-host:has(> .aui-toolbar-body > .aui-expands-h, > .aui-toolbar-body > .aui-searchable > .aui-expands-h)) { flex: 1 0 auto; }
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host
+    > .aui-toolbar-body:has(> .aui-expands-h, > .aui-searchable > .aui-expands-h) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :is(.aui-expands-h, .aui-searchable),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-searchable > .aui-expands-h,
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > .aui-searchable > .aui-expands-h { flex: 1 1 auto; min-height: 0; }
 /* The header/back bar: a title row on the root, a back button + title on a
    destination (the simple header; the real navigation bar arrives with toolbar). */
 .aui-nav-stack-bar {
