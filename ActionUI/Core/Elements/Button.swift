@@ -57,10 +57,11 @@ extension Button {
 extension Button {
     /// What a tap does, on every platform: shows or hides the popover (firing popoverActionID when
     /// it opens), opens the sheet and the full-screen cover (a tap never closes them), then fires
-    /// actionID. Inside a template row, actionID names the template's element and the row; the
-    /// popover action names the element only. When the trust policy refuses the element's content
-    /// (less-trusted content) a sheet, cover or popover, the renderers show none, so a tap changes no
-    /// presentation state and fires no popoverActionID: the host is not told a popover showed.
+    /// actionID. Inside a template row both actionID and popoverActionID name the template's container
+    /// and the row (viewID and viewPartID), so the host can tell which row. When the trust policy
+    /// refuses the element's content (less-trusted content) a sheet, cover or popover, the renderers
+    /// show none, so a tap changes no presentation state and fires no popoverActionID: the host is
+    /// not told a popover showed.
     /// actionID still fires.
     @MainActor
     static func userTapped(element: any ActionUIElementBase, model: ViewModel, windowUUID: String, props: Props) {
@@ -72,7 +73,7 @@ extension Button {
             let willShow = !(model.states["popoverVisible"] as? Bool ?? false)
             model.states["popoverVisible"] = willShow
             if willShow, let popoverActionID = props.popoverActionID {
-                ActionUIModel.shared.actionHandler(popoverActionID, windowUUID: windowUUID, viewID: actionViewID, viewPartID: 0, model: model)
+                ActionUIModel.shared.actionHandler(popoverActionID, windowUUID: windowUUID, viewID: actionViewID, viewPartID: actionViewPartID, model: model)
             }
         }
         if presents, element.subviews?["sheet"] != nil {

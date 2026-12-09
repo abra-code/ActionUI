@@ -14,8 +14,9 @@
 // Button.swift folds the toggle into its action); a non-Button popover toggles on
 // its own tap too (PopoverHelper's onTapGesture), while a non-Button sheet/cover is
 // host-driven only (SheetHelper adds no gesture). dismiss fires
-// sheetOnDismissActionID / fullScreenCoverOnDismissActionID (viewID = carrier id),
-// shown popover fires popoverActionID.
+// sheetOnDismissActionID / fullScreenCoverOnDismissActionID, and a tap that shows
+// the popover fires popoverActionID, with viewID = carrier id and viewPartID 0, or
+// in a template row the container's id and the row index (presentationActionTarget).
 //
 // Web rendering. sheet and fullScreenCover are native <dialog>s shown with
 // showModal() (the same top-layer modal as Scenes/DialogHost.js, with a ::backdrop
@@ -102,6 +103,14 @@ export function applyPresentationModifiers(node, element, properties, ctx) {
     }
 }
 
+// The viewID and viewPartID a presentation's actions (popoverActionID, the on-dismiss actions) fire with:
+// in a template row the container's id and the row index, as the row's actionID does, so the host can tell
+// the row; elsewhere the element's own id and 0.
+function presentationActionTarget(element, ctx) {
+    const row = ctx.templateContext;
+    return row ? [row.parentID, row.rowIndex] : [element.id, 0];
+}
+
 // sheet / fullScreenCover: a native <dialog> built from the content subview, shown
 // with showModal(). `style` is "sheet" or "cover" (the CSS variant). The dialog's
 // `close` event is the single dismiss point - Escape, the backdrop, a programmatic
@@ -124,7 +133,7 @@ function wireDialogPresentation(node, element, contentElement, style, key, onDis
             if (!open) return;
             open = false;
             if (typeof onDismissActionID === "string") {
-                ctx.model.dispatchAction(onDismissActionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
+                ctx.model.dispatchAction(onDismissActionID, ...presentationActionTarget(element, ctx), null, ctx.origin ?? HOST_ORIGIN);
             }
         });
         return dialog;
@@ -187,7 +196,7 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
             controller.close();
         } else {
             show();
-            if (popoverActionID) ctx.model.dispatchAction(popoverActionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
+            if (popoverActionID) ctx.model.dispatchAction(popoverActionID, ...presentationActionTarget(element, ctx), null, ctx.origin ?? HOST_ORIGIN);
         }
     });
 }

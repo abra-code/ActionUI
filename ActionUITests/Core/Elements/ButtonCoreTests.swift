@@ -78,6 +78,22 @@ final class ButtonCoreTests: XCTestCase {
         XCTAssertTrue(fired.isEmpty, "no actionID, no action")
     }
 
+    func testInATemplateRowThePopoverActionNamesTheTemplateAndTheRow() throws {
+        // The row's container (id 7) is in the window: a row is judged by its container's origin.
+        let root = try ActionUIModel.shared.loadDescription(from: Data(#"""
+            {"type": "VStack", "id": 7, "children": [
+             {"type": "Button", "id": 1, "properties": {"title": "More", "popoverActionID": "opened"},
+              "popover": {"type": "Text", "id": 2, "properties": {"text": "Inside"}}}]}
+            """#.utf8), format: "json", windowUUID: windowUUID)
+        let element = try XCTUnwrap((root.subviews?["children"] as? [ActionUIElement])?.first)
+        let model = ViewModel()
+        model.templateContext = TemplateContext(parentID: 7, rowIndex: 3, row: ["a"])
+        tap(element, model)
+        XCTAssertEqual(fired.map(\.actionID), ["opened"])
+        XCTAssertEqual(fired.first?.viewID, 7)
+        XCTAssertEqual(fired.first?.viewPartID, 3)
+    }
+
     func testRefusedContentOpensNoModalAndFiresNoPopoverAction() throws {
         ActionUIModel.shared.trustPolicy = RefusesModals()
         let (element, model) = try load(#"""
