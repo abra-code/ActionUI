@@ -95,3 +95,40 @@ test("a Form with a title column is not capped by its rows' caps beside a titled
     ] });
     assert.ok(!form.classList.contains("aui-cap-width"));
 });
+
+// Along its width, an HStack of a Text beside views capped in width hugs its content in a VStack, as SwiftUI sizes it
+// (macOS 27: a large title beside a Color capped at 40 is 112 wide and centered); past the offered width each view
+// grows by an even share up to its cap or its own width (a long Text beside Colors capped at 60 and 200 in 300 gives
+// the Colors 60 and 112).
+test("an HStack of a Text and Colors capped in width shares the width as SwiftUI does", () => {
+    const stack = build({ type: "HStack", id: 1, children: [text(2), capped(3, { maxWidth: 200 }), capped(4, { width: 20 })] });
+    assert.ok(stack.classList.contains("aui-text-share-w"));
+    assert.ok(stack.classList.contains("aui-expands-w"), "the parent's pass still sees a filling view");
+    const [label, cap, fixed] = stack.children;
+    assert.equal(cap.style.getPropertyValue("--aui-cap-basis"), "200px");
+    assert.equal(label.style.getPropertyValue("--aui-text-share"), "1");
+    assert.equal(fixed.style.getPropertyValue("--aui-cap-basis"), "");
+    assert.equal(fixed.style.getPropertyValue("--aui-text-share"), "");
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    assert.match(css, /\.aui-hstack\.aui-text-share-w:not\(:where\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) > \.aui-group > \[style\*="--aui-cap-basis"\] \{ flex: 1 1 0; width: var\(--aui-cap-basis\); min-width: 0; \}/);
+    assert.match(css, /\.aui-hstack\.aui-text-share-w:not\(:where\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) > \.aui-group > \[style\*="--aui-text-share"\] \{ flex: 1 1 0; max-width: max-content; \}/);
+    assert.match(css, /\.aui-vstack > \.aui-text-share-w\.aui-text-share-w, \.aui-vstack > \.aui-group > \.aui-text-share-w\.aui-text-share-w \{ align-self: auto; max-width: 100%; \}/);
+});
+
+test("a padded HStack of a Text and a capped view hugs its content too", () => {
+    const box = build({ type: "HStack", id: 1, properties: { padding: 10 }, children: [text(2), capped(3, { maxWidth: 40 })] });
+    assert.ok(box.classList.contains("aui-text-share-w"));
+});
+
+test("a LabeledContent is no such HStack", () => {
+    const row = build({ type: "LabeledContent", id: 1, properties: { title: "Name" }, children: [capped(2, { maxWidth: 40 })] });
+    assert.ok(!row.classList.contains("aui-text-share-w"));
+});
+
+// A Divider keeps its 1-point width: grown from 0 up to its content's width, it would be 0 wide (SwiftUI places a
+// Color after it 1 point further, measured on macOS 27).
+test("a Divider beside a Text and a capped view is not shared", () => {
+    const stack = build({ type: "HStack", id: 1, children: [text(2), capped(3, { maxWidth: 40 }), { type: "Divider", id: 4 }] });
+    assert.ok(stack.classList.contains("aui-text-share-w"));
+    assert.equal(stack.children[2].style.getPropertyValue("--aui-text-share"), "");
+});

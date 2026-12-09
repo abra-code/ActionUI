@@ -518,6 +518,8 @@ function markBoxExtent(box) {
                 const cap = parseFloat(content.style.getPropertyValue("--aui-cap-h")) || 0;
                 box.style.setProperty("--aui-cap-h", `${Math.max(cap + pad.h, floor)}px`);
             }
+            // An HStack sharing its width beside a Text (markExpansion): the box hugs it in a VStack too.
+            if (a === "w" && content.classList.contains("aui-text-share-w")) markClass(box, "aui-text-share-w");
         } else if (known?.kind === "fixed" && typeof minimum !== "number") {
             box.auiExtent = { ...(box.auiExtent ?? {}), [a]: { kind: "fixed", value: known.value + pad[a] } };
         }
@@ -705,6 +707,25 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             node.style.setProperty("--aui-cap-h", `${most + inset.h}px`);
             continue;
         }
+        // Along its width, an HStack of views capped in width beside a Text offers each view an even share and sizes
+        // the caps first, as SwiftUI does (measured on macOS 27: a large title beside a Color capped at 40 is 112 wide
+        // and centered; a long Text beside a Color capped at 200 gets 146 of 300, the Color 146). It stays a filling
+        // view for its parent's pass, and in a VStack theme.css lets it hug its content (aui-text-share-w). Not a
+        // LabeledContent, whose content goes to the trailing edge.
+        if (a === "w") {
+            for (const child of children) {
+                child.style?.setProperty("--aui-cap-basis", "");
+                child.style?.setProperty("--aui-text-share", "");
+            }
+        }
+        if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
+            && !node.classList.contains("aui-labeled-content")
+            && extents.some((e) => e.kind === "cap")
+            && extents.every((e) => e.kind === "cap" || e.kind === "fixed" || e.kind === "unknown")
+            && extents.some((e) => e.kind === "unknown")) {
+            shareTextBesideCaps(node, extents, children);
+            continue;
+        }
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
             if (expands) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
             continue;
@@ -733,6 +754,25 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
 // to a stack capped by such a stack (markExpansion) and to its decoration (syncDecoratedExtent), so neither holds it
 // narrower.
 const CAP_CONTENT = { w: "aui-cap-content-w", h: "aui-cap-content-h" };
+// An HStack of views capped in width beside a Text (markExpansion), sized as SwiftUI offers it: each capped view and
+// each Text grows from 0 by an even share of the width, up to its cap or its own width, and what one cannot take goes
+// to the others (flexbox, theme.css). That is SwiftUI's order: the least flexible first, each offered an even share
+// of what is left (macOS 27: a long Text beside Colors capped at 60 and 200 in 300 gives the Colors 60 and 112). A
+// capped view's width is its cap, for the stack's own size when it hugs its content.
+// Not a view whose width is its own CSS width rather than its content's (a Divider's 1, a circular Gauge's 58, an
+// indeterminate bar's 100%): growing from 0 up to its content's width would leave it 0 wide.
+const OWN_WIDTH_CLASSES = ["aui-divider", "aui-gauge-circular", "aui-progress", "aui-progress-bar"];
+function shareTextBesideCaps(node, extents, children) {
+    children.forEach((child, i) => {
+        if (extents[i].kind === "cap") child.style?.setProperty("--aui-cap-basis", `${extents[i].value}px`);
+        if (extents[i].kind === "unknown" && !OWN_WIDTH_CLASSES.some((name) => child.classList?.contains(name))) {
+            child.style?.setProperty("--aui-text-share", "1");
+        }
+    });
+    markClass(node, "aui-expands-w");
+    markClass(node, "aui-text-share-w");
+}
+
 function capByContent(node, a, extents, inset) {
     const most = extents.reduce((largest, e) => (e.kind === "unknown" ? largest : Math.max(largest, e.value)), 0);
     setExtent(node, a, "cap", most + inset[a]);
@@ -1212,7 +1252,7 @@ export function syncDecoratedExtent(wrapper) {
     const shape = carrier.classList.contains("aui-shape");
     const expandsWidth = shape && !carrier.style.width;
     const expandsHeight = shape && !carrier.style.height;
-    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height", ...Object.values(CAP_CONTENT),
+    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height", ...Object.values(CAP_CONTENT), "aui-text-share-w",
         ...SPACER_EDGE_CLASS_NAMES];
     for (const name of mirrored) {
         const carried = carrier.classList.contains(name)

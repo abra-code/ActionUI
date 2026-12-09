@@ -355,6 +355,17 @@
 /* A stack capped across its width by its children's caps, beside a Text, is at least its content's narrowest width
    (ModifierResolver.capByContent): a Button, an Image or a word that does not wrap keeps it wider than the cap. */
 .aui-cap-content-w.aui-cap-content-w { min-width: min-content; }
+/* An HStack of views capped in width beside a Text (ModifierResolver shareTextBesideCaps): each capped view and each
+   Text grows from 0 by an even share up to its cap or its own width, as SwiftUI sizes them; a capped view's width is
+   its cap, which sizes the stack when it hugs its content. In a VStack the stack hugs its content up to the VStack's
+   width (measured on macOS 27: a large title beside a Color capped at 40 is 112 wide and centered).
+   Not inside a ScrollView along its width, where SwiftUI gives a capped view about its ideal width, not its cap
+   (measured on macOS 27: a Color capped at 200 beside a Text there is 26 wide). */
+.aui-hstack.aui-text-share-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) > [style*="--aui-cap-basis"],
+.aui-hstack.aui-text-share-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) > .aui-group > [style*="--aui-cap-basis"] { flex: 1 1 0; width: var(--aui-cap-basis); min-width: 0; }
+.aui-hstack.aui-text-share-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) > [style*="--aui-text-share"],
+.aui-hstack.aui-text-share-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) > .aui-group > [style*="--aui-text-share"] { flex: 1 1 0; max-width: max-content; }
+.aui-vstack > .aui-text-share-w.aui-text-share-w, .aui-vstack > .aui-group > .aui-text-share-w.aui-text-share-w { align-self: auto; max-width: 100%; }
 /* A stack of capped views beside a Text, in a VStack: the largest cap is its flex basis and its content (the Text,
    once wrapped) its floor, so it is as tall as the larger of the two, as in SwiftUI (ModifierResolver.markExpansion).
    Not inside a vertical ScrollView, which offers no height: there SwiftUI gives it its content's height (measured on

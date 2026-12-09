@@ -238,7 +238,10 @@ space differently from SwiftUI's stacks:
   same in a VStack, where the limit is the stack's flex basis and its content the floor; a
   `max-height` would let a tall Text spill over the next view; inside a vertical ScrollView it is
   its content's height, as in SwiftUI. Elsewhere (in an HStack, a ZStack, a frame), and for the
-  VStack's own share of its parent, such a stack still grows without limit.
+  VStack's own share of its parent, such a stack still grows without limit. Along its width, an
+  HStack of a Text beside views capped in width shares the width as SwiftUI does and, in a VStack,
+  is as wide as its content (a large title beside a Color capped at 40 is 112 wide and centered),
+  but nested in another HStack it still fills the width.
 - **A capped stack in a padded box can spill out of it.** A stack held to its children's width
   limit is still as wide as a Button or a long word in it, as in SwiftUI, but a padding or frame
   box around it keeps the limit, so the stack overflows the box (a VStack padded by 5 holding a
