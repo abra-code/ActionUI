@@ -2564,7 +2564,7 @@
     /* The switch and slider get finger-sized affordances. The enlarged
        switch keeps the thumb travel exact: 50 - 26 - 2*2 inset = 20. */
     .aui-toggle-switch .aui-toggle-visual { width: 50px; height: 30px; border-radius: 15px; }
-    .aui-toggle-switch .aui-toggle-visual::after { top: 2px; left: 2px; width: 26px; height: 26px; }
+    .aui-toggle-switch .aui-toggle-visual::after { top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%; }
     .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { transform: translateX(20px); }
     .aui-slider { height: var(--aui-touch-target); }
 

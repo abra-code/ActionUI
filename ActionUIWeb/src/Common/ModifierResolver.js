@@ -802,10 +802,12 @@ function formEdge(node, top, depth = 0) {
     if (c.contains("aui-labeled-content") || c.contains("aui-hstack") || c.contains("aui-zstack")) {
         const views = shown.filter((child) => !child.classList?.contains("aui-spacer"));
         if (views.length === 0) return FORM_EDGE_OTHER;
-        return views.reduce((bits, child) => {
-            const edge = formEdge(child, top, depth + 1);
-            return bits | (edge === FORM_EDGE_CHECKBOX ? FORM_EDGE_OTHER : edge);
-        }, 0);
+        // A checkbox keeps its kind beside views without text and is mixed beside text (measured on macOS 27: an
+        // HStack of a checkbox and a Color, or of two checkboxes, is 6 from a Color row; of a checkbox and a Text, 5
+        // below and 8 above one).
+        const bits = views.reduce((all, child) => all | formEdge(child, top, depth + 1), 0);
+        if (!(bits & FORM_EDGE_CHECKBOX)) return bits;
+        return bits & FORM_EDGE_TEXT ? FORM_EDGE_TEXT | FORM_EDGE_OTHER : FORM_EDGE_CHECKBOX;
     }
     if (c.contains("aui-vstack") && !c.contains("aui-form")) return formEdge(top ? shown[0] : shown[shown.length - 1], top, depth + 1);
     return FORM_EDGE_OTHER;

@@ -18,7 +18,7 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction } from "../Common/ModifierResolver.js";
+import { markHandlesAction, refreshExpansion } from "../Common/ModifierResolver.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { IS_ON_COLUMN_KEY, rowBoolText, warnOnce } from "../Helpers/TemplateHelper.js";
 
@@ -37,7 +37,14 @@ function watchWidth() {
     watchingWidth = true;
     onCompactWidthChange(() => {
         const style = defaultStyle();
-        for (const wrapper of document.querySelectorAll?.(".aui-toggle-default") ?? []) setDrawnStyle(wrapper, style);
+        const forms = new Set();
+        for (const wrapper of document.querySelectorAll?.(".aui-toggle-default") ?? []) {
+            setDrawnStyle(wrapper, style);
+            const form = wrapper.closest?.(".aui-form");
+            if (form) forms.add(form);
+        }
+        // A desktop Form's rows depend on the style (a switch's title in the label column, a checkbox's gaps).
+        for (const form of forms) refreshExpansion(form);
     });
 }
 

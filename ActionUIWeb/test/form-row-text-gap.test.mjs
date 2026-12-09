@@ -96,3 +96,13 @@ test("a checkbox row is 6 apart from rows without text, and a switch is a titled
     assert.ok(form.children[7].classList.contains("aui-form-row-titled"), "a switch's title is in the label column");
     assert.ok(!form.children[1].classList.contains("aui-form-row-titled"), "a checkbox keeps its title beside the box");
 });
+
+// Measured on macOS 27: an HStack of a checkbox and a Color, or of two checkboxes, is a checkbox row (6 from a Color
+// row); an HStack of a checkbox and a Text is mixed (5 below a Color, 8 above one).
+test("an HStack row holding a checkbox is a checkbox row, and mixed beside a Text", () => {
+    const toggle = (id) => ({ type: "Toggle", id, properties: { title: "On" } });
+    const hstack = (id, children) => ({ type: "HStack", id, children });
+    const form = build({ type: "Form", id: 1, children: [color(2), hstack(3, [toggle(4), color(5)]), color(6),
+        hstack(7, [toggle(8), text(9)]), color(10), hstack(11, [toggle(12), toggle(13)]), color(14)] });
+    assert.deepEqual([...form.children].map(gapOf), [8, 6, 6, 5, 8, 6, 6]);
+});
