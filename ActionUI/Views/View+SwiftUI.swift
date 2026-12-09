@@ -632,17 +632,30 @@ extension View: ActionUISwiftUIRenderer {
             || ActionUIModel.shared.allowsLoggingOnce(.presentModal, what: "presenting a sheet, cover or popover", windowUUID: windowUUID,
                                                       viewID: model?.templateContext?.parentID ?? element.id)
 
+        // The models a presentation needs: one holding its shown flag and one for its content. In a
+        // template row neither the carrier nor its subviews have a view model in the window: the flag
+        // is in the row's holder (ViewModel.presentationModel) and the content is built for the row.
+        let row = model?.templateContext
+        let windowModel = ActionUIModel.shared.windowModels[windowUUID]
+        func presentationModels(for subview: any ActionUIElementBase) -> (holder: ViewModel, content: ViewModel?)? {
+            if row != nil, let model {
+                return (model.presentationModel, nil)
+            }
+            guard let parentModel = windowModel?.viewModels[element.id],
+                  let contentModel = windowModel?.viewModels[subview.id] else { return nil }
+            return (parentModel, contentModel)
+        }
+
         // Apply sheet modifier if the element has a sheet subview
         if presents, let sheetElement = element.subviews?["sheet"] as? any ActionUIElementBase,
-           let windowModel = ActionUIModel.shared.windowModels[windowUUID],
-           let parentModel = windowModel.viewModels[element.id],
-           let sheetModel = windowModel.viewModels[sheetElement.id] {
+           let models = presentationModels(for: sheetElement) {
             modifiedView = SheetModifierView(
                 content: AnyView(modifiedView),
                 sheetElement: sheetElement,
-                sheetModel: sheetModel,
-                parentModel: parentModel,
-                actionModel: model ?? parentModel,
+                sheetModel: models.content,
+                row: row,
+                parentModel: models.holder,
+                actionModel: model ?? models.holder,
                 windowUUID: windowUUID,
                 elementID: element.id,
                 onDismissActionID: mods.sheetOnDismissActionID
@@ -651,15 +664,14 @@ extension View: ActionUISwiftUIRenderer {
 
         // Apply fullScreenCover modifier if the element has a fullScreenCover subview
         if presents, let coverElement = element.subviews?["fullScreenCover"] as? any ActionUIElementBase,
-           let windowModel = ActionUIModel.shared.windowModels[windowUUID],
-           let parentModel = windowModel.viewModels[element.id],
-           let coverModel = windowModel.viewModels[coverElement.id] {
+           let models = presentationModels(for: coverElement) {
             modifiedView = FullScreenCoverModifierView(
                 content: AnyView(modifiedView),
                 coverElement: coverElement,
-                coverModel: coverModel,
-                parentModel: parentModel,
-                actionModel: model ?? parentModel,
+                coverModel: models.content,
+                row: row,
+                parentModel: models.holder,
+                actionModel: model ?? models.holder,
                 windowUUID: windowUUID,
                 elementID: element.id,
                 onDismissActionID: mods.fullScreenCoverOnDismissActionID
@@ -681,15 +693,14 @@ extension View: ActionUISwiftUIRenderer {
 
         // Apply popover modifier if the element has a popover subview
         if presents, let popoverElement = element.subviews?["popover"] as? any ActionUIElementBase,
-           let windowModel = ActionUIModel.shared.windowModels[windowUUID],
-           let parentModel = windowModel.viewModels[element.id],
-           let popoverModel = windowModel.viewModels[popoverElement.id] {
+           let models = presentationModels(for: popoverElement) {
             return PopoverModifierView(
                 content: AnyView(modifiedView),
                 popoverElement: popoverElement,
-                popoverModel: popoverModel,
-                parentModel: parentModel,
-                actionModel: model ?? parentModel,
+                popoverModel: models.content,
+                row: row,
+                parentModel: models.holder,
+                actionModel: model ?? models.holder,
                 windowUUID: windowUUID,
                 elementID: element.id,
                 arrowEdge: resolveEdge(mods.popoverArrowEdge),

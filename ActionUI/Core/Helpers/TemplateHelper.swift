@@ -218,6 +218,8 @@ struct TemplateHelper {
         if let selected = model.value as? [String], !selected.isEmpty, selected == oldRow {
             model.value = newRow
         }
+        ActionUIModel.shared.windowModels[windowUUID]?.rowPresentationsFollow(
+            containerID: containerID, rowIndex: index, from: oldRow, to: newRow)
         return index
     }
 

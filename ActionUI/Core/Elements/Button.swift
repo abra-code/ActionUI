@@ -69,18 +69,19 @@ extension Button {
         let actionViewPartID = model.templateContext?.rowIndex ?? 0
         let carriesModal = ["popover", "sheet", "fullScreenCover"].contains { element.subviews?[$0] != nil }
         let presents = carriesModal && ActionUIModel.shared.allows(.presentModal, windowUUID: windowUUID, viewID: actionViewID)
+        let presentation = model.presentationModel
         if presents, element.subviews?["popover"] != nil {
-            let willShow = !(model.states["popoverVisible"] as? Bool ?? false)
-            model.states["popoverVisible"] = willShow
+            let willShow = !(presentation.states["popoverVisible"] as? Bool ?? false)
+            presentation.states["popoverVisible"] = willShow
             if willShow, let popoverActionID = props.popoverActionID {
                 ActionUIModel.shared.actionHandler(popoverActionID, windowUUID: windowUUID, viewID: actionViewID, viewPartID: actionViewPartID, model: model)
             }
         }
         if presents, element.subviews?["sheet"] != nil {
-            model.states["sheetVisible"] = true
+            presentation.states["sheetVisible"] = true
         }
         if presents, element.subviews?["fullScreenCover"] != nil {
-            model.states["fullScreenCoverVisible"] = true
+            presentation.states["fullScreenCoverVisible"] = true
         }
         if let actionID = props.actionID {
             ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: actionViewID, viewPartID: actionViewPartID, model: model)

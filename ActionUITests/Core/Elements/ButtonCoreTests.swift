@@ -94,6 +94,29 @@ final class ButtonCoreTests: XCTestCase {
         XCTAssertEqual(fired.first?.viewPartID, 3)
     }
 
+    func testInATemplateRowATapWritesTheSheetFlagToTheRowsHolder() throws {
+        // A renderer that builds a row's model on every render (Apple) keeps the flag in the window.
+        let root = try ActionUIModel.shared.loadDescription(from: Data(#"""
+            {"type": "VStack", "id": 7, "children": [
+             {"type": "Button", "id": 1, "properties": {"title": "Open"},
+              "sheet": {"type": "Text", "id": 2, "properties": {"text": "Inside"}}}]}
+            """#.utf8), format: "json", windowUUID: windowUUID)
+        let element = try XCTUnwrap((root.subviews?["children"] as? [ActionUIElement])?.first)
+        let windowModel = try XCTUnwrap(ActionUIModel.shared.windowModels[windowUUID])
+        let context = TemplateContext(parentID: 7, rowIndex: 3, row: ["a"])
+        let model = ViewModel()
+        model.templateContext = context
+        model.presentationHolder = windowModel.rowPresentationModel(elementID: 1, context: context)
+        tap(element, model)
+        XCTAssertNil(model.states["sheetVisible"])
+        let holder = windowModel.rowPresentationModel(elementID: 1, context: context)
+        XCTAssertEqual(holder.states["sheetVisible"] as? Bool, true)
+        // The same row with other data is a new, closed holder.
+        let changed = windowModel.rowPresentationModel(elementID: 1, context: TemplateContext(parentID: 7, rowIndex: 3, row: ["b"]))
+        XCTAssertFalse(changed === holder)
+        XCTAssertNil(changed.states["sheetVisible"])
+    }
+
     func testRefusedContentOpensNoModalAndFiresNoPopoverAction() throws {
         ActionUIModel.shared.trustPolicy = RefusesModals()
         let (element, model) = try load(#"""

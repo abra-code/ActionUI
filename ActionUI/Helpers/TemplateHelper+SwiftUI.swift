@@ -39,6 +39,13 @@ extension TemplateHelper {
         let vm = ViewModel()
         vm.templateContext = TemplateContext(parentID: parentID, rowIndex: rowIndex, row: row)
         vm.seedProperties(substitutedProps)
+        // A carrier of a sheet, cover or popover keeps its shown flag in the window, not in this model,
+        // which the next render replaces: an open sheet stays open while the container renders again.
+        if ["popover", "sheet", "fullScreenCover"].contains(where: { template.subviews?[$0] is any ActionUIElementBase }),
+           let context = vm.templateContext,
+           let windowModel = ActionUIModel.shared.windowModels[windowUUID] {
+            vm.presentationHolder = windowModel.rowPresentationModel(elementID: template.id, context: context)
+        }
 
         // The reads of the throw-away model are not tracked: the container builds a new one on
         // every render, and a tracked read would make the container render again when a control in
