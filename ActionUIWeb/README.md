@@ -257,7 +257,8 @@ space differently from SwiftUI's stacks:
 - **Wrapped text is as wide as its room.** A Text that wraps takes the whole width it wraps in,
   where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less: a
   LabeledContent's long title leaves its content 50 wide where macOS gives it 53
-  (`labeledcontent-long-title-shares-row`).
+  (`labeledcontent-long-title-shares-row`), and a flexible Grid column beside a wrapping Text gets
+  146 of 300 where macOS gives it 148 (`grid-long-text-beside-flexible`).
 - **A LazyVGrid or LazyHGrid in a nested stack shares it differently.** The lazy grids' tracks,
   spacing, alignment and cells lay out as in SwiftUI (except a Color inside a stack in a cell,
   which takes no height where SwiftUI gives it 10, and an unframed Circle, which is 44 tall
@@ -269,11 +270,12 @@ space differently from SwiftUI's stacks:
   `hstack-nested-takes-less-than-share`), and beside a rigid view that does not fit, SwiftUI lays
   one column out for the room left and the other for the first share
   (`lazyvgrid-in-hstack-before-fixed`).
-- **A Grid's wrapping Text keeps its whole line.** Flexible columns and rows, Spacers, Dividers
-  and Groups in a Grid lay out as in SwiftUI (a Divider with padding, a frame or a background
-  still takes no room), but a wrapping Text's column takes the Text's whole line before a flexible
-  column gets a share, where SwiftUI shares the width between them
-  (`grid-long-text-beside-flexible`).
+- **A Grid shares its width evenly among its Text columns.** Flexible columns and rows, wrapping
+  Text, Spacers, Dividers and Groups in a Grid lay out as in SwiftUI, but every column holding a
+  Text beside a flexible column is offered the same share, where SwiftUI hands a short Text's
+  unused share on to the next (a short Text, a long Text and a filling Color are 59, 95 and 130
+  wide on the web, 60, 110 and 114 on macOS), a column of views with a `maxWidth` takes a share
+  too instead of its cap, and a Divider with padding, a frame or a background still takes no room.
 - **A non-uniform scale with a rotation** scales before it rotates (CSS's order for the
   independent `rotate` and `scale` properties), where SwiftUI rotates first. Each alone, and a
   uniform scale with a rotation, match.

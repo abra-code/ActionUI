@@ -873,9 +873,22 @@ function markGridTracks(node) {
         // A negative spacing is 0, as a negative CSS gap was: a negative track size would drop the whole template.
         const gaps = list.slice(1).map((track, i) => (!spacing.given && (track.spacersOnly || list[i].spacersOnly) ? 0 : Math.max(spacing.value, 0)));
         const flexible = list.some((track) => track.flexible);
+        // Beside a flexible column, a column sized by its content (a Text that wraps) is offered an even share of
+        // what the fixed columns leave, as a stack offers its children, and takes at most that: SwiftUI wraps the Text
+        // in its share and gives the flexible column the rest (measured on macOS: grid-long-text-beside-flexible, the
+        // Color 148 of 300 beside the Text, where an auto track took the Text's whole line and left it 0).
+        const sized = (track) => a === "w" && flexible && !track.flexible && track.extents.some((e) => e.kind === "unknown");
+        let share = "";
+        if (list.some(sized)) {
+            const sharing = list.filter((track) => track.flexible || sized(track)).length;
+            const fixedTotal = list.filter((track) => !track.flexible && !sized(track))
+                .reduce((sum, track) => sum + track.extents.reduce((most, e) => Math.max(most, e.value ?? 0), 0), 0)
+                + gaps.reduce((sum, gap) => sum + gap, 0);
+            share = `fit-content(calc((100% - ${fixedTotal}px) / ${sharing}))`;
+        }
         const template = list.flatMap((track, i) => [
             ...(i > 0 ? [`${gaps[i - 1]}px`] : []),
-            track.flexible ? "minmax(0, 1fr)" : "auto",
+            track.flexible ? "minmax(0, 1fr)" : sized(track) ? share : "auto",
         ]).join(" ");
         if (a === "w") node.style.gridTemplateColumns = template || "auto";
         else node.style.gridTemplateRows = template;
