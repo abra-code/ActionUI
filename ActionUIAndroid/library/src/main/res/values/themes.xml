@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window theme for an app's activities that show ActionUI content: light here, dark in
+         values-night, so the window and the launch screen follow the system's mode as ActionUITheme does.
+         The window's color is Material's standard background, which ActionUITheme's content is drawn on,
+         so the launch shows no change of color. -->
+    <style name="Theme.ActionUI" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/actionui_window_background</item>
+    </style>
+    <color name="actionui_window_background">#FFFEF7FF</color>
+</resources>

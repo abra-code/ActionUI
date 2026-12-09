@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="Guest Test" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <application android:label="Guest Test" android:theme="@style/Theme.ActionUI">
         <!-- The shell: it loads libguest_c_demo.so and calls guest_start (guest_c_demo.c). -->
         <activity
             android:name="com.abracode.actionui.guest.ActionUIGuestActivity"

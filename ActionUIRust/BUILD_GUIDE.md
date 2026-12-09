@@ -267,6 +267,8 @@ The start function is the one an iOS app calls: `#[unsafe(no_mangle)] pub extern
   <meta-data android:name="com.abracode.actionui.guest.start" android:value="my_app_start" />   <!-- default: guest_start -->
   ```
 
+  Give the application or the activity `android:theme="@style/Theme.ActionUI"`, from ActionUI's library: its window is light or dark with the system's mode, as the content is.
+
 - **The window's JSON:** among the app's assets. `present_window_from_resource("Root.json", ...)` finds it there. JSON the Rust code presents as a sheet can be built into the library with `include_str!`.
 - **Tests:** an instrumented Compose test of `ActionUIGuestActivity` reaches the Rust handlers through every tap; the example's `ShoppingListTest` is one.
 

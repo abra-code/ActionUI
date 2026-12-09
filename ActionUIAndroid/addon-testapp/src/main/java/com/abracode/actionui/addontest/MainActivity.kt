@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.ActionUI
+import com.abracode.actionui.ActionUITheme
 import com.abracode.actionui.Common.ActionUIModel
 
 /**
@@ -82,7 +83,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddOnTestApp() {
-    MaterialTheme {
+    ActionUITheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             val context = LocalContext.current
             val jsonNames = remember {
