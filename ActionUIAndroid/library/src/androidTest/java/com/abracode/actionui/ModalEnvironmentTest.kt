@@ -18,6 +18,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -190,5 +192,83 @@ class ModalEnvironmentTest {
         assertFalse("the button does not take its carrier's tint", button.contains(green))
         assertTrue("the button is in the accent color", button.contains(primary))
         insideButton().assertIsEnabled()
+    }
+
+    // Hidden state and text selection start fresh in a modal (measured on iOS 27.2: a sheet, and an iPad popover,
+    // from a hidden view shows and works; an ancestor's textSelection does not reach it).
+
+    @Test
+    fun aSheetFromAHiddenAreaIsInteractive() {
+        show("""{"type": "VStack", "id": 1, "properties": {"hidden": true}, "children": [
+            {"type": "Button", "id": 2, "properties": {"title": "Anchor", "actionID": "a"}, "sheet": $inside}]}""",
+            "modal-env-hidden-sheet", "sheetVisible")
+        insideButton().assertIsEnabled()
+    }
+
+    @Test
+    fun aPopoverFromAHiddenCarrierIsInteractive() {
+        show("""{"type": "VStack", "id": 1, "children": [{"type": "Button", "id": 2,
+            "properties": {"title": "Anchor", "actionID": "a", "hidden": true}, "popover": $inside}]}""",
+            "modal-env-hidden-popover", "popoverVisible")
+        insideButton().assertIsEnabled()
+    }
+
+    @Test
+    fun aSheetFromAHiddenAndDisabledAreaKeepsTheDisabledState() {
+        show("""{"type": "VStack", "id": 1, "properties": {"hidden": true, "disabled": true}, "children": [
+            {"type": "Button", "id": 2, "properties": {"title": "Anchor", "actionID": "a"}, "sheet": $inside}]}""",
+            "modal-env-hidden-disabled-sheet", "sheetVisible")
+        insideButton().assertIsNotEnabled()
+    }
+
+    @Test
+    fun anOpenSheetFollowsRuntimeHiddenAndDisabledWritesAroundItsCarrier() {
+        val window = "modal-env-runtime-disabled-${System.nanoTime()}"
+        show("""{"type": "VStack", "id": 1, "children": [
+            {"type": "Button", "id": 2, "properties": {"title": "Anchor", "actionID": "a"}, "sheet": $inside}]}""",
+            window, "sheetVisible")
+        insideButton().assertIsEnabled()
+        rule.runOnIdle { ActionUIModel.setElementProperty(window, 1, "hidden", true) }
+        rule.waitForIdle()
+        insideButton().assertIsEnabled()
+        rule.runOnIdle { ActionUIModel.setElementProperty(window, 1, "disabled", true) }
+        rule.waitForIdle()
+        insideButton().assertIsNotEnabled()
+        rule.runOnIdle { ActionUIModel.setElementProperty(window, 1, "disabled", false) }
+        rule.waitForIdle()
+        insideButton().assertIsEnabled()
+    }
+
+    /** Whether a long press on [text] changes how it looks: selected text is highlighted. */
+    private fun selectsOnLongPress(text: String): Boolean {
+        val before = rule.onNodeWithText(text).captureToImage().toPixelMap()
+        rule.onNodeWithText(text).performTouchInput { longClick() }
+        rule.waitForIdle()
+        val after = rule.onNodeWithText(text).captureToImage().toPixelMap()
+        if (before.width != after.width || before.height != after.height) return true
+        for (x in 0 until before.width) for (y in 0 until before.height) if (before[x, y] != after[x, y]) return true
+        return false
+    }
+
+    @Test
+    fun anAncestorsTextSelectionDoesNotReachAPopover() {
+        show("""{"type": "VStack", "id": 1, "properties": {"textSelection": "enabled"}, "children": [
+            {"type": "Text", "id": 3, "properties": {"text": "Text outside"}},
+            {"type": "Button", "id": 2, "properties": {"title": "Anchor", "actionID": "a"}, "popover": $inside}]}""",
+            "modal-env-selection-popover", "popoverVisible")
+        assertFalse("the popover's text is not selectable", selectsOnLongPress("Text inside"))
+    }
+
+    @Test
+    fun anAncestorsTextSelectionReachesTheTextInThePage() {
+        // The control for the test above: the same long press does select text the setting reaches.
+        rule.setContent {
+            Box(Modifier.size(300.dp, 300.dp)) {
+                ActionUI.Render("""{"type": "VStack", "id": 1, "properties": {"textSelection": "enabled"}, "children": [
+                    {"type": "Text", "id": 3, "properties": {"text": "Text outside"}}]}""", windowUUID = "modal-env-selection-page")
+            }
+        }
+        rule.waitForIdle()
+        assertTrue("the page's text is selectable", selectsOnLongPress("Text outside"))
     }
 }

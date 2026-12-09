@@ -1,5 +1,6 @@
 package com.abracode.actionui.Helpers
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -105,6 +106,9 @@ fun ProvideReactiveEnvironment(
     val tintName = properties?.stringProperty("tint")
     val disabled = disabledLocalOverride(properties, logger)
     val input = inputEnabledLocalOverride(properties)
+    // `disabled` alone. No logger: disabledLocalOverride warns about a bad value (except on a hidden element, which it
+    // returns for before reading `disabled`, as before this local).
+    val disabledOnly = if (properties != null && resolveDisabled(properties) == true) false else null
     // Read only when a color name is actually present to resolve. MaterialTheme.colorScheme
     // is a @ReadOnlyComposable (it emits no group), so this conditional read is legal, keeps
     // the shape stable, and lets a color name (incl. semantic names like "secondary"/"link")
@@ -119,6 +123,7 @@ fun ProvideReactiveEnvironment(
             resolveStyleColor(tintName, "tint", scheme, logger)?.let { add(LocalActionUITint provides it) }
         }
         disabled?.let { add(LocalActionUIEnabled provides it) }
+        disabledOnly?.let { add(LocalActionUIEnabledIgnoringHidden provides it) }
         input?.let { add(LocalActionUIInputEnabled provides it) }
         if (pendingSegment != null) {
             add(LocalPendingControlGroupSegment provides null)
@@ -135,7 +140,8 @@ fun ProvideReactiveEnvironment(
  * The environment a sheet, full-screen cover or popover takes from the views around the element that presents it,
  * as on iOS: SwiftUI attaches the modal outside the element's own modifiers, so the modal takes its ancestors'
  * foregroundStyle, tint, font and disabled state, and not the element's own (measured on iOS 27.2; the control
- * styles are environment values in SwiftUI too, carried the same way). Recorded on the element's model
+ * styles are environment values in SwiftUI too, carried the same way). Hidden state and text selection start
+ * fresh in a modal (measured the same way): its content is interactive and not selectable unless it says so. Recorded on the element's model
  * (ViewModel.modalEnvironment) where the element is composed, outside its own environment; given to the
  * modal's content by [ProvideModalEnvironment]. Layout locals (a stack's axis, a ControlGroup segment) are left
  * out: the modal's content is not laid out in the element's parent.
@@ -162,7 +168,7 @@ internal fun currentModalEnvironment(ownProperties: JsonObject?): ModalEnvironme
     return ModalEnvironment(
         foreground = if (LocalActionUIForegroundStyled.current) LocalContentColor.current else null,
         tint = LocalActionUITint.current,
-        enabled = LocalActionUIEnabled.current,
+        enabled = LocalActionUIEnabledIgnoringHidden.current,
         textStyle = around?.textStyle ?: LocalTextStyle.current,
         labelsHidden = around?.labelsHidden ?: LocalActionUILabelsHidden.current,
         buttonStyle = if (around != null) around.buttonStyle else LocalActionUIButtonStyle.current,
@@ -174,20 +180,25 @@ internal fun currentModalEnvironment(ownProperties: JsonObject?): ModalEnvironme
  * Gives a modal's content the [environment] recorded around its carrier. Before the carrier was first composed
  * (null), the content keeps what is in force where the modal is composed, without a foregroundStyle. One
  * provider in both cases (the class note: one shape), so an environment that changes while the modal is open
- * keeps the modal's content.
+ * keeps the modal's content. In both cases the content starts with input on and text selection off (a hidden or
+ * selectable carrier's popover is composed inside the carrier), as on iOS.
  */
 @Composable
 internal fun ProvideModalEnvironment(environment: ModalEnvironment?, content: @Composable () -> Unit) {
     val foreground = environment?.foreground
+    val enabled = environment?.enabled ?: LocalActionUIEnabledIgnoringHidden.current
     CompositionLocalProvider(
         LocalContentColor provides (foreground ?: LocalContentColor.current),
         LocalActionUIForegroundStyled provides (foreground != null),
         LocalActionUITint provides (if (environment != null) environment.tint else LocalActionUITint.current),
-        LocalActionUIEnabled provides (environment?.enabled ?: LocalActionUIEnabled.current),
+        LocalActionUIEnabled provides enabled,
+        LocalActionUIEnabledIgnoringHidden provides enabled,
+        LocalActionUIInputEnabled provides true,
         LocalTextStyle provides (environment?.textStyle ?: LocalTextStyle.current),
         LocalActionUILabelsHidden provides (environment?.labelsHidden ?: LocalActionUILabelsHidden.current),
         LocalActionUIButtonStyle provides (if (environment != null) environment.buttonStyle else LocalActionUIButtonStyle.current),
         LocalActionUIControlSize provides (if (environment != null) environment.controlSize else LocalActionUIControlSize.current),
-        content = content,
-    )
+    ) {
+        DisableSelection(content)
+    }
 }
