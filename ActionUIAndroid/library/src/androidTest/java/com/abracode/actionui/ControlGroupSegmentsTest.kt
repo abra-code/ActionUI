@@ -120,8 +120,8 @@ class ControlGroupSegmentsTest {
         rule.onNodeWithText("Nope", useUnmergedTree = true).assertExists()
     }
 
-    // The segment look reaches the group's own Button alone: a Button in its overlay is an ordinary
-    // filled Material button, not an outlined segment.
+    // The segment look reaches the group's own Button alone: a borderedProminent Button in its overlay
+    // is an ordinary filled Material button, not an outlined segment.
     @Test
     fun aButtonInASegmentsOverlayIsAnOrdinaryButton() {
         var primary = Color.Unspecified
@@ -132,7 +132,7 @@ class ControlGroupSegmentsTest {
             Box(Modifier.size(300.dp, 200.dp).consumeWindowInsets(WindowInsets.safeDrawing).testTag("root")) {
                 ActionUI.Render("""{"type": "ControlGroup", "id": 1, "children": [
                     {"type": "Button", "id": 2, "properties": {"title": "Outer", "actionID": "a"},
-                     "overlay": {"type": "Button", "id": 3, "properties": {"title": "Inner", "actionID": "b"}}}]}""",
+                     "overlay": {"type": "Button", "id": 3, "properties": {"title": "Inner", "buttonStyle": "borderedProminent", "actionID": "b"}}}]}""",
                     windowUUID = "control-group-overlay")
             }
         }

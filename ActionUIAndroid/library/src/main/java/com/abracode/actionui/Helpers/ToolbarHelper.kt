@@ -327,11 +327,13 @@ fun ToolbarHost(
  * the registry.
  *
  * **Why `Button` is special-cased instead of built through the registry.** The
- * registered `Button` renders a filled `M3Button` - a colored pill, which is the
- * wrong widget inside an app bar, where actions are borderless and inherit the
- * bar's colors. SwiftUI restyles a toolbar `Button` the same way but invisibly,
- * through the environment's implicit button style; Compose has no equivalent
- * (`M3Button` hard-codes its container colors), so the chrome host must build a
+ * registered `Button` draws in the inherited `buttonStyle` (`bordered` or
+ * `borderedProminent` give a colored pill) and draws an icon-only button as a
+ * `TextButton`, which are the wrong widgets inside an app bar, where actions are
+ * borderless `IconButton`s or text and inherit the bar's colors. SwiftUI restyles
+ * a toolbar `Button` the same way but invisibly, through the environment's
+ * implicit button style; Compose has no equivalent (each Material button
+ * hard-codes its colors), so the chrome host must build a
  * different composable. Here - as in `MenuChild`, where a `Button` child becomes
  * a `DropdownMenuItem` - a `Button` is a semantic action declaration (title /
  * icon / `actionID`) whose presentation the host context owns; the registry
