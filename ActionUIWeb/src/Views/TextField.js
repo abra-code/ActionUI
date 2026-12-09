@@ -83,11 +83,13 @@ register("TextField", {
             });
         }
 
-        // Optional leading label, shown when "title" is present (Form-style).
-        // In a Form row the label is kept when empty: on macOS it still makes the Form's label column
-        // (ModifierResolver.placeFormRows). Hidden labels (labelsHidden) leave the title as the accessible name only.
-        if (ctx.labelsHidden) {
+        // The title is a leading label only inside a Form (at any depth), as on macOS. In a Form row the label is kept
+        // when empty: it still makes the Form's label column (ModifierResolver.placeFormRows). Outside a Form the title
+        // shows nowhere: it is the accessible name, and the placeholder when there is no prompt. In a Form, hidden labels
+        // (labelsHidden) leave the title as the accessible name only.
+        if (ctx.labelsHidden || !ctx.inForm) {
             if (properties.title) input.setAttribute("aria-label", properties.title);
+            if (!ctx.inForm && !properties.prompt && properties.title) input.placeholder = properties.title;
             return input;
         }
         if (properties.title || ctx.viewInFormRow) {

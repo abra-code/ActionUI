@@ -70,6 +70,9 @@ export function buildFlatChildren(mount, element, ctx, options = {}) {
         // The type of the view an inserted child is placed in, as its siblings' contexts carry it
         // (ctx.parentType), so a Section the host inserts in a stack lays out as the built ones do.
         binding.parentType = ctx.parentType;
+        // And what its siblings learn from the views above them: whether they are in a Form (a TextField's title is a
+        // label there), are its rows, and have their labels hidden.
+        binding.environment = { inForm: ctx.inForm, formRows: ctx.formRows, labelsHidden: ctx.labelsHidden };
         ctx.model.bindContainer(element.id, options.container ?? "children", binding);
     }
 }

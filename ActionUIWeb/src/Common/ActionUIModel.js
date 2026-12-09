@@ -58,7 +58,7 @@ export class ActionUIModel {
         this.actionDispatcher = null;   // set by Application
         // Render context for runtime mutations — set once the window is presented.
         this.rootNode = null;           // the window's root DOM node (the id registry)
-        this.buildFn = null;            // (element, parentType?) => HTMLElement, the registry recursion
+        this.buildFn = null;            // (element, parentType?, environment?) => HTMLElement, the registry recursion
         this.rootElementId = null;      // guards against removing the root
         // Pull-to-refresh safety net (ms): a refresh whose client never signals
         // completion ends after this delay so the indicator cannot hang. Mirrors
@@ -392,7 +392,7 @@ export class ActionUIModel {
         // element to synthesize their own structure (a tab strip + panel, a menu
         // item), so the model skips the default build and hands them the element;
         // they build what they need through their own closed-over render context.
-        const node = binding.interpretive ? null : this.buildFn(element, binding.parentType);
+        const node = binding.interpretive ? null : this.buildFn(element, binding.parentType, binding.environment);
         binding.insert(node, element.id, index, element);
         // The `transition` modifier: a freshly-inserted node plays its entrance (TransitionModifier.js).
         // Removal/exit is instant - the diff drops the node (documented divergence from Apple).

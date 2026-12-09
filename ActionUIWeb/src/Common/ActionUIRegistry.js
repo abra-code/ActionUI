@@ -77,6 +77,8 @@ export function buildElementView(element, ctx) {
         viewInFormRow: ctx.formRows === true,
         // labelsHidden reaches the view's own label and every one inside it, as SwiftUI's environment value does.
         labelsHidden: ctx.labelsHidden === true || properties.labelsHidden === true,
+        // Inside a Form, at any depth, a TextField's title is a label (macOS); outside one it shows nowhere.
+        inForm: ctx.inForm === true || element.type === "Form",
         formRows: element.type === "Form" || ((element.type === "Section" || element.type === "Group") && ctx.formRows === true),
     };
     childCtx.build = (child) => buildElementView(child, childCtx);
@@ -127,7 +129,10 @@ export function buildElementView(element, ctx) {
     // Element-level presentation modifiers (sheet / fullScreenCover / popover):
     // attaches the presented surface + its visibility state binding to the carrier
     // node. A no-op unless one of those subviews is declared.
-    applyPresentationModifiers(node, element, properties, ctx);
+    // A sheet, cover or popover is its own window: its content is in no Form, even when the carrier is.
+    const presentedCtx = ctx.inForm || ctx.formRows ? { ...ctx, inForm: false, formRows: false } : ctx;
+    if (presentedCtx !== ctx) presentedCtx.build = (child) => buildElementView(child, presentedCtx);
+    applyPresentationModifiers(node, element, properties, presentedCtx);
     // Pull-to-refresh (List / ScrollView, which opt in via `construction.refreshable`):
     // wraps the scroll viewport in an indicator + pull gesture when the element carries
     // an `onRefreshActionID`. Innermost of the wrappers so the indicator sits inside any

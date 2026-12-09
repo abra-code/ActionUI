@@ -207,9 +207,10 @@ export class Window {
         // (insertElement, insertRow, presentModal) is the host's, whatever the window's
         // JSON is.
         const hostCtx = { ...ctx, origin: HOST_ORIGIN };
-        // An inserted element is placed in a container of the given type (ActionUIModel.insertElement).
-        hostCtx.build = (element, parentType) =>
-            buildElementView(element, parentType === undefined ? hostCtx : { ...hostCtx, parentType });
+        // An inserted element is placed in a container of the given type, and learns what its siblings learned from the
+        // views above them (inForm, formRows, labelsHidden: ActionUIModel.insertElement, InsertionHelper).
+        hostCtx.build = (element, parentType, environment) =>
+            buildElementView(element, parentType === undefined && environment === undefined ? hostCtx : { ...hostCtx, ...environment, parentType });
         this.model.setRenderContext(this.rootNode, hostCtx.build, this.rootElement.id);
         container.replaceChildren(this.rootNode);
         // Page-lifecycle action hooks declared on the root of the window's JSON
