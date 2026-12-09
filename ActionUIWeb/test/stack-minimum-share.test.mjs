@@ -58,3 +58,11 @@ test("a nested filling HStack holding a text field, Table or horizontal ScrollVi
     assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-hstack\.aui-expands-w${holds},`));
     assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-group > \.aui-hstack\.aui-expands-w${holds} \{ min-width: 0; \}`));
 });
+
+// A text field shares from 0, not from its default width (measured on macOS: 196 and 196 of 400 beside a Color), and so
+// does one with a title (its label wrapper) or padding (its frame box), at the specificity of a field alone (:where).
+test("a text field in an HStack starts from 0, not in a horizontal ScrollView", () => {
+    const field = String.raw`:is\(\.aui-textfield, \.aui-securefield, \.aui-labeled-field:where\(:has\(> :is\(\.aui-textfield, \.aui-securefield\)\)\), \.aui-frame-box:where\(:has\(> :is\(\.aui-textfield, \.aui-securefield\), > \.aui-labeled-field > :is\(\.aui-textfield, \.aui-securefield\)\)\)\)`;
+    assert.match(css, new RegExp(String.raw`\.aui-hstack > ${field}\.aui-expands-w${notInScroll},`));
+    assert.match(css, new RegExp(String.raw`\.aui-hstack > \.aui-group > ${field}\.aui-expands-w${notInScroll} \{ flex-basis: 0; \}`));
+});

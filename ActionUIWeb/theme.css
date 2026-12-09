@@ -284,6 +284,13 @@
    share and its content shrinks in it. */
 .aui-hstack > .aui-hstack.aui-expands-w:has(.aui-textfield, .aui-securefield, .aui-table-scroll, .aui-scroll:not(.aui-scroll-vertical)),
 .aui-hstack > .aui-group > .aui-hstack.aui-expands-w:has(.aui-textfield, .aui-securefield, .aui-table-scroll, .aui-scroll:not(.aui-scroll-vertical)) { min-width: 0; }
+/* A text field shares an HStack evenly with the views that fill it, as SwiftUI's does, not from its default width
+   (measured on macOS: 196 and 196 of 400 beside a Color, where flex-basis auto gave 287 and 105; 133 each between two
+   Colors), and so does one with a title (its label wrapper) or with padding (its frame box): 196 and 196 too. The
+   :where keeps the specificity a field alone has, under the LazyHStack rule. Not inside a horizontal ScrollView, where
+   SwiftUI gives each child its ideal width. */
+.aui-hstack > :is(.aui-textfield, .aui-securefield, .aui-labeled-field:where(:has(> :is(.aui-textfield, .aui-securefield))), .aui-frame-box:where(:has(> :is(.aui-textfield, .aui-securefield), > .aui-labeled-field > :is(.aui-textfield, .aui-securefield)))).aui-expands-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)),
+.aui-hstack > .aui-group > :is(.aui-textfield, .aui-securefield, .aui-labeled-field:where(:has(> :is(.aui-textfield, .aui-securefield))), .aui-frame-box:where(:has(> :is(.aui-textfield, .aui-securefield), > .aui-labeled-field > :is(.aui-textfield, .aui-securefield)))).aui-expands-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) { flex-basis: 0; }
 .aui-hstack > .aui-expands-h, .aui-hstack > .aui-group > .aui-expands-h { align-self: stretch; }
 .aui-zstack > .aui-expands-w, .aui-zstack > .aui-group > .aui-expands-w, .aui-frame-box > .aui-expands-w { justify-self: stretch; }
 .aui-zstack > .aui-expands-h, .aui-zstack > .aui-group > .aui-expands-h, .aui-frame-box > .aui-expands-h { align-self: stretch; }
