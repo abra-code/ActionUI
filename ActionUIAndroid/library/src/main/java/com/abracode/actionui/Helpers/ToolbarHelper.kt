@@ -14,6 +14,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
@@ -324,7 +326,11 @@ fun ToolbarHost(
                 BottomAppBar { buckets.bottom.forEach { RenderChrome(it, logger, around) } }
             }
         },
-    ) { inner -> body(inner) }
+    ) { inner ->
+        // The Scaffold's Surface sets its own content color; a foregroundStyle around the screen still reaches the
+        // page, as on iOS. One provider in both cases, so a runtime style change keeps the page's composition.
+        CompositionLocalProvider(LocalContentColor provides (around.foreground ?: LocalContentColor.current)) { body(inner) }
+    }
 }
 
 /**
@@ -403,7 +409,7 @@ private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger, aroun
             actionID?.let { dispatch.fire(it, viewID = element.id, viewPartID = 0) }
             Unit
         }
-        val button: @Composable (Modifier) -> Unit = { modifier -> ChromeButton(iconSource, title, imageScale, contentDescription, enabled, onClick, modifier, logger) }
+        val button: @Composable (Modifier) -> Unit = { modifier -> ChromeButton(iconSource, title, imageScale, contentDescription, enabled, onClick, modifier, logger, around) }
         val builder = if (element.popover != null) ActionUIRegistry.lookup(element.type) else null
         if (builder != null) {
             // The popover anchors to the button, as PopoverHelper does for a Button in the page; the Button's own
@@ -414,13 +420,22 @@ private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger, aroun
         }
     } else {
         val builder = ActionUIRegistry.lookup(element.type) ?: return
-        ProvideTextStyleEnvironment(element.properties, logger) {
-            builder.BuildViewWithModifiers(element, Modifier)
+        // A foregroundStyle around the toolbar's carrier colors a custom item's text, as on iOS, over the bar's own
+        // content color; one provider in both cases, so a runtime style change keeps the item's composition.
+        CompositionLocalProvider(LocalContentColor provides (around.foreground ?: LocalContentColor.current)) {
+            ProvideTextStyleEnvironment(element.properties, logger) {
+                builder.BuildViewWithModifiers(element, Modifier)
+            }
         }
     }
 }
 
-/** A toolbar Button's Material widget: an [IconButton] for an icon alone, else a [TextButton] (RenderChrome). */
+/**
+ * A toolbar Button's Material widget: an [IconButton] for an icon alone, else a [TextButton] (RenderChrome). Material's
+ * colors by default; an explicit style around the toolbar's carrier ([around]) colors them as on iOS 27.2 (measured):
+ * a foregroundStyle colors buttons with a title (text buttons), a tint colors icon-only buttons. A button with an icon
+ * and a title shows its title on Android, so it counts as a text button.
+ */
 @Composable
 private fun ChromeButton(
     iconSource: ImageSource?,
@@ -431,9 +446,12 @@ private fun ChromeButton(
     onClick: () -> Unit,
     modifier: Modifier,
     logger: ActionUILogger,
+    around: ModalEnvironment,
 ) {
     if (iconSource != null && title.isEmpty()) {
-        IconButton(onClick = onClick, enabled = enabled, modifier = modifier) {
+        val tint = around.tint
+        val colors = if (tint != null) IconButtonDefaults.iconButtonColors(contentColor = tint) else IconButtonDefaults.iconButtonColors()
+        IconButton(onClick = onClick, enabled = enabled, modifier = modifier, colors = colors) {
             LabelIcon(
                 source = iconSource,
                 imageScale = imageScale,
@@ -443,7 +461,9 @@ private fun ChromeButton(
             )
         }
     } else {
-        TextButton(onClick = onClick, enabled = enabled, modifier = modifier) {
+        val foreground = around.foreground
+        val colors = if (foreground != null) ButtonDefaults.textButtonColors(contentColor = foreground) else ButtonDefaults.textButtonColors()
+        TextButton(onClick = onClick, enabled = enabled, modifier = modifier, colors = colors) {
             val iconDrawn = LabelIcon(
                 source = iconSource,
                 imageScale = imageScale,
