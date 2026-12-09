@@ -88,6 +88,20 @@ test("LazyVStack template: truncation drops the tail", () => {
     assert.equal(inner.children.length, 1);
 });
 
+test("LazyVStack template: a rows change leaves an overlay appended to it (a root view) in place", () => {
+    const { model, inner } = build(
+        { type: "LazyVStack", id: 203, properties: {}, template: TEXT_TEMPLATE }, "aui-lazyvstack");
+    model.setElementState(203, "content", [["a"], ["b"]]);
+    const toast = document.createElement("div");
+    toast.className = "aui-overlay aui-toast";
+    inner.appendChild(toast);
+    model.setElementState(203, "content", [["a"], ["b"], ["c"]]);
+    assert.ok(inner.children.includes(toast), "an append keeps the overlay");
+    model.setElementState(203, "content", [["x"]]);
+    assert.ok(inner.children.includes(toast), "a rebuild keeps the overlay");
+    assert.equal(inner.children.length, 2);
+});
+
 test("LazyVStack template: a mid-list edit rebuilds from the change, keeps the prefix", () => {
     const { model, inner } = build(
         { type: "LazyVStack", id: 202, properties: {}, template: TEXT_TEMPLATE }, "aui-lazyvstack");

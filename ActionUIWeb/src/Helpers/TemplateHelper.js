@@ -189,12 +189,17 @@ export function buildTemplateRow(template, row, rowIndex, parentID, ctx) {
 // first change.
 export function renderTemplateRows(node, element, template, ctx) {
     let rows = [];
+    // The instances, tracked rather than read from node.children: the window's root view also holds the overlays
+    // appended to it (a sheet, an alert, a toast: aui-overlay), which a rows change must leave in place.
+    const instances = [];
     const applyRows = (next) => {
         next = Array.isArray(next) ? next : [];
         const keep = commonRowPrefix(rows, next);
-        while (node.children.length > keep) node.children[node.children.length - 1].remove();
+        for (const stale of instances.splice(keep)) stale.remove();
         for (let index = keep; index < next.length; index++) {
-            node.appendChild(buildTemplateRow(template, next[index], index, element.id, ctx));
+            const instance = buildTemplateRow(template, next[index], index, element.id, ctx);
+            node.appendChild(instance);
+            instances.push(instance);
         }
         rows = next;
     };

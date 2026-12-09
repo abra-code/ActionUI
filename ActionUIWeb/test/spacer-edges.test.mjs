@@ -135,3 +135,10 @@ test("a stack's known length counts no gap beside a framed Spacer", () => {
 test("a ZStack's only Spacer keeps its minimum length", () => {
     assert.match(css, /\.aui-zstack > \.aui-spacer:only-child \{ min-width: var\(--aui-spacer-min, 8px\); min-height: var\(--aui-spacer-min, 8px\); \}/);
 });
+
+// A sheet, an alert, a popover or a toast is appended to the window's root view after its views (aui-overlay, out of
+// flow), so a Spacer that ends a root stack is no longer :last-child; the rule that takes its gap away must skip them.
+test("a Spacer that ends a stack takes no gap after it even with an overlay appended", () => {
+    assert.match(css, /\.aui-vstack\.aui-default-spacing > :is\(\.aui-spacer, \.aui-spacer-bottom\):nth-last-child\(1 of :not\(\.aui-overlay\)\) \{ margin-block-end: 0; \}/);
+    assert.match(css, /\.aui-hstack\.aui-default-spacing > :is\(\.aui-spacer, \.aui-spacer-trailing\):nth-last-child\(1 of :not\(\.aui-overlay\)\) \{ margin-inline-end: 0; \}/);
+});
