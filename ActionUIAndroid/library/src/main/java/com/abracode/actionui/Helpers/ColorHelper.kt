@@ -109,8 +109,9 @@ internal fun isDarkScheme(colorScheme: ColorScheme): Boolean = colorScheme.surfa
  * SwiftUI's hierarchical content levels (`primary`..`quinary`) are *translucent
  * grays over the content color*; Apple's `fill.*` are likewise translucent grays;
  * Apple's `background.*` are *opaque layered surfaces*. So:
- *   * the content levels map to `onSurface`/`onSurfaceVariant` at decreasing
- *     alpha (the iOS label-opacity ladder: 1.0 / ~0.6 / ~0.3 / ~0.18 / ~0.10),
+ *   * the content levels map to `onSurface` at decreasing alpha (the iOS
+ *     label-opacity ladder: 1.0 / 0.6 / 0.3 / 0.18 / 0.10; iOS's secondaryLabel is
+ *     its label gray at 60%), so `secondary` text reads as light a gray as on iOS,
  *   * the `fill.*` levels map to `onSurface` at the iOS fill-opacity ladder
  *     (~0.20 / 0.16 / 0.12 / 0.08) - the alpha-over-onSurface form tracks the
  *     iOS translucent grays more faithfully than the opaque `surfaceContainer*`
@@ -132,14 +133,14 @@ internal fun resolveSemanticColor(name: String, colorScheme: ColorScheme): Color
     return when (name.trim().lowercase()) {
         // ---- Hierarchical content levels (translucent over onSurface) ----
         "primary"                 -> colorScheme.onSurface
-        "secondary"               -> colorScheme.onSurfaceVariant
-        "tertiary"                -> colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+        "secondary"               -> colorScheme.onSurface.copy(alpha = 0.6f)
+        "tertiary"                -> colorScheme.onSurface.copy(alpha = 0.3f)
         "quaternary"              -> colorScheme.onSurface.copy(alpha = 0.18f)
         "quinary"                 -> colorScheme.onSurface.copy(alpha = 0.10f)
         // ---- foreground.* == the content levels (foreground is the primary style) ----
         "foreground"              -> colorScheme.onSurface
-        "foreground.secondary"    -> colorScheme.onSurfaceVariant
-        "foreground.tertiary"     -> colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+        "foreground.secondary"    -> colorScheme.onSurface.copy(alpha = 0.6f)
+        "foreground.tertiary"     -> colorScheme.onSurface.copy(alpha = 0.3f)
         "foreground.quaternary"   -> colorScheme.onSurface.copy(alpha = 0.18f)
         // ---- Opaque layered surfaces -> Material surface-container tonal roles ----
         "background"              -> colorScheme.surface
