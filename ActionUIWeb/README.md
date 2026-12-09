@@ -227,13 +227,17 @@ space differently from SwiftUI's stacks:
   and the spacing as in SwiftUI, but a view of fixed size stays where it is; SwiftUI moves one
   aligned to a leading inset's edge to the element's edge, while it leaves a centered one and a
   bottom-aligned one under a bottom inset in place (`ignoressafearea-fixed-at-edges`).
-- **A stack holding a Text has no size limit.** A stack whose children all stop growing
-  somewhere (a frame's `maxWidth`, a fixed size) stops growing there too, as in SwiftUI. A Text's
-  size depends on its font and the width it wraps at, so a stack that holds one is never given a
-  limit, and it grows where SwiftUI's stops (a titled LabeledContent with a child framed to
-  `maxHeight` 20 is 38 tall in a 60-tall VStack, against SwiftUI's 20; a titled GroupBox holding
-  a Color framed to `maxWidth` 100 takes 166 of a 300-wide HStack beside a Color, against
-  SwiftUI's 110, `groupbox-titled-capped-in-hstack`).
+- **A stack holding a Text has no height limit.** A stack whose children all stop growing
+  somewhere (a frame's `maxHeight`, a fixed size) stops growing there too, as in SwiftUI, and
+  across its width so does one holding a Text beside them. A Text's height is known only after it
+  wraps, and a tall Text or Button keeps its height past such a limit in SwiftUI, so across its
+  height a stack holding one is never given a limit and grows where SwiftUI's stops (a titled
+  LabeledContent with a child framed to `maxHeight` 20 is 38 tall in a 60-tall VStack, against
+  SwiftUI's 20).
+- **A capped stack in a padded box can spill out of it.** A stack held to its children's width
+  limit is still as wide as a Button or a long word in it, as in SwiftUI, but a padding or frame
+  box around it keeps the limit, so the stack overflows the box (a VStack padded by 5 holding a
+  Button "OK" and a Color framed to `maxWidth` 20 is 44 wide in a 30-wide box).
 - **A header-less Section's modifiers apply to it as a whole.** A Group's padding and frame
   apply to each child, which stays in the parent stack, as in SwiftUI; a Section with no header in
   a stack, which otherwise lays out as a Group, still puts them on one box around its children,

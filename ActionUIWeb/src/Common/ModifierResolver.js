@@ -672,6 +672,15 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     for (const [a, expands] of [["w", width], ["h", height]]) {
         const extents = children.map((child) => extentOf(child, a, axis));
         const greedy = a === "w" ? greedyWidth : greedyHeight;
+        // Not a Form with a title column: its rows' caps are for the content column, and the Form is wider by its titles
+        // (measured on macOS: a Form of a titled row and a Color capped at 100 keeps the Color 100 wide).
+        if (expands && a === "w" && !greedy && !along(a) && !node.classList.contains("aui-form-titled")
+            && extents.some((e) => e.kind === "cap")
+            && extents.every((e) => e.kind === "cap" || e.kind === "fixed" || e.kind === "unknown")
+            && extents.some((e) => e.kind === "unknown")) {
+            capByContent(node, a, extents, inset);
+            continue;
+        }
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
             if (expands) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
             continue;
@@ -685,7 +694,25 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         }
         total += inset[a];
         setExtent(node, a, expands ? "cap" : "fixed", total);
+        if (expands && a === "w" && children.some((child) => child.classList.contains(CAP_CONTENT.w))) markClass(node, CAP_CONTENT.w);
     }
+}
+
+// Across a stack, children that fill only up to a cap beside ones sized by their content (a Text, a GroupBox's title)
+// cap the stack at the largest cap, as SwiftUI's stack is capped (measured on macOS: groupbox-titled-capped-in-hstack,
+// the GroupBox 110 with its padding beside a filling Color, where the web gave it an even share; a VStack of a Text
+// and a Color capped at 100 is 100 wide, and a Text wider than that wraps in it). Only across the width: a Text or a
+// Button taller than a height cap keeps its height in SwiftUI (an HStack of a large title and a Color capped at 20 is
+// 31 tall), and WebKit lets max-height win over a min-height floor, so a height cap would let them spill over the next
+// view. Across its width the stack is at least its content's narrowest width (measured on macOS: beside a Color capped at 20 a VStack holding a Button "OK"
+// is the Button's 43 wide, one holding a Checkbox its 54, and one holding an Image its 17). The floor class goes on
+// to a stack capped by such a stack (markExpansion) and to its decoration (syncDecoratedExtent), so neither holds it
+// narrower.
+const CAP_CONTENT = { w: "aui-cap-content-w" };
+function capByContent(node, a, extents, inset) {
+    const most = extents.reduce((largest, e) => (e.kind === "unknown" ? largest : Math.max(largest, e.value)), 0);
+    setExtent(node, a, "cap", most + inset[a]);
+    markClass(node, CAP_CONTENT.w);
 }
 
 // A Form on macOS lays out its rows in two columns (measured on macOS 27: form-rows-hug, form-empty-control-title,
@@ -1032,7 +1059,8 @@ export function syncDecoratedExtent(wrapper) {
     const shape = carrier.classList.contains("aui-shape");
     const expandsWidth = shape && !carrier.style.width;
     const expandsHeight = shape && !carrier.style.height;
-    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height", ...SPACER_EDGE_CLASS_NAMES];
+    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height", ...Object.values(CAP_CONTENT),
+        ...SPACER_EDGE_CLASS_NAMES];
     for (const name of mirrored) {
         const carried = carrier.classList.contains(name)
             || (name === "aui-expands-w" && expandsWidth) || (name === "aui-expands-h" && expandsHeight);

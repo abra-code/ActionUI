@@ -1,0 +1,86 @@
+// Tests for a stack whose children fill across it only up to their caps beside a Text (ModifierResolver.capByContent,
+// theme.css), as SwiftUI caps it (measured on macOS: groupbox-titled-capped-in-hstack; a VStack of a Text and a Color
+// capped at 100 is 100 wide, a longer Text wrapping in it). Across the height a stack is not capped this way.
+
+import { test, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { installDom, makeLogger } from "./dom-stub.mjs";
+
+let buildElementView, ActionUIModel, ActionUIElement;
+
+before(async () => {
+    installDom();
+    await import("../src/ActionUI.js"); // registers every view
+    ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
+    ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
+    ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+});
+beforeEach(() => installDom());
+
+function build(raw) {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const element = ActionUIElement.fromObject(raw, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    return buildElementView(element, ctx);
+}
+
+const text = (id) => ({ type: "Text", id, properties: { text: "Head" } });
+const capped = (id, frame) => ({ type: "Color", id, properties: { color: "red", frame } });
+
+test("a VStack of a Text and a Color capped in width is capped at that width", () => {
+    const stack = build({ type: "VStack", id: 1, children: [text(2), capped(3, { maxWidth: 100 })] });
+    assert.ok(stack.classList.contains("aui-cap-width"));
+    assert.ok(!stack.classList.contains("aui-expands-w"));
+    assert.equal(stack.style.maxWidth, "min(100px, 100%)");
+});
+
+// A Text or a Button taller than the cap keeps its height in SwiftUI, and WebKit lets max-height win over a floor.
+test("an HStack of a Text and a Color capped in height is not capped by it", () => {
+    const stack = build({ type: "HStack", id: 1, children: [text(2), capped(3, { maxHeight: 50 })] });
+    assert.ok(stack.classList.contains("aui-expands-h"));
+    assert.ok(!stack.classList.contains("aui-cap-height"));
+});
+
+test("no cap beside a view that fills without one, or with no capped child", () => {
+    const filling = build({ type: "VStack", id: 1, children: [text(2), capped(3, { maxWidth: 100 }), { type: "Color", id: 4, properties: { color: "blue" } }] });
+    assert.ok(filling.classList.contains("aui-expands-w"));
+    assert.ok(!filling.classList.contains("aui-cap-width"));
+    const plain = build({ type: "VStack", id: 1, children: [text(2), text(3)] });
+    assert.ok(!plain.classList.contains("aui-cap-width"));
+});
+
+// Measured on macOS: beside a Color capped at 20, a VStack holding a Button "OK" is the Button's 43 wide (theme.css).
+test("across its width the stack is at least its content's narrowest width", () => {
+    const button = { type: "Button", id: 2, properties: { title: "OK" } };
+    const stack = build({ type: "VStack", id: 1, children: [button, capped(3, { maxWidth: 20 })] });
+    assert.ok(stack.classList.contains("aui-cap-content-w"));
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    assert.match(css, /\.aui-cap-content-w\.aui-cap-content-w \{ min-width: min-content; \}/);
+});
+
+test("the width floor reaches a stack capped by such a stack, and its decoration", () => {
+    const inner = { type: "VStack", id: 2, children: [text(4), capped(5, { maxWidth: 100 })] };
+    const outer = build({ type: "VStack", id: 1, children: [inner, capped(3, { maxWidth: 50 })] });
+    assert.ok(outer.classList.contains("aui-cap-width"));
+    assert.ok(outer.classList.contains("aui-cap-content-w"));
+    const decorated = build({
+        type: "VStack", id: 1, children: [text(2), capped(3, { maxWidth: 20 })],
+        background: { type: "Color", id: 6, properties: { color: "green" } },
+    });
+    assert.ok(decorated.classList.contains("aui-cap-width"), "the wrapper takes the cap");
+    assert.ok(decorated.classList.contains("aui-cap-content-w"), "and the floor");
+});
+
+// Measured on macOS: a Form of a titled row and a Color capped at 100 keeps the Color 100 wide; the title column
+// makes the Form wider than the cap.
+test("a Form with a title column is not capped by its rows' caps beside a titled row", () => {
+    const form = build({ type: "Form", id: 1, children: [
+        { type: "LabeledContent", id: 2, properties: { title: "Name" }, children: [capped(4, { width: 40, height: 20 })] },
+        capped(3, { maxWidth: 100, minHeight: 10, maxHeight: 10 }),
+    ] });
+    assert.ok(!form.classList.contains("aui-cap-width"));
+});

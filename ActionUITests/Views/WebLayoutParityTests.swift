@@ -104,7 +104,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - lazygrid: a lazy grid keeps its even share of a stack, as SwiftUI's does, only directly in the stack; nested in a stack sized by its share it takes what is left, and beside a rigid view that overflows SwiftUI lays its columns out for different lengths
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
     /// - ignoressafearea: a view of fixed size that ignores the safe area inside a safeAreaInset's content stays where it is, where SwiftUI moves one aligned to the inset's leading edge under the inset view and the spacing
-    /// - text: a stack holding a Text (a GroupBox's title) is never given a size limit, so it grows past its children's caps, where SwiftUI's stops at them
     /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
         "disclosure-list-children": "recording",
@@ -114,7 +113,6 @@ final class WebLayoutParityTests: XCTestCase {
         "form-nested-titles-average": "form",
         "form-text-row-spacing": "form",
         "grid-long-text-beside-flexible": "grid",
-        "groupbox-titled-capped-in-hstack": "text",
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
         "ignoressafearea-fixed-at-edges": "ignoressafearea",
