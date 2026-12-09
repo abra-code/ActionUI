@@ -1,12 +1,15 @@
 #!/bin/bash
-# Copies RichText's markdown parser into the shared renderer code, or checks that the copy is current.
+# Copies RichText's markdown parser into ActionUI's renderers, or checks that the copies are current.
 #
 # The Linux and Windows renderers show a Text's markdown with the parser of the RichText package
 # (github.com/abra-code/RichText): its document model, its parser and its URL autolinker, which use
 # the Swift standard library only (ActionUIRendererShared/Sources/Markdown/RichText, built into each
-# renderer). They are copied rather than depended on, so those builds have no package dependency and
-# build offline. The copies differ from RichText's files only in a first line
-# naming this script and in having no `public`, so the types stay internal to ActionUI.
+# renderer). The Android library uses RichText's Kotlin port of the same parser, which uses the
+# Kotlin standard library only (ActionUIAndroid/library/.../Helpers/Markdown/RichText). They are
+# copied rather than depended on, so those builds have no package dependency and build offline.
+# The copies differ from RichText's files only in a first line naming this script and in keeping
+# the types internal to ActionUI: no `public` in Swift; in Kotlin, ActionUI's package, no imports of
+# RichText's other packages, and `internal` on each top-level declaration.
 #
 # Usage: Scripts/sync-richtext-markdown.sh [--check] [RICHTEXT_DIR]
 #   RICHTEXT_DIR  the RichText checkout; default: RichText beside this repository
@@ -15,7 +18,10 @@
 
 script_dir="$(cd "$(/usr/bin/dirname "$0")" && pwd)"
 repo="$(/usr/bin/dirname "$script_dir")"
-destination="$repo/ActionUIRendererShared/Sources/Markdown/RichText"
+swift_destination="$repo/ActionUIRendererShared/Sources/Markdown/RichText"
+kotlin_package="com.abracode.actionui.Helpers.Markdown.RichText"
+kotlin_destination="$repo/ActionUIAndroid/library/src/main/java/com/abracode/actionui/Helpers/Markdown/RichText"
+header='// Copied from the RichText package by Scripts/sync-richtext-markdown.sh: edit it there.'
 
 check=0
 richtext=""
@@ -23,7 +29,7 @@ for argument in "$@"; do
     case "$argument" in
         --check) check=1 ;;
         -h|--help)
-            /usr/bin/sed -n '2,14p' "$0"
+            /usr/bin/sed -n '2,17p' "$0"
             exit 0
             ;;
         *) richtext="$argument" ;;
@@ -32,12 +38,15 @@ done
 if [ -z "$richtext" ]; then
     richtext="$(/usr/bin/dirname "$repo")/RichText"
 fi
-if [ ! -d "$richtext/Sources/RichText" ]; then
+swift_source="$richtext/Sources/RichText"
+kotlin_source="$richtext/android/richtext/src/main/kotlin/com/abracode/richtext"
+if [ ! -d "$swift_source" ] || [ ! -d "$kotlin_source" ]; then
     printf 'error: no RichText checkout at %s; pass its path as an argument\n' "$richtext" >&2
     exit 2
 fi
 
-files="Markdown/RichTextMarkdownParser.swift Markdown/RichTextAutolinker.swift Model/RichTextModel.swift"
+swift_files="Markdown/RichTextMarkdownParser.swift Markdown/RichTextAutolinker.swift Model/RichTextModel.swift"
+kotlin_files="markdown/RichTextMarkdownParser.kt markdown/RichTextAutolinker.kt model/RichTextModel.kt RichTextHelpers.kt"
 
 work="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/sync-richtext-markdown.XXXXXX")"
 status=$?
@@ -46,51 +55,83 @@ if [ "$status" -ne 0 ] || [ -z "$work" ]; then
     exit 2
 fi
 
-stale=0
-for file in $files; do
-    name="$(/usr/bin/basename "$file")"
-    source="$richtext/Sources/RichText/$file"
-    if [ ! -f "$source" ]; then
-        printf 'error: %s is missing\n' "$source" >&2
-        /bin/rm -rf "$work"
-        exit 2
+# Writes the converted copy of $1 (swift or kotlin) source $2 to $3.
+convert() {
+    local language="$1"
+    local source="$2"
+    local output="$3"
+    if [ "$language" = "swift" ]; then
+        {
+            printf '%s\n' "$header"
+            /usr/bin/sed -E 's/^([[:space:]]*)public /\1/' "$source"
+        } > "$output"
+        return $?
     fi
     {
-        printf '// Copied from the RichText package by Scripts/sync-richtext-markdown.sh: edit it there.\n'
-        /usr/bin/sed -E 's/^([[:space:]]*)public /\1/' "$source"
-    } > "$work/$name"
-    status=$?
-    if [ "$status" -ne 0 ]; then
-        printf 'error: cannot convert %s\n' "$source" >&2
-        /bin/rm -rf "$work"
-        exit 2
-    fi
-    /usr/bin/cmp -s "$work/$name" "$destination/$name"
-    same=$?
-    if [ "$same" -eq 0 ]; then
-        continue
-    fi
-    if [ "$check" -eq 1 ]; then
-        printf 'stale: %s differs from %s\n' "$destination/$name" "$source"
-        stale=1
-        continue
-    fi
-    /bin/mkdir -p "$destination"
-    status=$?
-    if [ "$status" -ne 0 ]; then
-        printf 'error: cannot create %s\n' "$destination" >&2
-        /bin/rm -rf "$work"
-        exit 2
-    fi
-    /bin/cp "$work/$name" "$destination/$name"
-    status=$?
-    if [ "$status" -ne 0 ]; then
-        printf 'error: cannot write %s\n' "$destination/$name" >&2
-        /bin/rm -rf "$work"
-        exit 2
-    fi
-    printf 'updated: %s\n' "$destination/$name"
-done
+        printf '%s\n' "$header"
+        /usr/bin/sed -E \
+            -e "s/^package com\\.abracode\\.richtext(\\.[a-z]+)?\$/package $kotlin_package/" \
+            -e '/^import com\.abracode\.richtext\./d' \
+            -e 's/^public /internal /' \
+            -e 's/^(((abstract|open|inline|const|data|enum|sealed|value|annotation|tailrec|operator|infix|suspend) )*(object|class|interface|fun|val|var|typealias)) /internal \1 /' \
+            "$source"
+    } > "$output"
+    return $?
+}
+
+stale=0
+# Brings the copy of each of the $1 (swift or kotlin) files $4 (relative to the folder $2) up to date in
+# the folder $3, or names the stale ones when checking. Exits on an error.
+sync_files() {
+    local language="$1"
+    local from="$2"
+    local destination="$3"
+    local file
+    for file in $4; do
+        local name="$(/usr/bin/basename "$file")"
+        local source="$from/$file"
+        if [ ! -f "$source" ]; then
+            printf 'error: %s is missing\n' "$source" >&2
+            /bin/rm -rf "$work"
+            exit 2
+        fi
+        convert "$language" "$source" "$work/$name"
+        local converted=$?
+        if [ "$converted" -ne 0 ]; then
+            printf 'error: cannot convert %s\n' "$source" >&2
+            /bin/rm -rf "$work"
+            exit 2
+        fi
+        /usr/bin/cmp -s "$work/$name" "$destination/$name"
+        local same=$?
+        if [ "$same" -eq 0 ]; then
+            continue
+        fi
+        if [ "$check" -eq 1 ]; then
+            printf 'stale: %s differs from %s\n' "$destination/$name" "$source"
+            stale=1
+            continue
+        fi
+        /bin/mkdir -p "$destination"
+        local made=$?
+        if [ "$made" -ne 0 ]; then
+            printf 'error: cannot create %s\n' "$destination" >&2
+            /bin/rm -rf "$work"
+            exit 2
+        fi
+        /bin/cp "$work/$name" "$destination/$name"
+        local copied=$?
+        if [ "$copied" -ne 0 ]; then
+            printf 'error: cannot write %s\n' "$destination/$name" >&2
+            /bin/rm -rf "$work"
+            exit 2
+        fi
+        printf 'updated: %s\n' "$destination/$name"
+    done
+}
+
+sync_files swift "$swift_source" "$swift_destination" "$swift_files"
+sync_files kotlin "$kotlin_source" "$kotlin_destination" "$kotlin_files"
 /bin/rm -rf "$work"
 
 if [ "$stale" -eq 1 ]; then
