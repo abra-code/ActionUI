@@ -26,6 +26,7 @@ import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Helpers.ActionDispatch
 import com.abracode.actionui.Common.ViewModel
 import com.abracode.actionui.Common.ActionUIElement
+import com.abracode.actionui.Common.ActionUICapability
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUIImageRegistry
@@ -371,7 +372,9 @@ private fun controlSizeTextStyle(metrics: ControlSizeMetrics): TextStyle = when 
  * A Button's tap on the subviews it carries, as in `Button.swift`: it opens a `sheet` or `fullScreenCover` (opened,
  * not toggled: dismissal is a swipe, back or a host `setElementState(false)`) and toggles a `popover`, firing
  * `popoverActionID` when it shows. The flags live in the Button's own ViewModel states, which `ElementModalHost`
- * and `PopoverHelper` observe. Shared with the toolbar's own Button (ToolbarHelper.kt).
+ * and `PopoverHelper` observe. Shared with the toolbar's own Button (ToolbarHelper.kt). When the trust policy refuses
+ * the Button's content (less-trusted content) a sheet, cover or popover, none is shown, so the tap changes no state
+ * and fires no `popoverActionID`: the host is not told a popover showed (`Button.swift` userTapped, the same rule).
  */
 internal fun presentButtonModals(
     element: ActionUIElement,
@@ -380,6 +383,8 @@ internal fun presentButtonModals(
     dispatch: ActionDispatch,
     viewID: Int,
 ) {
+    if (element.sheet == null && element.fullScreenCover == null && element.popover == null) return
+    if (!ActionUIModel.allows(ActionUICapability.PresentModal, dispatch.origin)) return
     if (element.sheet != null) viewModel?.states?.set(SHEET_VISIBLE_STATE_KEY, true)
     if (element.fullScreenCover != null) viewModel?.states?.set(FULL_SCREEN_COVER_VISIBLE_STATE_KEY, true)
     if (element.popover != null && viewModel != null) {

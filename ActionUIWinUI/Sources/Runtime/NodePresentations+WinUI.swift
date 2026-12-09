@@ -26,8 +26,9 @@
 
  Less-trusted content (ActionUI JSON from a server or from a file outside the app's resources, by
  the host's trust policy: .presentModal) presents no sheet, cover or popover of its own, as on Apple
- and Linux, so it cannot cover the window with a dialog that looks like the app's; its states still
- change, nothing is shown, and a tap toggles no popover (as on Apple). Logged once per element.
+ and Linux, so it cannot cover the window with a dialog that looks like the app's; a host's
+ setElementState still changes its states, nothing is shown, and a tap changes none of them and fires
+ no popoverActionID (Core's Button.userTapped asks the same question). Logged once per element.
 
  The node reads the states while it syncs (so a change re-syncs it) and applies them after, when
  the subview nodes it makes can sync outside its observation. The subview's element is shown in a
@@ -100,7 +101,8 @@ package final class NodePresentations {
         let kinds = Kind.allCases.filter { node.element.subviews?[$0.subviewKey] is any ActionUIElementBase }
         guard !kinds.isEmpty else { return nil }
         // Less-trusted content presents no sheet, cover or popover of its own over the window, and a
-        // tap on it toggles no popover, as on Apple: its states change, nothing is shown.
+        // tap on it changes no state (Button.userTapped asks the same question), as on Apple; a host's
+        // setElementState still changes them, and nothing is shown.
         guard LinkTrust.allowsLoggingOnce(.presentModal, what: "presenting a sheet, cover or popover", node) else { return nil }
         return NodePresentations(node: node, kinds: kinds)
     }

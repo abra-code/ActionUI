@@ -78,11 +78,34 @@ final class ButtonCoreTests: XCTestCase {
         XCTAssertTrue(fired.isEmpty, "no actionID, no action")
     }
 
+    func testRefusedContentOpensNoModalAndFiresNoPopoverAction() throws {
+        ActionUIModel.shared.trustPolicy = RefusesModals()
+        let (element, model) = try load(#"""
+            {"type": "Button", "id": 1, "properties": {"title": "More", "actionID": "tap", "popoverActionID": "opened"},
+             "popover": {"type": "Text", "id": 2, "properties": {"text": "Popover"}},
+             "sheet": {"type": "Text", "id": 3, "properties": {"text": "Sheet"}},
+             "fullScreenCover": {"type": "Text", "id": 4, "properties": {"text": "Cover"}}}
+            """#)
+        tap(element, model)
+        XCTAssertNotEqual(model.states["popoverVisible"] as? Bool, true)
+        XCTAssertNotEqual(model.states["sheetVisible"] as? Bool, true)
+        XCTAssertNotEqual(model.states["fullScreenCoverVisible"] as? Bool, true)
+        XCTAssertEqual(fired.map(\.actionID), ["tap"], "the action fires, the popover action does not")
+    }
+
     func testInATemplateRowTheActionNamesTheTemplateAndTheRow() throws {
         let (element, model) = try load(#"{"type": "Button", "id": 1, "properties": {"title": "Row", "actionID": "row"}}"#)
         model.templateContext = TemplateContext(parentID: 7, rowIndex: 3, row: ["a"])
         tap(element, model)
         XCTAssertEqual(fired.first?.viewID, 7)
         XCTAssertEqual(fired.first?.viewPartID, 3)
+    }
+}
+
+/// Refuses every sheet, cover and popover, as the default policy does for less-trusted content.
+private final class RefusesModals: ActionUITrustPolicy, @unchecked Sendable {
+    func allows(_ capability: ActionUICapability, for origin: JSONContentOrigin) -> Bool {
+        if case .presentModal = capability { return false }
+        return DefaultTrustPolicy.allowsByDefault(capability, for: origin)
     }
 }

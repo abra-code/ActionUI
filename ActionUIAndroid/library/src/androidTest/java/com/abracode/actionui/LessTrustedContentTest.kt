@@ -25,6 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.util.Collections
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -157,6 +158,37 @@ class LessTrustedContentTest {
         assertEquals(0, rule.onAllNodesWithText("Enter your password").fetchSemanticsNodes().size)
         assertTrue(logger.warnings.toString(), logger.warnings.any { it == "Not setting the title for element 21: the trust policy refuses it" })
         assertTrue(logger.warnings.toString(), logger.warnings.any { it == "Not presenting a popover for element 22: the trust policy refuses it" })
+    }
+
+    @Test
+    fun aRefusedButtonsTapChangesNoModalStateAndFiresNoPopoverAction() {
+        val fired = Collections.synchronizedList(mutableListOf<String>())
+        listOf("more.opened", "more.tap").forEach { id ->
+            ActionUIModel.registerActionHandler(id) { actionID, windowUUID, _, _, _ -> if (windowUUID == window) fired += actionID }
+        }
+        try {
+            val jsonFile = file("button.json", """{ "type": "Button", "id": 30,
+                "properties": { "title": "More", "actionID": "more.tap", "popoverActionID": "more.opened" },
+                "popover": { "type": "Text", "id": 31, "properties": { "text": "Popover content" } },
+                "sheet": { "type": "Text", "id": 32, "properties": { "text": "Sheet content" } } }""")
+            rule.setContent {
+                ActionUI.Render(
+                    """{ "type": "LoadableView", "id": 1, "properties": { "filePath": "${jsonFile.path}" } }""",
+                    logger = logger,
+                    windowUUID = window,
+                )
+            }
+            rule.waitForIdle()
+            rule.onNodeWithText("More").performClick()
+            rule.waitForIdle()
+            assertEquals(0, rule.onAllNodesWithText("Popover content").fetchSemanticsNodes().size)
+            assertTrue("no popover state", ActionUIModel.getElementState(window, 30, "popoverVisible") != true)
+            assertTrue("no sheet state", ActionUIModel.getElementState(window, 30, "sheetVisible") != true)
+            assertFalse("no popover action: $fired", fired.contains("more.opened"))
+            assertTrue("the Button's own action still fires: $fired", fired.contains("more.tap"))
+        } finally {
+            listOf("more.opened", "more.tap").forEach { ActionUIModel.unregisterActionHandler(it) }
+        }
     }
 
     @Test
