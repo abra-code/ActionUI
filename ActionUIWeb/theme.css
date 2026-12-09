@@ -1566,30 +1566,46 @@
 .aui-nav-stack { display: flex; flex-direction: column; min-height: 0; align-self: stretch; }
 .aui-nav-stack-pane { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 .aui-nav-stack-body { min-height: 0; flex: 1 1 auto; }
-/* A view that fills its height fills the page, as SwiftUI's NavigationStack, TabView and split view give their content
-   the whole pane (measured on macOS: a VStack of a Color, a List and a Color in a 300-tall NavigationStack, Tab or
-   sidebar puts the last Color at 280, where the web gave the VStack its content's height). In a NavigationStack page
-   or a tab the view fits the pane and scrolls inside it; a split view's panes scroll, so there it fills at least the
-   pane and grows past it with taller content.
-   The view may sit in a navigationTitle/toolbar host or under a search field (the wrappers do not carry
-   aui-expands-h), so those pass the height on. Only a pane that holds such a view (a shown one: the split view's
-   detail nodes are hidden by an inline display) becomes a flex column: a column would stretch a Button, a Toggle or a
-   Text across the pane, where a block pane leaves them at their own width. :where keeps the gate at one class, below
-   the split view's compact and columnVisibility rules that hide a pane. */
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail):where(:has(
-    > .aui-expands-h:not([style*="display: none"]),
-    > .aui-searchable:not([style*="display: none"]) > .aui-expands-h,
-    > .aui-toolbar-host:not([style*="display: none"]) > .aui-toolbar-body > .aui-expands-h,
-    > .aui-toolbar-host:not([style*="display: none"]) > .aui-toolbar-body > .aui-searchable > .aui-expands-h)) { display: flex; flex-direction: column; }
-:is(.aui-nav-stack-body, .aui-tab-panel) > :is(.aui-expands-h, .aui-searchable, .aui-toolbar-host) { flex: 1 1 auto; min-height: 0; }
-:is(.aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-expands-h,
-    .aui-searchable:has(> .aui-expands-h),
-    .aui-toolbar-host:has(> .aui-toolbar-body > .aui-expands-h, > .aui-toolbar-body > .aui-searchable > .aui-expands-h)) { flex: 1 0 auto; }
+/* A pane gives its view the whole pane, as SwiftUI's NavigationStack, TabView and split view do.
+   - A view that fills its height fills the page (measured on macOS: a VStack of a Color, a List and a Color in a
+     300-tall NavigationStack, Tab or sidebar puts the last Color at 280). In a NavigationStack page or a tab the view
+     fits the pane and scrolls inside it; a split view's panes scroll, so there it fills at least the pane and grows
+     past it with taller content.
+   - The view may sit in a navigationTitle/toolbar host or under a search field. Those wrappers always fill the pane,
+     so a bottom toolbar sits at the pane's bottom, and pass the height on.
+   - A view that does not fill is centered on that axis, as SwiftUI centers a Text, a VStack or a Form in a
+     NavigationStack page, a tab and a split view's sidebar and detail (macOS 27 renderings). Auto margins center it
+     and drop to 0 when the view is larger than the pane, so a tall view still starts at the top and scrolls, where
+     centering the flex items would push its top out of reach. An inline margin keeps a view that does not fill the
+     width at its own width, where the column would stretch it.
+   A view fills a way when it is marked aui-expands-* or is a frame with an infinite maximum (aui-fill-*); a
+   LoadableView fills as the view it loaded does (its wrapper carries no class of its own). The split view's back
+   button keeps its place at the top leading corner.
+   Every pane is a flex column; a hidden pane or detail node has an inline display: none, which wins. The sidebar of
+   a selection-driven split holds the split's own rows (the List is not built), not a view, so it stays a block: the
+   rows stack from the top at the pane's width. */
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) { display: flex; flex-direction: column; }
+.aui-nav-split-sidebar[role="listbox"] { display: block; }
+:is(.aui-nav-stack-body, .aui-tab-panel) > :is(.aui-expands-h, .aui-fill-height, .aui-searchable, .aui-toolbar-host) { flex: 1 1 auto; min-height: 0; }
+:is(.aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-expands-h, .aui-fill-height, .aui-searchable, .aui-toolbar-host) { flex: 1 0 auto; }
 :is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host
-    > .aui-toolbar-body:has(> .aui-expands-h, > .aui-searchable > .aui-expands-h) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :is(.aui-expands-h, .aui-searchable),
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-searchable > .aui-expands-h,
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > .aui-searchable > .aui-expands-h { flex: 1 1 auto; min-height: 0; }
+    > .aui-toolbar-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :is(.aui-expands-h, .aui-fill-height, .aui-searchable),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-searchable > :is(.aui-expands-h, .aui-fill-height),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > .aui-searchable > :is(.aui-expands-h, .aui-fill-height) { flex: 1 1 auto; min-height: 0; }
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :not(.aui-toolbar-host, .aui-searchable, .aui-nav-split-back):not(.aui-expands-h, .aui-fill-height, .aui-loadable:has(> .aui-expands-h, > .aui-fill-height)),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :not(.aui-searchable):not(.aui-expands-h, .aui-fill-height, .aui-loadable:has(> .aui-expands-h, > .aui-fill-height)),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > :not(.aui-search-bar, .aui-expands-h, .aui-fill-height, .aui-loadable:has(> .aui-expands-h, > .aui-fill-height)) { margin-block: auto; }
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :not(.aui-toolbar-host, .aui-searchable, .aui-nav-split-back):not(.aui-expands-w, .aui-fill-width, .aui-loadable:has(> .aui-expands-w, > .aui-fill-width)),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :not(.aui-searchable):not(.aui-expands-w, .aui-fill-width, .aui-loadable:has(> .aui-expands-w, > .aui-fill-width)),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > :not(.aui-search-bar, .aui-expands-w, .aui-fill-width, .aui-loadable:has(> .aui-expands-w, > .aui-fill-width)) { margin-inline: auto; }
+/* A frame with a finite maximum (aui-cap-*) grows up to it, as in a VStack, and the margins above center it. */
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-cap-width,
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > .aui-cap-width,
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > .aui-cap-width { width: 100%; }
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-cap-height,
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > .aui-cap-height,
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > .aui-cap-height { flex-grow: 1; }
 /* The header/back bar: a title row on the root, a back button + title on a
    destination (the simple header; the real navigation bar arrives with toolbar). */
 .aui-nav-stack-bar {

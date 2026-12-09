@@ -18,26 +18,46 @@ test("a NavigationStack page and a tab fill their host, as blocks", () => {
     assert.match(css, /\.aui-tab-panel \{ flex: 1 1 auto; min-height: 0; \}/);
 });
 
-test("only a pane holding a shown filling view, bare or in a toolbar host or under a search field, becomes a column", () => {
-    // A column stretches a Button or a Text across the pane, so a pane without a filling view stays a block; the
-    // gate is under :where so the split view's compact rules still hide a pane.
-    const gate = new RegExp(`${escape(PANES)}:where\\(:has\\(([^{]*)\\)\\) \\{ display: flex; flex-direction: column; \\}`);
-    const match = css.match(gate);
-    assert.ok(match, "the gated column rule is present");
-    const has = match[1].replace(/\s+/g, " ");
-    assert.match(has, /> \.aui-expands-h:not\(\[style\*="display: none"\]\)/);
-    assert.match(has, /> \.aui-searchable:not\(\[style\*="display: none"\]\) > \.aui-expands-h/);
-    assert.match(has, /> \.aui-toolbar-host:not\(\[style\*="display: none"\]\) > \.aui-toolbar-body > \.aui-expands-h/);
-    assert.match(has, /> \.aui-toolbar-host:not\(\[style\*="display: none"\]\) > \.aui-toolbar-body > \.aui-searchable > \.aui-expands-h/);
+test("every pane is a column; a hidden pane keeps its inline display: none", () => {
+    assert.match(css, new RegExp(`${escape(PANES)} \\{ display: flex; flex-direction: column; \\}`));
 });
 
 test("a view that fills its height fits a page or a tab, and fills at least a split view's scrolling pane", () => {
-    assert.match(css, /:is\(\.aui-nav-stack-body, \.aui-tab-panel\) > :is\(\.aui-expands-h, \.aui-searchable, \.aui-toolbar-host\) \{ flex: 1 1 auto; min-height: 0; \}/);
-    assert.match(css, /:is\(\.aui-nav-split-sidebar, \.aui-nav-split-content, \.aui-nav-split-detail\) > :is\(\.aui-expands-h,[^{]*\.aui-toolbar-host:has\([^{]*\) \{ flex: 1 0 auto; \}/);
+    // A frame with an infinite maximum height (aui-fill-height) fills as a view marked aui-expands-h does.
+    assert.match(css, /:is\(\.aui-nav-stack-body, \.aui-tab-panel\) > :is\(\.aui-expands-h, \.aui-fill-height, \.aui-searchable, \.aui-toolbar-host\) \{ flex: 1 1 auto; min-height: 0; \}/);
+    assert.match(css, /:is\(\.aui-nav-split-sidebar, \.aui-nav-split-content, \.aui-nav-split-detail\) > :is\(\.aui-expands-h, \.aui-fill-height, \.aui-searchable, \.aui-toolbar-host\) \{ flex: 1 0 auto; \}/);
 });
 
-test("a toolbar host and a search field pass the pane's height on to the filling view", () => {
-    assert.match(css, new RegExp(`${escape(PANES)} > \\.aui-toolbar-host\\s+> \\.aui-toolbar-body:has\\(> \\.aui-expands-h, > \\.aui-searchable > \\.aui-expands-h\\) \\{ flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; \\}`));
-    assert.match(css, new RegExp(`${escape(PANES)} > \\.aui-searchable > \\.aui-expands-h,\\n`));
-    assert.match(css, new RegExp(`${escape(PANES)} > \\.aui-toolbar-host > \\.aui-toolbar-body > \\.aui-searchable > \\.aui-expands-h \\{ flex: 1 1 auto; min-height: 0; \\}`));
+test("a toolbar host and a search field always fill the pane and pass its height on to the filling view", () => {
+    const fills = ":is(.aui-expands-h, .aui-fill-height)";
+    assert.match(css, new RegExp(`${escape(PANES)} > \\.aui-toolbar-host\\s+> \\.aui-toolbar-body \\{ flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; \\}`));
+    assert.match(css, new RegExp(`${escape(`${PANES} > .aui-searchable > ${fills},`)}\\n`));
+    assert.match(css, new RegExp(escape(`${PANES} > .aui-toolbar-host > .aui-toolbar-body > .aui-searchable > ${fills} { flex: 1 1 auto; min-height: 0; }`)));
+});
+
+// SwiftUI centers a view that does not fill in a NavigationStack page, a tab and a split view's panes (macOS 27
+// renderings: a Text, a VStack, a Form); auto margins center it and still let a taller view start at the top. A view
+// fills a way when it is marked aui-expands-*, is a frame with an infinite maximum (aui-fill-*), or is a LoadableView
+// holding such a view; the split view's back button is never centered.
+test("a view that does not fill is centered in a pane, bare, in a toolbar host or under a search field", () => {
+    for (const [axis, fill, margin] of [["h", "height", "margin-block"], ["w", "width", "margin-inline"]]) {
+        const fills = `.aui-expands-${axis}, .aui-fill-${fill}, .aui-loadable:has(> .aui-expands-${axis}, > .aui-fill-${fill})`;
+        assert.match(css, new RegExp(`${escape(`${PANES} > :not(.aui-toolbar-host, .aui-searchable, .aui-nav-split-back):not(${fills}),`)}\\n`));
+        assert.match(css, new RegExp(`${escape(`${PANES} > .aui-toolbar-host > .aui-toolbar-body > :not(.aui-searchable):not(${fills}),`)}\\n`));
+        assert.match(css, new RegExp(escape(`${PANES} > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > :not(.aui-search-bar, ${fills}) { ${margin}: auto; }`)));
+    }
+});
+
+test("a selection-driven split's sidebar of rows stays a block, so its rows stack from the top at full width", () => {
+    // The column rule is one class; the attribute rule outranks it and still loses to the compact and
+    // columnVisibility rules that hide the sidebar.
+    assert.match(css, /\n\.aui-nav-split-sidebar\[role="listbox"\] \{ display: block; \}/);
+});
+
+test("a frame with a finite maximum grows up to it in a pane, bare, in a toolbar host or under a search field", () => {
+    for (const [axis, rule] of [["width", "width: 100%;"], ["height", "flex-grow: 1;"]]) {
+        assert.match(css, new RegExp(`${escape(`${PANES} > .aui-cap-${axis},`)}\\n`));
+        assert.match(css, new RegExp(`${escape(`${PANES} > .aui-toolbar-host > .aui-toolbar-body > .aui-cap-${axis},`)}\\n`));
+        assert.match(css, new RegExp(escape(`${PANES} > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > .aui-cap-${axis} { ${rule} }`)));
+    }
 });
