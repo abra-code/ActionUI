@@ -115,13 +115,13 @@ internal fun ChartLayout.tickRoom(spec: ChartAxisSpec, isX: Boolean, edge: Chart
     return room
 }
 
-internal fun ChartLayout.groups(spec: ChartAxisSpec, axis: ChartLayoutAxis, isX: Boolean): List<ChartAxisGroup> {
+internal fun ChartLayout.groups(spec: ChartAxisSpec, axis: ChartLayoutAxis, isX: Boolean, window: ChartScrollWindow? = null): List<ChartAxisGroup> {
     // Lines are dashed on x and plain on y (measured on macOS 27 and iOS 27).
     val dashed = isX
     val lineStroke = if (dashed) ChartStroke(lineWidth = 1.0, dash = defaults.gridDash) else ChartStroke()
     val bands = axis.scale.kind is ChartAxisScale.Kind.bands
     return axisMarks(spec).flatMap { marks ->
-        val ticks = ticks(marks, axis)
+        val ticks = ticks(marks, axis, window)
         val edge = edge(marks, isX, bands)
         val items = marks.items
         if (items == null) {
@@ -187,7 +187,7 @@ private fun ChartLayout.labeled(ticks: List<ChartAxisTick>, format: ChartAxisFor
  * the box out of memory. A list is in the axis's order, and a list of names on bands changes
  * nothing (measured on macOS 27).
  */
-private fun ChartLayout.ticks(marks: ChartAxisMarksSpec, axis: ChartLayoutAxis): List<ChartAxisTick> {
+private fun ChartLayout.ticks(marks: ChartAxisMarksSpec, axis: ChartLayoutAxis, window: ChartScrollWindow?): List<ChartAxisTick> {
     fun numbers(values: List<Double>, digits: Int): List<ChartAxisTick> =
         values.map { ChartAxisTick(ChartScalar.number(it), metrics.number(it, if (it == 0.0) 0 else digits)) }
 
@@ -210,9 +210,13 @@ private fun ChartLayout.ticks(marks: ChartAxisMarksSpec, axis: ChartLayoutAxis):
             )
             numbers(widened.ticks, ChartTicks.fractionDigits(widened.step))
         }
-        values is ChartAxisValues.automatic && values.desiredCount != null && kind is ChartAxisScale.Kind.dates ->
-            // The count is axisStride's ideal (measured on macOS 27).
-            dateTicks(kind.lo, kind.hi, ChartDates.axisStride(kind.lo, kind.hi, ideal = values.desiredCount))
+        values is ChartAxisValues.automatic && values.desiredCount != null && kind is ChartAxisScale.Kind.dates -> {
+            // The count is axisStride's ideal (measured on macOS 27). On an axis that scrolls, it is the
+            // count in the window, and the stride runs on over the rest of the domain (measured on iOS 27.2:
+            // 5 over a 24-hour window of 3 days ticks every 6 hours).
+            val end = window?.let { ChartDate(kind.lo.seconds + it.visible) } ?: kind.hi
+            dateTicks(kind.lo, kind.hi, ChartDates.axisStride(kind.lo, end, ideal = values.desiredCount))
+        }
         values is ChartAxisValues.numberStride && kind is ChartAxisScale.Kind.numbers && kind.hi > kind.lo &&
             (kind.hi - kind.lo) / values.step <= limit.toDouble() ->
             chosen(ChartTicks.multiples(values.step, kind.lo, kind.hi))

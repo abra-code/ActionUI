@@ -114,14 +114,14 @@ extension ChartLayout {
         return room
     }
 
-    func groups(_ spec: ChartAxisSpec, _ axis: Axis, isX: Bool) -> [AxisGroup] {
+    func groups(_ spec: ChartAxisSpec, _ axis: Axis, isX: Bool, window: ChartScrollWindow? = nil) -> [AxisGroup] {
         // Lines are dashed on x and plain on y (measured on macOS 27 and iOS 27).
         let dashed = isX
         let lineStroke = dashed ? ChartStroke(lineWidth: 1, dash: defaults.gridDash) : ChartStroke()
         var bands = false
         if case .bands = axis.scale.kind { bands = true }
         return marks(spec).flatMap { marks -> [AxisGroup] in
-            let ticks = ticks(marks, axis)
+            let ticks = ticks(marks, axis, window: window)
             let edge = edge(marks, isX: isX, bands: bands)
             guard let items = marks.items else {
                 // Swift Charts' default: on x the dashed gridline runs on through the labels' row to its far
@@ -175,7 +175,7 @@ extension ChartLayout {
     // A stride or a list past ChartAxisStrideLimit is automatic values: a draw of 100,000 lines runs
     // the box out of memory. A list is in the axis's order, and a list of names on bands changes
     // nothing (measured on macOS 27).
-    private func ticks(_ marks: ChartAxisMarksSpec, _ axis: Axis) -> [(value: ChartScalar, label: String)] {
+    private func ticks(_ marks: ChartAxisMarksSpec, _ axis: Axis, window: ChartScrollWindow?) -> [(value: ChartScalar, label: String)] {
         func numbers(_ values: [Double], digits: Int) -> [(value: ChartScalar, label: String)] {
             values.map { (.number($0), metrics.number($0, $0 == 0 ? 0 : digits)) }
         }
@@ -193,8 +193,11 @@ extension ChartLayout {
             let widened = ChartTicks.widened(steps.lo, steps.hi, ideal: ideal, roundLower: lower ?? true, roundUpper: upper ?? true)
             return numbers(widened.ticks, digits: ChartTicks.fractionDigits(widened.step))
         case let (.automatic(count?, _, _), .dates(lo, hi)):
-            // The count is axisStride's ideal (measured on macOS 27).
-            return dateTicks(lo, hi, stride: ChartDates.axisStride(lo, hi, ideal: count))
+            // The count is axisStride's ideal (measured on macOS 27). On an axis that scrolls, it is the
+            // count in the window, and the stride runs on over the rest of the domain (measured on iOS 27.2:
+            // 5 over a 24-hour window of 3 days ticks every 6 hours).
+            let end = window.map { lo.addingTimeInterval($0.visible) } ?? hi
+            return dateTicks(lo, hi, stride: ChartDates.axisStride(lo, end, ideal: count))
         case let (.numberStride(step), .numbers(lo, hi)) where hi > lo && (hi - lo) / step <= Double(ChartAxisStrideLimit.maxStrideMarks):
             return chosen(ChartTicks.multiples(of: step, lo, hi))
         case let (.calendarStride(unit, count), .dates(lo, hi)):

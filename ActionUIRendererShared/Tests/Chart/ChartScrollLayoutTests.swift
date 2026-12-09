@@ -204,6 +204,28 @@ final class ChartScrollLayoutTests: XCTestCase {
         }
     }
 
+    /// Swift Charts (iOS 27.2, the Tides chart): an AxisMarks's desiredCount on a scrolling date axis is
+    /// the count in the window. 5 over a 24-hour window of 3 days ticks every 6 hours, where the whole
+    /// domain's count would tick about once a day and leave one label in view.
+    func testADesiredCountOnAScrollingDateAxisCountsTheWindow() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        let hours = (0...72).map { hour -> [String] in
+            [ISO8601DateFormatter().string(from: start.addingTimeInterval(Double(hour) * 3600)), String(hour % 10)]
+        }
+        let description: [String: Any] = [
+            "columns": [["name": "when", "type": "date"], ["name": "h", "type": "number"]],
+            "chartScrollableAxes": "horizontal",
+            "chartXVisibleDomain": ["length": 86400],
+            "chartXAxis": [["type": "AxisMarks", "values": ["automatic": ["desiredCount": 5]]]],
+            "content": [["type": "ForEach", "content": [["type": "LineMark", "x": value("When", "$when"), "y": value("H", "$h")]]]],
+        ]
+        let (primitives, geometry) = laidOut(description, rows: hours)
+        XCTAssertEqual(try XCTUnwrap(geometry.xScroll).visible, 86400)
+        let dates = texts(primitives).filter { Int($0) == nil }
+        XCTAssertGreaterThanOrEqual(dates.count, 3, "\(dates)")
+        XCTAssertEqual(ChartDates.axisStride(start, start.addingTimeInterval(86400), ideal: 5), .init(unit: .hour, count: 6))
+    }
+
     func testAWholeDomainInViewDoesNotScroll() {
         XCTAssertNil(laidOut(points(["chartXVisibleDomain": ["length": 500]]), rows: pointRows).geometry.xScroll)
     }
