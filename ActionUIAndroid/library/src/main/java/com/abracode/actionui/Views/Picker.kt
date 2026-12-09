@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -33,7 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.abracode.actionui.Helpers.CHROME_ICON_SIZE_SP
+import com.abracode.actionui.Helpers.ChromeSymbolIcon
 import com.abracode.actionui.Helpers.LabeledControlRow
 import com.abracode.actionui.Helpers.rememberActionDispatch
 import com.abracode.actionui.Common.ActionUIElement
@@ -138,7 +146,7 @@ object Picker : ActionUIViewConstruction {
             PickerStyle.Menu ->
                 PickerMenu(title, sections, selectedTag, onSelect, tint, modifier)
             PickerStyle.Segmented ->
-                TitledControl(title, modifier) { PickerSegmented(items, selectedTag, onSelect, tint) }
+                TitledControl(title, modifier, fillsWidth = true) { PickerSegmented(items, selectedTag, onSelect, tint) }
             PickerStyle.RadioGroup -> {
                 val horizontal = props?.booleanProperty("horizontalRadioGroupLayout") ?: false
                 TitledControl(title, modifier) { PickerRadioGroup(items, selectedTag, onSelect, horizontal, tint) }
@@ -258,9 +266,41 @@ internal fun parsePickerOptions(element: JsonElement?, logger: ActionUILogger?):
     }
 }
 
-/** Wraps a control with an optional leading [title] header (segmented / radio). */
+/**
+ * Wraps a control with an optional leading [title] header (segmented / radio). With [fillsWidth] the
+ * control gets the minimum width this is given: a stack that stretches a segmented Picker across its
+ * width (StackLayout.kt, isWidthGreedyLeaf) stretches the segments, as SwiftUI's segmented control fills
+ * its row. Given no minimum (a toolbar, an HStack of fixed children) the segments keep their own width.
+ */
 @Composable
-private fun TitledControl(title: String, modifier: Modifier, content: @Composable () -> Unit) {
+private fun TitledControl(title: String, modifier: Modifier, fillsWidth: Boolean = false, content: @Composable () -> Unit) {
+    if (fillsWidth) {
+        Layout(
+            content = {
+                if (title.isNotEmpty()) {
+                    M3Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                content()
+            },
+            modifier = modifier,
+        ) { measurables, constraints ->
+            val loose = constraints.copy(minHeight = 0)
+            val header = if (title.isNotEmpty()) measurables.first().measure(loose.copy(minWidth = 0)) else null
+            val below = if (loose.hasBoundedHeight) {
+                loose.copy(maxHeight = (loose.maxHeight - (header?.height ?: 0)).coerceAtLeast(0))
+            } else {
+                loose
+            }
+            val control = measurables.last().measure(below)
+            val width = maxOf(control.width, header?.width ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
+            val height = ((header?.height ?: 0) + control.height).coerceIn(constraints.minHeight, constraints.maxHeight)
+            layout(width, height) {
+                header?.placeRelative(0, 0)
+                control.placeRelative(0, header?.height ?: 0)
+            }
+        }
+        return
+    }
     Column(modifier) {
         if (title.isNotEmpty()) {
             M3Text(
@@ -337,9 +377,18 @@ private fun PickerMenu(
                 section.items.forEach { item ->
                     // The current selection reads in the tint (iOS shows the
                     // chosen menu row in the accent color).
-                    val itemColor = if (tint != null && item.tag == selectedTag) tint else Color.Unspecified
+                    val selected = item.tag == selectedTag
+                    val itemColor = if (tint != null && selected) tint else Color.Unspecified
                     DropdownMenuItem(
                         text = { M3Text(item.title, color = itemColor) },
+                        // A checkmark before the chosen item, as iOS's menu Picker shows; the slot is kept on the
+                        // others so the titles line up (as Menu.kt's check items).
+                        leadingIcon = {
+                            Box(Modifier.size(with(LocalDensity.current) { CHROME_ICON_SIZE_SP.sp.toDp() })) {
+                                if (selected) ChromeSymbolIcon(MENU_CHECK_SYMBOL, contentDescription = null)
+                            }
+                        },
+                        modifier = Modifier.semantics { this.selected = selected },
                         onClick = {
                             onSelect(item.tag)
                             expanded = false

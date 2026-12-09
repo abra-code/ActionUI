@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Helpers.MAX_LENGTH_DP
 import com.abracode.actionui.Helpers.SAFE_AREA_DEFAULT_SPACING
 import com.abracode.actionui.Helpers.clampFrameLength
+import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Views.GroupSlotChildren
 import com.abracode.actionui.Views.slotLeaf
 import com.abracode.actionui.Views.stackSlots
@@ -48,7 +49,7 @@ import kotlinx.serialization.json.doubleOrNull
  * forbids measuring a child twice in one pass. So:
  *   * A FLEXIBLE child declares itself via [StackChildData] (attached by the stack
  *     via [stackChild] from its `frame`/type): `fill` (`maxWidth: infinity`, a
- *     `Spacer`, a `weight`, or a greedy text input - [GREEDY_LEAF_TYPES]). These
+ *     `Spacer`, a `weight`, or a greedy text input or segmented Picker - isWidthGreedyLeaf). These
  *     are NOT pre-measured; they are measured once, later, with the remainder.
  *   * Every other child (fixed size, or content) is measured ONCE up front to its
  *     natural size and reserved.
@@ -145,6 +146,14 @@ internal fun StackSlot(data: StackChildData, content: @Composable () -> Unit) {
 private val GREEDY_LEAF_TYPES = setOf("TextField", "SecureField", "TextEditor")
 
 /**
+ * A greedy leaf: a text input ([GREEDY_LEAF_TYPES]), or a segmented Picker, which SwiftUI stretches across
+ * the width it is offered as it does a TextField (a UISegmentedControl fills its row on iOS).
+ */
+private fun isWidthGreedyLeaf(element: ActionUIElement): Boolean =
+    element.type in GREEDY_LEAF_TYPES ||
+        (element.type == "Picker" && element.properties?.stringProperty("pickerStyle") == "segmented")
+
+/**
  * The element types whose text wraps when an HStack offers them less than their natural width, as
  * SwiftUI's do (measured on iOS: a long Text beside a Color wraps at about half the row; three bordered
  * Buttons too wide for the row share it, their titles on several lines). Their narrowest and widest sizes
@@ -181,7 +190,7 @@ internal fun stackChildDataFor(element: ActionUIElement, horizontal: Boolean): S
 
     val fixed = num(fixedKey)
     val maxFinite = num(maxKey)
-    val greedyLeaf = element.type in GREEDY_LEAF_TYPES
+    val greedyLeaf = isWidthGreedyLeaf(element)
     // A TextField/SecureField is greedy on the WIDTH axis only, so it fills the MAIN
     // axis only in a horizontal stack; in a VStack it hugs its height (handled as
     // crossFill below). A TextEditor is multi-line and fills the main axis in either
