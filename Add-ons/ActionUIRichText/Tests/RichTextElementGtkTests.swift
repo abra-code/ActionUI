@@ -197,6 +197,7 @@ final class RichTextElementGtkTests: XCTestCase {
                 state(3)?.find.present(focus: false)
             },
             { [self] in
+                checkALinkAsksTheTrustPolicy()
                 assertTheBarTakesRoom(state(3), true, "it opens each time")
                 XCTAssertTrue(fetchedImage.wasContacted(), "an automatic image is fetched, so the witness sees a fetch")
                 XCTAssertFalse(heldImage.wasContacted(), "the policy holds from the first render")
@@ -215,6 +216,26 @@ final class RichTextElementGtkTests: XCTestCase {
         XCTAssertEqual(app.run(), 0)
         XCTAssertEqual(KeptRichText.nodes.count, 6)
         XCTAssertTrue(stepsRun, "every step ran")
+    }
+
+    // A link the trust policy refuses is not opened (so nothing launches here), and the refusal is logged.
+    private func checkALinkAsksTheTrustPolicy() {
+        guard let plain = state(2) else {
+            XCTFail("the element was not made")
+            return
+        }
+        let savedPolicy = ActionUIModel.shared.trustPolicy
+        let savedLogger = ActionUIModel.shared.logger
+        let logger = WarningRecorder()
+        ActionUIModel.shared.trustPolicy = RefusingLinks()
+        ActionUIModel.shared.logger = logger
+        defer {
+            ActionUIModel.shared.trustPolicy = savedPolicy
+            ActionUIModel.shared.logger = savedLogger
+        }
+        plain.view.openLink(URL(string: "https://example.com/refused")!, plain.view)
+        XCTAssertTrue(logger.warnings.contains { $0.hasPrefix("Not opening https://example.com/refused from element 2 ") },
+                      "the click asked the policy: \(logger.warnings)")
     }
 
     private static func run(_ steps: ArraySlice<() -> Void>, then finish: @escaping @MainActor () -> Void) {
@@ -296,6 +317,27 @@ final class RichTextElementGtkTests: XCTestCase {
         let focus = gtk_root_get_focus(root)
         XCTAssertTrue(focus == nil || gtk_widget_is_ancestor(focus, UnsafeMutablePointer<GtkWidget>(bar.widget)) == 0,
                       "the bar did not take the focus")
+    }
+}
+
+/// Refuses opening any link and keeps ActionUI's decisions otherwise.
+private struct RefusingLinks: ActionUITrustPolicy {
+    func allows(_ capability: ActionUICapability, for origin: JSONContentOrigin) -> Bool {
+        if case .openLink = capability {
+            return false
+        }
+        return DefaultTrustPolicy.allowsByDefault(capability, for: origin)
+    }
+}
+
+/// Keeps the warnings logged, all on the main loop here.
+private final class WarningRecorder: ActionUILogger, @unchecked Sendable {
+    private(set) var warnings: [String] = []
+
+    func log(_ message: String, _ level: LoggerLevel) {
+        if level == .warning {
+            warnings.append(message)
+        }
     }
 }
 

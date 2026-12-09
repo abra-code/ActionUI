@@ -115,6 +115,12 @@ extension RenderNode {
         LinkTrust.readsLocalFile(path, self)
     }
 
+    /// Whether this node's content may open `uri`, as the links in a Text decide (LinkTrust.allows,
+    /// a refusal logged): for add-on elements with links.
+    public func allowsLink(_ uri: String) -> Bool {
+        LinkTrust.allows(uri, self)
+    }
+
     /// Whether this node's content may do `capability`, with a refusal logged once per element
     /// (ActionUIModel.allowsLoggingOnce; `what` names it in the log): for add-on elements.
     public func allowsLoggingOnce(_ capability: ActionUICapability, what: String) -> Bool {

@@ -143,6 +143,14 @@ struct RichTextView: ActionUIAdwaitaElement {
         let widget = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)!
         let column = UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GtkBox.self)
         let view = RichTextGtkView(markdown: "")
+        // A clicked link opens only what the trust policy allows, as a link in a Text.
+        let openAnyLink = view.openLink
+        view.openLink = { [weak node] url, view in
+            guard let node, node.allowsLink(url.absoluteString) else {
+                return
+            }
+            openAnyLink(url, view)
+        }
         let text = UnsafeMutablePointer<GtkWidget>(view.widget)
         gtk_widget_add_css_class(text, transparentClass)
         gtk_box_append(column, text)
