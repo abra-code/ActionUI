@@ -3,6 +3,7 @@ package com.abracode.actionui.Helpers
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -47,7 +48,11 @@ fun WindowModalHost(windowModel: WindowModel) {
     val dismiss = { ActionUIModel.dismissModal(windowUUID) }
 
     when (modal.style) {
-        ModalStyle.SHEET -> ModalBottomSheet(onDismissRequest = dismiss) {
+        // Open at the content's height: a short sheet stays short, and a long one is not cut at half height.
+        ModalStyle.SHEET -> ModalBottomSheet(
+            onDismissRequest = dismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             ElementContent(modal.element, logger)
         }
 

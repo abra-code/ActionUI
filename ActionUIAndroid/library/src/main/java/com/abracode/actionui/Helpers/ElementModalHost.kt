@@ -3,6 +3,7 @@ package com.abracode.actionui.Helpers
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -111,8 +112,10 @@ private fun ElementModal(element: ActionUIElement) {
         val visible = carrierModel.states[SHEET_VISIBLE_STATE_KEY] as? Boolean ?: false
         FireOnDismiss(visible, element, "sheetOnDismissActionID")
         if (visible) {
+            // Open at the content's height: a short sheet stays short, and a long one is not cut at half height.
             ModalBottomSheet(
                 onDismissRequest = { carrierModel.states[SHEET_VISIBLE_STATE_KEY] = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
                 ClearPersistentToolbarItems { ElementContent(sheetElement, logger) }
             }

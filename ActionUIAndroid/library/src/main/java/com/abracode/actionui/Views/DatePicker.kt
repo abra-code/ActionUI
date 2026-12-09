@@ -1,5 +1,6 @@
 package com.abracode.actionui.Views
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.abracode.actionui.Helpers.LabeledControlRow
@@ -44,8 +47,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Date
 
 /**
  * Date / time selection. Mirror of the Apple `DatePicker` element
@@ -327,7 +333,8 @@ private fun CompactDateField(
 
     // SwiftUI `.disabled` (set here or on any ancestor) -> M3 `enabled`.
     OutlinedButton(onClick = { showDialog = true }, enabled = LocalActionUIEnabled.current) {
-        M3Text(DateHelper.formatDate(current))
+        // The locale's medium date ("Dec 9, 2026"), as SwiftUI's compact date; the value stays ISO.
+        M3Text(current.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalConfiguration.current.locales[0])))
     }
 
     if (showDialog) {
@@ -354,7 +361,7 @@ private fun CompactDateField(
 }
 
 /**
- * Tap-to-open time field: shows the current time (`HH:mm`), opens a Material3
+ * Tap-to-open time field: shows the current time in the user's format, opens a Material3
  * [TimePicker] in a dialog on click. Mirrors the compact date field's UX.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -366,6 +373,10 @@ private fun CompactTimeField(
     onPick: (LocalTime) -> Unit,
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    // The user's locale and 12- or 24-hour setting, as SwiftUI's compact time follows them.
+    val context = LocalContext.current
+    val is24Hour = DateFormat.is24HourFormat(context)
+    val shown = DateFormat.getTimeFormat(context).format(Date.from(current.atDate(LocalDate.of(2001, 1, 1)).atZone(ZoneId.systemDefault()).toInstant()))
 
     LabeledControlRow(modifier = modifier, labelChildren = if (title.isNotEmpty()) 2 else 0) {
         if (title.isNotEmpty()) {
@@ -373,7 +384,7 @@ private fun CompactTimeField(
             Spacer(Modifier.width(8.dp))
         }
         OutlinedButton(onClick = { showDialog = true }, enabled = LocalActionUIEnabled.current) {
-            M3Text(current.format(HOUR_MINUTE))
+            M3Text(shown)
         }
     }
 
@@ -381,7 +392,7 @@ private fun CompactTimeField(
         val state = rememberTimePickerState(
             initialHour = current.hour,
             initialMinute = current.minute,
-            is24Hour = true,
+            is24Hour = is24Hour,
         )
         Dialog(onDismissRequest = { showDialog = false }) {
             Column(modifier = Modifier) {
@@ -434,5 +445,3 @@ private fun LocalDate.toUtcStartOfDayMillis(): Long =
 
 private fun Long.toUtcLocalDate(): LocalDate =
     Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
-
-private val HOUR_MINUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
