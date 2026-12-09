@@ -2086,7 +2086,11 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
     transition: transform 0.15s ease;
 }
-.aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-green); }
+/* An on switch takes the accent color on macOS and green on iOS (the compact width). */
+.aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-accent); }
+@media (max-width: 480px) {
+    .aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-green); }
+}
 .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { transform: translateX(18px); }
 .aui-toggle-switch input:focus-visible ~ .aui-toggle-visual { box-shadow: var(--aui-focus-ring); }
 /* A Toggle with no style drawn as a switch (a compact width) keeps its title before the control (Toggle.js). */

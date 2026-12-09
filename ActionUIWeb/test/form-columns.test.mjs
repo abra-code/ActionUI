@@ -152,3 +152,8 @@ test("an overlay appended to a root Form is not a row and takes no track", async
 test("a text field in a titled desktop Form row takes no minimum from its default size", () => {
     assert.match(css, /\.aui-form-row-titled\.aui-expands-w > :is\(\.aui-textfield, \.aui-securefield\) \{ contain: inline-size; \}/);
 });
+
+// An on switch: the accent color on macOS (desktop), green on iOS (compact width).
+test("an on switch takes the accent color on a desktop width and green on a compact one", () => {
+    assert.match(css, /\/\* An on switch takes the accent color[^*]*\*\/\n\.aui-toggle-switch input:checked ~ \.aui-toggle-visual \{ background: var\(--aui-color-accent\); \}\n@media \(max-width: 480px\) \{\n    \.aui-toggle-switch input:checked ~ \.aui-toggle-visual \{ background: var\(--aui-color-green\); \}\n\}/);
+});
