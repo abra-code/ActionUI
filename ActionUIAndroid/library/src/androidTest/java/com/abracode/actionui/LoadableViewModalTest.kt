@@ -92,6 +92,31 @@ class LoadableViewModalTest {
     }
 
     @Test
+    fun aLoadedButtonInATemplateRowKeepsItsSheetInTheWindowModelTheHostSets() {
+        // Loaded content in a row has view models in the window: it is not a template element, so its sheet's flag
+        // stays where the host reads and sets it (RowModalCarrier.kt), and the host can close what the user opened.
+        val file = File(folder, "row.json").apply {
+            writeText("""{ "type": "Button", "id": 11, "properties": { "title": "Open", "actionID": "open" },
+                "sheet": { "type": "Text", "id": 12, "properties": { "text": "Modal content" } } }""")
+        }
+        rule.setContent {
+            Box(Modifier.size(400.dp, 600.dp)) {
+                ActionUI.Render("""{ "type": "VStack", "id": 2,
+                    "template": { "type": "LoadableView", "properties": { "filePath": "${file.path}" } } }""", windowUUID = window)
+            }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { ActionUIModel.setElementRows(window, 2, listOf(listOf("x"))) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Open").performClick()
+        rule.waitForIdle()
+        assertEquals(1, rule.onAllNodesWithText("Modal content").fetchSemanticsNodes().size)
+        rule.runOnIdle { ActionUIModel.setElementState(window, 11, "sheetVisible", false) }
+        rule.waitForIdle()
+        assertEquals(0, rule.onAllNodesWithText("Modal content").fetchSemanticsNodes().size)
+    }
+
+    @Test
     fun lessTrustedLoadedContentStillPresentsNoSheet() {
         ActionUIModel.trustPolicy = DefaultTrustPolicy
         open("sheet")

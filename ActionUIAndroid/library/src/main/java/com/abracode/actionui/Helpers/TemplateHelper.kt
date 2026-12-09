@@ -170,6 +170,7 @@ object TemplateHelper {
         val newRow = oldRow.toMutableList()
         while (newRow.size <= column) newRow.add("")
         newRow[column] = text
+        container.lastRowWrite = ViewModel.RowWrite(index, oldRow, newRow)
         container.states[ActionUIModel.ROWS_STATE_KEY] = rows.toMutableList().also { it[index] = newRow }
         val selected = container.value as? List<*>
         if (selected != null && selected.isNotEmpty() && selected == oldRow) container.value = newRow
@@ -294,9 +295,15 @@ object TemplateHelper {
             // single ProvideReactiveEnvironment (ReactiveEnvironment.kt). disabled/hidden given as
             // a column reference were read from the row as a Boolean by substituteElement, so
             // they can differ per row.
-            ProvideTextStyleEnvironment(substituted.properties, logger) {
-                ProvideReactiveEnvironment(substituted.properties, logger) {
-                    builder.BuildTemplateRowWithModifiers(substituted, baseModifier)
+            // A carrier of a sheet, cover or popover gets its own model for the row (RowModalCarrier.kt), and the
+            // environment around it, read before its own, is what its modal takes.
+            val rowCarrierModel = rememberRowCarrierModel(substituted)
+            if (rowCarrierModel != null) RecordModalEnvironment(rowCarrierModel, substituted.properties)
+            RowModalCarrier(substituted, rowCarrierModel) {
+                ProvideTextStyleEnvironment(substituted.properties, logger) {
+                    ProvideReactiveEnvironment(substituted.properties, logger) {
+                        builder.BuildTemplateRowWithModifiers(substituted, baseModifier)
+                    }
                 }
             }
         }

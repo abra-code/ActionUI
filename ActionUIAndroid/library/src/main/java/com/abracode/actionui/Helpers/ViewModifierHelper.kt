@@ -152,27 +152,31 @@ fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, mo
     // font/alignment/selection/control style. See ReactiveEnvironment.kt for why the
     // reactive environment is one provider bounded by axis, not one per property.
     // The environment around this element, read outside its own: what its sheet, cover or popover takes (ModalEnvironment).
-    if (effective.sheet != null || effective.fullScreenCover != null || effective.popover != null) {
-        RecordModalEnvironment(windowModel?.viewModels?.get(effective.id), element.properties)
+    // In a template row a carrier has no view model in the window; it gets one for the row (RowModalCarrier.kt).
+    val rowCarrierModel = rememberRowCarrierModel(effective)
+    if (effective.carriesModal()) {
+        RecordModalEnvironment(rowCarrierModel ?: windowModel?.viewModels?.get(effective.id), element.properties)
     }
     val logger = LocalActionUILogger.current
     // A hidden searchable element keeps its search field usable: its `hidden` narrows only
     // the content (SearchableHelper.kt), not this environment around the field.
-    ProvideReactiveEnvironment(searchableEnvironmentProperties(effective.properties), logger, entersElement = true) {
-        if (enter != null) {
-            val visibleState = remember(effective.id) { MutableTransitionState(false) }
-            LaunchedEffect(effective.id) { visibleState.targetState = true }
-            // Record the entrance as played once it settles, so it is not replayed on a later reorder.
-            LaunchedEffect(visibleState.isIdle) {
-                if (visibleState.isIdle && visibleState.currentState) {
-                    windowModel?.markTransitionPlayed(effective.id)
+    RowModalCarrier(effective, rowCarrierModel) {
+        ProvideReactiveEnvironment(searchableEnvironmentProperties(effective.properties), logger, entersElement = true) {
+            if (enter != null) {
+                val visibleState = remember(effective.id) { MutableTransitionState(false) }
+                LaunchedEffect(effective.id) { visibleState.targetState = true }
+                // Record the entrance as played once it settles, so it is not replayed on a later reorder.
+                LaunchedEffect(visibleState.isIdle) {
+                    if (visibleState.isIdle && visibleState.currentState) {
+                        windowModel?.markTransitionPlayed(effective.id)
+                    }
                 }
-            }
-            AnimatedVisibility(visibleState = visibleState, enter = enter, exit = ExitTransition.None) {
+                AnimatedVisibility(visibleState = visibleState, enter = enter, exit = ExitTransition.None) {
+                    this@BuildViewWithModifiers.BuildViewModifierChain(effective, modifier)
+                }
+            } else {
                 this@BuildViewWithModifiers.BuildViewModifierChain(effective, modifier)
             }
-        } else {
-            this@BuildViewWithModifiers.BuildViewModifierChain(effective, modifier)
         }
     }
 }
@@ -182,13 +186,12 @@ fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, mo
  * contextMenu, swipeActions, safeAreaInset, searchable, the outer and inner properties), as Apple
  * builds each row as a view of its own. Not through [BuildViewWithModifiers]: the row is not merged with
  * a view model (a template id names the template, not a row) and plays no insertion transition. The
- * caller (TemplateHelper.BuildTemplateRow) provides the row's reactive environment. A `popover` is left
- * out: its visibility lives in the carrier's view model, and template elements have none
- * (PopoverHelper.kt, which would warn on every recomposition of every row).
+ * caller (TemplateHelper.BuildTemplateRow) provides the row's reactive environment and, for a carrier of a
+ * sheet, cover or popover, the row's carrier model (RowModalCarrier.kt).
  */
 @Composable
 internal fun ActionUIViewConstruction.BuildTemplateRowWithModifiers(row: ActionUIElement, modifier: Modifier) =
-    BuildViewModifierChain(if (row.popover != null) row.copy(popover = null) else row, modifier)
+    BuildViewModifierChain(row, modifier)
 
 /**
  * The resolved modifier pipeline for [effective] (the host-merged element from
@@ -512,7 +515,7 @@ internal fun resolveDecorationAlignment(
  * carrier's whole pipeline.
  */
 @Composable
-private fun RecordModalEnvironment(model: ViewModel?, ownProperties: JsonObject?) {
+internal fun RecordModalEnvironment(model: ViewModel?, ownProperties: JsonObject?) {
     val around = currentModalEnvironment(ownProperties)
     SideEffect { model?.modalEnvironment = around }
 }

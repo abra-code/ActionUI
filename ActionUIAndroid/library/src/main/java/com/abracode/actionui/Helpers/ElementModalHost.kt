@@ -24,6 +24,7 @@ import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.subElements
+import com.abracode.actionui.Common.ViewModel
 
 /**
  * Presents the **element-level** modal subviews - the `sheet` / `fullScreenCover`
@@ -64,11 +65,10 @@ import com.abracode.actionui.Common.subElements
  * [ModalBottomSheet]; `fullScreenCover` -> a full-screen [Dialog]
  * (`usePlatformDefaultWidth = false` + a fill-size [Surface]).
  *
- * **Not covered** (parity with the registration walk): a `sheet` declared inside
- * a `template` repeater - template instances are throw-away renders without
- * registered [com.abracode.actionui.Common.ViewModel]s, so they have no states to
- * observe (the same is true on Apple). A `popover` is presented in place, by its
- * carrier (PopoverHelper.kt).
+ * A `sheet` declared inside a `template` repeater is not walked here: template
+ * elements have no registered [com.abracode.actionui.Common.ViewModel]; a row's
+ * carrier presents its own, in place (RowModalCarrier.kt). A `popover` is
+ * presented in place, by its carrier (PopoverHelper.kt).
  */
 @Composable
 fun ElementModalsHost(root: ActionUIElement) {
@@ -122,11 +122,21 @@ private fun ElementModal(element: ActionUIElement) {
         onDispose { if (carrierModel.modalPresenter === claim) carrierModel.modalPresenter = null }
     }
     if (presenter != null && presenter !== claim) return
+    ElementModalContent(element, carrierModel, row = null)
+}
+
+/**
+ * Presents [element]'s sheet and full-screen cover from the shown flags in [carrierModel]. [row] is the template
+ * row the carrier is in (its dismiss actions name the container and the row), or null.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ElementModalContent(element: ActionUIElement, carrierModel: ViewModel, row: TemplateContext?) {
     val logger = LocalActionUILogger.current
 
     element.sheet?.let { sheetElement ->
         val visible = carrierModel.states[SHEET_VISIBLE_STATE_KEY] as? Boolean ?: false
-        FireOnDismiss(visible, element, "sheetOnDismissActionID")
+        FireOnDismiss(visible, element, "sheetOnDismissActionID", row)
         if (visible) {
             // Open at the content's height: a short sheet stays short, and a long one is not cut at half height.
             ModalBottomSheet(
@@ -142,7 +152,7 @@ private fun ElementModal(element: ActionUIElement) {
 
     element.fullScreenCover?.let { coverElement ->
         val visible = carrierModel.states[FULL_SCREEN_COVER_VISIBLE_STATE_KEY] as? Boolean ?: false
-        FireOnDismiss(visible, element, "fullScreenCoverOnDismissActionID")
+        FireOnDismiss(visible, element, "fullScreenCoverOnDismissActionID", row)
         if (visible) {
             Dialog(
                 onDismissRequest = { carrierModel.states[FULL_SCREEN_COVER_VISIBLE_STATE_KEY] = false },
@@ -162,15 +172,16 @@ private fun ElementModal(element: ActionUIElement) {
  * Fires the carrier's on-dismiss action on the visible -> hidden transition.
  * Watching the transition (rather than hooking only `onDismissRequest`) makes a
  * host-side `setElementState(..., false)` report too, like SwiftUI `onDismiss`.
+ * In a template row it names the container and the row, as the row's actionID does.
  */
 @Composable
-private fun FireOnDismiss(visible: Boolean, element: ActionUIElement, propertyKey: String) {
+private fun FireOnDismiss(visible: Boolean, element: ActionUIElement, propertyKey: String, row: TemplateContext?) {
     val actionID = element.properties?.stringProperty(propertyKey)
     val dispatch = rememberActionDispatch()
     var wasVisible by remember { mutableStateOf(visible) }
     LaunchedEffect(visible) {
         if (wasVisible && !visible && actionID != null) {
-            dispatch.fire(actionID, viewID = element.id, viewPartID = 0)
+            dispatch.fire(actionID, viewID = row?.parentID ?: element.id, viewPartID = row?.rowIndex ?: 0)
         }
         wasVisible = visible
     }

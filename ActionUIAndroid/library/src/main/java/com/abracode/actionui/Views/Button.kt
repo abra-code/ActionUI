@@ -45,6 +45,7 @@ import com.abracode.actionui.Helpers.LocalActionUITint
 import com.abracode.actionui.Helpers.LocalActionUIForegroundStyled
 import com.abracode.actionui.Helpers.LocalControlGroupSegment
 import com.abracode.actionui.Helpers.LocalTemplateContext
+import com.abracode.actionui.Helpers.carrierModel
 import com.abracode.actionui.Helpers.POPOVER_VISIBLE_STATE_KEY
 import com.abracode.actionui.Helpers.selectLabelIcon
 import com.abracode.actionui.Helpers.stringProperty
@@ -169,9 +170,10 @@ object Button : ActionUIViewConstruction {
         // tap gesture to a Button.
         val popoverActionID = props?.stringProperty("popoverActionID")
         val dispatch = rememberActionDispatch()
-        val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
+        // In a template row the shown flags are in the row's carrier model (RowModalCarrier.kt).
+        val viewModel = carrierModel(element)
         val onClick = {
-            presentButtonModals(element, viewModel, popoverActionID, dispatch, dispatchViewID)
+            presentButtonModals(element, viewModel, popoverActionID, dispatch, dispatchViewID, dispatchPartID)
             if (actionID != null) {
                 dispatch.fire(actionID, viewID = dispatchViewID, viewPartID = dispatchPartID)
             }
@@ -382,6 +384,7 @@ internal fun presentButtonModals(
     popoverActionID: String?,
     dispatch: ActionDispatch,
     viewID: Int,
+    viewPartID: Int = 0,
 ) {
     if (element.sheet == null && element.fullScreenCover == null && element.popover == null) return
     if (!ActionUIModel.allows(ActionUICapability.PresentModal, dispatch.origin)) return
@@ -390,6 +393,6 @@ internal fun presentButtonModals(
     if (element.popover != null && viewModel != null) {
         val willShow = !(viewModel.states[POPOVER_VISIBLE_STATE_KEY] as? Boolean ?: false)
         viewModel.states[POPOVER_VISIBLE_STATE_KEY] = willShow
-        if (willShow && popoverActionID != null) dispatch.fire(popoverActionID, viewID = viewID, viewPartID = 0)
+        if (willShow && popoverActionID != null) dispatch.fire(popoverActionID, viewID = viewID, viewPartID = viewPartID)
     }
 }

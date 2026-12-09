@@ -102,6 +102,16 @@ class ViewModel {
      */
     internal var modalPresenter: Any? by mutableStateOf(null)
 
+    /**
+     * For a template container: the last row a row-bound control in it wrote (TemplateHelper.writeRowCell): its
+     * index, the row before and the row after. A row's open sheet or popover stays open for its own write (that
+     * exact change) and closes for the host's (RowModalCarrier.kt). Not observed.
+     */
+    internal var lastRowWrite: RowWrite? = null
+
+    /** One row-bound control's write into a template container's rows ([lastRowWrite]). */
+    internal data class RowWrite(val index: Int, val oldRow: List<String>, val newRow: List<String>)
+
     /** The element's type name (e.g. "TextField"). Used by the value-string API. */
     var elementType: String = ""
 

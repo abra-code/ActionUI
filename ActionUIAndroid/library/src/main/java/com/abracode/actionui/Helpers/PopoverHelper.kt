@@ -90,10 +90,11 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
         return
     }
 
-    val carrierModel = LocalWindowModel.current?.viewModels?.get(element.id)
+    // In a template row the flag is in the row's carrier model (RowModalCarrier.kt).
+    val carrierModel = carrierModel(element)
     if (carrierModel == null) {
-        // No registered ViewModel (no window, or an unregistered context) means
-        // no state to hold the presentation flag; render the carrier plain.
+        // No model (no window, or an unregistered context) means no state to hold
+        // the presentation flag; render the carrier plain.
         logger.log(
             "Popover on element id ${element.id} has no registered state; ignoring the subview.",
             LoggerLevel.warning,
@@ -105,12 +106,14 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
     val popoverActionID = element.properties?.stringProperty("popoverActionID")
     val dispatch = rememberActionDispatch()
     val arrowEdge = parsePopoverArrowEdge(element.properties, logger)
+    // In a template row the popover action names the container and the row, as the row's actionID does.
+    val row = LocalTemplateContext.current
 
     fun toggle() {
         val willShow = !(carrierModel.states[POPOVER_VISIBLE_STATE_KEY] as? Boolean ?: false)
         carrierModel.states[POPOVER_VISIBLE_STATE_KEY] = willShow
         if (willShow && popoverActionID != null) {
-            dispatch.fire(popoverActionID, viewID = element.id, viewPartID = 0)
+            dispatch.fire(popoverActionID, viewID = row?.parentID ?: element.id, viewPartID = row?.rowIndex ?: 0)
         }
     }
 
