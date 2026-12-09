@@ -95,6 +95,13 @@ class ViewModel {
      */
     internal var modalEnvironment: ModalEnvironment? by mutableStateOf(null)
 
+    /**
+     * The element-level modal host presenting this element's sheet and cover (ElementModalHost.kt), null while
+     * none has claimed them. Several hosts can see one model (two LoadableViews showing one JSON share their
+     * elements' models); only the one that claimed it presents, so one tap opens one sheet.
+     */
+    internal var modalPresenter: Any? by mutableStateOf(null)
+
     /** The element's type name (e.g. "TextField"). Used by the value-string API. */
     var elementType: String = ""
 

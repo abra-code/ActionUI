@@ -6,7 +6,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +42,11 @@ import com.abracode.actionui.Common.subElements
  * ([collectModalCarriers], pure and testable) and observes every carrier's
  * presentation state. A bonus over per-element composition: a carrier inside a
  * lazy container that is scrolled out of composition can still present.
+ * A LoadableView places one more for the content it loads (that content is not in
+ * the window's JSON), under the loaded content's origin; while it is scrolled out
+ * of composition its sheets do not present. When several hosts see one carrier
+ * model (two LoadableViews showing one JSON share its models), the first to claim
+ * it ([com.abracode.actionui.Common.ViewModel.modalPresenter]) presents.
  *
  * **Presentation state - Apple contract, key for key.** A carrier element's
  * [com.abracode.actionui.Common.ViewModel] holds `states["sheetVisible"]` /
@@ -106,6 +113,15 @@ internal fun collectModalCarriers(root: ActionUIElement): List<ActionUIElement> 
 private fun ElementModal(element: ActionUIElement) {
     val windowModel = LocalWindowModel.current ?: return
     val carrierModel = windowModel.viewModels[element.id] ?: return
+    // One host presents a model's modals: the first to claim it. Another host seeing the same model (a second
+    // LoadableView showing the same JSON, template rows sharing ids) presents nothing until the claim is let go.
+    val claim = remember { Any() }
+    val presenter = carrierModel.modalPresenter
+    SideEffect { if (carrierModel.modalPresenter == null) carrierModel.modalPresenter = claim }
+    DisposableEffect(carrierModel) {
+        onDispose { if (carrierModel.modalPresenter === claim) carrierModel.modalPresenter = null }
+    }
+    if (presenter != null && presenter !== claim) return
     val logger = LocalActionUILogger.current
 
     element.sheet?.let { sheetElement ->

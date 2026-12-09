@@ -12,6 +12,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import com.abracode.actionui.Common.ActionUILogger
+import com.abracode.actionui.Common.LocalStackAxis
+import com.abracode.actionui.Common.StackAxis
+import com.abracode.actionui.Views.LocalDisclosureRows
+import com.abracode.actionui.Views.LocalInForm
+import com.abracode.actionui.Views.LocalNavPush
+import com.abracode.actionui.Views.LocalSpacerFillsZStack
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -194,6 +200,18 @@ internal fun ProvideModalEnvironment(environment: ModalEnvironment?, content: @C
         LocalActionUIEnabled provides enabled,
         LocalActionUIEnabledIgnoringHidden provides enabled,
         LocalActionUIInputEnabled provides true,
+        // A modal is a new presentation, not laid out in its carrier's container: the container settings start from
+        // their defaults, as at the window-level host (a NavigationLink in a sheet does not push onto the stack
+        // behind it; a Divider is not vertical because its carrier sat in an HStack). The row context stays: a
+        // template row's modal fills in that row.
+        LocalStackAxis provides StackAxis.Vertical,
+        LocalInForm provides false,
+        LocalNavPush provides {},
+        LocalDisclosureRows provides null,
+        LocalSwipeRowPadding provides null,
+        LocalSpacerFillsZStack provides false,
+        LocalControlGroupSegment provides null,
+        LocalPendingControlGroupSegment provides null,
         LocalTextStyle provides (environment?.textStyle ?: LocalTextStyle.current),
         LocalActionUILabelsHidden provides (environment?.labelsHidden ?: LocalActionUILabelsHidden.current),
         LocalActionUIButtonStyle provides (if (environment != null) environment.buttonStyle else LocalActionUIButtonStyle.current),
