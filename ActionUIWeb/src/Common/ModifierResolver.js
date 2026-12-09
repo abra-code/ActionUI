@@ -746,8 +746,62 @@ function placeFormRows(form) {
         titled ||= hasTitle;
     }
     form.classList.toggle("aui-form-titled", titled);
+    placeFormGaps(rows.filter((row) => !row.classList.contains("aui-empty") && row.style?.display !== "none"));
     const tracks = rows.map((row) => (row.classList.contains("aui-spacer") ? "minmax(0, 1fr)" : "auto"));
     form.style.setProperty("--aui-form-rows", tracks.length > 0 ? tracks.join(" ") : "none");
+}
+
+// Rows of a Form are 8 apart, less where a row's edge holds text (measured on macOS 27: form-text-row-spacing and
+// recordings of Text, LabeledContent, HStack and VStack rows). Each row edge is classed by what reaches it: no text,
+// text only (a Text, a LabeledContent of a title and a Text), or mixed (text beside another view, as a LabeledContent
+// of a title and a Color, or an HStack of a Color and a Text). The rows are then
+//   upper \ lower   none  mixed  text
+//   none              8     5      5
+//   mixed             8     8      5
+//   text              8     8      0
+// A Section's header and a Label (with its icon or not) are text too, a Group is its children, and a Spacer beside
+// other views in a row adds nothing (measured on macOS 27). A control's title (a TextField's, measured 8 apart), a Link
+// and any other view are not text. A frame that sets only a width keeps its content's edges (a Text framed 50 wide or
+// maxWidth infinity, an HStack framed 60 wide); padding or a frame that sets a height hides them (a Text padded 2, or
+// framed 40 tall, is 8 apart). theme.css pulls a row up by its class.
+const FORM_FRAME_HEIGHTS = ["height", "minHeight", "idealHeight", "maxHeight"];
+const FORM_EDGE_TEXT = 1;
+const FORM_EDGE_OTHER = 2;
+function formEdge(node, top, depth = 0) {
+    const c = node?.classList;
+    if (!c || depth > 16) return FORM_EDGE_OTHER;
+    // Only body-size text: a title-font Text's gaps depend on its font (macOS puts Color, title, title, Color at
+    // 0/28/55/94), so it keeps 8, as before, until that is modeled.
+    if (/(^|\s)aui-font-(?!body(\s|$))/.test(node.className ?? "")) return FORM_EDGE_OTHER;
+    if (c.contains("aui-text") || c.contains("aui-labeled-content-title") || c.contains("aui-section-header")
+        || c.contains("aui-label")) return FORM_EDGE_TEXT;
+    if (c.contains("aui-decorated")) {
+        const own = [...node.children].find((child) => !child.classList?.contains("aui-deco"));
+        return formEdge(own, top, depth + 1);
+    }
+    if (c.contains("aui-frame-box")) {
+        const { content, properties = {} } = node.auiBoxPass ?? {};
+        const frame = typeof properties.frame === "object" && properties.frame !== null ? properties.frame : {};
+        if (properties.padding !== undefined || FORM_FRAME_HEIGHTS.some((key) => frame[key] !== undefined)) return FORM_EDGE_OTHER;
+        return formEdge(content, top, depth + 1);
+    }
+    const shown = layoutChildren(node).filter((child) => !child.classList?.contains("aui-empty") && child.style?.display !== "none");
+    if (shown.length === 0) return FORM_EDGE_OTHER;
+    if (c.contains("aui-labeled-content") || c.contains("aui-hstack") || c.contains("aui-zstack")) {
+        const views = shown.filter((child) => !child.classList?.contains("aui-spacer"));
+        if (views.length === 0) return FORM_EDGE_OTHER;
+        return views.reduce((bits, child) => bits | formEdge(child, top, depth + 1), 0);
+    }
+    if (c.contains("aui-vstack") && !c.contains("aui-form")) return formEdge(top ? shown[0] : shown[shown.length - 1], top, depth + 1);
+    return FORM_EDGE_OTHER;
+}
+const FORM_GAP = { [FORM_EDGE_OTHER]: { 2: 8, 3: 5, 1: 5 }, 3: { 2: 8, 3: 8, 1: 5 }, [FORM_EDGE_TEXT]: { 2: 8, 3: 8, 1: 0 } };
+function placeFormGaps(rows) {
+    rows.forEach((row, i) => {
+        const gap = i === 0 ? 8 : FORM_GAP[formEdge(rows[i - 1], false)][formEdge(row, true)];
+        row.classList.toggle("aui-form-gap-5", gap === 5);
+        row.classList.toggle("aui-form-gap-0", gap === 0);
+    });
 }
 
 // A Grid (Grid.js) shares its size among its columns and rows as a stack shares its own (measured on macOS:
