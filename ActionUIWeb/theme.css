@@ -657,6 +657,9 @@
     .aui-form .aui-text { overflow-wrap: anywhere; }
     .aui-form .aui-form-contents.aui-form-contents { display: contents; }
     .aui-form .aui-form-row.aui-form-row { grid-column: content; margin: 0; }
+    /* A Section's header is a row of plain body text, as macOS draws it in a Form (measured on macOS 27: 16 tall, the
+       rows' color and weight, no space of its own). */
+    .aui-form .aui-section-header.aui-section-header { color: inherit; font-size: inherit; font-weight: inherit; padding: 0; }
     /* A row whose top edge holds text or a checkbox is 6, 5 or 0 below the row above (ModifierResolver.placeFormGaps). */
     .aui-form .aui-form-row.aui-form-row.aui-form-gap-6 { margin-top: -2px; }
     .aui-form .aui-form-row.aui-form-row.aui-form-gap-5 { margin-top: -3px; }

@@ -106,3 +106,10 @@ test("an HStack row holding a checkbox is a checkbox row, and mixed beside a Tex
         hstack(7, [toggle(8), text(9)]), color(10), hstack(11, [toggle(12), toggle(13)]), color(14)] });
     assert.deepEqual([...form.children].map(gapOf), [8, 6, 6, 5, 8, 6, 6]);
 });
+
+// Measured on macOS 27: a Section's header in a Form is a 16-tall row of plain body text with no space of its own.
+test("a Section's header in a desktop Form is plain body text with no padding", () => {
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    const desktop = css.slice(css.indexOf("@media (min-width: 481px)"));
+    assert.match(desktop, /\.aui-form \.aui-section-header\.aui-section-header \{ color: inherit; font-size: inherit; font-weight: inherit; padding: 0; \}/);
+});
