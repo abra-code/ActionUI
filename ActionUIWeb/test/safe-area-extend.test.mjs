@@ -1,7 +1,8 @@
 // Tests for a view that ignores the safe area inside a safeAreaInset's content (SafeAreaModifier.js), as SwiftUI lays
 // it out (measured on macOS, the ignoressafearea-* fixtures): a background, an overlay or a child at the inset's edge
-// that fills along the edge's axis extends under the inset view and the spacing (--aui-inset-extent-<edge>); a view of fixed
-// size, or one away from the edge, stays where it is.
+// that fills along the edge's axis extends under the inset view and the spacing (--aui-inset-extent-<edge>); a layer's
+// view of fixed size moves under a top or leading inset when aligned to that edge; otherwise it stays where it is, as
+// does a view away from the edge.
 
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -53,6 +54,34 @@ test("a fixed-size background stays where it is", () => {
         background: { type: "Color", id: 4, properties: { color: "green", frame: { width: 40, height: 30 }, ignoresSafeArea: true } }, safeAreaInset: bar });
     const layer = find(root, (n) => n.classList?.contains("aui-deco-background"));
     assert.ok(!layer.style.bottom, "not moved");
+});
+
+// Measured on macOS: ignoressafearea-fixed-at-edges, -fixed-centered, -fixed-bottom, and a top-aligned background
+// under a top inset moving to the inset's top while a trailing-aligned one under a trailing inset stays.
+test("a fixed-size layer view aligned to a top or leading inset's edge moves under the inset, and only then", () => {
+    const fixed = (alignment, edge) => build({ type: "Color", id: 2,
+        properties: { color: "clear", frame: { width: 100, height: 50 }, backgroundAlignment: alignment },
+        background: { type: "Color", id: 4, properties: { color: "green", frame: { width: 40, height: 30 }, ignoresSafeArea: true } },
+        safeAreaInset: { ...bar, properties: { ...bar.properties, safeAreaEdge: edge } } });
+    const layerOf = (root) => find(root, (n) => n.classList?.contains("aui-deco-background"));
+    assert.equal(layerOf(fixed("leading", "leading")).style.left, "calc(-1 * var(--aui-inset-extent-left, 0px))");
+    assert.equal(layerOf(fixed("top", "top")).style.top, "calc(-1 * var(--aui-inset-extent-top, 0px))");
+    assert.ok(!layerOf(fixed("center", "leading")).style.left, "a centered one stays");
+    assert.ok(!layerOf(fixed("trailing", "trailing")).style.right, "a trailing one stays");
+    assert.ok(!layerOf(fixed("bottom", "bottom")).style.bottom, "a bottom one stays");
+});
+
+// Measured on macOS: in an HStack under a top inset, a 50 x 20 view beside a 50 x 50 one is centered away from the
+// edge, so its top-aligned fixed background stays; a child that fills the height reaches the edge and moves it.
+test("a fixed-size layer view moves only when its view reaches the edge of a stack across it", () => {
+    const across = (childFrame) => build({ type: "HStack", id: 7, properties: { spacing: 0 }, children: [
+        { type: "Color", id: 9, properties: { color: "gray", frame: { width: 50, height: 50 } } },
+        { type: "Color", id: 2, properties: { color: "clear", frame: childFrame, backgroundAlignment: "top" },
+            background: { type: "Color", id: 4, properties: { color: "green", frame: { width: 40, height: 10 }, ignoresSafeArea: true } } }],
+        safeAreaInset: { ...bar, properties: { ...bar.properties, safeAreaEdge: "top" } } });
+    const layerOf = (root) => find(root, (n) => n.classList?.contains("aui-deco-background"));
+    assert.ok(!layerOf(across({ width: 50, height: 20 })).style.top, "a shorter centered view's stays");
+    assert.equal(layerOf(across({ width: 50 })).style.top, "calc(-1 * var(--aui-inset-extent-top, 0px))");
 });
 
 test("only the stack child at the inset's edge extends", () => {

@@ -222,11 +222,13 @@ space differently from SwiftUI's stacks:
   largest size of its own, the two differ, so the web computes SwiftUI's shares when the stack is
   directly in a frame of fixed length along its axis and every child's range is set by a frame,
   a fixed size, a Spacer or a Color. Nested in another stack, the web keeps flexbox's sharing.
-- **A view of fixed size that ignores the safe area stays out from under a safe area inset.** A
-  background, an overlay or a filling child that ignores the safe area reaches under the inset view
-  and the spacing as in SwiftUI, but a view of fixed size stays where it is; SwiftUI moves one
-  aligned to a leading inset's edge to the element's edge, while it leaves a centered one and a
-  bottom-aligned one under a bottom inset in place (`ignoressafearea-fixed-at-edges`).
+- **A view that ignores the safe area under a safe area inset follows a simpler rule.** A
+  background, an overlay or a child that ignores the safe area moves under a `safeAreaInset` as in
+  SwiftUI when it reaches the inset's edge, but the web decides that from the views' kinds, not
+  their sizes. In a stack across the inset's edge, a fixed-size background of the tallest child
+  stays where it is (SwiftUI moves it under the inset), and a filling background of a shorter
+  child still extends under the inset (SwiftUI leaves it). Under two insets on the same edge, a
+  view moves under the inner one only (SwiftUI moves it under both).
 - **A stack holding a Text has no height limit.** A stack whose children all stop growing
   somewhere (a frame's `maxHeight`, a fixed size) stops growing there too, as in SwiftUI, and
   across its width so does one holding a Text beside them. A Text's height is known only after it

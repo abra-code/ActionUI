@@ -63,14 +63,25 @@ function ownNode(box) {
     return node;
 }
 
-// Whether the view in `box` ignores the safe area on `edge` and fills along that edge's axis. A fixed-size view that
-// ignores it is not moved here: SwiftUI moves a leading-aligned one under a leading inset but leaves a centered one
-// and a bottom-aligned one under a bottom inset where they are (ignoressafearea-fixed-at-edges,
-// ignoressafearea-fixed-centered, ignoressafearea-fixed-bottom), a rule these measurements do not settle.
+// Whether the view in `box` ignores the safe area on `edge` and fills along that edge's axis.
 function ignoresEdge(box, edge, vertical) {
     if (!(ownNode(box)?.auiIgnoresSafeArea?.includes(edge) ?? false)) return false;
     const [width, height] = expansionOf(box, null);
     return vertical ? height : width;
+}
+
+// Whether a background or overlay layer's content (a view of fixed size, a Text or a stack sized by its content) that
+// ignores the safe area on `edge` and is aligned to that edge, when the edge is the top or the leading one. SwiftUI moves such a view
+// under the inset view, to the start of the region it may extend into, where one aligned to a bottom or trailing
+// edge cannot grow to reach it and stays, and a centered one stays (measured on macOS: ignoressafearea-fixed-at-edges,
+// -fixed-centered, -fixed-bottom; a top-aligned background under a top inset moves to the inset's top, a
+// trailing-aligned one under a trailing inset stays, and a topLeading overlay moves under a leading or a top inset).
+// The layer then grows by the inset's extent on that edge, and its alignment keeps the view at the layer's start.
+function alignedToStartEdge(layer, content, edge, vertical) {
+    if (edge !== "top" && edge !== "left") return false;
+    if (!(ownNode(content)?.auiIgnoresSafeArea?.includes(edge) ?? false)) return false;
+    const align = vertical ? layer.style.alignItems : layer.style.justifyContent;
+    return align === "flex-start";
 }
 
 // SwiftUI takes the inset view and the spacing out of the content's safe area, so a view in the content that ignores
@@ -80,8 +91,11 @@ function ignoresEdge(box, edge, vertical) {
 // They extend by --aui-inset-extent-<edge>, the inset view's length plus the spacing, which the wrapper measures (one
 // variable per edge, so a nested safeAreaInset on another edge does not hide it). A view that extends takes what it
 // holds with it, so the walk stops there. Each style it sets is pushed on `changes` with its old value, so the
-// wrapper can undo the walk and walk again when the content changes.
-function extendUnderInset(box, edge, vertical, depth, changes) {
+// wrapper can undo the walk and walk again when the content changes. `atEdge` is false below a child of a stack across
+// the edge or of a ZStack that does not fill along the edge's axis: SwiftUI centers it there, away from the edge, so
+// a fixed view aligned to the edge in its background stays (measured on macOS: a 50 x 20 view beside a 50 x 50 one in
+// an HStack under a top inset).
+function extendUnderInset(box, edge, vertical, depth, changes, atEdge = true) {
     if (!box || depth > 32) return;
     const extent = `var(--aui-inset-extent-${edge}, 0px)`;
     const set = (style, name, value) => {
@@ -100,11 +114,13 @@ function extendUnderInset(box, edge, vertical, depth, changes) {
             if (child.classList.contains("aui-deco")) {
                 // A background or overlay layer is placed over the view (inset 0); its content ignoring the safe
                 // area moves the layer's edge.
-                if (child.children[0] && ignoresEdge(child.children[0], edge, vertical)) {
+                const content = child.children[0];
+                if (content && (ignoresEdge(content, edge, vertical)
+                    || (atEdge && alignedToStartEdge(child, content, edge, vertical)))) {
                     set(child.style, edge, `calc(-1 * ${extent})`);
                 }
             } else {
-                extendUnderInset(child, edge, vertical, depth + 1, changes);
+                extendUnderInset(child, edge, vertical, depth + 1, changes, atEdge);
             }
         }
         return;
@@ -117,7 +133,10 @@ function extendUnderInset(box, edge, vertical, depth, changes) {
     const reaching = stackAlong
         ? [edge === "top" || edge === "left" ? children[0] : children[children.length - 1]]
         : children;
-    for (const child of reaching) extendUnderInset(child, edge, vertical, depth + 1, changes);
+    for (const child of reaching) {
+        const fills = expansionOf(child, null)[vertical ? 1 : 0];
+        extendUnderInset(child, edge, vertical, depth + 1, changes, atEdge && (stackAlong || fills));
+    }
 }
 
 // safeAreaInset: SwiftUI lays the modified view and the inset view out as a stack along the edge's axis (measured on

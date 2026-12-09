@@ -103,7 +103,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53)
     /// - lazygrid: a lazy grid keeps its even share of a stack, as SwiftUI's does, only directly in the stack; nested in a stack sized by its share it takes what is left, and beside a rigid view that overflows SwiftUI lays its columns out for different lengths
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
-    /// - ignoressafearea: a view of fixed size that ignores the safe area inside a safeAreaInset's content stays where it is, where SwiftUI moves one aligned to the inset's leading edge under the inset view and the spacing
     /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
         "disclosure-list-children": "recording",
@@ -115,7 +114,6 @@ final class WebLayoutParityTests: XCTestCase {
         "grid-long-text-beside-flexible": "grid",
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
-        "ignoressafearea-fixed-at-edges": "ignoressafearea",
         "labeledcontent-long-title-shares-row": "wrapwidth",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "table-empty-padded-in-vstack": "minimum",
