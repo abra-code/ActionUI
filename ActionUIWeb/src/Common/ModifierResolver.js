@@ -755,7 +755,15 @@ function placeFormRows(form) {
     // track would be left empty at the end, a gap with it.
     const shown = rows.filter((row) => !isEmptyView(row) && row.style?.display !== "none");
     placeFormGaps(shown);
-    const tracks = shown.map((row) => (row.classList.contains("aui-spacer") ? "minmax(0, 1fr)" : "auto"));
+    // A row that fills its height (a VStack of a Spacer and a Text) takes the Form's free height (measured on macOS 27:
+    // in a 400-tall frame such a row puts its Text at 348 and the next row at 372). A Spacer row takes it only when no
+    // other row fills: beside one it keeps its minimum (Color, that VStack, Spacer, Color puts the Text at 348 too).
+    // An unframed Color fills too (macOS 27: a Color row between two Colors spans the free height); one with a set or
+    // capped height does not.
+    const fills = (row) => row.classList.contains("aui-expands-h") || row.classList.contains("aui-fill-height")
+        || (row.classList.contains("aui-shape") && !row.style.height && !row.style.maxHeight);
+    const flexible = shown.some(fills) ? fills : (row) => row.classList.contains("aui-spacer");
+    const tracks = shown.map((row) => (flexible(row) ? "minmax(0, 1fr)" : "auto"));
     form.style.setProperty("--aui-form-rows", tracks.length > 0 ? tracks.join(" ") : "none");
 }
 
@@ -773,7 +781,10 @@ function placeFormRows(form) {
 // maxWidth infinity, an HStack framed 60 wide); padding or a frame that sets a height hides them (a Text padded 2, or
 // framed 40 tall, is 8 apart). A titled switch Toggle is mixed (5 below a Color, 8 above one), and a titled checkbox
 // Toggle is a kind of its own: 6 apart from a row without text and from another checkbox, otherwise as a row without
-// text (8 below a Text or a switch, 5 above one; measured on macOS 27). theme.css pulls a row up by its class.
+// text (8 below a Text or a switch, 5 above one; measured on macOS 27). A Spacer row, and a row whose edge is a
+// Spacer (a VStack starting with one, markSpacerEdges), get no spacing on that side, as in a stack (measured on macOS
+// 27: Color, VStack[Spacer, Text], Spacer of minLength 0 or 60, Color puts the Text right on the Spacer and the
+// Spacer right on the last Color). theme.css pulls a row up by its class.
 const FORM_FRAME_HEIGHTS = ["height", "minHeight", "idealHeight", "maxHeight"];
 const FORM_EDGE_TEXT = 1;
 const FORM_EDGE_OTHER = 2;
@@ -824,7 +835,8 @@ const FORM_GAP = {
 };
 function placeFormGaps(rows) {
     rows.forEach((row, i) => {
-        const gap = i === 0 ? 8 : FORM_GAP[formEdge(rows[i - 1], false)][formEdge(row, true)];
+        const spacer = i > 0 && (spacerAtEdge(rows[i - 1], "aui-spacer-bottom") || spacerAtEdge(row, "aui-spacer-top"));
+        const gap = i === 0 ? 8 : spacer ? 0 : FORM_GAP[formEdge(rows[i - 1], false)][formEdge(row, true)];
         row.classList.toggle("aui-form-gap-6", gap === 6);
         row.classList.toggle("aui-form-gap-5", gap === 5);
         row.classList.toggle("aui-form-gap-0", gap === 0);

@@ -157,3 +157,31 @@ test("a text field in a titled desktop Form row takes no minimum from its defaul
 test("an on switch takes the accent color on a desktop width and green on a compact one", () => {
     assert.match(css, /\/\* An on switch takes the accent color[^*]*\*\/\n\.aui-toggle-switch input:checked ~ \.aui-toggle-visual \{ background: var\(--aui-color-accent\); \}\n@media \(max-width: 480px\) \{\n    \.aui-toggle-switch input:checked ~ \.aui-toggle-visual \{ background: var\(--aui-color-green\); \}\n\}/);
 });
+
+// A row that fills its height takes the Form's free height (macOS 27: a VStack of a Spacer and a Text in a 400-tall
+// frame puts the Text at 348 and the next row at 372).
+test("a row that fills its height gets a flexible track, as a Spacer row does", () => {
+    const form = build({ type: "Form", id: 1, children: [color(2),
+        { type: "VStack", id: 3, children: [{ type: "Spacer", id: 4 }, { type: "Text", id: 5, properties: { text: "x" } }] }, color(6)] });
+    assert.ok(form.children[1].classList.contains("aui-expands-h"));
+    assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto minmax(0, 1fr) auto");
+});
+
+// Beside a filling row a Spacer row keeps its minimum, and no row is spaced from a Spacer (macOS 27: Color,
+// VStack[Spacer, Text], Spacer, Color puts the Text at 348, the VStack right below the first Color and the Spacer right
+// on the last Color).
+test("beside a filling row a Spacer row is not flexible, and the rows at a Spacer's edge are not spaced", () => {
+    const form = build({ type: "Form", id: 1, children: [color(2),
+        { type: "VStack", id: 3, children: [{ type: "Spacer", id: 4 }, { type: "Text", id: 5, properties: { text: "x" } }] },
+        { type: "Spacer", id: 6 }, color(7)] });
+    assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto minmax(0, 1fr) auto auto");
+    assert.deepEqual([...form.children].map((row) => row.classList.contains("aui-form-gap-0")), [false, true, true, true]);
+});
+
+// An unframed Color row fills the Form's free height (macOS 27: Color, Color, Color spans the middle one from 28 to 364
+// in a 400-tall frame); a Color with a set or capped height does not.
+test("an unframed Color row gets a flexible track; a framed or capped one does not", () => {
+    const form = build({ type: "Form", id: 1, children: [color(2), { type: "Color", id: 3, properties: { color: "blue" } },
+        { type: "Color", id: 4, properties: { color: "green", frame: { maxWidth: "infinity", minHeight: 10, maxHeight: 10 } } }, color(5)] });
+    assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto minmax(0, 1fr) auto auto");
+});

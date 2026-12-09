@@ -666,7 +666,7 @@
     .aui-form .aui-form-row.aui-form-row.aui-form-gap-0 { margin-top: -8px; }
     /* A Divider row is a horizontal rule across the content column, as a filling row is (measured on macOS 27). */
     .aui-form .aui-form-row:is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider) { justify-self: stretch; }
-    .aui-form .aui-form-row:is(.aui-expands-h, .aui-fill-height, .aui-spacer) { align-self: stretch; }
+    .aui-form .aui-form-row:is(.aui-expands-h, .aui-fill-height, .aui-shape:not([style*="height"]), .aui-spacer) { align-self: stretch; }
     .aui-form .aui-form-row.aui-form-row-titled {
         grid-column: 1 / -1;
         display: grid;
