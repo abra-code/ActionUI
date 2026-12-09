@@ -728,6 +728,7 @@ const FORM_TITLES = ["aui-labeled-content-title", "aui-field-label"];
 function formRows(node) {
     const rows = [];
     for (const child of node.children) {
+        if (child.classList.contains("aui-overlay")) continue; // floats above the window (layoutChildren)
         const contents = child.classList.contains("aui-group") || child.classList.contains("aui-section");
         child.classList.toggle("aui-form-contents", contents);
         if (contents) rows.push(...formRows(child));
@@ -907,9 +908,12 @@ function markGridTracks(node) {
 }
 
 // A stack's children as its layout sees them: a Group's children (display: contents) in its place.
+// An overlay (a sheet, an alert, a popover, a context menu, a toast) is appended to the window's root view, which may
+// be a stack or a Form, but it floats above the window and is never one of the view's children for layout.
 export function layoutChildren(node) {
     const result = [];
     for (const child of node.children) {
+        if (child.classList?.contains("aui-overlay")) continue;
         if (child.classList?.contains("aui-group")) {
             result.push(...layoutChildren(child));
         } else {

@@ -116,7 +116,7 @@ function wireDialogPresentation(node, element, contentElement, style, key, onDis
     const ensureDialog = () => {
         if (dialog) return dialog;
         dialog = document.createElement("dialog");
-        dialog.className = `aui-modal aui-modal-${style}`;
+        dialog.className = `aui-overlay aui-modal aui-modal-${style}`;
         dialog.appendChild(contentNode);
         // A click whose target is the dialog itself lands on the backdrop area.
         dialog.addEventListener("click", (event) => { if (event.target === dialog) requestClose(); });
@@ -154,7 +154,7 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
     const popoverActionID = typeof properties.popoverActionID === "string" ? properties.popoverActionID : null;
 
     const panel = document.createElement("div");
-    panel.className = "aui-popover-panel";
+    panel.className = "aui-overlay aui-popover-panel";
     panel.appendChild(ctx.build(contentElement)); // built up front: registers the content's bindings
     let appended = false;
 

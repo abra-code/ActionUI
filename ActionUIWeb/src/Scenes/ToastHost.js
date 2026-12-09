@@ -86,7 +86,7 @@ function render(host, spec, model, logger) {
     const state = stateFor(host);
 
     const toast = document.createElement("div");
-    toast.className = isAndroidBrowser() ? "aui-toast aui-toast-bottom" : "aui-toast";
+    toast.className = isAndroidBrowser() ? "aui-overlay aui-toast aui-toast-bottom" : "aui-overlay aui-toast";
     toast.setAttribute("role", "status");       // a transient, non-focusable status banner
     toast.setAttribute("aria-live", "polite");  // announced without moving focus
 

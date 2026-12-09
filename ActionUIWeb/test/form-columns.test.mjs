@@ -133,3 +133,16 @@ test("a titled Form that fills keeps its content column's minimum, so a long tit
     // A long word (a path) breaks instead of setting that minimum and pushing the filling rows out of the Form.
     assert.match(css, /\.aui-form \.aui-text \{ overflow-wrap: anywhere; \}/);
 });
+
+// Sheets, alerts, popovers, context menus and toasts are appended to the window's root view (model.rootNode).
+test("an overlay appended to a root Form is not a row and takes no track", async () => {
+    const { refreshExpansion, layoutChildren } = await import("../src/Common/ModifierResolver.js");
+    const form = build({ type: "Form", id: 1, children: [color(2), color(3)] });
+    const sheet = document.createElement("dialog");
+    sheet.className = "aui-overlay aui-modal aui-modal-sheet";
+    form.appendChild(sheet);
+    refreshExpansion(form);
+    assert.ok(!sheet.classList.contains("aui-form-row"));
+    assert.equal(form.style.getPropertyValue("--aui-form-rows"), "auto auto");
+    assert.equal(layoutChildren(form).length, 2);
+});

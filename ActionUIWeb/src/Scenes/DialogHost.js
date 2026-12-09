@@ -43,7 +43,7 @@ export function presentDialog(host, spec, model, logger) {
     const buttons = normalizeButtons(spec.buttons, logger);
 
     const dialog = document.createElement("dialog");
-    dialog.className = `aui-dialog aui-dialog-${style}`;
+    dialog.className = `aui-overlay aui-dialog aui-dialog-${style}`;
 
     if (spec.title) {
         const titleEl = document.createElement("strong");

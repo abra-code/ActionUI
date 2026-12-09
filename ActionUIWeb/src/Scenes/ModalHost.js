@@ -72,7 +72,7 @@ export function presentModal(host, spec, model, logger) {
 
     const variant = style === "fullScreenCover" ? "cover" : "sheet";
     const dialog = document.createElement("dialog");
-    dialog.className = `aui-modal aui-modal-${variant}`;
+    dialog.className = `aui-overlay aui-modal aui-modal-${variant}`;
     dialog.dataset.auiModal = "1"; // marks the single active window modal (vs element sheets)
     // Build through the registry on the window's render context - registers every
     // loaded id's value/state binding into the model.

@@ -39,7 +39,7 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
     let menu = owner.auiContextMenu;
     if (!menu) {
         const panel = document.createElement("div");
-        panel.className = "aui-menu-items aui-context-menu";
+        panel.className = "aui-overlay aui-menu-items aui-context-menu";
         panel.setAttribute("role", "menu");
         // The controller of the target the panel last opened at; an item closes that one.
         menu = { panel, current: null };
