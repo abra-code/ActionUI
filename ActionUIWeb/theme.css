@@ -125,8 +125,8 @@
    (measured on macOS 27). A gap of 8 goes between the flex items, so a Group's children
    (display: contents) are spaced, and an EmptyView (display: none) and the overlays appended to
    a window's root (dialogs, popovers, toasts: out of flow) take no part. A Spacer's negative
-   margins cancel the gap on each side it has one: none before a first child, after a last child,
-   or between two Spacers. */
+   margins cancel the gap on each side it has one: none before a first child, after a last child
+   (an EmptyView, display: none, does not count), or between two Spacers. */
 .aui-hstack.aui-default-spacing { gap: 8px; }
 /* The same in a vertical stack given no spacing where SwiftUI's default applies (a GroupBox's
    card, a DisclosureGroup's content; a VStack's own default is 0 in ActionUI). */
@@ -138,18 +138,18 @@
 .aui-vstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-top) { margin-block-start: -8px; }
 .aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom),
 .aui-vstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-bottom) { margin-block-end: -8px; }
-.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-top):first-child,
+.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-top):nth-child(1 of :not(.aui-empty, .aui-wraps-empty)),
 .aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom) + :is(.aui-spacer, .aui-spacer-top),
 .aui-vstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-bottom) + :is(.aui-spacer, .aui-spacer-top) { margin-block-start: 0; }
-.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom):nth-last-child(1 of :not(.aui-overlay)) { margin-block-end: 0; }
+.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom):nth-last-child(1 of :not(.aui-overlay, .aui-empty, .aui-wraps-empty)) { margin-block-end: 0; }
 .aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-leading),
 .aui-hstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-leading) { margin-inline-start: -8px; }
 .aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing),
 .aui-hstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-trailing) { margin-inline-end: -8px; }
-.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-leading):first-child,
+.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-leading):nth-child(1 of :not(.aui-empty, .aui-wraps-empty)),
 .aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing) + :is(.aui-spacer, .aui-spacer-leading),
 .aui-hstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-trailing) + :is(.aui-spacer, .aui-spacer-leading) { margin-inline-start: 0; }
-.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing):nth-last-child(1 of :not(.aui-overlay)) { margin-inline-end: 0; }
+.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing):nth-last-child(1 of :not(.aui-overlay, .aui-empty, .aui-wraps-empty)) { margin-inline-end: 0; }
 /* A Spacer's minimum length along its stack: its minLength (--aui-spacer-min), else SwiftUI's
    usual spacing, 8; across the stack it has none. */
 .aui-hstack > .aui-spacer, .aui-hstack > .aui-group > .aui-spacer { min-width: var(--aui-spacer-min, 8px); }
@@ -2230,7 +2230,8 @@
 /* ---- Group-A batch: structural / utility passthroughs ---- */
 
 /* EmptyView renders nothing (SwiftUI EmptyView / the Android no-op). */
-.aui-empty { display: none; }
+/* An EmptyView, also one with a frame, padding or a background (its box is aui-wraps-empty), takes no room. */
+.aui-empty, .aui-wraps-empty { display: none; }
 
 /* Group is a transparent passthrough: display:contents removes its box so the
    children participate in the parent's layout directly (see Group.js). */

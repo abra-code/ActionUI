@@ -641,7 +641,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     if (!zstack) markSpacerEdges(node, axis, children);
     // A ZStack's Spacers expand it both ways only when it holds nothing else (spacer-in-zstack-fills); beside
     // another view they take no room, and the ZStack keeps that view's size (measured on macOS 27).
-    if (zstack && children.some((child) => !child.classList.contains("aui-spacer") && !child.classList.contains("aui-empty"))) {
+    if (zstack && children.some((child) => !child.classList.contains("aui-spacer") && !isEmptyView(child))) {
         children = children.filter((child) => !child.classList.contains("aui-spacer"));
     }
     // Not a safeAreaInset's wrapper: its content takes what the inset view leaves (measured on macOS: a LazyVGrid with a
@@ -753,7 +753,7 @@ function placeFormRows(form) {
     form.classList.toggle("aui-form-titled", titled);
     // Only the shown rows take tracks: a hidden one (an EmptyView, a view hidden by display) takes no cell, and its
     // track would be left empty at the end, a gap with it.
-    const shown = rows.filter((row) => !row.classList.contains("aui-empty") && row.style?.display !== "none");
+    const shown = rows.filter((row) => !isEmptyView(row) && row.style?.display !== "none");
     placeFormGaps(shown);
     const tracks = shown.map((row) => (row.classList.contains("aui-spacer") ? "minmax(0, 1fr)" : "auto"));
     form.style.setProperty("--aui-form-rows", tracks.length > 0 ? tracks.join(" ") : "none");
@@ -801,7 +801,7 @@ function formEdge(node, top, depth = 0) {
         if (properties.padding !== undefined || FORM_FRAME_HEIGHTS.some((key) => frame[key] !== undefined)) return FORM_EDGE_OTHER;
         return formEdge(content, top, depth + 1);
     }
-    const shown = layoutChildren(node).filter((child) => !child.classList?.contains("aui-empty") && child.style?.display !== "none");
+    const shown = layoutChildren(node).filter((child) => !isEmptyView(child) && child.style?.display !== "none");
     if (shown.length === 0) return FORM_EDGE_OTHER;
     if (c.contains("aui-labeled-content") || c.contains("aui-hstack") || c.contains("aui-zstack")) {
         const views = shown.filter((child) => !child.classList?.contains("aui-spacer"));
@@ -848,8 +848,7 @@ function markGridTracks(node) {
     node.auiPlaceCells?.();
     beginPass(node);
     node.auiPass = { inset: { w: 0, h: 0 } };
-    const cells = layoutChildren(node).filter((cell) => !cell.classList?.contains("aui-empty")
-        && !cell.classList?.contains("aui-wraps-empty"));
+    const cells = layoutChildren(node).filter((cell) => !isEmptyView(cell));
     const tracks = { w: [], h: [] };
     for (const cell of cells) {
         const spacer = cell.classList?.contains("aui-spacer");
@@ -908,6 +907,13 @@ function markGridTracks(node) {
 }
 
 // A stack's children as its layout sees them: a Group's children (display: contents) in its place.
+// An EmptyView takes no room and no spacing in SwiftUI, also with a frame, padding or a background (measured on macOS 27:
+// in a VStack and an HStack its neighbors sit as if it were not there): its own node is aui-empty, and the box of a
+// decorated one is aui-wraps-empty (ActionUIRegistry, Group). Both are display: none in theme.css.
+export function isEmptyView(node) {
+    return node?.classList?.contains("aui-empty") === true || node?.classList?.contains("aui-wraps-empty") === true;
+}
+
 // An overlay (a sheet, an alert, a popover, a context menu, a toast) is appended to the window's root view, which may
 // be a stack or a Form, but it floats above the window and is never one of the view's children for layout.
 export function layoutChildren(node) {
@@ -943,7 +949,7 @@ const SPACER_EDGE_STACK_TYPES = Object.freeze({ [StackAxis.Horizontal]: "HStack"
 // axis is marked. Vertically the same by symmetry (unmeasured: an ActionUI VStack has no default spacing).
 function markSpacerEdges(node, axis, children) {
     if (axis === null || node.dataset.auiType !== SPACER_EDGE_STACK_TYPES[axis]) return;
-    const shown = children.filter((child) => !child.classList?.contains("aui-empty"));
+    const shown = children.filter((child) => !isEmptyView(child));
     if (shown.length === 0) return;
     const [start, end] = SPACER_EDGE_CLASSES[axis];
     if (spacerAtEdge(shown[0], start)) markClass(node, start);
@@ -962,7 +968,7 @@ function spacerAtEdge(child, edge) {
 function holdsSpacer(content) {
     if (content.classList?.contains("aui-spacer")) return true;
     if (!content.classList?.contains("aui-group")) return false;
-    const children = layoutChildren(content).filter((child) => !child.classList?.contains("aui-empty"));
+    const children = layoutChildren(content).filter((child) => !isEmptyView(child));
     return children.length > 0 && children.every((child) => child.classList?.contains("aui-spacer"));
 }
 
@@ -984,7 +990,7 @@ function placeLazyGridShares(node, axis, children) {
     for (const child of children) {
         if (child.classList?.contains(gridClass)) child.style.setProperty("--aui-lazygrid-share", "");
     }
-    const views = children.filter((child) => !child.classList?.contains("aui-empty") && !child.classList?.contains("aui-spacer"));
+    const views = children.filter((child) => !isEmptyView(child) && !child.classList?.contains("aui-spacer"));
     const grids = views.filter((child) => child.classList?.contains(gridClass) && expansionOf(child, axis)[a === "w" ? 0 : 1]);
     if (grids.length === 0) return;
     const extents = views.map((child) => (grids.includes(child) ? null : extentOf(child, a, axis)));
@@ -1023,7 +1029,7 @@ function placeStackShares(node, axis, children) {
     for (const child of children) child.style?.setProperty("--aui-stack-share", "");
     const a = axis === StackAxis.Horizontal ? "w" : axis === StackAxis.Vertical ? "h" : null;
     if (!a || !node.classList.contains(a === "w" ? "aui-hstack" : "aui-vstack")) return;
-    const shown = children.filter((child) => !child.classList?.contains("aui-empty"));
+    const shown = children.filter((child) => !isEmptyView(child));
     if (shown.length < 2 || shown.length > STACK_SHARE_LIMIT) return;
     const spacers = shown.filter((child) => child.classList?.contains("aui-spacer"));
     const views = shown.filter((child) => !spacers.includes(child));
@@ -1071,7 +1077,7 @@ function spacerMinLength(spacer) {
 // default, 8, except beside a Spacer edge (a framed Spacer has a known size, so it can be among them; theme.css
 // cancels those gaps).
 function spacingTotal(node, axis, children) {
-    const shown = children.filter((child) => !child.classList.contains("aui-empty"));
+    const shown = children.filter((child) => !isEmptyView(child));
     if (shown.length < 2) return 0;
     const spacing = stackSpacing(node);
     if (!node.classList.contains("aui-default-spacing")) return (shown.length - 1) * spacing;
@@ -1096,7 +1102,7 @@ function stackSpacing(node) {
 // decides, as a Text's does).
 function extentOf(child, a, parentAxis) {
     const c = child.classList;
-    if (c?.contains("aui-empty")) return { kind: "fixed", value: 0 };
+    if (isEmptyView(child)) return { kind: "fixed", value: 0 };
     const alongParent = a === "w" ? parentAxis === StackAxis.Horizontal : parentAxis === StackAxis.Vertical;
     // In a ZStack (no axis) a Spacer is unbounded both ways, as it expands both ways (expansionOf).
     if (c?.contains("aui-spacer")) return alongParent || parentAxis === null ? { kind: "unbounded" } : { kind: "fixed", value: 0 };
