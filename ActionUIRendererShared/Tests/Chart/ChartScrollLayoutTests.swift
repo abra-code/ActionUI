@@ -207,4 +207,60 @@ final class ChartScrollLayoutTests: XCTestCase {
     func testAWholeDomainInViewDoesNotScroll() {
         XCTAssertNil(laidOut(points(["chartXVisibleDomain": ["length": 500]]), rows: pointRows).geometry.xScroll)
     }
+
+    /// Swift Charts (macOS 27, a scrolling date axis): "fit" holds a view in the whole scrolled
+    /// content, so the view of a mark out of the window stays beside its mark and goes with it; only
+    /// at the content's ends is a view moved in.
+    func testAFittedAnnotationGoesWithItsMarkOutOfTheWindow() throws {
+        let geometry = laidOut(points(["chartXVisibleDomain": ["length": 20], "chartScrollPosition": ["initialX": 40]]),
+                               rows: pointRows).geometry
+        XCTAssertNotNil(geometry.xScroll)
+        let (plot, chart) = geometry.annotationBounds
+        XCTAssertEqual(plot.x, geometry.x.position(0), accuracy: 1e-6, "the content's start")
+        XCTAssertEqual(plot.x + plot.width, geometry.x.position(100), accuracy: 1e-6, "the content's end")
+        XCTAssertEqual(plot.x - chart.x, geometry.plot.x - geometry.chart.x, accuracy: 1e-6, "the chart's margins kept")
+        XCTAssertEqual(plot.y, geometry.plot.y, accuracy: 1e-6, "y does not scroll")
+        XCTAssertEqual(plot.height, geometry.plot.height, accuracy: 1e-6)
+
+        var annotation = ChartAnnotationSpec(content: ActionUIElement(id: 900, type: "Text", properties: [:], subviews: nil), readsRows: false)
+        annotation.position = .top
+        annotation.overflow = ChartOverflowResolution(x: .fit, y: .fit)
+        func placed(at value: Double) -> ChartRect {
+            let x = geometry.x.position(value)
+            return ChartAnnotationPlacement.place(annotation, frame: ChartRect(x: x - 5, y: geometry.plot.y + 100, width: 10, height: 10),
+                                                  size: ChartSize(width: 60, height: 10), plot: plot, chart: chart)
+        }
+        XCTAssertEqual(placed(at: 10).x, geometry.x.position(10) - 30, accuracy: 1e-6, "out of the window: centered on its mark")
+        XCTAssertEqual(placed(at: 41).x, geometry.x.position(41) - 30, accuracy: 1e-6, "beside the window's edge: cut off there")
+        XCTAssertGreaterThan(chart.x, geometry.x.position(0) - 30, "the first mark's view would reach past the content's start")
+        XCTAssertEqual(placed(at: 0).x, chart.x, accuracy: 1e-6, "at the content's start: moved in")
+    }
+
+    /// Along a scrolling axis the bounds reach the content's ends wherever the window is (not only
+    /// centered in the domain): on a reversed axis, on y where numbers run up, and on bands.
+    func testTheAnnotationBoundsReachTheContentsEndsOnReversedVerticalAndBandAxes() throws {
+        let yRows = (0...100).map { [String($0 % 10), String($0)] }
+        let vertical: [String: Any] = ["chartScrollableAxes": "vertical", "chartYVisibleDomain": ["length": 20]]
+        var reversedY = vertical
+        reversedY["chartYScale"] = ["domain": ["automatic": ["reversed": true]]]
+        for (name, scroll) in [("start", nil), ("near the start", 10.0), ("end", 500.0)] as [(String, Double?)] {
+            let cases: [(String, Bool, ChartGeometry)] = [
+                ("reversed x", true, laidOut(points(["chartXVisibleDomain": ["length": 20],
+                                                     "chartXScale": ["domain": ["automatic": ["reversed": true]]]]),
+                                             rows: pointRows, scroll: (x: scroll, y: nil)).geometry),
+                ("vertical", false, laidOut(points(vertical), rows: yRows, scroll: (x: nil, y: scroll)).geometry),
+                ("reversed y", false, laidOut(points(reversedY), rows: yRows, scroll: (x: nil, y: scroll)).geometry),
+                ("bands", true, laidOut(bars(["chartXVisibleDomain": ["length": 3]]), rows: barRows,
+                                        scroll: (x: scroll.map { $0 / 20 }, y: nil)).geometry),
+            ]
+            for (label, isX, geometry) in cases {
+                XCTAssertNotNil(isX ? geometry.xScroll : geometry.yScroll, "\(label) at the \(name) scrolls")
+                let plot = geometry.annotationBounds.plot
+                let scale = isX ? geometry.x : geometry.y
+                let (from, length) = isX ? (plot.x, plot.width) : (plot.y, plot.height)
+                XCTAssertEqual(from, min(scale.start, scale.end), accuracy: 1e-6, "\(label) at the \(name): the content's low end")
+                XCTAssertEqual(from + length, max(scale.start, scale.end), accuracy: 1e-6, "\(label) at the \(name): the content's high end")
+            }
+        }
+    }
 }

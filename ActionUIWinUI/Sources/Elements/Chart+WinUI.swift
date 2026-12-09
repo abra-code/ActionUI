@@ -382,6 +382,7 @@ extension Chart: ActionUIWinUIRenderer {
         var room = ChartRect(x: -100_000, y: -100_000, width: geometry.chart.width + 200_000, height: geometry.chart.height + 200_000)
         if geometry.xScroll != nil { (room.x, room.width) = (geometry.plot.x, geometry.plot.width) }
         if geometry.yScroll != nil { (room.y, room.height) = (geometry.plot.y, geometry.plot.height) }
+        let bounds = geometry.annotationBounds
         var placed = Set<ObjectIdentifier>()
         for frame in geometry.annotations {
             guard let views = state.annotationsByMark[frame.instance], frame.ordinal < views.count,
@@ -394,7 +395,7 @@ extension Chart: ActionUIWinUIRenderer {
             guard frame.ordinal < specs.count, let size = state.annotationSizes[ObjectIdentifier(view)] else { continue }
             let rect = ChartAnnotationPlacement.place(specs[frame.ordinal], frame: frame.frame, center: frame.center,
                                                       size: ChartSize(width: size.width, height: size.height),
-                                                      plot: geometry.plot, chart: geometry.chart)
+                                                      plot: bounds.plot, chart: bounds.chart)
             guard rect.x < room.x + room.width, rect.x + rect.width > room.x,
                   rect.y < room.y + room.height, rect.y + rect.height > room.y else { continue }
             view.holder.object.arrange(ActionUIWinUIRect(x: (rect.x - state.roomOrigin.x).rounded(), y: (rect.y - state.roomOrigin.y).rounded(),
