@@ -1,13 +1,13 @@
 {
-  "originHash" : "e1c0b18c9c05f2da839e97c69d998406148fb42c6bc14c2e17423a49527e5440",
+  "originHash" : "7ae68ffade4a33a274d26fb67c596aee43eb9fdf7ee679f5a9ba29fbbc293d17",
   "pins" : [
     {
       "identity" : "asyncimagecache",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/AsyncImageCache",
       "state" : {
-        "revision" : "407070573762ebfe615179b77066ce850fa2052b",
-        "version" : "0.2.6"
+        "revision" : "c170df2f8705ffff3d4aa1d4c6edaa56a3a195c3",
+        "version" : "0.2.8"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/ChatView",
       "state" : {
-        "revision" : "700bd588f9d0d6ded51fa01988783ed9e760d688",
-        "version" : "0.6.5"
+        "revision" : "14fc856a291615c5004d5975bf2c2bd993576007",
+        "version" : "0.6.6"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/DiffView",
       "state" : {
-        "revision" : "7cd50eb73c33499da610fcca065bfc7ff5af1391",
-        "version" : "0.2.0"
+        "revision" : "9cd84ca26ef05b28892194f978f044e0f2f343db",
+        "version" : "0.3.2"
       }
     },
     {
