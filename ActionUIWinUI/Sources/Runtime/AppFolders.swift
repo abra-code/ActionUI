@@ -132,27 +132,42 @@ package enum AppFolders {
         return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder ? path : nil
     }()
 
-    /// The first of resourceFolders(), from any thread: the host's folder, else the program's Resources folder
-    /// when it has one, else the program's folder. The app layer's actionUIAppGetResourceFolder reads it.
-    /// Logs nothing (the main-actor lookups log a missing program folder).
-    package nonisolated static func firstResourceFolder() -> String? {
+    /// resourceFolders(), from any thread: the host's folder, else the program's Resources folder when it has
+    /// one, then the program's folder. Logs nothing (the main-actor lookups log a missing program folder).
+    nonisolated static func resourceFoldersFromAnyThread() -> [String] {
         if let host = ActionUIResourceFolder.path {
-            return host
+            return [host]
         }
-        guard let copy = actionUIWinUICopyProgramFolder() else { return nil }
+        guard let copy = actionUIWinUICopyProgramFolder() else { return [] }
         defer { actionUIWinUIFreeString(copy) }
         let program = String(cString: copy)
         // resourcesName, written out: that constant is the main actor's.
-        let resources = program.hasSuffix("\\") ? program + "Resources" : program + "\\Resources"
+        let resources = join(program, "Resources")
         var isFolder = false
-        return FileManager.default.fileExists(atPath: resources, isDirectory: &isFolder) && isFolder ? resources : program
+        return FileManager.default.fileExists(atPath: resources, isDirectory: &isFolder) && isFolder ? [resources, program] : [program]
+    }
+
+    /// The first of resourceFolders(), from any thread. The app layer's actionUIAppGetResourceFolder reads it.
+    package nonisolated static func firstResourceFolder() -> String? {
+        resourceFoldersFromAnyThread().first
+    }
+
+    /// resource(_:), from any thread. The app layer's actionUIAppReadResource reads it.
+    package nonisolated static func resourceFromAnyThread(_ name: String) -> String? {
+        guard isPlainName(name) else { return nil }
+        for folder in resourceFoldersFromAnyThread() {
+            if let path = file(name, in: folder) {
+                return path
+            }
+        }
+        return nil
     }
 
     // MARK: Paths
 
     /// A name that stays in its folder: not empty, no separator, no drive or stream (":"), not "." or "..",
     /// and no device's name (isDeviceName).
-    static func isPlainName(_ name: String) -> Bool {
+    nonisolated static func isPlainName(_ name: String) -> Bool {
         !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\\") && !name.contains(":")
             && !isDeviceName(name)
     }
@@ -160,7 +175,7 @@ package enum AppFolders {
     /// The names Windows may read as a device even inside a folder, depending on its version
     /// ("C:\app\NUL.png" can be the NUL device, "C:\app\COM1.png" a serial port): judged by the part
     /// before the first dot, without trailing spaces, in any case.
-    static let deviceNames: Set<String> = {
+    nonisolated static let deviceNames: Set<String> = {
         var names: Set<String> = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
         // COM and LPT with a digit, or a superscript one, two or three.
         let digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "\u{B9}", "\u{B2}", "\u{B3}"]
@@ -172,7 +187,7 @@ package enum AppFolders {
         return names
     }()
 
-    static func isDeviceName(_ name: String) -> Bool {
+    nonisolated static func isDeviceName(_ name: String) -> Bool {
         var base = name.prefix { $0 != "." }
         while base.hasSuffix(" ") {
             base = base.dropLast()
@@ -180,12 +195,12 @@ package enum AppFolders {
         return deviceNames.contains(base.uppercased())
     }
 
-    static func join(_ folder: String, _ name: String) -> String {
+    nonisolated static func join(_ folder: String, _ name: String) -> String {
         folder.hasSuffix("\\") || folder.hasSuffix("/") ? folder + name : folder + "\\" + name
     }
 
     /// The path of `name` in `folder` when a regular file is there.
-    static func file(_ name: String, in folder: String) -> String? {
+    nonisolated static func file(_ name: String, in folder: String) -> String? {
         let path = join(folder, name)
         var isFolder = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && !isFolder ? path : nil

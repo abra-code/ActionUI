@@ -51,9 +51,10 @@ public final class RenderNode {
     /// Inherited states, as SwiftUI's environment passes them down: disabled by the element's own
     /// modifier or an ancestor's; hidden likewise (the box of the element that is hidden draws
     /// nothing, ModifierBox); skipped by accessibility tools when hidden or accessibilityHidden.
-    /// isDisabled is public for add-on elements whose object is no control (WinUI disables only controls).
+    /// isDisabled and isHidden are public for add-on elements whose object is no control (WinUI
+    /// disables only controls, and a hidden box is only transparent).
     public private(set) var isDisabled = false
-    private(set) var isHidden = false
+    public private(set) var isHidden = false
     private(set) var isAccessibilityHidden = false
     /// labelsHidden, as SwiftUI's environment passes it down: a container's hides its controls' titles.
     private(set) var isLabelsHidden = false
@@ -475,7 +476,7 @@ public final class RenderNode {
         if let context = model.templateContext {
             // Inside a template row the child is a blueprint too, shown with the row's data in a view
             // model of its own, as on Apple (TemplateHelper) and Linux.
-            return Self.templateModel(element, context)
+            return Self.templateModel(element, context, windowModel: windowModel)
         } else if let registered = windowModel.viewModels[element.id] {
             return registered
         }
@@ -489,7 +490,7 @@ public final class RenderNode {
     /// The container releases it (releaseTemplateNode) when its row goes or changes.
     func templateRowNode(_ template: any ActionUIElementBase, row: [String], rowIndex: Int) -> RenderNode {
         let context = TemplateContext(parentID: element.id, rowIndex: rowIndex, row: row)
-        let node = RenderNode(element: template, model: Self.templateModel(template, context), windowModel: windowModel, parent: self)
+        let node = RenderNode(element: template, model: Self.templateModel(template, context, windowModel: windowModel), windowModel: windowModel, parent: self)
         templateNodes.append(node)
         unsyncedChildren.append(node)
         return node
@@ -521,10 +522,17 @@ public final class RenderNode {
         unsyncedChildren.removeAll { $0 === node }
     }
 
-    /// A template instance's view model: the element's properties with the row's data substituted.
-    private static func templateModel(_ element: any ActionUIElementBase, _ context: TemplateContext) -> ViewModel {
+    /// A template instance's view model: the element's properties with the row's data substituted. A
+    /// carrier of a sheet, cover or popover keeps its shown flags, and what it has on screen, in the
+    /// window's holder for the row (WindowModel.rowPresentationModel), not in this model: the row's
+    /// node is made again when its data changes, and for the row's own write the new node takes the
+    /// open sheet over (NodePresentations), as on Linux.
+    static func templateModel(_ element: any ActionUIElementBase, _ context: TemplateContext, windowModel: WindowModel) -> ViewModel {
         let model = ViewModel()
         model.templateContext = context
+        if NodePresentations.Kind.allCases.contains(where: { element.subviews?[$0.subviewKey] is any ActionUIElementBase }) {
+            model.presentationHolder = windowModel.rowPresentationModel(elementID: element.id, context: context)
+        }
         model.seedProperties(TemplateHelper.instanceProperties(of: element, row: context.row, logger: ActionUIModel.shared.logger))
         return model
     }
@@ -543,7 +551,7 @@ public final class RenderNode {
             NodeAppearance.left(self, appearance)
         }
         isAttached = false
-        presentations?.detach()
+        presentations?.nodeLeft()
         orderedChildren = []
         for child in childNodes.values {
             child.detach()

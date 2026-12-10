@@ -1,6 +1,6 @@
 // ActionUISwiftUIApplicationTests/PreferencesAndFoldersTests.swift
-// The app's preferences and folders (ActionUIApp.h), called as a C program calls them. The AppKit host has
-// the same code (ActionUIApp+Preferences.swift).
+// The app's preferences, folders and resource files (ActionUIApp.h), called as a C program calls them. The AppKit host has
+// the same code (ActionUIApp+Preferences.swift and ActionUIApp+Resources.swift).
 
 import XCTest
 import Foundation
@@ -54,6 +54,30 @@ final class PreferencesAndFoldersTests: XCTestCase {
         XCTAssertEqual(take(actionUIAppGetResourceFolder()), Bundle.main.resourcePath)
         ActionUIConfiguration.updateForTesting { $0.resourceFolder = NSTemporaryDirectory() }
         XCTAssertEqual(take(actionUIAppGetResourceFolder()), NSTemporaryDirectory())
+    }
+
+    @MainActor
+    func testAResourceIsReadByNameFromTheResourceFolder() throws {
+        let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ActionUIResources-\(getpid())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("one\ntwo\n".utf8).write(to: folder.appendingPathComponent("stations.txt"))
+        let saved = ActionUIResourceFolder.path
+        defer { ActionUIConfiguration.updateForTesting { $0.resourceFolder = saved } }
+        ActionUIConfiguration.updateForTesting { $0.resourceFolder = folder.path }
+
+        var length = -1
+        let bytes = try XCTUnwrap(actionUIAppReadResource("stations.txt", &length))
+        XCTAssertEqual(length, 8)
+        XCTAssertEqual(String(cString: bytes), "one\ntwo\n", "the bytes, then a NUL")
+        free(bytes)
+
+        length = -1
+        XCTAssertNil(actionUIAppReadResource("missing.txt", &length))
+        XCTAssertEqual(length, 0)
+        XCTAssertNil(actionUIAppReadResource("../\(folder.lastPathComponent)/stations.txt", &length), "a name, not a path")
+        XCTAssertNil(actionUIAppReadResource("", nil))
+        XCTAssertNil(actionUIAppReadResource(nil, nil))
     }
 
     func testTheDataFolderIsMade() throws {

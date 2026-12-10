@@ -10,11 +10,12 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.abracode.actionui.ActionUI
+import com.abracode.actionui.ActionUITheme
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.LoggerLevel
 
@@ -25,11 +26,13 @@ import com.abracode.actionui.Common.LoggerLevel
  *
  * The app names its guest in the activity's manifest entry:
  * ```
- * <activity android:name="com.abracode.actionui.guest.ActionUIGuestActivity" android:exported="true" ...>
+ * <activity android:name="com.abracode.actionui.guest.ActionUIGuestActivity" android:exported="true"
+ *     android:theme="@style/Theme.ActionUI" ...>
  *     <meta-data android:name="com.abracode.actionui.guest.library" android:value="shopping_list" />
  *     <meta-data android:name="com.abracode.actionui.guest.start" android:value="shopping_list_start" />
  * </activity>
  * ```
+ * `Theme.ActionUI` (from ActionUI's library) gives the window the system's light or dark mode, as the content has.
  * The library is loaded with System.loadLibrary (lib<name>.so in the app's native libraries); the start function,
  * `void name(void)`, defaults to `guest_start`. It is called on the main thread, before the content is set:
  * it registers handlers and presents its window, then returns.
@@ -52,13 +55,15 @@ open class ActionUIGuestActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The status and navigation bars over the content, their icons light or dark with the system's mode.
+        enableEdgeToEdge()
         ActionUIGuestApp.attach(this)
         if (!started) {
             started = true
             startGuest()
         }
         setContent {
-            MaterialTheme {
+            ActionUITheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     ActionUIGuestApp.window?.let { ActionUI.RenderLoaded(it.loaded) }
                 }

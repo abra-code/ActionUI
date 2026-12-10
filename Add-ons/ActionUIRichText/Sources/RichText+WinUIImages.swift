@@ -12,8 +12,10 @@
    image whose scheme is not allowed (javascript:, a relative path) never does (RichTextURLPolicy).
  - The placeholder's text is the package's (RichTextImagePlaceholder), the same on every renderer. While it waits for
    a click it also takes keyboard focus (Tab, with the system's focus rectangle), and Enter or Space loads it as a click
-   does; the GTK view's placeholder takes no keys. Not yet: the placeholder is the shim's panel, which has no UI
-   Automation peer, so a screen reader reads its text but may announce nothing while the panel itself has focus.
+   does; the GTK view's placeholder takes no keys. In a disabled or hidden element it looks the same and takes no
+   click, key or focus, as GTK's insensitive placeholder and SwiftUI's disabled one. Not yet: the placeholder is the
+   shim's panel, which has no UI Automation peer, so a screen reader reads its text but may announce nothing while the
+   panel itself has focus.
  - An image copies as nothing, as an inline element of the text.
 */
 
@@ -44,6 +46,15 @@ final class RichTextWinUIImageSlot {
     private(set) var loaded: PlatformImage?
     private var approved = false
     private var loading = false
+    /// Whether the element is disabled or hidden: a held image's placeholder looks the same and takes no click,
+    /// key or focus, as in SwiftUI's disabled view.
+    var inert = false {
+        didSet {
+            if inert != oldValue {
+                refresh()
+            }
+        }
+    }
     /// The size the panel takes: the placeholder's, then the image's.
     private var size = RichTextWinUIImageSlot.placeholderSize
     /// What the panel shows: the placeholder's box and text, or the image.
@@ -147,7 +158,7 @@ final class RichTextWinUIImageSlot {
     /// A click (a tap) on the placeholder: loads a held remote image under "on-click". True when it did.
     @discardableResult
     func placeholderClicked() -> Bool {
-        guard hold == .awaitingClick else { return false }
+        guard hold == .awaitingClick, !inert else { return false }
         approved = true
         start(policy: .automatic)
         return true
@@ -174,8 +185,9 @@ final class RichTextWinUIImageSlot {
         if let label {
             _ = actionUIWinUITextBlockSetText(label.pointer, placeholderText)
         }
-        _ = actionUIWinUIPanelSetCursor(panel.pointer, hold == .awaitingClick ? ActionUIWinUICursorHand : ActionUIWinUICursorDefault)
-        _ = actionUIWinUIElementSetFocusable(panel.pointer, hold == .awaitingClick)
+        let clickable = hold == .awaitingClick && !inert
+        _ = actionUIWinUIPanelSetCursor(panel.pointer, clickable ? ActionUIWinUICursorHand : ActionUIWinUICursorDefault)
+        _ = actionUIWinUIElementSetFocusable(panel.pointer, clickable)
         _ = actionUIWinUIElementInvalidateMeasure(panel.pointer)
     }
 

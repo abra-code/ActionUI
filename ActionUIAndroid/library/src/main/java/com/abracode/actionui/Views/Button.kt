@@ -23,7 +23,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Helpers.rememberActionDispatch
+import com.abracode.actionui.Helpers.ActionDispatch
+import com.abracode.actionui.Common.ViewModel
 import com.abracode.actionui.Common.ActionUIElement
+import com.abracode.actionui.Common.ActionUICapability
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUIImageRegistry
@@ -39,8 +42,10 @@ import com.abracode.actionui.Helpers.LocalActionUIButtonStyle
 import com.abracode.actionui.Helpers.LocalActionUIControlSize
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import com.abracode.actionui.Helpers.LocalActionUITint
+import com.abracode.actionui.Helpers.LocalActionUIForegroundStyled
 import com.abracode.actionui.Helpers.LocalControlGroupSegment
 import com.abracode.actionui.Helpers.LocalTemplateContext
+import com.abracode.actionui.Helpers.carrierModel
 import com.abracode.actionui.Helpers.POPOVER_VISIBLE_STATE_KEY
 import com.abracode.actionui.Helpers.selectLabelIcon
 import com.abracode.actionui.Helpers.stringProperty
@@ -91,10 +96,11 @@ import com.abracode.actionui.Helpers.stringProperty
  *   * `borderless`        -> [androidx.compose.material3.TextButton] (accent text)
  *   * `plain`             -> `TextButton` in the inherited content color (iOS
  *                            plain renders as ordinary label text)
- *   * `automatic` / none  -> filled [M3Button]. Divergence: iOS resolves
- *                            `automatic` per-context (usually borderless); the
- *                            Material default button is filled, and native-first
- *                            keeps it.
+ *   * `automatic` / none  -> `TextButton` with accent text (only the glyph when
+ *                            icon-only), as iOS draws a default button. Default
+ *                            looks follow Apple (iOS on a phone); the explicit
+ *                            styles keep Material's. On these text styles a
+ *                            `foregroundStyle` colors the label over the tint.
  *
  * **Control size.** Compose has no ambient control-size; the metrics are local
  * ([controlSizeMetrics]): a min height (24/32/48/56dp around the 40dp Material
@@ -159,28 +165,15 @@ object Button : ActionUIViewConstruction {
         val templateContext = LocalTemplateContext.current
         val dispatchViewID = templateContext?.parentID ?: element.id
         val dispatchPartID = templateContext?.rowIndex ?: 0
-        // A Button carrying a `sheet` / `fullScreenCover` subview opens it on tap
-        // (opened, not toggled - dismissal is swipe/back or a host
-        // setElementState(false)), mirroring `Button.swift`. The flag lives in the
-        // Button's own ViewModel states; `ElementModalHost` observes and presents.
-        // A `popover` subview *toggles* (Apple's distinction), firing
-        // `popoverActionID` on show; `PopoverHelper` anchors the popup and adds
-        // no extra tap gesture to a Button.
+        // A tap opens the sheet or cover the Button carries and toggles its popover
+        // (presentButtonModals); `PopoverHelper` anchors the popup and adds no extra
+        // tap gesture to a Button.
         val popoverActionID = props?.stringProperty("popoverActionID")
         val dispatch = rememberActionDispatch()
-        val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
+        // In a template row the shown flags are in the row's carrier model (RowModalCarrier.kt).
+        val viewModel = carrierModel(element)
         val onClick = {
-            if (element.sheet != null) viewModel?.states?.set(SHEET_VISIBLE_STATE_KEY, true)
-            if (element.fullScreenCover != null) {
-                viewModel?.states?.set(FULL_SCREEN_COVER_VISIBLE_STATE_KEY, true)
-            }
-            if (element.popover != null && viewModel != null) {
-                val willShow = !(viewModel.states[POPOVER_VISIBLE_STATE_KEY] as? Boolean ?: false)
-                viewModel.states[POPOVER_VISIBLE_STATE_KEY] = willShow
-                if (willShow && popoverActionID != null) {
-                    dispatch.fire(popoverActionID, viewID = dispatchViewID, viewPartID = 0)
-                }
-            }
+            presentButtonModals(element, viewModel, popoverActionID, dispatch, dispatchViewID, dispatchPartID)
             if (actionID != null) {
                 dispatch.fire(actionID, viewID = dispatchViewID, viewPartID = dispatchPartID)
             }
@@ -196,6 +189,7 @@ object Button : ActionUIViewConstruction {
         val enabled = LocalActionUIEnabled.current
         val metrics = controlSizeMetrics(LocalActionUIControlSize.current)
         val tint = LocalActionUITint.current
+        val foregroundStyled = LocalActionUIForegroundStyled.current
 
         // A controlSize min height chains onto the caller's modifier (inner), so
         // an explicit `frame` stays outermost and wins, like SwiftUI.
@@ -274,7 +268,7 @@ object Button : ActionUIViewConstruction {
             return
         }
         when (style) {
-            ActionUIButtonStyle.AUTOMATIC, ActionUIButtonStyle.BORDERED_PROMINENT -> M3Button(
+            ActionUIButtonStyle.BORDERED_PROMINENT -> M3Button(
                 onClick = onClick,
                 modifier = sizedModifier,
                 enabled = enabled,
@@ -311,7 +305,7 @@ object Button : ActionUIViewConstruction {
                 content = content
             )
 
-            ActionUIButtonStyle.BORDERLESS, ActionUIButtonStyle.PLAIN -> TextButton(
+            ActionUIButtonStyle.AUTOMATIC, ActionUIButtonStyle.BORDERLESS, ActionUIButtonStyle.PLAIN -> TextButton(
                 onClick = onClick,
                 modifier = sizedModifier,
                 enabled = enabled,
@@ -319,6 +313,8 @@ object Button : ActionUIViewConstruction {
                     destructive -> ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
+                    // A foregroundStyle colors the label over the tint, as SwiftUI does.
+                    foregroundStyled -> ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
                     tint != null -> ButtonDefaults.textButtonColors(contentColor = tint)
                     // iOS plain is ordinary label text, not accent-colored.
                     style == ActionUIButtonStyle.PLAIN -> ButtonDefaults.textButtonColors(
@@ -372,4 +368,31 @@ private fun controlSizeTextStyle(metrics: ControlSizeMetrics): TextStyle = when 
     ActionUIControlSize.SMALL       -> MaterialTheme.typography.labelMedium
     ActionUIControlSize.EXTRA_LARGE -> MaterialTheme.typography.titleMedium
     else                            -> MaterialTheme.typography.labelLarge
+}
+
+/**
+ * A Button's tap on the subviews it carries, as in `Button.swift`: it opens a `sheet` or `fullScreenCover` (opened,
+ * not toggled: dismissal is a swipe, back or a host `setElementState(false)`) and toggles a `popover`, firing
+ * `popoverActionID` when it shows. The flags live in the Button's own ViewModel states, which `ElementModalHost`
+ * and `PopoverHelper` observe. Shared with the toolbar's own Button (ToolbarHelper.kt). When the trust policy refuses
+ * the Button's content (less-trusted content) a sheet, cover or popover, none is shown, so the tap changes no state
+ * and fires no `popoverActionID`: the host is not told a popover showed (`Button.swift` userTapped, the same rule).
+ */
+internal fun presentButtonModals(
+    element: ActionUIElement,
+    viewModel: ViewModel?,
+    popoverActionID: String?,
+    dispatch: ActionDispatch,
+    viewID: Int,
+    viewPartID: Int = 0,
+) {
+    if (element.sheet == null && element.fullScreenCover == null && element.popover == null) return
+    if (!ActionUIModel.allows(ActionUICapability.PresentModal, dispatch.origin)) return
+    if (element.sheet != null) viewModel?.states?.set(SHEET_VISIBLE_STATE_KEY, true)
+    if (element.fullScreenCover != null) viewModel?.states?.set(FULL_SCREEN_COVER_VISIBLE_STATE_KEY, true)
+    if (element.popover != null && viewModel != null) {
+        val willShow = !(viewModel.states[POPOVER_VISIBLE_STATE_KEY] as? Boolean ?: false)
+        viewModel.states[POPOVER_VISIBLE_STATE_KEY] = willShow
+        if (willShow && popoverActionID != null) dispatch.fire(popoverActionID, viewID = viewID, viewPartID = viewPartID)
+    }
 }

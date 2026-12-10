@@ -15,6 +15,15 @@ final class TemplateRows {
     /// The container's environment when the rows were last synced.
     private var environment = Environment()
 
+    // Released with the container's widget (the container left the tree): its rows leave too, so a
+    // sheet or popover a row shows comes down (NodePresentations.nodeLeft: without an action, the
+    // container being gone), as LazyRows' rows do.
+    isolated deinit {
+        for node in nodes {
+            node.detach()
+        }
+    }
+
     /// Makes `nodes` show `rows`. `insert` places a new instance's box at its index; `remove` takes
     /// a replaced or gone instance's box out (before it is detached).
     func sync(_ container: RenderNode, template: any ActionUIElementBase, rows: [[String]],

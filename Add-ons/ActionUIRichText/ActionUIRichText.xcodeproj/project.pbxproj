@@ -356,7 +356,7 @@
 			repositoryURL = "https://github.com/abra-code/RichText";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.4.2;
+				minimumVersion = 0.5.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

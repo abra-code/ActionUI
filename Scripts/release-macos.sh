@@ -3,9 +3,9 @@
 # release-macos.sh - build, sign, notarize and package ActionUI's macOS release.
 #
 # It archives the shipped macOS products, stages them into ActionUI-Demo_<version>/ alongside a freshly
-# built agent skill and the browser demo, signs everything with a Developer ID, zips, notarizes, staples,
-# and verifies. Without the signing steps (build skill assemble web zip) it makes the same release
-# unsigned, as the Release workflow does: nothing in it is specific to one machine or one developer, and
+# built agent skill, signs everything with a Developer ID, zips, notarizes, staples, and verifies. The
+# browser demo is staged beside that folder, not in it, and zipped on its own. Without the signing steps
+# (build skill assemble web zip) it makes the same release unsigned, as the Release workflow does: nothing in it is specific to one machine or one developer, and
 # the signing identity and the notary profile are given to it (--identity, --notary-profile, or the
 # environment), for instance by a script of your own that calls this one.
 #
@@ -13,9 +13,13 @@
 #   ActionUISwiftTestApp   the element demo app                 (ActionUI.xcodeproj)
 #   ActionUIAddOnTestApp   the add-on demo app - NEW in 0.7      (Add-ons/ActionUIAddOnTestApp)
 #   ActionUIViewer         the JSON preview CLI (a bare binary)  (Apps/ActionUIViewer)
+#   actionui-verify        the JSON verifier CLI - NEW in 0.11   (Apps/ActionUIVerifier, a SwiftPM package)
+#                          with ActionUI_ActionUIVerifier.bundle beside it: its schemas, the add-ons' included
 #   Skill/                 the agent skill, all three flavors    (Skill/build_skill.py)
-#   ActionUIWeb/           the browser demo + renderer - NEW in 0.7, also emitted as a
-#                          standalone zip ready to upload to a web host
+#
+# Shipped on its own, not in the macOS zip
+#   ActionUIWeb/           the browser demo + renderer - NEW in 0.7: ActionUIWeb-Web_<version>.zip, ready to
+#                          upload to a web host
 #
 # Requirements
 #   - Xcode + command line tools
@@ -48,12 +52,15 @@ WEB_URL="${ACTIONUI_WEB_URL:-}"
 # add-on architecture and the browser renderer.
 ADDON_APP_FROM="0.7"
 WEB_DEMO_FROM="0.7"
+# The verifier ships from 0.11 onward (built from Apps/ActionUIVerifier, a SwiftPM package).
+VERIFIER_FROM="0.11"
 
 VERSION=""
 DRY_RUN="no"
 FORCE="no"
 WITH_ADDON="auto"
 WITH_WEB="auto"
+WITH_VERIFIER="auto"
 STEPS=""
 
 ALL_STEPS="build skill assemble web sign zip notarize staple verify"
@@ -113,7 +120,7 @@ Usage:
   Scripts/release-macos.sh [options] <version> [step ...]
 
 Steps (run in this order; "all" is the default):
-  build      xcodebuild archive each product into <version>/archives/
+  build      xcodebuild archive each app and the viewer, swift build the verifier, into <version>/archives/
   skill      Skill/build_skill.py - regenerate Skill/dist/{claude,capable,lite}
   assemble   stage <version>/ActionUI-Demo_<version>/ from the archives + the skill
   web        stage the ActionUIWeb demo into the payload and emit the upload zip
@@ -260,6 +267,9 @@ fi
 if [ "$WITH_WEB" = "auto" ]; then
     WITH_WEB=$(version_at_least "$VERSION" "$WEB_DEMO_FROM")
 fi
+if [ "$WITH_VERIFIER" = "auto" ]; then
+    WITH_VERIFIER=$(version_at_least "$VERSION" "$VERIFIER_FROM")
+fi
 
 VER_DIR="$DIST_ROOT/$VERSION"
 ARCHIVE_DIR="$VER_DIR/archives"
@@ -267,7 +277,8 @@ LOG_DIR="$VER_DIR/logs"
 STAGE_NAME="ActionUI-Demo_$VERSION"
 STAGE_DIR="$VER_DIR/$STAGE_NAME"
 ZIP_PATH="$VER_DIR/$STAGE_NAME.zip"
-WEB_DIR="$STAGE_DIR/ActionUIWeb"
+# Beside the macOS payload, not in it: the web demo ships only in its own zip.
+WEB_DIR="$VER_DIR/ActionUIWeb"
 WEB_ZIP="$VER_DIR/ActionUIWeb-Web_$VERSION.zip"
 
 # Pure `case` on a string - no tool runs here, so this is safe to use as an `if` condition.
@@ -284,7 +295,9 @@ has_step() {
 
 # -- the product table -----------------------------------------------------------------------------
 #
-# One line per product: <name>|<project path relative to the repo root>|<scheme>|<app|tool>
+# One line per product: <name>|<project path relative to the repo root>|<scheme>|<app|tool>, or
+# <name>|<SwiftPM package folder>|<executable product>|swiftpm for a command line tool built with swift build
+# (with its resource bundles beside it, where the tool's Bundle.module finds them).
 # Bash 3.2 has no associative arrays, so this stays a plain list, read with a herestring (NOT a
 # pipe) so the loop body runs in this shell and `die` can abort the script.
 
@@ -294,6 +307,27 @@ products() {
         echo "ActionUIAddOnTestApp|Add-ons/ActionUIAddOnTestApp/ActionUIAddOnTestApp.xcodeproj|ActionUIAddOnTestApp|app"
     fi
     echo "ActionUIViewer|Apps/ActionUIViewer/ActionUIViewer.xcodeproj|ActionUIViewer|tool"
+    if [ "$WITH_VERIFIER" = "yes" ]; then
+        echo "actionui-verify|Apps/ActionUIVerifier|actionui-verify|swiftpm"
+    fi
+}
+
+# Where the build step leaves the products of SwiftPM tool $1 (the tool and its resource bundles), for
+# the assemble step to stage.
+swiftpm_products() {
+    printf '%s' "$ARCHIVE_DIR/$1.products"
+}
+
+# The resource bundles built with SwiftPM tool $1, by name, one per line (none: nothing).
+swiftpm_bundles() {
+    local _products="$(swiftpm_products "$1")"
+    local _bundle
+    for _bundle in "$_products"/*.bundle; do
+        if [ -d "$_bundle" ]; then
+            printf '%s\n' "${_bundle##*/}"
+        fi
+    done
+    return 0
 }
 
 field() {
@@ -338,11 +372,17 @@ product_packages() {
 
 # Copies the license of every Swift package checked out for product $1 (name, project) into the staged
 # folder as LICENSE-<package>.txt. A product whose project pins packages but has no checkouts was archived
-# before the build kept them: the script stops and asks for --force.
+# before the build kept them: the script stops and asks for --force. A SwiftPM tool (kind $3 swiftpm) pins
+# its packages in its package folder's Package.resolved, and its build's scratch folder is product_packages,
+# so its checkouts are found at the same place.
 stage_package_licenses() {
     local _name="$1"
     local _project="$2"
+    local _kind="$3"
     local _resolved="$REPO_ROOT/$_project/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+    if [ "$_kind" = "swiftpm" ]; then
+        _resolved="$REPO_ROOT/$_project/Package.resolved"
+    fi
     local _checkouts="$(product_packages "$_name")/checkouts"
     if [ ! -f "$_resolved" ]; then
         return 0
@@ -374,12 +414,145 @@ stage_package_licenses() {
         if [ -z "$_license" ]; then
             die "$_name: the package ${_package##*/} has no LICENSE file in $_package"
         fi
-        run_step /bin/cp "$_license" "$STAGE_DIR/LICENSE-${_package##*/}.txt"
+        # Several products link the same packages (the viewer and the add-on demo app share
+        # AsyncImageCache, ChatView, DiffView and RichText), so a license may be staged already.
+        # SwiftPM checkouts are read-only and cp keeps the mode, so a second cp onto the first copy
+        # failed with "Permission denied". The same text is staged once; a different text (two pins of
+        # one package) is staged beside it under the product's name, so neither notice is dropped.
+        local _staged="$STAGE_DIR/LICENSE-${_package##*/}.txt"
+        if [ -f "$_staged" ]; then
+            /usr/bin/cmp -s "$_license" "$_staged"
+            local _cmp_status=$?
+            if [ $_cmp_status -eq 0 ]; then
+                continue
+            fi
+            _staged="$STAGE_DIR/LICENSE-${_package##*/}-$_name.txt"
+            warn "$_name: ${_package##*/}'s license differs from the one staged for another product; staging it as ${_staged##*/}"
+        fi
+        run_step /bin/cp "$_license" "$_staged"
+        run_step /bin/chmod 0644 "$_staged"
     done
     return 0
 }
 
 # -- steps -----------------------------------------------------------------------------------------
+
+# Builds SwiftPM tool $1 (package folder $2, executable product $3) for release, universal, logging to $4,
+# and copies it with the resource bundles beside it into swiftpm_products. SwiftPM's scratch folder is
+# product_packages, where stage_package_licenses reads the checkouts. The linker's ad hoc signature only:
+# the sign step signs it with the Developer ID.
+build_swiftpm_tool() {
+    local _name="$1"
+    local _package="$REPO_ROOT/$2"
+    local _product="$3"
+    local _log="$4"
+    local _out="$(swiftpm_products "$_name")"
+    local _scratch="$(product_packages "$_name")"
+
+    if [ -d "$_out" ] && [ "$FORCE" != "yes" ]; then
+        info "$_name: built products exist, skipping (--force to rebuild)"
+        return 0
+    fi
+    info "$_name -> ${_out#$DIST_ROOT/}"
+    if [ "$DRY_RUN" = "yes" ]; then
+        info "[dry-run] /usr/bin/xcrun swift build -c release --arch arm64 --arch x86_64 --package-path $2 --product $_product --scratch-path $_scratch"
+        return 0
+    fi
+    run_step /bin/rm -rf "$_out" "$_scratch"
+
+    /usr/bin/xcrun swift build -c release --arch arm64 --arch x86_64 --package-path "$_package" \
+        --product "$_product" --scratch-path "$_scratch" > "$_log" 2>&1
+    local _build_status=$?
+    if [ $_build_status -ne 0 ]; then
+        /usr/bin/tail -40 "$_log" >&2
+        die "$_name: swift build failed (status $_build_status, full log: $_log)"
+    fi
+    local _bin
+    _bin=$(/usr/bin/xcrun swift build -c release --arch arm64 --arch x86_64 --package-path "$_package" \
+        --product "$_product" --scratch-path "$_scratch" --show-bin-path 2>> "$_log")
+    local _bin_status=$?
+    if [ $_bin_status -ne 0 ] || [ ! -f "$_bin/$_product" ]; then
+        die "$_name: built, but no $_product in ${_bin:-the products folder} (status $_bin_status, log: $_log)"
+    fi
+    local _archs
+    _archs=$(/usr/bin/lipo -archs "$_bin/$_product")
+    local _lipo_status=$?
+    local _universal="yes"
+    case " $_archs " in
+        *" arm64 "*) ;;
+        *) _universal="no" ;;
+    esac
+    case " $_archs " in
+        *" x86_64 "*) ;;
+        *) _universal="no" ;;
+    esac
+    if [ "$_universal" != "yes" ]; then
+        die "$_name: $_bin/$_product is not universal (arm64 + x86_64): '$_archs' (lipo status $_lipo_status)"
+    fi
+
+    run_step /bin/mkdir -p "$_out"
+    run_step /bin/cp "$_bin/$_product" "$_out/$_name"
+    local _bundle
+    for _bundle in "$_bin"/*.bundle; do
+        if [ -d "$_bundle" ]; then
+            run_step /bin/cp -R "$_bundle" "$_out/"
+        fi
+    done
+    return 0
+}
+
+# Puts every add-on's schemas into the staged verifier's bundle, at Schemas/add-ons/<AddOn>/, where the
+# verifier finds them (as the Linux and Windows packages place them in share/actionui/schemas/add-ons):
+# otherwise only the ActionUI checkout it was built from has them. Then runs the staged tool on the
+# demo apps' documents, so a tool that cannot find its bundle or rejects a shipped document stops the release.
+stage_verifier_add_on_schemas() {
+    local _tool="$STAGE_DIR/actionui-verify"
+    local _schemas="$STAGE_DIR/ActionUI_ActionUIVerifier.bundle/Contents/Resources/Schemas"
+    if [ ! -x "$_tool" ] || [ ! -d "$_schemas" ]; then
+        die "actionui-verify: not staged with its schemas at $_schemas"
+    fi
+    info "actionui-verify: add-on schemas"
+    local _folder
+    for _folder in "$REPO_ROOT"/Add-ons/*/Schemas; do
+        if [ ! -d "$_folder" ]; then
+            continue
+        fi
+        local _add_on="${_folder%/Schemas}"
+        _add_on="${_add_on##*/}"
+        local _schema
+        for _schema in "$_folder"/*.json; do
+            # An add-on with no schemas leaves the pattern as it is, naming no file.
+            if [ -f "$_schema" ]; then
+                run_step /bin/mkdir -p "$_schemas/add-ons/$_add_on"
+                run_step /bin/cp "$_schema" "$_schemas/add-ons/$_add_on/"
+            fi
+        done
+    done
+
+    # Twice. As a user runs it, which proves the tool finds its bundle; but built from this checkout, it
+    # also reads the checkout's Add-ons/*/Schemas, so a schema missing from the bundle would not show.
+    # Then with --schemas on the staged folder, which reads only the schemas that ship.
+    info "actionui-verify: checking the demo apps' documents with the staged tool"
+    check_demo_documents_with_verifier "with its bundle"
+    check_demo_documents_with_verifier "with the shipped schemas only" --schemas "$_schemas"
+    return 0
+}
+
+# Runs the staged verifier, with its options $2..., on the demo apps' documents, and stops the release
+# when it fails ($1 says how it was run).
+check_demo_documents_with_verifier() {
+    local _how="$1"
+    shift
+    local _output
+    _output=$("$STAGE_DIR/actionui-verify" "$@" "$REPO_ROOT/ActionUISwiftTestApp/Resources/" \
+        "$REPO_ROOT/Add-ons/ActionUIAddOnTestApp/Resources/" 2>&1)
+    local _verify_status=$?
+    if [ $_verify_status -ne 0 ]; then
+        printf '%s\n' "$_output" | /usr/bin/grep -v '^\[OK\]' >&2
+        die "actionui-verify: the staged tool failed on the demo documents $_how (status $_verify_status)"
+    fi
+    return 0
+}
 
 step_build() {
     say "Archiving products (Release, universal arm64 + x86_64)"
@@ -396,6 +569,11 @@ step_build() {
 
         if [ ! -e "$REPO_ROOT/$project" ]; then
             die "missing project: $project (run xcodegen generate in its directory?)"
+        fi
+
+        if [ "$kind" = "swiftpm" ]; then
+            build_swiftpm_tool "$name" "$project" "$scheme" "$LOG_DIR/$name-build.log"
+            continue
         fi
 
         if [ -d "$archive" ] && [ "$FORCE" != "yes" ]; then
@@ -495,7 +673,18 @@ step_assemble() {
         local archive="$ARCHIVE_DIR/$name.xcarchive"
 
         if [ "$DRY_RUN" = "yes" ]; then
-            info "[dry-run] copy $name out of $name.xcarchive"
+            info "[dry-run] stage $name"
+            continue
+        fi
+
+        if [ "$kind" = "swiftpm" ]; then
+            local built="$(swiftpm_products "$name")"
+            if [ ! -f "$built/$name" ]; then
+                die "$name: not built at $built - run the build step first"
+            fi
+            info "$name <- ${built#$ARCHIVE_DIR/}"
+            run_step /bin/cp -R "$built/." "$STAGE_DIR/"
+            stage_package_licenses "$name" "$(field "$line" 2)" "$kind"
             continue
         fi
 
@@ -510,6 +699,10 @@ step_assemble() {
         run_step /bin/cp -R "$src" "$STAGE_DIR/"
         stage_package_licenses "$name" "$(field "$line" 2)"
     done <<< "$(products)"
+
+    if [ "$WITH_VERIFIER" = "yes" ] && [ "$DRY_RUN" != "yes" ]; then
+        stage_verifier_add_on_schemas
+    fi
 
     # ActionUI's license, beside the licenses of the packages the apps link (stage_package_licenses).
     # The Swift runtime is the system's on macOS, so it needs no notice here.
@@ -616,7 +809,6 @@ step_web() {
         die "missing ActionUIWeb"
     fi
 
-    run_step /bin/mkdir -p "$STAGE_DIR"
     run_step /bin/rm -rf "$WEB_DIR"
     run_step /bin/mkdir -p "$WEB_DIR"
 
@@ -651,7 +843,7 @@ step_web() {
 
     scrub_dir "$WEB_DIR"
 
-    # The same tree, zipped on its own: what gets uploaded to the web host.
+    # Zipped on its own: what gets uploaded to the web host. The macOS zip does not carry it.
     say "Packing the web upload bundle"
     run_step /bin/rm -f "$WEB_ZIP"
     run_step /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$WEB_DIR" "$WEB_ZIP"
@@ -722,6 +914,26 @@ step_sign() {
             fi
             info "signing $name.app"
             sign_app "$app" "$ent_file"
+        elif [ "$kind" = "swiftpm" ]; then
+            # A bare command line tool as the viewer, with its resource bundles beside it: they hold no
+            # code, and are signed so that a change to them shows.
+            local tool="$STAGE_DIR/$name"
+            if [ ! -f "$tool" ] && [ "$DRY_RUN" != "yes" ]; then
+                die "not staged: $tool"
+            fi
+            local bundles="$(swiftpm_bundles "$name")"
+            if [ -z "$bundles" ] && [ "$DRY_RUN" != "yes" ]; then
+                die "$name: no resource bundle in $(swiftpm_products "$name") - run the build step first"
+            fi
+            local bundle=""
+            while IFS= read -r bundle; do
+                if [ -n "$bundle" ]; then
+                    info "signing $bundle"
+                    run_step /usr/bin/codesign --force --timestamp --sign "$IDENTITY" "$STAGE_DIR/$bundle"
+                fi
+            done <<< "$bundles"
+            info "signing $name (bare executable)"
+            run_step /usr/bin/codesign --force --timestamp --options runtime --sign "$IDENTITY" "$tool"
         else
             # A bare command line tool: no bundle, no entitlements - same as previous releases.
             local tool="$STAGE_DIR/$name"
@@ -912,6 +1124,24 @@ step_verify() {
             local tool_problems=$?
             failures=$((failures + tool_problems))
         fi
+        if [ "$kind" = "swiftpm" ]; then
+            local bundles="$(swiftpm_bundles "$name")"
+            if [ -z "$bundles" ] && [ "$DRY_RUN" != "yes" ]; then
+                die "$name: no resource bundle in $(swiftpm_products "$name") - run the build step first"
+            fi
+            local bundle=""
+            while IFS= read -r bundle; do
+                if [ -n "$bundle" ]; then
+                    info "$bundle"
+                    /usr/bin/codesign --verify --strict "$STAGE_DIR/$bundle"
+                    local bundle_status=$?
+                    if [ $bundle_status -ne 0 ]; then
+                        warn "$bundle: codesign --verify failed (status $bundle_status)"
+                        failures=$((failures + 1))
+                    fi
+                fi
+            done <<< "$bundles"
+        fi
     done <<< "$(products)"
 
     if [ $failures -ne 0 ]; then
@@ -929,6 +1159,7 @@ info "output:     $VER_DIR"
 info "identity:   ${IDENTITY:-none (the sign step would stop)}"
 info "add-on app: $WITH_ADDON"
 info "web demo:   $WITH_WEB${WEB_URL:+ ($WEB_URL)}"
+info "verifier:   $WITH_VERIFIER"
 info "steps:     $STEPS"
 if [ "$DRY_RUN" = "yes" ]; then
     info "MODE:       dry run - nothing is written"

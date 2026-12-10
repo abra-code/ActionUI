@@ -37,7 +37,7 @@ let package = Package(
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
         // 0.4.0 is its first version with the Linux port.
-        .package(url: "https://github.com/abra-code/RichText", from: "0.4.5"),
+        .package(url: "https://github.com/abra-code/RichText", from: "0.5.0"),
     ],
     targets: [
         .target(
@@ -74,7 +74,7 @@ let package = Package(
         // 0.4.3 is the first version that builds on Windows (the model, with no renderer) and makes public the
         // syntax tokenizer and the image placeholder text this element uses; 0.4.4 the first with the find engine
         // on Windows (RichTextSearch, over Windows' ICU), which find in the element uses.
-        .package(url: "https://github.com/abra-code/RichText", from: "0.4.5"),
+        .package(url: "https://github.com/abra-code/RichText", from: "0.5.0"),
         // The images in the Markdown load through it, as RichText's GTK view loads them on Linux (RichText itself
         // has no renderer and no dependency on Windows). 0.2.7 is its first version with the Windows engine.
         .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.7"),
@@ -115,7 +115,9 @@ let package = Package(
         // 0.2 adds the find engine, highlights and bar behind the "showFindBar" property and the "search" state.
         // 0.2.4 adds remoteImages, behind the "remoteImages" property; 0.2.5 fixes several documents
         // showing the same image at once (all but one kept the placeholder).
-        .package(url: "https://github.com/abra-code/RichText", from: "0.4.5"),
+        // 0.5.0 opens links through SwiftUI's openURL, so the trust policy decides for less-trusted content
+        // (ActionUI's LessTrustedLinks), and a disabled element's links do nothing.
+        .package(url: "https://github.com/abra-code/RichText", from: "0.5.0"),
         // DO NOT COMMIT: local path dependency so an unreleased RichText can be built
         // .package(path: "../../../RichText"),   // 0.2: the find engine, highlights and bar
     ],

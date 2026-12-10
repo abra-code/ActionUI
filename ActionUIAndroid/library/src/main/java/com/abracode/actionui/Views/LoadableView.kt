@@ -37,6 +37,7 @@ import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.WindowModel
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.DescriptionLoad
+import com.abracode.actionui.Helpers.ElementModalsHost
 import com.abracode.actionui.Helpers.LoadableFormat
 import com.abracode.actionui.Helpers.LoadableSource
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
@@ -236,6 +237,9 @@ object LoadableView : ActionUIViewConstruction {
                     ProvideTextStyleEnvironment(loaded.properties, logger) {
                         builder.BuildViewWithModifiers(loaded, modifier)
                     }
+                    // The window's modal host walks only the window's own JSON, so the sheets and covers of the content
+                    // loaded here are hosted here, under its origin (less-trusted content presents none).
+                    ElementModalsHost(loaded)
                 }
             }
 

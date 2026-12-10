@@ -137,7 +137,7 @@ struct ChartLayout {
             ? scrollWindow(&yAxis, visible: spec.scroll.yLength, initial: spec.scroll.initialY, leading: scroll.y,
                            plotLength: plotHeight, pointsPerTick: Self.pointsPerYDateTick)
             : nil
-        var yGroups = hasSectors ? [] : groups(spec.y, yAxis, isX: false)
+        var yGroups = hasSectors ? [] : groups(spec.y, yAxis, isX: false, window: yWindow)
         func room(_ edge: ChartAxisMarkPosition) -> Double {
             // Labels of bands sit in the plot and take none.
             let labeled = yBands ? [] : yGroups.filter { $0.edge == edge && $0.label != nil }
@@ -155,7 +155,7 @@ struct ChartLayout {
             ? scrollWindow(&xAxis, visible: spec.scroll.xLength, initial: spec.scroll.initialX, leading: scroll.x,
                            plotLength: plotWidth, pointsPerTick: Self.pointsPerDateTick)
             : nil
-        var xGroups = hasSectors ? [] : groups(spec.x, xAxis, isX: true)
+        var xGroups = hasSectors ? [] : groups(spec.x, xAxis, isX: true, window: xWindow)
 
         let style = PlotStyle(spec.plotStyle)
         let frame = style.framed(ChartRect(x: leading, y: top, width: plotWidth, height: plotHeight))

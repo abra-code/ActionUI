@@ -19,8 +19,10 @@
  as on Apple platforms and Linux (RichText+WinUIFind.swift), and "showFindBar" puts a find bar above the text
  (RichText+WinUIFindBar.swift). Its keys work while the focus is inside the element, as on Linux: Ctrl+F, F3 or
  Ctrl+G, Shift+F3 or Shift+Ctrl+G, Enter and Shift+Enter in its field, Escape. A selection copies as plain text, as on
- Linux (Apple platforms copy attributed text). Not yet: a row wider than the element wraps (on Linux only its last
- cell wraps).
+ Linux (Apple platforms copy attributed text). A disabled or hidden element looks the same and takes no input, as in
+ SwiftUI and GTK: its links are plain text in the link color, a held image's placeholder takes no click, the find keys
+ do nothing and the bar's controls are off (WinUI disables only controls). Not yet: a row wider than the element
+ wraps (on Linux only its last cell wraps).
 
  Built only from ActionUI's interface for add-ons (ActionUIWinUIElement, RenderNode) and the shim's C functions
  (CWinUI's rich text group). The metrics are the GTK renderer's (RichTextGtkBuilder: heading scales, code scale)
@@ -144,6 +146,8 @@ final class RichTextWinUIState {
     private var document = RichTextDocument(blocks: [])
     private var theme = RichTextTheme.default
     private weak var node: RenderNode?
+    /// Whether the element takes no input: the node is disabled or hidden (setInert).
+    private var inert = false
     /// Find in the text (RichText+WinUIFind.swift), and the last states["search"] applied, so a states change that
     /// delivers it again does not open a bar the reader closed; and the last value refused, so a host's mistake is
     /// said once.
@@ -187,6 +191,8 @@ final class RichTextWinUIState {
     /// Code blocks' size, of the body size (RichTextGtkBuilder.codeScale).
     static let codeScale = 0.94
     static let secondaryBrush = "TextFillColorSecondaryBrush"
+    /// The color a Hyperlink takes (its HyperlinkForeground resource names it): a link's text while links are off.
+    static let linkBrush = "AccentTextFillColorPrimaryBrush"
 
     init?(node: RenderNode, logger: any ActionUILogger) {
         guard let block = ShimObject(adopting: actionUIWinUIRichTextBlockCreate()) else {
@@ -234,6 +240,19 @@ final class RichTextWinUIState {
         rebuild()
     }
 
+    /// Takes no input while `inert`: the node is disabled or hidden. WinUI disables only controls, and none of
+    /// the element's parts but the bar's are controls, so each part is turned off here. A disabled element
+    /// looks the same and does nothing, as in SwiftUI: its links are plain text in the link color, a held
+    /// image's placeholder loads nothing on a click, the find keys do nothing and the bar's controls are off.
+    /// A hidden box is only transparent, so its parts would otherwise still take the keyboard focus unseen.
+    /// A change builds the text again.
+    func setInert(_ inert: Bool) {
+        guard inert != self.inert else { return }
+        self.inert = inert
+        bar?.setInert(inert)
+        rebuild()
+    }
+
     /// When the text's remote images may load; a change starts the ones it now allows (a held image loads at
     /// "automatic", or waits for a click at "on-click").
     func setRemoteImages(_ policy: RichTextRemoteImages) {
@@ -263,7 +282,8 @@ final class RichTextWinUIState {
         let baseSize = theme.baseFontSize.map { Double($0) } ?? Self.bodySize
         _ = actionUIWinUIRichTextBlockClear(block.pointer)
         _ = actionUIWinUIRichTextBlockSetFontSize(block.pointer, theme.baseFontSize.map { Double($0) } ?? 0)
-        var builder = RichTextWinUIBuilder(block: block.pointer, theme: theme, baseSize: baseSize, node: node)
+        var builder = RichTextWinUIBuilder(block: block.pointer, theme: theme, baseSize: baseSize, node: node,
+                                           linksOff: inert)
         builder.append(document.blocks, indent: 0, secondary: false)
         if let failure = builder.failure {
             ActionUIModel.shared.logger.log("RichText: \(failure)", .warning)
@@ -274,6 +294,7 @@ final class RichTextWinUIState {
         images = builder.images
         for image in images {
             image.sizeChanged = { [weak self] in self?.imageArrived() }
+            image.inert = inert
             image.start(policy: remoteImages)
         }
         replaceShapes(builder.decorations)
@@ -320,6 +341,7 @@ final class RichTextWinUIState {
             if let made = RichTextWinUIFindBar(find: find),
                actionUIWinUIPanelInsertChild(panel.pointer, actionUIWinUIPanelChildCount(panel.pointer), made.panel.pointer) {
                 _ = actionUIWinUIElementSetCollapsed(made.panel.pointer, true)
+                made.setInert(inert)
                 bar = made
             } else {
                 ActionUIModel.shared.logger.log("RichText: making the find bar failed: \(lastShimError())", .warning)
@@ -354,7 +376,7 @@ final class RichTextWinUIState {
     /// focused); while it shows, F3 or Ctrl+G and Shift+F3 or Shift+Ctrl+G step through the matches, as Enter and
     /// Shift+Enter in its field do, and Escape closes it.
     fileprivate func keyPressed(down: Bool, virtualKey: Int32, modifiers: UInt32) -> Bool {
-        guard down, showsBar, bar != nil else { return false }
+        guard down, showsBar, bar != nil, !inert else { return false }
         // Caps Lock on is no modifier held.
         let held = modifiers & ~UInt32(ActionUIWinUIModifierCapsLock)
         let control = UInt32(ActionUIWinUIModifierControl)
@@ -665,6 +687,8 @@ struct RichTextWinUIBuilder {
     let theme: RichTextTheme
     let baseSize: Double
     weak var node: RenderNode?
+    /// Whether links are drawn as plain text in the link color (RichTextWinUIState.setInert).
+    let linksOff: Bool
     /// The first shim failure, logged once after the walk.
     private(set) var failure: String?
     /// The shapes to draw behind the text, by paragraph index.
@@ -680,11 +704,12 @@ struct RichTextWinUIBuilder {
     /// Whether the block's theme is dark (the syntax colors' lighter shades): read once per build.
     private lazy var dark: Bool = actionUIWinUIElementIsDark(block)
 
-    init(block: OpaquePointer, theme: RichTextTheme, baseSize: Double, node: RenderNode?) {
+    init(block: OpaquePointer, theme: RichTextTheme, baseSize: Double, node: RenderNode?, linksOff: Bool) {
         self.block = block
         self.theme = theme
         self.baseSize = baseSize
         self.node = node
+        self.linksOff = linksOff
     }
 
     private var indentStep: Double { Double(theme.indentStep) }
@@ -897,10 +922,17 @@ struct RichTextWinUIBuilder {
     }
 
     /// A link that opens `url` when RichText's policy takes its scheme (http, https, mailto, tel) and the node's
-    /// content may open it (RenderNode.openLink); any other link is plain text, as on Apple and Linux.
+    /// content may open it (RenderNode.openLink); any other link is plain text, as on Apple and Linux. While
+    /// links are off, it is plain text drawn as a link: the link color, underlined.
     private mutating func link(_ text: String, url: String, style: UInt32, size: Double) {
         guard let allowed = RichTextURLPolicy.allowedLink(url) else {
             run(text, style: style, size: size, secondary: false)
+            return
+        }
+        if linksOff {
+            let underline = UInt32(truncatingIfNeeded: ActionUIWinUIRunUnderline.rawValue)
+            check(actionUIWinUIRichTextBlockAddRun(block, text, style | underline, size, nil, RichTextWinUIState.linkBrush),
+                  "a link's text")
             return
         }
         let context = Unmanaged.passRetained(RichTextLinkTarget(url: allowed.absoluteString, node: node)).toOpaque()
@@ -1038,6 +1070,8 @@ struct RichTextView: ActionUIWinUIElement {
         let markdown = runtime ?? (properties["markdown"] as? String) ?? ""
         // The base path is asked whether it is a folder only if the content may read it (RichText+LocalImages.swift).
         let baseURL = markdownBaseURL(properties["baseURL"], mayProbe: { node.readsLocalFile($0) })
+        // Before the text, which a change builds again.
+        state.setInert(node.isDisabled || node.isHidden)
         // Before the text: a rebuild starts its images with the policy (RichTextView+RemoteImages.swift).
         state.setRemoteImages(effectiveRemoteImagesPolicy(properties["remoteImages"]))
         state.show(markdown: markdown, baseURL: baseURL, theme: theme(properties))

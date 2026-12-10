@@ -107,7 +107,7 @@ The UI test adds an item, checks that it is still there after a relaunch, rename
 
 ### Android
 
-The app is ActionUI's guest shell, `ActionUIGuestActivity`, named in `shoppinglist/src/main/AndroidManifest.xml` with two meta-data entries: the Rust library (`shopping_list`) and its start function (`shopping_list_start`). The shell loads `libactionui.so`, ActionUI's C interface on Android, and the Rust library, calls the start function, and shows the window it opens. There is no Kotlin in the app.
+The app is ActionUI's guest shell, `ActionUIGuestActivity`, named in `shoppinglist/src/main/AndroidManifest.xml` with two meta-data entries: the Rust library (`shopping_list`) and its start function (`shopping_list_start`). The manifest gives the app the `Theme.ActionUI` window theme, so it is light or dark with the system's mode. The shell loads `libactionui.so`, ActionUI's C interface on Android, and the Rust library, calls the start function, and shows the window it opens. There is no Kotlin in the app.
 
 You need Rust and its Android target (`rustup target add aarch64-linux-android`), and the Android SDK with NDK 29.0.14206865.
 

@@ -255,6 +255,10 @@ PREVIEW_OPTIONS = {
                      "--set-value", "7", "Plain now", "--expect-automation", "7", "name", "Plain now",
                      # The same characters as plain text: the PNG shows element 8 no longer bold.
                      "--set-value", "8", "Same text, bold until its value is set",
+                     # One link however many styles its text has: part 1 is the second link, not the bold word.
+                     "--invoke-part", "9", "1", "--expect-log", "element 9: opening https://example.com/two",
+                     "--forbid-log", "opening https://example.com/one",
+                     # Text 10, disabled: the PNG shows its link drawn as one (no option checks that it has no parts).
                      "--forbid-log", "Text: "],
     # The app's own links open whatever they name; links in JSON from a server or from a file outside the
     # app's resources open only web and mail addresses. --no-launch: nothing is opened.
@@ -362,14 +366,19 @@ PREVIEW_OPTIONS = {
                       "--delay", "800", "--drag", "31", "5.5", "5.5", "5.5", "5.5"],
     "Sheets": ["--invoke", "2", "--delay", "500", "--expect-state", "2", "sheetVisible", "true",
                "--expect-automation", "11", "name", "A sheet", "--invoke", "13", "--expect-action", "sheet.done"],
-    # JSON from a server presents no sheet or popover and titles no screen: the sheet's state changes, nothing
-    # is shown.
+    # JSON from a server presents no sheet or popover and titles no screen: a tap on its Button changes no state
+    # (Core's Button.userTapped, since ed09d0ef) and nothing is shown.
     "LessTrustedPresentations": ["--delay", "4000", "--invoke", "301", "--delay", "500",
-                                 "--expect-state", "301", "sheetVisible", "true",
+                                 "--expect-state", "301", "sheetVisible", "(none)",
                                  "--expect-log", "Not presenting a sheet, cover or popover for element 301 ",
                                  "--expect-log", "Not presenting a sheet, cover or popover for element 303 ",
                                  "--expect-log", "Not setting the title for element 310 ",
                                  "--expect-log", "Not setting the title for element 321 "],
+    # A template row's sheet shows the row (its content made for the row), and the row's own Toggle in it writes the row
+    # without closing it: the row's new node takes the dialog over and shows the new data, no dismissal fires.
+    "TemplateRowSheets": ["--add-row", "1", "false|Apple", "--invoke", "3", "--delay", "500",
+                          "--expect-automation", "31", "name", "Sheet Apple false", "--toggle", "32", "--delay", "500",
+                          "--expect-automation", "31", "name", "Sheet Apple true", "--forbid-action", "row.sheet.dismissed"],
     "Popovers": ["440", "260", "--invoke", "4", "--delay", "500", "--expect-automation", "40", "name", "A sheet the host closes",
                  "--set-state", "4", "sheetVisible", "false", "--delay", "500", "--invoke", "3", "--delay", "500",
                  "--expect-automation", "21", "name", "A popover", "--expect-action", "sheet.dismissed",
@@ -1071,7 +1080,11 @@ def install_runtime(folders, arch, results):
     lines = ["$ErrorActionPreference = 'Stop'"]
     for name in WINUI_RUNTIME_MSIX:
         lines.append(f"Write-Output 'Add-AppxPackage {name}'")
-        lines.append(f"Add-AppxPackage -Path '{msix_folder / name}' -ForceApplicationShutdown")
+        # A higher version already installed (0x80073D06: Windows updated the runtime) serves this one too: the
+        # runtime keeps its interface within a major version.
+        lines.append(f"try {{ Add-AppxPackage -Path '{msix_folder / name}' -ForceApplicationShutdown }} catch {{ "
+                     "if ($_.Exception.HResult -eq -2147009274 -or \"$_\" -match '0x80073D06') "
+                     "{ Write-Output '  a higher version is installed; kept' } else { throw } }")
     lines.append("Get-AppxPackage -Name '*WindowsAppRuntime*' | Format-Table -AutoSize Name, Version, Architecture")
     script = results / "install-runtime.ps1"
     script.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")

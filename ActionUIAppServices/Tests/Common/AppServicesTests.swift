@@ -18,6 +18,11 @@ import FoundationEssentials
 #else
 import Foundation
 #endif
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(ucrt)
+import ucrt
+#endif
 import XCTest
 @testable import ActionUIAppServices
 
@@ -151,5 +156,26 @@ final class AppServicesTests: XCTestCase {
         let second = try XCTUnwrap(AppPreferences.store(environment: environmentBasedIn(folder)))
         XCTAssertNotEqual(first.folder, second.folder)
         XCTAssertTrue(second.folder.hasSuffix("second.app"))
+    }
+
+    // MARK: Resource files
+
+    func testAResourceFileIsCopiedWithANulAfterItsBytes() throws {
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        let file = path("stations.txt")
+        try Data("9414290\tSan Francisco\n".utf8).write(to: URL(fileURLWithPath: file))
+        let copy = try XCTUnwrap(AppResourceFile.copyBytes(atPath: file))
+        defer { free(copy.bytes) }
+        XCTAssertEqual(copy.count, 22)
+        XCTAssertEqual(String(cString: copy.bytes), "9414290\tSan Francisco\n")
+
+        let empty = path("empty.txt")
+        try Data().write(to: URL(fileURLWithPath: empty))
+        let none = try XCTUnwrap(AppResourceFile.copyBytes(atPath: empty), "an empty file is a file")
+        defer { free(none.bytes) }
+        XCTAssertEqual(none.count, 0)
+        XCTAssertEqual(none.bytes[0], 0)
+
+        XCTAssertNil(AppResourceFile.copyBytes(atPath: path("missing.txt")))
     }
 }

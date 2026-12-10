@@ -3,9 +3,12 @@ package com.abracode.actionui.Helpers
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +24,7 @@ import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.subElements
+import com.abracode.actionui.Common.ViewModel
 
 /**
  * Presents the **element-level** modal subviews - the `sheet` / `fullScreenCover`
@@ -39,6 +43,11 @@ import com.abracode.actionui.Common.subElements
  * ([collectModalCarriers], pure and testable) and observes every carrier's
  * presentation state. A bonus over per-element composition: a carrier inside a
  * lazy container that is scrolled out of composition can still present.
+ * A LoadableView places one more for the content it loads (that content is not in
+ * the window's JSON), under the loaded content's origin; while it is scrolled out
+ * of composition its sheets do not present. When several hosts see one carrier
+ * model (two LoadableViews showing one JSON share its models), the first to claim
+ * it ([com.abracode.actionui.Common.ViewModel.modalPresenter]) presents.
  *
  * **Presentation state - Apple contract, key for key.** A carrier element's
  * [com.abracode.actionui.Common.ViewModel] holds `states["sheetVisible"]` /
@@ -56,11 +65,10 @@ import com.abracode.actionui.Common.subElements
  * [ModalBottomSheet]; `fullScreenCover` -> a full-screen [Dialog]
  * (`usePlatformDefaultWidth = false` + a fill-size [Surface]).
  *
- * **Not covered** (parity with the registration walk): a `sheet` declared inside
- * a `template` repeater - template instances are throw-away renders without
- * registered [com.abracode.actionui.Common.ViewModel]s, so they have no states to
- * observe (the same is true on Apple). `popover` stays deferred - no Android
- * popover subsystem yet.
+ * A `sheet` declared inside a `template` repeater is not walked here: template
+ * elements have no registered [com.abracode.actionui.Common.ViewModel]; a row's
+ * carrier presents its own, in place (RowModalCarrier.kt). A `popover` is
+ * presented in place, by its carrier (PopoverHelper.kt).
  */
 @Composable
 fun ElementModalsHost(root: ActionUIElement) {
@@ -105,30 +113,55 @@ internal fun collectModalCarriers(root: ActionUIElement): List<ActionUIElement> 
 private fun ElementModal(element: ActionUIElement) {
     val windowModel = LocalWindowModel.current ?: return
     val carrierModel = windowModel.viewModels[element.id] ?: return
+    // One host presents a model's modals: the first to claim it. Another host seeing the same model (a second
+    // LoadableView showing the same JSON, template rows sharing ids) presents nothing until the claim is let go.
+    val claim = remember { Any() }
+    val presenter = carrierModel.modalPresenter
+    SideEffect { if (carrierModel.modalPresenter == null) carrierModel.modalPresenter = claim }
+    DisposableEffect(carrierModel) {
+        onDispose { if (carrierModel.modalPresenter === claim) carrierModel.modalPresenter = null }
+    }
+    if (presenter != null && presenter !== claim) return
+    ElementModalContent(element, carrierModel, row = null)
+}
+
+/**
+ * Presents [element]'s sheet and full-screen cover from the shown flags in [carrierModel]. [row] is the template
+ * row the carrier is in (its dismiss actions name the container and the row), or null.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ElementModalContent(element: ActionUIElement, carrierModel: ViewModel, row: TemplateContext?) {
     val logger = LocalActionUILogger.current
 
     element.sheet?.let { sheetElement ->
         val visible = carrierModel.states[SHEET_VISIBLE_STATE_KEY] as? Boolean ?: false
-        FireOnDismiss(visible, element, "sheetOnDismissActionID")
+        FireOnDismiss(visible, element, "sheetOnDismissActionID", row)
         if (visible) {
+            // Open at the content's height: a short sheet stays short, and a long one is not cut at half height.
             ModalBottomSheet(
                 onDismissRequest = { carrierModel.states[SHEET_VISIBLE_STATE_KEY] = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
-                ClearPersistentToolbarItems { ElementContent(sheetElement, logger) }
+                ProvideModalEnvironment(carrierModel.modalEnvironment) {
+                    ClearPersistentToolbarItems { ElementContent(sheetElement, logger) }
+                }
             }
         }
     }
 
     element.fullScreenCover?.let { coverElement ->
         val visible = carrierModel.states[FULL_SCREEN_COVER_VISIBLE_STATE_KEY] as? Boolean ?: false
-        FireOnDismiss(visible, element, "fullScreenCoverOnDismissActionID")
+        FireOnDismiss(visible, element, "fullScreenCoverOnDismissActionID", row)
         if (visible) {
             Dialog(
                 onDismissRequest = { carrierModel.states[FULL_SCREEN_COVER_VISIBLE_STATE_KEY] = false },
                 properties = DialogProperties(usePlatformDefaultWidth = false),
             ) {
                 Surface(Modifier.fillMaxSize()) {
-                    ClearPersistentToolbarItems { ElementContent(coverElement, logger) }
+                    ProvideModalEnvironment(carrierModel.modalEnvironment) {
+                        ClearPersistentToolbarItems { ElementContent(coverElement, logger) }
+                    }
                 }
             }
         }
@@ -139,15 +172,16 @@ private fun ElementModal(element: ActionUIElement) {
  * Fires the carrier's on-dismiss action on the visible -> hidden transition.
  * Watching the transition (rather than hooking only `onDismissRequest`) makes a
  * host-side `setElementState(..., false)` report too, like SwiftUI `onDismiss`.
+ * In a template row it names the container and the row, as the row's actionID does.
  */
 @Composable
-private fun FireOnDismiss(visible: Boolean, element: ActionUIElement, propertyKey: String) {
+private fun FireOnDismiss(visible: Boolean, element: ActionUIElement, propertyKey: String, row: TemplateContext?) {
     val actionID = element.properties?.stringProperty(propertyKey)
     val dispatch = rememberActionDispatch()
     var wasVisible by remember { mutableStateOf(visible) }
     LaunchedEffect(visible) {
         if (wasVisible && !visible && actionID != null) {
-            dispatch.fire(actionID, viewID = element.id, viewPartID = 0)
+            dispatch.fire(actionID, viewID = row?.parentID ?: element.id, viewPartID = row?.rowIndex ?: 0)
         }
         wasVisible = visible
     }

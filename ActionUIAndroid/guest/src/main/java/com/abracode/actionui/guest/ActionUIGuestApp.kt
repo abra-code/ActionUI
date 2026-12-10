@@ -107,4 +107,27 @@ object ActionUIGuestApp {
     }
 
     internal fun dataFolder(): String? = context?.filesDir?.absolutePath
+
+    // MARK: - Resource files
+
+    /**
+     * The bytes of the resource file [name]: the one in [folder] (the resource folder the app set, if any) when it
+     * has a file of that name, else the one in the app's assets/ folder. Null before the activity starts.
+     * Throws [java.io.FileNotFoundException] when neither has it, another [java.io.IOException] when it cannot be read.
+     */
+    internal fun readResource(name: String, folder: String?): ByteArray? {
+        if (folder != null) {
+            val file = java.io.File(folder, name)
+            if (file.isFile) {
+                // There but not readable (no permission): not "no such resource".
+                return try {
+                    file.readBytes()
+                } catch (e: java.io.FileNotFoundException) {
+                    throw java.io.IOException(e.message, e)
+                }
+            }
+        }
+        val assets = context?.assets ?: return null
+        return assets.open(name).use { it.readBytes() }
+    }
 }

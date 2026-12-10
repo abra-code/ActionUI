@@ -13,10 +13,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.abracode.actionui.ActionUI
+import com.abracode.actionui.ActionUITheme
 import com.abracode.actionui.Common.ActionUIModel
 import java.util.Locale
 
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            MaterialTheme {
+            ActionUITheme {
                 Surface(Modifier.fillMaxSize()) {
                     // (1) Load + render the shared JSON from assets.
                     ActionUI.RenderAsset(assetPath = "TemperatureConverter.json", modifier = Modifier.fillMaxSize())

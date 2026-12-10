@@ -52,6 +52,7 @@ import com.abracode.actionui.Helpers.Chart.ChartResolvedMarks
 import com.abracode.actionui.Helpers.Chart.ChartSelectionCodec
 import com.abracode.actionui.Helpers.Chart.ChartSize
 import com.abracode.actionui.Helpers.Chart.ChartSpec
+import com.abracode.actionui.Helpers.Chart.annotationBounds
 import com.abracode.actionui.Helpers.Chart.keptScroll
 import com.abracode.actionui.Helpers.Chart.swiftRounded
 import com.abracode.actionui.Helpers.TemplateHelper
@@ -368,6 +369,7 @@ object Chart : ActionUIViewConstruction {
                         }
                         val geometry = state.geometry
                         val room = annotationRoom(geometry)
+                        val (fitPlot, fitChart) = geometry.annotationBounds
                         val byID = measurables.associateBy { it.layoutId as? AnnotationID }
                         for (frame in geometry.annotations) {
                             val measurable = byID[AnnotationID(frame.instance, frame.ordinal)] ?: continue
@@ -378,7 +380,7 @@ object Chart : ActionUIViewConstruction {
                             val placeable = measurable.measure(Constraints())
                             val rect = ChartAnnotationPlacement.place(spec, frame.frame, frame.center,
                                                                       ChartSize(placeable.width / scale, placeable.height / scale),
-                                                                      geometry.plot, geometry.chart)
+                                                                      fitPlot, fitChart)
                             if (rect.x >= room.x + room.width || rect.x + rect.width <= room.x ||
                                 rect.y >= room.y + room.height || rect.y + rect.height <= room.y) continue
                             placed.add(Triple(placeable, swiftRounded(rect.x * scale).toInt(), swiftRounded(rect.y * scale).toInt()))

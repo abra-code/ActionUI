@@ -9,7 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button as M3Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
@@ -335,7 +335,8 @@ internal fun resolveItemType(props: JsonObject?, logger: ActionUILogger): ListIt
 private fun HomogeneousRow(itemType: ListItemType, value: String, index: Int, parentID: Int) {
     val dispatch = rememberActionDispatch()
     when (itemType.viewType) {
-        "Button" -> M3Button(
+        // Tinted text, as a SwiftUI Button in a List row (List+SwiftUI.swift).
+        "Button" -> TextButton(
             onClick = {
                 itemType.actionID?.let { actionID ->
                     val context: Any = if (itemType.actionContext == "rowIndex") index else value

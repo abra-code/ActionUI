@@ -24,6 +24,10 @@ import kotlin.math.sin
    goes, drawn past the chart's edges over what is around it (checked in a window on macOS 27; the
    renders above only showed the chart's own bounds); "fit" moves it into the chart ("plot": into
    the plot). padScale is taken as fit (the ports do not widen the scale).
+ - Along an axis that scrolls, the chart and the plot that "fit" means are the whole scrolled
+   content, not the window shown: a view moves with its mark, out of the window when the mark is,
+   and one beside the window's edge is cut off there, by the plot's clip (checked with a scrolling
+   date axis on macOS 27). Only a view that would reach past the content's ends is moved in.
 */
 
 /**
@@ -163,4 +167,40 @@ internal object ChartAnnotationPlacement {
         if (!(length < bounds.second - bounds.first)) return bounds.first
         return swiftMin(swiftMax(start, bounds.first), bounds.second - length)
     }
+}
+
+/**
+ * The plot and the chart that an annotation's overflow resolution fits its view into: along an axis
+ * that scrolls, stretched over the whole scrolled content, so that a view goes with its mark instead
+ * of being held in the window shown.
+ */
+internal val ChartGeometry.annotationBounds: Pair<ChartRect, ChartRect>
+    get() {
+        var plot = plot
+        var chart = chart
+        xScroll?.let { beyond(it, x) }?.let { (before, after) ->
+            plot = plot.copy(x = plot.x - before, width = plot.width + before + after)
+            chart = chart.copy(x = chart.x - before, width = chart.width + before + after)
+        }
+        yScroll?.let { beyond(it, y) }?.let { (before, after) ->
+            plot = plot.copy(y = plot.y - before, height = plot.height + before + after)
+            chart = chart.copy(y = chart.y - before, height = chart.height + before + after)
+        }
+        return plot to chart
+    }
+
+/**
+ * How far, in points, a scrolled axis's content reaches past the window shown: before it (toward
+ * lower coordinates) and after it. The window is placed as placeScrolled places it, from the
+ * domain's low end as the axis runs unreversed (pointsPerUnit's way): a reversed scale's start is
+ * the high end, and its window is not where its own math puts `leading`.
+ */
+private fun beyond(window: ChartScrollWindow, scale: ChartAxisScale): Pair<Double, Double>? {
+    val low = if ((scale.end - scale.start) * window.pointsPerUnit >= 0) scale.start else scale.end
+    val shownStart = low + (window.leading - window.lo) * window.pointsPerUnit
+    val shownEnd = shownStart + window.visible * window.pointsPerUnit
+    val before = swiftMin(shownStart, shownEnd) - swiftMin(scale.start, scale.end)
+    val after = swiftMax(scale.start, scale.end) - swiftMax(shownStart, shownEnd)
+    if (!before.isFinite() || !after.isFinite()) return null
+    return swiftMax(before, 0.0) to swiftMax(after, 0.0)
 }

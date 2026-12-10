@@ -19,6 +19,10 @@
    goes, drawn past the chart's edges over what is around it (checked in a window on macOS 27; the
    renders above only showed the chart's own bounds); "fit" moves it into the chart ("plot": into
    the plot). padScale is taken as fit (Linux does not widen the scale).
+ - Along an axis that scrolls, the chart and the plot that "fit" means are the whole scrolled
+   content, not the window shown: a view moves with its mark, out of the window when the mark is,
+   and one beside the window's edge is cut off there, by the plot's clip (checked with a scrolling
+   date axis on macOS 27). Only a view that would reach past the content's ends is moved in.
 */
 
 #if canImport(FoundationEssentials)
@@ -154,5 +158,42 @@ enum ChartAnnotationPlacement {
 
     private static func isBottom(_ alignment: ChartAlignment) -> Bool {
         alignment == .bottom || alignment == .bottomLeading || alignment == .bottomTrailing
+    }
+}
+
+extension ChartGeometry {
+    /// The plot and the chart that an annotation's overflow resolution fits its view into: along an
+    /// axis that scrolls, stretched over the whole scrolled content, so that a view goes with its
+    /// mark instead of being held in the window shown.
+    var annotationBounds: (plot: ChartRect, chart: ChartRect) {
+        var plot = self.plot
+        var chart = self.chart
+        if let window = xScroll, let beyond = Self.beyond(window, x) {
+            plot.x -= beyond.before
+            plot.width += beyond.before + beyond.after
+            chart.x -= beyond.before
+            chart.width += beyond.before + beyond.after
+        }
+        if let window = yScroll, let beyond = Self.beyond(window, y) {
+            plot.y -= beyond.before
+            plot.height += beyond.before + beyond.after
+            chart.y -= beyond.before
+            chart.height += beyond.before + beyond.after
+        }
+        return (plot, chart)
+    }
+
+    /// How far, in points, a scrolled axis's content reaches past the window shown: before it (toward
+    /// lower coordinates) and after it. The window is placed as placeScrolled places it, from the
+    /// domain's low end as the axis runs unreversed (pointsPerUnit's way): a reversed scale's start is
+    /// the high end, and its window is not where its own math puts `leading`.
+    private static func beyond(_ window: ChartScrollWindow, _ scale: ChartAxisScale) -> (before: Double, after: Double)? {
+        let low = (scale.end - scale.start) * window.pointsPerUnit >= 0 ? scale.start : scale.end
+        let shownStart = low + (window.leading - window.lo) * window.pointsPerUnit
+        let shownEnd = shownStart + window.visible * window.pointsPerUnit
+        let before = min(shownStart, shownEnd) - min(scale.start, scale.end)
+        let after = max(scale.start, scale.end) - max(shownStart, shownEnd)
+        guard before.isFinite, after.isFinite else { return nil }
+        return (max(before, 0), max(after, 0))
     }
 }

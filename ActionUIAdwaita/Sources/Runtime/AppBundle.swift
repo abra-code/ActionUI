@@ -59,8 +59,8 @@ package enum AppBundle {
         return folder.path
     }
 
-    /// The path of the file `name` in `folder`, when there is a regular file there.
-    static func file(_ name: String, in folder: String?) -> String? {
+    /// The path of the file `name` in `folder`, when there is a regular file there. Any thread.
+    nonisolated static func file(_ name: String, in folder: String?) -> String? {
         guard let folder, !name.isEmpty, !name.contains("/") else { return nil }
         let path = URL(fileURLWithPath: folder).appendingPathComponent(name).path
         return g_file_test(path, fileTestIsRegular) != 0 ? path : nil
@@ -69,6 +69,11 @@ package enum AppBundle {
     /// A resource in the bundle, by its name with its extension.
     static func resource(_ name: String) -> String? {
         file(name, in: folder)
+    }
+
+    /// resource(_:), from any thread: the app layer's actionUIAppReadResource reads it.
+    package nonisolated static func resourceFromAnyThread(_ name: String) -> String? {
+        file(name, in: ActionUIResourceFolder.path ?? defaultFolder())
     }
 
     // MARK: Info.plist

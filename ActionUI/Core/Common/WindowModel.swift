@@ -22,6 +22,9 @@ final class WindowModel {
     /// Used so the parent's bookkeeping survives subsequent removes and so a parent's removal
     /// can cascade-clean its dynamic descendants.
     @ObservationIgnored var dynamicallyInsertedIDs: [Int: Set<Int>] = [:]
+    /// The presentation flags of template rows whose model the renderer builds again on every render
+    /// (Apple), by container, row and carrier element: see rowPresentationModel.
+    @ObservationIgnored private var rowPresentations: [RowPresentationKey: ViewModel] = [:]
     /// Active window-level modal (sheet or fullScreenCover). Set by ActionUIModel.presentModal.
     var windowModal: WindowModal? = nil
     /// Active window-level dialog (alert or confirmationDialog). Set by ActionUIModel.presentAlert / presentConfirmationDialog.
@@ -691,5 +694,40 @@ final class WindowModel {
             }
         }
         return nil
+    }
+}
+
+/// A carrier element in one row of a template container.
+struct RowPresentationKey: Hashable {
+    let parentID: Int
+    let rowIndex: Int
+    let elementID: Int
+}
+
+extension WindowModel {
+    /// The model holding the presentation flags (a shown popover, sheet or cover) of a carrier element
+    /// in a template row, for a renderer that builds the row's model again on every render. It lives as
+    /// long as the row shows the same data: when the row at that index changes, a new, closed holder
+    /// replaces it, so a modal opened for the old data closes. One holder per container, row and
+    /// carrier, so their number is bounded by the rows shown.
+    func rowPresentationModel(elementID: Int, context: TemplateContext) -> ViewModel {
+        let key = RowPresentationKey(parentID: context.parentID, rowIndex: context.rowIndex, elementID: elementID)
+        if let held = rowPresentations[key], held.templateContext?.row == context.row {
+            return held
+        }
+        let held = ViewModel()
+        held.templateContext = context
+        rowPresentations[key] = held
+        return held
+    }
+
+    /// A control in the row wrote the row (TemplateHelper.writeRowCell): the row's presentations
+    /// follow the new data, as the selection does, so a row-bound Toggle in a row's open sheet does
+    /// not close the sheet it is in.
+    func rowPresentationsFollow(containerID: Int, rowIndex: Int, from oldRow: [String], to newRow: [String]) {
+        for (key, held) in rowPresentations where key.parentID == containerID && key.rowIndex == rowIndex
+            && held.templateContext?.row == oldRow {
+            held.templateContext = TemplateContext(parentID: containerID, rowIndex: rowIndex, row: newRow)
+        }
     }
 }

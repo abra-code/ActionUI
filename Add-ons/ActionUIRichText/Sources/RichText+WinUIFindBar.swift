@@ -39,6 +39,8 @@ final class RichTextWinUIFindBar {
     private let icon: ShimObject?
     /// The options menu's check items, each with the option it turns over.
     private var optionItems: [(item: ShimObject, option: WritableKeyPath<RichTextSearchOptions, Bool>)] = []
+    /// Whether the element is disabled or hidden: the controls are off (setInert).
+    private var inert = false
     let find: RichTextWinUIFind
     /// The parts' sizes, as the last measure found them, in the row's order.
     private var desired: [ActionUIWinUISize] = []
@@ -139,6 +141,20 @@ final class RichTextWinUIFindBar {
         _ = actionUIWinUIElementSetBrush(count.pointer, ActionUIWinUIBrushForeground, nil, RichTextWinUIState.secondaryBrush)
     }
 
+    /// Turns the bar's controls off while the element is disabled or hidden (RichTextWinUIState.setInert), as
+    /// SwiftUI's disabled bar; the focus leaves first, so a disabled control does not keep it.
+    func setInert(_ inert: Bool) {
+        guard inert != self.inert else { return }
+        if inert {
+            giveUpFocus()
+        }
+        self.inert = inert
+        for control in [field, optionsButton, closeButton] {
+            _ = actionUIWinUIElementSetEnabled(control.pointer, !inert)
+        }
+        update()
+    }
+
     /// Shows what the find holds: the query, the count, whether there is a match to step to, the options.
     func update() {
         if let copied = actionUIWinUITextBoxCopyText(field.pointer) {
@@ -151,8 +167,8 @@ final class RichTextWinUIFindBar {
         }
         _ = actionUIWinUITextBlockSetText(count.pointer, find.summary)
         // As on Apple platforms and Linux, stepping is off without matches.
-        _ = actionUIWinUIElementSetEnabled(previousButton.pointer, !find.ranges.isEmpty)
-        _ = actionUIWinUIElementSetEnabled(nextButton.pointer, !find.ranges.isEmpty)
+        _ = actionUIWinUIElementSetEnabled(previousButton.pointer, !inert && !find.ranges.isEmpty)
+        _ = actionUIWinUIElementSetEnabled(nextButton.pointer, !inert && !find.ranges.isEmpty)
         for (item, option) in optionItems {
             _ = actionUIWinUIMenuItemSetChecked(item.pointer, find.options[keyPath: option])
         }

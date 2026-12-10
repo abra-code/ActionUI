@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Theme.ActionUI in dark mode (see values/themes.xml). -->
+    <style name="Theme.ActionUI" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/actionui_window_background</item>
+    </style>
+    <color name="actionui_window_background">#FF141218</color>
+</resources>

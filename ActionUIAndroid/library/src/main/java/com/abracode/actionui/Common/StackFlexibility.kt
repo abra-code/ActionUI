@@ -22,7 +22,7 @@ import kotlinx.serialization.json.doubleOrNull
  *     maximum expands up to it (the cap is the stack's to apply).
  *  2. Its type: a Color, a shape, a resizable image and the views that fill what they are given
  *     (List, ScrollView along its axes, a map, a web view, a text editor, ...) expand both ways; a
- *     text field, slider, linear progress view or gauge only across (in width); a Spacer along its
+ *     text field, segmented picker, slider, linear progress view or gauge only across (in width); a Spacer along its
  *     stack's axis; a Divider across its stack (the line a VStack draws is as wide as the stack), and
  *     outside one in its width only (a horizontal line, as SwiftUI's); a GroupBox with a title in
  *     width (one without a title as a container, below).
@@ -53,6 +53,9 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
             "circular" -> false
             else -> props?.get("value") != null
         }
+        // A segmented Picker is as wide as it is offered, as a TextField (a UISegmentedControl fills its row
+        // on iOS; StackLayout.kt, isWidthGreedyLeaf); the other styles keep their size.
+        "Picker" -> if (horizontal && props.string("pickerStyle") == "segmented") return true
         // A bar gauge is as wide as it is offered; a circular one keeps its size.
         "Gauge" -> return horizontal && props.string("style")?.startsWith("accessoryCircular") != true
         // A lazy stack or grid takes the room across its axis, and along it only its content's: it offers

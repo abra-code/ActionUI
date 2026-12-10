@@ -78,11 +78,73 @@ final class ButtonCoreTests: XCTestCase {
         XCTAssertTrue(fired.isEmpty, "no actionID, no action")
     }
 
+    func testInATemplateRowThePopoverActionNamesTheTemplateAndTheRow() throws {
+        // The row's container (id 7) is in the window: a row is judged by its container's origin.
+        let root = try ActionUIModel.shared.loadDescription(from: Data(#"""
+            {"type": "VStack", "id": 7, "children": [
+             {"type": "Button", "id": 1, "properties": {"title": "More", "popoverActionID": "opened"},
+              "popover": {"type": "Text", "id": 2, "properties": {"text": "Inside"}}}]}
+            """#.utf8), format: "json", windowUUID: windowUUID)
+        let element = try XCTUnwrap((root.subviews?["children"] as? [ActionUIElement])?.first)
+        let model = ViewModel()
+        model.templateContext = TemplateContext(parentID: 7, rowIndex: 3, row: ["a"])
+        tap(element, model)
+        XCTAssertEqual(fired.map(\.actionID), ["opened"])
+        XCTAssertEqual(fired.first?.viewID, 7)
+        XCTAssertEqual(fired.first?.viewPartID, 3)
+    }
+
+    func testInATemplateRowATapWritesTheSheetFlagToTheRowsHolder() throws {
+        // A renderer that builds a row's model on every render (Apple) keeps the flag in the window.
+        let root = try ActionUIModel.shared.loadDescription(from: Data(#"""
+            {"type": "VStack", "id": 7, "children": [
+             {"type": "Button", "id": 1, "properties": {"title": "Open"},
+              "sheet": {"type": "Text", "id": 2, "properties": {"text": "Inside"}}}]}
+            """#.utf8), format: "json", windowUUID: windowUUID)
+        let element = try XCTUnwrap((root.subviews?["children"] as? [ActionUIElement])?.first)
+        let windowModel = try XCTUnwrap(ActionUIModel.shared.windowModels[windowUUID])
+        let context = TemplateContext(parentID: 7, rowIndex: 3, row: ["a"])
+        let model = ViewModel()
+        model.templateContext = context
+        model.presentationHolder = windowModel.rowPresentationModel(elementID: 1, context: context)
+        tap(element, model)
+        XCTAssertNil(model.states["sheetVisible"])
+        let holder = windowModel.rowPresentationModel(elementID: 1, context: context)
+        XCTAssertEqual(holder.states["sheetVisible"] as? Bool, true)
+        // The same row with other data is a new, closed holder.
+        let changed = windowModel.rowPresentationModel(elementID: 1, context: TemplateContext(parentID: 7, rowIndex: 3, row: ["b"]))
+        XCTAssertFalse(changed === holder)
+        XCTAssertNil(changed.states["sheetVisible"])
+    }
+
+    func testRefusedContentOpensNoModalAndFiresNoPopoverAction() throws {
+        ActionUIModel.shared.trustPolicy = RefusesModals()
+        let (element, model) = try load(#"""
+            {"type": "Button", "id": 1, "properties": {"title": "More", "actionID": "tap", "popoverActionID": "opened"},
+             "popover": {"type": "Text", "id": 2, "properties": {"text": "Popover"}},
+             "sheet": {"type": "Text", "id": 3, "properties": {"text": "Sheet"}},
+             "fullScreenCover": {"type": "Text", "id": 4, "properties": {"text": "Cover"}}}
+            """#)
+        tap(element, model)
+        XCTAssertNotEqual(model.states["popoverVisible"] as? Bool, true)
+        XCTAssertNotEqual(model.states["sheetVisible"] as? Bool, true)
+        XCTAssertNotEqual(model.states["fullScreenCoverVisible"] as? Bool, true)
+        XCTAssertEqual(fired.map(\.actionID), ["tap"], "the action fires, the popover action does not")
+    }
+
     func testInATemplateRowTheActionNamesTheTemplateAndTheRow() throws {
         let (element, model) = try load(#"{"type": "Button", "id": 1, "properties": {"title": "Row", "actionID": "row"}}"#)
         model.templateContext = TemplateContext(parentID: 7, rowIndex: 3, row: ["a"])
         tap(element, model)
         XCTAssertEqual(fired.first?.viewID, 7)
         XCTAssertEqual(fired.first?.viewPartID, 3)
+    }
+}
+
+/// Refuses every sheet, cover and popover, as the default policy does for less-trusted content.
+private final class RefusesModals: ActionUITrustPolicy, @unchecked Sendable {
+    func allows(_ capability: ActionUICapability, for origin: JSONContentOrigin) -> Bool {
+        if case .presentModal = capability { return false }
+        return DefaultTrustPolicy.allowsByDefault(capability, for: origin)
     }
 }

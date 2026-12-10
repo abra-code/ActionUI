@@ -275,6 +275,14 @@ ACTIONUI_WINUI_API bool actionUIWinUITextBlockAddLineBreak(ActionUIWinUIObject *
 ACTIONUI_WINUI_API bool actionUIWinUITextBlockAddLink(ActionUIWinUIObject *textBlock, const char *text, uint32_t style,
                                                       ActionUIWinUICallback handler, void *context,
                                                       ActionUIWinUICallback destroyContext);
+// Adds `text` in `style` to the link the TextBlock ends with (actionUIWinUITextBlockAddLink), as more of the
+// same link: one link, one tab stop, however many styles its text has. False when the TextBlock ends with no
+// link.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockAddLinkRun(ActionUIWinUIObject *textBlock, const char *text, uint32_t style);
+// Adds `text` after the TextBlock's runs, in `style`, in the theme brush `themeBrush`
+// (actionUIWinUIElementSetBrush's names), recolored when the TextBlock's theme changes.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockAddThemeRun(ActionUIWinUIObject *textBlock, const char *text, uint32_t style,
+                                                          const char *themeBrush);
 
 // MARK: - Events
 
@@ -1045,6 +1053,8 @@ typedef enum ActionUIWinUIRunStyle {
     ActionUIWinUIRunStrikethrough = 4,
     // The monospaced face code is shown in (Cascadia Mono, else Consolas).
     ActionUIWinUIRunMonospace = 8,
+    // Underlined, as a link is: a disabled view's link, drawn as one without being one.
+    ActionUIWinUIRunUnderline = 16,
 } ActionUIWinUIRunStyle;
 // Adds `text` (UTF-8) to the last paragraph, in `style` (ActionUIWinUIRunStyle flags), at `fontSize`
 // points (0: the block's), in `color`, else the theme brush `themeBrush` (actionUIWinUIElementSetBrush's
@@ -1397,6 +1407,10 @@ ACTIONUI_WINUI_API bool actionUIWinUIListScrollIntoView(ActionUIWinUIObject *lis
 // A new dialog over a window showing `content` (a ContentDialog with no title or buttons, as large as
 // its content and the window allow), for a sheet. `content` must have no parent. NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIDialogCreate(ActionUIWinUIObject *content);
+// Shows `content` in `dialog` (from actionUIWinUIDialogCreate) in place of what it showed, open or not: a
+// template row's sheet shown again with the row's new data. `content` must have no parent; the old content
+// is let go of. An open dialog keeps the keyboard focus, on its holder.
+ACTIONUI_WINUI_API bool actionUIWinUIDialogSetContent(ActionUIWinUIObject *dialog, ActionUIWinUIObject *content);
 // Shows `dialog` over the window `anchor` is in. Fails when `anchor` is in no window, or another dialog
 // is open in it (WinUI shows one at a time).
 ACTIONUI_WINUI_API bool actionUIWinUIDialogShow(ActionUIWinUIObject *dialog, ActionUIWinUIObject *anchor);

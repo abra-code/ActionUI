@@ -1,10 +1,18 @@
 package com.abracode.actionui.Views
 
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -13,11 +21,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.abracode.actionui.Common.ActionUIElement
+import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIValueType
 import com.abracode.actionui.Common.ActionUIViewConstruction
+import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
+import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.MAX_LAYOUT_SIZE
+import com.abracode.actionui.Helpers.LocalActionUIEnabled
+import com.abracode.actionui.Helpers.LocalActionUITint
 import com.abracode.actionui.Helpers.MAX_LENGTH_DP
+import com.abracode.actionui.Helpers.Markdown.MarkdownText
 import com.abracode.actionui.Helpers.stringProperty
 
 /**
@@ -34,10 +48,13 @@ import com.abracode.actionui.Helpers.stringProperty
  *
  * **Content precedence** (mirrors Apple's `buildView` / `initialValue`):
  *   1. the runtime [com.abracode.actionui.Common.ViewModel] value (a host write),
- *   2. else the `markdown` property if present (rendered as plain text on
- *      Android - the Compose `Text` markdown gap is unrelated to the value
- *      bridge and unchanged here; the string is still the canonical content so
- *      it is the seed and the fallback, matching Apple's seeding order),
+ *   2. else the `markdown` property if present: the string is the canonical
+ *      content, so it is the seed and the fallback, matching Apple's seeding
+ *      order. While the Text shows it, it is drawn formatted, as SwiftUI's Text
+ *      draws markdown (Helpers/Markdown/MarkdownText.kt): bold, italic,
+ *      strikethrough, code and links, which open through LocalUriHandler as
+ *      SwiftUI's open through openURL; a value the host sets is plain text,
+ *      as on Apple,
  *   3. else the `text` property (defaults to the empty string).
  *
  * The seeded initial value follows the same order, so a host that reads the
@@ -68,7 +85,55 @@ object Text : ActionUIViewConstruction {
         val text = runtimeValue ?: resolveStaticText(element.properties)
         val measurer = rememberTextMeasurer(cacheSize = 1)
         val style = LocalTextStyle.current
-        M3Text(text = text, modifier = modifier.atLeastOneLine(text, style, measurer))
+        // The markdown property is drawn formatted while it is what the Text shows: a value the host sets is
+        // plain text, as on Apple (a String value is drawn verbatim there).
+        val markdown = element.properties?.stringProperty("markdown")
+        if (markdown != null && text == markdown) {
+            val styled = rememberMarkdown(markdown)
+            M3Text(text = styled, modifier = modifier.atLeastOneLine(text, style, measurer))
+        } else {
+            M3Text(text = text, modifier = modifier.atLeastOneLine(text, style, measurer))
+        }
+    }
+}
+
+/**
+ * `markdown` as SwiftUI's Text draws it ([MarkdownText]): inline styles, and links in the tint (else Material's
+ * primary color, as Link), not underlined, as SwiftUI's Text draws them. A disabled Text keeps the links' color,
+ * dimmed, but has no links: nothing to tap, and nothing that TalkBack offers as one.
+ */
+@Composable
+private fun rememberMarkdown(markdown: String): AnnotatedString {
+    val uriHandler = LocalUriHandler.current
+    val logger = LocalActionUILogger.current
+    val enabled = LocalActionUIEnabled.current
+    val color = (LocalActionUITint.current ?: MaterialTheme.colorScheme.primary).let { if (enabled) it else it.copy(alpha = 0.38f) }
+    return remember(markdown, color, enabled, uriHandler, logger) {
+        val style = SpanStyle(color = color)
+        if (enabled) {
+            val styles = TextLinkStyles(style = style)
+            MarkdownText.annotatedString(markdown) { url -> LinkAnnotation.Clickable(url, styles) { openMarkdownLink(url, uriHandler, logger) } }
+        } else {
+            MarkdownText.annotatedString(markdown, linkStyle = style) { null }
+        }
+    }
+}
+
+/**
+ * Opens a link of a Text's markdown through the window's UriHandler, as SwiftUI's Text opens one through the
+ * openURL action: for less-trusted content it hands on only what the trust policy allows (uriHandlerFor), and a
+ * host may provide its own. A URL without a scheme opens nothing, as on Apple, and one that no app takes is logged.
+ */
+private fun openMarkdownLink(url: String, uriHandler: UriHandler, logger: ActionUILogger) {
+    if (linkDestination(url) != LinkDestination.ABSOLUTE) {
+        logger.log("Text link '$url' has no scheme; there is nothing to open", LoggerLevel.warning)
+        return
+    }
+    try {
+        uriHandler.openUri(url)
+    } catch (e: RuntimeException) {
+        // Compose's handler throws when no activity takes the URL: nothing opens, as on Apple.
+        logger.log("Could not open URL '$url': ${e.javaClass.simpleName}", LoggerLevel.warning)
     }
 }
 

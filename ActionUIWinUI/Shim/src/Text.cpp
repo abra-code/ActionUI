@@ -99,4 +99,37 @@ bool actionUIWinUITextBlockAddLink(ActionUIWinUIObject *textBlock, const char *t
                            });
 }
 
+bool actionUIWinUITextBlockAddLinkRun(ActionUIWinUIObject *textBlock, const char *text, uint32_t style) {
+    return guarded("text block add link run", [&]() {
+        auto inlines = objectAs<muxc::TextBlock>(textBlock, L"TextBlock").Inlines();
+        winrt::Microsoft::UI::Xaml::Documents::Hyperlink link =
+            inlines.Size() == 0 ? nullptr
+                                : inlines.GetAt(inlines.Size() - 1).try_as<winrt::Microsoft::UI::Xaml::Documents::Hyperlink>();
+        if (link == nullptr) {
+            return fail("text block add link run", "the TextBlock ends with no link");
+        }
+        winrt::Microsoft::UI::Xaml::Documents::Run run;
+        run.Text(toHString(text));
+        applyRunStyle(run, style, 0);
+        link.Inlines().Append(run);
+        return true;
+    });
+}
+
+bool actionUIWinUITextBlockAddThemeRun(ActionUIWinUIObject *textBlock, const char *text, uint32_t style,
+                                       const char *themeBrush) {
+    return guarded("text block add theme run", [&]() {
+        muxc::TextBlock typed = objectAs<muxc::TextBlock>(textBlock, L"TextBlock");
+        winrt::Microsoft::UI::Xaml::Documents::Run run;
+        run.Text(toHString(text));
+        applyRunStyle(run, style, 0);
+        if (themeBrush != nullptr && themeBrush[0] != '\0') {
+            // The TextBlock's theme's brush, recolored when the theme changes, as the RichTextBlock's runs.
+            run.Foreground(followedThemeColor(typed, toHString(themeBrush)));
+        }
+        typed.Inlines().Append(run);
+        return true;
+    });
+}
+
 } // extern "C"

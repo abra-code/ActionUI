@@ -86,6 +86,7 @@ EXPORTS
     actionUIAppSetPreference
     actionUIAppGetResourceFolder
     actionUIAppGetDataFolder
+    actionUIAppReadResource
     actionUIAppLoadAndPresentWindow
     actionUIAppLoadAndPresentWindowFromJSON
     actionUIAppCloseWindow

@@ -488,11 +488,27 @@ internal object ActionUIGuestNative {
     @JvmStatic
     fun resourceFolder(): String? =
         ActionUIConfiguration.current.resourceFolder
-            ?: failNull("the app's resources are its assets, which are not a folder; read them with the asset functions")
+            ?: failNull("the app's resources are its assets, which are not a folder; read a file with actionUIAppReadResource")
 
     @JvmStatic
     fun dataFolder(): String? =
         ActionUIGuestApp.dataFolder() ?: failNull("the app's data folder is not available before the activity starts")
+
+    @JvmStatic
+    fun readResource(name: String): ByteArray? {
+        // A name, not a path, as on Apple systems: a lookup stays in the resource folder and the assets.
+        if (name.isEmpty() || name.contains('/')) {
+            return failNull("'$name' is not a resource name: a file name with its extension, without folders")
+        }
+        return try {
+            ActionUIGuestApp.readResource(name, ActionUIConfiguration.current.resourceFolder)
+                ?: failNull("the app's resources are not available before the activity starts")
+        } catch (e: java.io.FileNotFoundException) {
+            failNull("there is no resource '$name' (looked up in the resource folder, then the app's assets)")
+        } catch (e: java.io.IOException) {
+            failNull("the resource '$name' could not be read: ${e.message}")
+        }
+    }
 
     @JvmStatic
     fun getPreference(key: String): String? = ActionUIGuestApp.getPreference(key)

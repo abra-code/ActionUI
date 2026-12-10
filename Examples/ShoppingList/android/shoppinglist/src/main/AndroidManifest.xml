@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="Shopping List" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <application android:label="Shopping List" android:theme="@style/Theme.ActionUI">
         <!-- The whole Kotlin side: ActionUI's guest shell loads libshopping_list.so (the Rust crate in ../../rust)
              and calls shopping_list_start, which opens the window and registers the handlers. -->
         <activity

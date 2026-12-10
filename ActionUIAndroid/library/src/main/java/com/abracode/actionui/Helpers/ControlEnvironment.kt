@@ -65,6 +65,14 @@ import kotlinx.serialization.json.JsonPrimitive
 val LocalActionUIEnabled: ProvidableCompositionLocal<Boolean> =
     compositionLocalOf { true }
 
+/**
+ * [LocalActionUIEnabled] narrowed by `disabled` alone, not by `hidden`: what a sheet, cover or popover takes from
+ * around its carrier (ModalEnvironment). On iOS an ancestor's `.disabled(true)` reaches a modal and its
+ * `.hidden()` does not (measured on iOS 27.2: a sheet or iPad popover from a hidden view shows and works).
+ */
+val LocalActionUIEnabledIgnoringHidden: ProvidableCompositionLocal<Boolean> =
+    compositionLocalOf { true }
+
 val LocalActionUIButtonStyle: ProvidableCompositionLocal<ActionUIButtonStyle?> =
     compositionLocalOf { null }
 

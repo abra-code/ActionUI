@@ -238,6 +238,24 @@ public func actionUIAppGetDataFolder() -> UnsafeMutablePointer<CChar>? {
     }
 }
 
+/// The bytes of a file among the app's resources, by its name with its extension, from the first resource
+/// folder that has it (AppFolders: the host's folder alone, else the program's Resources folder, then the
+/// program's folder), from any thread. A NUL follows them, so actionUIFreeString frees them; *outLength is
+/// their count without it. NULL (and *outLength 0) when there is no such file, the name is not a plain file
+/// name (a separator, a drive or stream colon, a device's name), or the file cannot be read.
+@c
+public func actionUIAppReadResource(_ name: UnsafePointer<CChar>?,
+                                    _ outLength: UnsafeMutablePointer<Int>?) -> UnsafeMutablePointer<CChar>? {
+    outLength?.pointee = 0
+    guard let name, name.pointee != 0,
+          let path = AppFolders.resourceFromAnyThread(String(cString: name)),
+          let copy = AppResourceFile.copyBytes(atPath: path) else {
+        return nil
+    }
+    outLength?.pointee = copy.count
+    return copy.bytes
+}
+
 /// Runs the application until it ends. Must be called from the main thread; from another thread it
 /// is refused and logged.
 @c

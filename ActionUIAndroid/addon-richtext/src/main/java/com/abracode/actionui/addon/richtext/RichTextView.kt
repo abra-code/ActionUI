@@ -13,6 +13,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalJSONContentOrigin
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import com.abracode.richtext.model.RichTextDocument
 import com.abracode.richtext.rendering.RichText
 import com.abracode.richtext.rendering.RichTextTheme
@@ -91,7 +92,8 @@ object RichTextView : ActionUIViewConstruction {
         val document = remember(markdown, config.baseUrl, origin) {
             richTextDocument(markdown, config.baseUrl) { ActionUIModel.readsLocalFile(it, origin, logger) }
         }
-        RichText(document = document, theme = theme, modifier = modifier)
+        // A disabled element's links keep their look and are no links, as in SwiftUI's disabled Text.
+        RichText(document = document, theme = theme, modifier = modifier, linksEnabled = LocalActionUIEnabled.current)
     }
 }
 

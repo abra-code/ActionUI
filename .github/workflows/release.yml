@@ -7,10 +7,12 @@
 #     server's actionui-mcp-<mcp version>-windows-<arch>.zip, each installed and uninstalled once as it is made.
 #     Not code-signed.
 #   Linux, x86_64 and aarch64, built in a Debian 13 container, the oldest system ActionUI supports (GNOME 48),
-#     with the Swift runtime linked in: the demo actionui-demo-<version>-linux-<arch>.tar.gz and the MCP server
-#     actionui-mcp-<mcp version>-linux-<arch>.tar.gz. Scripts/check-linux-glibc-floor.sh checks that they need
-#     no newer C library than Debian 13's (glibc 2.41).
-#   macOS: Scripts/release-macos.sh without its signing steps (the demo apps, the viewer and the agent skill in
+#     with the Swift runtime linked in: the ActionUI package (the demo, the viewer and the verifier, with an
+#     installer for the current user and a README) actionui-<version>-linux-<arch>.tar.gz
+#     (Scripts/make-linux-package.sh), and the MCP server's actionui-mcp-<mcp version>-linux-<arch>.tar.gz, with
+#     its installer and README too. Scripts/check-linux-glibc-floor.sh checks that they need no newer C library
+#     than Debian 13's (glibc 2.41); each package is installed, used and uninstalled once.
+#   macOS: Scripts/release-macos.sh without its signing steps (the demo apps, the viewer, the verifier and the agent skill in
 #     ActionUI-Demo_<version>_macos_unsigned.zip, the browser demo in ActionUIWeb-Web_<version>.zip), and the MCP
 #     server staged as for its installer, actionui-mcp-<mcp version>-macos-unsigned.zip. The signed and notarized
 #     macOS files are made on a Mac with release-macos.sh and a Developer ID, and the MCP installer documents.
@@ -231,29 +233,37 @@ jobs:
         run: |
           swift build -c release --static-swift-stdlib --package-path Apps/ActionUIMCP --only-use-versions-from-resolved-file --manifest-cache none || exit 1
           swift build -c release --static-swift-stdlib --package-path ActionUIAdwaita/Apps --product ActionUIAdwaitaDemo || exit 1
+          swift build -c release --static-swift-stdlib --package-path Apps/ActionUIViewer --only-use-versions-from-resolved-file --manifest-cache none || exit 1
+          swift build -c release --static-swift-stdlib --package-path Apps/ActionUIVerifier || exit 1
 
       - name: Pack
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
+          MCP: ${{ needs.prepare.outputs.mcp }}
           ARCH: ${{ matrix.arch }}
         run: |
           dist="$RUNNER_TEMP/dist"
-          stage="$RUNNER_TEMP/stage"
-          /bin/mkdir -p "$dist" "$stage" || exit 1
+          /bin/mkdir -p "$dist" || exit 1
           Scripts/make-linux-mcp-package.sh Apps/ActionUIMCP/.build/release "$dist" || exit 1
-          # The demo bundle is a folder: packed here, in a folder named as the tarball.
-          name="actionui-demo-${VERSION}-linux-${ARCH}"
-          /bin/mkdir -p "$stage/$name" || exit 1
-          Scripts/make-linux-demo-bundle.sh ActionUIAdwaita/Apps/.build/release "$stage/$name" || exit 1
-          /bin/tar -C "$stage" -czf "$dist/$name.tar.gz" "$name" || exit 1
-          (cd "$dist" && /usr/bin/sha256sum "$name.tar.gz" > "$name.tar.gz.sha256") || exit 1
+          Scripts/make-linux-package.sh ActionUIAdwaita/Apps/.build/release Apps/ActionUIViewer/.build/release Apps/ActionUIVerifier/.build/release "$dist" || exit 1
           # Only the tarballs and their checksums (the scripts also leave their folders there).
           /usr/bin/find "$dist" -mindepth 1 -maxdepth 1 -type d -exec /bin/rm -rf {} + || exit 1
+          for tarball in "actionui-${VERSION}-linux-${ARCH}.tar.gz" "actionui-mcp-${MCP}-linux-${ARCH}.tar.gz"; do
+            if [ ! -f "$dist/$tarball" ] || [ ! -f "$dist/$tarball.sha256" ]; then
+              echo "::error::the packing made no $tarball or no $tarball.sha256"
+              exit 1
+            fi
+          done
           /bin/ls -l "$dist"
 
       # Fails when a program would not start on Debian 13 (see the container's comment above).
       - name: Check the C library floor
         run: Scripts/check-linux-glibc-floor.sh 2.41 "$RUNNER_TEMP"/dist/*.tar.gz
+
+      # Each package unpacked, installed with its install.sh into a scratch home, its programs run through their
+      # links, installed again (an update), and uninstalled.
+      - name: Install, use and uninstall the packages
+        run: Scripts/check-linux-packages.sh "$RUNNER_TEMP"/dist/*.tar.gz
 
       - name: Keep the files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -443,7 +453,10 @@ jobs:
           done
           cd "$release" || exit 1
           /usr/bin/sha256sum -c ./*.sha256 || exit 1
-          /bin/ls | /usr/bin/grep -v '\.sha256$' | /usr/bin/xargs /usr/bin/sha256sum > SHA256SUMS || exit 1
+          # Written outside the folder, then moved in, and left out by name: written in place, the file exists
+          # while ls runs and lists itself.
+          /bin/ls | /usr/bin/grep -v -e '\.sha256$' -e '^SHA256SUMS$' | /usr/bin/xargs /usr/bin/sha256sum > "$RUNNER_TEMP/SHA256SUMS" || exit 1
+          /bin/mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS || exit 1
           /bin/cat SHA256SUMS
 
       - name: Keep the release files

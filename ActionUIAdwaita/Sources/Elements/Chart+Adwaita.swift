@@ -202,6 +202,7 @@ extension Chart: ActionUIAdwaitaRenderer {
         state.laidOut = nil
         let geometry = layout(widget, state, width: Double(width), height: Double(height)).geometry
         let room = annotationRoom(geometry)
+        let bounds = geometry.annotationBounds
         var placed = Set<ObjectIdentifier>()
         for frame in geometry.annotations {
             guard let views = state.annotationsByMark[frame.instance], frame.ordinal < views.count else { continue }
@@ -218,7 +219,7 @@ extension Chart: ActionUIAdwaitaRenderer {
             gtk_widget_measure(box, GTK_ORIENTATION_VERTICAL, childWidth, &minimum, &natural, nil, nil)
             let rect = ChartAnnotationPlacement.place(specs[frame.ordinal], frame: frame.frame, center: frame.center,
                                                       size: ChartSize(width: Double(childWidth), height: Double(natural)),
-                                                      plot: geometry.plot, chart: geometry.chart)
+                                                      plot: bounds.plot, chart: bounds.chart)
             guard rect.x < room.x + room.width, rect.x + rect.width > room.x,
                   rect.y < room.y + room.height, rect.y + rect.height > room.y else { continue }
             gtk_widget_set_child_visible(box, 1)

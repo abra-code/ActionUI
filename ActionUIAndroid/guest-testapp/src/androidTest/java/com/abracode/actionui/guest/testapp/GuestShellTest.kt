@@ -36,6 +36,9 @@ class GuestShellTest {
     fun theCGuestRunsTheWindow() {
         // The window the guest presented, with the value it set right after presenting it.
         waitFor("Saved:", substring = true)
+        // A resource file read by name from the assets (the window's own JSON); a missing one is NULL.
+        val size = compose.activity.assets.open("GuestDemo.json").use { it.readBytes().size }
+        waitFor("Resource: $size bytes, missing refused")
         // The lifecycle: the activity resumed, so the guest's did-become-active handler wrote its text.
         waitFor("Active ", substring = true)
 

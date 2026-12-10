@@ -13,6 +13,8 @@
 #     LICENSE-FluentSystemIcons.txt             the license of the Fluent ones among them
 #     LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt   the licenses of the packages the add-ons link
 #     LICENSE-Swift.txt                         the Swift runtime, Foundation and Dispatch linked into the server
+#     README.txt, install.sh, uninstall.sh, package.info   the installer for the current user, into
+#                                               ~/.local/opt/actionui-mcp (Scripts/linux-package/add-installer.sh)
 #   actionui-mcp-<version>-linux-<arch>.tar.gz  the folder, packed
 #
 # The server finds the schemas and the documentation from its own place, so the folder stays together; unpack it
@@ -232,6 +234,13 @@ for addon in $addons; do
     copy_schemas "$repo/Add-ons/$addon/Schemas" "share/actionui/schemas/add-ons/$addon" || exit 1
     copy_docs "$repo/Add-ons/$addon/Documentation" "$addon" || exit 1
 done
+/bin/bash "$repo/Scripts/linux-package/add-installer.sh" "$package" actionui-mcp \
+    "ActionUI MCP server $version for Linux ($arch)" README-mcp.txt "$version" "$arch"
+status=$?
+if [ "$status" -ne 0 ]; then
+    discard_package
+    exit 1
+fi
 
 # Stripped of symbols: the Swift toolchain's llvm-objcopy (beside swift), else the system's tools.
 stripper=""

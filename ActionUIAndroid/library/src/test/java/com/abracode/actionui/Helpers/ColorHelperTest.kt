@@ -203,10 +203,12 @@ class ColorHelperTest {
     @Test
     fun `resolveSemanticColor maps the content levels to onSurface roles`() {
         assertEquals(light.onSurface, resolveSemanticColor("primary", light))
-        assertEquals(light.onSurfaceVariant, resolveSemanticColor("secondary", light))
+        assertEquals(light.onSurface.copy(alpha = 0.6f), resolveSemanticColor("secondary", light))
+        // The iOS label ladder: secondary 60%, tertiary 30% of the content color.
+        assertEquals(light.onSurface.copy(alpha = 0.3f), resolveSemanticColor("tertiary", light))
         // foreground is the primary content style; foreground.secondary == secondary.
         assertEquals(light.onSurface, resolveSemanticColor("foreground", light))
-        assertEquals(light.onSurfaceVariant, resolveSemanticColor("foreground.secondary", light))
+        assertEquals(light.onSurface.copy(alpha = 0.6f), resolveSemanticColor("foreground.secondary", light))
     }
 
     @Test
@@ -259,7 +261,7 @@ class ColorHelperTest {
     @Test
     fun `resolveColorOrSemantic tries semantic first then parseColor`() {
         // Semantic wins when the name is a known semantic style...
-        assertEquals(light.onSurfaceVariant, resolveColorOrSemantic("secondary", light))
+        assertEquals(light.onSurface.copy(alpha = 0.6f), resolveColorOrSemantic("secondary", light))
         // ...and literal colors still resolve through parseColor.
         assertEquals(SWIFTUI_RED, resolveColorOrSemantic("red", light))
         assertEquals(Color(0xFFFF0000.toInt()), resolveColorOrSemantic("#FF0000", light))
@@ -280,7 +282,7 @@ class ColorHelperTest {
     fun `resolveColorOrSemantic applies opacity to a semantic base`() {
         // secondary.opacity(0.5) - resolve the role, scale its alpha by the fraction.
         val faded = resolveColorOrSemantic("secondary.opacity(0.5)", light)!!
-        val base = light.onSurfaceVariant
+        val base = light.onSurface.copy(alpha = 0.6f)
         assertEquals(base.alpha * 0.5f, faded.alpha, 0.004f)
         assertEquals(base.red, faded.red, 0.004f)
         assertEquals(base.green, faded.green, 0.004f)

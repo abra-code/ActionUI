@@ -165,7 +165,7 @@ internal class ChartLayout(
         } else {
             null
         }
-        var yGroups = if (hasSectors) emptyList() else groups(spec.y, yAxis, isX = false)
+        var yGroups = if (hasSectors) emptyList() else groups(spec.y, yAxis, isX = false, window = yWindow)
 
         fun room(edge: ChartAxisMarkPosition): Double {
             // Labels of bands sit in the plot and take none.
@@ -187,7 +187,7 @@ internal class ChartLayout(
         } else {
             null
         }
-        var xGroups = if (hasSectors) emptyList() else groups(spec.x, xAxis, isX = true)
+        var xGroups = if (hasSectors) emptyList() else groups(spec.x, xAxis, isX = true, window = xWindow)
 
         val style = ChartPlotStyle(spec.plotStyle)
         val frame = style.framed(ChartRect(leading, top, plotWidth, plotHeight))

@@ -326,13 +326,14 @@ void actionUIAppSetResourceFolder(const char* path);
 // it to the main script's folder unless given resource_folder.
 ```
 
-### App preferences and folders
+### App preferences, folders and resource files
 
 ```c
 char *actionUIAppGetPreference(const char *key);
 bool actionUIAppSetPreference(const char *key, const char *value);
 char *actionUIAppGetResourceFolder(void);
 char *actionUIAppGetDataFolder(void);
+char *actionUIAppReadResource(const char *name, ptrdiff_t *outLength);
 // For app logic in another language (Rust: actionui::preferences and
 // actionui::places). Any thread. A returned string is freed with actionUIFreeString.
 // - Preferences: strings by key in UserDefaults.standard, shared with the app's
@@ -344,12 +345,19 @@ char *actionUIAppGetDataFolder(void);
 // - The data folder: Application Support, made if needed (on macOS outside an
 //   app sandbox, a folder in it named after the bundle identifier). NULL when it
 //   cannot be made (the reason is logged).
+// - A resource file: the bytes of a file by its name with its extension (a name
+//   with "/" is refused), from the resource folder, then the app bundle. A NUL
+//   follows them, so actionUIFreeString frees them; *outLength (may be NULL) is
+//   their count without it. NULL and *outLength 0 when there is no such file.
 // - Android (the guest shell): preferences in the app's default
 //   SharedPreferences, shared with its Kotlin code; the data folder is the app's
 //   files folder; the resource folder is NULL unless set, since an app's
-//   resources are its assets, not a folder.
-// Apple systems and Android only for now: on Linux and Windows each logs a
-// warning and returns NULL or false.
+//   resources are its assets, not a folder. A resource file comes from the
+//   resource folder when one is set, else from the app's assets/ folder.
+// - Linux and Windows: preferences and folders as ActionUIApp.h describes. A
+//   resource file comes from the resource folder: on Linux the host's, else the
+//   program's folder; on Windows the host's alone, else the program's Resources
+//   folder, then the program's folder.
 // Python: not wrapped; a script keeps its own files.
 ```
 

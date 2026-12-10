@@ -605,7 +605,7 @@ A render thread must not call the `Window` getters, which wait for the main thre
 
 ## `actionui::preferences` and `actionui::places`
 
-The app's settings and folders, on macOS and iOS for now. Any thread.
+The app's settings, folders and resource files: on macOS, iOS, Linux, Windows, and Android in its guest shell (below). Any thread.
 
 | Function | Description |
 |---|---|
@@ -614,6 +614,7 @@ The app's settings and folders, on macOS and iOS for now. Any thread.
 | `preferences::remove(key: &str) -> Result<()>` | Removes the preference `key`; nothing happens when there is none. |
 | `places::resource_folder() -> Result<PathBuf>` | The folder of the app's resources: the one `App::set_resource_folder` set, else the app bundle's. |
 | `places::data_folder() -> Result<PathBuf>` | A folder for the app's own files, made if needed: Application Support (on macOS outside an app sandbox, a folder in it named after the bundle identifier, else the program). |
+| `places::read_resource(name: &str) -> Result<Vec<u8>>` | The bytes of a file among the app's resources, by its name with its extension (`"stations.txt"`): on Apple systems the resource folder, then the app bundle; on Linux the resource folder (the one set, else the program's folder); on Windows the one set alone, else the program's `Resources` folder, then its folder; on Android the resource folder when one is set, then the app's assets. An error when there is no such file, and for a name with `/` (on Windows also `\`, `:` or a device's name). |
 
 Preferences are strings, kept between runs in `UserDefaults.standard`, which the app's own Swift code shares. Store other values as text: a list as JSON, a number as its digits. A number other code stored reads as its text; other kinds of value (data, arrays) read as `None`.
 
@@ -623,7 +624,7 @@ actionui::preferences::set("stations", &serde_json::to_string(&stations)?)?;
 let cache = actionui::places::data_folder()?.join("cache.json");
 ```
 
-They are the application layer's `actionUIAppGetPreference`, `actionUIAppSetPreference`, `actionUIAppGetResourceFolder` and `actionUIAppGetDataFolder` (`ActionUIApp.h`).
+They are the application layer's `actionUIAppGetPreference`, `actionUIAppSetPreference`, `actionUIAppGetResourceFolder`, `actionUIAppGetDataFolder` and `actionUIAppReadResource` (`ActionUIApp.h`).
 
 ## A guest of the SwiftUI App shell
 
@@ -671,7 +672,7 @@ The same start function runs on Android in ActionUI's guest shell, `ActionUIGues
 - **Starting:** the start function is called once per process, on the main thread, when the activity is first created. An activity that finishes and is opened again in the same process does not call it again; the handlers and the window are still there.
 - **Windows:** one, as on an iPhone: a second is refused with a warning, so present a sheet instead. `present_window_from_resource` finds the JSON among the app's assets.
 - **Lifecycle:** `on_will_finish_launching` and `on_did_finish_launching` run right after the start function. The active handlers run as the activity resumes and pauses. **`on_will_terminate` never runs:** Android ends a process without telling it, so save in `on_will_resign_active` or `on_did_resign_active`, as on iOS.
-- **Preferences and places:** `actionui::preferences` uses the app's default `SharedPreferences`, which its Kotlin code shares. `places::data_folder` is the app's files folder. `places::resource_folder` is an error: an app's resources are its assets, not a folder, so build other files into the library with `include_str!`.
+- **Preferences and places:** `actionui::preferences` uses the app's default `SharedPreferences`, which its Kotlin code shares. `places::data_folder` is the app's files folder. `places::resource_folder` is an error: an app's resources are its assets, not a folder. Read a bundled file with `places::read_resource`, which finds it in the app's `assets/` folder (Android's place for the files an app bundles; images that JSON names by `assetName` are drawables, not these).
 - **Not available** (each logs a message and does nothing, or returns an error or `None`): `terminate`, `load_menu_bar`, `start_remote_server`, `Window::insert_element`, `remove_element`, `insert_row`, `element_origin`, `element_info`, `content_size_limits` and the trust policy. `set_name` and `set_icon` do nothing, because the manifest names the app and gives its icon. `running_from_bundle()` is true.
 
 The build setup (the `guest` feature, the shared library, the manifest) is in [BUILD_GUIDE.md](BUILD_GUIDE.md), "Rust as a guest on Android".

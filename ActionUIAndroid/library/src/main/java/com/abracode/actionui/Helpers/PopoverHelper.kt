@@ -90,10 +90,11 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
         return
     }
 
-    val carrierModel = LocalWindowModel.current?.viewModels?.get(element.id)
+    // In a template row the flag is in the row's carrier model (RowModalCarrier.kt).
+    val carrierModel = carrierModel(element)
     if (carrierModel == null) {
-        // No registered ViewModel (no window, or an unregistered context) means
-        // no state to hold the presentation flag; render the carrier plain.
+        // No model (no window, or an unregistered context) means no state to hold
+        // the presentation flag; render the carrier plain.
         logger.log(
             "Popover on element id ${element.id} has no registered state; ignoring the subview.",
             LoggerLevel.warning,
@@ -105,12 +106,14 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
     val popoverActionID = element.properties?.stringProperty("popoverActionID")
     val dispatch = rememberActionDispatch()
     val arrowEdge = parsePopoverArrowEdge(element.properties, logger)
+    // In a template row the popover action names the container and the row, as the row's actionID does.
+    val row = LocalTemplateContext.current
 
     fun toggle() {
         val willShow = !(carrierModel.states[POPOVER_VISIBLE_STATE_KEY] as? Boolean ?: false)
         carrierModel.states[POPOVER_VISIBLE_STATE_KEY] = willShow
         if (willShow && popoverActionID != null) {
-            dispatch.fire(popoverActionID, viewID = element.id, viewPartID = 0)
+            dispatch.fire(popoverActionID, viewID = row?.parentID ?: element.id, viewPartID = row?.rowIndex ?: 0)
         }
     }
 
@@ -144,7 +147,9 @@ internal fun ActionUIViewConstruction.BuildViewWithPopover(
                     tonalElevation = 3.dp,
                     shadowElevation = 3.dp,
                 ) {
-                    ClearPersistentToolbarItems { ElementContent(popoverElement, logger) }
+                    ProvideModalEnvironment(carrierModel.modalEnvironment) {
+                        ClearPersistentToolbarItems { ElementContent(popoverElement, logger) }
+                    }
                 }
             }
         }
@@ -194,7 +199,8 @@ internal class PopoverPositionProvider(private val edge: PopoverEdge) : PopupPos
  * side: `top` -> above the anchor, `bottom` -> below, `leading` -> before it
  * in the layout direction, `trailing` -> after it. Centered on the cross axis,
  * then clamped into the window (an off-screen popover slides in rather than
- * clipping - SwiftUI repositions similarly when the preferred edge lacks room).
+ * clipping). When the preferred side has no room and the opposite side has, the
+ * popover opens on the opposite side, as UIKit's popovers and Android's menus do.
  */
 internal fun popoverPosition(
     anchorBounds: IntRect,
@@ -204,11 +210,27 @@ internal fun popoverPosition(
     edge: PopoverEdge,
 ): IntOffset {
     val ltr = layoutDirection == LayoutDirection.Ltr
-    val resolved = when (edge) {
+    val preferred = when (edge) {
         PopoverEdge.LEADING -> if (ltr) PopoverEdge.LEADING else PopoverEdge.TRAILING
         PopoverEdge.TRAILING -> if (ltr) PopoverEdge.TRAILING else PopoverEdge.LEADING
         else -> edge
     }
+    // Room on each side of the anchor (LEADING is the left side here, TRAILING the right).
+    fun fits(side: PopoverEdge): Boolean = when (side) {
+        PopoverEdge.TOP -> anchorBounds.top >= popupSize.height
+        PopoverEdge.BOTTOM -> windowSize.height - anchorBounds.bottom >= popupSize.height
+        PopoverEdge.LEADING -> anchorBounds.left >= popupSize.width
+        PopoverEdge.TRAILING -> windowSize.width - anchorBounds.right >= popupSize.width
+    }
+    val opposite = when (preferred) {
+        PopoverEdge.TOP -> PopoverEdge.BOTTOM
+        PopoverEdge.BOTTOM -> PopoverEdge.TOP
+        PopoverEdge.LEADING -> PopoverEdge.TRAILING
+        PopoverEdge.TRAILING -> PopoverEdge.LEADING
+    }
+    // No room on the preferred side but room on the other: the popover opens there, so it does not cover its
+    // anchor (a top-bar button's popover opens below it, as on iOS).
+    val resolved = if (!fits(preferred) && fits(opposite)) opposite else preferred
     val centeredX = anchorBounds.left + (anchorBounds.width - popupSize.width) / 2
     val centeredY = anchorBounds.top + (anchorBounds.height - popupSize.height) / 2
     val (x, y) = when (resolved) {

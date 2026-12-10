@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import com.abracode.actionui.Helpers.ModalEnvironment
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -87,6 +88,29 @@ class ViewModel {
      * mirroring the Swift `@Published var states`.
      */
     val states: SnapshotStateMap<String, Any> = mutableStateMapOf()
+
+    /**
+     * The environment around this element, which its sheet, full-screen cover or popover takes (null before the
+     * element is first composed); set where the element is composed, outside its own (ViewModifierHelper.kt).
+     */
+    internal var modalEnvironment: ModalEnvironment? by mutableStateOf(null)
+
+    /**
+     * The element-level modal host presenting this element's sheet and cover (ElementModalHost.kt), null while
+     * none has claimed them. Several hosts can see one model (two LoadableViews showing one JSON share their
+     * elements' models); only the one that claimed it presents, so one tap opens one sheet.
+     */
+    internal var modalPresenter: Any? by mutableStateOf(null)
+
+    /**
+     * For a template container: the last row a row-bound control in it wrote (TemplateHelper.writeRowCell): its
+     * index, the row before and the row after. A row's open sheet or popover stays open for its own write (that
+     * exact change) and closes for the host's (RowModalCarrier.kt). Not observed.
+     */
+    internal var lastRowWrite: RowWrite? = null
+
+    /** One row-bound control's write into a template container's rows ([lastRowWrite]). */
+    internal data class RowWrite(val index: Int, val oldRow: List<String>, val newRow: List<String>)
 
     /** The element's type name (e.g. "TextField"). Used by the value-string API. */
     var elementType: String = ""

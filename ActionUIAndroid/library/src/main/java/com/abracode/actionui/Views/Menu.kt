@@ -201,7 +201,7 @@ internal const val MENU_CHECK_SYMBOL = "check"
  *
  * Children are interpreted, not registry-built: a `Button` here is a semantic
  * action declaration (title / icon / `actionID`) whose presentation the menu
- * owns - a [DropdownMenuItem], not the filled `M3Button` the registry would
+ * owns - a [DropdownMenuItem], not the standalone button the registry would
  * render. Same pattern as the toolbar chrome's `RenderChrome`
  * (`Helpers/ToolbarHelper.kt`), which documents the rationale. Not being built through
  * BuildViewWithModifiers, an item reads the host's runtime changes here (effectiveElement): a
