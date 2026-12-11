@@ -1,0 +1,139 @@
+// The size class (Helpers/Modality.js): compact (as on an iPhone) at most 480px wide or on a touch screen at most
+// 480px tall, regular (as on a Mac) otherwise, or what the host chose with setSizeClass. A presented window's container
+// carries it as aui-size-compact or aui-size-regular, which the theme's phone and desktop rules key on.
+
+import { test, before, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { installDom, makeElement, makeLogger } from "./dom-stub.mjs";
+
+let dom, Window, Application, setSizeClass, isCompactWidth, onCompactWidthChange, markSizeClass, unmarkSizeClass;
+
+before(async () => {
+    dom = installDom();
+    ({ Window, Application, setSizeClass } = await import("../src/ActionUI.js"));
+    ({ isCompactWidth, onCompactWidthChange, markSizeClass, unmarkSizeClass } = await import("../src/Helpers/Modality.js"));
+});
+// A fresh stub DOM fires no media change event, so the class the listeners last ran for is brought back to its screen.
+beforeEach(() => { dom = installDom(); setSizeClass(null); });
+afterEach(() => setSizeClass(null));
+
+const has = (node, name) => node.className.split(/\s+/).includes(name);
+
+test("a touch screen at most 480 tall is compact, as a phone on its side is on iOS; a short mouse window is not", () => {
+    dom.setViewportWidth(844);
+    dom.setViewportHeight(390);
+    assert.equal(isCompactWidth(), false, "a mouse window 390 tall stays regular");
+    dom.setCoarsePointer(true);
+    assert.equal(isCompactWidth(), true, "a phone on its side");
+    dom.setViewportHeight(820);
+    assert.equal(isCompactWidth(), false, "a tablet");
+    dom.setViewportWidth(390);
+    assert.equal(isCompactWidth(), true, "a phone held upright");
+});
+
+test("setSizeClass chooses the class whatever the screen, and null follows the screen again", () => {
+    setSizeClass("compact");
+    assert.equal(isCompactWidth(), true);
+    dom.setViewportWidth(390);
+    setSizeClass("regular");
+    assert.equal(isCompactWidth(), false);
+    setSizeClass(null);
+    assert.equal(isCompactWidth(), true);
+    setSizeClass("tablet"); // not a class: follows the screen
+    assert.equal(isCompactWidth(), true);
+});
+
+test("a marked node carries the class and follows a change; unmarked, it carries neither", () => {
+    const node = makeElement("div");
+    markSizeClass(node);
+    assert.ok(has(node, "aui-size-regular") && !has(node, "aui-size-compact"));
+    setSizeClass("compact");
+    assert.ok(has(node, "aui-size-compact") && !has(node, "aui-size-regular"));
+    unmarkSizeClass(node);
+    assert.ok(!has(node, "aui-size-compact") && !has(node, "aui-size-regular"));
+    setSizeClass("regular");
+    assert.ok(!has(node, "aui-size-regular"), "an unmarked node is left alone");
+});
+
+test("a listener runs when the class changes, not when it is chosen again", () => {
+    markSizeClass(makeElement("div"));
+    let calls = 0;
+    onCompactWidthChange(() => { calls += 1; });
+    setSizeClass("regular");
+    assert.equal(calls, 0, "already regular");
+    setSizeClass("compact");
+    assert.equal(calls, 1);
+    setSizeClass("compact");
+    assert.equal(calls, 1);
+    setSizeClass(null);
+    assert.equal(calls, 2, "back to the wide screen");
+});
+
+test("a presented window's container carries the class, and a dismissed one carries none", () => {
+    const container = makeElement("div");
+    const win = Window.fromJSON({ type: "Text", id: 1, properties: { text: "hi" } }, undefined, makeLogger());
+    win.present(container);
+    assert.ok(has(container, "aui-size-regular"));
+    setSizeClass("compact");
+    assert.ok(has(container, "aui-size-compact"));
+    win.dismiss();
+    assert.ok(!has(container, "aui-size-compact") && !has(container, "aui-size-regular"));
+});
+
+test("a window presented again leaves the class on no container it was in before", () => {
+    const first = makeElement("div");
+    const second = makeElement("div");
+    const win = Window.fromJSON({ type: "Text", id: 1, properties: { text: "hi" } }, undefined, makeLogger());
+    win.present(first);
+    win.present(second);
+    assert.ok(!has(first, "aui-size-regular"));
+    assert.ok(has(second, "aui-size-regular"));
+    win.dismiss();
+});
+
+test("a window presented into the container of one closed after it keeps the class there", () => {
+    const container = makeElement("div");
+    const first = Window.fromJSON({ type: "Text", id: 1, properties: { text: "first" } }, undefined, makeLogger());
+    const second = Window.fromJSON({ type: "Text", id: 1, properties: { text: "second" } }, undefined, makeLogger());
+    first.present(container);
+    second.present(container);
+    first.dismiss();
+    assert.ok(has(container, "aui-size-regular"), "the second window still lays out for its class");
+    second.dismiss();
+    assert.ok(!has(container, "aui-size-regular"));
+});
+
+test("with a menu bar, the app shell carries the class too", () => {
+    const app = new Application("Demo");
+    app.setMenuBar(JSON.stringify([{ title: "File", children: [{ title: "Open", actionID: "open" }] }]), makeLogger());
+    const container = makeElement("div");
+    const win = Window.fromJSON({ type: "Text", id: 1, properties: { text: "hi" } }, undefined, makeLogger());
+    app.presentWindow(win, container);
+    const shell = container.children[0];
+    assert.ok(has(shell, "aui-app-shell") && has(shell, "aui-size-regular"));
+    app.closeWindow(win);
+    assert.ok(!has(shell, "aui-size-regular"));
+});
+
+test("a Form fills the width when the class turns compact and hugs its rows again when it turns back", () => {
+    const container = makeElement("div");
+    const win = Window.fromJSON({ type: "Form", id: 1, children: [{ type: "Text", id: 2, properties: { text: "Row" } }] },
+        undefined, makeLogger());
+    win.present(container);
+    dom.document.querySelectorAll = (selector) => container.querySelectorAll(selector);
+    const form = container.children[0];
+    assert.ok(has(form, "aui-form") && !has(form, "aui-expands-w"), "a desktop Form hugs its rows");
+    setSizeClass("compact");
+    assert.ok(has(form, "aui-expands-w"), "a phone Form fills the width");
+    setSizeClass("regular");
+    assert.ok(!has(form, "aui-expands-w"));
+    win.dismiss();
+});
+
+test("the theme's phone and desktop rules key on the class, not on the viewport", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.doesNotMatch(css, /max-width: 480px/);
+    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 5);
+    assert.equal((css.match(/^:where\(\.aui-size-regular\) \{$/gm) ?? []).length, 3);
+});

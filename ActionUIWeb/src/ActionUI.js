@@ -22,6 +22,7 @@ import { parseMenuBar, buildAppShell } from "./Scenes/MenuBar.js";
 import { installLifecycleHooks } from "./Helpers/LifecycleHooks.js";
 import { closePresentedSurfaces } from "./Helpers/PresentationSurfaces.js";
 import { installWrapWidth } from "./Helpers/WrapWidth.js";
+import { markSizeClass, unmarkSizeClass, setSizeClass } from "./Helpers/Modality.js";
 import { HOST_ORIGIN, resolvedOrigin, setTrustPolicy, DefaultTrustPolicy, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy.js";
 import { configure, getConfiguration, ConfigurationError, fixConfiguration } from "./Common/Configuration.js";
 import { fetchWithTimeLimit, jsonRefusal, readJSONText } from "./Helpers/JSONLimits.js";
@@ -97,6 +98,9 @@ import "./Views/Chart.js";
 // ".../ActionUI.js"` (mirrors the Node.js adapter exposing these alongside Window).
 export { InsertPosition, ModalStyle, setTrustPolicy, DefaultTrustPolicy, TRUSTED, LESS_TRUSTED };
 export { configure, getConfiguration, ConfigurationError };
+// The size class every window lays out for: "compact" (as on an iPhone), "regular" (as on a Mac), or null to follow the
+// screen (compact at most 480px wide, or on a touch screen at most 480px tall).
+export { setSizeClass };
 
 // A UUID for the window/element key space. `crypto.randomUUID()` is the ideal source,
 // but it is SECURE-CONTEXT-ONLY: it is `undefined` on a plain-http origin that is not
@@ -220,6 +224,11 @@ export class Window {
             buildElementView(element, parentType === undefined && environment === undefined ? hostCtx : { ...hostCtx, ...environment, parentType });
         this.model.setRenderContext(this.rootNode, hostCtx.build, this.rootElement.id, this.overlayNode);
         container.replaceChildren(this.rootNode, this.overlayNode);
+        // The size class (aui-size-compact or aui-size-regular) on the node holding both the root view and its overlays.
+        // Presented again, the window leaves the class on no container it was in before.
+        for (const node of this._sizeClassNodes ?? []) unmarkSizeClass(node);
+        this._sizeClassNodes = [container];
+        markSizeClass(container);
         // Page-lifecycle action hooks declared on the root of the window's JSON
         // (onForeground/onBackground/onTerminateActionID:web). Re-installed on each
         // present(); the prior cleanup removes any stale listeners first.
@@ -248,6 +257,8 @@ export class Window {
         this.rootNode = null;
         this.overlayNode?.remove();
         this.overlayNode = null;
+        for (const node of this._sizeClassNodes ?? []) unmarkSizeClass(node);
+        this._sizeClassNodes = [];
         this.model.dispose();
         return this;
     }
@@ -485,7 +496,11 @@ export class Application {
             const dispatch = (actionID) => win.model.dispatchAction(actionID, 0, 0, null, HOST_ORIGIN);
             const { shell, stage } = buildAppShell(this.menuBar, this.name, dispatch, win.logger);
             container.replaceChildren(shell);
-            return win.present(stage);
+            win.present(stage);
+            // The app shell's own bar, drawer and menus follow the size class too.
+            win._sizeClassNodes.push(shell);
+            markSizeClass(shell);
+            return win;
         }
         return win.present(container);
     }

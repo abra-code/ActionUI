@@ -36,7 +36,7 @@
 
 import { HOST_ORIGIN } from "./TrustPolicy.js";
 import { StackAxis } from "./StackAxis.js";
-import { isCompactWidth } from "../Helpers/Modality.js";
+import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
 import { fromSurfaceWithin } from "../Helpers/PresentationSurfaces.js";
 import { applyIgnoresSafeArea } from "../Helpers/SafeAreaModifier.js";
@@ -555,6 +555,19 @@ export function markGreedy(node, type, properties) {
     if (greedyWidth) node.classList.add("aui-expands-w");
     if (greedyHeight) node.classList.add("aui-expands-h");
 }
+
+// What the size class decides is decided again when it changes (a phone turned, a browser window resized across the
+// compact width, a host choosing a class): a Form fills the width only on a phone, and a LabeledContent puts its title
+// above its content there, so their extent passes run again, and their parents' after them (refreshExpansion).
+function relayoutForSizeClass() {
+    const compact = isCompactWidth();
+    for (const form of document.querySelectorAll?.(".aui-form") ?? []) {
+        form.classList.toggle("aui-expands-w", compact);
+        refreshExpansion(form);
+    }
+    for (const labeled of document.querySelectorAll?.(".aui-labeled-content") ?? []) refreshExpansion(labeled);
+}
+onCompactWidthChange(relayoutForSizeClass);
 
 // A ScrollView takes its content's size across its axis (measured on macOS: scrollview-vertical-in-hstack hugs its
 // 100-wide content, scrollview-vertical-expanding-content fills beside a fixed view because its content fills), so

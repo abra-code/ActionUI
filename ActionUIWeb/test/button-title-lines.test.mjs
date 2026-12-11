@@ -11,9 +11,9 @@ import { fileURLToPath } from "node:url";
 const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
 
 test("a bordered Button keeps its title on one line on desktop, and may shrink to truncate it", () => {
-    const desktop = css.slice(css.indexOf("@media not (max-width: 480px) {\n    .aui-button:is("));
+    const desktop = css.slice(css.indexOf(":where(.aui-size-regular) {\n    .aui-button:is("));
     assert.ok(desktop.length < css.length, "the rules are inside the desktop media query");
-    assert.match(desktop, /^@media not \(max-width: 480px\) \{\n    \.aui-button:is\(\.aui-button-automatic, \.aui-button-bordered, \.aui-button-borderedProminent\) \{ min-width: 0; max-width: 100%; \}/);
+    assert.match(desktop, /^:where\(\.aui-size-regular\) \{\n    \.aui-button:is\(\.aui-button-automatic, \.aui-button-bordered, \.aui-button-borderedProminent\) \{ min-width: 0; max-width: 100%; \}/);
     assert.match(desktop, /\.aui-button:is\(\.aui-button-automatic, \.aui-button-bordered, \.aui-button-borderedProminent\) > \.aui-button-title \{\s*white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;\s*\}/);
     // In a stack that is at least its content's width, a Button in a decoration's or frame's grid keeps its whole
     // title (SwiftUI's VStack of a Button "OK" and a Color capped at 20 is 43 wide; padded by 5, 53): such a grid takes
@@ -31,6 +31,6 @@ test("a borderless or plain Button has no padding or border", () => {
 // wider than the room overflows its stack in SwiftUI too; not in a horizontal ScrollView, which offers its content
 // all the width it wants; with no specificity, so a stack's own max-width (a Text's share, max-content) still wins.
 test("a stack holding a bordered Button is capped at its room on desktop", () => {
-    const desktop = css.slice(css.indexOf("@media not (max-width: 480px) {\n    .aui-button:is("));
+    const desktop = css.slice(css.indexOf(":where(.aui-size-regular) {\n    .aui-button:is("));
     assert.match(desktop, /:where\(\.aui-stack:has\([^{]*\.aui-button:is\(\.aui-button-automatic, \.aui-button-bordered, \.aui-button-borderedProminent\)\):not\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) \{ max-width: 100%; \}/);
 });

@@ -13,7 +13,9 @@
 // matchMedia is controllable, mirroring `fireResize`: it resolves a
 // `prefers-reduced-motion` query against `setReducedMotion(on)` and a
 // `min-width` / `max-width` query against `setViewportWidth(px)` (default a wide
-// 1024, so compact-width branches are off unless a test opts in). This lets the
+// 1024, so compact-width branches are off unless a test opts in), a `max-height`
+// one against `setViewportHeight(px)` (768) and `pointer: coarse` against
+// `setCoarsePointer(on)` (a mouse). This lets the
 // pure modality predicates (Helpers/Modality.js) be exercised headlessly.
 //
 // It is intentionally NOT a real DOM: there is no layout, no rendering, no CSSOM.
@@ -74,8 +76,8 @@ export function makeElement(tag = "div") {
         dataset: {},
         children: [],
         classList: {
-            add: (c) => classes.add(c),
-            remove: (c) => classes.delete(c),
+            add: (...names) => { for (const c of names) classes.add(c); },
+            remove: (...names) => { for (const c of names) classes.delete(c); },
             toggle: (c, force) => {
                 const on = force === undefined ? !classes.has(c) : !!force;
                 if (on) classes.add(c); else classes.delete(c);
@@ -249,6 +251,8 @@ export function installDom() {
     let visibility = "visible";
     let reducedMotion = false;
     let viewportWidth = 1024; // a wide (desktop) default: compact-width queries are false unless a test opts in
+    let viewportHeight = 768;
+    let coarsePointer = false; // a mouse unless a test opts into touch
     ResizeObserverStub.instances = []; // reset for isolation
     focusedElement = null;             // reset focus tracking
 
@@ -278,15 +282,23 @@ export function installDom() {
     };
 
     // Resolve the slice of media queries the renderer asks about: reduced-motion
-    // against the flag, and min/max-width against the current viewport width.
+    // against the flag, min/max-width and max-height against the current viewport,
+    // and pointer against the touch flag. A comma list matches when one of its
+    // queries does, and a query joined by "and" when all of its features do.
     // Anything else is treated as not matching.
-    function evaluateMedia(query) {
-        if (query.includes("reduced-motion")) return reducedMotion;
-        const max = query.match(/max-width:\s*(\d+)/);
+    function evaluateFeature(feature) {
+        if (feature.includes("reduced-motion")) return reducedMotion;
+        if (feature.includes("pointer: coarse")) return coarsePointer;
+        const maxHeight = feature.match(/max-height:\s*(\d+)/);
+        if (maxHeight) return viewportHeight <= Number(maxHeight[1]);
+        const max = feature.match(/max-width:\s*(\d+)/);
         if (max) return viewportWidth <= Number(max[1]);
-        const min = query.match(/min-width:\s*(\d+)/);
+        const min = feature.match(/min-width:\s*(\d+)/);
         if (min) return viewportWidth >= Number(min[1]);
         return false;
+    }
+    function evaluateMedia(query) {
+        return query.split(",").some((one) => one.split(" and ").every((feature) => evaluateFeature(feature)));
     }
 
     global.document = documentShim;
@@ -312,6 +324,8 @@ export function installDom() {
         setVisibility: (state) => { visibility = state; },
         setReducedMotion: (on) => { reducedMotion = on; },
         setViewportWidth: (px) => { viewportWidth = px; },
+        setViewportHeight: (px) => { viewportHeight = px; },
+        setCoarsePointer: (on) => { coarsePointer = on; },
     };
 }
 

@@ -668,11 +668,15 @@
 .aui-labeled-content.aui-labeled-content > .aui-group > * { flex-shrink: 1000000; }
 :where(.aui-form) .aui-labeled-content { align-self: stretch; }
 .aui-form .aui-labeled-content-title { flex: 1 1 auto; }
+/* The size classes: the renderer puts aui-size-compact (as on an iPhone: a window at most 480px wide, or a touch
+   screen at most 480px tall) or aui-size-regular (as on a Mac) on each window's container, and a host can choose one.
+   The phone and desktop rules are nested under :where() of the class, so they keep the specificity of their own
+   selectors. */
 /* Compact (phone): a label + value is often too wide to sit side by side on a
    phone, so stack the title above the value (the iOS inset-form idiom). This is
    the common Form row, so it adapts Forms too. The doubled class outranks the
    default spacing's gap and Spacer margins. */
-@media (max-width: 480px) {
+:where(.aui-size-compact) {
     .aui-labeled-content.aui-labeled-content { flex-direction: column; align-items: stretch; gap: 4px; }
     .aui-labeled-content.aui-labeled-content > :is(.aui-spacer, .aui-spacer-leading, .aui-spacer-trailing),
     .aui-labeled-content.aui-labeled-content > .aui-group > :is(.aui-spacer, .aui-spacer-leading, .aui-spacer-trailing) { margin-inline: 0; }
@@ -906,7 +910,7 @@
    the box from 10 down with a 1-pixel border; the tab's content 27 from the top and 3 from the sides and bottom,
    centered). Compact width keeps the strip. The gray tones mix the text color into the background, so they follow
    dark mode. */
-@media not (max-width: 480px) {
+:where(.aui-size-regular) {
     /* The control stays in the flow, so a TabView is at least as wide as it (as the strip made it); its margins pull it
        1.5 above the TabView's top and the box up to 10 below it. */
     .aui-tabview:not(.aui-tabview-sidebar) > .aui-tabbar {
@@ -985,7 +989,7 @@
    title to the caret and 10 after it ("Actions" is 94 wide, "Another" 96), and a long title stays on one line and
    truncates, keeping the caret, as a bordered Button's does; so does a Text label (macOS 27: 150 x 24 in a column
    150 wide). Compact width keeps the iOS look. */
-@media not (max-width: 480px) {
+:where(.aui-size-regular) {
     .aui-menu { min-width: 0; max-width: 100%; }
     .aui-menu-trigger { max-width: 100%; padding-inline: 12px 10px; gap: 20px; }
     .aui-menu-trigger > :is(.aui-menu-title, .aui-text) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1252,12 +1256,12 @@
 /* ---- Compact (phone): overlays present from the bottom ----
    On a phone the centered-card .sheet and the anchored .popover are the wrong
    idiom: Apple presents a .sheet as a bottom sheet and a .popover as a sheet in a
-   compact size class. Mirror that below the phone breakpoint (the same 480px the
-   demo uses to go full-bleed). fullScreenCover already fills the viewport, so it
+   compact size class. Mirror that in the compact size class (aui-size-compact,
+   which the renderer puts on each window's container). fullScreenCover already fills the viewport, so it
    needs nothing here. PresentationModifier adds .aui-popover-sheet on compact so
    the popover skips its anchored placement (the !important overrides the inline
    top/left it writes); these rules then shape both into a bottom sheet. */
-@media (max-width: 480px) {
+:where(.aui-size-compact) {
     .aui-modal-sheet {
         position: fixed;
         top: auto; bottom: 0; left: 0; right: 0;
@@ -1576,7 +1580,7 @@
    fit a phone renders each row as a label:value card. The default Table keeps its
    horizontal pan (the correctness-preserving behavior); this lossy convenience is
    per-table opt-in. The row label is each cell's data-label (set in Table.js). */
-@media (max-width: 480px) {
+:where(.aui-size-compact) {
     .aui-table-stackable .aui-table { display: block; width: 100% !important; }
     .aui-table-stackable .aui-table colgroup,
     .aui-table-stackable .aui-table thead { display: none; } /* labels move into the cells */
@@ -1951,7 +1955,7 @@
 /* On desktop a bordered button keeps its title on one line and truncates it, as on macOS (measured on macOS 27: a
    long title in a column 150 wide is one line 24 tall, and two such buttons squeezed into a row 200 wide are 103 and
    88 wide); a borderless or plain one wraps. Compact width follows iOS, whose buttons wrap. */
-@media not (max-width: 480px) {
+:where(.aui-size-regular) {
     .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent) { min-width: 0; max-width: 100%; }
     .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent) > .aui-button-title {
         white-space: nowrap;
@@ -2271,7 +2275,7 @@
 }
 /* An on switch takes the accent color on macOS and green on iOS (the compact width). */
 .aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-accent); }
-@media (max-width: 480px) {
+:where(.aui-size-compact) {
     .aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-green); }
 }
 .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { transform: translateX(18px); }
@@ -2431,7 +2435,7 @@
 
 /* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS. At compact
    width it is "Share", as on iOS, and with no buttonStyle it keeps an accent-colored borderless look. */
-@media (max-width: 480px) {
+:where(.aui-size-compact) {
     .aui-sharelink-ellipsis { display: none; }
     .aui-sharelink-default {
         color: var(--aui-color-accent);

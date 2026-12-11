@@ -139,9 +139,10 @@
            Model-agnostic, not tuned to any device: today's phones are at most
            ~430 CSS px in their short dimension, so the query fires whenever
            EITHER axis is phone-sized - max-width covers portrait, max-height
-           covers landscape - while a tablet/desktop (both axes large) keeps the
-           card. */
-        @media (max-width: 480px), (max-height: 480px) {
+           on a touch screen covers landscape - while a tablet/desktop keeps the
+           card. The same query as the renderer's compact size class, so a short
+           desktop window keeps both the card and the desktop layout. */
+        @media (max-width: 480px), (pointer: coarse) and (max-height: 480px) {
             #root {
                 padding: 0;
                 padding-bottom: calc(38px + env(safe-area-inset-bottom));

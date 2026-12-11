@@ -90,6 +90,18 @@ The configuration has the same keys as on the other platforms: `limits` (`maximu
 
 ActionUI JSON from the page's own origin is trusted, and so is JSON from a trusted origin (an https scheme, host and port, nothing more), but only where the content around it is trusted, and only by the address it finally came from (the fetch Response's `url`, after redirects): a redirect to another origin gives less-trusted content. The server must still allow the page to read it (CORS). `setTrustPolicy({ trust, allows })` lets the host decide otherwise; its `byDefault` trust already counts the trusted origins. Rows are judged as the content they are shown in: row text a template places into an address (`"url": "$1"` on a Link, an AsyncImage, a VideoPlayer, a WebView or a LoadableView, or a Table's link and image cells) opens or loads with that content's trust, so a host that sets rows from text it got elsewhere (search results, file names, a server's data) checks the addresses in it first.
 
+## Size classes: a Mac or an iPhone
+
+On a desktop width the renderer lays out as macOS does, and on a phone as iOS does. The phone layout (the compact size class) is used when the page is at most 480 px wide, or on a touch screen at most 480 px tall (a phone on its side, which iOS also lays out as compact). Each presented window's container carries the class, `aui-size-compact` or `aui-size-regular`, and the theme's phone and desktop rules key on it. A host can choose the class for every window instead, for example to show a phone-sized preview on a desktop page:
+
+```js
+import { setSizeClass } from "./src/ActionUI.js";
+
+setSizeClass("compact");  // lay out as on an iPhone; "regular" as on a Mac; null follows the screen again
+```
+
+The windows already presented follow at once, as they do when the screen crosses the compact width.
+
 ## What is implemented
 
 - **Core** (`src/Common/`): element parsing with negative-ID generation and
