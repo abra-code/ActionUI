@@ -1027,17 +1027,38 @@ function markGridTracks(node) {
         // in its share and gives the flexible column the rest (measured on macOS: grid-long-text-beside-flexible, the
         // Color 148 of 300 beside the Text, where an auto track took the Text's whole line and left it 0).
         const sized = (track) => a === "w" && flexible && !track.flexible && track.extents.some((e) => e.kind === "unknown");
-        let share = "";
-        if (list.some(sized)) {
-            const sharing = list.filter((track) => track.flexible || sized(track)).length;
-            const fixedTotal = list.filter((track) => !track.flexible && !sized(track))
-                .reduce((sum, track) => sum + track.extents.reduce((most, e) => Math.max(most, e.value ?? 0), 0), 0)
-                + gaps.reduce((sum, gap) => sum + gap, 0);
-            share = `fit-content(calc((100% - ${fixedTotal}px) / ${sharing}))`;
+        // A flexible track whose cells all have a cap (a frame's maxWidth) or a size takes its cap, but no more than
+        // an even share of what the other tracks leave; the flexible tracks share the rest (measured on macOS 27: a
+        // column capped at 50 beside a flexible one in a Grid 300 wide is 50 at x 0 and the other 242; capped at 200
+        // beside two flexible ones, all three take 95, as in a stack). A Text that wraps beside them is offered an
+        // even share of what the capped tracks leave (50, 117, 117).
+        // What a smaller cap leaves goes to the others, as in a stack (macOS 27: caps 20 and 200 beside a flexible
+        // column in 300 are 20, 132 and 132; caps 20 and 200 alone are 20 and 200): the share is the level the
+        // tracks fill to, the largest of (room - the j smallest caps) / (count - j) (it rises while the next cap is
+        // under it, then falls).
+        // Across the rows a Text's height is not known here, so capped rows beside a row sized by its content stay
+        // flexible (macOS 27: a row capped at 80, a Text row and a filling row in 100 are 36, the Text, 36).
+        const unknownRows = a === "h" && list.some((track) => !track.flexible && track.extents.some((e) => e.kind === "unknown"));
+        const caps = unknownRows ? list.map(() => null) : list.map(capOf);
+        const sharingCount = list.filter((track) => track.flexible || sized(track)).length;
+        const fixedTotal = list.filter((track) => !track.flexible && !sized(track))
+            .reduce((sum, track) => sum + track.extents.reduce((most, e) => Math.max(most, e.value ?? 0), 0), 0)
+            + gaps.reduce((sum, gap) => sum + gap, 0);
+        const ascending = caps.filter((cap) => cap !== null).sort((x, y) => x - y);
+        const levels = [`(100% - ${fixedTotal}px) / ${sharingCount}`];
+        for (let j = 1, taken = fixedTotal; j <= ascending.length && j < sharingCount; j++) {
+            taken += ascending[j - 1];
+            levels.push(`(100% - ${taken}px) / ${sharingCount - j}`);
         }
+        const level = levels.length > 1 ? `max(${levels.join(", ")})` : `calc(${levels[0]})`;
+        // Where the Grid's length is its content's (in a ScrollView along that axis) the percentage has nothing to
+        // resolve against and the capped track collapsed; theme.css makes it flexible there, as before (macOS 27: a
+        // column capped at 50 beside a flexible one in a horizontal ScrollView, both 10, their ideal).
+        const capped = caps.map((cap) => (cap === null ? null : `var(--aui-grid-capped-${a}, min(${cap}px, ${level}))`));
+        const share = `fit-content(${level})`;
         const template = list.flatMap((track, i) => [
             ...(i > 0 ? [`${gaps[i - 1]}px`] : []),
-            track.flexible ? "minmax(0, 1fr)" : sized(track) ? share : "auto",
+            capped[i] !== null ? `minmax(0, ${capped[i]})` : track.flexible ? "minmax(0, 1fr)" : sized(track) ? share : "auto",
         ]).join(" ");
         if (a === "w") node.style.gridTemplateColumns = template || "auto";
         else node.style.gridTemplateRows = template;
@@ -1050,6 +1071,13 @@ function markGridTracks(node) {
         const total = [...sizes, ...gaps].reduce((sum, size) => sum + size, 0);
         setExtent(node, a, flexible ? "cap" : "fixed", total);
     }
+}
+
+// The cap of a flexible Grid track whose cells all have a size or a cap (a frame's maxWidth), or null.
+function capOf(track) {
+    if (!track.flexible || !track.extents.some((e) => e.kind === "cap")) return null;
+    if (!track.extents.every((e) => e.kind === "cap" || e.kind === "fixed")) return null;
+    return track.extents.reduce((most, e) => Math.max(most, e.value), 0);
 }
 
 // A stack's children as its layout sees them: a Group's children (display: contents) in its place.

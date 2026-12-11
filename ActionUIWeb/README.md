@@ -283,8 +283,10 @@ space differently from SwiftUI's stacks:
   Text, Spacers, Dividers and Groups in a Grid lay out as in SwiftUI, but every column holding a
   Text beside a flexible column is offered the same share, where SwiftUI hands a short Text's
   unused share on to the next (a short Text, a long Text and a filling Color are 59, 95 and 130
-  wide on the web, 60, 110 and 114 on macOS), a column of views with a `maxWidth` takes a share
-  too instead of its cap, and a Divider with padding, a frame or a background still takes no room.
+  wide on the web, 60, 110 and 114 on macOS), and a Divider with padding, a frame or a background
+  still takes no room. A column of views with a `maxWidth` takes its cap, as in SwiftUI, and so
+  does a row with a `maxHeight`, except beside a row of Text, where it takes an even share as a
+  flexible row does (34 where SwiftUI gives 36 in a Grid 100 tall).
 - **A non-uniform scale with a rotation** scales before it rotates (CSS's order for the
   independent `rotate` and `scale` properties), where SwiftUI rotates first. Each alone, and a
   uniform scale with a rotation, match.
