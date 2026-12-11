@@ -712,10 +712,21 @@
         justify-items: start;
         align-items: baseline;
     }
+    /* A titled view in a padding box (ModifierResolver.formBoxedTitled): the box is the row's subgrid and the view another
+       inside it, so its title and content stay in the Form's columns, and the box's leading and trailing padding widen
+       the label and the content column, as a subgrid's padding adds to its edge tracks (and as on macOS 27). */
+    .aui-form .aui-form-row-boxed > .aui-form-boxed-titled.aui-form-boxed-titled {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: subgrid;
+        justify-items: start;
+        align-items: baseline;
+        justify-self: stretch;
+    }
     .aui-form-row-titled > :is(.aui-labeled-content-title, .aui-field-label, .aui-toggle-title) { grid-column: label; justify-self: end; text-align: end; }
     .aui-form-row-titled > :not(.aui-labeled-content-title, .aui-field-label, .aui-toggle-title) { grid-column: content; }
     /* A switch has no text line, so its title is centered on it: the row is the switch's 24 tall (measured on macOS 27). */
-    .aui-form .aui-form-row.aui-form-row-titled.aui-toggle-switch { align-items: center; }
+    .aui-form :is(.aui-form-row, .aui-form-boxed-titled).aui-form-row-titled.aui-toggle-switch { align-items: center; }
     .aui-form-row-titled.aui-expands-w > :not(.aui-labeled-content-title, .aui-field-label),
     .aui-form-row-titled > :is(.aui-expands-w, .aui-fill-width) { justify-self: stretch; }
     /* A text field's minimum is small on macOS (a 208-wide title in a 300 Form leaves the field 84), where an input's

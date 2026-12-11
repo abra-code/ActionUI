@@ -820,18 +820,38 @@ function formRows(node) {
     }
     return rows;
 }
+// A LabeledContent or a control's labeled field, unless its labels are hidden (it then has no title). A switch Toggle's
+// title goes in the label column too, where a checkbox keeps its title beside the box (measured on macOS 27: a switch
+// titled "On" at 110 of a Form whose other rows start at 136, a checkbox at 136).
+function hasFormTitle(node) {
+    const switchTitle = node.classList.contains("aui-toggle-switch");
+    return [...node.children].some((child) => FORM_TITLES.some((name) => child.classList?.contains(name))
+        || (switchTitle && child.classList?.contains("aui-toggle-title")));
+}
+// The titled view a padding box wraps, or null. Padded, a LabeledContent keeps its title and content in the Form's columns:
+// its leading padding widens its title's cell, its trailing padding its content's cell, and the Form stays centered
+// (measured on macOS 27: padding 10 on a LabeledContent beside a longer title moves every row's content 5 left, the
+// content column 10 wider; leading padding 40 moves it 3 right, the label column 6 wider). theme.css makes the box a
+// subgrid around the view's own subgrid, whose padding adds to the edge columns just so. A frame that sets a size is
+// left out: it would fight the columns.
+function formBoxedTitled(row) {
+    const pass = row.classList.contains("aui-frame-box") ? row.auiBoxPass : null;
+    if (!pass || pass.properties.frame !== undefined || !pass.content?.classList) return null;
+    return hasFormTitle(pass.content) ? pass.content : null;
+}
 function placeFormRows(form) {
     const rows = formRows(form);
     let titled = false;
     for (const row of rows) {
-        // A LabeledContent or a control's labeled field, unless its labels are hidden (it then has no title). A switch
-        // Toggle's title goes in the label column too, where a checkbox keeps its title beside the box (measured on
-        // macOS 27: a switch titled "On" at 110 of a Form whose other rows start at 136, a checkbox at 136).
-        const switchTitle = row.classList.contains("aui-toggle-switch");
-        const hasTitle = [...row.children].some((child) => FORM_TITLES.some((name) => child.classList?.contains(name))
-            || (switchTitle && child.classList?.contains("aui-toggle-title")));
+        const boxed = formBoxedTitled(row);
+        const hasTitle = boxed !== null || hasFormTitle(row);
         row.classList.add("aui-form-row");
         row.classList.toggle("aui-form-row-titled", hasTitle);
+        row.classList.toggle("aui-form-row-boxed", boxed !== null);
+        // Cleared again when the view loses its title (a default Toggle drawn as a checkbox after a switch).
+        const inner = row.classList.contains("aui-frame-box") ? row.auiBoxPass?.content : null;
+        inner?.classList?.toggle("aui-form-row-titled", boxed !== null);
+        inner?.classList?.toggle("aui-form-boxed-titled", boxed !== null);
         titled ||= hasTitle;
     }
     form.classList.toggle("aui-form-titled", titled);
@@ -863,7 +883,9 @@ function placeFormRows(form) {
     const onText = (row) => [...row.children].some((child) => child.classList?.contains(CAP_CONTENT.h)
         || (child.classList?.contains("aui-frame-box") && child.auiBoxPass?.content?.classList?.contains("aui-text")));
     for (const row of rows) {
-        row.classList.toggle("aui-form-row-on-text", capped(row) && row.classList.contains("aui-form-row-titled") && onText(row));
+        // A padded titled view's own views, not the view itself (capped beside its title even when not on text).
+        const views = row.classList.contains("aui-form-row-boxed") ? row.auiBoxPass.content : row;
+        row.classList.toggle("aui-form-row-on-text", capped(row) && row.classList.contains("aui-form-row-titled") && onText(views));
     }
     const capOf = (row) => {
         const cap = row.style.getPropertyValue("--aui-cap-h");
@@ -887,13 +909,14 @@ function placeFormRows(form) {
 // A Section's header and a Label (with its icon or not) are text too, a Group is its children, and a Spacer beside
 // other views in a row adds nothing (measured on macOS 27). A control's title (a TextField's, measured 8 apart), a Link
 // and any other view are not text. A frame that sets only a width keeps its content's edges (a Text framed 50 wide or
-// maxWidth infinity, an HStack framed 60 wide); padding or a frame that sets a height hides them (a Text padded 2, or
-// framed 40 tall, is 8 apart). A titled switch Toggle is mixed (5 below a Color, 8 above one), and a titled checkbox
-// Toggle is a kind of its own: 6 apart from a row without text and from another checkbox, otherwise as a row without
-// text (8 below a Text or a switch, 5 above one; measured on macOS 27). A Spacer row, and a row whose edge is a
-// Spacer (a VStack starting with one, markSpacerEdges), get no spacing on that side, as in a stack (measured on macOS
-// 27: Color, VStack[Spacer, Text], Spacer of minLength 0 or 60, Color puts the Text right on the Spacer and the
-// Spacer right on the last Color). theme.css pulls a row up by its class.
+// maxWidth infinity, an HStack framed 60 wide); padding on the edge or a frame that sets a height hides them (a Text
+// padded 2, or framed 40 tall, is 8 apart; a LabeledContent padded only at its leading or trailing edge keeps them, 8
+// above a LabeledContent row as unpadded, measured on macOS 27). A titled switch Toggle is mixed (5 below a Color, 8
+// above one), and a titled checkbox Toggle is a kind of its own: 6 apart from a row without text and from another
+// checkbox, otherwise as a row without text (8 below a Text or a switch, 5 above one; measured on macOS 27). A Spacer
+// row, and a row whose edge is a Spacer (a VStack starting with one, markSpacerEdges), get no spacing on that side, as
+// in a stack (measured on macOS 27: Color, VStack[Spacer, Text], Spacer of minLength 0 or 60, Color puts the Text right
+// on the Spacer and the Spacer right on the last Color). theme.css pulls a row up by its class.
 // How far up theme.css pulls a row of each gap class from the Form's 8 (its negative margin-top): change both together.
 const FORM_GAP_PULLS = [["aui-form-gap-6", 2], ["aui-form-gap-5", 3], ["aui-form-gap-0", 8]];
 const FORM_FRAME_HEIGHTS = ["height", "minHeight", "idealHeight", "maxHeight"];
@@ -920,7 +943,7 @@ function formEdge(node, top, depth = 0) {
     if (c.contains("aui-frame-box")) {
         const { content, properties = {} } = node.auiBoxPass ?? {};
         const frame = typeof properties.frame === "object" && properties.frame !== null ? properties.frame : {};
-        if (properties.padding !== undefined || FORM_FRAME_HEIGHTS.some((key) => frame[key] !== undefined)) return FORM_EDGE_OTHER;
+        if (paddingOnEdge(properties.padding, top) !== 0 || FORM_FRAME_HEIGHTS.some((key) => frame[key] !== undefined)) return FORM_EDGE_OTHER;
         return formEdge(content, top, depth + 1);
     }
     const shown = layoutChildren(node).filter((child) => !isEmptyView(child) && child.style?.display !== "none");
@@ -1350,6 +1373,14 @@ function paddingIsDrawn(padding) {
         return !Object.values(padding).some((side) => Number(side) < 0);
     }
     return true;
+}
+
+// The top (or bottom) padding of a padding property, in points.
+function paddingOnEdge(padding, top) {
+    if (typeof padding === "number") return padding;
+    if (padding === "default") return DEFAULT_PADDING;
+    if (typeof padding === "object" && padding !== null) return Number(top ? padding.top : padding.bottom) || 0;
+    return 0;
 }
 
 // The top plus bottom padding of a padding property, in points.

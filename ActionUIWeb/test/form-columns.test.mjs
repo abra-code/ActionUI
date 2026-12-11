@@ -266,3 +266,51 @@ test("a desktop Form of rows that fill only up to their content hugs them", () =
     assert.ok(phone.classList.contains("aui-expands-w"), "a phone-width Form fills, an iOS inset-grouped list");
     assert.ok(!phone.classList.contains("aui-hugs-content-w"));
 });
+
+test("a padded LabeledContent keeps its title and content in the Form's columns; a framed one is left out", () => {
+    const labeled = (id, properties) => ({ type: "LabeledContent", id, properties: { title: "Name", ...properties }, children: [color(id + 1)] });
+    const form = build({ type: "Form", id: 1, children: [labeled(2, { padding: 10 }), labeled(4, { frame: { width: 200 } }), labeled(6, {})] });
+    const [padded, framed] = form.children;
+    assert.ok(padded.classList.contains("aui-frame-box"), "the padding is on a box around the LabeledContent");
+    assert.ok(padded.classList.contains("aui-form-row-titled") && padded.classList.contains("aui-form-row-boxed"), "the box is a titled row");
+    const inner = padded.children[0];
+    assert.ok(inner.classList.contains("aui-form-boxed-titled") && inner.classList.contains("aui-form-row-titled"), "the LabeledContent spans both columns inside it");
+    assert.ok(!inner.classList.contains("aui-form-row"), "the LabeledContent is not a row of its own");
+    assert.ok(!framed.classList.contains("aui-form-row-titled") && !framed.classList.contains("aui-form-row-boxed"), "a frame would fight the columns");
+    assert.ok(/\.aui-form-row-boxed > \.aui-form-boxed-titled\.aui-form-boxed-titled \{[^}]*grid-template-columns: subgrid/.test(css), "theme.css makes it a subgrid");
+});
+
+test("padding hides a Form row's text edge only where it pads", () => {
+    const labeled = (id, padding) => ({ type: "LabeledContent", id, properties: { title: "Name", padding }, children: [color(id + 1)] });
+    const second = (padding) => build({ type: "Form", id: 1, children: [labeled(2, padding), labeled(4, undefined)] }).children[1];
+    const gapClass = (row) => ["aui-form-gap-6", "aui-form-gap-5", "aui-form-gap-0"].find((name) => row.classList.contains(name)) ?? "8";
+    assert.equal(gapClass(second(undefined)), "8", "a LabeledContent row is mixed: 8 below another");
+    assert.equal(gapClass(second({ leading: 20 })), "8", "leading padding keeps the bottom edge (macOS 27: 31, as unpadded)");
+    assert.equal(gapClass(second({ trailing: 20 })), "8");
+    assert.equal(gapClass(second(10)), "aui-form-gap-5", "padding all around hides it (macOS 27: 5 below)");
+    assert.equal(gapClass(second({ bottom: 4 })), "aui-form-gap-5");
+});
+
+test("a padded titled view's capped content is on its title's line only when it holds a Text; a padded switch centers its title", () => {
+    const capped = (id, maxHeight) => ({ type: "Color", id, properties: { color: "green", frame: { maxWidth: 40, maxHeight } } });
+    const form = build({ type: "Form", id: 1, children: [color(2),
+        { type: "LabeledContent", id: 3, properties: { title: "Name", padding: { leading: 20 } }, children: [
+            { type: "VStack", id: 8, properties: { spacing: 0 }, children: [capped(9, 50), capped(10, 30)] }] }] });
+    const box = form.children[1];
+    assert.ok(box.classList.contains("aui-form-row-boxed") && box.classList.contains("aui-cap-content-h"));
+    assert.ok(!box.classList.contains("aui-form-row-on-text"), "a VStack of Colors keeps the full cap, as unpadded");
+    assert.match(css, /\.aui-form :is\(\.aui-form-row, \.aui-form-boxed-titled\)\.aui-form-row-titled\.aui-toggle-switch \{ align-items: center; \}/);
+});
+
+test("a padded view that loses its title (a default Toggle drawn as a checkbox) leaves the Form's columns", async () => {
+    const { refreshExpansion } = await import("../src/Common/ModifierResolver.js");
+    const form = build({ type: "Form", id: 1, children: [{ type: "Toggle", id: 2, properties: { title: "On", style: "switch", padding: 10 } }] });
+    const box = form.children[0];
+    const toggle = box.children[0];
+    assert.ok(toggle.classList.contains("aui-form-boxed-titled"));
+    toggle.classList.remove("aui-toggle-switch");
+    toggle.classList.add("aui-toggle-checkbox");
+    refreshExpansion(form);
+    assert.ok(!box.classList.contains("aui-form-row-boxed") && !box.classList.contains("aui-form-row-titled"));
+    assert.ok(!toggle.classList.contains("aui-form-boxed-titled") && !toggle.classList.contains("aui-form-row-titled"));
+});
