@@ -20,6 +20,7 @@ import { presentModal, dismissActiveModal, ModalStyle } from "./Scenes/ModalHost
 import { presentToast, dismissActiveToast } from "./Scenes/ToastHost.js";
 import { parseMenuBar, buildAppShell } from "./Scenes/MenuBar.js";
 import { installLifecycleHooks } from "./Helpers/LifecycleHooks.js";
+import { closePresentedSurfaces } from "./Helpers/PresentationSurfaces.js";
 import { HOST_ORIGIN, resolvedOrigin, setTrustPolicy, DefaultTrustPolicy, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy.js";
 import { configure, getConfiguration, ConfigurationError, fixConfiguration } from "./Common/Configuration.js";
 import { fetchWithTimeLimit, jsonRefusal, readJSONText } from "./Helpers/JSONLimits.js";
@@ -221,12 +222,15 @@ export class Window {
         return this;
     }
 
-    // Tears the window down: runs the page-lifecycle cleanup, unmounts the root node,
-    // and disposes the model (drops every binding/state/value/override + the render
-    // context). The window can be re-presented afterwards with present(). Idempotent.
-    // Application.closeWindow calls this and also drops the registry entry; a host
-    // that presented a window directly (no Application) can call it itself.
+    // Tears the window down: closes its open sheets, popovers and context menus, runs the
+    // page-lifecycle cleanup, unmounts the root node, and disposes the model (drops every
+    // binding/state/value/override + the render context). The window can be re-presented
+    // afterwards with present(). Idempotent. Application.closeWindow calls this and also
+    // drops the registry entry; a host that presented a window directly (no Application)
+    // can call it itself.
     dismiss() {
+        // First, while the model still dispatches: an open sheet fires its dismiss action.
+        closePresentedSurfaces(this.model);
         this._lifecycleCleanup?.();
         this._lifecycleCleanup = null;
         this.rootNode?.remove();

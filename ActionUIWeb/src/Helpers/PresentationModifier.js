@@ -113,11 +113,12 @@ function presentationActionTarget(element, ctx) {
 }
 
 // sheet / fullScreenCover: a native <dialog> built from the content subview, shown
-// with showModal(). `style` is "sheet" or "cover" (the CSS variant). The dialog's
-// `close` event is the single dismiss point - Escape, the backdrop, a programmatic
-// close, or a close affordance all route through it - firing onDismissActionID
-// once, matching SwiftUI's .sheet/.fullScreenCover onDismiss (fired on any
-// transition to dismissed).
+// with showModal(). `style` is "sheet" or "cover" (the CSS variant). Every way it
+// closes ends in dismissed(), which fires onDismissActionID once per showing,
+// matching SwiftUI's .sheet/.fullScreenCover onDismiss (fired on any transition to
+// dismissed): requestClose (the backdrop, the host, a removed carrier, a closed
+// window) calls it at once; Escape and any other native close reach it through the
+// dialog's `close` event.
 function wireDialogPresentation(node, element, contentElement, style, key, onDismissActionID, ctx, getters, setters) {
     const contentNode = ctx.build(contentElement); // built up front: registers the content's bindings
     let dialog = null;
@@ -130,14 +131,18 @@ function wireDialogPresentation(node, element, contentElement, style, key, onDis
         dialog.appendChild(contentNode);
         // A click whose target is the dialog itself lands on the backdrop area.
         dialog.addEventListener("click", (event) => { if (event.target === dialog) requestClose(); });
-        dialog.addEventListener("close", () => {
-            if (!open) return;
-            open = false;
-            if (typeof onDismissActionID === "string") {
-                ctx.model.dispatchAction(onDismissActionID, ...presentationActionTarget(element, ctx), null, ctx.origin ?? HOST_ORIGIN);
-            }
-        });
+        // Not when the dialog is open again: a browser fires `close` in a later task, after a
+        // show() that may have followed requestClose at once.
+        dialog.addEventListener("close", () => { if (!dialog.open) dismissed(); });
         return dialog;
+    };
+    // Marks the sheet dismissed and fires onDismissActionID, once per showing.
+    const dismissed = () => {
+        if (!open) return;
+        open = false;
+        if (typeof onDismissActionID === "string") {
+            ctx.model.dispatchAction(onDismissActionID, ...presentationActionTarget(element, ctx), null, ctx.origin ?? HOST_ORIGIN);
+        }
     };
     const show = () => {
         if (open) return;
@@ -149,7 +154,9 @@ function wireDialogPresentation(node, element, contentElement, style, key, onDis
         // Closed and removed if the carrier leaves the document (PresentationSurfaces.js).
         trackPresentedSurface(ctx.model, node, d, requestClose);
     };
-    const requestClose = () => { if (dialog && dialog.open) dialog.close(); }; // -> close listener
+    // Fires the dismiss action now, not on the browser's later `close` event: when the window
+    // is going away (Window.dismiss), its model no longer dispatches by then.
+    const requestClose = () => { if (dialog && dialog.open) { dialog.close(); dismissed(); } };
 
     getters[key] = () => open;
     setters[key] = (value) => { if (value) show(); else requestClose(); };

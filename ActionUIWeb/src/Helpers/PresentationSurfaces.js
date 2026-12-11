@@ -76,3 +76,26 @@ export function fromSurfaceWithin(event, node) {
     }
     return false;
 }
+
+// Closes and removes every surface shown in the model's window: the window is going away
+// (Window.dismiss), and every presenter with it. Call it before the model is disposed, so
+// a sheet's on-dismiss action still reaches the host, as SwiftUI fires onDismiss when the
+// presenting view goes away. A popover or menu closed here unbinds its document listeners.
+// A dismiss handler can show another surface meanwhile (the next step of a flow), on a new
+// tracker: that one is closed in a next round, a few rounds at most, so a handler that
+// shows one on every dismiss cannot hang the page.
+const CLOSE_ROUNDS = 8;
+export function closePresentedSurfaces(model) {
+    const root = model.rootNode;
+    if (!root) return;
+    for (let round = 0; round < CLOSE_ROUNDS; round++) {
+        const tracker = trackers.get(root);
+        if (!tracker) return;
+        trackers.delete(root);
+        tracker.observer?.disconnect();
+        for (const [surface, { close }] of tracker.entries) {
+            close();
+            surface.remove?.();
+        }
+    }
+}

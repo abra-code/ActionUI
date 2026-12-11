@@ -5,12 +5,12 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement, Window, Application;
+let buildElementView, ActionUIModel, ActionUIElement, Window, Application, dom;
 const observers = new Set();
 const observed = () => [...observers].forEach((o) => o.callback([]));
 
 before(async () => {
-    installDom();
+    dom = installDom();
     ({ Window, Application } = await import("../src/ActionUI.js")); // registers every view as a side effect
     ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
     ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
@@ -77,7 +77,7 @@ test("a row's sheetOnDismissActionID names the container and the row", () => {
     buttons[2].fire("click");
     const dialog = findAll(model.rootNode, (n) => n.tagName === "DIALOG").at(-1);
     assert.ok(dialog, "the row's sheet opened");
-    dialog.fire("close");
+    dialog.close(); // as Escape or the backdrop: closed, then "close" fires
     const fired = dispatched.filter((d) => d.id === "row.dismissed");
     assert.deepEqual(fired.map((d) => [d.viewID, d.viewPartID]), [[600, 2]]);
 });
@@ -214,4 +214,57 @@ test("nested context menus: the inner view's opens alone; a click or hold in it 
     assert.equal(menus().length, 1, "a hold in the Text's open menu opened the root view's menu");
     item.fire("click");
     assert.deepEqual(fired, ["item.open"], "a click in the Text's menu toggled the root view's popover");
+});
+
+// ---- A window closed with surfaces open ----
+
+test("closing a window closes its open sheet, popover and context menu; the sheet's dismiss still reaches the host", () => {
+    const app = new Application({ name: "T" });
+    const win = Window.fromJSON({ type: "VStack", id: 1, children: [
+        { type: "Button", id: 2, properties: { title: "Sheet", sheetOnDismissActionID: "sheet.dismissed" }, sheet: { type: "Text", id: 5, properties: { text: "Sheet" } } },
+        { type: "Button", id: 3, properties: { title: "Popover" }, popover: { type: "Text", id: 6, properties: { text: "Popover" } } },
+        { type: "Text", id: 4, properties: { text: "Menu" }, contextMenu: [{ type: "Button", id: 7, properties: { title: "Open", actionID: "open" } }] },
+    ] }, undefined, makeLogger());
+    const fired = [];
+    app.action("sheet.dismissed", (c) => fired.push([c.viewID, c.viewPartID]));
+    app.presentWindow(win, globalThis.document.createElement("div"));
+    const pointerListeners = dom.documentListenerCount("pointerdown");
+    const keyListeners = dom.documentListenerCount("keydown");
+
+    const root = win.rootNode;
+    const [sheetButton, popoverButton] = findAll(root, (n) => n.tagName === "BUTTON");
+    sheetButton.fire("click");
+    popoverButton.fire("click");
+    findAll(root, (n) => n.classList?.contains("aui-context-menu-host"))[0].fire("contextmenu", { preventDefault() {} });
+    const dialog = findAll(root, (n) => n.tagName === "DIALOG")[0];
+    const classes = (n) => String(n.className).split(/\s+/);
+    const panels = findAll(root, (n) => classes(n).includes("aui-popover-panel") || classes(n).includes("aui-context-menu"));
+    assert.ok(dialog?.open, "the sheet opened");
+    assert.equal(panels.length, 2, "the popover and the context menu opened");
+    assert.equal(dom.documentListenerCount("pointerdown"), pointerListeners + 2, "each open panel listens for an outside click");
+
+    app.closeWindow(win);
+    assert.deepEqual(fired, [[2, 0]], "the sheet's dismiss action reached the host once");
+    assert.equal(dialog.open, false);
+    assert.equal(dialog.parentNode, null, "the sheet was removed");
+    for (const panel of panels) {
+        assert.ok(!panel.classList.contains("is-open"), `${panel.className} stayed open`);
+        assert.equal(panel.parentNode, null, `${panel.className} was not removed`);
+    }
+    assert.equal(dom.documentListenerCount("pointerdown"), pointerListeners, "a closed window's panels still listen for clicks");
+    assert.equal(dom.documentListenerCount("keydown"), keyListeners, "a closed window's panels still listen for Escape");
+});
+
+test("a surface a dismiss handler shows while its window closes is closed too", () => {
+    const app = new Application({ name: "T" });
+    const win = Window.fromJSON({ type: "VStack", id: 1, children: [
+        { type: "Button", id: 2, properties: { title: "Sheet", sheetOnDismissActionID: "sheet.dismissed" }, sheet: { type: "Text", id: 5, properties: { text: "Sheet" } } },
+        { type: "Button", id: 3, properties: { title: "Popover" }, popover: { type: "Text", id: 6, properties: { text: "Popover" } } },
+    ] }, undefined, makeLogger());
+    app.action("sheet.dismissed", () => win.setState(3, "popoverVisible", true)); // the next step of a flow
+    app.presentWindow(win, globalThis.document.createElement("div"));
+    const pointerListeners = dom.documentListenerCount("pointerdown");
+    findAll(win.rootNode, (n) => n.tagName === "BUTTON")[0].fire("click");
+    app.closeWindow(win);
+    assert.equal(dom.documentListenerCount("pointerdown"), pointerListeners, "the popover shown on dismiss still listens for clicks");
 });
