@@ -131,7 +131,11 @@ object Menu : ActionUIViewConstruction {
                     content = trigger,
                 )
             } else {
-                MenuTrigger(onClick = open, enabled = enabled, content = trigger)
+                // A glyph alone (an Image label, or the fallback arrow) draws compact in the default style, as a
+                // Button does (GlyphButton).
+                val glyphOnly = (label != null && labelBuilder != null && label.type == "Image") ||
+                    (label == null && title.isEmpty())
+                MenuTrigger(onClick = open, enabled = enabled, glyphOnly = glyphOnly, content = trigger)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 items.forEach { child -> MenuChild(child, logger) { expanded = false } }
@@ -149,12 +153,23 @@ internal const val MENU_FALLBACK_NAME = "Menu"
 /**
  * A Menu's trigger in the inherited `buttonStyle`, as SwiftUI styles a Menu: borderless by default (tinted
  * text, a Material [TextButton]), `plain` in the text color, `bordered` tonal, `borderedProminent` filled.
+ * A [glyphOnly] trigger in the default style is a compact glyph ([GlyphButton]), as on iOS.
  * A tint colors it as it does a Button (Views/Button.kt).
  */
 @Composable
-private fun MenuTrigger(onClick: () -> Unit, enabled: Boolean, content: @Composable RowScope.() -> Unit) {
+private fun MenuTrigger(
+    onClick: () -> Unit,
+    enabled: Boolean,
+    glyphOnly: Boolean,
+    content: @Composable RowScope.() -> Unit,
+) {
     val tint = LocalActionUITint.current
-    when (LocalActionUIButtonStyle.current) {
+    val style = LocalActionUIButtonStyle.current ?: ActionUIButtonStyle.AUTOMATIC
+    if (glyphOnly && style == ActionUIButtonStyle.AUTOMATIC) {
+        GlyphButton(onClick = onClick, enabled = enabled, contentColor = tint ?: MaterialTheme.colorScheme.primary, content = content)
+        return
+    }
+    when (style) {
         ActionUIButtonStyle.BORDERED_PROMINENT -> M3Button(
             onClick = onClick, enabled = enabled, content = content,
             colors = if (tint != null) ButtonDefaults.buttonColors(containerColor = tint) else ButtonDefaults.buttonColors(),
