@@ -36,8 +36,9 @@ function wired(raw) {
         build: (el) => { built.push(el); const m = makeElement("div"); m.className = "built-preview"; m.dataset.auiId = String(el.id); return m; },
     };
     applyContextMenu(node, element, element.properties, ctx);
-    const panel = rootNode.children.find((c) => typeof c.className === "string" && c.className.includes("aui-context-menu"));
-    return { node, panel, dispatched, built };
+    // The panel joins rootNode only when the menu opens; the tests read it from the node.
+    const panel = node.auiContextMenu?.panel;
+    return { node, panel, rootNode, dispatched, built };
 }
 
 test("no contextMenu subview is a no-op", () => {
@@ -60,7 +61,7 @@ test("menu items build as real menu rows; a destructive Button row is flagged", 
             { type: "Button", id: 12, properties: { title: "Delete", role: "destructive", actionID: "ctx.delete" } },
         ],
     });
-    assert.ok(panel, "panel appended to rootNode");
+    assert.ok(panel, "panel built");
     const rows = panel.children;
     assert.equal(rows.length, 3, "two Buttons + a Divider");
     assert.equal(rows[0].children.at(-1).textContent, "Rename"); // title lives in the trailing span
@@ -111,4 +112,33 @@ test("a right-click opens the menu and suppresses the browser's own", () => {
     node.fire("contextmenu", { preventDefault: () => { prevented = true; } });
     assert.ok(prevented, "default browser menu suppressed");
     assert.ok(panel.classList.contains("is-open"), "panel opened on right-click (Popover fallback class)");
+});
+
+test("the panel joins the window only when the menu opens, once", () => {
+    const { node, panel, rootNode } = wired({
+        contextMenu: [{ type: "Button", id: 10, properties: { title: "Open", actionID: "ctx.open" } }],
+    });
+    // Added at build time, each rebuilt template row would leave one more panel in the window.
+    assert.equal(panel.parentNode, null, "not in the window before it opens");
+    node.getBoundingClientRect = () => ({ top: 10, left: 10, right: 60, bottom: 30, width: 50, height: 20 });
+    global.document.documentElement = { clientWidth: 800, clientHeight: 600 };
+    node.fire("contextmenu", { preventDefault() {} });
+    assert.equal(panel.parentNode, rootNode, "added at the window's root when it opens");
+    panel.children[0].fire("click"); // an item closes it
+    node.fire("contextmenu", { preventDefault() {} });
+    assert.equal(rootNode.children.filter((c) => c === panel).length, 1, "opened again, not added twice");
+});
+
+test("a long press that outlives its target does not open the menu", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { node, panel } = wired({
+        contextMenu: [{ type: "Button", id: 10, properties: { title: "Open", actionID: "ctx.open" } }],
+    });
+    node.getBoundingClientRect = () => ({ top: 10, left: 10, right: 60, bottom: 30, width: 50, height: 20 });
+    global.document.documentElement = { clientWidth: 800, clientHeight: 600 };
+    node.fire("touchstart");
+    node.isConnected = false; // the row was rebuilt during the hold
+    t.mock.timers.tick(500);
+    assert.equal(panel.parentNode, null, "the panel joined the window for a removed target");
+    assert.ok(!panel.classList.contains("is-open"), "the menu opened for a removed target");
 });

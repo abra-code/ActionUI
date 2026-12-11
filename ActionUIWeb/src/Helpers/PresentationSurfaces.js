@@ -1,13 +1,13 @@
 // Helpers/PresentationSurfaces.js
 //
-// A sheet's <dialog> and a popover's panel are added at the window's root, not inside
-// their carrier (the top layer needs it). Removing the carrier - a template row the host
-// removed or gave other data, an element removed at run time - would leave them behind:
-// in the document for good, and on screen when open. Each shown surface is tracked here
-// with its carrier; when the carrier leaves the document, the surface is closed (a
-// sheet's close fires its on-dismiss action, as SwiftUI does when the presenting view
-// goes away) and removed. A MutationObserver on the window's root watches while any
-// surface is tracked, and stops when none is.
+// A sheet's <dialog>, a popover's panel and a context menu's panel are added at the
+// window's root, not inside their carrier (the top layer needs it). Removing the
+// carrier - a template row the host removed or gave other data, an element removed at
+// run time - would leave them behind: in the document for good, and on screen when open.
+// Each shown surface is tracked here with its carrier; when the carrier leaves the
+// document, the surface is closed (a sheet's close fires its on-dismiss action, as
+// SwiftUI does when the presenting view goes away) and removed. A MutationObserver on
+// the window's root watches while any surface is tracked, and stops when none is.
 
 // Keyed by the window's root node, not the model: a dismissed Window can be presented
 // again with a new root and the same model, and an observer left on the old root would
@@ -64,4 +64,15 @@ export function trackPresentedSurface(model, carrier, surface, close) {
         trackers.set(root, tracker);
     }
     tracker.entries.set(surface, { carrier, close });
+}
+
+// Whether `event` came from a surface at the window's root (aui-overlay) below `node`.
+// When `node` is the root view, an open menu, popover or sheet sits inside it in the
+// document but is not part of it, so its clicks, key presses, right-clicks and touches
+// are not the view's.
+export function fromSurfaceWithin(event, node) {
+    for (let n = event.target; n && n !== node; n = n.parentNode) {
+        if (n.classList?.contains("aui-overlay")) return true;
+    }
+    return false;
 }

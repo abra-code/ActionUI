@@ -5,13 +5,13 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement;
+let buildElementView, ActionUIModel, ActionUIElement, Window, Application;
 const observers = new Set();
 const observed = () => [...observers].forEach((o) => o.callback([]));
 
 before(async () => {
     installDom();
-    await import("../src/ActionUI.js"); // registers every view as a side effect
+    ({ Window, Application } = await import("../src/ActionUI.js")); // registers every view as a side effect
     ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
     ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
     ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
@@ -141,4 +141,77 @@ test("a row's open sheet stays while its carrier stays in the window", () => {
     observed();
     assert.equal(dialog.open, true);
     assert.ok(dialog.parentNode, "row 0's sheet was removed though its row stayed");
+});
+
+test("rebuilt rows with a context menu leave no panels behind; a removed row's open menu is removed", () => {
+    const { root, model } = build({
+        type: "Text",
+        properties: { text: "$1" },
+        contextMenu: [{ type: "Button", properties: { title: "Open $1", actionID: "row.open" } }],
+    });
+    const menus = () => model.rootNode.children.filter((n) => String(n.className).split(/\s+/).includes("aui-context-menu"));
+    model.setElementState(600, "content", [["d"], ["e"], ["f"]]); // every row rebuilt with other data
+    model.setElementState(600, "content", [["g"], ["h"], ["i"]]);
+    assert.equal(menus().length, 0, "no row's panel joins the window before its menu opens");
+    const hosts = findAll(root, (n) => n.classList?.contains("aui-context-menu-host"));
+    assert.equal(hosts.length, 3);
+    hosts[2].fire("contextmenu", { preventDefault() {} });
+    const [panel] = menus();
+    assert.ok(panel?.classList.contains("is-open"), "row 2's menu opened");
+    model.setElementState(600, "content", [["g"], ["h"]]);
+    observed();
+    assert.equal(panel.parentNode, null, "the removed row's menu panel stayed in the window");
+    assert.ok(!panel.classList.contains("is-open"), "the removed row's menu stayed open");
+});
+
+test("a click, Enter or right-click in a context menu at the window's root is not the root view's", () => {
+    const app = new Application({ name: "T" });
+    const win = Window.fromJSON({ type: "VStack", id: 1, properties: { actionID: "root.tap" },
+        contextMenu: [{ type: "Button", id: 8, properties: { title: "Root", actionID: "root.menu" } }],
+        children: [{ type: "Text", id: 4, properties: { text: "Menu" }, contextMenu: [{ type: "Button", id: 7, properties: { title: "Open", actionID: "item.open" } }] }],
+    }, undefined, makeLogger());
+    const fired = [];
+    app.setDefaultHandler((c) => fired.push(c.actionID));
+    app.presentWindow(win, globalThis.document.createElement("div"));
+    const root = win.rootNode;
+    findAll(root, (n) => n.dataset?.auiId === "4")[0].fire("contextmenu", { preventDefault() {} });
+    const menu = root.children.find((n) => String(n.className).split(/\s+/).includes("aui-context-menu"));
+    assert.ok(menu?.classList.contains("is-open"), "the Text's menu opened at the window's root");
+    const item = menu.children[0];
+    // The stub does not bubble: each event is delivered to the root view as it would bubble there.
+    root.fire("click", { target: item, stopPropagation() {} });
+    root.fire("keydown", { target: item, key: "Enter", preventDefault() {}, stopPropagation() {} });
+    let prevented = false;
+    root.fire("contextmenu", { target: item, preventDefault() { prevented = true; } });
+    assert.deepEqual(fired, [], "the root view took an event from its child's menu");
+    assert.equal(prevented, false, "a right-click in the open menu opened the root view's menu");
+    item.fire("click");
+    assert.deepEqual(fired, ["item.open"]);
+});
+
+test("nested context menus: the inner view's opens alone; a click or hold in it is not the root view's popover or menu", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const app = new Application({ name: "T" });
+    const win = Window.fromJSON({ type: "VStack", id: 1, properties: { popoverActionID: "root.popover" },
+        popover: { type: "Text", id: 2, properties: { text: "Pop" } },
+        contextMenu: [{ type: "Button", id: 8, properties: { title: "Root", actionID: "root.menu" } }],
+        children: [{ type: "Text", id: 4, properties: { text: "Menu" }, contextMenu: [{ type: "Button", id: 7, properties: { title: "Open", actionID: "item.open" } }] }],
+    }, undefined, makeLogger());
+    const fired = [];
+    app.setDefaultHandler((c) => fired.push(c.actionID));
+    app.presentWindow(win, globalThis.document.createElement("div"));
+    const root = win.rootNode;
+    const menus = () => root.children.filter((n) => String(n.className).split(/\s+/).includes("aui-context-menu"));
+    const text = findAll(root, (n) => n.dataset?.auiId === "4")[0];
+    text.fire("contextmenu", { preventDefault() {} }); // bubbles to the root view, which has a menu too
+    assert.equal(menus().length, 1, "the root view's menu opened with the Text's");
+    text.fire("touchstart");
+    t.mock.timers.tick(500);
+    assert.equal(menus().length, 1, "a hold on the Text opened the root view's menu too");
+    const item = menus()[0].children[0];
+    item.fire("touchstart");
+    t.mock.timers.tick(500);
+    assert.equal(menus().length, 1, "a hold in the Text's open menu opened the root view's menu");
+    item.fire("click");
+    assert.deepEqual(fired, ["item.open"], "a click in the Text's menu toggled the root view's popover");
 });

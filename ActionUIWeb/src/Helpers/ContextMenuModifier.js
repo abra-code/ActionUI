@@ -22,6 +22,7 @@
 
 import { buildMenuChildNodes } from "./MenuItems.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
+import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces.js";
 
 const LONG_PRESS_MS = 500; // touch hold to open (the platform long-press convention)
 
@@ -63,16 +64,22 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
             }
         }
 
-        // Top-layer sibling (escapes ancestor overflow); rootNode is not set yet at build
-        // time, so the live renderer lands it on document.body (a test passes rootNode).
-        (ctx.model.rootNode ?? document.body).appendChild(panel);
+        // The panel joins the window only when it opens (showHere), as a popover's does: added
+        // here, at build time, each rebuilt template row would leave one more behind.
         owner.auiContextMenu = menu;
     }
 
     const controller = makeFloatingPanel(menu.panel, node, { containmentRoots: [node] });
     // Shows the panel at this target, closing it first where another target opened it.
     const showHere = () => {
+        // A long press can outlive its target (a template row rebuilt during the hold). Opened
+        // there, the panel would be added and tracked after the removal, which no sweep sees.
+        if (node.isConnected === false) return;
         if (menu.current !== controller) menu.current?.close();
+        // A top-layer sibling at the window's root (escapes ancestor overflow), closed and
+        // removed when this target leaves the document (PresentationSurfaces.js).
+        if (!menu.panel.parentNode) (ctx.model.rootNode ?? document.body).appendChild(menu.panel);
+        trackPresentedSurface(ctx.model, node, menu.panel, () => menu.current?.close());
         menu.current = controller;
         controller.show();
     };
@@ -99,13 +106,23 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
     // Right-click (desktop) + long-press where the browser fires `contextmenu` (modern
     // iOS/Android): suppress the browser's own menu and open ours.
     node.addEventListener("contextmenu", (event) => {
+        // A right-click in a panel at the window's root (an open menu or popover, when this
+        // node is the root view) is not one on this view.
+        if (fromSurfaceWithin(event, node)) return;
+        // The innermost view's menu answers (as in SwiftUI); the event still bubbles to an
+        // ancestor with a menu of its own, which would open too.
+        if (event.auiContextMenuTaken) return;
+        event.auiContextMenuTaken = true;
         event.preventDefault();
         open();
     });
 
     // Long-press fallback (touch): a stationary hold opens the menu; movement / release cancels.
-    node.addEventListener("touchstart", () => {
+    node.addEventListener("touchstart", (event) => {
         cancelPress();
+        if (fromSurfaceWithin(event, node)) return; // a hold in an open menu or popover at the root
+        if (event.auiContextMenuTaken) return; // an inner view's menu answers this hold
+        event.auiContextMenuTaken = true;
         pressTimer = setTimeout(() => { pressTimer = null; showHere(); }, LONG_PRESS_MS);
     }, { passive: true });
     node.addEventListener("touchend", cancelPress, { passive: true });

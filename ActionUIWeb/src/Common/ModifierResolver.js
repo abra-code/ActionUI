@@ -38,6 +38,7 @@ import { HOST_ORIGIN } from "./TrustPolicy.js";
 import { StackAxis } from "./StackAxis.js";
 import { isCompactWidth } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
+import { fromSurfaceWithin } from "../Helpers/PresentationSurfaces.js";
 import { applyIgnoresSafeArea } from "../Helpers/SafeAreaModifier.js";
 
 const NAMED_COLORS = {
@@ -272,12 +273,14 @@ export function markHandlesAction(node) {
 // own action - a Button, a Toggle, a Picker: anything that called markHandlesAction.
 // Walking UP from the event target and stopping AT `node` keeps the question local: a
 // marked ancestor above this container answered for that container, not for this one,
-// and a marked `node` itself never reaches here (the caller checks it first).
+// and a marked `node` itself never reaches here (the caller checks it first). A surface
+// added at the window's root (a context menu, a popover: aui-overlay) floats above the
+// window and is not part of the view it sits in, so a click in it is not this view's.
 function innerHandlerServed(event, node) {
     for (let n = event.target; n && n !== node; n = n.parentNode) {
         if (n.dataset?.auiHandlesAction) return true;
     }
-    return false;
+    return fromSurfaceWithin(event, node);
 }
 
 // True when this node, or any ancestor, is disabled - asked at EVENT time, not wire time.

@@ -112,14 +112,17 @@ test("a framed Group's help and context menu: a runtime help reaches each box, o
     applyElementProperty(group, "help", "New", logger);
     assert.deepEqual(group.children.map((box) => box.title), ["New", "New", "New"], "the box's title, not a stale one, shows");
 
-    const panels = model.rootNode.children.filter((n) => n.classList.contains("aui-context-menu"));
-    assert.equal(panels.length, 1, "one panel and one preview (id 9) for every box, a later one too");
+    const panelsIn = () => model.rootNode.children.filter((n) => n.classList.contains("aui-context-menu"));
+    assert.equal(panelsIn().length, 0, "no panel in the window until the menu opens");
     global.document.documentElement = { clientWidth: 800, clientHeight: 600 };
     for (const box of group.children) box.getBoundingClientRect = () => ({ top: 10, left: 10, right: 60, bottom: 30, width: 50, height: 20 });
     const [first, , last] = group.children;
     first.fire("contextmenu", { preventDefault() {} });
+    const panels = panelsIn();
+    assert.equal(panels.length, 1, "one panel and one preview (id 9) for every box, a later one too");
     assert.ok(panels[0].classList.contains("is-open"));
     last.fire("contextmenu", { preventDefault() {} });
+    assert.equal(panelsIn().length, 1, "the other box opens the same panel");
     assert.ok(panels[0].classList.contains("is-open"), "opened again at the other box");
     panels[0].children.find((n) => n.classList.contains("aui-menu-item")).fire("click");
     assert.ok(!panels[0].classList.contains("is-open"), "an item closes it, whichever box opened it");

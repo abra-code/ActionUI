@@ -38,7 +38,7 @@
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { allows } from "../Common/TrustPolicy.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
-import { trackPresentedSurface } from "./PresentationSurfaces.js";
+import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces.js";
 // At phone width Apple presents a popover as a sheet (and the bottom-sheet theme
 // rules for .sheet apply at the same 480px breakpoint).
 import { isCompactWidth } from "./Modality.js";
@@ -192,7 +192,10 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
 
     // Tap the carrier to toggle; fire popoverActionID only on the show transition
     // (Apple fires it from the tap, not on dismiss or a host-driven open).
-    node.addEventListener("click", () => {
+    node.addEventListener("click", (event) => {
+        // A click in a surface at the window's root (this popover's own panel, a child's open
+        // menu, when this node is the root view) is not a tap on the carrier.
+        if (fromSurfaceWithin(event, node)) return;
         if (controller.open) {
             controller.close();
         } else {
