@@ -254,12 +254,15 @@ space differently from SwiftUI's stacks:
   row's title (a LabeledContent's, or a Picker's or TextField's, an empty one too) in a column at
   its trailing edge, on the content's baseline, the content in a column at its leading edge, the
   Form as wide as its rows and centered unless a row fills (a phone width keeps the iOS
-  inset-grouped column). macOS also lines up the titled controls inside a stack row, averaging
-  them over a VStack's rows (`form-nested-title-in-hstack`, `form-nested-titles-average`); a long
-  title wraps to leave its row's content its minimum, but it is as wide as the room it wraps in,
-  where macOS's is as wide as its longest line, so the content is a few points narrower
-  (`form-long-title-column`), and with a wider content minimum in another row macOS gives the
-  titles more (`form-long-title-wider-content-row`); and a control's title does not wrap.
+  inset-grouped column). A row of a Text beside views capped in width, or a LabeledContent of one,
+  fills only up to its content, so it leaves the Form centered too, and one capped in height is as
+  tall as the larger of the cap and the Text. macOS also lines up the titled controls inside a
+  stack row, averaging them over a VStack's rows (`form-nested-title-in-hstack`,
+  `form-nested-titles-average`); a long title wraps to leave its row's content its minimum, but it
+  is as wide as the room it wraps in, where macOS's is as wide as its longest line, so the content
+  is a few points narrower (`form-long-title-column`), and with a wider content minimum in another
+  row macOS gives the titles more (`form-long-title-wider-content-row`); and a control's title
+  does not wrap.
 - **Wrapped text is as wide as its room.** A Text that wraps takes the whole width it wraps in,
   where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less: a
   LabeledContent's long title leaves its content 50 wide where macOS gives it 53

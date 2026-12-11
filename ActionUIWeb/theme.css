@@ -397,6 +397,11 @@
        Its floor is fit-content: with max-content WebKit kept the row at its cap and a Text wrapping to two lines
        spilled over the rows around it. */
     .aui-form .aui-form-row.aui-cap-content-h.aui-cap-content-h:not(.aui-form-row-titled, :where(.aui-scroll:not(.aui-scroll-horizontal) *)) { align-self: start; height: var(--aui-cap-h); min-height: fit-content; }
+    /* A titled one whose content is on a Text's line is from its top too, its content as tall as the larger of its cap
+       and its own content (macOS 27: a LabeledContent of an HStack of "Hi" and a Color capped at 20 is 20, the title on
+       the Text's baseline); its track leaves out the gap's pull (placeFormRows). */
+    .aui-form .aui-form-row.aui-form-row-titled.aui-form-row-on-text.aui-cap-content-h:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)) { align-self: start; }
+    .aui-form .aui-form-row-titled > .aui-cap-content-h.aui-cap-content-h:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)) { height: var(--aui-cap-h); min-height: fit-content; }
     /* In a vertical ScrollView such rows are their content's height, not their caps (measured on macOS 27: a Color
        capped at 50 in a LabeledContent row, or beside a Text, is 16, as in a VStack there): the rules above skip
        them, and their tracks (placeFormRows) drop the cap. */
@@ -692,7 +697,8 @@
     /* A Section's header is a row of plain body text, as macOS draws it in a Form (measured on macOS 27: 16 tall, the
        rows' color and weight, no space of its own). */
     .aui-form .aui-section-header.aui-section-header { color: inherit; font-size: inherit; font-weight: inherit; padding: 0; }
-    /* A row whose top edge holds text or a checkbox is 6, 5 or 0 below the row above (ModifierResolver.placeFormGaps). */
+    /* A row whose top edge holds text or a checkbox is 6, 5 or 0 below the row above (ModifierResolver.placeFormGaps).
+       ModifierResolver's FORM_GAP_PULLS repeats these margins for a titled capped row's track: change both together. */
     .aui-form .aui-form-row.aui-form-row.aui-form-gap-6 { margin-top: -2px; }
     .aui-form .aui-form-row.aui-form-row.aui-form-gap-5 { margin-top: -3px; }
     .aui-form .aui-form-row.aui-form-row.aui-form-gap-0 { margin-top: -8px; }

@@ -211,3 +211,58 @@ test("a stack capped by its views carries its cap for a titled Form row", () => 
     assert.ok(stack.classList.contains("aui-cap-height"));
     assert.equal(stack.style.getPropertyValue("--aui-frame-max-h"), "80px");
 });
+
+// A LabeledContent of an HStack of a Text beside a view capped in height is a capped row too, as tall as the larger of
+// the cap and the Text (macOS 27: with "Hi" and a Color capped at 20 it is 20, with a long Text the Text's 48), where
+// it filled the Form's free height. Its content is on the Text's line, so the row is set from its top and its track
+// leaves out its gap's pull; a VStack of capped Colors has the title on its bottom edge and keeps the full cap.
+test("a LabeledContent of a Text beside a capped view is a capped row on the Text's line in a desktop Form", () => {
+    const capped = (id, maxHeight) => ({ type: "Color", id, properties: { color: "green", frame: { maxWidth: 40, maxHeight } } });
+    const form = build({ type: "Form", id: 1, children: [color(2),
+        { type: "LabeledContent", id: 3, properties: { title: "Name" }, children: [
+            { type: "HStack", id: 4, children: [{ type: "Text", id: 5, properties: { text: "Hi" } }, capped(6, 20)] }] },
+        { type: "LabeledContent", id: 7, properties: { title: "Name" }, children: [
+            { type: "VStack", id: 8, properties: { spacing: 0 }, children: [capped(9, 50), capped(10, 30)] }] }] });
+    const [, onText, colors] = form.children;
+    assert.ok(onText.classList.contains("aui-cap-content-h"));
+    assert.ok(onText.classList.contains("aui-form-row-on-text"));
+    assert.equal(onText.style.getPropertyValue("--aui-cap-h"), "20px");
+    assert.ok(!colors.classList.contains("aui-form-row-on-text"));
+    // Two children, a Text and the capped Color, share the body, which is on the Text's line too (macOS 27: the next
+    // row 8 below the row, as the web gives it).
+    const two = build({ type: "Form", id: 1, children: [color(2), { type: "LabeledContent", id: 3, properties: { title: "Name" }, children: [
+        { type: "Text", id: 5, properties: { text: "Hi" } }, capped(6, 20)] }] });
+    assert.ok(two.children[1].classList.contains("aui-form-row-on-text"));
+    assert.equal(form.style.getPropertyValue("--aui-form-rows"),
+        "auto minmax(max-content, calc((20px - 3px) * var(--aui-form-row-caps, 1))) minmax(max-content, calc(80px * var(--aui-form-row-caps, 1)))");
+    assert.match(css, /\.aui-form \.aui-form-row\.aui-form-row-titled\.aui-form-row-on-text\.aui-cap-content-h:not\(:where\(\.aui-scroll:not\(\.aui-scroll-horizontal\) \*\)\) \{ align-self: start; \}/);
+    assert.match(css, /\.aui-form \.aui-form-row-titled > \.aui-cap-content-h\.aui-cap-content-h:not\(:where\(\.aui-scroll:not\(\.aui-scroll-horizontal\) \*\)\) \{ height: var\(--aui-cap-h\); min-height: fit-content; \}/);
+});
+
+// On a phone width a LabeledContent puts its title above its content, so its content's cap is not its own.
+test("on a phone width a LabeledContent does not take its content's height cap", () => {
+    dom.setViewportWidth(390);
+    const row = build({ type: "LabeledContent", id: 3, properties: { title: "Name" }, children: [{ type: "HStack", id: 4, children: [
+        { type: "Text", id: 5, properties: { text: "Hi" } }, { type: "Color", id: 6, properties: { color: "green", frame: { maxWidth: 40, maxHeight: 20 } } }] }] });
+    assert.ok(row.children[1].classList.contains("aui-cap-content-h"), "the HStack keeps its own");
+    assert.ok(!row.classList.contains("aui-cap-content-h"));
+});
+
+// A desktop Form whose rows fill the width only up to their content (an HStack of a Text beside a view capped in width,
+// a LabeledContent of one) hugs its rows and is centered, as a Form of rows that do not fill (macOS 27: a Form of
+// "Row" beside a Color capped at 40 puts the Color at 147 of 300); a row that fills still makes it fill.
+test("a desktop Form of rows that fill only up to their content hugs them", () => {
+    const share = (id) => ({ type: "HStack", id, children: [{ type: "Text", id: id + 1, properties: { text: "Row" } },
+        { type: "Color", id: id + 2, properties: { color: "green", frame: { maxWidth: 40, maxHeight: 10 } } }] });
+    const form = build({ type: "Form", id: 1, children: [color(2), share(3),
+        { type: "LabeledContent", id: 10, properties: { title: "Name" }, children: [share(11)] }] });
+    assert.ok(form.children[1].classList.contains("aui-hugs-content-w"));
+    assert.ok(form.children[2].classList.contains("aui-hugs-content-w"), "a LabeledContent of such a stack hugs too");
+    assert.ok(!form.classList.contains("aui-expands-w"));
+    const filling = build({ type: "Form", id: 1, children: [share(3), { type: "HStack", id: 20, children: [{ type: "Text", id: 21, properties: { text: "x" } }, { type: "Spacer", id: 22 }] }] });
+    assert.ok(filling.classList.contains("aui-expands-w"));
+    dom.setViewportWidth(390);
+    const phone = build({ type: "Form", id: 1, children: [share(3)] });
+    assert.ok(phone.classList.contains("aui-expands-w"), "a phone-width Form fills, an iOS inset-grouped list");
+    assert.ok(!phone.classList.contains("aui-hugs-content-w"));
+});

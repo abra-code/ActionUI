@@ -520,6 +520,7 @@ function markBoxExtent(box) {
             }
             // An HStack sharing its width beside a Text (markExpansion): the box hugs it in a VStack too.
             if (a === "w" && content.classList.contains("aui-text-share-w")) markClass(box, "aui-text-share-w");
+            if (a === "w" && content.classList.contains(HUGS_CONTENT_W)) markClass(box, HUGS_CONTENT_W);
         } else if (known?.kind === "fixed" && typeof minimum !== "number") {
             box.auiExtent = { ...(box.auiExtent ?? {}), [a]: { kind: "fixed", value: known.value + pad[a] } };
         }
@@ -680,6 +681,11 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     const along = (a) => (a === "w" ? axis === StackAxis.Horizontal : axis === StackAxis.Vertical);
     // A container that fills an axis by type (a Form, a LazyVStack) is not held to its children.
     const [greedyWidth, greedyHeight] = greedyAxes(node.dataset?.auiType, {});
+    // Whether every child that fills the width fills it only up to its content (HUGS_CONTENT_W): then so does the stack.
+    // A desktop Form of such rows hugs them and is centered, as a Form of rows that do not fill (measured on macOS 27:
+    // a Form of an HStack of "Row" and a Color capped at 40 puts the Color at 147 of 300).
+    const hugsWidth = width && children.every((child) => !expansionOf(child, axis)[0] || child.classList.contains(HUGS_CONTENT_W));
+    if (hugsWidth && node.classList.contains("aui-form") && !greedyWidth) width = false;
     for (const [a, expands] of [["w", width], ["h", height]]) {
         const extents = children.map((child) => extentOf(child, a, axis));
         const greedy = a === "w" ? greedyWidth : greedyHeight;
@@ -697,11 +703,17 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         // and that Color 20). A Text's height is known only after it wraps, so the stack stays a filling one for its
         // parent's pass, and in a VStack theme.css gives it the cap as its flex basis with its content as the floor
         // (--aui-cap-h); a max-height would beat that floor and let a tall Text spill over the next view.
+        // A child that is itself such a stack is both: its cap, and its content's height (macOS 27: a LabeledContent of
+        // an HStack of "Hi" and a Color capped at 20 is a 20-tall Form row, of a long Text and that Color the Text's 48).
+        // Not on a phone width, where a LabeledContent puts its title above its content (theme.css).
+        const across = !(node.classList.contains("aui-labeled-content") && isCompactWidth());
+        const capsWithContent = a === "h" && across ? extents.map((e, i) => (e.kind === "unbounded" && children[i].classList.contains(CAP_CONTENT.h)
+            ? { kind: "cap", value: parseFloat(children[i].style.getPropertyValue("--aui-cap-h")) || 0, content: true } : e)) : extents;
         if (expands && a === "h" && !greedy && !along(a)
-            && extents.some((e) => e.kind === "cap")
-            && extents.every((e) => e.kind === "cap" || e.kind === "fixed" || e.kind === "unknown")
-            && extents.some((e) => e.kind === "unknown")) {
-            const most = extents.reduce((largest, e) => (e.kind === "unknown" ? largest : Math.max(largest, e.value)), 0);
+            && capsWithContent.some((e) => e.kind === "cap")
+            && capsWithContent.every((e) => e.kind === "cap" || e.kind === "fixed" || e.kind === "unknown")
+            && capsWithContent.some((e) => e.kind === "unknown" || e.content)) {
+            const most = capsWithContent.reduce((largest, e) => (e.kind === "unknown" ? largest : Math.max(largest, e.value)), 0);
             markClass(node, "aui-expands-h");
             markClass(node, CAP_CONTENT.h);
             node.style.setProperty("--aui-cap-h", `${most + inset.h}px`);
@@ -728,6 +740,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         }
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
             if (expands) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
+            if (expands && a === "w" && hugsWidth && !greedy) markClass(node, HUGS_CONTENT_W);
             continue;
         }
         const values = extents.map((e) => e.value);
@@ -761,6 +774,9 @@ const CAP_CONTENT = { w: "aui-cap-content-w", h: "aui-cap-content-h" };
 // capped view's width is its cap, for the stack's own size when it hugs its content.
 // Not a view whose width is its own CSS width rather than its content's (a Divider's 1, a circular Gauge's 58, an
 // indeterminate bar's 100%): growing from 0 up to its content's width would leave it 0 wide.
+// Such a stack fills its width only up to its content's width, as SwiftUI's HStack does, and so does a stack (a
+// LabeledContent, a VStack, a Section) whose views that fill the width all fill it that way (markExpansion).
+const HUGS_CONTENT_W = "aui-hugs-content-w";
 const OWN_WIDTH_CLASSES = ["aui-divider", "aui-gauge-circular", "aui-progress", "aui-progress-bar"];
 function shareTextBesideCaps(node, extents, children) {
     children.forEach((child, i) => {
@@ -771,6 +787,7 @@ function shareTextBesideCaps(node, extents, children) {
     });
     markClass(node, "aui-expands-w");
     markClass(node, "aui-text-share-w");
+    markClass(node, HUGS_CONTENT_W);
 }
 
 function capByContent(node, a, extents, inset) {
@@ -834,8 +851,24 @@ function placeFormRows(form) {
     const fills = (row) => !capped(row) && (row.classList.contains("aui-expands-h") || row.classList.contains("aui-fill-height")
         || (row.classList.contains("aui-shape") && !row.style.height && !row.style.maxHeight));
     const flexible = shown.some(fills) ? fills : (row) => row.classList.contains("aui-spacer");
+    // A titled capped row whose content is on a Text's line (a stack of a Text beside caps, or a capped Text) is as tall
+    // as that content, the title on the Text's baseline (macOS 27: a LabeledContent of an HStack of "Hi" and a Color
+    // capped at 20 is 20, of a Text capped at 50 is 50). theme.css sets it from its top (aui-form-row-on-text), pulled
+    // up by its gap's margin, so its track is that much less than its cap, or the next row would be that much lower.
+    // Other content (a VStack of Colors, a padded Color) has the title on its bottom edge and is taller by the title's
+    // descent (macOS 27: 83 for Colors capped at 50 and 30), as the row stretched across its cap's track is.
+    const onText = (row) => [...row.children].some((child) => child.classList?.contains(CAP_CONTENT.h)
+        || (child.classList?.contains("aui-frame-box") && child.auiBoxPass?.content?.classList?.contains("aui-text")));
+    for (const row of rows) {
+        row.classList.toggle("aui-form-row-on-text", capped(row) && row.classList.contains("aui-form-row-titled") && onText(row));
+    }
+    const capOf = (row) => {
+        const cap = row.style.getPropertyValue("--aui-cap-h");
+        const pull = row.classList.contains("aui-form-row-on-text") ? FORM_GAP_PULLS.find(([name]) => row.classList.contains(name))?.[1] ?? 0 : 0;
+        return pull > 0 ? `(${cap} - ${pull}px)` : cap;
+    };
     const tracks = shown.map((row) => (flexible(row) ? "minmax(0, 1fr)"
-        : capped(row) && row.classList.contains("aui-form-row-titled") ? `minmax(max-content, calc(${row.style.getPropertyValue("--aui-cap-h")} * var(--aui-form-row-caps, 1)))`
+        : capped(row) && row.classList.contains("aui-form-row-titled") ? `minmax(max-content, calc(${capOf(row)} * var(--aui-form-row-caps, 1)))`
         : "auto"));
     form.style.setProperty("--aui-form-rows", tracks.length > 0 ? tracks.join(" ") : "none");
 }
@@ -858,6 +891,8 @@ function placeFormRows(form) {
 // Spacer (a VStack starting with one, markSpacerEdges), get no spacing on that side, as in a stack (measured on macOS
 // 27: Color, VStack[Spacer, Text], Spacer of minLength 0 or 60, Color puts the Text right on the Spacer and the
 // Spacer right on the last Color). theme.css pulls a row up by its class.
+// How far up theme.css pulls a row of each gap class from the Form's 8 (its negative margin-top): change both together.
+const FORM_GAP_PULLS = [["aui-form-gap-6", 2], ["aui-form-gap-5", 3], ["aui-form-gap-0", 8]];
 const FORM_FRAME_HEIGHTS = ["height", "minHeight", "idealHeight", "maxHeight"];
 const FORM_EDGE_TEXT = 1;
 const FORM_EDGE_OTHER = 2;
@@ -1252,7 +1287,7 @@ export function syncDecoratedExtent(wrapper) {
     const shape = carrier.classList.contains("aui-shape");
     const expandsWidth = shape && !carrier.style.width;
     const expandsHeight = shape && !carrier.style.height;
-    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height", ...Object.values(CAP_CONTENT), "aui-text-share-w",
+    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height", ...Object.values(CAP_CONTENT), "aui-text-share-w", HUGS_CONTENT_W,
         ...SPACER_EDGE_CLASS_NAMES];
     for (const name of mirrored) {
         const carried = carrier.classList.contains(name)
