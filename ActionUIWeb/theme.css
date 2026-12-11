@@ -1865,6 +1865,30 @@
     background: transparent;
     border-color: transparent;
     box-shadow: none;
+    /* Its label alone, as in SwiftUI (measured on macOS 27: a borderless or plain "OK" is 19 x 16, where a bordered
+       one is 43 x 24); its title wraps as a Text does. */
+    padding: 0;
+    border-width: 0;
+}
+/* On desktop a bordered button keeps its title on one line and truncates it, as on macOS (measured on macOS 27: a
+   long title in a column 150 wide is one line 24 tall, and two such buttons squeezed into a row 200 wide are 103 and
+   88 wide); a borderless or plain one wraps. Compact width follows iOS, whose buttons wrap. */
+@media not (max-width: 480px) {
+    .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent) { min-width: 0; max-width: 100%; }
+    .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent) > .aui-button-title {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    /* A stack that is at least its content's width (aui-cap-content-w) keeps a whole title: SwiftUI's VStack of a
+       Button and a Color capped at 20 is the Button's 43 wide (248 for a long title; padded by 5, 53 and 258). A
+       Button directly in it floors the stack at its title, but a decoration's or frame's grid takes a Button's
+       min-width 0 as its own minimum, so a Button in one (or two, or in a Group, display: contents) keeps its
+       title's width. A padded Button's box itself still keeps the cap (README, "A capped stack in a padded box"). */
+    .aui-cap-content-w > :is(.aui-decorated, .aui-frame-box) > .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent),
+    .aui-cap-content-w > .aui-group > :is(.aui-decorated, .aui-frame-box) > .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent),
+    .aui-cap-content-w > :is(.aui-decorated, .aui-frame-box) > :is(.aui-decorated, .aui-frame-box) > .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent),
+    .aui-cap-content-w > .aui-group > :is(.aui-decorated, .aui-frame-box) > :is(.aui-decorated, .aui-frame-box) > .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent) { min-width: min-content; }
 }
 .aui-button-destructive { color: var(--aui-color-red); }
 .aui-button-borderedProminent.aui-button-destructive {

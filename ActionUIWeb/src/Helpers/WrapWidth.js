@@ -18,8 +18,10 @@
 // takes off the widths it set, reads every Text in one layout, writes the new widths, then reads the heights once
 // more and takes a width off again if its Text's height changed (its lines broke differently). The style changes
 // it makes itself do not start another pass. A Text that keeps a max-width of its own (a frame) is left alone.
+// A borderless or plain Button's title wraps as a Text does (macOS 27: a long one in a column 150 wide is 140 wide), so
+// it is measured too; a bordered Button's title stays on one line on desktop (theme.css).
 
-const WRAPPING = ".aui-text, .aui-labeled-content-title";
+const WRAPPING = ".aui-text, .aui-labeled-content-title, :is(.aui-button-borderless, .aui-button-plain) > .aui-button-title";
 // A Text shorter than this has one line: body text is about 16 tall, two lines of the smallest font about 26.
 const ONE_LINE_MAX = 22;
 

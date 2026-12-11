@@ -93,3 +93,13 @@ test("a width that changes the Text's height is taken off again, and each pass s
     fitTexts(root);
     assert.equal(text.style.maxWidth, "", "its own width is taken off before it measures");
 });
+
+// A borderless or plain Button's title wraps as a Text does (macOS 27: a long one in a column 150 wide is 140 wide); a
+// bordered Button's stays on one line on desktop (theme.css), so it is not measured.
+test("a borderless or plain Button's title is measured too, a bordered one's is not", () => {
+    let selector = "";
+    install([]);
+    fitTexts({ querySelectorAll: (s) => { selector = s; return []; } });
+    assert.match(selector, /:is\(\.aui-button-borderless, \.aui-button-plain\) > \.aui-button-title/);
+    assert.doesNotMatch(selector.replace(/:is\([^)]*\) > \.aui-button-title/, ""), /aui-button/);
+});

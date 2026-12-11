@@ -1,0 +1,27 @@
+// A Button's title on desktop, as on macOS 27: a bordered (or automatic, or prominent) Button keeps its title on one
+// line and truncates it (a long title in a column 150 wide is one line 24 tall; two squeezed into a row 200 wide are
+// 103 and 88 wide), and a borderless or plain one is its label alone ("OK" is 19 x 16), whose title wraps. Compact
+// width follows iOS, whose buttons wrap.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+
+test("a bordered Button keeps its title on one line on desktop, and may shrink to truncate it", () => {
+    const desktop = css.slice(css.indexOf("@media not (max-width: 480px) {\n    .aui-button:is("));
+    assert.ok(desktop.length < css.length, "the rules are inside the desktop media query");
+    assert.match(desktop, /^@media not \(max-width: 480px\) \{\n    \.aui-button:is\(\.aui-button-automatic, \.aui-button-bordered, \.aui-button-borderedProminent\) \{ min-width: 0; max-width: 100%; \}/);
+    assert.match(desktop, /\.aui-button:is\(\.aui-button-automatic, \.aui-button-bordered, \.aui-button-borderedProminent\) > \.aui-button-title \{\s*white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;\s*\}/);
+    // In a stack that is at least its content's width, a Button in a decoration's or frame's grid keeps its whole
+    // title (SwiftUI's VStack of a Button "OK" and a Color capped at 20 is 43 wide; padded by 5, 53): such a grid takes
+    // min-width 0 as its own minimum.
+    assert.match(desktop, /\.aui-cap-content-w > :is\(\.aui-decorated, \.aui-frame-box\) > \.aui-button:is\([^)]*\),\n\s*\.aui-cap-content-w > \.aui-group > :is\(\.aui-decorated, \.aui-frame-box\) > \.aui-button/);
+    assert.match(desktop, /\.aui-cap-content-w > \.aui-group > :is\(\.aui-decorated, \.aui-frame-box\) > :is\(\.aui-decorated, \.aui-frame-box\) > \.aui-button:is\([^)]*\) \{ min-width: min-content; \}/);
+});
+
+test("a borderless or plain Button has no padding or border", () => {
+    assert.match(css, /\.aui-button-borderless, \.aui-button-plain \{[^}]*padding: 0;\s*border-width: 0;\s*\}/);
+});
