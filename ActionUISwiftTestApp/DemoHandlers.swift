@@ -355,6 +355,56 @@ public enum DemoHandlers {
             }
         }
 
+        // Popovers in template rows (Popover.templateRows.json)
+        // IDs: 10 = VStack, 20 = List, 30 = LazyVGrid, 99 = status line. Columns: name, description, price,
+        // favorite ("true" or "false"; the List popover's Toggle writes it into its row). A popover's
+        // popoverActionID fires with viewID = the container's id and viewPartID = the row index.
+        let popoverRowsContainers: [Int: String] = [10: "VStack", 20: "List", 30: "LazyVGrid"]
+        let popoverRows: [[String]] = [
+            ["Apples", "Crisp red apples from the orchard.", "1.20", "false"],
+            ["Bread", "A whole-wheat loaf, baked this morning.", "3.50", "true"],
+            ["Cheese", "Aged cheddar, 200 g.", "4.75", "false"]
+        ]
+        let popoverExtraRows: [[String]] = [
+            ["Dates", "Medjool dates, a small box.", "5.10", "false"],
+            ["Eggs", "A dozen free-range eggs.", "2.90", "false"],
+            ["Figs", "Four fresh figs.", "3.80", "true"]
+        ]
+        var popoverAppendIndex = 0
+        func popoverRowName(_ windowUUID: String, _ viewID: Int, _ row: Int) -> String {
+            let rows = ActionUISwift.getElementRows(windowUUID: windowUUID, viewID: viewID) ?? []
+            return row >= 0 && row < rows.count ? rows[row].first ?? "?" : "?"
+        }
+        ActionUISwift.registerActionHandler(actionID: "popover.rows.demo.load") { _, windowUUID, _, _, _ in
+            for viewID in popoverRowsContainers.keys {
+                ActionUISwift.setElementRows(windowUUID: windowUUID, viewID: viewID, rows: popoverRows)
+            }
+            ActionUISwift.setElementValue(windowUUID: windowUUID, viewID: 99, value: "Open a popover.")
+        }
+        ActionUISwift.registerActionHandler(actionID: "popover.rows.demo.append") { _, windowUUID, _, _, _ in
+            let row = popoverExtraRows[popoverAppendIndex % popoverExtraRows.count]
+            popoverAppendIndex += 1
+            for viewID in popoverRowsContainers.keys {
+                ActionUISwift.appendElementRows(windowUUID: windowUUID, viewID: viewID, rows: [row])
+            }
+        }
+        ActionUISwift.registerActionHandler(actionID: "popover.rows.demo.clear") { _, windowUUID, _, _, _ in
+            for viewID in popoverRowsContainers.keys {
+                ActionUISwift.clearElementRows(windowUUID: windowUUID, viewID: viewID)
+            }
+            ActionUISwift.setElementValue(windowUUID: windowUUID, viewID: 99, value: "Press Load, then open a popover.")
+        }
+        ActionUISwift.registerActionHandler(actionID: "popover.rows.demo.shown") { _, windowUUID, viewID, viewPartID, _ in
+            let container = popoverRowsContainers[viewID] ?? "container"
+            ActionUISwift.setElementValue(windowUUID: windowUUID, viewID: 99,
+                value: "Shown: \(popoverRowName(windowUUID, viewID, viewPartID)) (\(container) \(viewID), row \(viewPartID))")
+        }
+        ActionUISwift.registerActionHandler(actionID: "popover.rows.demo.favorite") { _, windowUUID, viewID, viewPartID, context in
+            let state = (context as? Bool ?? false) ? "on" : "off"
+            ActionUISwift.setElementValue(windowUUID: windowUUID, viewID: 99,
+                value: "Favorite \(state): \(popoverRowName(windowUUID, viewID, viewPartID)) (List, row \(viewPartID))")
+        }
+
         // Lazy grid template demo handlers (LazyVGrid.template.json)
         // IDs: 40 = LazyVGrid+Button cells, 50 = LazyHGrid+Text cells, 99 = status label
         let gridTemplateRows: [[String]] = [

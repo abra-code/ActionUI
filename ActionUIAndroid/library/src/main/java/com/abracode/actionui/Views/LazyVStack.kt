@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -70,7 +69,7 @@ import kotlinx.serialization.json.doubleOrNull
  * The stack also supports the data-driven `template` mode: when
  * [ActionUIElement.template] is present, one substituted template instance per
  * row in `states[`[ActionUIModel.ROWS_STATE_KEY]`]` (set via the rows API). The
- * rows go through the lazy `itemsIndexed` DSL, so substitution happens only for
+ * rows go through the lazy `items` DSL, so substitution happens only for
  * rows scrolled into view - a refinement over the Apple element, which builds
  * every template instance eagerly. See `Helpers/TemplateHelper.kt`.
  */
@@ -112,6 +111,10 @@ object LazyVStack : ActionUIViewConstruction {
         // so is each of a Group's template rows (measured on macOS, TemplateStackRowsTests).
         val slots = if (template == null) stackSlots(element.children.orEmpty(), liveGroupChildren(), liveTemplateRows()) else emptyList()
         val rows = if (template != null) templateRows(element.id) else emptyList()
+        // A template whose root is a Group: each of its children is an item of its own for each row, with the
+        // item spacing between them (measured on macOS, TemplateStackRowsTests); one item per row drew them
+        // on top of each other.
+        val rowSlots = if (template != null) templateRowSlots(template, inStack = true) else emptyList()
 
         // Hoisted so an enclosing ScrollViewReader can drive scroll-to-row
         // (no-op enrollment outside a reader; see ScrollReaderHelper.kt), its item looked up among
@@ -138,9 +141,11 @@ object LazyVStack : ActionUIViewConstruction {
                 horizontalAlignment = horizontalAlignment,
             ) {
                 if (template != null) {
-                    itemsIndexed(rows) { rowIndex, row ->
+                    items(rows.size * rowSlots.size) { flatIndex ->
+                        val rowIndex = flatIndex / rowSlots.size
                         TemplateHelper.BuildTemplateRow(
-                            template = template, row = row, parentID = element.id, rowIndex = rowIndex,
+                            template = rowSlots[flatIndex % rowSlots.size], row = rows[rowIndex],
+                            parentID = element.id, rowIndex = rowIndex,
                         )
                     }
                 } else items(slots) { child ->

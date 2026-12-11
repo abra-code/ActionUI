@@ -167,6 +167,101 @@ final class TemplateRowModalTests: XCTestCase {
         XCTAssertNotNil(window.attachedSheet, "the row's sheet closed when its own Toggle wrote the row")
     }
 
+    /// The first text field under `view`.
+    private func textField(in view: NSView) -> NSTextField? {
+        if let field = view as? NSTextField, field.isEditable { return field }
+        for subview in view.subviews {
+            if let field = textField(in: subview) { return field }
+        }
+        return nil
+    }
+
+    func testTextTypedInARowsSheetStaysWhenTheRowsOwnToggleWritesIt() throws {
+        let json = #"""
+            {"type": "VStack", "id": 1, "children": [
+              {"type": "VStack", "id": 2, "template":
+                {"type": "Button", "id": 3, "properties": {"title": "Row $1"},
+                 "sheet": {"type": "VStack", "id": 4, "properties": {"frame": {"width": 200, "height": 120}}, "children": [
+                   {"type": "Text", "id": 5, "properties": {"text": "Note for $1"}},
+                   {"type": "Toggle", "id": 7, "properties": {"title": "Done", "isOn": "$2"}},
+                   {"type": "TextField", "id": 6, "properties": {"title": "Note"}}]}}}]}
+            """#
+        let model = ActionUIModel.shared
+        let element = try model.loadDescription(from: Data(json.utf8), format: "json", windowUUID: windowUUID)
+        model.setElementRows(windowUUID: windowUUID, viewID: 2, rows: [["a", "false"], ["b", "false"]])
+        let viewModel = try XCTUnwrap(model.windowModels[windowUUID]?.viewModels[element.id])
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 300), styleMask: [.titled],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ActionUIView(element: element, model: viewModel, windowUUID: windowUUID)
+            .frame(width: 300, height: 300))
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        spin(0.3)
+        let windowModel = try XCTUnwrap(model.windowModels[windowUUID])
+        windowModel.rowPresentationModel(elementID: 3, context: TemplateContext(parentID: 2, rowIndex: 1, row: ["b", "false"]))
+            .states["sheetVisible"] = true
+        spin(0.8)
+        let sheet = try XCTUnwrap(window.attachedSheet, "row 1's sheet did not open")
+        let field = try XCTUnwrap(sheet.contentView.flatMap(textField(in:)), "no text field in the sheet")
+        // What typing does: the field editor inserts the text, and the field reports the change.
+        XCTAssertTrue(sheet.makeFirstResponder(field))
+        let editor = try XCTUnwrap(field.currentEditor())
+        editor.insertText("hello")
+        spin(0.5)
+        // Another row changes: the container renders again and builds every row again.
+        model.setElementRows(windowUUID: windowUUID, viewID: 2, rows: [["z", "false"], ["b", "false"]])
+        spin(0.8)
+        XCTAssertNotNil(window.attachedSheet)
+        let after = try XCTUnwrap(window.attachedSheet?.contentView.flatMap(textField(in:)))
+        XCTAssertEqual(after.stringValue, "hello", "the text typed in row 1's sheet was lost when row 0 changed")
+        // The sheet's own Toggle writes row 1: the sheet stays open and builds its content for the new row.
+        let drawn = TemplateContext(parentID: 2, rowIndex: 1, row: ["b", "false"])
+        XCTAssertTrue(TemplateHelper.commitRowToggle(true, context: drawn, column: 1, actionID: nil, windowUUID: windowUUID))
+        spin(0.8)
+        XCTAssertNotNil(window.attachedSheet)
+        let written = try XCTUnwrap(window.attachedSheet?.contentView.flatMap(textField(in:)))
+        XCTAssertEqual(written.stringValue, "hello", "the text typed in row 1's sheet was lost when its Toggle wrote the row")
+    }
+
+    func testARowsHolderGoesAwayWhenItsRowIsRemovedOrItsContainerIs() throws {
+        let window = try showRows()
+        defer { window.orderOut(nil) }
+        let model = ActionUIModel.shared
+        let windowModel = try XCTUnwrap(model.windowModels[windowUUID])
+        let rowTwo = TemplateContext(parentID: 2, rowIndex: 2, row: ["#00FF00"])
+        let held = windowModel.rowPresentationModel(elementID: 3, context: rowTwo)
+        XCTAssertTrue(windowModel.rowPresentationModel(elementID: 3, context: rowTwo) === held)
+        // Fewer rows: row 2's holder goes; the same data back at index 2 gets a new one.
+        model.setElementRows(windowUUID: windowUUID, viewID: 2, rows: [["#FF0000"], ["#0000FF"]])
+        model.setElementRows(windowUUID: windowUUID, viewID: 2, rows: [["#FF0000"], ["#0000FF"], ["#00FF00"]])
+        XCTAssertFalse(windowModel.rowPresentationModel(elementID: 3, context: rowTwo) === held, "row 2's holder outlived the row")
+        // The same through the rows written as plain state.
+        let again = windowModel.rowPresentationModel(elementID: 3, context: rowTwo)
+        XCTAssertTrue(model.setElementState(windowUUID: windowUUID, viewID: 2, key: "content", value: [["#FF0000"], ["#0000FF"]]))
+        model.setElementRows(windowUUID: windowUUID, viewID: 2, rows: [["#FF0000"], ["#0000FF"], ["#00FF00"]])
+        XCTAssertFalse(windowModel.rowPresentationModel(elementID: 3, context: rowTwo) === again, "row 2's holder outlived the row set as state")
+        // Rows cleared, then the container removed: their holders go too.
+        let rowOne = TemplateContext(parentID: 2, rowIndex: 1, row: ["#0000FF"])
+        let first = windowModel.rowPresentationModel(elementID: 3, context: rowOne)
+        model.clearElementRows(windowUUID: windowUUID, viewID: 2)
+        XCTAssertFalse(windowModel.rowPresentationModel(elementID: 3, context: rowOne) === first)
+        let second = windowModel.rowPresentationModel(elementID: 3, context: rowOne)
+        try model.removeElement(windowUUID: windowUUID, viewID: 2)
+        XCTAssertFalse(windowModel.rowPresentationModel(elementID: 3, context: rowOne) === second)
+    }
+
+    func testAChartsAnnotationHoldersStayWhenTheHostSetsFewerRows() throws {
+        // A Chart annotation's row index is into a ForEach's inline data, not into the host's rows.
+        let model = ActionUIModel.shared
+        _ = try model.loadDescription(from: Data(#"{"type": "Chart", "id": 10}"#.utf8), format: "json", windowUUID: windowUUID)
+        let windowModel = try XCTUnwrap(model.windowModels[windowUUID])
+        let inline = TemplateContext(parentID: 10, rowIndex: 3, row: ["Thu", "4"])
+        let held = windowModel.rowPresentationModel(elementID: 7, context: inline)
+        model.setElementRows(windowUUID: windowUUID, viewID: 10, rows: [])
+        XCTAssertTrue(windowModel.rowPresentationModel(elementID: 7, context: inline) === held, "an annotation's holder went with the host's rows")
+    }
+
     /// The visible popover windows (on macOS a SwiftUI popover is a window of its own).
     private func popoverWindows() -> [NSWindow] {
         NSApp.windows.filter { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }

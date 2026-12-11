@@ -338,6 +338,58 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Chip tapped: ${row?.lastOrNull() ?: "?"} (row $viewPartID)", Toast.LENGTH_SHORT).show()
         }
 
+        // Popover.templateRows.json - popovers in template rows, as in the Swift test app (DemoHandlers.swift).
+        // IDs: 10 = VStack, 20 = List, 30 = LazyVGrid, 99 = status line. Columns: name, description, price,
+        // favorite ("true" or "false"; the List popover's Toggle writes it into its row). A popover's
+        // popoverActionID fires with viewID = the container's id and viewPartID = the row index.
+        val popoverRowsContainers = mapOf(10 to "VStack", 20 to "List", 30 to "LazyVGrid")
+        val popoverRows = listOf(
+            listOf("Apples", "Crisp red apples from the orchard.", "1.20", "false"),
+            listOf("Bread", "A whole-wheat loaf, baked this morning.", "3.50", "true"),
+            listOf("Cheese", "Aged cheddar, 200 g.", "4.75", "false"),
+        )
+        val popoverExtraRows = listOf(
+            listOf("Dates", "Medjool dates, a small box.", "5.10", "false"),
+            listOf("Eggs", "A dozen free-range eggs.", "2.90", "false"),
+            listOf("Figs", "Four fresh figs.", "3.80", "true"),
+        )
+        var popoverAppendIndex = 0
+        fun popoverRowName(windowUUID: String, viewID: Int, row: Int): String =
+            ActionUIModel.getElementRows(windowUUID = windowUUID, viewID = viewID).getOrNull(row)?.firstOrNull() ?: "?"
+        ActionUIModel.registerActionHandler("popover.rows.demo.load") { _, windowUUID, _, _, _ ->
+            popoverRowsContainers.keys.forEach { id ->
+                ActionUIModel.setElementRows(windowUUID = windowUUID, viewID = id, rows = popoverRows)
+            }
+            ActionUIModel.setElementValueFromString(windowUUID = windowUUID, viewID = 99, value = "Open a popover.")
+        }
+        ActionUIModel.registerActionHandler("popover.rows.demo.append") { _, windowUUID, _, _, _ ->
+            val row = popoverExtraRows[popoverAppendIndex % popoverExtraRows.size]
+            popoverAppendIndex += 1
+            popoverRowsContainers.keys.forEach { id ->
+                ActionUIModel.appendElementRows(windowUUID = windowUUID, viewID = id, rows = listOf(row))
+            }
+        }
+        ActionUIModel.registerActionHandler("popover.rows.demo.clear") { _, windowUUID, _, _, _ ->
+            popoverRowsContainers.keys.forEach { id ->
+                ActionUIModel.clearElementRows(windowUUID = windowUUID, viewID = id)
+            }
+            ActionUIModel.setElementValueFromString(windowUUID = windowUUID, viewID = 99, value = "Press Load, then open a popover.")
+        }
+        ActionUIModel.registerActionHandler("popover.rows.demo.shown") { _, windowUUID, viewID, viewPartID, _ ->
+            val container = popoverRowsContainers[viewID] ?: "container"
+            ActionUIModel.setElementValueFromString(
+                windowUUID = windowUUID, viewID = 99,
+                value = "Shown: ${popoverRowName(windowUUID, viewID, viewPartID)} ($container $viewID, row $viewPartID)",
+            )
+        }
+        ActionUIModel.registerActionHandler("popover.rows.demo.favorite") { _, windowUUID, viewID, viewPartID, context ->
+            val state = if (context as? Boolean == true) "on" else "off"
+            ActionUIModel.setElementValueFromString(
+                windowUUID = windowUUID, viewID = 99,
+                value = "Favorite $state: ${popoverRowName(windowUUID, viewID, viewPartID)} (List, row $viewPartID)",
+            )
+        }
+
         // VStack.containerAction.json - whole-cell tap dispatch.
         // The log APPENDS rather than replaces, because the question this fixture answers is
         // not "what fired last" but "did anything ELSE also fire": a Button inside a tappable

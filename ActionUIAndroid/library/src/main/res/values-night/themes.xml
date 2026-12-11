@@ -4,5 +4,5 @@
     <style name="Theme.ActionUI" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/actionui_window_background</item>
     </style>
-    <color name="actionui_window_background">#FF141218</color>
+    <color name="actionui_window_background">#FF000000</color>
 </resources>

@@ -46,7 +46,7 @@ struct PopoverModifierView<Content: SwiftUI.View>: SwiftUI.View {
                     // Its own presentation context with its own bar: an enclosing navigation
                     // container's persistentToolbar stops here.
                     PersistentToolbar.acrossPresentation(
-                        PresentedContent(element: popoverElement, model: popoverModel, row: row, windowUUID: windowUUID)
+                        PresentedContent(element: popoverElement, model: popoverModel, row: row, holder: parentModel, windowUUID: windowUUID)
                     )
                 }
         } else {
@@ -56,7 +56,7 @@ struct PopoverModifierView<Content: SwiftUI.View>: SwiftUI.View {
                     // Its own presentation context with its own bar: an enclosing navigation
                     // container's persistentToolbar stops here.
                     PersistentToolbar.acrossPresentation(
-                        PresentedContent(element: popoverElement, model: popoverModel, row: row, windowUUID: windowUUID)
+                        PresentedContent(element: popoverElement, model: popoverModel, row: row, holder: parentModel, windowUUID: windowUUID)
                     )
                 }
         }

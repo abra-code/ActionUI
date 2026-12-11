@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.abracode.actionui.Common.ActionUIModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -178,6 +179,98 @@ class TemplateRowModalTest {
         rule.waitForIdle()
         assertEquals(1, count("About a"))
         assertEquals(listOf(2 to 0), firedFor("row.popover"))
+    }
+
+    /** A Group template root of two children carrying a popover: each child is a row of its own in a List or a Section. */
+    private val groupRow = """{ "type": "Group", "properties": { "popoverActionID": "row.popover" }, "children": [
+          { "type": "Text", "properties": { "text": "First $1" } },
+          { "type": "Text", "properties": { "text": "Second $1" } } ],
+        "popover": { "type": "Text", "properties": { "text": "About $1" } } }"""
+
+    private fun showContainer(container: String) {
+        rule.setContent {
+            Box(Modifier.size(400.dp, 600.dp)) {
+                ActionUI.Render("""{ "type": "VStack", "id": 1, "children": [ $container ] }""", windowUUID = window)
+            }
+        }
+        rule.waitForIdle()
+        setRows(rows)
+    }
+
+    /**
+     * A Group row of several children shows its popover on none of them, as iOS does for a Group of several
+     * children (GroupOncePerGroupTest): a tap on either child opens nothing and fires nothing.
+     */
+    private fun assertGroupRowShowsNoPopover() {
+        rule.onNodeWithText("Second b").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("First a").performClick()
+        rule.waitForIdle()
+        assertEquals(0, count("About a"))
+        assertEquals(0, count("About b"))
+        assertEquals(emptyList<Pair<Int, Int>>(), firedFor("row.popover"))
+    }
+
+    @Test
+    fun aGroupRowOfSeveralChildrenShowsNoPopoverInAList() {
+        showContainer("""{ "type": "List", "id": 2, "template": $groupRow }""")
+        assertGroupRowShowsNoPopover()
+    }
+
+    @Test
+    fun aGroupRowOfSeveralChildrenShowsNoPopoverInAFormSection() {
+        showContainer("""{ "type": "Form", "id": 9, "children": [ { "type": "Section", "id": 2, "template": $groupRow } ] }""")
+        assertGroupRowShowsNoPopover()
+    }
+
+    @Test
+    fun aGroupRowOfSeveralChildrenInAVStackKeepsItsChildrenApartAndShowsNoPopover() {
+        showContainer("""{ "type": "VStack", "id": 2, "template": $groupRow }""")
+        // The popover's anchor around the whole Group drew its children on top of each other.
+        val first = rule.onNodeWithText("First a").fetchSemanticsNode().boundsInRoot
+        val second = rule.onNodeWithText("Second a").fetchSemanticsNode().boundsInRoot
+        assertTrue("the Group's children overlap: $first, $second", second.top >= first.bottom)
+        assertGroupRowShowsNoPopover()
+    }
+
+    @Test
+    fun aGroupRowsWrappingModifiersGoOnEachChildInAVStack() {
+        // contextMenu, swipeActions and safeAreaInset wrap the view in a Box, as the popover does: on a Group of
+        // several children they go on each child, as in a stack's children, so the children stay apart.
+        val wrappers = mapOf(
+            "Menu" to """ "contextMenu": [ { "type": "Button", "properties": { "title": "Menu" } } ], """,
+            "Swipe" to """ "swipeActions": [ { "type": "Button", "properties": { "title": "Swipe" } } ], """,
+            "Inset" to """ "safeAreaInset": { "type": "Text", "properties": { "text": "Inset" } }, """,
+        )
+        val stacks = wrappers.entries.mapIndexed { index, (name, wrapper) ->
+            """{ "type": "VStack", "id": ${20 + index}, "template": { "type": "Group", $wrapper "children": [
+                { "type": "Text", "properties": { "text": "$name first $1" } }, { "type": "Text", "properties": { "text": "$name second $1" } } ] } }"""
+        }
+        rule.setContent {
+            Box(Modifier.size(400.dp, 800.dp)) {
+                ActionUI.Render("""{ "type": "VStack", "id": 1, "children": [ ${stacks.joinToString(", ")} ] }""", windowUUID = window)
+            }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { wrappers.keys.indices.forEach { ActionUIModel.setElementRows(window, 20 + it, listOf(listOf("a"))) } }
+        rule.waitForIdle()
+        val overlapping = wrappers.keys.mapNotNull { name ->
+            val first = rule.onNodeWithText("$name first a").fetchSemanticsNode().boundsInRoot
+            val second = rule.onNodeWithText("$name second a").fetchSemanticsNode().boundsInRoot
+            if (second.top < first.bottom) "$name: $first, $second" else null
+        }
+        assertEquals("the Group's children overlap", emptyList<String>(), overlapping)
+    }
+
+    @Test
+    fun aGroupRowOfOneChildInAVStackShowsItsPopover() {
+        showContainer("""{ "type": "VStack", "id": 2, "template": { "type": "Group", "properties": { "popoverActionID": "row.popover" },
+            "children": [ { "type": "Text", "properties": { "text": "Only $1" } } ],
+            "popover": { "type": "Text", "properties": { "text": "About $1" } } } }""")
+        rule.onNodeWithText("Only b").performClick()
+        rule.waitForIdle()
+        assertEquals(1, count("About b"))
+        assertEquals(listOf(2 to 1), firedFor("row.popover"))
     }
 
     @Test

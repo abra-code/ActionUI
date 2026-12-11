@@ -162,6 +162,7 @@ final class WindowModel {
             if !oldIDs.isEmpty {
                 var updated = self.viewModels
                 for id in oldIDs { updated.removeValue(forKey: id) }
+                dropRowPresentations(containerIDs: oldIDs)
                 self.viewModels = updated
                 logger.log("Removed \(oldIDs.count) old child models for parent \(parentID)", .debug)
             }
@@ -495,6 +496,7 @@ final class WindowModel {
 
             var updated = self.viewModels
             for id in descendantIDs { updated.removeValue(forKey: id) }
+            self.dropRowPresentations(containerIDs: descendantIDs)
             self.viewModels = updated
 
             self.dynamicallyInsertedIDs[location.parentID]?.subtract(descendantIDs)
@@ -708,8 +710,8 @@ extension WindowModel {
     /// The model holding the presentation flags (a shown popover, sheet or cover) of a carrier element
     /// in a template row, for a renderer that builds the row's model again on every render. It lives as
     /// long as the row shows the same data: when the row at that index changes, a new, closed holder
-    /// replaces it, so a modal opened for the old data closes. One holder per container, row and
-    /// carrier, so their number is bounded by the rows shown.
+    /// replaces it, so a modal opened for the old data closes. One holder per container, row and carrier;
+    /// the holders of rows past the end, or of a removed container, go (pruneRowPresentations).
     func rowPresentationModel(elementID: Int, context: TemplateContext) -> ViewModel {
         let key = RowPresentationKey(parentID: context.parentID, rowIndex: context.rowIndex, elementID: elementID)
         if let held = rowPresentations[key], held.templateContext?.row == context.row {
@@ -719,6 +721,22 @@ extension WindowModel {
         held.templateContext = context
         rowPresentations[key] = held
         return held
+    }
+
+    /// The host gave the container `containerID` fewer rows: the holders of rows past the end go, with
+    /// the content models they keep. A row added again later at that index starts closed, as it would
+    /// anyway (its holder's data would not match, or RowPresentationReset closed it).
+    /// Not for a Chart: its annotations' row index is into a ForEach's inline data, not into the rows
+    /// the host sets, so pruning by the host's row count would close an open annotation popover.
+    func pruneRowPresentations(containerID: Int, rowCount: Int) {
+        guard !rowPresentations.isEmpty, viewModels[containerID]?.elementType != "Chart" else { return }
+        rowPresentations = rowPresentations.filter { key, _ in key.parentID != containerID || key.rowIndex < rowCount }
+    }
+
+    /// The elements `containerIDs` left the window: the holders of their rows go.
+    func dropRowPresentations(containerIDs: Set<Int>) {
+        guard !rowPresentations.isEmpty else { return }
+        rowPresentations = rowPresentations.filter { key, _ in !containerIDs.contains(key.parentID) }
     }
 
     /// A control in the row wrote the row (TemplateHelper.writeRowCell): the row's presentations

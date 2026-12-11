@@ -107,10 +107,12 @@ internal fun rowSlots(children: List<ActionUIElement>): List<ActionUIElement> =
  * template of its own), one single-child copy of it per child ([stackSlots]), each a row of its own with the
  * Group's modifiers. SwiftUI's ForEach of a Group in a List makes each of the Group's views a row, and the Group's
  * modifiers (contextMenu, swipeActions, overlay) apply to each. Built in one row's Box, the children were stacked
- * on top of each other.
+ * on top of each other. A lazy stack or grid ([inStack]) makes each of them an item (cell) of its own, as SwiftUI
+ * does (measured on macOS: TemplateStackRowsTests), and lays out a headerless Section in the Group as a Group, as
+ * a stack does; a List or a Form keeps such a Section a group of rows.
  */
-internal fun templateRowSlots(template: ActionUIElement): List<ActionUIElement> =
-    if (template.type == "Group" && template.template == null) stackSlots(listOf(template), sectionsAsGroups = false)
+internal fun templateRowSlots(template: ActionUIElement, inStack: Boolean = false): List<ActionUIElement> =
+    if (template.type == "Group" && template.template == null) stackSlots(listOf(template), sectionsAsGroups = inStack)
     else listOf(template)
 
 /**

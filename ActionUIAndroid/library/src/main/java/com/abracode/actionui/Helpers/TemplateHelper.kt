@@ -13,6 +13,8 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.ViewModel
+import com.abracode.actionui.Views.GroupSlotChildren
+import com.abracode.actionui.Views.stackSlots
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -285,25 +287,39 @@ object TemplateHelper {
         baseModifier: Modifier = Modifier,
     ) {
         val logger = LocalActionUILogger.current
-        val substituted = substituteElement(template, row, logger)
-        val builder = ActionUIRegistry.lookup(substituted.type) ?: return
+        // A Group root of several children is built as a copy of the Group per child, as a stack builds a Group
+        // child (stackSlots): its wrapping modifiers (contextMenu, swipeActions, safeAreaInset) go on each child,
+        // its popover only on a Group of one child (iOS shows it on none of several), and its once-per-Group
+        // actions on the first. Built whole, the wrappers' one Box around all the children drew them on top of
+        // each other in a stack. A copy already made for one child (templateRowSlots in a List) is built as it is.
+        val roots = if (template.type == "Group" && template.template == null && template.children !is GroupSlotChildren) {
+            stackSlots(listOf(template))
+        } else listOf(template)
         CompositionLocalProvider(LocalTemplateContext provides TemplateContext(parentID, rowIndex, row)) {
-            // Template rows build through the modifier pipeline without BuildViewWithModifiers's view-model
-            // merge (BuildTemplateRowWithModifiers), so the
-            // runtime-reactive environment normally provided there is provided here too, off the
-            // substituted row properties: foregroundStyle/tint and disabled/hidden, all via the
-            // single ProvideReactiveEnvironment (ReactiveEnvironment.kt). disabled/hidden given as
-            // a column reference were read from the row as a Boolean by substituteElement, so
-            // they can differ per row.
-            // A carrier of a sheet, cover or popover gets its own model for the row (RowModalCarrier.kt), and the
-            // environment around it, read before its own, is what its modal takes.
-            val rowCarrierModel = rememberRowCarrierModel(substituted)
-            if (rowCarrierModel != null) RecordModalEnvironment(rowCarrierModel, substituted.properties)
-            RowModalCarrier(substituted, rowCarrierModel) {
-                ProvideTextStyleEnvironment(substituted.properties, logger) {
-                    ProvideReactiveEnvironment(substituted.properties, logger) {
-                        builder.BuildTemplateRowWithModifiers(substituted, baseModifier)
-                    }
+            roots.forEach { root -> BuildTemplateRowRoot(substituteElement(root, row, logger), baseModifier) }
+        }
+    }
+
+    /** One root of a template row ([BuildTemplateRow]), substituted, inside the row's [LocalTemplateContext]. */
+    @Composable
+    private fun BuildTemplateRowRoot(substituted: ActionUIElement, baseModifier: Modifier) {
+        val logger = LocalActionUILogger.current
+        val builder = ActionUIRegistry.lookup(substituted.type) ?: return
+        // Template rows build through the modifier pipeline without BuildViewWithModifiers's view-model
+        // merge (BuildTemplateRowWithModifiers), so the
+        // runtime-reactive environment normally provided there is provided here too, off the
+        // substituted row properties: foregroundStyle/tint and disabled/hidden, all via the
+        // single ProvideReactiveEnvironment (ReactiveEnvironment.kt). disabled/hidden given as
+        // a column reference were read from the row as a Boolean by substituteElement, so
+        // they can differ per row.
+        // A carrier of a sheet, cover or popover gets its own model for the row (RowModalCarrier.kt), and the
+        // environment around it, read before its own, is what its modal takes.
+        val rowCarrierModel = rememberRowCarrierModel(substituted)
+        if (rowCarrierModel != null) RecordModalEnvironment(rowCarrierModel, substituted.properties)
+        RowModalCarrier(substituted, rowCarrierModel) {
+            ProvideTextStyleEnvironment(substituted.properties, logger) {
+                ProvideReactiveEnvironment(substituted.properties, logger) {
+                    builder.BuildTemplateRowWithModifiers(substituted, baseModifier)
                 }
             }
         }

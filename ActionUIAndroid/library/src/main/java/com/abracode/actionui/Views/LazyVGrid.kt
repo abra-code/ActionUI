@@ -163,14 +163,19 @@ object LazyVGrid : ActionUIViewConstruction {
         CompositionLocalProvider(LocalStackAxis provides StackAxis.Vertical) {
             LazyColumn(state = listState, modifier = gridModifier.then(semantics), verticalArrangement = verticalArrangement) {
                 if (template != null) {
-                    val fill = gridCellFill(template, vertical = true)
-                    val lines = rows.indices.chunked(columnCount)
+                    // A template whose root is a Group: each of its children takes a cell of its own for each row
+                    // (measured on macOS, TemplateStackRowsTests); one cell per row drew them on top of each other.
+                    val rowSlots = templateRowSlots(template, inStack = true)
+                    val fills = rowSlots.map { gridCellFill(it, vertical = true) }
+                    val lines = (0 until rows.size * rowSlots.size).chunked(columnCount)
                     items(lines) { line ->
-                        LazyGridLine(tracks, vertical = true, fills = line.map { fill }, alignAcross = alignAcross) {
-                            line.forEach { rowIndex ->
+                        LazyGridLine(tracks, vertical = true, fills = line.map { fills[it % rowSlots.size] }, alignAcross = alignAcross) {
+                            line.forEach { flatIndex ->
+                                val rowIndex = flatIndex / rowSlots.size
                                 LazyGridCell {
                                     TemplateHelper.BuildTemplateRow(
-                                        template = template, row = rows[rowIndex], parentID = element.id, rowIndex = rowIndex,
+                                        template = rowSlots[flatIndex % rowSlots.size], row = rows[rowIndex],
+                                        parentID = element.id, rowIndex = rowIndex,
                                     )
                                 }
                             }

@@ -403,6 +403,7 @@ public class ActionUIModel {
             viewModel.mutationToken &+= 1
             let oldRows = viewModel.states["content"] as? [[String]] ?? []
             viewModel.states["content"] = newRows
+            windowModel.pruneRowPresentations(containerID: viewID, rowCount: newRows.count)
             if let selectedRow = viewModel.value as? [String] {
                 viewModel.value = Self.reconciledSelection(selectedRow, from: oldRows, to: newRows)
             }
@@ -413,6 +414,7 @@ public class ActionUIModel {
             viewModel.mutationToken &+= 1
             let oldRows = viewModel.states["content"] as? [[String]] ?? []
             viewModel.states["content"] = newContent
+            windowModel.pruneRowPresentations(containerID: viewID, rowCount: newContent.count)
             if let selectedRow = viewModel.value as? [String] {
                 viewModel.value = Self.reconciledSelection(selectedRow, from: oldRows, to: newContent)
             } else if let selectedItem = viewModel.value as? String, !newItems.contains(selectedItem) {
@@ -699,8 +701,11 @@ public class ActionUIModel {
         let oldRows = viewModel.states["content"] as? [[String]] ?? []
         viewModel.states[key] = value
         // Rows written as plain state keep the selection on its row, as setElementRows does.
-        if key == "content", let rows = value as? [[String]], let selectedRow = viewModel.value as? [String] {
-            viewModel.value = Self.reconciledSelection(selectedRow, from: oldRows, to: rows)
+        if key == "content", let rows = value as? [[String]] {
+            windowModel.pruneRowPresentations(containerID: viewID, rowCount: rows.count)
+            if let selectedRow = viewModel.value as? [String] {
+                viewModel.value = Self.reconciledSelection(selectedRow, from: oldRows, to: rows)
+            }
         }
         windowModel.viewModels[viewID] = viewModel
         endRefreshTargeting(windowUUID: windowUUID, viewID: viewID)
@@ -845,6 +850,7 @@ public class ActionUIModel {
         }
         let oldRows = viewModel.states["content"] as? [[String]] ?? []
         viewModel.states["content"] = rows
+        windowModel.pruneRowPresentations(containerID: viewID, rowCount: rows.count)
         if let selectedRow = viewModel.value as? [String] {
             viewModel.value = Self.reconciledSelection(selectedRow, from: oldRows, to: rows)
         }
@@ -861,6 +867,7 @@ public class ActionUIModel {
             return
         }
         viewModel.states["content"] = [] as [[String]]
+        windowModel.pruneRowPresentations(containerID: viewID, rowCount: 0)
         if viewModel.value is [String] {
             viewModel.value = [] as [String]
         }
@@ -1031,6 +1038,7 @@ public class ActionUIModel {
         for id in modal.loadedViewIDs { removedIDs.formUnion(windowModel.collectAndRemoveSubViewIDs(for: id)) }
         var updated = windowModel.viewModels
         for id in removedIDs { updated.removeValue(forKey: id) }
+        windowModel.dropRowPresentations(containerIDs: removedIDs)
         windowModel.viewModels = updated
         windowModel.windowModal = nil
         if let actionID = modal.onDismissActionID {

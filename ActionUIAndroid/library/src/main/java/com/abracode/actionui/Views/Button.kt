@@ -1,6 +1,9 @@
 package com.abracode.actionui.Views
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,9 +17,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -267,6 +275,21 @@ object Button : ActionUIViewConstruction {
             }
             return
         }
+        // A glyph alone in the default style draws as iOS draws it, compact and at body size (GlyphButton).
+        if (style == ActionUIButtonStyle.AUTOMATIC && metrics == null && title.isEmpty() && iconSource != null) {
+            GlyphButton(
+                onClick = onClick,
+                enabled = enabled,
+                contentColor = when {
+                    destructive -> MaterialTheme.colorScheme.error
+                    foregroundStyled -> LocalContentColor.current
+                    else -> tint ?: MaterialTheme.colorScheme.primary
+                },
+                modifier = sizedModifier,
+                content = content,
+            )
+            return
+        }
         when (style) {
             ActionUIButtonStyle.BORDERED_PROMINENT -> M3Button(
                 onClick = onClick,
@@ -360,6 +383,42 @@ internal fun controlSizeMetrics(size: ActionUIControlSize?): ControlSizeMetrics?
         size, 56.dp, PaddingValues(horizontal = 32.dp, vertical = 16.dp)
     )
 }
+
+/**
+ * A Button or Menu in the default style whose label is a glyph alone, drawn as iOS draws one: the glyph in the accent
+ * color at the body font's size, with no padding and no minimum size, so it sits as close to its neighbors and to the
+ * edge as on iOS. A Material TextButton would be at least 58 by 40 dp with 12 dp of padding around a glyph at the
+ * smaller label size. Taps within Android's 48 dp minimum touch target still reach it, since Compose extends a small
+ * pointer target to that size without taking layout space, and a press shows a round ripple around the glyph.
+ */
+@Composable
+internal fun GlyphButton(
+    onClick: () -> Unit,
+    enabled: Boolean,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val color = if (enabled) contentColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    Row(
+        modifier = modifier.clickable(
+            interactionSource = null,
+            indication = ripple(bounded = false, radius = GLYPH_BUTTON_RIPPLE_RADIUS),
+            enabled = enabled,
+            role = Role.Button,
+            onClick = onClick,
+        ),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides color) {
+            ProvideTextStyle(MaterialTheme.typography.bodyLarge) { content() }
+        }
+    }
+}
+
+/** Half of Material's 40 dp icon-button state layer. */
+private val GLYPH_BUTTON_RIPPLE_RADIUS = 20.dp
 
 /** The label typography step for a sized control (M3's default is `labelLarge`). */
 @Composable

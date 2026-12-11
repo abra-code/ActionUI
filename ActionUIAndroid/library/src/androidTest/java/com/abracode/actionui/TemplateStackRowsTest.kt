@@ -166,4 +166,75 @@ class TemplateStackRowsTest {
         assertEquals(listOf(125.0, 121.0, 50.0, 20.0), frames["green"])
         assertEquals(listOf(125.0, 149.0, 50.0, 20.0), frames["blue"])
     }
+
+    // A lazy stack's or grid's template row whose root is a Group of two: each child is an item (cell) of its
+    // own, with the item spacing between them, as a Group in a ForEach row there; one item (cell) per row drew
+    // them on top of each other.
+    private val groupRow = """{"type": "Group", "id": 3, "children": [""" +
+        """{"type": "Color", "id": 4, "properties": {"color": "${'$'}1", "frame": {"width": 50, "height": 20}}}, """ +
+        """{"type": "Color", "id": 5, "properties": {"color": "${'$'}2", "frame": {"width": 50, "height": 20}}}]}"""
+    private val groupRows = listOf(listOf("#00FF00", "#0000FF"))
+
+    @Test
+    fun aLazyVStacksTemplateGroupRowsChildrenAreItems() {
+        val frames = frames(
+            page("""{"type": "LazyVStack", "id": 2, "properties": {"spacing": 10}, "template": $groupRow}"""),
+            "template-stack-rows-lazyvstack-group-root", rows = groupRows,
+        )
+        assertEquals(listOf(125.0, 120.0, 50.0, 20.0), frames["green"])
+        assertEquals(listOf(125.0, 150.0, 50.0, 20.0), frames["blue"])
+    }
+
+    @Test
+    fun aLazyHStacksTemplateGroupRowsChildrenAreItems() {
+        val frames = frames(
+            page("""{"type": "LazyHStack", "id": 2, "properties": {"spacing": 10}, "template": $groupRow}"""),
+            "template-stack-rows-lazyhstack-group-root", rows = groupRows,
+        )
+        assertEquals(listOf(95.0, 135.0, 50.0, 20.0), frames["green"])
+        assertEquals(listOf(155.0, 135.0, 50.0, 20.0), frames["blue"])
+    }
+
+    @Test
+    fun aLazyVGridsTemplateGroupRowsChildrenAreCells() {
+        val frames = frames(
+            page(
+                """{"type": "LazyVGrid", "id": 2, "properties": {"columns": [{"minimum": 50, "maximum": 50}, {"minimum": 50, "maximum": 50}], "spacing": 10}, """ +
+                    """"template": $groupRow}""",
+            ),
+            "template-stack-rows-lazyvgrid-group-root", rows = groupRows,
+        )
+        assertEquals(listOf(96.0, 135.0, 50.0, 20.0), frames["green"])
+        assertEquals(listOf(154.0, 135.0, 50.0, 20.0), frames["blue"])
+    }
+
+    // Two rows of two children in three columns: the cells flow on across rows (row 1's first child takes the
+    // third cell of the first line), so the green box spans two lines and so does the blue.
+    @Test
+    fun aLazyVGridsTemplateGroupRowsFlowAcrossRows() {
+        val frames = frames(
+            page(
+                """{"type": "LazyVGrid", "id": 2, "properties": {"columns": [{"minimum": 50, "maximum": 50}, {"minimum": 50, "maximum": 50}, {"minimum": 50, "maximum": 50}], "spacing": 10}, """ +
+                    """"template": $groupRow}""",
+            ),
+            "template-stack-rows-lazyvgrid-group-root-flow",
+            rows = listOf(listOf("#00FF00", "#00FF00"), listOf("#0000FF", "#0000FF")),
+        )
+        assertEquals(listOf(67.0, 120.0, 108.0, 20.0), frames["green"])
+        assertEquals(listOf(67.0, 120.0, 166.0, 50.0), frames["blue"])
+        assertEquals(listOf(145.0, 170.0, 10.0, 10.0), frames["red"])
+    }
+
+    @Test
+    fun aLazyHGridsTemplateGroupRowsChildrenAreCells() {
+        val frames = frames(
+            page(
+                """{"type": "LazyHGrid", "id": 2, "properties": {"rows": [{"minimum": 20, "maximum": 20}, {"minimum": 20, "maximum": 20}], "spacing": 10, "frame": {"height": 100}}, """ +
+                    """"template": $groupRow}""",
+            ),
+            "template-stack-rows-lazyhgrid-group-root", rows = groupRows,
+        )
+        assertEquals(listOf(125.0, 121.0, 50.0, 20.0), frames["green"])
+        assertEquals(listOf(125.0, 149.0, 50.0, 20.0), frames["blue"])
+    }
 }
