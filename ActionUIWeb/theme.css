@@ -115,6 +115,9 @@
     color: var(--aui-color-primary);
     background: var(--aui-window-background);
     box-sizing: border-box;
+    /* The browser's own colors (native controls, scroll bars, a popover's or dialog's defaults) follow the system's
+       light or dark mode, as the theme's do; only the window and its layer, not the host page. */
+    color-scheme: light dark;
 }
 .aui-window *, .aui-window *::before, .aui-window *::after { box-sizing: inherit; }
 /* The layer beside the window's root view that holds its sheets, popovers, context menus, alerts and toasts
@@ -125,6 +128,7 @@
     font-size: 13px;
     color: var(--aui-color-primary);
     box-sizing: border-box;
+    color-scheme: light dark;
 }
 .aui-window-overlays *, .aui-window-overlays *::before, .aui-window-overlays *::after { box-sizing: inherit; }
 
@@ -932,6 +936,8 @@
 
 /* The dropdown panel: shared visual styling (positioning differs by mode). */
 .aui-menu-items {
+    /* The browser's popover style sets CanvasText: the panel takes the window's text color, also in dark mode. */
+    color: var(--aui-color-primary);
     z-index: 10;
     min-width: 168px;
     padding: 4px;
@@ -966,8 +972,8 @@
 .aui-menu-item:hover { background: var(--aui-color-accent); color: #ffffff; }
 /* contextMenu (Helpers/ContextMenuModifier.js) reuses the menu-item styling. A
    "destructive" item is red, inverting to a red fill on hover (the system idiom). */
-.aui-menu-item-destructive { color: var(--aui-color-destructive, #d11); }
-.aui-menu-item-destructive:hover { background: var(--aui-color-destructive, #d11); color: #ffffff; }
+.aui-menu-item-destructive { color: var(--aui-color-red); }
+.aui-menu-item-destructive:hover { background: var(--aui-color-red); color: #ffffff; }
 /* A contextMenu host (Helpers/ContextMenuModifier.js): suppress the platform's own
    long-press behaviour so only our menu appears. -webkit-touch-callout:none kills iOS
    Safari's long-press callout (Save Image / Copy / link preview); user-select:none kills
@@ -1008,6 +1014,7 @@
     overflow: hidden;
     font-family: var(--aui-font);
     background: var(--aui-window-background);
+    color-scheme: light dark; /* ActionUI's own chrome, as the window (scroll bars, the account popover's defaults) */
 }
 .aui-appbar {
     flex: 0 0 auto;
@@ -1134,6 +1141,8 @@
    (Helpers/PopoverPlacement.js), the same machinery as Menu, anchored to the
    carrier and holding the built `popover` subview. */
 .aui-popover-panel {
+    /* The browser's popover style sets CanvasText: the panel takes the window's text color, also in dark mode. */
+    color: var(--aui-color-primary);
     z-index: 10;
     min-width: 60px;
     max-width: min(360px, 90vw);
@@ -1156,8 +1165,8 @@
 .aui-modal {
     border: none;
     padding: 0;
-    color: var(--aui-color-text, inherit);
-    background: var(--aui-color-surface, #fff);
+    color: inherit;
+    background: var(--aui-background);
     box-shadow: 0 12px 48px rgba(0, 0, 0, 0.3);
 }
 .aui-modal::backdrop {
@@ -2288,7 +2297,7 @@
     display: block;
     width: 100%;
     min-height: 240px; /* a usable default when no frame.height is given */
-    border: 1px solid var(--aui-color-border, #d2d2d7);
+    border: 1px solid var(--aui-control-border);
     border-radius: inherit;
     background: #fff;
 }
@@ -2314,7 +2323,7 @@
     flex-direction: column;
     width: 100%;
     min-height: 240px; /* a usable default when no frame.height is given */
-    border: 1px solid var(--aui-color-border, #d2d2d7);
+    border: 1px solid var(--aui-control-border);
     border-radius: inherit;
     overflow: hidden;
     background: #e8eaed;
@@ -2403,7 +2412,7 @@
 .aui-content-unavailable-title {
     font-weight: 600;
     font-size: 1.1em;
-    color: var(--aui-color-text, inherit);
+    color: inherit;
 }
 .aui-content-unavailable-description { font-size: 0.95em; }
 
@@ -2482,8 +2491,8 @@
     padding: 20px;
     min-width: 280px;
     max-width: 90vw;
-    color: var(--aui-color-text, inherit);
-    background: var(--aui-color-surface, #fff);
+    color: inherit;
+    background: var(--aui-background);
     box-shadow: 0 12px 48px rgba(0, 0, 0, 0.3);
 }
 .aui-dialog::backdrop {
@@ -2517,8 +2526,8 @@
     cursor: pointer;
     padding: 6px 14px;
     border-radius: var(--aui-control-radius);
-    border: 1px solid var(--aui-color-border, #d2d2d7);
-    background: var(--aui-color-surface, #fff);
+    border: 1px solid var(--aui-control-border);
+    background: var(--aui-background);
     color: var(--aui-color-accent);
 }
 .aui-dialog-button-default {
