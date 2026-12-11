@@ -568,6 +568,10 @@
    LazyVGrid grows down (template-columns), LazyHGrid across (template-rows +
    auto-flow:column), Grid is explicit GridRows. */
 .aui-grid { display: grid; }
+/* A Grid is as wide as its columns and centered in what it is offered, as in SwiftUI: what its columns leave (a Text
+   column as wide as its longest line beside capped ones, WrapWidth.js) goes to both sides (measured on macOS 27: a
+   column capped at 50 beside a wrapping Text in 300 starts at 2). */
+.aui-grid-explicit { justify-content: center; }
 /* In a ScrollView along an axis a Grid's length there is its content's, so a capped track's share of it (a percentage,
    ModifierResolver.markGridTracks) has nothing to resolve against: the track is flexible there instead. */
 .aui-scroll:not(.aui-scroll-vertical) .aui-grid { --aui-grid-capped-w: 1fr; }

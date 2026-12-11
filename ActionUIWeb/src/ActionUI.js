@@ -21,6 +21,7 @@ import { presentToast, dismissActiveToast } from "./Scenes/ToastHost.js";
 import { parseMenuBar, buildAppShell } from "./Scenes/MenuBar.js";
 import { installLifecycleHooks } from "./Helpers/LifecycleHooks.js";
 import { closePresentedSurfaces } from "./Helpers/PresentationSurfaces.js";
+import { installWrapWidth } from "./Helpers/WrapWidth.js";
 import { HOST_ORIGIN, resolvedOrigin, setTrustPolicy, DefaultTrustPolicy, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy.js";
 import { configure, getConfiguration, ConfigurationError, fixConfiguration } from "./Common/Configuration.js";
 import { fetchWithTimeLimit, jsonRefusal, readJSONText } from "./Helpers/JSONLimits.js";
@@ -219,6 +220,9 @@ export class Window {
         // present(); the prior cleanup removes any stale listeners first.
         this._lifecycleCleanup?.();
         this._lifecycleCleanup = installLifecycleHooks(this.rootElement.properties, this.model, this.logger, this.origin);
+        // A Text that wraps is as wide as its longest line, as in SwiftUI (WrapWidth.js).
+        this._wrapWidthCleanup?.();
+        this._wrapWidthCleanup = installWrapWidth(this.rootNode);
         return this;
     }
 
@@ -233,6 +237,8 @@ export class Window {
         closePresentedSurfaces(this.model);
         this._lifecycleCleanup?.();
         this._lifecycleCleanup = null;
+        this._wrapWidthCleanup?.();
+        this._wrapWidthCleanup = null;
         this.rootNode?.remove();
         this.rootNode = null;
         this.model.dispose();

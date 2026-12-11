@@ -258,16 +258,9 @@ space differently from SwiftUI's stacks:
   fills only up to its content, so it leaves the Form centered too, and one capped in height is as
   tall as the larger of the cap and the Text. macOS also lines up the titled controls inside a
   stack row, averaging them over a VStack's rows (`form-nested-title-in-hstack`,
-  `form-nested-titles-average`); a long title wraps to leave its row's content its minimum, but it
-  is as wide as the room it wraps in, where macOS's is as wide as its longest line, so the content
-  is a few points narrower (`form-long-title-column`), and with a wider content minimum in another
-  row macOS gives the titles more (`form-long-title-wider-content-row`); and a control's title
-  does not wrap.
-- **Wrapped text is as wide as its room.** A Text that wraps takes the whole width it wraps in,
-  where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less: a
-  LabeledContent's long title leaves its content 50 wide where macOS gives it 53
-  (`labeledcontent-long-title-shares-row`), and a flexible Grid column beside a wrapping Text gets
-  146 of 300 where macOS gives it 148 (`grid-long-text-beside-flexible`).
+  `form-nested-titles-average`); a long title wraps to leave its row's content its minimum, but
+  with a wider content minimum in another row macOS gives the titles more
+  (`form-long-title-wider-content-row`); and a control's title does not wrap.
 - **A LazyVGrid or LazyHGrid in a nested stack shares it differently.** The lazy grids' tracks,
   spacing, alignment and cells lay out as in SwiftUI (except a Color inside a stack in a cell,
   which takes no height where SwiftUI gives it 10, and an unframed Circle, which is 44 tall

@@ -98,21 +98,17 @@ final class WebLayoutParityTests: XCTestCase {
     /// Fixtures the web renderer does not match yet, with the causes. A fixture that starts to
     /// match fails the test until it is removed here. ActionUIWeb/README.md describes them for
     /// users ("Known layout differences from SwiftUI"). The causes, found with this test:
-    /// - form: a Form's label column holds only its rows' own titles, where macOS also lines up a titled control nested in a row (averaged over a VStack); a wrapped long title is as wide as the room it wraps in, where macOS's is as wide as its longest line, and macOS gives the titles more beside a wider content minimum
-    /// - wrapwidth: a Text that wraps is as wide as the room it wraps in, where SwiftUI's is as wide as its longest line, so a view beside it gets a few points less (a LabeledContent's long title leaves its content 50 wide, macOS 53; a flexible Grid column beside a wrapping Text 146, macOS 148)
+    /// - form: a Form's label column holds only its rows' own titles, where macOS also lines up a titled control nested in a row (averaged over a VStack), and macOS gives the titles more beside a wider content minimum
     /// - lazygrid: a lazy grid keeps its even share of a stack, as SwiftUI's does, only directly in the stack; nested in a stack sized by its share it takes what is left, and beside a rigid view that overflows SwiftUI lays its columns out for different lengths
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
     /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
         "disclosure-list-children": "recording",
-        "form-long-title-column": "form",
         "form-long-title-wider-content-row": "form",
         "form-nested-title-in-hstack": "form",
         "form-nested-titles-average": "form",
-        "grid-long-text-beside-flexible": "wrapwidth",
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
-        "labeledcontent-long-title-shares-row": "wrapwidth",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "table-empty-padded-in-vstack": "minimum",
     ]
