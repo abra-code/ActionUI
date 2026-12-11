@@ -1,0 +1,142 @@
+{
+  "type": "VStack",
+  "properties": {
+    "spacing": 12,
+    "alignment": "leading",
+    "padding": "default"
+  },
+  "children": [
+    {
+      "type": "Text",
+      "properties": { "text": "Popovers in template rows", "font": "title2" }
+    },
+    {
+      "type": "Text",
+      "properties": {
+        "text": "Each row's button opens a popover built from that row's data. The line under the buttons names the container and the row of the popover that opened.",
+        "font": "callout",
+        "foregroundStyle": "secondary"
+      }
+    },
+    {
+      "type": "HStack",
+      "properties": { "spacing": 10 },
+      "children": [
+        {
+          "type": "Button",
+          "properties": { "title": "Load", "actionID": "popover.rows.demo.load", "buttonStyle": "borderedProminent" }
+        },
+        {
+          "type": "Button",
+          "properties": { "title": "Append", "actionID": "popover.rows.demo.append", "buttonStyle": "bordered" }
+        },
+        {
+          "type": "Button",
+          "properties": { "title": "Clear", "actionID": "popover.rows.demo.clear", "buttonStyle": "bordered" }
+        }
+      ]
+    },
+    {
+      "type": "Text",
+      "id": 99,
+      "properties": { "text": "Press Load, then open a popover.", "foregroundStyle": "blue" }
+    },
+    {
+      "type": "Text",
+      "properties": { "text": "VStack template:", "font": "headline" }
+    },
+    {
+      "type": "VStack",
+      "id": 10,
+      "properties": { "spacing": 6, "alignment": "leading" },
+      "template": {
+        "type": "HStack",
+        "properties": { "spacing": 10 },
+        "children": [
+          { "type": "Text", "properties": { "text": "$1" } },
+          { "type": "Text", "properties": { "text": "Favorite: $4", "font": "caption", "foregroundStyle": "secondary" } },
+          { "type": "Spacer" },
+          {
+            "type": "Button",
+            "id": 11,
+            "properties": { "title": "Details", "buttonStyle": "bordered", "popoverActionID": "popover.rows.demo.shown" },
+            "popover": {
+              "type": "VStack",
+              "properties": { "spacing": 6, "alignment": "leading", "padding": "default" },
+              "children": [
+                { "type": "Text", "properties": { "text": "$1", "font": "headline" } },
+                { "type": "Text", "properties": { "text": "$2" } },
+                { "type": "Text", "properties": { "text": "Price: $3", "font": "caption" } }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Text",
+      "properties": { "text": "List template (the popover's Toggle writes its row):", "font": "headline" }
+    },
+    {
+      "type": "List",
+      "id": 20,
+      "properties": { "frame": { "height": 200 } },
+      "template": {
+        "type": "HStack",
+        "properties": { "spacing": 10 },
+        "children": [
+          { "type": "Text", "properties": { "text": "$1" } },
+          { "type": "Text", "properties": { "text": "Favorite: $4", "font": "caption", "foregroundStyle": "secondary" } },
+          { "type": "Spacer" },
+          {
+            "type": "Button",
+            "id": 21,
+            "properties": { "title": "Info", "buttonStyle": "bordered", "popoverActionID": "popover.rows.demo.shown" },
+            "popover": {
+              "type": "VStack",
+              "properties": { "spacing": 8, "alignment": "leading", "padding": "default" },
+              "children": [
+                { "type": "Text", "properties": { "text": "$1", "font": "headline" } },
+                { "type": "Text", "properties": { "text": "$2" } },
+                {
+                  "type": "Toggle",
+                  "id": 22,
+                  "properties": { "title": "Favorite", "isOn": "$4", "actionID": "popover.rows.demo.favorite" }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Text",
+      "properties": { "text": "LazyVGrid template:", "font": "headline" }
+    },
+    {
+      "type": "ScrollView",
+      "properties": { "frame": { "maxHeight": 120 } },
+      "content": {
+        "type": "LazyVGrid",
+        "id": 30,
+        "properties": {
+          "columns": [
+            { "flexible": true },
+            { "flexible": true },
+            { "flexible": true }
+          ],
+          "spacing": 8
+        },
+        "template": {
+          "type": "Button",
+          "id": 31,
+          "properties": { "title": "$1", "buttonStyle": "bordered", "popoverActionID": "popover.rows.demo.shown" },
+          "popover": {
+            "type": "Text",
+            "properties": { "text": "$1: $2", "padding": "default" }
+          }
+        }
+      }
+    }
+  ]
+}
