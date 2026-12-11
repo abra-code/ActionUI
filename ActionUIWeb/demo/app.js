@@ -128,7 +128,7 @@ const SECTION_NAMES = {
     1100: "Overview", 1117: "Symbols", 1102: "Scrolling", 1103: "Text Input",
     1104: "Controls", 1105: "Pickers", 1120: "DatePicker", 1106: "Forms", 1107: "Lists", 1108: "Table",
     1101: "Shapes & Layout", 1109: "Insertion", 1110: "Navigation", 1119: "Toolbar",
-    1111: "Media & Web", 1112: "Presentation", 1113: "Properties", 1114: "Animation",
+    1111: "Media & Web", 1112: "Presentation", 1121: "Popovers in Rows", 1113: "Properties", 1114: "Animation",
     1115: "Upload", 1116: "Windows", 1118: "Unavailable Views",
 };
 app.action("sectionSelect", () => {
@@ -649,6 +649,45 @@ app.action("demoSheetClose", () => win.setState(301, "sheetVisible", false));
 app.action("demoSheetDismissed", () => win.setString(20, 0, "Sheet dismissed."));
 app.action("demoCoverClose", () => win.setState(302, "fullScreenCoverVisible", false));
 app.action("demoCoverDismissed", () => win.setString(20, 0, "Full screen cover dismissed."));
+
+// Popovers in template rows (sections/popover-rows.json, the demo app's Popover.templateRows.json
+// renumbered: this demo's sections share one window, whose status line is id 20). IDs: 2010 = VStack,
+// 2020 = List, 2030 = LazyVGrid, 2099 = the page's status line. Columns: name, description, price,
+// favorite ("true" or "false"; the List popover's Toggle writes it into its row). A popover's
+// popoverActionID fires with viewID = the container's id and viewPartID = the row index.
+const POPOVER_ROWS_CONTAINERS = { 2010: "VStack", 2020: "List", 2030: "LazyVGrid" };
+const POPOVER_ROWS = [
+    ["Apples", "Crisp red apples from the orchard.", "1.20", "false"],
+    ["Bread", "A whole-wheat loaf, baked this morning.", "3.50", "true"],
+    ["Cheese", "Aged cheddar, 200 g.", "4.75", "false"],
+];
+const POPOVER_EXTRA_ROWS = [
+    ["Dates", "Medjool dates, a small box.", "5.10", "false"],
+    ["Eggs", "A dozen free-range eggs.", "2.90", "false"],
+    ["Figs", "Four fresh figs.", "3.80", "true"],
+];
+let popoverAppendIndex = 0;
+const popoverRowName = (viewID, row) => win.getElementRows(viewID)[row]?.[0] ?? "?";
+app.action("popover.rows.demo.load", () => {
+    for (const viewID of Object.keys(POPOVER_ROWS_CONTAINERS)) win.setElementRows(Number(viewID), POPOVER_ROWS);
+    win.setString(2099, 0, "Open a popover.");
+});
+app.action("popover.rows.demo.append", () => {
+    const row = POPOVER_EXTRA_ROWS[popoverAppendIndex % POPOVER_EXTRA_ROWS.length];
+    popoverAppendIndex += 1;
+    for (const viewID of Object.keys(POPOVER_ROWS_CONTAINERS)) win.appendElementRows(Number(viewID), [row]);
+});
+app.action("popover.rows.demo.clear", () => {
+    for (const viewID of Object.keys(POPOVER_ROWS_CONTAINERS)) win.clearElementRows(Number(viewID));
+    win.setString(2099, 0, "Press Load, then open a popover.");
+});
+app.action("popover.rows.demo.shown", ({ viewID, viewPartID }) => {
+    const container = POPOVER_ROWS_CONTAINERS[viewID] ?? "container";
+    win.setString(2099, 0, `Shown: ${popoverRowName(viewID, viewPartID)} (${container} ${viewID}, row ${viewPartID})`);
+});
+app.action("popover.rows.demo.favorite", ({ viewID, viewPartID, context }) => {
+    win.setString(2099, 0, `Favorite ${context === true ? "on" : "off"}: ${popoverRowName(viewID, viewPartID)} (List, row ${viewPartID})`);
+});
 
 // Canvas: a tap on a Canvas with an actionID fires it (viewID = canvas id).
 app.action("canvasTapped", () => win.setString(20, 0, "Canvas tapped."));
