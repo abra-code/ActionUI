@@ -2,9 +2,13 @@
 // Web analog of ActionUI/Views/ShareLink.swift (SwiftUI.ShareLink, the system
 // share sheet) and ActionUIAndroid Views/ShareLink.kt (Intent(ACTION_SEND)).
 //
-// Renders the system share affordance: a borderless button (the share glyph +
-// "Share") that invokes the Web Share API (navigator.share) - the browser's own
-// share sheet, the analog of Apple's share sheet / Android's ACTION_SEND chooser.
+// Renders the system share affordance: a Button (the share glyph + "Share...", the
+// Button's classes and `buttonStyle`, bordered by default) as macOS draws it (measured on
+// macOS 27: the push button "Share..." with the square.and.arrow.up glyph, 92 wide where a
+// Button "Share" with the same glyph is 81). At compact width it is "Share" (iOS), and with
+// no buttonStyle an accent-colored borderless button. It invokes the Web Share API
+// (navigator.share) - the browser's own share sheet, the analog of Apple's share sheet /
+// Android's ACTION_SEND chooser.
 // A missing/invalid item renders nothing (the Swift/Android EmptyView fallback,
 // same warning).
 //
@@ -23,6 +27,7 @@
 import { allows } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { sfSymbolGlyph } from "../Helpers/SymbolIcon.js";
+import { BUTTON_STYLES } from "./Button.js";
 import { isOpenedURL } from "../Helpers/URLPolicy.js";
 
 register("ShareLink", {
@@ -71,11 +76,24 @@ register("ShareLink", {
         const message = typeof properties.message === "string" ? properties.message : undefined;
 
         const node = document.createElement("button");
-        node.className = "aui-sharelink";
-        node.appendChild(sfSymbolGlyph("square.and.arrow.up", {}, ctx.logger, (n) =>
-            `ShareLink glyph '${n}' has no SF->Material mapping.`));
+        const style = BUTTON_STYLES.has(properties.buttonStyle) ? properties.buttonStyle : null;
+        node.className = `aui-button aui-button-${style ?? "bordered"} aui-sharelink`;
+        // "automatic" adds no modifier on Apple (View+SwiftUI.swift), so it is the default look, as no style is.
+        if (!style || style === "automatic") node.classList.add("aui-sharelink-default");
+        const glyph = sfSymbolGlyph("square.and.arrow.up", {}, ctx.logger, (n) =>
+            `ShareLink glyph '${n}' has no SF->Material mapping.`);
+        if (glyph) {
+            node.classList.add("aui-button-has-icon");
+            node.appendChild(glyph);
+        }
         const label = document.createElement("span");
+        label.className = "aui-button-title";
         label.textContent = "Share";
+        // macOS's title ends in an ellipsis (it opens the share menu); iOS's does not (theme.css hides it there).
+        const ellipsis = document.createElement("span");
+        ellipsis.className = "aui-sharelink-ellipsis";
+        ellipsis.textContent = "\u2026";
+        label.appendChild(ellipsis);
         node.appendChild(label);
 
         node.addEventListener("click", () => share(item, subject, message, ctx.logger));

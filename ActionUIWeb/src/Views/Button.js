@@ -18,7 +18,7 @@ import { register } from "../Common/ActionUIRegistry.js";
 import { markHandlesAction } from "../Common/ModifierResolver.js";
 import { selectLabelIcon, labelIcon } from "../Helpers/SymbolIcon.js";
 
-const BUTTON_STYLES = new Set([
+export const BUTTON_STYLES = new Set([
     "automatic", "bordered", "borderedProminent", "borderless", "plain",
 ]);
 

@@ -2370,23 +2370,32 @@
 .aui-link:hover { text-decoration: underline; }
 .aui-link:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); border-radius: 2px; }
 
-/* ShareLink: a borderless accent button (icon + "Share"), like the toolbar
-   button, invoking the Web Share API. */
-.aui-sharelink {
-    appearance: none;
-    border: none;
-    background: none;
-    font: inherit;
-    color: var(--aui-color-accent);
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.34em;
-    padding: 4px 8px;
-    border-radius: var(--aui-control-radius);
+/* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS. At compact
+   width it is "Share", as on iOS, and with no buttonStyle it keeps an accent-colored borderless look. */
+@media (max-width: 480px) {
+    .aui-sharelink-ellipsis { display: none; }
+    .aui-sharelink-default {
+        color: var(--aui-color-accent);
+        background: transparent;
+        border-width: 0;
+        box-shadow: none;
+        gap: 0.34em;
+        padding: 4px 8px;
+    }
+    .aui-sharelink-default:hover { filter: none; background: color-mix(in srgb, var(--aui-color-accent) 12%, transparent); }
 }
-.aui-sharelink:hover { background: color-mix(in srgb, var(--aui-color-accent) 12%, transparent); }
-.aui-sharelink:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
+/* In a toolbar (or its overflow menu) a ShareLink with no style is a toolbar item titled "Share", as a toolbar Button
+   is (ToolbarHelper), not a push button. */
+.aui-sharelink-default[data-aui-chrome] {
+    color: var(--aui-color-accent);
+    background: transparent;
+    border-width: 0;
+    box-shadow: none;
+    gap: 4px;
+    padding: 4px 8px;
+}
+.aui-sharelink-default[data-aui-chrome]:hover { filter: none; background: color-mix(in srgb, var(--aui-color-accent) 12%, transparent); }
+.aui-sharelink-default[data-aui-chrome] .aui-sharelink-ellipsis { display: none; }
 
 /* ContentUnavailableView: a centered empty-state block - hero glyph over a bold
    title and a secondary description. The 16px side inset is a margin on its
