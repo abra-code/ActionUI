@@ -121,5 +121,44 @@ final class TemplateStackRowsTests: XCTestCase {
         XCTAssertEqual(frames["4"], [125, 121, 50, 20])
         XCTAssertEqual(frames["5"], [125, 149, 50, 20])
     }
+
+    // A lazy stack's or grid's template row whose root is a Group of two: each child is an item (cell) of its
+    // own, with the item spacing between them, as a Group in a ForEach row there.
+    private let groupRow = ##"{"type": "Group", "id": 3, "children": [{"type": "Color", "id": 4, "properties": {"color": "$1", "frame": {"width": 50, "height": 20}}}, {"type": "Color", "id": 5, "properties": {"color": "$2", "frame": {"width": 50, "height": 20}}}]}"##
+    private let groupRows = [["#00FF00", "#0000FF"]]
+
+    func testALazyVStacksTemplateGroupRowsChildrenAreItems() throws {
+        let frames = try frames(page(##"{"type": "LazyVStack", "id": 2, "properties": {"spacing": 10}, "template": \##(groupRow)}"##), rows: groupRows)
+        XCTAssertEqual(frames["4"], [125, 120, 50, 20])
+        XCTAssertEqual(frames["5"], [125, 150, 50, 20])
+    }
+
+    func testALazyHStacksTemplateGroupRowsChildrenAreItems() throws {
+        let frames = try frames(page(##"{"type": "LazyHStack", "id": 2, "properties": {"spacing": 10}, "template": \##(groupRow)}"##), rows: groupRows)
+        XCTAssertEqual(frames["4"], [95, 135, 50, 20])
+        XCTAssertEqual(frames["5"], [155, 135, 50, 20])
+    }
+
+    func testALazyVGridsTemplateGroupRowsChildrenAreCells() throws {
+        let frames = try frames(page(##"{"type": "LazyVGrid", "id": 2, "properties": {"columns": [{"minimum": 50, "maximum": 50}, {"minimum": 50, "maximum": 50}], "spacing": 10}, "template": \##(groupRow)}"##), rows: groupRows)
+        XCTAssertEqual(frames["4"], [96, 135, 50, 20])
+        XCTAssertEqual(frames["5"], [154, 135, 50, 20])
+    }
+
+    // Two rows of two children in three columns: the cells flow on across rows (row 1's first child takes the
+    // third cell of the first line), so the green box spans two lines and so does the blue.
+    func testALazyVGridsTemplateGroupRowsFlowAcrossRows() throws {
+        let frames = try frames(page(##"{"type": "LazyVGrid", "id": 2, "properties": {"columns": [{"minimum": 50, "maximum": 50}, {"minimum": 50, "maximum": 50}, {"minimum": 50, "maximum": 50}], "spacing": 10}, "template": \##(groupRow)}"##),
+                                rows: [["#00FF00", "#00FF00"], ["#0000FF", "#0000FF"]])
+        XCTAssertEqual(frames["4"], [67, 120, 108, 20])
+        XCTAssertEqual(frames["5"], [67, 120, 166, 50])
+        XCTAssertEqual(frames["9"], [145, 170, 10, 10])
+    }
+
+    func testALazyHGridsTemplateGroupRowsChildrenAreCells() throws {
+        let frames = try frames(page(##"{"type": "LazyHGrid", "id": 2, "properties": {"rows": [{"minimum": 20, "maximum": 20}, {"minimum": 20, "maximum": 20}], "spacing": 10, "frame": {"height": 100}}, "template": \##(groupRow)}"##), rows: groupRows)
+        XCTAssertEqual(frames["4"], [125, 121, 50, 20])
+        XCTAssertEqual(frames["5"], [125, 149, 50, 20])
+    }
 }
 #endif

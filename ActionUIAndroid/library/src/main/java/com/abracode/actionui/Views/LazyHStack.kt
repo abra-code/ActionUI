@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -101,6 +100,9 @@ object LazyHStack : ActionUIViewConstruction {
         // so is each of a Group's template rows (measured on macOS, TemplateStackRowsTests).
         val slots = if (template == null) stackSlots(element.children.orEmpty(), liveGroupChildren(), liveTemplateRows()) else emptyList()
         val rows = if (template != null) templateRows(element.id) else emptyList()
+        // A template whose root is a Group: each of its children is an item of its own for each row (as in
+        // LazyVStack).
+        val rowSlots = if (template != null) templateRowSlots(template, inStack = true) else emptyList()
 
         // Hoisted so an enclosing ScrollViewReader can drive scroll-to-row
         // (no-op enrollment outside a reader; see ScrollReaderHelper.kt), its item looked up among
@@ -127,9 +129,11 @@ object LazyHStack : ActionUIViewConstruction {
                 verticalAlignment = verticalAlignment,
             ) {
                 if (template != null) {
-                    itemsIndexed(rows) { rowIndex, row ->
+                    items(rows.size * rowSlots.size) { flatIndex ->
+                        val rowIndex = flatIndex / rowSlots.size
                         TemplateHelper.BuildTemplateRow(
-                            template = template, row = row, parentID = element.id, rowIndex = rowIndex,
+                            template = rowSlots[flatIndex % rowSlots.size], row = rows[rowIndex],
+                            parentID = element.id, rowIndex = rowIndex,
                         )
                     }
                 } else items(slots) { child ->
