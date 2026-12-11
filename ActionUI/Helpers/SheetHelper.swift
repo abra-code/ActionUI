@@ -42,7 +42,7 @@ struct SheetModifierView<Content: SwiftUI.View>: SwiftUI.View {
                 // navigation container's persistentToolbar stops here - see
                 // PersistentToolbar.acrossPresentation.
                 PersistentToolbar.acrossPresentation(
-                    PresentedContent(element: sheetElement, model: sheetModel, row: row, windowUUID: windowUUID)
+                    PresentedContent(element: sheetElement, model: sheetModel, row: row, holder: parentModel, windowUUID: windowUUID)
                 )
             }
     }
@@ -81,7 +81,7 @@ struct FullScreenCoverModifierView<Content: SwiftUI.View>: SwiftUI.View {
             }
         }
         let coverContent = PersistentToolbar.acrossPresentation(
-            PresentedContent(element: coverElement, model: coverModel, row: row, windowUUID: windowUUID)
+            PresentedContent(element: coverElement, model: coverModel, row: row, holder: parentModel, windowUUID: windowUUID)
         )
 #if os(iOS)
         content
@@ -108,13 +108,14 @@ struct PresentedContent: SwiftUI.View {
     let element: any ActionUIElementBase
     let model: ViewModel?
     let row: TemplateContext?
+    /// In a template row, the row's presentation holder, which keeps the content's view models.
+    let holder: ViewModel
     let windowUUID: String
 
     var body: some SwiftUI.View {
         if let row {
-            TemplateHelper.buildTemplateView(
-                template: element, row: row.row, rowIndex: row.rowIndex, parentID: row.parentID,
-                windowUUID: windowUUID, logger: ActionUIModel.shared.logger
+            TemplateHelper.buildPresentedContent(
+                element, row: row, holder: holder, windowUUID: windowUUID, logger: ActionUIModel.shared.logger
             )
         } else if let model {
             ActionUIView(element: element, model: model, windowUUID: windowUUID)
