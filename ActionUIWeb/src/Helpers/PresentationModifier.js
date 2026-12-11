@@ -112,6 +112,38 @@ function presentationActionTarget(element, ctx) {
     return row ? [row.parentID, row.rowIndex] : [element.id, 0];
 }
 
+// SwiftUI hands a sheet or a popover the environment of the place it is attached: what the presenter's ancestors set
+// (font, foregroundStyle, disabled) reaches it, and the presenter's own modifiers do not, since ActionUI applies
+// .sheet and .popover outside them (measured on macOS 27: under a VStack with .font(.title).disabled(true), a sheet's
+// and a popover's content get the title font and isEnabled false; a sheet whose presenter itself has those modifiers
+// gets neither). The surface lives in the window's overlay layer, outside those ancestors, so when it opens it takes
+// the font and color the nearest of them set (a font class or an inline font, an inline color), and its content is
+// disabled under a disabled ancestor. That mark is a class of its own (aui-disabled-inherited), so it and the
+// content's own `disabled`, which a host may change while the surface is open, never undo each other.
+// What the theme gives a container is no environment and stays behind: a selected List row's white text, a Section
+// header's small secondary style (measured on macOS 27: a sheet or popover from a selected row or a Section header gets
+// font nil and standard background prominence). The walk stops at the box that holds the overlay layer (the window's
+// container, or the page), whose style the layer inherits anyway.
+export function inheritPresenterEnvironment(surface, content, carrier, host) {
+    const from = carrier.parentElement;
+    const fontFrom = environmentSource(from, host, (el) =>
+        /(^|\s)aui-font-/.test(typeof el.className === "string" ? el.className : "") || !!el.style?.font || !!el.style?.fontFamily);
+    const colorFrom = environmentSource(from, host, (el) => !!el.style?.color);
+    surface.style.font = fontFrom && typeof getComputedStyle === "function" ? getComputedStyle(fontFrom).font : "";
+    // The value as set (a theme variable for a named color), so it keeps following dark mode.
+    surface.style.color = colorFrom ? colorFrom.style.color : "";
+    // Also under a sheet whose content itself inherited it (a popover opened inside it).
+    content.classList.toggle("aui-disabled-inherited", from?.closest?.(".aui-disabled, .aui-disabled-inherited") != null);
+}
+
+// The nearest of `from` and its ancestors, inside the window, that `sets` accepts.
+function environmentSource(from, host, sets) {
+    for (let el = from; el && !el.contains?.(host); el = el.parentElement) {
+        if (sets(el)) return el;
+    }
+    return null;
+}
+
 // sheet / fullScreenCover: a native <dialog> built from the content subview, shown
 // with showModal(). `style` is "sheet" or "cover" (the CSS variant). Every way it
 // closes ends in dismissed(), which fires onDismissActionID once per showing,
@@ -150,6 +182,7 @@ function wireDialogPresentation(node, element, contentElement, style, key, onDis
         const host = ctx.model.overlayNode ?? ctx.model.rootNode ?? document.body;
         const d = ensureDialog();
         if (d.parentNode !== host) host.appendChild(d);
+        inheritPresenterEnvironment(d, contentNode, node, host);
         d.showModal();
         // Closed and removed if the carrier leaves the document (PresentationSurfaces.js).
         trackPresentedSurface(ctx.model, node, d, requestClose);
@@ -174,7 +207,8 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
 
     const panel = document.createElement("div");
     panel.className = "aui-overlay aui-popover-panel";
-    panel.appendChild(ctx.build(contentElement)); // built up front: registers the content's bindings
+    const contentNode = ctx.build(contentElement); // built up front: registers the content's bindings
+    panel.appendChild(contentNode);
 
     const controller = makeFloatingPanel(panel, node, {
         side,
@@ -183,7 +217,9 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
     });
 
     const show = () => {
-        if (!panel.parentNode) (ctx.model.overlayNode ?? ctx.model.rootNode ?? document.body).appendChild(panel); // top-layer overlay
+        const host = ctx.model.overlayNode ?? ctx.model.rootNode ?? document.body;
+        if (!panel.parentNode) host.appendChild(panel); // top-layer overlay
+        inheritPresenterEnvironment(panel, contentNode, node, host);
         // Closed and removed if the carrier leaves the document (PresentationSurfaces.js).
         trackPresentedSurface(ctx.model, node, panel, () => controller.close());
         // Compact (phone): present as a bottom sheet, the way Apple presents a

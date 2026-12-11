@@ -300,7 +300,7 @@ function innerHandlerServed(event, node) {
 // Apple needs two separate routes here (ContainerAction.resolve for the container's own
 // `disabled`, \.isEnabled for an ancestor's) and Android gets both from LocalActionUIEnabled.
 function containerActionDisabled(node) {
-    return node.closest?.(".aui-disabled") != null;
+    return node?.closest?.(".aui-disabled, .aui-disabled-inherited") != null;
 }
 
 // Per-property appliers for runtime `setElementProperty` mutations — each sets ONE

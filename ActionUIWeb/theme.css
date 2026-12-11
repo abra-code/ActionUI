@@ -2187,7 +2187,7 @@
    pane "Controls grows the page" bug). */
 .aui-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; position: relative; }
 .aui-toggle input { position: absolute; opacity: 0; pointer-events: none; }
-.aui-toggle.aui-disabled, .aui-toggle:has(input:disabled) { opacity: 0.4; cursor: default; }
+.aui-toggle:is(.aui-disabled, .aui-disabled-inherited), .aui-toggle:has(input:disabled) { opacity: 0.4; cursor: default; }
 
 /* switch style: macOS 27's pill fills its 54 x 24 frame, with a wide knob (measured: a switch with hidden labels is
    54 x 24, one titled "On" 80 wide); a phone's touch block below gives the iOS size. */
@@ -2472,7 +2472,7 @@
 
 /* ---- misc ---- */
 
-.aui-disabled { pointer-events: none; }
+.aui-disabled, .aui-disabled-inherited { pointer-events: none; } /* the second: a sheet's or popover's content under a disabled presenter */
 
 .aui-unknown {
     border: 1px dashed var(--aui-color-orange);
