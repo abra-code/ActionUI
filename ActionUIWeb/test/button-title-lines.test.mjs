@@ -25,3 +25,12 @@ test("a bordered Button keeps its title on one line on desktop, and may shrink t
 test("a borderless or plain Button has no padding or border", () => {
     assert.match(css, /\.aui-button-borderless, \.aui-button-plain \{[^}]*padding: 0;\s*border-width: 0;\s*\}/);
 });
+
+// A stack holding a bordered Button is no wider than its room, so the Button truncates instead of the row
+// overflowing (macOS 27: two long Buttons in an HStack 200 wide are 103 and 88); only such a stack, since a rigid frame
+// wider than the room overflows its stack in SwiftUI too; not in a horizontal ScrollView, which offers its content
+// all the width it wants; with no specificity, so a stack's own max-width (a Text's share, max-content) still wins.
+test("a stack holding a bordered Button is capped at its room on desktop", () => {
+    const desktop = css.slice(css.indexOf("@media not (max-width: 480px) {\n    .aui-button:is("));
+    assert.match(desktop, /:where\(\.aui-stack:has\([^{]*\.aui-button:is\(\.aui-button-automatic, \.aui-button-bordered, \.aui-button-borderedProminent\)\):not\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) \{ max-width: 100%; \}/);
+});

@@ -1880,6 +1880,15 @@
         overflow: hidden;
         text-overflow: ellipsis;
     }
+    /* A stack holding such a Button is no wider than the room it is given, as SwiftUI's stack takes the width it is
+       offered: flexbox makes a stack at least as wide as its children's narrowest widths, and a one-line title's is
+       the whole title, so two long Buttons in an HStack 200 wide overflowed it (macOS 27: 103 and 88, truncated). Only
+       such a stack: one holding a rigid frame wider than the room overflows in SwiftUI too. Not in a horizontal
+       ScrollView, which offers its content all the width it wants (macOS 27: a long Button there keeps its whole
+       title), and with no specificity, so a stack's own max-width (max-content, as a Text's share beside a capped
+       view) still wins (macOS 27: a VStack of a Text and a Button "OK" beside a Color capped at 200, in 300, leaves
+       the Color 200). */
+    :where(.aui-stack:has(.aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)):not(.aui-scroll:not(.aui-scroll-vertical) *)) { max-width: 100%; }
     /* A stack that is at least its content's width (aui-cap-content-w) keeps a whole title: SwiftUI's VStack of a
        Button and a Color capped at 20 is the Button's 43 wide (248 for a long title; padded by 5, 53 and 258). A
        Button directly in it floors the stack at its title, but a decoration's or frame's grid takes a Button's
