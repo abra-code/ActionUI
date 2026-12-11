@@ -1,0 +1,4 @@
+{"type": "TabView", "id": 1, "properties": {"frame": {"width": 400, "height": 200}}, "children": [
+ {"type": "Tab", "id": 4, "properties": {"title": "Home", "systemImage": "house"}, "content": {"type": "Color", "id": 5, "properties": {"color": "#FF0000"}}},
+ {"type": "Tab", "id": 6, "properties": {"title": "Settings", "systemImage": "gear"}, "content": {"type": "Color", "id": 7, "properties": {"color": "#00FF00"}}},
+ {"type": "Tab", "id": 8, "properties": {"title": "About", "systemImage": "info.circle"}, "content": {"type": "Color", "id": 9, "properties": {"color": "#0000FF"}}}]}

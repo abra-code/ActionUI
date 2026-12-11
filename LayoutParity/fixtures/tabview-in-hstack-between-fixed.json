@@ -1,0 +1,6 @@
+{"type": "HStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 400, "height": 200}}, "children": [
+ {"type": "Color", "id": 2, "properties": {"color": "#FFFF00", "frame": {"width": 50}}},
+ {"type": "TabView", "id": 3, "children": [
+  {"type": "Tab", "id": 4, "properties": {"title": "One"}, "content": {"type": "VStack", "id": 10, "children": [{"type": "Color", "id": 5, "properties": {"color": "#FF0000", "frame": {"minHeight": 30, "maxHeight": 30}}}, {"type": "Spacer", "id": 11}]}},
+  {"type": "Tab", "id": 6, "properties": {"title": "Two"}, "content": {"type": "Color", "id": 7, "properties": {"color": "#00FF00"}}}]},
+ {"type": "Color", "id": 8, "properties": {"color": "#FF00FF", "frame": {"width": 50}}}]}

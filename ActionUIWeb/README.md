@@ -118,7 +118,7 @@ ActionUI JSON from the page's own origin is trusted, and so is JSON from a trust
   DisclosureGroup, TextEditor, Gauge,
   the shape primitives Rectangle, RoundedRectangle, Capsule, Circle,
   Ellipse (shared fill/stroke resolution in `Helpers/ShapeStyleHelper.js`),
-  TabView + Tab (a tab strip - or a left sidebar rail with
+  TabView + Tab (macOS's segmented control over a box on desktop, a tab strip at compact width - or a left sidebar rail with
   `style: sidebarAdaptable` - with selection binding and badges),
   Menu (a pull-down of action items, with sections and dividers),
   List (a row collection; all three modes - heterogeneous children, homogeneous

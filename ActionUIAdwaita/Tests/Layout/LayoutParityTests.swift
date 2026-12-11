@@ -47,6 +47,9 @@ final class LayoutParityTests: XCTestCase {
         "menu-in-content-capped-stack": gnomeControlSizeReason,
         "menu-long-title-in-narrow-column": gnomeControlSizeReason,
         "menu-pair-in-row": gnomeControlSizeReason,
+        "tabview-color-fills-tab": gnomeTabBarReason,
+        "tabview-content-centered-in-vstack": gnomeTabBarReason,
+        "tabview-in-hstack-between-fixed": gnomeTabBarReason,
         "textfield-own-background-height": "A TextField with its own background and padding: SwiftUI draws the plain field, a line of text inside the author's box (52 on macOS); GTK's entry keeps its own frame and 34-pixel minimum inside the padding (62)",
         "vstack-default-spacing-around-lazyhgrid": lazyGridInRowReason,
         "vstack-default-spacing-around-scrollview": "Not diagnosed: GTK draws a 20-tall framed ScrollView's content 19 points above where SwiftUI puts it (the spacing around it matches)",
@@ -67,6 +70,10 @@ final class LayoutParityTests: XCTestCase {
     /// GTK keeps GNOME's own button and menu button (34 pixels tall, libadwaita's padding and the system font), where
     /// macOS's are 24 tall with its own bezel and font, so every frame beside or around one moves.
     private static let gnomeControlSizeReason = "GNOME's own button and menu button size: 34 tall with libadwaita's padding and the system font, where macOS's are 24 tall with its bezel"
+
+    /// GTK draws a TabView as GNOME does, a view switcher bar above the selected tab (46 tall), where macOS puts a
+    /// segmented control on the top edge of an inset box (the tab's content 27 from the top, 3 from the sides and bottom).
+    private static let gnomeTabBarReason = "GNOME's view switcher bar above the tab (its content 46 down, full width), where macOS centers a segmented control on the top edge of an inset box (27 down, 3 in from the sides and bottom)"
 
     /// In SwiftUI each child of a Group in a lazy grid takes a cell of its own, the Group's modifiers
     /// applying to each (measured on iOS and macOS, lazyvgrid-group-*); GTK's grid puts the Group's

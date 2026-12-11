@@ -25,6 +25,7 @@
 
     --aui-window-background: #ececec;
     --aui-control-background: #ffffff;
+    --aui-segment-selected: #ffffff;              /* a segmented control's selected segment (macOS) */
     --aui-control-border: #d2d2d7;
     --aui-control-radius: 6px;
     --aui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--aui-color-accent) 35%, transparent);
@@ -80,6 +81,7 @@
         --aui-color-secondary: #98989d;
         --aui-window-background: #2d2d2d;
         --aui-control-background: #1d1d1f;
+        --aui-segment-selected: #636366;          /* lighter than its capsule in dark mode, as on macOS */
         --aui-control-border: #48484a;
 
         /* ---- Apple semantic colors (dark values) ----
@@ -898,6 +900,62 @@
 }
 .aui-tabview-sidebar.aui-tabview-compact .aui-tabview-content { flex: 1; padding-top: 0; padding-bottom: 10px; padding-left: 0; }
 
+/* On desktop a TabView is macOS's: a segmented control of the tab titles (no icons) centered on the top edge of a
+   light gray rounded box that holds the selected tab (measured on macOS 27, a TabView 400 wide: the control 24 tall
+   from 1.5 above the TabView's top, each segment its title plus 18 on each side, the selected one white and inset 2;
+   the box from 10 down with a 1-pixel border; the tab's content 27 from the top and 3 from the sides and bottom,
+   centered). Compact width keeps the strip. The gray tones mix the text color into the background, so they follow
+   dark mode. */
+@media not (max-width: 480px) {
+    /* The control stays in the flow, so a TabView is at least as wide as it (as the strip made it); its margins pull it
+       1.5 above the TabView's top and the box up to 10 below it. */
+    .aui-tabview:not(.aui-tabview-sidebar) > .aui-tabbar {
+        position: relative;
+        align-self: center;
+        max-width: 100%;
+        margin: -1.5px 0 -12.5px;
+        flex-shrink: 0;
+        box-sizing: border-box;
+        height: 24px;
+        padding: 2px;
+        gap: 0;
+        border-bottom: none;
+        border-radius: 7px;
+        background: color-mix(in srgb, var(--aui-color-primary) 9%, var(--aui-background));
+        z-index: 1;
+    }
+    .aui-tabview:not(.aui-tabview-sidebar) > .aui-tabbar > .aui-tab {
+        color: var(--aui-color-primary);
+        border: none;
+        margin: 0;
+        height: 20px;
+        min-height: 0; /* not the coarse pointer's touch target, which would spill out of the 24-tall capsule */
+        padding: 0 18px;
+        border-radius: 5px;
+        min-width: 0;
+        flex: 0 1 auto;
+        white-space: nowrap;
+    }
+    .aui-tabview:not(.aui-tabview-sidebar) > .aui-tabbar > .aui-tab > .aui-tab-icon { display: none; }
+    .aui-tabview:not(.aui-tabview-sidebar) > .aui-tabbar > .aui-tab > .aui-tab-title { overflow: hidden; text-overflow: ellipsis; }
+    /* Only the title gives way in a crowded control; a badge keeps its bubble. */
+    .aui-tabview:not(.aui-tabview-sidebar) > .aui-tabbar > .aui-tab > .aui-tab-badge { flex-shrink: 0; }
+    .aui-tabview:not(.aui-tabview-sidebar) > .aui-tabbar > .aui-tab-selected {
+        background: var(--aui-segment-selected);
+        box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.15);
+    }
+    /* The keyboard focus ring, which the selected segment's shadow above would otherwise hide (the focused segment is
+       always the selected one). */
+    .aui-tabview:not(.aui-tabview-sidebar) > .aui-tabbar > .aui-tab:focus-visible { box-shadow: var(--aui-focus-ring); }
+    .aui-tabview:not(.aui-tabview-sidebar) > .aui-tabview-content {
+        box-sizing: border-box;
+        padding: 16px 2px 2px;
+        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 8.5%, var(--aui-background));
+        border-radius: 5px;
+        background: color-mix(in srgb, var(--aui-color-primary) 3.5%, var(--aui-background));
+    }
+}
+
 /* ---- Menu ---- */
 
 /* A pull-down: a <button> trigger styled like a Button, with the item list a
@@ -1671,7 +1729,8 @@
      and drop to 0 when the view is larger than the pane, so a tall view still starts at the top and scrolls, where
      centering the flex items would push its top out of reach. An inline margin keeps a view that does not fill the
      width at its own width, where the column would stretch it.
-   A view fills a way when it is marked aui-expands-* or is a frame with an infinite maximum (aui-fill-*); a
+   A view fills a way when it is marked aui-expands-* or is a frame with an infinite maximum (aui-fill-*), and a bare
+   shape or Color (aui-shape) fills both, as it fills any proposal (macOS 27: a Color in a tab fills it); a
    LoadableView fills as the view it loaded does (its wrapper carries no class of its own). The split view's back
    button keeps its place at the top leading corner.
    Every pane is a flex column; a hidden pane or detail node has an inline display: none, which wins. The sidebar of
@@ -1679,19 +1738,19 @@
    rows stack from the top at the pane's width. */
 :is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) { display: flex; flex-direction: column; }
 .aui-nav-split-sidebar[role="listbox"] { display: block; }
-:is(.aui-nav-stack-body, .aui-tab-panel) > :is(.aui-expands-h, .aui-fill-height, .aui-searchable, .aui-toolbar-host) { flex: 1 1 auto; min-height: 0; }
-:is(.aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-expands-h, .aui-fill-height, .aui-searchable, .aui-toolbar-host) { flex: 1 0 auto; }
+:is(.aui-nav-stack-body, .aui-tab-panel) > :is(.aui-expands-h, .aui-fill-height, .aui-searchable, .aui-toolbar-host, .aui-shape) { flex: 1 1 auto; min-height: 0; }
+:is(.aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-expands-h, .aui-fill-height, .aui-searchable, .aui-toolbar-host, .aui-shape) { flex: 1 0 auto; }
 :is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host
     > .aui-toolbar-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :is(.aui-expands-h, .aui-fill-height, .aui-searchable),
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-searchable > :is(.aui-expands-h, .aui-fill-height),
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > .aui-searchable > :is(.aui-expands-h, .aui-fill-height) { flex: 1 1 auto; min-height: 0; }
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :not(.aui-toolbar-host, .aui-searchable, .aui-nav-split-back):not(.aui-expands-h, .aui-fill-height, .aui-loadable:has(> .aui-expands-h, > .aui-fill-height)),
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :not(.aui-searchable):not(.aui-expands-h, .aui-fill-height, .aui-loadable:has(> .aui-expands-h, > .aui-fill-height)),
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > :not(.aui-search-bar, .aui-expands-h, .aui-fill-height, .aui-loadable:has(> .aui-expands-h, > .aui-fill-height)) { margin-block: auto; }
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :not(.aui-toolbar-host, .aui-searchable, .aui-nav-split-back):not(.aui-expands-w, .aui-fill-width, .aui-loadable:has(> .aui-expands-w, > .aui-fill-width)),
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :not(.aui-searchable):not(.aui-expands-w, .aui-fill-width, .aui-loadable:has(> .aui-expands-w, > .aui-fill-width)),
-:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > :not(.aui-search-bar, .aui-expands-w, .aui-fill-width, .aui-loadable:has(> .aui-expands-w, > .aui-fill-width)) { margin-inline: auto; }
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :is(.aui-expands-h, .aui-fill-height, .aui-searchable, .aui-shape),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-searchable > :is(.aui-expands-h, .aui-fill-height, .aui-shape),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > .aui-searchable > :is(.aui-expands-h, .aui-fill-height, .aui-shape) { flex: 1 1 auto; min-height: 0; }
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :not(.aui-toolbar-host, .aui-searchable, .aui-nav-split-back):not(.aui-expands-h, .aui-fill-height, .aui-shape, .aui-loadable:has(> .aui-expands-h, > .aui-fill-height)),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :not(.aui-searchable):not(.aui-expands-h, .aui-fill-height, .aui-shape, .aui-loadable:has(> .aui-expands-h, > .aui-fill-height)),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > :not(.aui-search-bar, .aui-expands-h, .aui-fill-height, .aui-shape, .aui-loadable:has(> .aui-expands-h, > .aui-fill-height)) { margin-block: auto; }
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :not(.aui-toolbar-host, .aui-searchable, .aui-nav-split-back):not(.aui-expands-w, .aui-fill-width, .aui-shape, .aui-loadable:has(> .aui-expands-w, > .aui-fill-width)),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > :not(.aui-searchable):not(.aui-expands-w, .aui-fill-width, .aui-shape, .aui-loadable:has(> .aui-expands-w, > .aui-fill-width)),
+:is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > :not(.aui-search-bar, .aui-expands-w, .aui-fill-width, .aui-shape, .aui-loadable:has(> .aui-expands-w, > .aui-fill-width)) { margin-inline: auto; }
 /* A frame with a finite maximum (aui-cap-*) grows up to it, as in a VStack, and the margins above center it. */
 :is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-cap-width,
 :is(.aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail) > .aui-toolbar-host > .aui-toolbar-body > .aui-cap-width,

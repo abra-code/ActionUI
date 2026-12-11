@@ -23,13 +23,14 @@ test("every pane is a column; a hidden pane keeps its inline display: none", () 
 });
 
 test("a view that fills its height fits a page or a tab, and fills at least a split view's scrolling pane", () => {
-    // A frame with an infinite maximum height (aui-fill-height) fills as a view marked aui-expands-h does.
-    assert.match(css, /:is\(\.aui-nav-stack-body, \.aui-tab-panel\) > :is\(\.aui-expands-h, \.aui-fill-height, \.aui-searchable, \.aui-toolbar-host\) \{ flex: 1 1 auto; min-height: 0; \}/);
-    assert.match(css, /:is\(\.aui-nav-split-sidebar, \.aui-nav-split-content, \.aui-nav-split-detail\) > :is\(\.aui-expands-h, \.aui-fill-height, \.aui-searchable, \.aui-toolbar-host\) \{ flex: 1 0 auto; \}/);
+    // A frame with an infinite maximum height (aui-fill-height) fills as a view marked aui-expands-h does, and so does a
+    // bare shape or Color (aui-shape), which fills any proposal.
+    assert.match(css, /:is\(\.aui-nav-stack-body, \.aui-tab-panel\) > :is\(\.aui-expands-h, \.aui-fill-height, \.aui-searchable, \.aui-toolbar-host, \.aui-shape\) \{ flex: 1 1 auto; min-height: 0; \}/);
+    assert.match(css, /:is\(\.aui-nav-split-sidebar, \.aui-nav-split-content, \.aui-nav-split-detail\) > :is\(\.aui-expands-h, \.aui-fill-height, \.aui-searchable, \.aui-toolbar-host, \.aui-shape\) \{ flex: 1 0 auto; \}/);
 });
 
 test("a toolbar host and a search field always fill the pane and pass its height on to the filling view", () => {
-    const fills = ":is(.aui-expands-h, .aui-fill-height)";
+    const fills = ":is(.aui-expands-h, .aui-fill-height, .aui-shape)";
     assert.match(css, new RegExp(`${escape(PANES)} > \\.aui-toolbar-host\\s+> \\.aui-toolbar-body \\{ flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; \\}`));
     assert.match(css, new RegExp(`${escape(`${PANES} > .aui-searchable > ${fills},`)}\\n`));
     assert.match(css, new RegExp(escape(`${PANES} > .aui-toolbar-host > .aui-toolbar-body > .aui-searchable > ${fills} { flex: 1 1 auto; min-height: 0; }`)));
@@ -41,7 +42,7 @@ test("a toolbar host and a search field always fill the pane and pass its height
 // holding such a view; the split view's back button is never centered.
 test("a view that does not fill is centered in a pane, bare, in a toolbar host or under a search field", () => {
     for (const [axis, fill, margin] of [["h", "height", "margin-block"], ["w", "width", "margin-inline"]]) {
-        const fills = `.aui-expands-${axis}, .aui-fill-${fill}, .aui-loadable:has(> .aui-expands-${axis}, > .aui-fill-${fill})`;
+        const fills = `.aui-expands-${axis}, .aui-fill-${fill}, .aui-shape, .aui-loadable:has(> .aui-expands-${axis}, > .aui-fill-${fill})`;
         assert.match(css, new RegExp(`${escape(`${PANES} > :not(.aui-toolbar-host, .aui-searchable, .aui-nav-split-back):not(${fills}),`)}\\n`));
         assert.match(css, new RegExp(`${escape(`${PANES} > .aui-toolbar-host > .aui-toolbar-body > :not(.aui-searchable):not(${fills}),`)}\\n`));
         assert.match(css, new RegExp(escape(`${PANES} > :is(.aui-searchable, .aui-toolbar-host > .aui-toolbar-body > .aui-searchable) > :not(.aui-search-bar, ${fills}) { ${margin}: auto; }`)));
