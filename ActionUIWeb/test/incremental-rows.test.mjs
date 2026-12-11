@@ -50,6 +50,14 @@ function build(raw, innerClass) {
 
 const TEXT_TEMPLATE = { type: "Text", properties: { text: "$1" } };
 
+// The `index`-th node with `tag` under `node`, depth first.
+function findByTag(node, tag, index) {
+    const hits = [];
+    const walk = (n) => { if (n?.tagName === tag) hits.push(n); for (const child of n?.children ?? []) walk(child); };
+    walk(node);
+    return hits[index];
+}
+
 // ---- RowDiff (pure) ----
 
 test("commonRowPrefix: an append keeps the whole old prefix", () => {
@@ -65,6 +73,45 @@ test("rowsEqual: shallow per-column compare", () => {
     assert.ok(rowsEqual(["a", "b"], ["a", "b"]));
     assert.ok(!rowsEqual(["a"], ["a", "b"]));
     assert.ok(!rowsEqual(["a", "b"], ["a", "c"]));
+});
+
+// ---- VStack template repeater (VStack.swift has one too) ----
+
+test("VStack template: one instance per row, substituted; static children are ignored; rows can be cleared", () => {
+    const { model, inner } = build(
+        { type: "VStack", id: 210, properties: { spacing: 6 }, template: TEXT_TEMPLATE,
+          children: [{ type: "Text", properties: { text: "static" } }] }, "aui-vstack");
+    assert.equal(inner.children.length, 0, "no rows until the host sets them");
+    assert.deepEqual(model.getElementState(210, "content"), [], "the row store starts empty");
+    model.setElementState(210, "content", [["a"], ["b"]]);
+    assert.deepEqual(inner.children.map((c) => c.textContent), ["a", "b"]);
+    const firstBefore = inner.children[0];
+    model.setElementState(210, "content", [["a"], ["b"], ["c"]]);
+    assert.equal(inner.children[0], firstBefore, "the unchanged prefix instance was not rebuilt");
+    model.setElementState(210, "content", []);
+    assert.equal(inner.children.length, 0);
+});
+
+test("VStack template: a Button in a row fires with the VStack's id and the row index", () => {
+    const { model, inner, dispatched } = build(
+        { type: "VStack", id: 211, template: { type: "Button", properties: { title: "$1", actionID: "row.tap" } } }, "aui-vstack");
+    model.setElementState(211, "content", [["a"], ["b"]]);
+    findByTag(inner, "BUTTON", 1).fire("click");
+    assert.deepEqual(dispatched.filter((d) => d.id === "row.tap").map((d) => [d.viewID, d.idx]), [[211, 1]]);
+});
+
+test("VStack template: rows that fill the width make the VStack and its HStack fill it, as static children do", () => {
+    const fillingRow = { type: "HStack", children: [{ type: "Text", properties: { text: "$1" } }, { type: "Spacer" }] };
+    const { model, inner } = build(
+        { type: "HStack", children: [{ type: "VStack", id: 212, template: fillingRow }, { type: "Text", properties: { text: "x" } }] },
+        "aui-vstack");
+    const outer = inner.parentNode;
+    assert.ok(!hasClass(inner, "aui-expands-w"), "no rows yet: nothing fills");
+    model.setElementState(212, "content", [["a"], ["b"]]);
+    assert.ok(hasClass(inner, "aui-expands-w"), "the VStack's extent pass runs again for the new rows");
+    assert.ok(hasClass(outer, "aui-expands-w"), "and its parent's");
+    model.setElementState(212, "content", []);
+    assert.ok(!hasClass(inner, "aui-expands-w"), "cleared rows: nothing fills again");
 });
 
 // ---- LazyVStack template repeater ----

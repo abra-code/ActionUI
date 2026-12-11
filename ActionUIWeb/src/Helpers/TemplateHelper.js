@@ -2,8 +2,8 @@
 // Web analog of ActionUI/Core/Helpers/TemplateHelper.swift (and the Android
 // Helpers/TemplateHelper.kt).
 //
-// When a container (List now; later Section) declares a `template` subview
-// instead of `children`, it renders one instance of the template per row in
+// When a container (List, VStack, the lazy stacks and grids) declares a `template`
+// subview instead of `children`, it renders one instance of the template per row in
 // states["content"] ([[String]], set via the rows API). String properties in the
 // template carry 1-based column references substituted per row:
 //
@@ -46,6 +46,7 @@
 import { ActionUIElement } from "../Common/ActionUIElement.js";
 import { buildElementView } from "../Common/ActionUIRegistry.js";
 import { commonRowPrefix } from "./RowDiff.js";
+import { refreshExpansion } from "../Common/ModifierResolver.js";
 
 const COLUMN_REF = /\$(\d+)/g;
 const SINGLE_COLUMN_REF = /^\$(\d+)$/;
@@ -178,7 +179,7 @@ export function buildTemplateRow(template, row, rowIndex, parentID, ctx) {
 // Wires a container's `template` data-driven mode: one substituted template
 // instance per row in states["content"] (set via the rows API). The container
 // `node` keeps its own layout (flex / grid); the instances are its direct children.
-// Used by the Lazy stacks/grids (List has its own selectable variant in
+// Used by VStack and the lazy stacks and grids (List has its own selectable variant in
 // buildDataRows). valueType stays none - the rows live in the "content" state, not
 // the value. Returns `node`.
 //
@@ -202,6 +203,9 @@ export function renderTemplateRows(node, element, template, ctx) {
             instances.push(instance);
         }
         rows = next;
+        // The extent marks made when the container was built (with no rows) no longer hold, here and up the tree, as
+        // after a run-time insert (InsertionHelper): a VStack of rows that fill the width must fill it too.
+        refreshExpansion(node);
     };
     if (element.id > 0) {
         ctx.model.bindState(element.id, {

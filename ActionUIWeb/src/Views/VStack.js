@@ -2,12 +2,16 @@
 // Web analog of ActionUI/Views/VStack.swift (PoC subset).
 //
 // Properties: spacing (Number → CSS gap), alignment (leading|center|trailing →
-// cross-axis align-items). Layout mapping: VStack → flexbox column.
+// cross-axis align-items). Layout mapping: VStack → flexbox column. Like VStack.swift,
+// it also has the data-driven `template` mode (one substituted instance per
+// states["content"] row, set via the rows API), as LazyVStack and List do - see
+// Helpers/TemplateHelper.renderTemplateRows.
 
 import { register } from "../Common/ActionUIRegistry.js";
 import { COLUMN_ALIGN, StackAxis } from "../Common/StackAxis.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
+import { renderTemplateRows } from "../Helpers/TemplateHelper.js";
 
 // Mirrors VStack.swift validateProperties (warning text included verbatim).
 function validateProperties(properties, logger) {
@@ -31,6 +35,9 @@ function validateProperties(properties, logger) {
 register("VStack", {
     valueType: "none",
     insertableContainers: { children: ContainerShape.FLAT },
+    // The row store for the data-driven `template` mode (empty until a host
+    // setElementRows); mirrors VStack.swift's states["content"].
+    initialStates: () => ({ content: [] }),
     validateProperties,
     buildView: (element, properties, ctx) => {
         const node = document.createElement("div");
@@ -40,6 +47,9 @@ register("VStack", {
         node.style.gap = `${properties.spacing ?? 0}px`;
         // SwiftUI VStack default alignment is .center.
         node.style.alignItems = COLUMN_ALIGN[properties.alignment] ?? "center";
+        // A `template` takes precedence over static children, as in VStack.swift.
+        const template = element.template();
+        if (template) return renderTemplateRows(node, element, template, ctx);
         buildFlatChildren(node, element, ctx);
         return node;
     },

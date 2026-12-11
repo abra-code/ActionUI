@@ -21,7 +21,7 @@ before(async () => {
 
 const build = (type, properties) => {
     const ctx = { logger: makeLogger(), build: () => document.createElement("div"), model: {} };
-    return getConstruction(type).buildView({ type, id: 0, properties, children: () => [] }, properties, ctx);
+    return getConstruction(type).buildView({ type, id: 0, properties, children: () => [], template: () => null }, properties, ctx);
 };
 
 test("a VStack given no spacing has none; given one, that gap", () => {
