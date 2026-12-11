@@ -74,6 +74,8 @@
     /* Opaque layered surfaces (macOS window/content tones). */
     --aui-background: #ffffff;                        /* the content/control surface */
     --aui-background-secondary: #f2f2f7;              /* iOS secondarySystemBackground */
+    --aui-grouped-background: #f2f2f7;                /* iOS systemGroupedBackground: behind a phone Form's cards */
+    --aui-grouped-card: #ffffff;                      /* iOS secondarySystemGroupedBackground: a phone Form's card */
     --aui-background-tertiary: #e9e9ee;               /* iOS tertiarySystemBackground */
     --aui-background-quaternary: #deded5;             /* a 4th grouped step */
 
@@ -130,6 +132,8 @@
 
         --aui-background: #1d1d1f;
         --aui-background-secondary: #2c2c2e;          /* iOS dark secondarySystemBackground */
+        --aui-grouped-background: #000000;            /* iOS dark systemGroupedBackground */
+        --aui-grouped-card: #1c1c1e;                  /* iOS dark secondarySystemGroupedBackground */
         --aui-background-tertiary: #3a3a3c;           /* iOS dark tertiarySystemBackground */
         --aui-background-quaternary: #48484a;
 
@@ -716,21 +720,57 @@
     .aui-labeled-content.aui-labeled-content > .aui-group > :is(.aui-spacer, .aui-spacer-leading, .aui-spacer-trailing) { margin-inline: 0; }
     .aui-labeled-content-title.aui-labeled-content-title { flex: none; }
 
-    /* Inset-grouped Form (the iOS phone idiom): a Form renders its Sections as
-       rounded, subtly-filled cards instead of a flat stack, so grouped rows read as
-       a unit, in the same fill as a GroupBox card (with a larger inset). Wider gaps
-       separate the groups. Desktop keeps the flat macOS-style stack. The section
-       header sits at the card's top here; a faithful header-above-the-card layout
-       would need a row wrapper in Section.js (a later refinement). A List is already
-       a rounded card, so it needs nothing. */
-    .aui-form { gap: 18px; }
-    .aui-form > .aui-section {
-        border: 1px solid var(--aui-control-border);
-        border-radius: 10px;
-        padding: 2px 12px 10px;
-        background: color-mix(in srgb, var(--aui-color-gray) 7%, transparent);
+    /* The iOS inset-grouped Form (measured on iOS 26: form-rows-hug, form-text-row-spacing, form-section-spacer): a
+       grid over the grouped background, scrolling, its rows' content 36 from either edge (cards 16 in, rows 20 inside
+       them). ModifierResolver.placePhoneFormRows lists the tracks: a 35 gap before each group, a Section's header, and
+       a track per row, the row 15 from its top and bottom (more for a short row: a row is at least 52) and centered,
+       and 35 at the end where there is room. Each group's card is a
+       pseudo-element behind its rows: a Section's ::before (a Section here is display: contents, so its ::before is
+       one of the grid's items), the Form's ::before and ::after for the first and the last run of rows outside a
+       Section. */
+    .aui-form.aui-form {
+        display: grid;
+        grid-template-columns: [card-start] 20px [content-start] minmax(0, 1fr) [content-end] 20px [card-end];
+        grid-template-rows: var(--aui-form-phone-rows, none);
+        grid-auto-rows: min-content;
+        align-content: start;
+        gap: 0;
+        padding: 0 16px;
+        background: var(--aui-grouped-background);
+        overflow-y: auto;
+        overflow-x: hidden;
     }
-    .aui-form > .aui-section > .aui-section-header { padding-top: 10px; }
+    .aui-form .aui-form-contents.aui-form-contents { display: contents; }
+    .aui-form .aui-form-row.aui-form-row {
+        grid-column: content;
+        grid-row: var(--aui-form-line, auto);
+        margin: var(--aui-form-row-pad, 15px) 0;
+        align-self: center;
+        justify-self: start;
+    }
+    /* At least 22 tall, so 52 with its margins (a row of a set height under 22, a Divider among them, gets larger
+       margins instead, and a bare shape draws its own box). An HStack centers its content in the extra height. */
+    .aui-form .aui-form-row.aui-form-row:not(.aui-box-fixed-h, .aui-shape, [style*="--aui-form-row-pad"]) { min-height: 22px; }
+    .aui-form .aui-form-row.aui-form-row:is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider, .aui-labeled-content) { justify-self: stretch; }
+    /* A Section's header is above its card, not a row of it (placeFormRows marks it as a row for the desktop Form). Only
+       a Section of the Form's own (aui-form-contents), not one in a row's stack. */
+    .aui-form .aui-form-contents > .aui-section-header.aui-section-header.aui-section-header { grid-column: content; grid-row: var(--aui-form-line, auto); align-self: end; margin: 0; min-height: 0; padding: 0 0 7px; }
+    .aui-form[style*="--aui-form-card-first"]::before,
+    .aui-form[style*="--aui-form-card-last"]::after,
+    .aui-form .aui-section[style*="--aui-form-card"]::before {
+        content: "";
+        grid-column: card;
+        align-self: stretch;
+        justify-self: stretch;
+        border-radius: 10px;
+        background: var(--aui-grouped-card);
+    }
+    .aui-form[style*="--aui-form-card-first"]::before { grid-row: var(--aui-form-card-first); }
+    /* Painted in order: a card before its rows (the Form's ::after is moved first). */
+    .aui-form[style*="--aui-form-card-last"]::after { grid-row: var(--aui-form-card-last); order: -1; }
+    .aui-form .aui-section[style*="--aui-form-card"]::before { grid-row: var(--aui-form-card); }
+    /* It scrolls, so in a VStack it shares from 0 as a List does, not from its rows' height (iOS: form-rows-hug). */
+    .aui-vstack > .aui-form, .aui-vstack > .aui-group > .aui-form { flex-basis: 0; }
 }
 
 /* Desktop Form (macOS 27, measured: form-rows-hug, form-empty-control-title, form-title-on-content-bottom,
@@ -743,7 +783,7 @@
         display: grid;
         grid-template-columns: [content] auto;
         grid-template-rows: var(--aui-form-rows, none);
-        grid-auto-rows: auto;
+        grid-auto-rows: min-content;
         justify-items: start;
         align-items: start;
         align-content: start;

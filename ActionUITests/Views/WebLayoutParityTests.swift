@@ -128,7 +128,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// A fixture that starts to match fails the test until it is removed here. The causes, found with this test:
     /// - contentunavailable: a ContentUnavailableView takes an even share of a row 1000 wide on iOS (500), where the web's takes what its sibling leaves
     /// - disclosure: a DisclosureGroup's title row and its children's indent are iOS's (a 17-point title row; children 20 in), also in an inset-grouped Form or List
-    /// - form: iOS's inset-grouped Form (rows 36 in from the edges, the first row 51 down, rows at least 44 tall, sections apart) where the web's phone Form keeps the macOS row placement
+    /// - form: a titled row in a Form keeps the web's stacked LabeledContent (an empty title still takes a line above the content), where iOS puts the title beside its content and a filling content after it; and a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
     /// - groupbox: iOS pads a GroupBox's content by 16 (macOS 5), and a GroupBox in an HStack takes an even share
     /// - labeled: the web stacks a LabeledContent's title above its content at compact width, where iOS keeps them side by side (the title wraps)
     /// - lazygrid: as on desktop (knownDifferences)
@@ -145,19 +145,9 @@ final class WebLayoutParityTests: XCTestCase {
         "disclosure-title-row": "disclosure",
         "disclosure-vstack-children": "disclosure",
         "disclosure-vstack-spacer": "disclosure",
-        "form-empty-control-title": "form",
-        "form-empty-text-field-title": "form",
         "form-filling-row": "form",
-        "form-hidden-labels-no-column": "form",
         "form-long-title-column": "form",
         "form-long-title-wider-content-row": "form",
-        "form-nested-title-in-hstack": "form",
-        "form-nested-titles-average": "form",
-        "form-rows-hug": "form",
-        "form-section-spacer": "form",
-        "form-sections-add-no-space": "form",
-        "form-spacer-row": "form",
-        "form-text-row-spacing": "form",
         "form-title-on-content-bottom": "form",
         "form-titled-rows-on-baselines": "form",
         "groupbox-capped-hstack": "groupbox",

@@ -563,6 +563,7 @@ function relayoutForSizeClass() {
     const compact = isCompactWidth();
     for (const form of document.querySelectorAll?.(".aui-form") ?? []) {
         form.classList.toggle("aui-expands-w", compact);
+        form.classList.toggle("aui-expands-h", compact);
         refreshExpansion(form);
     }
     for (const labeled of document.querySelectorAll?.(".aui-labeled-content") ?? []) refreshExpansion(labeled);
@@ -601,9 +602,10 @@ function greedyAxes(type, properties) {
     if (GREEDY_BOTH.has(type)) return [true, true];
     if (GREEDY_WIDTH.has(type)) return [true, false];
     if (GREEDY_HEIGHT.has(type)) return [false, true];
-    // A Form fills the width on a phone, an iOS inset-grouped list; on macOS it hugs its rows unless one fills (measured
-    // on macOS 27, form-rows-hug), as a VStack does (placeFormRows).
-    if (type === "Form") return [isCompactWidth(), false];
+    // A Form fills its proposal on a phone, an iOS inset-grouped list that scrolls (measured on iOS: form-rows-hug, a Form
+    // and a Color in a VStack 200 tall are 100 and 100); on macOS it hugs its rows unless one fills (measured on macOS
+    // 27, form-rows-hug), as a VStack does (placeFormRows).
+    if (type === "Form") return [isCompactWidth(), isCompactWidth()];
     if (type === "ProgressView") {
         // A bar fills the width; SwiftUI's automatic style draws a spinner of its content size
         // (62 x 53 with a title, measured on macOS 27) while there is no progress.
@@ -861,7 +863,7 @@ function capByContent(node, a, extents, inset) {
 // the Form's (its header one of them), and a Spacer row takes the height the Form has to spare. So the Form is a CSS
 // grid on a desktop width (theme.css): each row is marked here, a titled row a subgrid across both columns, and the
 // rows' track sizes are listed in --aui-form-rows, a Spacer's flexible. Called by markExpansion, so again after a
-// view is inserted or removed. A phone width keeps the iOS inset-grouped column, which ignores the marks.
+// view is inserted or removed. A phone lays the same rows out as iOS's inset-grouped list (placePhoneFormRows).
 const FORM_TITLES = ["aui-labeled-content-title", "aui-field-label"];
 function formRows(node) {
     const rows = [];
@@ -950,6 +952,73 @@ function placeFormRows(form) {
         : capped(row) && row.classList.contains("aui-form-row-titled") ? `minmax(max-content, calc(${capOf(row)} * var(--aui-form-row-caps, 1)))`
         : "auto"));
     form.style.setProperty("--aui-form-rows", tracks.length > 0 ? tracks.join(" ") : "none");
+    placePhoneFormRows(form);
+}
+
+// On a phone a Form is iOS's inset-grouped list (measured on iOS 26: form-rows-hug, form-text-row-spacing,
+// form-section-spacer): its rows are in groups 35 apart, the first 35 from the top; a Section is a group, and so is each
+// run of rows outside a Section. A row is at least 52 tall, its content 15 from its top and bottom and centered: a
+// row of a set height under 22 gets the margins that make it 52 here, and every other row has a minimum height of 22
+// (theme.css), so a row is 52 also in a Form that scrolls, where its track has no room to grow. Each
+// group is a rounded card behind its rows. theme.css lays the Form out as a grid with the tracks listed here in
+// --aui-form-phone-rows: a 35 gap before each group, the Section's header, then a track per row. Each row and header
+// gets its line (--aui-form-line), and each card the lines it spans (--aui-form-card on a Section; the Form's own
+// ::before and ::after draw the cards of the first and the last run of rows outside a Section, so a run between two
+// Sections has none). The variables are set at every size; only the phone's rules read them.
+function placePhoneFormRows(form) {
+    const groups = [];
+    const loose = () => {
+        const last = groups[groups.length - 1];
+        if (last?.section === null) return last;
+        const group = { section: null, header: null, rows: [] };
+        groups.push(group);
+        return group;
+    };
+    const shown = (row) => !isEmptyView(row) && row.style?.display !== "none";
+    const visit = (node) => {
+        for (const child of node.children) {
+            if (child.classList.contains("aui-overlay")) continue;
+            if (child.classList.contains("aui-section")) {
+                const header = [...child.children].find((c) => c.classList.contains("aui-section-header")) ?? null;
+                groups.push({ section: child, header, rows: formRows(child).filter((row) => row !== header && shown(row)) });
+            } else if (child.classList.contains("aui-group")) {
+                visit(child);
+            } else if (shown(child)) {
+                loose().rows.push(child);
+            }
+        }
+    };
+    visit(form);
+    const tracks = [];
+    const cards = [];
+    for (const group of groups) {
+        tracks.push("35px");
+        if (group.header) {
+            tracks.push("min-content");
+            group.header.style.setProperty("--aui-form-line", String(tracks.length));
+        }
+        const first = tracks.length + 1;
+        for (const row of group.rows) {
+            tracks.push("min-content");
+            row.style.setProperty("--aui-form-line", String(tracks.length));
+            // A row of a set height under 22 takes more than 15 above and below, so it is 52 (theme.css gives every
+            // other row a minimum height of 22 instead, which would stretch it). Its height is its recorded extent: a
+            // frame's, also with padding, or a stack's of such views; a Divider is a 1-point line.
+            const extent = extentOf(row, "h", StackAxis.Vertical);
+            const height = row.classList.contains("aui-divider") ? 1 : extent.kind === "fixed" ? extent.value : NaN;
+            row.style.setProperty("--aui-form-row-pad", height < 22 ? `${(52 - height) / 2}px` : "");
+        }
+        const span = group.rows.length > 0 ? `${first} / ${tracks.length + 1}` : null;
+        // An empty value takes the property off.
+        if (group.section) group.section.style.setProperty("--aui-form-card", span ?? "");
+        else if (span) cards.push(span);
+    }
+    form.style.setProperty("--aui-form-card-first", cards[0] ?? "");
+    form.style.setProperty("--aui-form-card-last", cards.length > 1 ? cards[cards.length - 1] : "");
+    // 35 below the last group too, where the Form has the room: a scrolling Form's height is its frame's, and
+    // padding would make the rows share less than that.
+    if (tracks.length > 0) tracks.push("minmax(0, 35px)");
+    form.style.setProperty("--aui-form-phone-rows", tracks.length > 0 ? tracks.join(" ") : "none");
 }
 
 // Rows of a Form are 8 apart, less where a row's edge holds text (measured on macOS 27: form-text-row-spacing and

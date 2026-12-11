@@ -317,7 +317,7 @@ points in uncommon arrangements.
 
 There, SwiftUI on iOS is the reference: the same test renders each fixture in the compact size class and checks it against the iOS recordings (`../LayoutParity/expected-ios/`). The phone layout is newer than the desktop one, and these differences remain:
 
-- **A Form** keeps the macOS row placement, where iOS insets its grouped rows 36 points from the edges, starts the first row 51 down and makes each row at least 44 tall.
+- **A Form** is iOS's inset-grouped list (cards 16 points in, rows 20 inside them and at least 52 tall, groups 35 apart), but its titled rows keep the stacked LabeledContent described below, its rows have no separator lines, and a run of rows outside a Section that is neither the first nor the last has no card.
 - **A LabeledContent** puts its title above its content, where iOS keeps them side by side and wraps a long title.
 - **A GroupBox** pads its content by 5 points as on macOS, where iOS pads it by 16, and in an HStack takes what its sibling leaves where iOS gives it an even share.
 - **A DisclosureGroup** has macOS's title row and indent, where iOS's title row is a 17-point line and its children are 20 points in.
