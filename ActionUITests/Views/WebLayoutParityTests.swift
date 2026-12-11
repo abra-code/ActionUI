@@ -133,7 +133,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - labeled: the web stacks a LabeledContent's title above its content at compact width, where iOS keeps them side by side (the title wraps)
     /// - lazygrid: as on desktop (knownDifferences)
     /// - table: an empty Table fills its stack's free height on iOS, and a Table in an HStack takes no share of the row
-    /// - type: a Text's width is iOS's 17-point body text, the web's 13
+    /// - textfield: iOS's default TextField style is plain, a 17-point line 22 tall with no border or padding, where the web's field keeps its bordered box (28 tall)
     private static let compactKnownDifferences: [String: String] = [
         "contentunavailable-in-vstack": "contentunavailable",
         "contentunavailable-padding": "contentunavailable",
@@ -160,7 +160,6 @@ final class WebLayoutParityTests: XCTestCase {
         "form-text-row-spacing": "form",
         "form-title-on-content-bottom": "form",
         "form-titled-rows-on-baselines": "form",
-        "grid-long-text-beside-flexible": "type",
         "groupbox-capped-hstack": "groupbox",
         "groupbox-capped-vstack": "groupbox",
         "groupbox-fills": "groupbox",
@@ -183,6 +182,7 @@ final class WebLayoutParityTests: XCTestCase {
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "table-empty-in-vstack": "table",
         "table-empty-padded-in-vstack": "table",
+        "textfield-own-background-height": "textfield",
     ]
 
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.

@@ -102,6 +102,8 @@ setSizeClass("compact");  // lay out as on an iPhone; "regular" as on a Mac; nul
 
 The windows already presented follow at once, as they do when the screen crosses the compact width.
 
+Text takes the platform's sizes: on a desktop width macOS's (body 13 points), on a phone iOS's standard Dynamic Type sizes (body 17, headline 17 semibold, title 28, large title 34, footnote 13, caption 12). The theme keeps them in `--aui-font-size-*` variables, which a host's stylesheet can change: the desktop sizes on `:root`, the phone sizes on `.aui-size-compact` (the window's container sets those, so a phone does not see a change made on `:root`).
+
 ## What is implemented
 
 - **Core** (`src/Common/`): element parsing with negative-ID generation and
@@ -321,7 +323,7 @@ There, SwiftUI on iOS is the reference: the same test renders each fixture in th
 - **A DisclosureGroup** has macOS's title row and indent, where iOS's title row is a 17-point line and its children are 20 points in.
 - **A ContentUnavailableView** takes what its sibling leaves in a wide row, where iOS gives it an even share.
 - **A Table** that is empty keeps its rows' height, where iOS fills the stack's free height, and in an HStack takes a share of the row, where iOS gives it none.
-- **Text** is 13 points, macOS's body size, where iOS's is 17.
+- **A TextField** keeps its bordered box (28 points tall with 17-point text), where iOS's default field is plain: no border or padding, 22 tall.
 - **Lazy grids** in nested stacks differ as on the desktop.
 
 ## Deferred

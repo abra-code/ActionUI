@@ -1,0 +1,47 @@
+// Text sizes: SwiftUI's named text styles take macOS's sizes on a desktop width and iOS's standard Dynamic Type sizes
+// in the compact size class (theme.css, the --aui-font-size-* variables).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+
+function block(selector) {
+    const start = css.indexOf(`\n${selector} {\n`);
+    assert.ok(start >= 0, `no ${selector} block`);
+    return css.slice(start, css.indexOf("\n}\n", start));
+}
+function value(body, name) {
+    return body.match(new RegExp(`${name}: ([^;]+);`))?.[1];
+}
+
+const STYLES = { "large-title": [26, 34], title: [22, 28], title2: [17, 22], title3: [15, 20], headline: [13, 17],
+    subheadline: [11, 15], body: [13, 17], callout: [12, 16], footnote: [10, 13], caption: [10, 12], caption2: [10, 11] };
+
+test("each text style is macOS's size by default and iOS's in the compact size class", () => {
+    const root = block(":root");
+    const compact = block(".aui-size-compact");
+    for (const [style, [mac, ios]] of Object.entries(STYLES)) {
+        assert.equal(value(root, `--aui-font-size-${style}`), `${mac}px`, `${style} on macOS`);
+        assert.equal(value(compact, `--aui-font-size-${style}`), `${ios}px`, `${style} on iOS`);
+    }
+    assert.equal(value(root, "--aui-font-weight-headline"), "700", "macOS's headline is bold");
+    assert.equal(value(compact, "--aui-font-weight-headline"), "600", "iOS's is semibold");
+});
+
+test("the font classes and the window's own text use the variables", () => {
+    for (const [cls, style] of [["largeTitle", "large-title"], ["title", "title"], ["title2", "title2"], ["title3", "title3"],
+        ["headline", "headline"], ["subheadline", "subheadline"], ["body", "body"], ["callout", "callout"],
+        ["footnote", "footnote"], ["caption", "caption"], ["caption2", "caption2"]]) {
+        assert.match(css, new RegExp(`\\.aui-font-${cls} +\\{ font-size: var\\(--aui-font-size-${style}\\); --aui-styled-font-size: var\\(--aui-font-size-${style}\\);`), cls);
+    }
+    assert.match(block(".aui-window"), /font-size: var\(--aui-font-size-body\);/);
+    assert.match(block(".aui-window-overlays"), /font-size: var\(--aui-font-size-body\);/);
+});
+
+test("on a touch screen a field is at least 16px, the text's size where larger, and its own style's size when it has one", () => {
+    const touch = css.slice(css.indexOf("---- Mobile text-input hygiene"));
+    assert.match(touch, /\.aui-datepicker \{\n[^}]*font-size: max\(16px, 1em\);/);
+    assert.match(touch, /:is\(\.aui-textfield, \.aui-securefield, \.aui-search-field, \.aui-texteditor, \.aui-picker, \.aui-datepicker\):is\(\[class\^="aui-font-"\], \[class\*=" aui-font-"\]\) \{\n        font-size: max\(16px, var\(--aui-styled-font-size, 1em\)\);/);
+});

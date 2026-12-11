@@ -31,6 +31,22 @@
     --aui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--aui-color-accent) 35%, transparent);
     --aui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 
+    /* Text sizes: SwiftUI's named text styles (approximate macOS metrics; iOS's under the compact size class below).
+       The window's own text is body. */
+    --aui-font-size-large-title: 26px;
+    --aui-font-size-title: 22px;
+    --aui-font-size-title2: 17px;
+    --aui-font-size-title3: 15px;
+    --aui-font-size-headline: 13px;
+    --aui-font-weight-headline: 700;
+    --aui-font-size-subheadline: 11px;
+    --aui-font-size-body: 13px;
+    --aui-font-size-callout: 12px;
+    --aui-font-size-footnote: 10px;
+    --aui-font-size-caption: 10px;
+    --aui-font-size-caption2: 10px;
+    --aui-font-weight-caption2: 500;
+
     /* ---- Apple semantic colors (adaptive, light values) ----
        These mirror the full set ActionUI/Helpers/ColorHelper.swift resolveShapeStyle
        accepts, so a semantic color name authored once renders theme-correct on
@@ -75,6 +91,24 @@
     --aui-selection: color-mix(in srgb, var(--aui-color-accent) 25%, transparent);
 }
 
+/* On a phone (the compact size class, which the renderer puts on each window's container) the text styles take iOS's
+   default sizes (Dynamic Type at its standard size): body 17, headline 17 semibold, and so on. */
+.aui-size-compact {
+    --aui-font-size-large-title: 34px;
+    --aui-font-size-title: 28px;
+    --aui-font-size-title2: 22px;
+    --aui-font-size-title3: 20px;
+    --aui-font-size-headline: 17px;
+    --aui-font-weight-headline: 600;
+    --aui-font-size-subheadline: 15px;
+    --aui-font-size-body: 17px;
+    --aui-font-size-callout: 16px;
+    --aui-font-size-footnote: 13px;
+    --aui-font-size-caption: 12px;
+    --aui-font-size-caption2: 11px;
+    --aui-font-weight-caption2: 400;
+}
+
 @media (prefers-color-scheme: dark) {
     :root {
         --aui-color-primary: #f5f5f7;
@@ -113,7 +147,7 @@
 
 .aui-window {
     font-family: var(--aui-font);
-    font-size: 13px;
+    font-size: var(--aui-font-size-body);
     color: var(--aui-color-primary);
     background: var(--aui-window-background);
     box-sizing: border-box;
@@ -127,7 +161,7 @@
 .aui-window-overlays {
     display: contents;
     font-family: var(--aui-font);
-    font-size: 13px;
+    font-size: var(--aui-font-size-body);
     color: var(--aui-color-primary);
     box-sizing: border-box;
     color-scheme: light dark;
@@ -1896,19 +1930,20 @@
 .aui-loadable-error { color: var(--aui-color-red); padding: 12px; }
 .aui-loadable-deferred { color: var(--aui-color-secondary); padding: 12px; }
 
-/* ---- font text styles (SwiftUI named styles, approximate metrics) ---- */
+/* ---- font text styles (SwiftUI named styles: the --aui-font-size-* sizes, macOS's or iOS's). Each also records its
+   size in --aui-styled-font-size, which a touch screen's field rule reads (the end of this file). ---- */
 
-.aui-font-largeTitle  { font-size: 26px; font-weight: 400; }
-.aui-font-title       { font-size: 22px; font-weight: 400; }
-.aui-font-title2      { font-size: 17px; font-weight: 400; }
-.aui-font-title3      { font-size: 15px; font-weight: 400; }
-.aui-font-headline    { font-size: 13px; font-weight: 700; }
-.aui-font-subheadline { font-size: 11px; font-weight: 400; }
-.aui-font-body        { font-size: 13px; font-weight: 400; }
-.aui-font-callout     { font-size: 12px; font-weight: 400; }
-.aui-font-footnote    { font-size: 10px; font-weight: 400; }
-.aui-font-caption     { font-size: 10px; font-weight: 400; }
-.aui-font-caption2    { font-size: 10px; font-weight: 500; }
+.aui-font-largeTitle  { font-size: var(--aui-font-size-large-title); --aui-styled-font-size: var(--aui-font-size-large-title); font-weight: 400; }
+.aui-font-title       { font-size: var(--aui-font-size-title); --aui-styled-font-size: var(--aui-font-size-title); font-weight: 400; }
+.aui-font-title2      { font-size: var(--aui-font-size-title2); --aui-styled-font-size: var(--aui-font-size-title2); font-weight: 400; }
+.aui-font-title3      { font-size: var(--aui-font-size-title3); --aui-styled-font-size: var(--aui-font-size-title3); font-weight: 400; }
+.aui-font-headline    { font-size: var(--aui-font-size-headline); --aui-styled-font-size: var(--aui-font-size-headline); font-weight: var(--aui-font-weight-headline); }
+.aui-font-subheadline { font-size: var(--aui-font-size-subheadline); --aui-styled-font-size: var(--aui-font-size-subheadline); font-weight: 400; }
+.aui-font-body        { font-size: var(--aui-font-size-body); --aui-styled-font-size: var(--aui-font-size-body); font-weight: 400; }
+.aui-font-callout     { font-size: var(--aui-font-size-callout); --aui-styled-font-size: var(--aui-font-size-callout); font-weight: 400; }
+.aui-font-footnote    { font-size: var(--aui-font-size-footnote); --aui-styled-font-size: var(--aui-font-size-footnote); font-weight: 400; }
+.aui-font-caption     { font-size: var(--aui-font-size-caption); --aui-styled-font-size: var(--aui-font-size-caption); font-weight: 400; }
+.aui-font-caption2    { font-size: var(--aui-font-size-caption2); --aui-styled-font-size: var(--aui-font-size-caption2); font-weight: var(--aui-font-weight-caption2); }
 
 /* A Text reserves one line's height even when empty, like SwiftUI's Text(""),
    so a styled/sized text box does not collapse before its content arrives and
@@ -2806,7 +2841,7 @@
 }
 
 /* ---- Mobile text-input hygiene ----
-   The window font is 13px and fields inherit it; iOS Safari auto-zooms a
+   The window font is 13px on a desktop width and fields inherit it; iOS Safari auto-zooms a
    focused field whose text is < 16px. Bump the editable controls to 16px on
    coarse pointers to suppress that zoom, and remove the blue tap flash on
    the custom controls. */
@@ -2817,7 +2852,13 @@
     .aui-texteditor,
     .aui-picker,
     .aui-datepicker {
-        font-size: 16px;
+        /* At least 16px, and the surrounding text's size where it is larger (a phone's 17-point body text). */
+        font-size: max(16px, 1em);
+    }
+    /* A field with a text style of its own (font: title2) keeps that size: the rule above has the font classes'
+       specificity and comes later, and its 1em is the parent's size, not the style's. */
+    :is(.aui-textfield, .aui-securefield, .aui-search-field, .aui-texteditor, .aui-picker, .aui-datepicker):is([class^="aui-font-"], [class*=" aui-font-"]) {
+        font-size: max(16px, var(--aui-styled-font-size, 1em));
     }
     /* The textarea's manual resize grip is a desktop hover/precision affordance and
        is awkward on touch (it also eats the bottom-right corner); drop it on coarse
