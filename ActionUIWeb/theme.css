@@ -1846,11 +1846,11 @@
     padding: 3px 12px;
     cursor: pointer;
     box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.1);
-    /* icon + title sit inline with SwiftUI Label-like spacing (gap only bites
-       when both are present). */
+    /* icon + title sit inline with a Label's 8 points between them (measured on macOS 27: a bordered or borderless
+       "Save" with a star is 55 wide inside, as the Label is); the gap only applies when both are present. */
     display: inline-flex;
     align-items: center;
-    gap: 0.34em;
+    gap: 8px;
 }
 .aui-button:hover { filter: brightness(0.97); }
 .aui-button:active { filter: brightness(0.92); }
@@ -2392,7 +2392,9 @@
 .aui-label {
     display: inline-flex;
     align-items: center;
-    gap: 0.34em; /* icon → title, like SwiftUI Label (gap only bites with both) */
+    /* Icon to title, as SwiftUI's Label: 8 points whatever the font (measured on macOS 27: "Save" beside a symbol 15,
+       17 or 22 wide, at body and title size); the gap only applies when both are present. */
+    gap: 8px;
 }
 
 /* The Material Symbols web font (OFL). The font resource itself is loaded by
