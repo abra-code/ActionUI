@@ -1,0 +1,5 @@
+{"type": "VStack", "id": 1, "properties": {"spacing": 0, "frame": {"width": 200, "height": 300}}, "children": [{"type": "Form", "id": 2, "children": [
+  {"type": "Menu", "id": 3, "properties": {"title": "Actions"}, "children": [{"type": "Button", "id": 53, "properties": {"title": "One"}}], "background": {"type": "Color", "id": 103, "properties": {"color": "#FF0000"}}},
+  {"type": "Button", "id": 4, "properties": {"title": "Open the document in a new window"}, "background": {"type": "Color", "id": 104, "properties": {"color": "#00FF00"}}},
+  {"type": "Menu", "id": 5, "properties": {"title": "Open the document in a new window"}, "children": [{"type": "Button", "id": 55, "properties": {"title": "One"}}], "background": {"type": "Color", "id": 105, "properties": {"color": "#0000FF"}}}
+]}]}

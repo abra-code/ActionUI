@@ -1,0 +1,72 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": {
+    "spacing": 4,
+    "frame": {
+      "width": 300,
+      "height": 200
+    }
+  },
+  "children": [
+    {
+      "type": "Button",
+      "id": 2,
+      "properties": {
+        "title": "OK"
+      },
+      "background": {
+        "type": "Color",
+        "id": 102,
+        "properties": {
+          "color": "#FF0000"
+        }
+      }
+    },
+    {
+      "type": "Button",
+      "id": 3,
+      "properties": {
+        "title": "OK",
+        "buttonStyle": "borderless"
+      },
+      "background": {
+        "type": "Color",
+        "id": 103,
+        "properties": {
+          "color": "#00FF00"
+        }
+      }
+    },
+    {
+      "type": "Button",
+      "id": 4,
+      "properties": {
+        "title": "OK",
+        "buttonStyle": "plain"
+      },
+      "background": {
+        "type": "Color",
+        "id": 104,
+        "properties": {
+          "color": "#0000FF"
+        }
+      }
+    },
+    {
+      "type": "Button",
+      "id": 5,
+      "properties": {
+        "title": "OK",
+        "buttonStyle": "borderedProminent"
+      },
+      "background": {
+        "type": "Color",
+        "id": 105,
+        "properties": {
+          "color": "#FFFF00"
+        }
+      }
+    }
+  ]
+}

@@ -25,6 +25,13 @@ final class LayoutParityTests: XCTestCase {
     /// Fixtures GTK does not match yet, with the reason. A fixture that starts to match fails the
     /// test until it is removed here.
     private static let knownDifferences: [String: String] = [
+        "button-beside-rigid-frame-wider-than-room": gnomeControlSizeReason,
+        "button-in-content-capped-stack": gnomeControlSizeReason,
+        "button-long-titles-fill-width": gnomeControlSizeReason,
+        "button-long-titles-in-narrow-column": gnomeControlSizeReason,
+        "button-long-titles-squeezed-in-row": gnomeControlSizeReason,
+        "button-padded-in-content-capped-stack": gnomeControlSizeReason,
+        "button-short-titles-each-style": gnomeControlSizeReason,
         "form-long-title-wider-content-row": "A long title beside a content of minimum 50, and a short one beside a content of minimum 150: macOS lines both contents up at 199 and gives the second 101, less than its minimum; GTK wraps the long title so that every row keeps its content's minimum (FormRendererTests). Fonts differ too.",
         "grid-long-text-beside-flexible": "A long Text beside a flexible cell in a Grid row: both systems share the row, 146 and 146 (as iOS does); macOS wraps the text to 144 and gives the Color the 2 left. The leftover depends on the font's line breaks, so GTK keeps the share",
         "hstack-nested-leaves-room-to-sibling": lazyGridInRowReason,
@@ -36,6 +43,10 @@ final class LayoutParityTests: XCTestCase {
         "lazyvgrid-in-hstack-between-capped": lazyGridInRowReason,
         "lazyvgrid-group-children-take-cells": groupInLazyGridReason,
         "lazyvgrid-group-padding-per-cell": groupInLazyGridReason,
+        "menu-and-button-in-narrow-form": gnomeControlSizeReason,
+        "menu-in-content-capped-stack": gnomeControlSizeReason,
+        "menu-long-title-in-narrow-column": gnomeControlSizeReason,
+        "menu-pair-in-row": gnomeControlSizeReason,
         "textfield-own-background-height": "A TextField with its own background and padding: SwiftUI draws the plain field, a line of text inside the author's box (52 on macOS); GTK's entry keeps its own frame and 34-pixel minimum inside the padding (62)",
         "vstack-default-spacing-around-lazyhgrid": lazyGridInRowReason,
         "vstack-default-spacing-around-scrollview": "Not diagnosed: GTK draws a 20-tall framed ScrollView's content 19 points above where SwiftUI puts it (the spacing around it matches)",
@@ -52,6 +63,10 @@ final class LayoutParityTests: XCTestCase {
         "labeledcontent-long-title-long-value": "The title is offered the row less the value's minimum (its widest word) and wraps, as on macOS, but the title's longest line differs (CI: the value starts at 214, not 228; Debian 13: 245).",
         "labeledcontent-long-title-shares-row": "The title wraps and the content takes the rest, as on macOS (LabeledContentRendererTests checks the split), but GTK's two title lines are 36 tall where macOS's are 32 (CI: the content's split matches within a point; Debian 13: the title's longest line is 225, not 239).",
     ]
+
+    /// GTK keeps GNOME's own button and menu button (34 pixels tall, libadwaita's padding and the system font), where
+    /// macOS's are 24 tall with its own bezel and font, so every frame beside or around one moves.
+    private static let gnomeControlSizeReason = "GNOME's own button and menu button size: 34 tall with libadwaita's padding and the system font, where macOS's are 24 tall with its bezel"
 
     /// In SwiftUI each child of a Group in a lazy grid takes a cell of its own, the Group's modifiers
     /// applying to each (measured on iOS and macOS, lazyvgrid-group-*); GTK's grid puts the Group's

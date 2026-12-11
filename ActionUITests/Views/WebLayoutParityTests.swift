@@ -98,11 +98,19 @@ final class WebLayoutParityTests: XCTestCase {
     /// Fixtures the web renderer does not match yet, with the causes. A fixture that starts to
     /// match fails the test until it is removed here. ActionUIWeb/README.md describes them for
     /// users ("Known layout differences from SwiftUI"). The causes, found with this test:
+    /// - capped: a padded Button in a stack held to its content's width keeps its padded box at the stack's cap, the Button spilling out of it, where SwiftUI widens the box to the Button
+    /// - controls: a bordered Button or a Menu fills the width it is offered where macOS insets its bezel (145 of 150, 195 of a Form's 200), and squeezed side by side they share by their titles' length (flexbox shrink) where SwiftUI shares evenly
     /// - form: a Form's label column holds only its rows' own titles, where macOS also lines up a titled control nested in a row (averaged over a VStack), and macOS gives the titles more beside a wider content minimum
     /// - lazygrid: a lazy grid keeps its even share of a stack, as SwiftUI's does, only directly in the stack; nested in a stack sized by its share it takes what is left, and beside a rigid view that overflows SwiftUI lays its columns out for different lengths
+    /// - overflow: a stack holding a Button or a Menu is held to its room, so a rigid sibling wider than the room no longer pushes it out as SwiftUI's does (a 520-wide Color in 400)
     /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
     /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
+        "button-beside-rigid-frame-wider-than-room": "overflow",
+        "button-long-titles-fill-width": "controls",
+        "button-long-titles-in-narrow-column": "controls",
+        "button-long-titles-squeezed-in-row": "controls",
+        "button-padded-in-content-capped-stack": "capped",
         "disclosure-list-children": "recording",
         "form-long-title-wider-content-row": "form",
         "form-nested-title-in-hstack": "form",
@@ -110,6 +118,8 @@ final class WebLayoutParityTests: XCTestCase {
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
+        "menu-and-button-in-narrow-form": "controls",
+        "menu-in-content-capped-stack": "controls",
         "table-empty-padded-in-vstack": "minimum",
     ]
 

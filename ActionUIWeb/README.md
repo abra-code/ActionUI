@@ -245,7 +245,16 @@ space differently from SwiftUI's stacks:
 - **A capped stack in a padded box can spill out of it.** A stack held to its children's width
   limit is still as wide as a Button or a long word in it, as in SwiftUI, but a padding or frame
   box around it keeps the limit, so the stack overflows the box (a VStack padded by 5 holding a
-  Button "OK" and a Color framed to `maxWidth` 20 is 44 wide in a 30-wide box).
+  Button "OK" and a Color framed to `maxWidth` 20 is 44 wide in a 30-wide box). A padded Button
+  in such a stack is the same: its padded box stays at the limit and the Button spills out of it,
+  where SwiftUI widens the box to the Button (`button-padded-in-content-capped-stack`).
+- **A Button or a Menu fills the width it is offered.** A bordered Button or a Menu whose title
+  does not fit truncates it on one line, as on macOS, but fills all the width it is offered, where
+  macOS insets its bezel by a few points (150 of 150, macOS 145; 200 of a Form's 200, macOS 195).
+  Squeezed side by side, they share the row by their titles' length, where SwiftUI shares it
+  evenly (two long Menus in an HStack 300 wide: 150 and 114, macOS 146 and 146, `menu-in-content-capped-stack`). A stack holding
+  one is held to the room it is offered, so a rigid sibling wider than the room no longer pushes
+  it out as in SwiftUI (`button-beside-rigid-frame-wider-than-room`).
 - **A header-less Section's modifiers apply to it as a whole.** A Group's padding and frame
   apply to each child, which stays in the parent stack, as in SwiftUI; a Section with no header in
   a stack, which otherwise lays out as a Group, still puts them on one box around its children,
