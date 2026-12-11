@@ -919,6 +919,16 @@
 .aui-menu-trigger:hover { filter: brightness(0.97); }
 .aui-menu-trigger:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-menu-caret { font-size: 0.7em; opacity: 0.7; }
+/* On desktop the trigger is a macOS pull-down button (measured on macOS 27): 12 points before the title, 20 from the
+   title to the caret and 10 after it ("Actions" is 94 wide, "Another" 96), and a long title stays on one line and
+   truncates, keeping the caret, as a bordered Button's does; so does a Text label (macOS 27: 150 x 24 in a column
+   150 wide). Compact width keeps the iOS look. */
+@media not (max-width: 480px) {
+    .aui-menu { min-width: 0; max-width: 100%; }
+    .aui-menu-trigger { max-width: 100%; padding-inline: 12px 10px; gap: 20px; }
+    .aui-menu-trigger > :is(.aui-menu-title, .aui-text) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .aui-menu-caret { flex-shrink: 0; }
+}
 
 /* The dropdown panel: shared visual styling (positioning differs by mode). */
 .aui-menu-items {
@@ -1880,24 +1890,25 @@
         overflow: hidden;
         text-overflow: ellipsis;
     }
-    /* A stack holding such a Button is no wider than the room it is given, as SwiftUI's stack takes the width it is
-       offered: flexbox makes a stack at least as wide as its children's narrowest widths, and a one-line title's is
-       the whole title, so two long Buttons in an HStack 200 wide overflowed it (macOS 27: 103 and 88, truncated). Only
-       such a stack: one holding a rigid frame wider than the room overflows in SwiftUI too. Not in a horizontal
-       ScrollView, which offers its content all the width it wants (macOS 27: a long Button there keeps its whole
-       title), and with no specificity, so a stack's own max-width (max-content, as a Text's share beside a capped
-       view) still wins (macOS 27: a VStack of a Text and a Button "OK" beside a Color capped at 200, in 300, leaves
-       the Color 200). */
-    :where(.aui-stack:has(.aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)):not(.aui-scroll:not(.aui-scroll-vertical) *)) { max-width: 100%; }
+    /* A stack holding such a Button (or a Menu) is no wider than the room it is given, as SwiftUI's stack takes the
+       width it is offered: flexbox makes a stack at least as wide as its children's narrowest widths, and a one-line
+       title's is the whole title, so two long Buttons in an HStack 200 wide overflowed it (macOS 27: 103 and 88,
+       truncated). Only such a stack: one holding a rigid frame wider than the room overflows in SwiftUI too. Not in a
+       horizontal ScrollView, which offers its content all the width it wants (macOS 27: a long Button there keeps its
+       whole title), and with no specificity, so a stack's own max-width (max-content, as a Text's share beside a
+       capped view) still wins (macOS 27: a VStack of a Text and a Button "OK" beside a Color capped at 200, in 300,
+       leaves the Color 200). */
+    :where(.aui-stack:has(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)):not(.aui-scroll:not(.aui-scroll-vertical) *)) { max-width: 100%; }
     /* A stack that is at least its content's width (aui-cap-content-w) keeps a whole title: SwiftUI's VStack of a
        Button and a Color capped at 20 is the Button's 43 wide (248 for a long title; padded by 5, 53 and 258). A
        Button directly in it floors the stack at its title, but a decoration's or frame's grid takes a Button's
-       min-width 0 as its own minimum, so a Button in one (or two, or in a Group, display: contents) keeps its
-       title's width. A padded Button's box itself still keeps the cap (README, "A capped stack in a padded box"). */
-    .aui-cap-content-w > :is(.aui-decorated, .aui-frame-box) > .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent),
-    .aui-cap-content-w > .aui-group > :is(.aui-decorated, .aui-frame-box) > .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent),
-    .aui-cap-content-w > :is(.aui-decorated, .aui-frame-box) > :is(.aui-decorated, .aui-frame-box) > .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent),
-    .aui-cap-content-w > .aui-group > :is(.aui-decorated, .aui-frame-box) > :is(.aui-decorated, .aui-frame-box) > .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent) { min-width: min-content; }
+       min-width 0 as its own minimum, so a Button or a Menu in one (or two, or in a Group, display: contents)
+       keeps its title's width. A padded Button's box itself still keeps the cap (README, "A capped stack in a
+       padded box"). */
+    .aui-cap-content-w > :is(.aui-decorated, .aui-frame-box) > :is(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)),
+    .aui-cap-content-w > .aui-group > :is(.aui-decorated, .aui-frame-box) > :is(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)),
+    .aui-cap-content-w > :is(.aui-decorated, .aui-frame-box) > :is(.aui-decorated, .aui-frame-box) > :is(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)),
+    .aui-cap-content-w > .aui-group > :is(.aui-decorated, .aui-frame-box) > :is(.aui-decorated, .aui-frame-box) > :is(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)) { min-width: min-content; }
 }
 .aui-button-destructive { color: var(--aui-color-red); }
 .aui-button-borderedProminent.aui-button-destructive {

@@ -18,8 +18,8 @@ test("a bordered Button keeps its title on one line on desktop, and may shrink t
     // In a stack that is at least its content's width, a Button in a decoration's or frame's grid keeps its whole
     // title (SwiftUI's VStack of a Button "OK" and a Color capped at 20 is 43 wide; padded by 5, 53): such a grid takes
     // min-width 0 as its own minimum.
-    assert.match(desktop, /\.aui-cap-content-w > :is\(\.aui-decorated, \.aui-frame-box\) > \.aui-button:is\([^)]*\),\n\s*\.aui-cap-content-w > \.aui-group > :is\(\.aui-decorated, \.aui-frame-box\) > \.aui-button/);
-    assert.match(desktop, /\.aui-cap-content-w > \.aui-group > :is\(\.aui-decorated, \.aui-frame-box\) > :is\(\.aui-decorated, \.aui-frame-box\) > \.aui-button:is\([^)]*\) \{ min-width: min-content; \}/);
+    assert.match(desktop, /\.aui-cap-content-w > :is\(\.aui-decorated, \.aui-frame-box\) > :is\(\.aui-menu, \.aui-button:is\([^)]*\)\),\n\s*\.aui-cap-content-w > \.aui-group > :is\(\.aui-decorated, \.aui-frame-box\) > :is\(\.aui-menu, \.aui-button/);
+    assert.match(desktop, /\.aui-cap-content-w > \.aui-group > :is\(\.aui-decorated, \.aui-frame-box\) > :is\(\.aui-decorated, \.aui-frame-box\) > :is\(\.aui-menu, \.aui-button:is\([^)]*\)\) \{ min-width: min-content; \}/);
 });
 
 test("a borderless or plain Button has no padding or border", () => {
