@@ -561,15 +561,30 @@ export function markGreedy(node, type, properties) {
 // unmeasured for its views among themselves). A Form row's box is the Form's content cell and shares as an HStack.
 const OWN_LABELED_BODY = (node) => node.classList.contains("aui-labeled-content-body") && node.classList.contains("aui-default-spacing");
 
+// A GroupBox card's padding across each axis, which its extent pass adds to its children's (theme.css): 5 on each side
+// on macOS; 16 on a phone, where a titled box holds the title above the content and the card has none at its top.
+export function groupBoxCardInset(titled) {
+    if (!isCompactWidth()) return { w: 10, h: 10 };
+    return { w: 32, h: titled ? 16 : 32 };
+}
+const hasGroupBoxTitle = (box) => [...(box?.children ?? [])].some((child) => child.classList?.contains("aui-groupbox-title"));
+
 // What the size class decides is decided again when it changes (a phone turned, a browser window resized across the
-// compact width, a host choosing a class): a Form fills its proposal only on a phone, and a LabeledContent fills the
-// width only there, so their extent passes run again, and their parents' after them (refreshExpansion).
+// compact width, a host choosing a class): a Form fills its proposal only on a phone, a LabeledContent and a titled
+// GroupBox fill the width only there, a GroupBox card's padding differs, so their extent passes run again, and their parents' after them (refreshExpansion).
 function relayoutForSizeClass() {
     const compact = isCompactWidth();
     for (const form of document.querySelectorAll?.(".aui-form") ?? []) {
         form.classList.toggle("aui-expands-w", compact);
         form.classList.toggle("aui-expands-h", compact);
         refreshExpansion(form);
+    }
+    for (const card of document.querySelectorAll?.(".aui-groupbox-card") ?? []) {
+        const box = card.parentNode;
+        const titled = hasGroupBoxTitle(box);
+        if (card.auiPass) card.auiPass.inset = groupBoxCardInset(titled);
+        box?.classList?.toggle("aui-expands-w", compact && titled);
+        refreshExpansion(card);
     }
     for (const labeled of document.querySelectorAll?.(".aui-labeled-content") ?? []) {
         labeled.classList.toggle("aui-expands-w", compact);
@@ -606,7 +621,7 @@ export function markReaderContent(reader, content, place) {
     if (height && !content.classList.contains("aui-cap-height")) content.style.alignSelf = "stretch";
 }
 
-function greedyAxes(type, properties) {
+function greedyAxes(type, properties, node = null) {
     if (GREEDY_BOTH.has(type)) return [true, true];
     if (GREEDY_WIDTH.has(type)) return [true, false];
     if (GREEDY_HEIGHT.has(type)) return [false, true];
@@ -617,6 +632,9 @@ function greedyAxes(type, properties) {
     // A LabeledContent fills the width on a phone, its content at the trailing edge (measured on iOS:
     // labeledcontent-hugs-in-vstack); on macOS it hugs its title and content.
     if (type === "LabeledContent") return [isCompactWidth(), false];
+    // A titled GroupBox fills the width on a phone, so it takes an even share of an HStack (measured on iOS:
+    // groupbox-titled-in-hstack, 150 of 300 beside a Color); an untitled one hugs its content, as on macOS.
+    if (type === "GroupBox") return [isCompactWidth() && (typeof properties.title === "string" || hasGroupBoxTitle(node)), false];
     if (type === "ProgressView") {
         // A bar fills the width; SwiftUI's automatic style draws a spinner of its content size
         // (62 x 53 with a title, measured on macOS 27) while there is no progress.
@@ -711,7 +729,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     }
     const along = (a) => (a === "w" ? axis === StackAxis.Horizontal : axis === StackAxis.Vertical);
     // A container that fills an axis by type (a Form, a LazyVStack) is not held to its children.
-    const [greedyWidth, greedyHeight] = greedyAxes(node.dataset?.auiType, {});
+    const [greedyWidth, greedyHeight] = greedyAxes(node.dataset?.auiType, {}, node);
     // Whether every child that fills the width fills it only up to its content (HUGS_CONTENT_W): then so does the stack.
     // A desktop Form of such rows hugs them and is centered, as a Form of rows that do not fill (measured on macOS 27:
     // a Form of an HStack of "Row" and a Color capped at 40 puts the Color at 147 of 300).

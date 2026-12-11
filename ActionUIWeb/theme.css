@@ -76,6 +76,7 @@
     --aui-background-secondary: #f2f2f7;              /* iOS secondarySystemBackground */
     --aui-grouped-background: #f2f2f7;                /* iOS systemGroupedBackground: behind a phone Form's cards */
     --aui-grouped-card: #ffffff;                      /* iOS secondarySystemGroupedBackground: a phone Form's card */
+    --aui-groupbox-fill: #f2f2f7;                     /* iOS secondarySystemBackground: a phone GroupBox */
     --aui-background-tertiary: #e9e9ee;               /* iOS tertiarySystemBackground */
     --aui-background-quaternary: #deded5;             /* a 4th grouped step */
 
@@ -134,6 +135,7 @@
         --aui-background-secondary: #2c2c2e;          /* iOS dark secondarySystemBackground */
         --aui-grouped-background: #000000;            /* iOS dark systemGroupedBackground */
         --aui-grouped-card: #1c1c1e;                  /* iOS dark secondarySystemGroupedBackground */
+        --aui-groupbox-fill: #1c1c1e;                 /* iOS dark secondarySystemBackground */
         --aui-background-tertiary: #3a3a3c;           /* iOS dark tertiarySystemBackground */
         --aui-background-quaternary: #48484a;
 
@@ -692,6 +694,30 @@
     background: color-mix(in srgb, var(--aui-color-gray) 7%, transparent);
 }
 .aui-groupbox-title { font-size: 11px; line-height: 13px; min-height: 13px; padding-inline-start: 10px; }
+/* Phone: iOS draws the box around the title and the content (measured on iOS 26: groupbox-*): the content inset 16
+   on every side and centered, a title in the headline style at the leading edge, 16 from the top and 10 above the
+   content. Content taller than the box less its padding stays centered in it (groupbox-spacer-squeezed: 48 points of
+   content in a box 60 tall start at 6), so the card may shrink to the box. The fill is iOS's secondary system
+   background; its corner radius is not measured. */
+:where(.aui-size-compact) {
+    .aui-groupbox.aui-groupbox { gap: 10px; border-radius: 8px; background: var(--aui-groupbox-fill); }
+    .aui-groupbox.aui-groupbox:has(> .aui-groupbox-title) { padding-top: 16px; }
+    .aui-groupbox-card.aui-groupbox-card { justify-content: center; min-height: 0; padding: 16px; border-radius: 0; background: none; }
+    .aui-groupbox-title + .aui-groupbox-card.aui-groupbox-card { padding-top: 0; }
+    /* A titled box fills the width (greedyAxes) and shares an HStack evenly, its content its minimum; so does its frame
+       box (padding) or decoration wrapper, which stands in its place in the stack. The frame box's column is
+       minmax(0, 1fr), which would make its minimum its padding alone, so it takes the box's minimum here. */
+    :is(.aui-hstack, .aui-hstack > .aui-group) > .aui-groupbox.aui-groupbox.aui-expands-w { flex-basis: 0; min-width: min-content; }
+    :is(.aui-hstack, .aui-hstack > .aui-group) > :is(.aui-frame-box, .aui-decorated).aui-expands-w:has(> .aui-groupbox.aui-expands-w) { flex-basis: 0; min-width: min-content; }
+    :is(.aui-hstack, .aui-hstack > .aui-group) > .aui-frame-box.aui-expands-w:has(> .aui-groupbox.aui-expands-w) { grid-template-columns: minmax(min-content, 1fr); }
+    .aui-groupbox-title.aui-groupbox-title {
+        font-size: var(--aui-font-size-headline);
+        font-weight: var(--aui-font-weight-headline);
+        line-height: normal;
+        min-height: 0;
+        padding-inline: 16px;
+    }
+}
 
 /* LabeledContent: an HStack with the default spacing (aui-default-spacing), the title hugging
    its text, as SwiftUI lays it out outside a Form. The title keeps its whole line while the

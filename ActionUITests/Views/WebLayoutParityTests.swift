@@ -129,7 +129,6 @@ final class WebLayoutParityTests: XCTestCase {
     /// - contentunavailable: a ContentUnavailableView takes an even share of a row 1000 wide on iOS (500), where the web's takes what its sibling leaves
     /// - disclosure: a DisclosureGroup's title row and its children's indent are iOS's (a 17-point title row; children 20 in), also in an inset-grouped Form or List
     /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
-    /// - groupbox: iOS pads a GroupBox's content by 16 (macOS 5), and a GroupBox in an HStack takes an even share
     /// - lines: iOS spaces a wrapped Text's lines 22 apart at 17 points (its first line 20.3 tall, so 4 lines are 86.3), where the web's lines are 20 apart (a long title beside or above its content)
     /// - lazygrid: as on desktop (knownDifferences)
     /// - table: an empty Table fills its stack's free height on iOS, and a Table in an HStack takes no share of the row
@@ -148,14 +147,6 @@ final class WebLayoutParityTests: XCTestCase {
         "form-filling-row": "form",
         "form-long-title-column": "lines",
         "form-long-title-wider-content-row": "lines",
-        "groupbox-capped-hstack": "groupbox",
-        "groupbox-capped-vstack": "groupbox",
-        "groupbox-fills": "groupbox",
-        "groupbox-titled-capped-in-hstack": "groupbox",
-        "groupbox-titled-in-hstack": "groupbox",
-        "groupbox-titled-min-width": "groupbox",
-        "groupbox-untitled-hugs": "groupbox",
-        "groupbox-untitled-in-hstack": "groupbox",
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
         "hstack-table-takes-no-slot": "table",

@@ -13,7 +13,7 @@ import { register } from "../Common/ActionUIRegistry.js";
 import { StackAxis } from "../Common/StackAxis.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
-import { markExpansion } from "../Common/ModifierResolver.js";
+import { markExpansion, groupBoxCardInset } from "../Common/ModifierResolver.js";
 
 register("GroupBox", {
     valueType: "none",
@@ -33,12 +33,14 @@ register("GroupBox", {
         // The title above a card holding the children, as macOS draws a GroupBox (measured on
         // macOS 27): the content is inset 5 points on every side, centered, spaced as a stack
         // given no spacing (8, none next to a Spacer), and the box is as large as its children
-        // unless one of them fills.
+        // unless one of them fills. On a phone the box holds the title too, the content inset 16,
+        // as iOS draws it (theme.css).
         const node = document.createElement("div");
         node.className = "aui-stack aui-vstack aui-groupbox";
         node.dataset.auiAxis = StackAxis.Vertical;
 
-        if (typeof properties.title === "string") {
+        const titled = typeof properties.title === "string";
+        if (titled) {
             const title = document.createElement("span");
             title.className = "aui-groupbox-title";
             title.textContent = properties.title;
@@ -51,7 +53,7 @@ register("GroupBox", {
         buildFlatChildren(card, element, ctx);
         // The card expands where its children do; the GroupBox then expands where the card does
         // (buildElementView marks the GroupBox itself).
-        markExpansion(card, { w: 10, h: 10 }); // the card's padding, 5 on each side
+        markExpansion(card, groupBoxCardInset(titled)); // the card's padding
         node.appendChild(card);
         return node;
     },

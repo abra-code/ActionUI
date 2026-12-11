@@ -319,7 +319,6 @@ There, SwiftUI on iOS is the reference: the same test renders each fixture in th
 
 - **A Form** is iOS's inset-grouped list (cards 16 points in, rows 20 inside them and at least 52 tall, groups 35 apart), but its rows have no separator lines, and a run of rows outside a Section that is neither the first nor the last has no card.
 - **A wrapped Text** has its lines 20 apart at 17 points, where iOS spaces them 22 apart, so a long title or value is a few points shorter.
-- **A GroupBox** pads its content by 5 points as on macOS, where iOS pads it by 16, and in an HStack takes what its sibling leaves where iOS gives it an even share.
 - **A DisclosureGroup** has macOS's title row and indent, where iOS's title row is a 17-point line and its children are 20 points in.
 - **A ContentUnavailableView** takes what its sibling leaves in a wide row, where iOS gives it an even share.
 - **A Table** that is empty keeps its rows' height, where iOS fills the stack's free height, and in an HStack takes a share of the row, where iOS gives it none.
