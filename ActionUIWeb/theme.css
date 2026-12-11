@@ -444,7 +444,7 @@
 /* In a desktop Form a LabeledContent row is a grid row on the title's baseline: a height of 100% of the row makes
    WebKit leave the view out of the row's baseline sizing and push it above the row. There the view takes its cap
    (macOS 27: a Color capped at 50 in a LabeledContent row is 50, the title on its bottom edge). */
-@media (min-width: 481px) {
+:where(.aui-size-regular) {
     .aui-form .aui-form-row-titled > .aui-cap-height.aui-cap-height:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)) { height: var(--aui-frame-max-h, auto); }
     /* An untitled row of capped views beside a Text is as tall as the larger of its cap and its content
        (ModifierResolver placeFormRows), from its top: stretched, a row pulled up to a 5-point gap would be 3 taller.
@@ -738,7 +738,7 @@
    leading edge, the title on the content's baseline; the Form hugs its columns unless a row fills, its rows 8 apart,
    a Section adding no space and a Spacer row taking the spare height. ModifierResolver.placeFormRows marks the rows
    and lists their track sizes. A phone keeps the iOS column above. */
-@media (min-width: 481px) {
+:where(.aui-size-regular) {
     .aui-form.aui-form {
         display: grid;
         grid-template-columns: [content] auto;
@@ -806,7 +806,7 @@
 }
 /* An empty control title outside a desktop Form row takes no room (Picker.js keeps it in a Form row). */
 .aui-labeled-field > .aui-field-label:empty { display: none; }
-@media (min-width: 481px) {
+:where(.aui-size-regular) {
     .aui-form-row-titled > .aui-field-label.aui-field-label:empty { display: block; }
 }
 

@@ -90,7 +90,7 @@ test("a Form fills the width on a phone, the iOS inset-grouped list", () => {
 });
 
 test("the desktop grid rules are scoped to a desktop width", () => {
-    const start = css.indexOf("@media (min-width: 481px) {\n    .aui-form.aui-form {");
+    const start = css.indexOf(":where(.aui-size-regular) {\n    .aui-form.aui-form {");
     assert.ok(start > 0, "the Form grid is inside the desktop query");
     assert.match(css.slice(start, start + 2000), /grid-template-rows: var\(--aui-form-rows, none\)/);
     assert.match(css, /\.aui-form\.aui-form\.aui-form-titled \{ grid-template-columns: \[label\] auto \[content\] auto; \}/);
