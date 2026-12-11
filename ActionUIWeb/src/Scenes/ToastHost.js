@@ -33,7 +33,7 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 
-// Per-window toast state, keyed by the window root node so multiple windows never
+// Per-window toast state, keyed by the window's overlay layer so multiple windows never
 // share a queue (the WeakMap entry is collected with the node). The active toast
 // itself lives in the DOM; only the pending queue and timer handle live here.
 const STATE = new WeakMap(); // host -> { queue: [spec], timerId: number | null }
@@ -58,7 +58,7 @@ function isAndroidBrowser() {
     return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent || "");
 }
 
-// Presents a toast into `host` (the window root). If a toast is already visible the
+// Presents a toast into `host` (the window's overlay layer). If a toast is already visible the
 // new `spec` is queued and shown after the current one dismisses; returns the toast
 // node, or null when queued. `spec` = { message, duration, action?: { title, actionID } }.
 export function presentToast(host, spec, model, logger) {

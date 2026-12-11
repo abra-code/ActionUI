@@ -190,8 +190,8 @@ export function buildTemplateRow(template, row, rowIndex, parentID, ctx) {
 // first change.
 export function renderTemplateRows(node, element, template, ctx) {
     let rows = [];
-    // The instances, tracked rather than read from node.children: the window's root view also holds the overlays
-    // appended to it (a sheet, an alert, a toast: aui-overlay), which a rows change must leave in place.
+    // The instances, tracked rather than read from node.children: a container can also hold overlays (a sheet, an
+    // alert, a toast: aui-overlay, when shown without a Window's overlay layer), which a rows change must leave in place.
     const instances = [];
     const applyRows = (next) => {
         next = Array.isArray(next) ? next : [];

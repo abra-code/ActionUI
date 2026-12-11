@@ -36,7 +36,7 @@ export const ModalStyle = Object.freeze({
     FULL_SCREEN_COVER: "fullScreenCover",
 });
 
-// Presents a loaded modal into `host` (the window root). Replaces any active modal.
+// Presents a loaded modal into `host` (the window's overlay layer). Replaces any active modal.
 // `spec` = { data: JSON string, format: "json", style, onDismissActionID }.
 // Returns the <dialog> node, or null when the description could not be loaded.
 export function presentModal(host, spec, model, logger) {

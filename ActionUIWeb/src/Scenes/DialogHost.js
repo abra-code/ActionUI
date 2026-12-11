@@ -34,7 +34,7 @@ import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 const DEFAULT_ALERT_BUTTONS = [{ title: "OK", role: "cancel" }];
 const ROLES = new Set(["default", "cancel", "destructive"]);
 
-// Presents a dialog into `host` (the window root). Replaces any active dialog.
+// Presents a dialog into `host` (the window's overlay layer). Replaces any active dialog.
 // Returns the <dialog> node.
 export function presentDialog(host, spec, model, logger) {
     dismissActiveDialog(host); // single active dialog per window (Apple parity)

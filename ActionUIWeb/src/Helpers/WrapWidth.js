@@ -23,9 +23,9 @@ const WRAPPING = ".aui-text, .aui-labeled-content-title";
 // A Text shorter than this has one line: body text is about 16 tall, two lines of the smallest font about 26.
 const ONE_LINE_MAX = 22;
 
-// Starts measuring the Texts under `root`. Returns the function that stops it. Does nothing where the browser lacks
-// what it needs (the test DOM).
-export function installWrapWidth(root) {
+// Starts measuring the Texts under `roots` (the window's root view and its overlay layer). Returns the function that
+// stops it. Does nothing where the browser lacks what it needs (the test DOM).
+export function installWrapWidth(roots) {
     if (typeof requestAnimationFrame !== "function" || typeof ResizeObserver !== "function"
         || typeof MutationObserver !== "function" || typeof document.createRange !== "function") {
         return () => {};
@@ -39,18 +39,20 @@ export function installWrapWidth(root) {
     const run = () => {
         if (frame !== 0) cancelAnimationFrame(frame);
         frame = 0;
-        if (stopped || !root.isConnected) return;
-        fitTexts(root);
+        if (stopped) return;
+        for (const root of roots) if (root.isConnected) fitTexts(root);
         mutations.takeRecords(); // its own style changes
     };
     const resizes = new ResizeObserver(schedule);
-    resizes.observe(root);
-    // "open": a DisclosureGroup (<details>) shows its content; "hidden": an AsyncImage shows its image.
-    mutations.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["style", "class", "open", "hidden"] });
+    // "open": a DisclosureGroup (<details>) or a sheet (<dialog>) shows its content; "hidden": an AsyncImage its image.
+    for (const root of roots) {
+        resizes.observe(root);
+        mutations.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["style", "class", "open", "hidden"] });
+    }
     const fonts = document.fonts;
     fonts?.addEventListener?.("loadingdone", schedule);
     // Fired at each row, so taken in the capture phase: it does not bubble.
-    root.addEventListener("contentvisibilityautostatechange", schedule, true);
+    for (const root of roots) root.addEventListener("contentvisibilityautostatechange", schedule, true);
     queueMicrotask(run);
     return () => {
         stopped = true;
@@ -59,7 +61,7 @@ export function installWrapWidth(root) {
         resizes.disconnect();
         mutations.disconnect();
         fonts?.removeEventListener?.("loadingdone", schedule);
-        root.removeEventListener("contentvisibilityautostatechange", schedule, true);
+        for (const root of roots) root.removeEventListener("contentvisibilityautostatechange", schedule, true);
     };
 }
 

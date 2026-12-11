@@ -142,6 +142,7 @@ export class Window {
         fixConfiguration();
         this.model = new ActionUIModel(this.uuid, this.logger);
         this.rootNode = null; // built on present()
+        this.overlayNode = null; // beside it: where its sheets, popovers, menus, alerts and toasts go
     }
 
     // `logger` is optional: a host (e.g. the demo's diagnostics panel) can pass
@@ -204,6 +205,10 @@ export class Window {
         for (const id of collectElementIds(this.rootElement)) this.model.origins.set(id, this.origin);
         this.rootNode = ctx.build(this.rootElement);
         this.rootNode.classList.add("aui-window");
+        // Sheets, popovers, context menus, alerts and toasts float above the window, so they go in a layer beside its
+        // root view, not in it: inside a root Form or stack they were taken for its rows or children.
+        this.overlayNode = document.createElement("div");
+        this.overlayNode.className = "aui-window-overlays aui-overlay";
         // Hand the render context to the model so the insertion API can render
         // inserted subtrees and query the live tree by id. What the host adds itself
         // (insertElement, insertRow, presentModal) is the host's, whatever the window's
@@ -213,8 +218,8 @@ export class Window {
         // views above them (inForm, formRows, labelsHidden: ActionUIModel.insertElement, InsertionHelper).
         hostCtx.build = (element, parentType, environment) =>
             buildElementView(element, parentType === undefined && environment === undefined ? hostCtx : { ...hostCtx, ...environment, parentType });
-        this.model.setRenderContext(this.rootNode, hostCtx.build, this.rootElement.id);
-        container.replaceChildren(this.rootNode);
+        this.model.setRenderContext(this.rootNode, hostCtx.build, this.rootElement.id, this.overlayNode);
+        container.replaceChildren(this.rootNode, this.overlayNode);
         // Page-lifecycle action hooks declared on the root of the window's JSON
         // (onForeground/onBackground/onTerminateActionID:web). Re-installed on each
         // present(); the prior cleanup removes any stale listeners first.
@@ -222,7 +227,7 @@ export class Window {
         this._lifecycleCleanup = installLifecycleHooks(this.rootElement.properties, this.model, this.logger, this.origin);
         // A Text that wraps is as wide as its longest line, as in SwiftUI (WrapWidth.js).
         this._wrapWidthCleanup?.();
-        this._wrapWidthCleanup = installWrapWidth(this.rootNode);
+        this._wrapWidthCleanup = installWrapWidth([this.rootNode, this.overlayNode]);
         return this;
     }
 
@@ -241,6 +246,8 @@ export class Window {
         this._wrapWidthCleanup = null;
         this.rootNode?.remove();
         this.rootNode = null;
+        this.overlayNode?.remove();
+        this.overlayNode = null;
         this.model.dispose();
         return this;
     }
@@ -336,7 +343,7 @@ export class Window {
     presentConfirmationDialog(title, message = null, buttons = null) {
         this._presentDialog("confirmationDialog", title, message, buttons ?? []);
     }
-    dismissDialog() { dismissActiveDialog(this.rootNode); }
+    dismissDialog() { dismissActiveDialog(this.overlayNode); }
 
     // Window-level modal - same names/signature as the Node.js adapter's Window.
     // Loads JSON for a sub-view (`description`: a JSON string or object) and
@@ -349,14 +356,14 @@ export class Window {
             this.logger.log("presentModal: window not presented yet; call present() first", "error");
             return;
         }
-        presentModal(this.rootNode, {
+        presentModal(this.overlayNode, {
             data: typeof description === "string" ? description : JSON.stringify(description),
             format,
             style: style === ModalStyle.FULL_SCREEN_COVER ? "fullScreenCover" : "sheet",
             onDismissActionID,
         }, this.model, this.logger);
     }
-    dismissModal() { dismissActiveModal(this.rootNode, this.model); }
+    dismissModal() { dismissActiveModal(this.overlayNode, this.model); }
 
     // Window-level toast (snackbar) - same names/signature as the Node.js adapter's
     // Window. A transient, auto-dismissing non-modal banner; if one is already visible
@@ -373,20 +380,20 @@ export class Window {
         const action = (actionTitle != null && actionId != null)
             ? { title: String(actionTitle), actionID: String(actionId) }
             : undefined;
-        presentToast(this.rootNode, {
+        presentToast(this.overlayNode, {
             message: message == null ? "" : String(message),
             duration,
             action,
         }, this.model, this.logger);
     }
-    dismissToast() { dismissActiveToast(this.rootNode, this.model, this.logger); }
+    dismissToast() { dismissActiveToast(this.overlayNode, this.model, this.logger); }
 
     _presentDialog(style, title, message, buttons) {
         if (!this.rootNode) {
             this.logger.log("presentDialog: window not presented yet; call present() first", "error");
             return;
         }
-        presentDialog(this.rootNode, {
+        presentDialog(this.overlayNode, {
             style,
             title: title == null ? "" : String(title),
             message: message == null ? null : String(message),

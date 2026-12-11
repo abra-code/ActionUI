@@ -117,6 +117,16 @@
     box-sizing: border-box;
 }
 .aui-window *, .aui-window *::before, .aui-window *::after { box-sizing: inherit; }
+/* The layer beside the window's root view that holds its sheets, popovers, context menus, alerts and toasts
+   (Window.present): no box of its own (they are fixed or in the top layer), the window's text style. */
+.aui-window-overlays {
+    display: contents;
+    font-family: var(--aui-font);
+    font-size: 13px;
+    color: var(--aui-color-primary);
+    box-sizing: border-box;
+}
+.aui-window-overlays *, .aui-window-overlays *::before, .aui-window-overlays *::after { box-sizing: inherit; }
 
 /* ---- layout ---- */
 
@@ -2682,5 +2692,5 @@
        is awkward on touch (it also eats the bottom-right corner); drop it on coarse
        and let the frame / content height drive the size. */
     .aui-texteditor { resize: none; }
-    .aui-window { -webkit-tap-highlight-color: transparent; }
+    .aui-window, .aui-window-overlays { -webkit-tap-highlight-color: transparent; }
 }

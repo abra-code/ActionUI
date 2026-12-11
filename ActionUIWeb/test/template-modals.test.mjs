@@ -5,7 +5,7 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement, Window, Application, dom;
+let buildElementView, ActionUIModel, ActionUIElement, Window, Application, refreshExpansion, dom;
 const observers = new Set();
 const observed = () => [...observers].forEach((o) => o.callback([]));
 
@@ -15,6 +15,7 @@ before(async () => {
     ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
     ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
     ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+    ({ refreshExpansion } = await import("../src/Common/ModifierResolver.js"));
     // What the stub document does not have: a viewport, a layout box for every new node (a popover places
     // itself by its anchor), and a dialog's showModal / close (a close fires "close", as in a browser).
     // A MutationObserver the test triggers (observed()): the stub DOM reports no changes of its own.
@@ -175,8 +176,8 @@ test("a click, Enter or right-click in a context menu at the window's root is no
     app.presentWindow(win, globalThis.document.createElement("div"));
     const root = win.rootNode;
     findAll(root, (n) => n.dataset?.auiId === "4")[0].fire("contextmenu", { preventDefault() {} });
-    const menu = root.children.find((n) => String(n.className).split(/\s+/).includes("aui-context-menu"));
-    assert.ok(menu?.classList.contains("is-open"), "the Text's menu opened at the window's root");
+    const menu = win.overlayNode.children.find((n) => String(n.className).split(/\s+/).includes("aui-context-menu"));
+    assert.ok(menu?.classList.contains("is-open"), "the Text's menu opened in the window's overlay layer");
     const item = menu.children[0];
     // The stub does not bubble: each event is delivered to the root view as it would bubble there.
     root.fire("click", { target: item, stopPropagation() {} });
@@ -201,7 +202,7 @@ test("nested context menus: the inner view's opens alone; a click or hold in it 
     app.setDefaultHandler((c) => fired.push(c.actionID));
     app.presentWindow(win, globalThis.document.createElement("div"));
     const root = win.rootNode;
-    const menus = () => root.children.filter((n) => String(n.className).split(/\s+/).includes("aui-context-menu"));
+    const menus = () => win.overlayNode.children.filter((n) => String(n.className).split(/\s+/).includes("aui-context-menu"));
     const text = findAll(root, (n) => n.dataset?.auiId === "4")[0];
     text.fire("contextmenu", { preventDefault() {} }); // bubbles to the root view, which has a menu too
     assert.equal(menus().length, 1, "the root view's menu opened with the Text's");
@@ -236,9 +237,10 @@ test("closing a window closes its open sheet, popover and context menu; the shee
     sheetButton.fire("click");
     popoverButton.fire("click");
     findAll(root, (n) => n.classList?.contains("aui-context-menu-host"))[0].fire("contextmenu", { preventDefault() {} });
-    const dialog = findAll(root, (n) => n.tagName === "DIALOG")[0];
+    const layer = win.overlayNode;
+    const dialog = findAll(layer, (n) => n.tagName === "DIALOG")[0];
     const classes = (n) => String(n.className).split(/\s+/);
-    const panels = findAll(root, (n) => classes(n).includes("aui-popover-panel") || classes(n).includes("aui-context-menu"));
+    const panels = findAll(layer, (n) => classes(n).includes("aui-popover-panel") || classes(n).includes("aui-context-menu"));
     assert.ok(dialog?.open, "the sheet opened");
     assert.equal(panels.length, 2, "the popover and the context menu opened");
     assert.equal(dom.documentListenerCount("pointerdown"), pointerListeners + 2, "each open panel listens for an outside click");
@@ -267,4 +269,29 @@ test("a surface a dismiss handler shows while its window closes is closed too", 
     findAll(win.rootNode, (n) => n.tagName === "BUTTON")[0].fire("click");
     app.closeWindow(win);
     assert.equal(dom.documentListenerCount("pointerdown"), pointerListeners, "the popover shown on dismiss still listens for clicks");
+});
+
+// ---- The overlay layer ----
+
+test("a window's sheets go in a layer beside its root view: a root Form keeps its rows, and the sheet's views are found by id", () => {
+    const app = new Application({ name: "T" });
+    const win = Window.fromJSON({ type: "Form", id: 1, children: [
+        { type: "Button", id: 2, properties: { title: "Sheet" }, sheet: { type: "Text", id: 5, properties: { text: "Sheet" } } },
+        { type: "Text", id: 3, properties: { text: "Row" } },
+    ] }, undefined, makeLogger());
+    const container = globalThis.document.createElement("div");
+    app.presentWindow(win, container);
+    assert.deepEqual(container.children, [win.rootNode, win.overlayNode], "the layer is beside the root view");
+    const tracks = win.rootNode.style.getPropertyValue("--aui-form-rows");
+    findAll(win.rootNode, (n) => n.tagName === "BUTTON")[0].fire("click");
+    const dialog = findAll(win.overlayNode, (n) => n.tagName === "DIALOG")[0];
+    assert.ok(dialog?.open, "the sheet opened in the layer");
+    assert.equal(findAll(win.rootNode, (n) => n.tagName === "DIALOG").length, 0, "nothing was added to the root Form");
+    refreshExpansion(win.rootNode); // a later layout pass over the Form
+    assert.equal(win.rootNode.style.getPropertyValue("--aui-form-rows"), tracks, "the open sheet is not taken for a row");
+    win.setValue(5, 0, "Changed");
+    assert.equal(win.getValue(5, 0), "Changed", "a view in the sheet keeps its binding (findNode searching the layer is checked in WebKit)");
+    app.closeWindow(win);
+    assert.equal(win.overlayNode, null);
+    assert.equal(container.children.length, 0, "the layer left with the window");
 });

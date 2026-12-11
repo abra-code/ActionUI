@@ -58,6 +58,7 @@ export class ActionUIModel {
         this.actionDispatcher = null;   // set by Application
         // Render context for runtime mutations — set once the window is presented.
         this.rootNode = null;           // the window's root DOM node (the id registry)
+        this.overlayNode = null;        // the layer beside it for sheets, popovers, menus, alerts, toasts
         this.buildFn = null;            // (element, parentType?, environment?) => HTMLElement, the registry recursion
         this.rootElementId = null;      // guards against removing the root
         // Pull-to-refresh safety net (ms): a refresh whose client never signals
@@ -70,8 +71,9 @@ export class ActionUIModel {
     // Wires the render context the insertion API needs: the root node (queried by
     // data-aui-id as the live id registry) and the build recursion used to render
     // inserted subtrees. Called by Window.present after the tree is built.
-    setRenderContext(rootNode, buildFn, rootElementId) {
+    setRenderContext(rootNode, buildFn, rootElementId, overlayNode = null) {
         this.rootNode = rootNode;
+        this.overlayNode = overlayNode;
         this.buildFn = buildFn;
         this.rootElementId = rootElementId;
     }
@@ -441,13 +443,14 @@ export class ActionUIModel {
 
     // -- insertion internals --
 
-    // Finds a mounted element node by id. querySelector only searches
-    // descendants, so the root node (which can be an addressable container) is
-    // matched explicitly.
+    // Finds a mounted element node by id, in the root view or in a sheet or popover shown
+    // over it (the overlay layer). querySelector only searches descendants, so the root node
+    // (which can be an addressable container) is matched explicitly.
     findNode(viewID) {
         if (!this.rootNode) return null;
         if (Number(this.rootNode.dataset.auiId) === viewID) return this.rootNode;
-        return this.rootNode.querySelector(`[data-aui-id="${viewID}"]`);
+        const selector = `[data-aui-id="${viewID}"]`;
+        return this.rootNode.querySelector(selector) ?? this.overlayNode?.querySelector(selector) ?? null;
     }
 
     // Locates the parent's declared container of the expected shape and its live
@@ -564,6 +567,7 @@ export class ActionUIModel {
         this.origins.clear();
         this.actionDispatcher = null;
         this.rootNode = null;
+        this.overlayNode = null;
         this.buildFn = null;
         this.rootElementId = null;
     }

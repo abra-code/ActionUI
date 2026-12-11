@@ -274,8 +274,10 @@ export function markHandlesAction(node) {
 // Walking UP from the event target and stopping AT `node` keeps the question local: a
 // marked ancestor above this container answered for that container, not for this one,
 // and a marked `node` itself never reaches here (the caller checks it first). A surface
-// added at the window's root (a context menu, a popover: aui-overlay) floats above the
-// window and is not part of the view it sits in, so a click in it is not this view's.
+// (a context menu, a popover: aui-overlay) floats above the window and is not part of the
+// view it sits in, so a click in it is not this view's. Surfaces go in the window's overlay
+// layer beside its root view (Window.present); this guards a view that holds one anyway
+// (a surface shown without a Window falls back to the root view).
 function innerHandlerServed(event, node) {
     for (let n = event.target; n && n !== node; n = n.parentNode) {
         if (n.dataset?.auiHandlesAction) return true;
@@ -1088,8 +1090,10 @@ export function isEmptyView(node) {
     return node?.classList?.contains("aui-empty") === true || node?.classList?.contains("aui-wraps-empty") === true;
 }
 
-// An overlay (a sheet, an alert, a popover, a context menu, a toast) is appended to the window's root view, which may
-// be a stack or a Form, but it floats above the window and is never one of the view's children for layout.
+// An overlay (a sheet, an alert, a popover, a context menu, a toast) floats above the window and is never one of a
+// view's children for layout. It goes in the window's overlay layer beside its root view (Window.present), but without
+// a Window it falls back to the root view, which may be a stack or a Form, and the layer itself is an overlay to a
+// window presented inside another window's view.
 export function layoutChildren(node) {
     const result = [];
     for (const child of node.children) {

@@ -78,7 +78,7 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         if (menu.current !== controller) menu.current?.close();
         // A top-layer sibling at the window's root (escapes ancestor overflow), closed and
         // removed when this target leaves the document (PresentationSurfaces.js).
-        if (!menu.panel.parentNode) (ctx.model.rootNode ?? document.body).appendChild(menu.panel);
+        if (!menu.panel.parentNode) (ctx.model.overlayNode ?? ctx.model.rootNode ?? document.body).appendChild(menu.panel);
         trackPresentedSurface(ctx.model, node, menu.panel, () => menu.current?.close());
         menu.current = controller;
         controller.show();

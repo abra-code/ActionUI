@@ -147,7 +147,7 @@ function wireDialogPresentation(node, element, contentElement, style, key, onDis
     const show = () => {
         if (open) return;
         open = true;
-        const host = ctx.model.rootNode ?? document.body;
+        const host = ctx.model.overlayNode ?? ctx.model.rootNode ?? document.body;
         const d = ensureDialog();
         if (d.parentNode !== host) host.appendChild(d);
         d.showModal();
@@ -183,7 +183,7 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
     });
 
     const show = () => {
-        if (!panel.parentNode) (ctx.model.rootNode ?? document.body).appendChild(panel); // top-layer overlay sibling
+        if (!panel.parentNode) (ctx.model.overlayNode ?? ctx.model.rootNode ?? document.body).appendChild(panel); // top-layer overlay
         // Closed and removed if the carrier leaves the document (PresentationSurfaces.js).
         trackPresentedSurface(ctx.model, node, panel, () => controller.close());
         // Compact (phone): present as a bottom sheet, the way Apple presents a
