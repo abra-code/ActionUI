@@ -41,8 +41,9 @@ private final class WebFiles: NSObject, WKURLSchemeHandler {
         }, true);
         </script>
         <script type="module">
-        import { Window } from "/src/ActionUI.js";
+        import { Window, setSizeClass } from "/src/ActionUI.js";
         let current = null;
+        window.setSizeClass = setSizeClass;
         window.renderFixture = (json) => {
             current?.dismiss();
             current = Window.fromJSON(json);
@@ -123,6 +124,67 @@ final class WebLayoutParityTests: XCTestCase {
         "table-empty-padded-in-vstack": "minimum",
     ]
 
+    /// Fixtures the phone layout (the compact size class) does not match yet, against the iOS recordings, with the causes.
+    /// A fixture that starts to match fails the test until it is removed here. The causes, found with this test:
+    /// - contentunavailable: a ContentUnavailableView takes an even share of a row 1000 wide on iOS (500), where the web's takes what its sibling leaves
+    /// - disclosure: a DisclosureGroup's title row and its children's indent are iOS's (a 17-point title row; children 20 in), also in an inset-grouped Form or List
+    /// - form: iOS's inset-grouped Form (rows 36 in from the edges, the first row 51 down, rows at least 44 tall, sections apart) where the web's phone Form keeps the macOS row placement
+    /// - groupbox: iOS pads a GroupBox's content by 16 (macOS 5), and a GroupBox in an HStack takes an even share
+    /// - labeled: the web stacks a LabeledContent's title above its content at compact width, where iOS keeps them side by side (the title wraps)
+    /// - lazygrid: as on desktop (knownDifferences)
+    /// - table: an empty Table fills its stack's free height on iOS, and a Table in an HStack takes no share of the row
+    /// - type: a Text's width is iOS's 17-point body text, the web's 13
+    private static let compactKnownDifferences: [String: String] = [
+        "contentunavailable-in-vstack": "contentunavailable",
+        "contentunavailable-padding": "contentunavailable",
+        "contentunavailable-width-1000": "contentunavailable",
+        "contentunavailable-zstack": "contentunavailable",
+        "disclosure-form-children": "disclosure",
+        "disclosure-form-spacer": "disclosure",
+        "disclosure-list-children": "disclosure",
+        "disclosure-title-row": "disclosure",
+        "disclosure-vstack-children": "disclosure",
+        "disclosure-vstack-spacer": "disclosure",
+        "form-empty-control-title": "form",
+        "form-empty-text-field-title": "form",
+        "form-filling-row": "form",
+        "form-hidden-labels-no-column": "form",
+        "form-long-title-column": "form",
+        "form-long-title-wider-content-row": "form",
+        "form-nested-title-in-hstack": "form",
+        "form-nested-titles-average": "form",
+        "form-rows-hug": "form",
+        "form-section-spacer": "form",
+        "form-sections-add-no-space": "form",
+        "form-spacer-row": "form",
+        "form-text-row-spacing": "form",
+        "form-title-on-content-bottom": "form",
+        "form-titled-rows-on-baselines": "form",
+        "grid-long-text-beside-flexible": "type",
+        "groupbox-capped-hstack": "groupbox",
+        "groupbox-capped-vstack": "groupbox",
+        "groupbox-fills": "groupbox",
+        "groupbox-titled-capped-in-hstack": "groupbox",
+        "groupbox-titled-in-hstack": "groupbox",
+        "groupbox-titled-min-width": "groupbox",
+        "groupbox-untitled-hugs": "groupbox",
+        "groupbox-untitled-in-hstack": "groupbox",
+        "hstack-nested-leaves-room-to-sibling": "lazygrid",
+        "hstack-nested-takes-less-than-share": "lazygrid",
+        "hstack-table-takes-no-slot": "table",
+        "labeledcontent-empty-title": "labeled",
+        "labeledcontent-flexible-and-fixed": "labeled",
+        "labeledcontent-hugs-in-vstack": "labeled",
+        "labeledcontent-long-title-long-value": "labeled",
+        "labeledcontent-long-title-shares-row": "labeled",
+        "labeledcontent-one-flexible": "labeled",
+        "labeledcontent-spacer": "labeled",
+        "labeledcontent-two-flexible": "labeled",
+        "lazyvgrid-in-hstack-before-fixed": "lazygrid",
+        "table-empty-in-vstack": "table",
+        "table-empty-padded-in-vstack": "table",
+    ]
+
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.
     private static let folder = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -183,7 +245,21 @@ final class WebLayoutParityTests: XCTestCase {
     }
 
     func testTheWebRendererMatchesSwiftUIsFrames() async throws {
+        try await checkFixtures(sizeClass: "regular", expectedFolder: "expected", knownDifferences: Self.knownDifferences)
+    }
+
+    /// The phone layout (the compact size class) against the iOS recordings. The web view stays 1200 wide, so a fixture
+    /// wider than a phone still renders whole; the host's size class choice switches the rule set.
+    func testTheCompactWebRendererMatchesiOSFrames() async throws {
+        try await checkFixtures(sizeClass: "compact", expectedFolder: "expected-ios", knownDifferences: Self.compactKnownDifferences)
+    }
+
+    private func checkFixtures(sizeClass: String, expectedFolder: String, knownDifferences: [String: String]) async throws {
         let webView = try await makeWebView()
+        _ = try await withDeadline(5, "choosing the \(sizeClass) size class") {
+            try await webView.callAsyncJavaScript("setSizeClass(sizeClass); return true;", arguments: ["sizeClass": sizeClass],
+                                                  contentWorld: .page)
+        }
         let fixtures = try FileManager.default
             .contentsOfDirectory(at: Self.folder.appendingPathComponent("fixtures"), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" }
@@ -191,12 +267,17 @@ final class WebLayoutParityTests: XCTestCase {
         XCTAssertFalse(fixtures.isEmpty, "no fixtures in \(Self.folder.path)/fixtures")
         for fixture in fixtures {
             let name = fixture.deletingPathExtension().lastPathComponent
-            let expected = try JSONDecoder().decode(LayoutParityExpectation.self, from: Data(contentsOf:
-                Self.folder.appendingPathComponent("expected").appendingPathComponent(name + ".json")))
+            let recording = Self.folder.appendingPathComponent(expectedFolder).appendingPathComponent(name + ".json")
+            // A fixture newer than the iOS recordings has none yet: it is checked once it is recorded on iOS.
+            if expectedFolder != "expected" && !FileManager.default.fileExists(atPath: recording.path) {
+                print("[web layout parity] \(name): no \(expectedFolder) recording, not checked")
+                continue
+            }
+            let expected = try JSONDecoder().decode(LayoutParityExpectation.self, from: Data(contentsOf: recording))
             let differences = try await differences(fixture, expected, in: webView)
-            if let reason = Self.knownDifferences[name] {
+            if let reason = knownDifferences[name] {
                 if differences.isEmpty {
-                    XCTFail("\(name) now matches SwiftUI: remove it from knownDifferences")
+                    XCTFail("\(name) now matches SwiftUI: remove it from \(sizeClass == "compact" ? "compactKnownDifferences" : "knownDifferences")")
                 } else {
                     print("[web layout parity] \(name): known difference (\(reason)): \(differences.joined(separator: "; "))")
                 }

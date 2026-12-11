@@ -311,6 +311,19 @@ leaving the sharing to flexbox. That is not done. It would take over the browser
 stack, add a measuring pass on every resize and content change, and the differences are a few
 points in uncommon arrangements.
 
+### On a phone (the compact size class)
+
+There, SwiftUI on iOS is the reference: the same test renders each fixture in the compact size class and checks it against the iOS recordings (`../LayoutParity/expected-ios/`). The phone layout is newer than the desktop one, and these differences remain:
+
+- **A Form** keeps the macOS row placement, where iOS insets its grouped rows 36 points from the edges, starts the first row 51 down and makes each row at least 44 tall.
+- **A LabeledContent** puts its title above its content, where iOS keeps them side by side and wraps a long title.
+- **A GroupBox** pads its content by 5 points as on macOS, where iOS pads it by 16, and in an HStack takes what its sibling leaves where iOS gives it an even share.
+- **A DisclosureGroup** has macOS's title row and indent, where iOS's title row is a 17-point line and its children are 20 points in.
+- **A ContentUnavailableView** takes what its sibling leaves in a wide row, where iOS gives it an even share.
+- **A Table** that is empty keeps its rows' height, where iOS fills the stack's free height, and in an HStack takes a share of the row, where iOS gives it none.
+- **Text** is 13 points, macOS's body size, where iOS's is 17.
+- **Lazy grids** in nested stacks differ as on the desktop.
+
 ## Deferred
 
 A short tail of perf/exotic work is intentionally left out. None of it affects
