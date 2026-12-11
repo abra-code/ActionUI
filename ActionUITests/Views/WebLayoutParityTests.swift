@@ -127,7 +127,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// Fixtures the phone layout (the compact size class) does not match yet, against the iOS recordings, with the causes.
     /// A fixture that starts to match fails the test until it is removed here. The causes, found with this test:
     /// - contentunavailable: a ContentUnavailableView takes an even share of a row 1000 wide on iOS (500), where the web's takes what its sibling leaves
-    /// - disclosure: a DisclosureGroup's title row and its children's indent are iOS's (a 17-point title row; children 20 in), also in an inset-grouped Form or List
+    /// - list: a List on a phone keeps the plain rows of the desktop List, where iOS's default List is the inset-grouped one (rows 36 in, the first 51 down, at least 52 tall; a DisclosureGroup's children rows of their own)
     /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
     /// - lines: iOS spaces a wrapped Text's lines 22 apart at 17 points (its first line 20.3 tall, so 4 lines are 86.3), where the web's lines are 20 apart (a long title beside or above its content)
     /// - lazygrid: as on desktop (knownDifferences)
@@ -138,12 +138,7 @@ final class WebLayoutParityTests: XCTestCase {
         "contentunavailable-padding": "contentunavailable",
         "contentunavailable-width-1000": "contentunavailable",
         "contentunavailable-zstack": "contentunavailable",
-        "disclosure-form-children": "disclosure",
-        "disclosure-form-spacer": "disclosure",
-        "disclosure-list-children": "disclosure",
-        "disclosure-title-row": "disclosure",
-        "disclosure-vstack-children": "disclosure",
-        "disclosure-vstack-spacer": "disclosure",
+        "disclosure-list-children": "list",
         "form-filling-row": "form",
         "form-long-title-column": "lines",
         "form-long-title-wider-content-row": "lines",

@@ -984,6 +984,15 @@ function placeFormRows(form) {
     placePhoneFormRows(form);
 }
 
+// A phone Form row of a set height under 22 takes more than 15 above and below, so it is 52 (theme.css gives every
+// other row a minimum height of 22 instead, which would stretch it). Its height is its recorded extent: a frame's, also
+// with padding, or a stack's of such views; a Divider is a 1-point line.
+function setPhoneRowPad(row) {
+    const extent = extentOf(row, "h", StackAxis.Vertical);
+    const height = row.classList.contains("aui-divider") ? 1 : extent.kind === "fixed" ? extent.value : NaN;
+    row.style.setProperty("--aui-form-row-pad", height < 22 ? `${(52 - height) / 2}px` : "");
+}
+
 // On a phone a Form is iOS's inset-grouped list (measured on iOS 26: form-rows-hug, form-text-row-spacing,
 // form-section-spacer): its rows are in groups 35 apart, the first 35 from the top; a Section is a group, and so is each
 // run of rows outside a Section. A row is at least 52 tall, its content 15 from its top and bottom and centered: a
@@ -1030,12 +1039,8 @@ function placePhoneFormRows(form) {
         for (const row of group.rows) {
             tracks.push("min-content");
             row.style.setProperty("--aui-form-line", String(tracks.length));
-            // A row of a set height under 22 takes more than 15 above and below, so it is 52 (theme.css gives every
-            // other row a minimum height of 22 instead, which would stretch it). Its height is its recorded extent: a
-            // frame's, also with padding, or a stack's of such views; a Divider is a 1-point line.
-            const extent = extentOf(row, "h", StackAxis.Vertical);
-            const height = row.classList.contains("aui-divider") ? 1 : extent.kind === "fixed" ? extent.value : NaN;
-            row.style.setProperty("--aui-form-row-pad", height < 22 ? `${(52 - height) / 2}px` : "");
+            setPhoneRowPad(row);
+            if (row.classList.contains("aui-disclosure")) placePhoneDisclosureRows(row);
         }
         const span = group.rows.length > 0 ? `${first} / ${tracks.length + 1}` : null;
         // An empty value takes the property off.
@@ -1048,6 +1053,18 @@ function placePhoneFormRows(form) {
     // padding would make the rows share less than that.
     if (tracks.length > 0) tracks.push("minmax(0, 35px)");
     form.style.setProperty("--aui-form-phone-rows", tracks.length > 0 ? tracks.join(" ") : "none");
+}
+
+// A DisclosureGroup row's children are rows of their own on iOS, and so are those of a DisclosureGroup among them
+// (theme.css draws them in its row). aui-form-disclosure marks each DisclosureGroup laid out so, and not one in a
+// row's stack, which keeps the DisclosureGroup's own phone layout.
+function placePhoneDisclosureRows(disclosure) {
+    disclosure.classList.add("aui-form-disclosure");
+    const content = [...disclosure.children].find((child) => child.classList.contains("aui-disclosure-content"));
+    for (const child of content?.children ?? []) {
+        setPhoneRowPad(child);
+        if (child.classList.contains("aui-disclosure")) placePhoneDisclosureRows(child);
+    }
 }
 
 // Rows of a Form are 8 apart, less where a row's edge holds text (measured on macOS 27: form-text-row-spacing and

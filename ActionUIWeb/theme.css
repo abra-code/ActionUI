@@ -790,6 +790,16 @@
     /* At least 22 tall, so 52 with its margins (a row of a set height under 22, a Divider among them, gets larger
        margins instead, and a bare shape draws its own box). An HStack centers its content in the extra height. */
     .aui-form .aui-form-row.aui-form-row:not(.aui-box-fixed-h, .aui-shape, [style*="--aui-form-row-pad"]) { min-height: 22px; }
+    /* A DisclosureGroup row draws its title and its children as rows of their own, 52 tall or more, the children 20
+       further in and at the leading edge (measured on iOS: disclosure-form-children, disclosure-form-spacer, where a
+       Spacer child is a 52-tall row too). A DisclosureGroup among the children is such rows too, 20 further in again;
+       one in a row's stack is not (placePhoneDisclosureRows marks those that are with aui-form-disclosure). */
+    .aui-form .aui-disclosure.aui-form-row.aui-form-row,
+    .aui-form .aui-form-disclosure > .aui-disclosure-content > .aui-form-disclosure.aui-form-disclosure { margin: 0; min-height: 0; }
+    .aui-form .aui-form-disclosure > .aui-disclosure-title.aui-disclosure-title { min-height: 0; line-height: 20px; padding-block: 16px; }
+    .aui-form .aui-form-disclosure > .aui-disclosure-content.aui-disclosure-content { gap: 0; align-items: flex-start; padding-inline-start: 20px; }
+    .aui-form .aui-form-disclosure > .aui-disclosure-content > * { margin-block: var(--aui-form-row-pad, 15px); }
+    .aui-form .aui-form-disclosure > .aui-disclosure-content > :not(.aui-box-fixed-h, .aui-shape, [style*="--aui-form-row-pad"]) { min-height: 22px; }
     .aui-form .aui-form-row.aui-form-row:is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider, .aui-labeled-content) { justify-self: stretch; }
     /* A Section's header is above its card, not a row of it (placeFormRows marks it as a row for the desktop Form). Only
        a Section of the Form's own (aui-form-contents), not one in a row's stack. */
@@ -896,6 +906,33 @@
    under it, centered, 8 apart (a Spacer adding nothing), not indented. */
 .aui-disclosure { align-self: stretch; }
 .aui-disclosure-title { cursor: pointer; user-select: none; min-height: 24px; line-height: 24px; }
+/* On a phone the title row is 28 tall, iOS's (measured: disclosure-vstack-children, its first child 28.5 down), with
+   iOS's chevron in the accent color at the trailing edge, pointing down when open, in place of the leading marker. */
+:where(.aui-size-compact) {
+    .aui-disclosure-title.aui-disclosure-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 28.33px;
+        line-height: 28.33px;
+        list-style: none;
+    }
+    .aui-disclosure-title::-webkit-details-marker { display: none; }
+    .aui-disclosure-title::after {
+        content: "";
+        flex: none;
+        width: 8px;
+        height: 8px;
+        margin-inline-end: 3px;
+        border-right: 2px solid var(--aui-color-accent);
+        border-bottom: 2px solid var(--aui-color-accent);
+        transform: rotate(-45deg);
+        transition: transform 0.2s;
+    }
+    .aui-disclosure[open] > .aui-disclosure-title::after { transform: rotate(45deg); }
+    @media (prefers-reduced-motion: reduce) { .aui-disclosure-title::after { transition: none; } }
+}
 .aui-disclosure-content { align-items: center; padding: 0; } /* 8 apart: aui-default-spacing */
 
 .aui-divider { background: var(--aui-control-border); align-self: stretch; }
