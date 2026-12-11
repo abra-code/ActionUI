@@ -701,7 +701,7 @@
    Form the row stretches and the title flexes from its text's width, pushing the content to the
    trailing edge, so the rows' content lines up. The row rule has one class's specificity
    (:where), so a ZStack's placement still outranks it. */
-.aui-labeled-content { align-items: center; }
+.aui-labeled-content, .aui-labeled-content-body { align-items: center; }
 .aui-labeled-content.aui-labeled-content > :not(.aui-labeled-content-title),
 .aui-labeled-content.aui-labeled-content > .aui-group > * { flex-shrink: 1000000; }
 :where(.aui-form) .aui-labeled-content { align-self: stretch; }
@@ -710,15 +710,28 @@
    screen at most 480px tall) or aui-size-regular (as on a Mac) on each window's container, and a host can choose one.
    The phone and desktop rules are nested under :where() of the class, so they keep the specificity of their own
    selectors. */
-/* Compact (phone): a label + value is often too wide to sit side by side on a
-   phone, so stack the title above the value (the iOS inset-form idiom). This is
-   the common Form row, so it adapts Forms too. The doubled class outranks the
-   default spacing's gap and Spacer margins. */
+/* Phone: a LabeledContent fills the width (greedyAxes) and keeps its title beside its content, as on iOS (measured:
+   labeledcontent-*). The title and a Text or several views (LabeledContent.js) share the row evenly, each up to its own
+   width, and the content goes to the trailing edge; a view that fills takes an even share too (one grow factor), so a
+   long title wraps in half the row beside it. In a Form an empty title is dropped and the content stays at the leading
+   edge, and a title too long to sit beside its content's minimum takes its own line above it (measured: form-title-on-
+   content-bottom, form-long-title-column). */
 :where(.aui-size-compact) {
-    .aui-labeled-content.aui-labeled-content { flex-direction: column; align-items: stretch; gap: 4px; }
-    .aui-labeled-content.aui-labeled-content > :is(.aui-spacer, .aui-spacer-leading, .aui-spacer-trailing),
-    .aui-labeled-content.aui-labeled-content > .aui-group > :is(.aui-spacer, .aui-spacer-leading, .aui-spacer-trailing) { margin-inline: 0; }
-    .aui-labeled-content-title.aui-labeled-content-title { flex: none; }
+    .aui-labeled-content.aui-labeled-content > :is(.aui-labeled-content-title, .aui-text, .aui-labeled-content-body:not(.aui-expands-w)),
+    .aui-labeled-content.aui-labeled-content > .aui-group > .aui-text { flex: 1 1 0; max-width: max-content; }
+    /* The grow factor is inherited, so the content's own children get the root's again (an HStack of a Color and a
+       Spacer in the content keeps the Spacer at its minimum). No specificity, so a LabeledContent inside sets its own. */
+    :where(.aui-labeled-content > :not(.aui-group) > *, .aui-labeled-content > .aui-group > * > *) { --aui-view-grow: 1000000; }
+    .aui-labeled-content.aui-labeled-content > :not(.aui-labeled-content-title) { --aui-view-grow: 1; }
+    /* A Group's views are the content's views (display: contents), so the first of them goes to the trailing edge. */
+    .aui-labeled-content-title + *, .aui-labeled-content-title + .aui-group > :first-child { margin-inline-start: auto; }
+    .aui-form .aui-labeled-content.aui-labeled-content { flex-wrap: wrap; }
+    .aui-form .aui-labeled-content.aui-labeled-content > .aui-labeled-content-title { flex: 0 1 auto; max-width: 100%; }
+    .aui-form .aui-labeled-content-title:empty { display: none; }
+    .aui-form .aui-labeled-content-title:empty + *, .aui-form .aui-labeled-content-title:empty + .aui-group > :first-child { margin-inline-start: 0; }
+    /* Several views are 8 apart in a Form too, and a Text value is drawn in the secondary color, as iOS draws it. */
+    .aui-labeled-content.aui-labeled-content > .aui-labeled-content-body { gap: 8px; }
+    .aui-labeled-content > .aui-text, .aui-labeled-content > .aui-group > .aui-text, .aui-labeled-content-body > .aui-text { color: var(--aui-foreground-secondary); }
 
     /* The iOS inset-grouped Form (measured on iOS 26: form-rows-hug, form-text-row-spacing, form-section-spacer): a
        grid over the grouped background, scrolling, its rows' content 36 from either edge (cards 16 in, rows 20 inside
@@ -840,7 +853,7 @@
     .aui-form-row-titled.aui-expands-w > :is(.aui-textfield, .aui-securefield) { contain: inline-size; }
     /* A LabeledContent's several views, side by side in the content cell on one baseline (LabeledContent.js;
        measured on macOS 27: two Colors bottom-aligned, 0 apart). */
-    .aui-labeled-content-body.aui-labeled-content-body { align-items: baseline; gap: 0; }
+    .aui-labeled-content-body.aui-labeled-content-body:not(.aui-default-spacing) { align-items: baseline; gap: 0; }
     /* An empty title keeps a line, so its row is as tall as on macOS (the title's baseline on the content's). */
     .aui-form-row-titled > :is(.aui-labeled-content-title, .aui-field-label):empty::before { content: "\200b"; }
 }

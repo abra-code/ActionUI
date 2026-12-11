@@ -128,9 +128,9 @@ final class WebLayoutParityTests: XCTestCase {
     /// A fixture that starts to match fails the test until it is removed here. The causes, found with this test:
     /// - contentunavailable: a ContentUnavailableView takes an even share of a row 1000 wide on iOS (500), where the web's takes what its sibling leaves
     /// - disclosure: a DisclosureGroup's title row and its children's indent are iOS's (a 17-point title row; children 20 in), also in an inset-grouped Form or List
-    /// - form: a titled row in a Form keeps the web's stacked LabeledContent (an empty title still takes a line above the content), where iOS puts the title beside its content and a filling content after it; and a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
+    /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
     /// - groupbox: iOS pads a GroupBox's content by 16 (macOS 5), and a GroupBox in an HStack takes an even share
-    /// - labeled: the web stacks a LabeledContent's title above its content at compact width, where iOS keeps them side by side (the title wraps)
+    /// - lines: iOS spaces a wrapped Text's lines 22 apart at 17 points (its first line 20.3 tall, so 4 lines are 86.3), where the web's lines are 20 apart (a long title beside or above its content)
     /// - lazygrid: as on desktop (knownDifferences)
     /// - table: an empty Table fills its stack's free height on iOS, and a Table in an HStack takes no share of the row
     /// - textfield: iOS's default TextField style is plain, a 17-point line 22 tall with no border or padding, where the web's field keeps its bordered box (28 tall)
@@ -146,10 +146,8 @@ final class WebLayoutParityTests: XCTestCase {
         "disclosure-vstack-children": "disclosure",
         "disclosure-vstack-spacer": "disclosure",
         "form-filling-row": "form",
-        "form-long-title-column": "form",
-        "form-long-title-wider-content-row": "form",
-        "form-title-on-content-bottom": "form",
-        "form-titled-rows-on-baselines": "form",
+        "form-long-title-column": "lines",
+        "form-long-title-wider-content-row": "lines",
         "groupbox-capped-hstack": "groupbox",
         "groupbox-capped-vstack": "groupbox",
         "groupbox-fills": "groupbox",
@@ -161,14 +159,8 @@ final class WebLayoutParityTests: XCTestCase {
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
         "hstack-table-takes-no-slot": "table",
-        "labeledcontent-empty-title": "labeled",
-        "labeledcontent-flexible-and-fixed": "labeled",
-        "labeledcontent-hugs-in-vstack": "labeled",
-        "labeledcontent-long-title-long-value": "labeled",
-        "labeledcontent-long-title-shares-row": "labeled",
-        "labeledcontent-one-flexible": "labeled",
-        "labeledcontent-spacer": "labeled",
-        "labeledcontent-two-flexible": "labeled",
+        "labeledcontent-long-title-long-value": "lines",
+        "labeledcontent-long-title-shares-row": "lines",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "table-empty-in-vstack": "table",
         "table-empty-padded-in-vstack": "table",

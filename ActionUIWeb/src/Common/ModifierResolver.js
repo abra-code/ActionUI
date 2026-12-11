@@ -556,9 +556,14 @@ export function markGreedy(node, type, properties) {
     if (greedyHeight) node.classList.add("aui-expands-h");
 }
 
+// A LabeledContent's box of several views outside a Form (LabeledContent.js) lays them out as the LabeledContent laid
+// them out before it had the box: without the even shares of an HStack (measured on macOS 27 for the LabeledContent;
+// unmeasured for its views among themselves). A Form row's box is the Form's content cell and shares as an HStack.
+const OWN_LABELED_BODY = (node) => node.classList.contains("aui-labeled-content-body") && node.classList.contains("aui-default-spacing");
+
 // What the size class decides is decided again when it changes (a phone turned, a browser window resized across the
-// compact width, a host choosing a class): a Form fills the width only on a phone, and a LabeledContent puts its title
-// above its content there, so their extent passes run again, and their parents' after them (refreshExpansion).
+// compact width, a host choosing a class): a Form fills its proposal only on a phone, and a LabeledContent fills the
+// width only there, so their extent passes run again, and their parents' after them (refreshExpansion).
 function relayoutForSizeClass() {
     const compact = isCompactWidth();
     for (const form of document.querySelectorAll?.(".aui-form") ?? []) {
@@ -566,7 +571,10 @@ function relayoutForSizeClass() {
         form.classList.toggle("aui-expands-h", compact);
         refreshExpansion(form);
     }
-    for (const labeled of document.querySelectorAll?.(".aui-labeled-content") ?? []) refreshExpansion(labeled);
+    for (const labeled of document.querySelectorAll?.(".aui-labeled-content") ?? []) {
+        labeled.classList.toggle("aui-expands-w", compact);
+        refreshExpansion(labeled);
+    }
 }
 onCompactWidthChange(relayoutForSizeClass);
 
@@ -606,6 +614,9 @@ function greedyAxes(type, properties) {
     // and a Color in a VStack 200 tall are 100 and 100); on macOS it hugs its rows unless one fills (measured on macOS
     // 27, form-rows-hug), as a VStack does (placeFormRows).
     if (type === "Form") return [isCompactWidth(), isCompactWidth()];
+    // A LabeledContent fills the width on a phone, its content at the trailing edge (measured on iOS:
+    // labeledcontent-hugs-in-vstack); on macOS it hugs its title and content.
+    if (type === "LabeledContent") return [isCompactWidth(), false];
     if (type === "ProgressView") {
         // A bar fills the width; SwiftUI's automatic style draws a spinner of its content size
         // (62 x 53 with a title, measured on macOS 27) while there is no progress.
@@ -725,9 +736,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         // (--aui-cap-h); a max-height would beat that floor and let a tall Text spill over the next view.
         // A child that is itself such a stack is both: its cap, and its content's height (macOS 27: a LabeledContent of
         // an HStack of "Hi" and a Color capped at 20 is a 20-tall Form row, of a long Text and that Color the Text's 48).
-        // Not on a phone width, where a LabeledContent puts its title above its content (theme.css).
-        const across = !(node.classList.contains("aui-labeled-content") && isCompactWidth());
-        const capsWithContent = a === "h" && across ? extents.map((e, i) => (e.kind === "unbounded" && children[i].classList.contains(CAP_CONTENT.h)
+        const capsWithContent = a === "h" ? extents.map((e, i) => (e.kind === "unbounded" && children[i].classList.contains(CAP_CONTENT.h)
             ? { kind: "cap", value: parseFloat(children[i].style.getPropertyValue("--aui-cap-h")) || 0, content: true } : e)) : extents;
         if (expands && a === "h" && !greedy && !along(a)
             && capsWithContent.some((e) => e.kind === "cap")
@@ -752,7 +761,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             }
         }
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
-            && !node.classList.contains("aui-labeled-content")
+            && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node)
             && extents.some((e) => e.kind === "cap")
             && extents.every((e) => e.kind === "cap" || e.kind === "fixed" || e.kind === "unknown")
             && extents.some((e) => e.kind === "unknown")) {
@@ -766,7 +775,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         // safeAreaInset's wrapper, whose inset view is sized first (macOS 27: a long Text inset at the leading edge of a
         // filling Color in 300 is 263 wide, the Color 29).
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
-            && !node.classList.contains("aui-labeled-content") && !node.classList.contains("aui-safe-area-inset")
+            && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node) && !node.classList.contains("aui-safe-area-inset")
             && extents.some((e) => e.kind === "unknown")
             && extents.some((e, i) => e.kind === "unbounded" && fillsWidth(children[i]))
             && extents.every((e, i) => e.kind !== "unbounded" || fillsWidth(children[i]))) {
@@ -774,7 +783,9 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             continue;
         }
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
-            if (expands) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
+            // A container that fills by type keeps the class markGreedy gave it: a pass that marked it for a filling
+            // child takes it off first (beginPass), so a later pass with no such child marks it again.
+            if (expands || greedy) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
             if (expands && a === "w" && hugsWidth && !greedy) markClass(node, HUGS_CONTENT_W);
             continue;
         }

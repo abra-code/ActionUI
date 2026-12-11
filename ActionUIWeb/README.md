@@ -276,8 +276,8 @@ space differently from SwiftUI's stacks:
 - **A Form lines up only its rows' own titles.** On a desktop width a Form lays out as on macOS: a
   row's title (a LabeledContent's, or a Picker's or TextField's, an empty one too) in a column at
   its trailing edge, on the content's baseline, the content in a column at its leading edge, the
-  Form as wide as its rows and centered unless a row fills (a phone width keeps the iOS
-  inset-grouped column). A row of a Text beside views capped in width, or a LabeledContent of one,
+  Form as wide as its rows and centered unless a row fills (a phone width lays it out as
+  iOS's inset-grouped list). A row of a Text beside views capped in width, or a LabeledContent of one,
   fills only up to its content, so it leaves the Form centered too, and one capped in height is as
   tall as the larger of the cap and the Text. macOS also lines up the titled controls inside a
   stack row, averaging them over a VStack's rows (`form-nested-title-in-hstack`,
@@ -317,8 +317,8 @@ points in uncommon arrangements.
 
 There, SwiftUI on iOS is the reference: the same test renders each fixture in the compact size class and checks it against the iOS recordings (`../LayoutParity/expected-ios/`). The phone layout is newer than the desktop one, and these differences remain:
 
-- **A Form** is iOS's inset-grouped list (cards 16 points in, rows 20 inside them and at least 52 tall, groups 35 apart), but its titled rows keep the stacked LabeledContent described below, its rows have no separator lines, and a run of rows outside a Section that is neither the first nor the last has no card.
-- **A LabeledContent** puts its title above its content, where iOS keeps them side by side and wraps a long title.
+- **A Form** is iOS's inset-grouped list (cards 16 points in, rows 20 inside them and at least 52 tall, groups 35 apart), but its rows have no separator lines, and a run of rows outside a Section that is neither the first nor the last has no card.
+- **A wrapped Text** has its lines 20 apart at 17 points, where iOS spaces them 22 apart, so a long title or value is a few points shorter.
 - **A GroupBox** pads its content by 5 points as on macOS, where iOS pads it by 16, and in an HStack takes what its sibling leaves where iOS gives it an even share.
 - **A DisclosureGroup** has macOS's title row and indent, where iOS's title row is a 17-point line and its children are 20 points in.
 - **A ContentUnavailableView** takes what its sibling leaves in a wide row, where iOS gives it an even share.

@@ -124,7 +124,10 @@ test("a LabeledContent's several views share one content cell in a Form row", ()
     const outside = build({ type: "VStack", id: 1, children: [
         { type: "LabeledContent", id: 2, properties: { title: "Two" }, children: [color(3), color(4)] },
     ] });
-    assert.equal(outside.children[0].children.length, 3, "outside a Form the views stay the row's own");
+    const outsideBody = outside.children[0].children[1];
+    assert.equal(outside.children[0].children.length, 2, "outside a Form the views go in one box too");
+    assert.ok(outsideBody.classList.contains("aui-default-spacing"), "an HStack with the default spacing, not a Form cell");
+    assert.ok(!body.classList.contains("aui-default-spacing"));
 });
 
 test("a titled Form that fills keeps its content column's minimum, so a long title wraps beside it", () => {
@@ -239,13 +242,15 @@ test("a LabeledContent of a Text beside a capped view is a capped row on the Tex
     assert.match(css, /\.aui-form \.aui-form-row-titled > \.aui-cap-content-h\.aui-cap-content-h:not\(:where\(\.aui-scroll:not\(\.aui-scroll-horizontal\) \*\)\) \{ height: var\(--aui-cap-h\); min-height: fit-content; \}/);
 });
 
-// On a phone width a LabeledContent puts its title above its content, so its content's cap is not its own.
-test("on a phone width a LabeledContent does not take its content's height cap", () => {
+// On a phone width too a LabeledContent keeps its title beside its content (as iOS does), so its content's cap is its
+// own, and it fills the width (measured on iOS: labeledcontent-hugs-in-vstack puts its content at the trailing edge).
+test("on a phone width a LabeledContent takes its content's height cap and fills the width", () => {
     dom.setViewportWidth(390);
     const row = build({ type: "LabeledContent", id: 3, properties: { title: "Name" }, children: [{ type: "HStack", id: 4, children: [
         { type: "Text", id: 5, properties: { text: "Hi" } }, { type: "Color", id: 6, properties: { color: "green", frame: { maxWidth: 40, maxHeight: 20 } } }] }] });
     assert.ok(row.children[1].classList.contains("aui-cap-content-h"), "the HStack keeps its own");
-    assert.ok(!row.classList.contains("aui-cap-content-h"));
+    assert.ok(row.classList.contains("aui-cap-content-h"));
+    assert.ok(row.classList.contains("aui-expands-w"));
 });
 
 // A desktop Form whose rows fill the width only up to their content (an HStack of a Text beside a view capped in width,

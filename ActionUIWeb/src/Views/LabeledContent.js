@@ -42,12 +42,13 @@ register("LabeledContent", {
         // Hidden labels (labelsHidden) leave the content alone, as in SwiftUI.
         if (!ctx.labelsHidden) node.appendChild(title);
 
-        // In a Form row the content is one cell of the Form's content column, its views side by side, 0 apart and
-        // on one baseline (measured on macOS 27), so several views go in one box of their own.
+        // Several views go in one box of their own. In a Form row it is one cell of the Form's content column, its
+        // views side by side, 0 apart and on one baseline (measured on macOS 27). Elsewhere it is an HStack with the
+        // default spacing, so on a phone the title and the content share the row as two views (theme.css).
         const children = element.children();
-        if (ctx.viewInFormRow && !ctx.labelsHidden && children.length > 1) {
+        if (!ctx.labelsHidden && children.length > 1) {
             const body = document.createElement("div");
-            body.className = "aui-stack aui-hstack aui-labeled-content-body";
+            body.className = `aui-stack aui-hstack aui-labeled-content-body${ctx.viewInFormRow ? "" : " aui-default-spacing"}`;
             body.dataset.auiAxis = StackAxis.Horizontal;
             for (const child of children) body.appendChild(ctx.build(child));
             markExpansion(body);
