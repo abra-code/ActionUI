@@ -9,5 +9,5 @@
 
 public enum ActionUIVersion {
     /// "major.minor.patch".
-    public static let string = "0.11.1"
+    public static let string = "0.12.0"
 }
