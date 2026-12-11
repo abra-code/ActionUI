@@ -110,8 +110,8 @@ test("an HStack of a Text and Colors capped in width shares the width as SwiftUI
     assert.equal(fixed.style.getPropertyValue("--aui-cap-basis"), "");
     assert.equal(fixed.style.getPropertyValue("--aui-text-share"), "");
     const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
-    assert.match(css, /\.aui-hstack\.aui-text-share-w:not\(:where\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) > \.aui-group > \[style\*="--aui-cap-basis"\] \{ flex: 1 1 0; width: var\(--aui-cap-basis\); min-width: 0; \}/);
-    assert.match(css, /\.aui-hstack\.aui-text-share-w:not\(:where\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) > \.aui-group > \[style\*="--aui-text-share"\] \{ flex: 1 1 0; max-width: max-content; \}/);
+    assert.match(css, /\.aui-hstack:is\(\.aui-text-share-w, \.aui-fill-share-w\):not\(:where\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) > \.aui-group > \[style\*="--aui-cap-basis"\] \{ flex: 1 1 0; width: var\(--aui-cap-basis\); min-width: 0; \}/);
+    assert.match(css, /\.aui-hstack:is\(\.aui-text-share-w, \.aui-fill-share-w\):not\(:where\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) > \.aui-group > \[style\*="--aui-text-share"\] \{ flex: 1 1 0; max-width: max-content; \}/);
     assert.match(css, /\.aui-vstack > \.aui-text-share-w\.aui-text-share-w, \.aui-vstack > \.aui-group > \.aui-text-share-w\.aui-text-share-w \{ align-self: auto; max-width: 100%; \}/);
 });
 
@@ -131,4 +131,41 @@ test("a Divider beside a Text and a capped view is not shared", () => {
     const stack = build({ type: "HStack", id: 1, children: [text(2), capped(3, { maxWidth: 40 }), { type: "Divider", id: 4 }] });
     assert.ok(stack.classList.contains("aui-text-share-w"));
     assert.equal(stack.children[2].style.getPropertyValue("--aui-text-share"), "");
+});
+
+// Beside a view that fills the width, a Text is offered an even share too, and the filling view takes what the Text
+// leaves (macOS 27: a long Text beside a filling Color in 300 is 144 wide, the Color 156; beside a Spacer the Text takes
+// the row less the Spacer's minimum, so a Spacer is no such view).
+test("an HStack of a Text and a filling view shares the width evenly; a Spacer does not", () => {
+    const filling = (id) => ({ type: "Color", id, properties: { color: "blue", frame: { minHeight: 10, maxHeight: 10 } } });
+    const stack = build({ type: "HStack", id: 1, children: [text(2), filling(3), capped(4, { width: 20 })] });
+    assert.ok(stack.classList.contains("aui-fill-share-w"));
+    assert.ok(!stack.classList.contains("aui-text-share-w"), "it fills its width, it does not hug its content");
+    assert.ok(stack.classList.contains("aui-expands-w"));
+    const [label, fill, fixed] = stack.children;
+    assert.equal(label.style.getPropertyValue("--aui-text-share"), "1");
+    assert.equal(fill.style.getPropertyValue("--aui-fill-share"), "1");
+    assert.equal(fixed.style.getPropertyValue("--aui-fill-share"), "");
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    assert.match(css, /\.aui-hstack:is\(\.aui-text-share-w, \.aui-fill-share-w\):not\(:where\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) > \.aui-group > \[style\*="--aui-fill-share"\] \{ flex: 1 1 0; min-width: 0; \}/);
+    const spaced = build({ type: "HStack", id: 1, children: [text(2), { type: "Spacer", id: 3 }, filling(4)] });
+    assert.ok(!spaced.classList.contains("aui-fill-share-w"));
+    assert.equal(spaced.children[0].style.getPropertyValue("--aui-text-share"), "");
+});
+
+// A view that fills the width only up to its content (an HStack sharing beside caps) is no filling view: a desktop Form
+// of such rows still hugs them (macOS 27: a row of "Row" and an HStack of "Hi" and a Color capped at 40 puts the Color
+// at 158 of 300). A safeAreaInset sizes its inset view first (macOS 27: a long Text inset at the leading edge of a
+// filling Color in 300 is 263 wide).
+test("a stack beside a Text that hugs its content, and a safeAreaInset's wrapper, are not shared as filling", () => {
+    const inner = { type: "HStack", id: 3, children: [text(4), capped(5, { maxWidth: 40 })] };
+    const row = build({ type: "HStack", id: 1, children: [text(2), inner] });
+    assert.ok(!row.classList.contains("aui-fill-share-w"));
+    assert.ok(row.classList.contains("aui-hugs-content-w"));
+    assert.equal(row.children[1].style.getPropertyValue("--aui-fill-share"), "");
+    const inset = build({ type: "Color", id: 1, properties: { color: "blue" },
+        safeAreaInset: { type: "Text", id: 2, properties: { text: "Head", safeAreaEdge: "leading" } } });
+    assert.ok(inset.classList.contains("aui-safe-area-inset"));
+    assert.ok(!inset.classList.contains("aui-fill-share-w"));
+    assert.equal(inset.children[0].style.getPropertyValue("--aui-text-share"), "");
 });

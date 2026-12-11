@@ -733,6 +733,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             for (const child of children) {
                 child.style?.setProperty("--aui-cap-basis", "");
                 child.style?.setProperty("--aui-text-share", "");
+                child.style?.setProperty("--aui-fill-share", "");
             }
         }
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
@@ -741,6 +742,20 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             && extents.every((e) => e.kind === "cap" || e.kind === "fixed" || e.kind === "unknown")
             && extents.some((e) => e.kind === "unknown")) {
             shareTextBesideCaps(node, extents, children);
+            continue;
+        }
+        // Beside a view that fills the width (a Color), a Text is offered an even share too and wraps in it, and the
+        // filling view takes what the Text leaves (measured on macOS 27: a long Text beside a filling Color in 300 is
+        // 144 wide, the Color 156; beside a Color 50 wide and a filling one, 124 and 126; a short Text keeps its width).
+        // Not beside a Spacer, which SwiftUI sizes last (the Text then takes the row less the Spacer's minimum). Not a
+        // safeAreaInset's wrapper, whose inset view is sized first (macOS 27: a long Text inset at the leading edge of a
+        // filling Color in 300 is 263 wide, the Color 29).
+        if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
+            && !node.classList.contains("aui-labeled-content") && !node.classList.contains("aui-safe-area-inset")
+            && extents.some((e) => e.kind === "unknown")
+            && extents.some((e, i) => e.kind === "unbounded" && fillsWidth(children[i]))
+            && extents.every((e, i) => e.kind !== "unbounded" || fillsWidth(children[i]))) {
+            shareTextBesideFill(node, extents, children);
             continue;
         }
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
@@ -793,6 +808,30 @@ function shareTextBesideCaps(node, extents, children) {
     markClass(node, "aui-expands-w");
     markClass(node, "aui-text-share-w");
     markClass(node, HUGS_CONTENT_W);
+}
+
+// A stack child that fills the width as a view does, not as a Spacer (a Spacer, or a frame box or Group of Spacers),
+// and not only up to its content (HUGS_CONTENT_W: a desktop Form of such rows still hugs them, macOS 27).
+function fillsWidth(child) {
+    if (child.classList?.contains("aui-spacer") || child.classList?.contains("aui-spacer-leading")
+        || child.classList?.contains("aui-spacer-trailing") || child.classList?.contains(HUGS_CONTENT_W)) return false;
+    const content = child.classList?.contains("aui-frame-box") ? child.auiBoxPass?.content : null;
+    return !(content && holdsSpacer(content));
+}
+
+// An HStack of a Text beside views that fill the width (markExpansion): the Text, the capped views and the filling
+// views each grow from 0 by an even share (flexbox, theme.css); the Text stops at its own width (and WrapWidth.js holds
+// a wrapped one to its longest line), and the filling views take the rest.
+function shareTextBesideFill(node, extents, children) {
+    children.forEach((child, i) => {
+        if (extents[i].kind === "cap") child.style?.setProperty("--aui-cap-basis", `${extents[i].value}px`);
+        if (extents[i].kind === "unbounded") child.style?.setProperty("--aui-fill-share", "1");
+        if (extents[i].kind === "unknown" && !OWN_WIDTH_CLASSES.some((name) => child.classList?.contains(name))) {
+            child.style?.setProperty("--aui-text-share", "1");
+        }
+    });
+    markClass(node, "aui-expands-w");
+    markClass(node, "aui-fill-share-w");
 }
 
 function capByContent(node, a, extents, inset) {
