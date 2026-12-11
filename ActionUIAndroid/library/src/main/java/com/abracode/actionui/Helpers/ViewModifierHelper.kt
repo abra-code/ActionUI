@@ -101,7 +101,8 @@ import kotlinx.serialization.json.JsonObject
  *     subview (on Apple it does; the `overlay` is unclipped on both, which is
  *     the visible case - corner badges). Background subviews are typically
  *     self-shaped (`Capsule`, `RoundedRectangle`), where this cannot show.
- *   * Decorations on a `Group` wrap the group as one unit, except in a VStack or HStack, where
+ *   * Decorations on a `Group` wrap the group as one unit, except in a VStack or HStack and as a
+ *     template row's root (TemplateHelper.BuildTemplateRow), where
  *     each child is its own copy of the Group (Views/Group.kt, stackSlots); Apple applies a `Group`'s
  *     layout and decorations to each child separately, its actions and search field once.
  *
