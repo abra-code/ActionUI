@@ -66,13 +66,13 @@ test("the phone rules: the inset-grouped look by default, insets as row margins,
     assert.ok(start > 0);
     const phone = css.slice(start, css.indexOf("\n}\n", start));
     assert.match(phone, /\.aui-list\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) \{\n        gap: 0;\n        padding: 0;/);
-    assert.match(phone, /flex-shrink: 0;\n        justify-content: center;\n        align-items: flex-start;\n        min-height: 52px;\n        margin-inline: 16px;\n        padding: 15px 20px;/);
+    assert.match(phone, /flex-shrink: 0;\n        justify-content: center;\n        align-items: flex-start;\n        min-height: 52px;\n        margin-inline: 16px;\n        padding: 15px 16px;/);
     assert.match(phone, /> \.aui-list-row:first-child \{ margin-top: 35px;/);
     assert.match(phone, /> \.aui-list-row:last-child \{ margin-bottom: 35px;/);
-    assert.match(phone, /inset: auto 0 0 20px;/);
+    assert.match(phone, /inset: auto 16px 0;\n        height: 1px;\n        background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
     // Not content-visibility auto (the desktop row's): WebKit left the content without a layout after a switch back.
     assert.equal((phone.match(/position: relative;\n        content-visibility: visible;\n        display: flex;/g) ?? []).length, 2);
-    assert.match(phone, /padding: 15px 20px;\n        border: none;\n        border-radius: 0;/, "no inset-style corners on the middle rows");
+    assert.match(phone, /padding: 15px 16px;\n        border: none;\n        border-radius: 0;/, "no inset-style corners on the middle rows");
     assert.match(phone, /, \.aui-swipe-row\) \{ align-self: stretch; \}/, "a swipe row spans its row");
     assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-title\.aui-disclosure-title/);
 });
@@ -80,4 +80,26 @@ test("the phone rules: the inset-grouped look by default, insets as row margins,
 test("the phone window is iOS's systemBackground, white or black, and a plain List draws on it", () => {
     assert.match(css, /:where\(\.aui-size-compact\) \{ --aui-window-background: #ffffff; \}\n@media \(prefers-color-scheme: dark\) \{\n    :where\(\.aui-size-compact\) \{ --aui-window-background: #000000; \}\n\}/);
     assert.match(css, /\.aui-list\.aui-list\.aui-list-style-plain \{ border: none; border-radius: 0; overflow-y: auto; background: var\(--aui-window-background\); \}/);
+});
+
+// iOS 27.2 (List.disclosureProbe): a DisclosureGroup row's title and children are separated as the List's rows, each line
+// from the row's own leading edge (a child's, 20 further in) to the row's trailing content edge; the last child's line is
+// the List row's; the lines beside a selected title or child are gone; the chevron is the label color.
+test("on a phone a DisclosureGroup's rows in a List are separated as iOS 27 separates them", () => {
+    const start = css.indexOf("/* Phone: iOS's default List is the inset-grouped one");
+    const phone = css.slice(start, css.indexOf("\n}\n", start));
+    // Only in the inset List: a plain List's rows are as they were.
+    const inset = String.raw`\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)`;
+    assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure:is\(\[open\]:has\(> \.aui-disclosure-content > \*\), \.aui-disclosure-content > \*\) > \.aui-disclosure-title::before,`));
+    assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure > \.aui-disclosure-title::before \{ inset: auto 0 0; \}`));
+    assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure > \.aui-disclosure-content \{ container-type: inline-size; \}`));
+    assert.match(phone, /> :not\(\.aui-form-disclosure, \.aui-form\)::after \{\n\s+inset-inline-start: 0;\n\s+bottom: calc\(-1 \* var\(--aui-form-row-pad, 15px\)\);\n\s+width: 100cqw;\n\s+\}/);
+    assert.match(phone, new RegExp(String.raw`\n    ${inset} > \.aui-list-row:has\(> \.aui-form-disclosure\[open\] > \.aui-disclosure-content > \*\)::after \{ display: none; \}`));
+    assert.doesNotMatch(phone, /\n    \.aui-list \.aui-form-disclosure > \.aui-disclosure-content \{ container-type/, "not in a plain List");
+    // Beside a selection: the line above a selected nested title too, and the lines at the bottom of a group at any depth
+    // (its last child's, or a closed last nested group's title line), for the last row and above a selection.
+    assert.match(phone, /> :is\(\.aui-list-subrow-selected, :has\(\+ \.aui-list-subrow-selected, \+ \.aui-form-disclosure > \.aui-disclosure-title\.aui-list-subrow-selected\)\)::after,/);
+    assert.match(phone, /> :last-child:not\(\.aui-form, \.aui-disclosure-content > :not\(:last-child\) \*\)::after,/);
+    assert.match(phone, /\.aui-form-disclosure:last-child:not\(\[open\]:has\(> \.aui-disclosure-content > \*\), \.aui-disclosure-content > :not\(:last-child\) \*\) > \.aui-disclosure-title::before,/);
+    assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-title::after \{ border-color: currentColor; \}/);
 });
