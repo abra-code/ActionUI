@@ -132,4 +132,14 @@ class ListRowsTest {
             ActionUIModel.unregisterActionHandler("open")
         }
     }
+
+    // Data rows are selectable without an actionID, as on Apple: a tap makes the row the value.
+    @Test
+    fun dataRowsSelectWithoutAnActionID() {
+        render("""{"type": "List", "id": 1, "properties": {}}""", "list-rows-no-action",
+            rows = listOf(listOf("Milk"), listOf("Bread")))
+        rule.onNodeWithText("Bread", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("Bread"), ActionUIModel.getElementValue("list-rows-no-action", viewID = 1))
+    }
 }

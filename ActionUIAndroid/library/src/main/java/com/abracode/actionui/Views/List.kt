@@ -70,10 +70,10 @@ import kotlinx.serialization.json.JsonObject
  * element's [ActionUIValueType.STRING_LIST] `value` - the selected row's columns
  * (empty when nothing is selected) - so a host reads it with
  * `ActionUIModel.getElementValueAsString` (tab-joined) and writes it with
- * `setElementValueFromString`. Selection is **interactive only when a list-level
- * `actionID` is present** (Apple's selectable mode): in the data-row modes
- * (template / homogeneous) a tap selects the row, stores it as the value,
- * highlights it, and fires `actionID` with `viewPartID` 0 and no context, as Apple, the web and Windows do; the
+ * `setElementValueFromString`. In the data-row modes (template / homogeneous) rows are **selectable whether
+ * or not the List has an `actionID`**, as on Apple, Linux, Windows and the web:
+ * a tap selects the row, stores it as the value,
+ * highlights it, and fires `actionID`, when there is one, with `viewPartID` 0 and no context; the
  * handler reads the selected row from the value. Single-selection
  * only. Per-row `Button` actions still fire independently (the inner control
  * consumes its own tap).
@@ -135,12 +135,11 @@ object ListView : ActionUIViewConstruction {
             .fillMaxWidth()
             .applyScrollContentBackground(props, logger)
 
-        // Selection (value bridge): interactive only when a list-level actionID is
-        // present (Apple's selectable mode). The selected row is the element value.
+        // Selection (value bridge): data rows are selectable whether or not there is an
+        // actionID, as on Apple. The selected row is the element value.
         val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
         val actionID = props?.stringProperty("actionID")
         val dispatch = rememberActionDispatch()
-        val selectable = actionID != null
         @Suppress("UNCHECKED_CAST")
         val selection: List<String> = (viewModel?.value as? List<String>) ?: emptyList()
         val onSelect: (List<String>) -> Unit = { row ->
@@ -188,7 +187,7 @@ object ListView : ActionUIViewConstruction {
                             val index = flatIndex / slots.size
                             val slot = slots[flatIndex % slots.size]
                             val row = rows[index]
-                            SelectableRow(selectable, selected = selection == row, onClick = { onSelect(row) }) {
+                            SelectableRow(selectable = true, selected = selection == row, onClick = { onSelect(row) }) {
                                 FormRow(slot) {
                                     TemplateHelper.BuildTemplateRow(
                                         template = slot, row = row, parentID = element.id, rowIndex = index,
@@ -231,7 +230,7 @@ object ListView : ActionUIViewConstruction {
                     val itemType = resolveItemType(props, logger)
                     LazyColumn(state = listState, modifier = listModifier) {
                         itemsIndexed(rows) { index, row ->
-                            SelectableRow(selectable, selected = selection == row, onClick = { onSelect(row) }) {
+                            SelectableRow(selectable = true, selected = selection == row, onClick = { onSelect(row) }) {
                                 FormRow(null) {
                                     HomogeneousRow(itemType, row.firstOrNull().orEmpty(), index, element.id)
                                 }
