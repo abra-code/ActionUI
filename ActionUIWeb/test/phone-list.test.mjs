@@ -76,3 +76,8 @@ test("the phone rules: the inset-grouped look by default, insets as row margins,
     assert.match(phone, /, \.aui-swipe-row\) \{ align-self: stretch; \}/, "a swipe row spans its row");
     assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-title\.aui-disclosure-title/);
 });
+
+test("the phone window is iOS's systemBackground, white or black, and a plain List draws on it", () => {
+    assert.match(css, /:where\(\.aui-size-compact\) \{ --aui-window-background: #ffffff; \}\n@media \(prefers-color-scheme: dark\) \{\n    :where\(\.aui-size-compact\) \{ --aui-window-background: #000000; \}\n\}/);
+    assert.match(css, /\.aui-list\.aui-list\.aui-list-style-plain \{ border: none; border-radius: 0; overflow-y: auto; background: var\(--aui-window-background\); \}/);
+});

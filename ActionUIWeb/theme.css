@@ -149,6 +149,13 @@
     }
 }
 
+/* Phone: the window is iOS's systemBackground, white or black, where the desktop keeps the macOS window gray. The size
+   class is on the node holding the window (ActionUI.js), so the window and its views inherit it. */
+:where(.aui-size-compact) { --aui-window-background: #ffffff; }
+@media (prefers-color-scheme: dark) {
+    :where(.aui-size-compact) { --aui-window-background: #000000; }
+}
+
 /* ---- window host ---- */
 
 .aui-window {
@@ -1569,7 +1576,7 @@
     }
     .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row.aui-list-row-selected { background: var(--aui-color-accent); }
     /* A plain List: no box, full-width rows at least 44 tall, the content and the separators 20 in (not measured). */
-    .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; }
+    .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; background: var(--aui-window-background); }
     .aui-list-style-plain > .aui-list-row.aui-list-row {
         position: relative;
         content-visibility: visible;
