@@ -95,11 +95,34 @@ test("a width that changes the Text's height is taken off again, and each pass s
 });
 
 // A borderless or plain Button's title wraps as a Text does (macOS 27: a long one in a column 150 wide is 140 wide); a
-// bordered Button's stays on one line on desktop (theme.css), so it is not measured.
-test("a borderless or plain Button's title is measured too, a bordered one's is not", () => {
+// bordered Button's stays on one line on desktop (theme.css), so it is not measured. On a phone every Button's title
+// but one beside an icon, and a Menu's, wraps (iOS 27.2), so those are measured there.
+test("a borderless or plain Button's title is measured; on a phone every Button's but one with an icon, and a Menu's", () => {
     let selector = "";
     install([]);
     fitTexts({ querySelectorAll: (s) => { selector = s; return []; } });
-    assert.match(selector, /:is\(\.aui-button-borderless, \.aui-button-plain\) > \.aui-button-title/);
-    assert.doesNotMatch(selector.replace(/:is\([^)]*\) > \.aui-button-title/, ""), /aui-button/);
+    const parts = selector.split(/, (?![^()]*\))/);
+    const desktop = parts.filter((part) => !part.includes(".aui-size-compact"));
+    const phone = parts.filter((part) => part.includes(".aui-size-compact"));
+    assert.ok(desktop.some((part) => /:is\(\.aui-button-borderless, \.aui-button-plain\) > \.aui-button-title/.test(part)));
+    assert.doesNotMatch(desktop.join(", ").replace(/:is\(\.aui-button-borderless, \.aui-button-plain\) > \.aui-button-title/, ""), /aui-button/);
+    assert.equal(phone.length, 1);
+    assert.match(phone[0], /\.aui-button:not\(\.aui-button-has-icon\) > \.aui-button-title/);
+    assert.match(phone[0], /\.aui-menu-trigger > \.aui-menu-title/);
+});
+
+// Two titles sharing a row (theme.css): the one held to its longest line leaves room to the other, which is measured
+// again in that layout (iOS 27.2: two long Button titles in a row 200 wide are 99 and 88.5).
+test("a Text that had no room to give back is measured again once its neighbor is held", () => {
+    const cancel = fakeText({ width: 96, lines: [[0, 84.3], [0, 72.4]] });
+    const open = fakeText({ width: 96, lines: [[0, 70.3], [0, 94.7], [0, 40], [0, 50]] });
+    // The neighbor's box grows to what the first leaves once the first is held.
+    const openBox = open.getBoundingClientRect.bind(open);
+    open.getBoundingClientRect = () => {
+        const box = openBox();
+        return cancel.style.maxWidth === "" ? box : { ...box, width: Math.min(192 - parseFloat(cancel.style.maxWidth), parseFloat(open.style.maxWidth) || Infinity) };
+    };
+    fitTexts(install([cancel, open]));
+    assert.equal(cancel.style.maxWidth, "88px", "84.3 + 3.58 rounded up");
+    assert.equal(open.style.maxWidth, "99px", "94.7 + 3.58 rounded up, once it is 104 wide");
 });

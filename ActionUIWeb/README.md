@@ -321,7 +321,8 @@ There, SwiftUI on iOS is the reference: the same test renders each fixture in th
 - **A wrapped Text** in a font size other than the body's keeps the browser's line spacing; at the body size its lines are 22 apart, as on iOS.
 - **A padded view that fills** shares a row from its padding, so it gets the padding on top of an even share, where iOS shares the row evenly.
 - **Lazy grids** in nested stacks differ as on the desktop.
-- **A Button or a Menu** keeps the desktop's bordered look, 28 points tall. iOS draws a Button with no style, a borderless or a plain one, and a Menu, as its title alone (20 points tall), and a borderedProminent Button as a capsule.
+- **A column too short for its Buttons' wrapped titles** overflows, where iOS shortens some titles to fit.
+- **A Form row whose view has a background** is at least 22 points tall, and its background with it; iOS keeps a one-line Menu and its background 20 tall.
 
 ## Deferred
 

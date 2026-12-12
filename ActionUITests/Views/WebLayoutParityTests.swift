@@ -42,6 +42,10 @@ private final class WebFiles: NSObject, WKURLSchemeHandler {
         </script>
         <script type="module">
         import { Window, setSizeClass } from "/src/ActionUI.js";
+        import { preloadSymbolMap } from "/src/Helpers/MaterialSymbolResolver.js";
+        // An icon takes its glyph once the symbol map is in; loaded first, every fixture's icons are drawn alike.
+        // The test page has no Material Symbols font (the host page loads it), so a glyph is the fallback's box.
+        await preloadSymbolMap().catch(() => {});
         let current = null;
         window.setSizeClass = setSizeClass;
         window.renderFixture = (json) => {
@@ -129,25 +133,16 @@ final class WebLayoutParityTests: XCTestCase {
     /// - minimum: a padded view that fills shares a row from its padding, so it gets the padding on top of an even share (a padded ContentUnavailableView 516 of 1000, where iOS shares 500 and 500), as an expanding child's minimum on the desktop
     /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
     /// - lazygrid: as on desktop (knownDifferences)
-    /// - button: iOS draws a Button with no style, borderless or plain as its title alone (one line 20 tall, "OK" 23.5 wide; a wrapped title's lines 22 apart) and a borderedProminent one as a capsule 12 wider and 14 taller than its title, where the web draws macOS's 28-tall bordered button
-    /// - menu: iOS draws a Menu as its title alone (one line 20 tall), where the web draws macOS's 28-tall pop-up button
+    /// - squeeze: six long Button titles in a column 400 tall need more than it has; SwiftUI shortens two of them (to two lines with an ellipsis) to fit, the web lets the column overflow
+    /// - decorated: a Form row whose view has a background is at least 22 tall and its background with it (the background covers the row's box), where iOS keeps a one-line Menu and its background 20 tall in a 52-tall row
     private static let compactKnownDifferences: [String: String] = [
-        "button-beside-rigid-frame-wider-than-room": "button",
-        "button-in-content-capped-stack": "button",
-        "button-long-titles-fill-width": "button",
-        "button-long-titles-in-narrow-column": "button",
-        "button-long-titles-squeezed-in-row": "button",
-        "button-padded-in-content-capped-stack": "button",
-        "button-short-titles-each-style": "button",
+        "button-long-titles-in-narrow-column": "squeeze",
         "contentunavailable-padding": "minimum",
         "form-filling-row": "form",
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
-        "menu-and-button-in-narrow-form": "menu",
-        "menu-in-content-capped-stack": "menu",
-        "menu-long-title-in-narrow-column": "menu",
-        "menu-pair-in-row": "menu",
+        "menu-and-button-in-narrow-form": "decorated",
     ]
 
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.

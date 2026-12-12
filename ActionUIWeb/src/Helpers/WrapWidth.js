@@ -19,9 +19,12 @@
 // more and takes a width off again if its Text's height changed (its lines broke differently). The style changes
 // it makes itself do not start another pass. A Text that keeps a max-width of its own (a frame) is left alone.
 // A borderless or plain Button's title wraps as a Text does (macOS 27: a long one in a column 150 wide is 140 wide), so
-// it is measured too; a bordered Button's title stays on one line on desktop (theme.css).
+// it is measured too; a bordered Button's title stays on one line on desktop (theme.css). On a phone every Button's
+// title and a Menu's wrap (iOS 27.2: a long Menu title in a column 150 wide is 134 wide), so they are measured there;
+// not a Button with an icon, which keeps the width it is offered (iOS 27.2: one with a star in 150 is 150 wide).
 
-const WRAPPING = ".aui-text, .aui-labeled-content-title, :is(.aui-button-borderless, .aui-button-plain) > .aui-button-title";
+const WRAPPING = ".aui-text, .aui-labeled-content-title, :is(.aui-button-borderless, .aui-button-plain) > .aui-button-title, "
+    + ".aui-size-compact :is(.aui-button:not(.aui-button-has-icon) > .aui-button-title, .aui-menu-trigger > .aui-menu-title)";
 // A Text no taller than this has one line: body text is about 16 tall on a desktop width and 22 on a phone (its line
 // height, theme.css), two lines of the smallest font about 26.
 const ONE_LINE_MAX = 22;
@@ -78,34 +81,49 @@ export function fitTexts(root) {
         if (text.auiWrapWidth !== undefined && text.style.maxWidth === text.auiWrapWidth) text.style.maxWidth = "";
         delete text.auiWrapWidth;
     }
-    const fits = [];
     const range = document.createRange();
-    for (const text of texts) {
-        if (text.style.maxWidth !== "" || text.style.width !== "") continue; // its frame's
-        const box = text.getBoundingClientRect();
-        if (box.height <= ONE_LINE_MAX || box.width === 0) continue;
-        range.selectNodeContents(text);
-        const lines = linesOf(range.getClientRects());
-        if (lines.length < 2) continue;
-        const style = getComputedStyle(text);
-        const space = spaceWidth(text, style);
-        const longest = lines.reduce((most, line, i) => Math.max(most, line.right - line.left + (i < lines.length - 1 ? space : 0)), 0);
-        const edges = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
-            .reduce((sum, key) => sum + (parseFloat(style[key]) || 0), 0);
-        // Rounded up to a pixel, so no line is a hair too long for it.
-        const width = Math.ceil(longest + edges);
-        if (width >= box.width) continue;
-        fits.push({ text, width, height: box.height });
-    }
-    for (const fit of fits) {
-        fit.text.style.maxWidth = `${fit.width}px`;
-        fit.text.auiWrapWidth = fit.text.style.maxWidth;
-    }
-    for (const fit of fits) {
-        if (Math.abs(fit.text.getBoundingClientRect().height - fit.height) > 0.5) {
-            fit.text.style.maxWidth = "";
-            delete fit.text.auiWrapWidth;
+    // A Text held to its longest line leaves room that goes to a Text beside it sharing a row (two wrapped Buttons in
+    // an HStack, theme.css), whose lines are then shorter than its box: that one is measured again, as SwiftUI offers
+    // the second view what the first leaves (iOS 27.2: two long Button titles in a row 200 wide are 99 and 88.5).
+    // A few rounds at most; each round only narrows Texts.
+    let pending = texts;
+    for (let round = 0; round < 3 && pending.length > 0; round++) {
+        const fits = [];
+        const skipped = [];
+        for (const text of pending) {
+            if (text.style.maxWidth !== "" || text.style.width !== "") continue; // its frame's, or fitted
+            const box = text.getBoundingClientRect();
+            if (box.height <= ONE_LINE_MAX || box.width === 0) continue;
+            range.selectNodeContents(text);
+            const lines = linesOf(range.getClientRects());
+            if (lines.length < 2) continue;
+            const style = getComputedStyle(text);
+            const space = spaceWidth(text, style);
+            const longest = lines.reduce((most, line, i) => Math.max(most, line.right - line.left + (i < lines.length - 1 ? space : 0)), 0);
+            const edges = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+                .reduce((sum, key) => sum + (parseFloat(style[key]) || 0), 0);
+            // Rounded up to a pixel, so no line is a hair too long for it.
+            const width = Math.ceil(longest + edges);
+            if (width >= box.width) {
+                skipped.push(text);
+                continue;
+            }
+            fits.push({ text, width, height: box.height });
         }
+        for (const fit of fits) {
+            fit.text.style.maxWidth = `${fit.width}px`;
+            fit.text.auiWrapWidth = fit.text.style.maxWidth;
+        }
+        let fitted = 0;
+        for (const fit of fits) {
+            if (Math.abs(fit.text.getBoundingClientRect().height - fit.height) > 0.5) {
+                fit.text.style.maxWidth = "";
+                delete fit.text.auiWrapWidth;
+            } else {
+                fitted += 1;
+            }
+        }
+        pending = fitted > 0 ? skipped : [];
     }
 }
 

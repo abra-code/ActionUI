@@ -1153,6 +1153,19 @@
     .aui-menu-trigger > :is(.aui-menu-title, .aui-text) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .aui-menu-caret { flex-shrink: 0; }
 }
+/* Phone: a Menu is its title alone in the accent color, as iOS draws it (measured on iOS 27.2: "Actions" is 57 x 20,
+   a long title wraps with its lines 22 apart), with no box and no caret. */
+:where(.aui-size-compact) {
+    .aui-menu-trigger {
+        background: transparent;
+        border-width: 0;
+        box-shadow: none;
+        padding: 0;
+        color: var(--aui-color-accent);
+    }
+    .aui-menu-caret { display: none; }
+    .aui-menu-trigger > .aui-menu-title { line-height: 22px; margin-block: -0.85px; text-align: center; }
+}
 
 /* The dropdown panel: shared visual styling (positioning differs by mode). */
 .aui-menu-items {
@@ -2223,6 +2236,47 @@
     .aui-cap-content-w > .aui-group > :is(.aui-decorated, .aui-frame-box) > :is(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)),
     .aui-cap-content-w > :is(.aui-decorated, .aui-frame-box) > :is(.aui-decorated, .aui-frame-box) > :is(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)),
     .aui-cap-content-w > .aui-group > :is(.aui-decorated, .aui-frame-box) > :is(.aui-decorated, .aui-frame-box) > :is(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)) { min-width: min-content; }
+}
+/* Phone: Buttons as iOS draws them (measured on iOS 27.2). A Button with no style, automatic, borderless or plain is
+   its title alone, one line 20 tall ("OK" 23.5 x 20), its lines 22 apart when it wraps (three lines are 64); a
+   bordered or borderedProminent one is a capsule 12 wider on each side and 7 taller above and below ("OK" 47.5 x 34).
+   The title takes the body text's 22-point lines (0.85 off above and below, as a Text). A ShareLink with no style
+   keeps its own look (its rules below), and a focused Button keeps its focus ring. */
+:where(.aui-size-compact) {
+    .aui-button:is(.aui-button-default, .aui-button-automatic, .aui-button-borderless, .aui-button-plain):where(:not(.aui-sharelink-default)) {
+        background: transparent;
+        border-width: 0;
+        box-shadow: none;
+        padding: 0;
+    }
+    .aui-button:is(.aui-button-default, .aui-button-automatic, .aui-button-borderless):not(.aui-button-destructive) { color: var(--aui-color-accent); }
+    .aui-button:is(.aui-button-bordered, .aui-button-borderedProminent):not(.aui-button-default, .aui-sharelink-default) {
+        border-width: 0;
+        border-radius: 9999px;
+        box-shadow: none;
+        padding: 7px 12px;
+    }
+    .aui-button.aui-button.aui-button:focus-visible { box-shadow: var(--aui-focus-ring); }
+    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default) {
+        background: color-mix(in srgb, var(--aui-color-accent) 15%, transparent);
+        color: var(--aui-color-accent);
+    }
+    .aui-button.aui-button-bordered.aui-button-destructive:not(.aui-button-default) { background: color-mix(in srgb, var(--aui-color-red) 15%, transparent); }
+    /* Side by side in an HStack, Buttons and Menus share as Texts do: each grows from 0 by an even share up to its
+       title's width, and WrapWidth.js holds a wrapped one to its longest line, so what one leaves goes to the other
+       (iOS 27.2: two long titles in a row 200 wide are 99 and 88.5; two Menus in 300, 184 and 108). Not a frame that
+       sets its own width (fixed, capped or filling), which keeps the width its frame gives it, as in SwiftUI. */
+    .aui-hstack > :is(.aui-button, .aui-menu, :is(.aui-decorated, .aui-frame-box):where(:has(> :is(.aui-button, .aui-menu), > .aui-frame-box > :is(.aui-button, .aui-menu)):not(.aui-fill-width, .aui-cap-width, [style*="width"]))),
+    .aui-hstack > .aui-group > :is(.aui-button, .aui-menu, :is(.aui-decorated, .aui-frame-box):where(:has(> :is(.aui-button, .aui-menu), > .aui-frame-box > :is(.aui-button, .aui-menu)):not(.aui-fill-width, .aui-cap-width, [style*="width"]))) { flex: 1 1 0; max-width: max-content; }
+    /* A stack held to its content's width keeps a Button's or Menu's title on one line when the room allows, where
+       the desktop's one-line titles do that by themselves (iOS 27.2: a VStack of a long Button and a Color capped at
+       20 is the title's 280.5 wide in 300). Not in an HStack: fit-content there takes the whole row from the views
+       beside it, where iOS shares the row evenly (a long Text and such a stack in 300: 137 and 145.5). */
+    .aui-cap-content-w.aui-cap-content-w:has(.aui-button, .aui-menu):where(:not(.aui-hstack > *, .aui-hstack > .aui-group > *)) { min-width: fit-content; }
+    /* A wrapped title is centered, except a plain Button's and, in a Form, a Button's with no style (iOS 27.2). */
+    .aui-button > .aui-button-title { line-height: 22px; margin-block: -0.85px; text-align: center; }
+    .aui-button-plain > .aui-button-title,
+    .aui-form .aui-button:is(.aui-button-default, .aui-button-automatic) > .aui-button-title { text-align: start; }
 }
 .aui-button-destructive { color: var(--aui-color-red); }
 .aui-button-borderedProminent.aui-button-destructive {

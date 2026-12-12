@@ -62,6 +62,9 @@ register("Button", {
         // to "bordered" silently rather than as a schema warning.
         const style = BUTTON_STYLES.has(properties.buttonStyle) ? properties.buttonStyle : "bordered";
         node.className = `aui-button aui-button-${style}`;
+        // With no style (or an unknown one) a Button is bordered on macOS but drawn as its title alone on iOS, as an
+        // automatic one is; the phone rules tell it from an explicitly bordered one by this class.
+        if (!BUTTON_STYLES.has(properties.buttonStyle)) node.classList.add("aui-button-default");
         if (properties.role === "destructive") node.classList.add("aui-button-destructive");
 
         // Leading icon (systemImage / materialName:web; assetImage warns-and-skips)
