@@ -356,3 +356,34 @@ test("a click or a double click on a row of a List in a template row is that Lis
     assert.equal(model.getElementValue(10), "a");
     assert.deepEqual(fired.map(([actionID]) => actionID), ["outer", "inner"]);
 });
+
+// A click from the keyboard has detail 0 and clientX 0: in right-to-left text that point is on the chevron's side,
+// but the click is on the title, as in left-to-right text.
+test("on a phone a keyboard click on a right-to-left title selects the group, as a mouse click on its title does", (t) => {
+    setSizeClass("compact");
+    const { model, fired, summary } = disclosureList();
+    summary.getBoundingClientRect = () => ({ left: 0, right: 300, top: 0, bottom: 52 });
+    globalThis.getComputedStyle = () => ({ direction: "rtl" });
+    t.after(() => { delete globalThis.getComputedStyle; });
+    const chevron = summary.fire("click", { clientX: 10, detail: 1 });
+    assert.equal(chevron.defaultPrevented, false, "a mouse click on the chevron's side toggles");
+    assert.deepEqual(fired, []);
+    const keyboard = summary.fire("click", { clientX: 0, detail: 0 });
+    assert.equal(keyboard.defaultPrevented, true, "the title selects and leaves the group as it is");
+    assert.equal(model.getElementValue(6), "20");
+});
+
+// A click from assistive technology on the List's row has no point either: clientY 0 is not a height in the row. With the
+// group's title scrolled above the window, 0 is InnerA's height, but the click is on the row: it selects the group.
+test("on a phone a click with no point on the List's row selects the group, not the row at height 0", (t) => {
+    setSizeClass("compact");
+    const list = disclosureList();
+    const { model, row, summary, content } = list;
+    placeRows(list);
+    t.after(() => { delete globalThis.getComputedStyle; });
+    summary.getBoundingClientRect = () => ({ left: 0, right: 300, top: -70, bottom: -18, width: 300, height: 52 });
+    content.children[0].getBoundingClientRect = () => ({ left: 20, right: 80, top: -3, bottom: 19, width: 60, height: 22 });
+    row.fire("click", { clientX: 0, clientY: 0, detail: 0 });
+    assert.equal(model.getElementValue(6), "20");
+    assert.ok(subSelected(summary) && !subSelected(content.children[0]));
+});

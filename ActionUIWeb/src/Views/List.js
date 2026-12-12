@@ -598,13 +598,21 @@ function phoneSubrowClicked(row, event, properties) {
     return group ? groupRowAtPoint(group, event) : null;
 }
 
+// Whether a click was made at a point. A click from the keyboard, from assistive technology or from element.click() has
+// detail 0 (a pointer's click counts 1 or more) and a point that is not where anyone pointed (0, 0 for a keyboard
+// click). What it hit is its target alone.
+function clickHasPoint(event) {
+    return event.detail !== 0;
+}
+
 // The title row or the content row of [group] at the click's height. A click beside the title on the chevron's side
 // toggles the group, as the chevron does (the click is not on the summary, so the details element would not).
 function groupRowAtPoint(group, event) {
     const summary = [...(group.children ?? [])].find((child) => child.tagName === "SUMMARY");
     const content = [...(group.children ?? [])].find((child) => hasClass(child, "aui-disclosure-content"));
     const rect = typeof summary?.getBoundingClientRect === "function" ? summary.getBoundingClientRect() : null;
-    if (!content || !group.open || !rect || typeof event.clientY !== "number" || event.clientY < rect.bottom) {
+    if (!content || !group.open || !rect || !clickHasPoint(event) || typeof event.clientY !== "number"
+        || event.clientY < rect.bottom) {
         const chevron = summary ? onChevron(summary, event) : false;
         return { title: !chevron, chevron, toggle: chevron ? group : null, id: idOf(group) };
     }
@@ -614,7 +622,7 @@ function groupRowAtPoint(group, event) {
 // The row of a group's [content] whose band (the row and its margins) holds the click's height; a nested group's own
 // title or row there. Nothing where no row does.
 function subrowAtPoint(content, event) {
-    if (typeof event.clientY !== "number") return {};
+    if (!clickHasPoint(event) || typeof event.clientY !== "number") return {};
     for (const child of content.children ?? []) {
         if (typeof child.getBoundingClientRect !== "function") continue;
         const rect = child.getBoundingClientRect();
@@ -631,6 +639,9 @@ function subrowAtPoint(content, event) {
 // Whether a click on a title row is on its chevron: the trailing CHEVRON_TARGET of the row (theme.css draws the
 // chevron there, after the title).
 function onChevron(summary, event) {
+    // A click with no point (Enter on a focused title) has clientX 0, which in right-to-left text is on the chevron's
+    // side. It is a click on the title, as in left-to-right text.
+    if (!clickHasPoint(event)) return false;
     if (typeof summary.getBoundingClientRect !== "function" || typeof event.clientX !== "number") return false;
     const rect = summary.getBoundingClientRect();
     const rtl = typeof getComputedStyle === "function" && getComputedStyle(summary).direction === "rtl";
