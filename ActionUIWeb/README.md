@@ -323,6 +323,7 @@ There, SwiftUI on iOS is the reference: the same test renders each fixture in th
 - **Lazy grids** in nested stacks differ as on the desktop.
 - **A column too short for its Buttons' wrapped titles** overflows, where iOS shortens some titles to fit.
 - **A Form row whose view has a background** is at least 22 points tall, and its background with it; iOS keeps a one-line Menu and its background 20 tall.
+- **A Table** shows its first column as a list, as on an iPhone, but a Toggle column there keeps its checkbox style, where iOS draws a switch.
 
 ## Deferred
 

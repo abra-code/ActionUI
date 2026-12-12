@@ -88,6 +88,8 @@
 
     /* Discrete semantic roles. */
     --aui-separator: rgba(60, 60, 67, 0.29);         /* iOS separator (translucent) */
+    --aui-table-row-separator: #e7e7e8;              /* an iPhone Table row's separator (iOS 27.2) */
+    --aui-table-row-selected: #d1d1d6;               /* an iPhone Table's selected row (iOS 27.2) */
     --aui-tint: var(--aui-color-accent);             /* the accent/tint role */
     --aui-link: var(--aui-color-accent);             /* link == tint, the accent */
     --aui-placeholder: rgba(60, 60, 67, 0.30);       /* iOS placeholderText */
@@ -145,6 +147,8 @@
         --aui-fill-quaternary: rgba(118, 118, 128, 0.18);
 
         --aui-separator: rgba(84, 84, 88, 0.60);      /* iOS dark separator */
+        --aui-table-row-separator: #2a2a2c;
+        --aui-table-row-selected: #3a3a3c;
         --aui-placeholder: rgba(235, 235, 245, 0.30); /* iOS dark placeholderText */
     }
 }
@@ -1851,6 +1855,44 @@
     .aui-table-stackable .aui-table-row-selected { background: var(--aui-color-accent); }
     .aui-table-stackable .aui-table-row-selected td { background: transparent; color: #ffffff; border-bottom-color: rgba(255, 255, 255, 0.3); }
     .aui-table-stackable .aui-table-row-selected td::before { color: #ffffff; }
+    /* Any other Table is SwiftUI's on an iPhone (iOS 27.2): its first column as a plain list with no header and no
+       box, each row at least 52 tall with its text 16 in and 14 above and below (22-point lines: two lines make 72),
+       a 1-point separator at the bottom of each row from 16 in to 16 before the trailing edge, the last row's too.
+       A selected row is gray across the full width, keeps its text color, and the separators beside it are gone. */
+    .aui-table-scroll:not(.aui-table-stackable) {
+        border-width: 0;
+        border-radius: 0;
+        background: transparent;
+        .aui-table { display: block; width: 100% !important; }
+        .aui-table :is(colgroup, thead) { display: none; }
+        .aui-table tbody { display: block; }
+        .aui-table tr { display: block; position: relative; }
+        .aui-table td { display: none; }
+        .aui-table td:first-child {
+            display: flex;
+            align-items: center;
+            box-sizing: border-box;
+            min-height: 52px;
+            padding: 14px 16px;
+            line-height: 22px;
+            overflow-wrap: anywhere; /* a word longer than the row breaks in it, as a SwiftUI Text does; no sideways scroll */
+            border-bottom: none;
+            background: transparent;
+            color: inherit;
+        }
+        .aui-table tr::after {
+            content: "";
+            position: absolute;
+            left: 16px;
+            right: 16px;
+            bottom: 0;
+            height: 1px;
+            background: var(--aui-table-row-separator);
+        }
+        .aui-table tr:is(.aui-table-row-selected, :has(+ .aui-table-row-selected))::after { display: none; }
+        .aui-table-row-selected { background: var(--aui-table-row-selected); }
+        .aui-table-row-selected .aui-table-button { color: var(--aui-color-accent); }
+    }
 }
 /* Shared image-cell sizing for the data-driven collections (Table, List itemType). */
 .aui-data-image { max-width: 28px; max-height: 28px; vertical-align: middle; }

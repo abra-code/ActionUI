@@ -1,11 +1,11 @@
 // Table.js — Table element.
 // Web analog of ActionUI/Views/Table.swift (and ActionUIAndroid Views/Table.kt).
 //
-// A multi-column data table. Apple's Table is macOS-only (SwiftUI.Table lives on
-// AppKit; every other Apple platform returns EmptyView), and Android — the "every
-// other platform" case — renders nothing. The web is a desktop target like macOS,
-// so it renders a real <table>, following the macOS reference rather than the
-// Android no-op.
+// A multi-column data table. SwiftUI's Table draws on macOS as a table with headers and
+// resizable columns, which the web's desktop follows with a real <table>. On an iPhone
+// (iOS 16 and later) it shows only the first column, as a plain list with no headers;
+// on a phone (the compact size class) theme.css draws the same <table> that way, and
+// Android's Table does the same.
 //
 // Table is purely data-driven: it has no static (children) mode. Rows come from
 // states["content"] ([[String]]) via the rows API on Window
