@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -70,10 +71,11 @@ import kotlinx.serialization.json.JsonObject
  * element's [ActionUIValueType.STRING_LIST] `value` - the selected row's columns
  * (empty when nothing is selected) - so a host reads it with
  * `ActionUIModel.getElementValueAsString` (tab-joined) and writes it with
- * `setElementValueFromString`. Selection is **interactive only when a list-level
- * `actionID` is present** (Apple's selectable mode): in the data-row modes
- * (template / homogeneous) a tap selects the row, stores it as the value,
- * highlights it, and fires `actionID` with the row as `context`. Single-selection
+ * `setElementValueFromString`. In the data-row modes (template / homogeneous) rows are **selectable whether
+ * or not the List has an `actionID`**, as on Apple, Linux, Windows and the web:
+ * a tap selects the row, stores it as the value,
+ * highlights it, and fires `actionID`, when there is one, with `viewPartID` 0 and no context; the
+ * handler reads the selected row from the value. Single-selection
  * only. Per-row `Button` actions still fire independently (the inner control
  * consumes its own tap).
  *
@@ -83,12 +85,11 @@ import kotlinx.serialization.json.JsonObject
  * the `.refreshable` modifier on the same element.
  *
  * **Deferred vs. Apple (documented).**
- *   * **Children-mode selection.** Heterogeneous `children` are arbitrary,
- *     possibly-interactive views, so wrapping each in a selection surface would
- *     fight their own taps (the conflict Apple sidesteps by requiring Label/Text
- *     children under `List(selection:)`). Children mode keeps its children
- *     interactive and is not row-selectable; the value bridge is still live, so a
- *     host can set/read the selection programmatically.
+ *   * **Children-mode selection.** With an `actionID`, a child row is selectable, as on Apple, Linux, Windows
+ *     and the web: a tap makes the child's id, as text, the value and fires `actionID` with `viewPartID` 0 and
+ *     the id as context. A Group's children and a Section's children are rows of their own, selected by their
+ *     own ids; a DisclosureGroup's rows are not selectable, nor is a child without an id. A control in a row (a Button, a Toggle) consumes
+ *     its own tap, as in the data rows. Without an `actionID` the rows are not selectable.
  *   * **Rows.** Each row is a Material list item, as a Form row is (Form.kt, [FormRow]): full width, at least
  *     56 dp tall, 16 dp in at the sides, its content vertically centered at the leading edge, no dividers. A
  *     DisclosureGroup or a Section among the children is what it is in a Form. iOS's rows are 44 points with
@@ -134,19 +135,29 @@ object ListView : ActionUIViewConstruction {
             .fillMaxWidth()
             .applyScrollContentBackground(props, logger)
 
-        // Selection (value bridge): interactive only when a list-level actionID is
-        // present (Apple's selectable mode). The selected row is the element value.
+        // Selection (value bridge): data rows are selectable whether or not there is an
+        // actionID, as on Apple. The selected row is the element value.
         val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
         val actionID = props?.stringProperty("actionID")
         val dispatch = rememberActionDispatch()
-        val selectable = actionID != null
         @Suppress("UNCHECKED_CAST")
         val selection: List<String> = (viewModel?.value as? List<String>) ?: emptyList()
-        val onSelect: (Int, List<String>) -> Unit = { index, row ->
+        val onSelect: (List<String>) -> Unit = { row ->
             if (selection != row) {
                 viewModel?.value = row
                 actionID?.let {
-                    dispatch.fire(it, viewID = element.id, viewPartID = index, context = row)
+                    dispatch.fire(it, viewID = element.id, viewPartID = 0)
+                }
+            }
+        }
+        // Children rows: with an actionID, the selected child's id as text is the value, as on Apple
+        // (RowSelection.commitChildSelection), and the actionID fires with the id as context.
+        val childSelection = actionID?.let { id ->
+            ListChildSelection(selection.singleOrNull()?.toIntOrNull()) { childID ->
+                val value = listOf(childID.toString())
+                if (selection != value) {
+                    viewModel?.value = value
+                    dispatch.fire(id, viewID = element.id, viewPartID = 0, context = childID)
                 }
             }
         }
@@ -187,7 +198,7 @@ object ListView : ActionUIViewConstruction {
                             val index = flatIndex / slots.size
                             val slot = slots[flatIndex % slots.size]
                             val row = rows[index]
-                            SelectableRow(selectable, selected = selection == row, onClick = { onSelect(index, row) }) {
+                            SelectableRow(selectable = true, selected = selection == row, onClick = { onSelect(row) }) {
                                 FormRow(slot) {
                                     TemplateHelper.BuildTemplateRow(
                                         template = slot, row = row, parentID = element.id, rowIndex = index,
@@ -211,14 +222,18 @@ object ListView : ActionUIViewConstruction {
                             when (slotLeaf(child).type) {
                                 // No row, as in a Form.
                                 "EmptyView" -> Unit
-                                // A group of rows, as in a Form (Section.kt).
-                                "Section" -> CompositionLocalProvider(LocalInForm provides true) { build(Modifier) }
+                                // A group of rows, as in a Form (Section.kt); its rows are selected as this List's.
+                                "Section" -> CompositionLocalProvider(
+                                    LocalInForm provides true, LocalListChildSelection provides childSelection,
+                                ) { build(Modifier) }
                                 // Its title and each child it shows are rows of their own, as on iOS (DisclosureGroup.kt).
-                                "DisclosureGroup" -> CompositionLocalProvider(LocalDisclosureRows provides DisclosureRows()) {
-                                    build(Modifier)
-                                }
-                                else -> FormRow(effectiveElement(child)) {
-                                    build(if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
+                                "DisclosureGroup" -> CompositionLocalProvider(
+                                    LocalDisclosureRows provides DisclosureRows(), LocalListChildSelection provides null,
+                                ) { build(Modifier) }
+                                else -> SelectableChildRow(childSelection, slotLeaf(child).id) {
+                                    FormRow(effectiveElement(child)) {
+                                        build(if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
+                                    }
                                 }
                             }
                         }
@@ -230,7 +245,7 @@ object ListView : ActionUIViewConstruction {
                     val itemType = resolveItemType(props, logger)
                     LazyColumn(state = listState, modifier = listModifier) {
                         itemsIndexed(rows) { index, row ->
-                            SelectableRow(selectable, selected = selection == row, onClick = { onSelect(index, row) }) {
+                            SelectableRow(selectable = true, selected = selection == row, onClick = { onSelect(row) }) {
                                 FormRow(null) {
                                     HomogeneousRow(itemType, row.firstOrNull().orEmpty(), index, element.id)
                                 }
@@ -267,6 +282,29 @@ internal fun SelectableRow(
     val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     Box(Modifier.fillMaxWidth().background(background).clickable(onClick = onClick)) {
         content()
+    }
+}
+
+/** A selectable List's children selection: the selected child's id, and how a tap selects a child. */
+internal class ListChildSelection(val selectedID: Int?, val select: (Int) -> Unit)
+
+/** The selection of the List whose Section is being built, for the Section's rows (Section.kt); else null. */
+internal val LocalListChildSelection = compositionLocalOf<ListChildSelection?> { null }
+
+/**
+ * A List's child row, selectable by the child's [id] when the List is ([selection] not null). The row's
+ * content sees no selection, so a List, a Form or a Section inside the row does not select by this List.
+ * A child without an id (0 here, where Swift and the web generate a unique one) is not selectable: selected
+ * by 0, every such row was highlighted and the actionID named no child.
+ */
+@Composable
+internal fun SelectableChildRow(selection: ListChildSelection?, id: Int, content: @Composable () -> Unit) {
+    if (selection == null || id <= 0) {
+        content()
+        return
+    }
+    SelectableRow(selectable = true, selected = selection.selectedID == id, onClick = { selection.select(id) }) {
+        CompositionLocalProvider(LocalListChildSelection provides null, content = content)
     }
 }
 
@@ -327,8 +365,8 @@ internal fun resolveItemType(props: JsonObject?, logger: ActionUILogger): ListIt
 
 /**
  * One homogeneous row. A `Text` cell shows the value; a `Button` cell fires its
- * `itemType.actionID` with the owning list id as `viewID`, the row index as
- * `viewPartID`, and the value (or the index, for `actionContext == "rowIndex"`)
+ * `itemType.actionID` with the owning list id as `viewID`, 0 as `viewPartID` (as Apple and
+ * the web do), and the value (or the index, for `actionContext == "rowIndex"`)
  * as context.
  */
 @Composable
@@ -341,7 +379,7 @@ private fun HomogeneousRow(itemType: ListItemType, value: String, index: Int, pa
                 itemType.actionID?.let { actionID ->
                     val context: Any = if (itemType.actionContext == "rowIndex") index else value
                     dispatch.fire(
-                        actionID, viewID = parentID, viewPartID = index, context = context,
+                        actionID, viewID = parentID, viewPartID = 0, context = context,
                     )
                 }
             }

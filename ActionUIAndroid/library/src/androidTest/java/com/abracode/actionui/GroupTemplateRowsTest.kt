@@ -101,15 +101,16 @@ class GroupTemplateRowsTest {
     @Test
     fun eitherChildRowSelectsItsContentRow() {
         val selected = mutableListOf<Any?>()
-        ActionUIModel.registerActionHandler("select") { _, windowUUID, _, _, context ->
-            if (windowUUID == "group-template-select") selected += context
+        ActionUIModel.registerActionHandler("select") { _, windowUUID, _, viewPartID, context ->
+            if (windowUUID == "group-template-select") selected.add(listOf(viewPartID, context))
         }
         try {
             render("""{"type": "List", "id": 1, "properties": {"actionID": "select"}, "template": $group}}""",
                 "group-template-select", rowsViewID = 1)
             rule.onNode(hasText("B-two"), useUnmergedTree = true).performClick()
             rule.waitForIdle()
-            assertEquals(listOf<Any?>(listOf("two")), selected)
+            // viewPartID 0 and no context, as on Apple: the handler reads the row from the value.
+            assertEquals(listOf<Any?>(listOf(0, null)), selected)
             assertEquals(listOf("two"), ActionUIModel.getElementValue("group-template-select", viewID = 1))
         } finally {
             ActionUIModel.unregisterActionHandler("select")
