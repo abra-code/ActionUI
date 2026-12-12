@@ -1,0 +1,78 @@
+// Tests for a List on a phone (List.js, theme.css): iOS's default List is the inset-grouped one, as a phone Form
+// (measured on iOS 26: disclosure-list-children, list-in-vstack-shares): rows on a rounded card 16 in and 35 from the
+// top, at least 52 tall with their content 20 in; a DisclosureGroup row's children rows of their own.
+
+import { test, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { installDom, makeLogger } from "./dom-stub.mjs";
+
+let buildElementView, ActionUIModel, ActionUIElement;
+
+before(async () => {
+    installDom();
+    await import("../src/ActionUI.js"); // registers every view
+    ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
+    ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
+    ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+});
+beforeEach(() => { installDom(); });
+
+function build(raw, rows = null) {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const element = ActionUIElement.fromObject(raw, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const node = buildElementView(element, ctx);
+    if (rows) model.setElementState(raw.id, "content", rows);
+    return node;
+}
+
+const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+
+test("a DisclosureGroup row of a List is marked for the phone rows, its children padded as a Form's", () => {
+    const list = build({ type: "List", id: 1, children: [
+        { type: "Text", id: 2, properties: { text: "Inbox" } },
+        { type: "DisclosureGroup", id: 3, properties: { title: "Folders", isExpanded: true }, children: [
+            { type: "Color", id: 4, properties: { color: "red", frame: { width: 50, height: 20 } } }] }] });
+    const group = list.children[1].children[0];
+    assert.ok(group.classList.contains("aui-form-disclosure"));
+    const content = [...group.children].find((child) => child.classList.contains("aui-disclosure-content"));
+    assert.equal(content.children[0].style.getPropertyValue("--aui-form-row-pad"), "16px");
+});
+
+test("a template DisclosureGroup row is marked as one in children mode; a sidebar's is not", () => {
+    const template = { type: "DisclosureGroup", properties: { title: "$1", isExpanded: true }, children: [
+        { type: "Color", properties: { color: "red", frame: { width: 50, height: 20 } } }] };
+    const list = build({ type: "List", id: 1, template }, [["A"], ["B"]]);
+    assert.equal(list.children.length, 2);
+    for (const row of list.children) assert.ok(row.children[0].classList.contains("aui-form-disclosure"));
+    const sidebar = build({ type: "List", id: 1, properties: { listStyle: "sidebar" }, children: [
+        { type: "DisclosureGroup", id: 3, properties: { title: "Folders" }, children: [{ type: "Text", id: 4, properties: { text: "A" } }] }] });
+    assert.ok(!sidebar.children[0].children[0].classList.contains("aui-form-disclosure"));
+});
+
+test("a row's separator color reaches the phone separator", () => {
+    const list = build({ type: "List", id: 1, properties: { listRowSeparatorTint: "red" }, children: [{ type: "Text", id: 2, properties: { text: "A" } }] });
+    const row = list.children[0];
+    assert.ok(row.style.borderBottomColor, "the desktop separator");
+    assert.equal(row.style.getPropertyValue("--aui-list-separator"), row.style.borderBottomColor);
+});
+
+test("the phone rules: the inset-grouped look by default, insets as row margins, rows that keep their height", () => {
+    const start = css.indexOf("/* Phone: iOS's default List is the inset-grouped one");
+    assert.ok(start > 0);
+    const phone = css.slice(start, css.indexOf("\n}\n", start));
+    assert.match(phone, /\.aui-list\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) \{\n        gap: 0;\n        padding: 0;/);
+    assert.match(phone, /flex-shrink: 0;\n        justify-content: center;\n        align-items: flex-start;\n        min-height: 52px;\n        margin-inline: 16px;\n        padding: 15px 20px;/);
+    assert.match(phone, /> \.aui-list-row:first-child \{ margin-top: 35px;/);
+    assert.match(phone, /> \.aui-list-row:last-child \{ margin-bottom: 35px;/);
+    assert.match(phone, /inset: auto 0 0 20px;/);
+    // Not content-visibility auto (the desktop row's): WebKit left the content without a layout after a switch back.
+    assert.equal((phone.match(/position: relative;\n        content-visibility: visible;\n        display: flex;/g) ?? []).length, 2);
+    assert.match(phone, /padding: 15px 20px;\n        border: none;\n        border-radius: 0;/, "no inset-style corners on the middle rows");
+    assert.match(phone, /, \.aui-swipe-row\) \{ align-self: stretch; \}/, "a swipe row spans its row");
+    assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-title\.aui-disclosure-title/);
+});

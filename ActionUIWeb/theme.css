@@ -795,11 +795,11 @@
        Spacer child is a 52-tall row too). A DisclosureGroup among the children is such rows too, 20 further in again;
        one in a row's stack is not (placePhoneDisclosureRows marks those that are with aui-form-disclosure). */
     .aui-form .aui-disclosure.aui-form-row.aui-form-row,
-    .aui-form .aui-form-disclosure > .aui-disclosure-content > .aui-form-disclosure.aui-form-disclosure { margin: 0; min-height: 0; }
-    .aui-form .aui-form-disclosure > .aui-disclosure-title.aui-disclosure-title { min-height: 0; line-height: 20px; padding-block: 16px; }
-    .aui-form .aui-form-disclosure > .aui-disclosure-content.aui-disclosure-content { gap: 0; align-items: flex-start; padding-inline-start: 20px; }
-    .aui-form .aui-form-disclosure > .aui-disclosure-content > * { margin-block: var(--aui-form-row-pad, 15px); }
-    .aui-form .aui-form-disclosure > .aui-disclosure-content > :not(.aui-box-fixed-h, .aui-shape, [style*="--aui-form-row-pad"]) { min-height: 22px; }
+    :is(.aui-form, .aui-list) .aui-form-disclosure > .aui-disclosure-content > .aui-form-disclosure.aui-form-disclosure { margin: 0; min-height: 0; }
+    :is(.aui-form, .aui-list) .aui-form-disclosure > .aui-disclosure-title.aui-disclosure-title { min-height: 0; line-height: 20px; padding-block: 16px; }
+    :is(.aui-form, .aui-list) .aui-form-disclosure > .aui-disclosure-content.aui-disclosure-content { gap: 0; align-items: flex-start; padding-inline-start: 20px; }
+    :is(.aui-form, .aui-list) .aui-form-disclosure > .aui-disclosure-content > * { margin-block: var(--aui-form-row-pad, 15px); }
+    :is(.aui-form, .aui-list) .aui-form-disclosure > .aui-disclosure-content > :not(.aui-box-fixed-h, .aui-shape, [style*="--aui-form-row-pad"]) { min-height: 22px; }
     .aui-form .aui-form-row.aui-form-row:is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider, .aui-labeled-content) { justify-self: stretch; }
     /* A Section's header is above its card, not a row of it (placeFormRows marks it as a row for the desktop Form). Only
        a Section of the Form's own (aui-form-contents), not one in a row's stack. */
@@ -1526,6 +1526,73 @@
     cursor: pointer;
 }
 .aui-list-row-selected .aui-list-button { color: #ffffff; }
+/* Phone: iOS's default List is the inset-grouped one, as a phone Form (measured on iOS 26: disclosure-list-children):
+   on the grouped background, its rows on a rounded card 16 in from the edges and 35 from the top and bottom, each row at least 52
+   tall with its content 20 in, 15 from top and bottom and centered, separators from the content's leading edge. The
+   insetGrouped, inset and grouped styles look so too; a plain List has full-width rows, and a sidebar keeps its own.
+   A row keeps its height and the List scrolls. A DisclosureGroup row draws its title and children as rows of their own,
+   as in a Form (List.js marks it). A phone row draws its content even off screen (content-visibility visible, not the
+   desktop's auto): in WebKit, after a switch to the desktop, a row that had skipped its content showed none. */
+:where(.aui-size-compact) {
+    .aui-list.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) {
+        gap: 0;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: var(--aui-grouped-background);
+        overflow-y: auto;
+    }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row.aui-list-row {
+        position: relative;
+        content-visibility: visible;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        justify-content: center;
+        align-items: flex-start;
+        min-height: 52px;
+        margin-inline: 16px;
+        padding: 15px 20px;
+        border: none;
+        border-radius: 0; /* the inset style's rows are rounded on the desktop */
+        background: var(--aui-grouped-card);
+    }
+    /* The insets are the rows' margins, not the List's padding, which would be a floor under its share of a stack. */
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child { margin-top: 35px; border-start-start-radius: 10px; border-start-end-radius: 10px; }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:last-child { margin-bottom: 35px; border-end-start-radius: 10px; border-end-end-radius: 10px; }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:not(:last-child, .aui-list-row-no-separator)::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0 20px;
+        height: 0.5px;
+        background: var(--aui-list-separator, var(--aui-separator));
+    }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row.aui-list-row-selected { background: var(--aui-color-accent); }
+    /* A plain List: no box, full-width rows at least 44 tall, the content and the separators 20 in (not measured). */
+    .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; }
+    .aui-list-style-plain > .aui-list-row.aui-list-row {
+        position: relative;
+        content-visibility: visible;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        justify-content: center;
+        align-items: flex-start;
+        min-height: 44px;
+        padding: 11px 20px;
+        border: none;
+    }
+    .aui-list-style-plain > .aui-list-row:not(:last-child, .aui-list-row-no-separator)::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0 20px;
+        height: 0.5px;
+        background: var(--aui-list-separator, var(--aui-separator));
+    }
+    .aui-list-style-plain > .aui-list-row.aui-list-row:has(> .aui-form-disclosure) { padding-block: 0; }
+    .aui-list-row > :is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider, .aui-swipe-row) { align-self: stretch; }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row.aui-list-row:has(> .aui-form-disclosure) { padding-block: 0; }
+}
 
 /* ---- swipeActions (swipe-to-reveal row actions) ---- */
 

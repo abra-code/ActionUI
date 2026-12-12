@@ -71,7 +71,7 @@ test("the phone rules: a 28-tall title row with a trailing chevron; in a Form, r
     assert.match(title, /min-height: 28\.33px;\n        line-height: 28\.33px;/);
     assert.match(title, /\.aui-disclosure-title::-webkit-details-marker \{ display: none; \}/);
     assert.match(title, /\.aui-disclosure\[open\] > \.aui-disclosure-title::after \{ transform: rotate\(45deg\); \}/);
-    assert.match(css, /\.aui-form \.aui-form-disclosure > \.aui-disclosure-title\.aui-disclosure-title \{ min-height: 0; line-height: 20px; padding-block: 16px; \}/);
-    assert.match(css, /\.aui-form \.aui-form-disclosure > \.aui-disclosure-content\.aui-disclosure-content \{ gap: 0; align-items: flex-start; padding-inline-start: 20px; \}/);
-    assert.match(css, /\.aui-form \.aui-form-disclosure > \.aui-disclosure-content > \* \{ margin-block: var\(--aui-form-row-pad, 15px\); \}/);
+    assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-title\.aui-disclosure-title \{ min-height: 0; line-height: 20px; padding-block: 16px; \}/);
+    assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-content\.aui-disclosure-content \{ gap: 0; align-items: flex-start; padding-inline-start: 20px; \}/);
+    assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-content > \* \{ margin-block: var\(--aui-form-row-pad, 15px\); \}/);
 });

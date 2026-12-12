@@ -51,7 +51,7 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction, resolveColor } from "../Common/ModifierResolver.js";
+import { markHandlesAction, resolveColor, placePhoneDisclosureRows } from "../Common/ModifierResolver.js";
 import { buildDataImageCell } from "../Helpers/DataImageCell.js";
 import { buildTemplateRow, rowsWithCell } from "../Helpers/TemplateHelper.js";
 import { commonRowPrefix } from "../Helpers/RowDiff.js";
@@ -262,6 +262,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         row.className = "aui-list-row";
         applyRowStyle(row, rowStyle);
         row.appendChild(childNode);
+        placeDisclosureRow(childNode, properties);
         if (selectable) {
             row.dataset.auiRowId = String(childId);
             row.setAttribute("role", "option");
@@ -351,7 +352,9 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
         const rowNode = document.createElement("div");
         rowNode.className = "aui-list-row";
         applyRowStyle(rowNode, rowStyle);
-        rowNode.appendChild(renderCell(row, index));
+        const cell = renderCell(row, index);
+        rowNode.appendChild(cell);
+        placeDisclosureRow(cell, properties);
         if (selectable) {
             rowNode.setAttribute("role", "option");
             rowNode.setAttribute("aria-selected", "false");
@@ -482,6 +485,12 @@ function renderHomogeneousCell(itemType, value, index, element, ctx) {
     return span;
 }
 
+// On a phone a DisclosureGroup row's children are rows of their own, as in a Form (theme.css), also in a template
+// row; a sidebar keeps its desktop rows.
+function placeDisclosureRow(cell, properties) {
+    if (properties.listStyle !== "sidebar" && cell.classList?.contains("aui-disclosure")) placePhoneDisclosureRows(cell);
+}
+
 // Resolves the row-styling properties once; the result is applied to every row.
 function computeRowStyle(properties, logger) {
     const style = {};
@@ -506,5 +515,8 @@ function applyRowStyle(row, style) {
     if (style.background) row.style.backgroundColor = style.background;
     if (style.padding) row.style.padding = style.padding;
     if (style.separatorHidden) row.classList.add("aui-list-row-no-separator");
-    if (style.separatorColor) row.style.borderBottomColor = style.separatorColor;
+    if (style.separatorColor) {
+        row.style.borderBottomColor = style.separatorColor;
+        row.style.setProperty("--aui-list-separator", style.separatorColor); // the phone separator (theme.css)
+    }
 }

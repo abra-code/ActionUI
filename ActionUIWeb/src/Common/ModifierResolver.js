@@ -1077,7 +1077,7 @@ function placePhoneFormRows(form) {
 // A DisclosureGroup row's children are rows of their own on iOS, and so are those of a DisclosureGroup among them
 // (theme.css draws them in its row). aui-form-disclosure marks each DisclosureGroup laid out so, and not one in a
 // row's stack, which keeps the DisclosureGroup's own phone layout.
-function placePhoneDisclosureRows(disclosure) {
+export function placePhoneDisclosureRows(disclosure) {
     disclosure.classList.add("aui-form-disclosure");
     const content = [...disclosure.children].find((child) => child.classList.contains("aui-disclosure-content"));
     for (const child of content?.children ?? []) {
