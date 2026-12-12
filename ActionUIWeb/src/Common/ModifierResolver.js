@@ -609,6 +609,8 @@ function relayoutForSizeClass() {
         labeled.classList.toggle("aui-expands-w", compact);
         refreshExpansion(labeled);
     }
+    // An empty Table takes no place on a phone only (isEmptyView).
+    for (const table of document.querySelectorAll?.(".aui-table-empty") ?? []) refreshExpansion(table.parentNode);
 }
 onCompactWidthChange(relayoutForSizeClass);
 
@@ -678,7 +680,7 @@ function greedyAxes(type, properties, node = null) {
 // Divider across it.
 export function expansionOf(child, parentAxis) {
     const c = child.classList;
-    if (!c) return [false, false];
+    if (!c || isHiddenEmptyTable(child)) return [false, false];
     // A Spacer expands along its stack; in a ZStack (no axis) it expands both ways, as in SwiftUI
     // (measured on macOS and iOS, spacer-in-zstack-fills).
     if (c.contains("aui-spacer")) {
@@ -1273,7 +1275,23 @@ function capOf(track) {
 // in a VStack and an HStack its neighbors sit as if it were not there): its own node is aui-empty, and the box of a
 // decorated one is aui-wraps-empty (ActionUIRegistry, Group). Both are display: none in theme.css.
 export function isEmptyView(node) {
-    return node?.classList?.contains("aui-empty") === true || node?.classList?.contains("aui-wraps-empty") === true;
+    return node?.classList?.contains("aui-empty") === true || node?.classList?.contains("aui-wraps-empty") === true
+        || isHiddenEmptyTable(node);
+}
+
+// On a phone a Table with no rows takes no place, as an EmptyView, and nor does a frame box or decoration wrapper
+// holding it (one or two levels, as theme.css hides them; measured on iOS 26: in a nested VStack, a ZStack or a Grid row
+// it gives its container no size and no slot). Table.js marks it aui-table-empty.
+function isHiddenEmptyTable(node) {
+    const c = node?.classList;
+    if (!c) return false;
+    if (c.contains("aui-table-scroll")) return c.contains("aui-table-empty") && isCompactWidth();
+    if (!c.contains("aui-frame-box") && !c.contains("aui-decorated")) return false;
+    const inner = [...(node.children ?? [])].find((child) => child.classList?.contains("aui-table-scroll")
+        || child.classList?.contains("aui-frame-box") || child.classList?.contains("aui-decorated"));
+    const table = inner?.classList.contains("aui-table-scroll") ? inner
+        : [...(inner?.children ?? [])].find((child) => child.classList?.contains("aui-table-scroll"));
+    return table?.classList.contains("aui-table-empty") === true && isCompactWidth();
 }
 
 // An overlay (a sheet, an alert, a popover, a context menu, a toast) floats above the window and is never one of a

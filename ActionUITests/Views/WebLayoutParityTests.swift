@@ -129,17 +129,13 @@ final class WebLayoutParityTests: XCTestCase {
     /// - minimum: a padded view that fills shares a row from its padding, so it gets the padding on top of an even share (a padded ContentUnavailableView 516 of 1000, where iOS shares 500 and 500), as an expanding child's minimum on the desktop
     /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
     /// - lazygrid: as on desktop (knownDifferences)
-    /// - table: an empty Table fills its stack's free height on iOS, and a Table in an HStack takes no share of the row
     /// - textfield: iOS's default TextField style is plain, a 17-point line 22 tall with no border or padding, where the web's field keeps its bordered box (28 tall)
     private static let compactKnownDifferences: [String: String] = [
         "contentunavailable-padding": "minimum",
         "form-filling-row": "form",
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
-        "hstack-table-takes-no-slot": "table",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
-        "table-empty-in-vstack": "table",
-        "table-empty-padded-in-vstack": "table",
         "textfield-own-background-height": "textfield",
     ]
 
