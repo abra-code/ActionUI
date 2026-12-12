@@ -1921,7 +1921,9 @@
     background: var(--aui-control-background);
     border: 1px solid var(--aui-control-border);
     border-radius: var(--aui-control-radius);
-    padding: 3px 12px;
+    /* 24 wider than its title, the border included, as on macOS (measured on macOS 27: "OK" is 43 wide and "Open the
+       document in a new window" 248, each its title's width rounded up to a whole point plus 24). */
+    padding: 3px 11px;
     cursor: pointer;
     box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.1);
     /* icon + title sit inline with a Label's 8 points between them (measured on macOS 27: a bordered or borderless

@@ -245,7 +245,7 @@ space differently from SwiftUI's stacks:
 - **A capped stack in a padded box can spill out of it.** A stack held to its children's width
   limit is still as wide as a Button or a long word in it, as in SwiftUI, but a padding or frame
   box around it keeps the limit, so the stack overflows the box (a VStack padded by 5 holding a
-  Button "OK" and a Color framed to `maxWidth` 20 is 44 wide in a 30-wide box). A padded Button
+  Button "OK" and a Color framed to `maxWidth` 20 is 42 wide in a 30-wide box). A padded Button
   in such a stack is the same: its padded box stays at the limit and the Button spills out of it,
   where SwiftUI widens the box to the Button (`button-padded-in-content-capped-stack`).
 - **A Button or a Menu fills the width it is offered.** A bordered Button or a Menu whose title
