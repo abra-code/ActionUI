@@ -89,7 +89,7 @@
     /* Discrete semantic roles. */
     --aui-separator: rgba(60, 60, 67, 0.29);         /* iOS separator (translucent) */
     --aui-table-row-separator: #e7e7e8;              /* an iPhone Table row's separator (iOS 27.2) */
-    --aui-table-row-selected: #d1d1d6;               /* an iPhone Table's selected row (iOS 27.2) */
+    --aui-phone-row-selected: #d1d1d6;               /* a selected List or Table row on an iPhone (iOS 27.2) */
     --aui-tint: var(--aui-color-accent);             /* the accent/tint role */
     --aui-link: var(--aui-color-accent);             /* link == tint, the accent */
     --aui-placeholder: rgba(60, 60, 67, 0.30);       /* iOS placeholderText */
@@ -148,7 +148,7 @@
 
         --aui-separator: rgba(84, 84, 88, 0.60);      /* iOS dark separator */
         --aui-table-row-separator: #2a2a2c;
-        --aui-table-row-selected: #3a3a3c;
+        --aui-phone-row-selected: #3a3a3c;
         --aui-placeholder: rgba(235, 235, 245, 0.30); /* iOS dark placeholderText */
     }
 }
@@ -1592,7 +1592,6 @@
         height: 0.5px;
         background: var(--aui-list-separator, var(--aui-separator));
     }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row.aui-list-row-selected { background: var(--aui-color-accent); }
     /* A plain List: no box, full-width rows at least 44 tall, the content and the separators 20 in (not measured). */
     .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; background: var(--aui-window-background); }
     .aui-list-style-plain > .aui-list-row.aui-list-row {
@@ -1622,13 +1621,21 @@
        row's margins, and the List's row clips it to its own edges. */
     .aui-list-row.aui-list-row-subselected { overflow: clip; }
     .aui-list-subrow-selected.aui-list-subrow-selected {
-        color: #ffffff;
-        background: var(--aui-color-accent);
-        box-shadow: 0 0 0 100vmax var(--aui-color-accent);
+        background: var(--aui-phone-row-selected);
+        box-shadow: 0 0 0 100vmax var(--aui-phone-row-selected);
         clip-path: inset(calc(-1 * var(--aui-form-row-pad, 15px)) -100vmax);
+        --aui-swipe-fill: var(--aui-phone-row-selected);
     }
     .aui-disclosure-title.aui-list-subrow-selected.aui-list-subrow-selected { clip-path: inset(0 -100vmax); }
-    .aui-disclosure-title.aui-list-subrow-selected::after { border-color: #ffffff; }
+    /* A selected row is as on an iPhone (measured on iOS 27.2, as a Table's): gray across the full width, its text
+       keeps its color, and the separators beside it are gone. A sidebar's keeps the accent. */
+    .aui-list:not(.aui-list-style-sidebar) > .aui-list-row.aui-list-row-selected {
+        color: inherit;
+        background: var(--aui-phone-row-selected);
+        --aui-swipe-fill: var(--aui-phone-row-selected);
+    }
+    .aui-list:not(.aui-list-style-sidebar) > .aui-list-row:is(.aui-list-row-selected, :has(+ .aui-list-row-selected))::after { display: none; }
+    .aui-list:not(.aui-list-style-sidebar) > .aui-list-row-selected .aui-list-button { color: var(--aui-color-accent); }
 }
 
 /* ---- swipeActions (swipe-to-reveal row actions) ---- */
@@ -1908,7 +1915,7 @@
             background: var(--aui-table-row-separator);
         }
         .aui-table tr:is(.aui-table-row-selected, :has(+ .aui-table-row-selected))::after { display: none; }
-        .aui-table-row-selected { background: var(--aui-table-row-selected); }
+        .aui-table-row-selected { background: var(--aui-phone-row-selected); }
         .aui-table-row-selected .aui-table-button { color: var(--aui-color-accent); }
     }
 }

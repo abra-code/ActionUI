@@ -31,12 +31,12 @@ test("a phone Table row has a separator 16 in from both edges, gone beside the s
     const block = phoneTableBlock();
     assert.match(block, /\.aui-table tr::after \{[^}]*left: 16px;[^}]*right: 16px;[^}]*bottom: 0;[^}]*height: 1px;[^}]*background: var\(--aui-table-row-separator\);/);
     assert.match(block, /\.aui-table tr:is\(\.aui-table-row-selected, :has\(\+ \.aui-table-row-selected\)\)::after \{ display: none; \}/);
-    assert.match(block, /\.aui-table-row-selected \{ background: var\(--aui-table-row-selected\); \}/);
+    assert.match(block, /\.aui-table-row-selected \{ background: var\(--aui-phone-row-selected\); \}/);
 });
 
-test("the phone Table colors are iOS's in light and dark", () => {
+test("the phone Table and List colors are iOS's in light and dark", () => {
     assert.match(css, /--aui-table-row-separator: #e7e7e8;/);
-    assert.match(css, /--aui-table-row-selected: #d1d1d6;/);
+    assert.match(css, /--aui-phone-row-selected: #d1d1d6;/);
     assert.match(css, /--aui-table-row-separator: #2a2a2c;/);
-    assert.match(css, /--aui-table-row-selected: #3a3a3c;/);
+    assert.match(css, /--aui-phone-row-selected: #3a3a3c;/);
 });
