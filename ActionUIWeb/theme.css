@@ -1645,9 +1645,15 @@
        a row taller than STACK_MIN_HEIGHT switches to the stacked icon-circle + label
        layout (SwipeActionsModifier.js toggles .aui-swipe-stacked). */
     min-height: 28px;
-    background: var(--aui-control-background);  /* opaque, so the actions hide when closed */
+    /* Opaque, so the actions hide when closed; in a selected row, the row's highlight (below). */
+    background: var(--aui-swipe-fill, var(--aui-control-background));
     touch-action: pan-y;       /* let vertical list scroll through; we own the horizontal axis */
 }
+/* A selected List row's swipe content shows the row's highlight, as on iOS: opaque, it hid the highlight behind it.
+   Also a selected row inside a DisclosureGroup child on a phone (List.js). The nearest row decides, so the swipe rows
+   of a List inside the row keep their own selection, at any depth. */
+.aui-list-row-selected, .aui-list-subrow-selected { --aui-swipe-fill: var(--aui-color-accent); }
+.aui-list-row:not(.aui-list-row-selected) { --aui-swipe-fill: initial; }
 /* iOS-style floating actions (not Android's edge-to-edge flat segments): centered in the row,
    inset from the edge with a gap between, painting on the list row behind them. The action
    color is published as --aui-swipe-color (set inline per Button). */

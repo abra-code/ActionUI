@@ -4,6 +4,8 @@
 
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
 let buildElementView, ActionUIModel, ActionUIElement, setSizeClass;
@@ -278,4 +280,15 @@ test("Enter and Space on a control or a DisclosureGroup title in a child row are
     const event = rows[1].fire("keydown", { key: "Enter" });
     assert.equal(event.defaultPrevented, true, "a key on the row itself still selects it");
     assert.equal(model.getElementValue(7), "71");
+});
+
+// The swipe content is opaque, so the actions hide when the row is closed: it draws a selected row's highlight itself
+// (theme.css; seen in WebKit, where a selected swipe row was a white box with its white title on it). The nearest row
+// decides, through an inherited property, so a List inside a selected row keeps its own.
+test("a selected row's swipe content takes the highlight from the nearest row", () => {
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    assert.match(css, /\n\.aui-list-row-selected, \.aui-list-subrow-selected \{ --aui-swipe-fill: var\(--aui-color-accent\); \}\n/);
+    assert.match(css, /\n\.aui-list-row:not\(\.aui-list-row-selected\) \{ --aui-swipe-fill: initial; \}\n/);
+    const content = css.slice(css.indexOf("\n.aui-swipe-content {"));
+    assert.match(content.slice(0, content.indexOf("}")), /background: var\(--aui-swipe-fill, var\(--aui-control-background\)\);/);
 });
