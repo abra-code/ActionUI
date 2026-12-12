@@ -4,7 +4,7 @@ JSON schema and usage documentation for `Table`.
 
 ```jsonc
 // Sources/Views/Table.swift
-// JSON specification for ActionUI.Table view (macOS, iOS, visionOS, Linux, Windows and Web; an iPhone shows only the first column, as a list; Android renders nothing):
+// JSON specification for ActionUI.Table view (macOS, iOS, visionOS, Linux, Windows, Android and Web; an iPhone and Android show only the first column, as a list):
  {
    "type": "Table",
    "id": 1,              // Required: Non-zero positive integer for runtime programmatic interaction and diffing
@@ -46,7 +46,7 @@ JSON schema and usage documentation for `Table`.
 ## Platforms
 
 - **iPhone** (a compact width): SwiftUI shows only the first column, as a plain list with no headers. An iPad in a regular width shows every column. A tap selects a row; `doubleClickActionID` fires on macOS only.
-- **Android** renders nothing; use a `List`.
+- **Android** draws a Table as an iPhone does: the first column of each row, as a list row. A tap selects a row.
 
 ## Toggle columns
 
@@ -81,5 +81,5 @@ Note the two conventions: in a `Table` the column is `viewPartID` and the row is
 
 ### Host differences
 
-- **Android** has no `Table` (it renders nothing there); use a `List` with a `Toggle` template.
+- **Android** shows only the first column (see Platforms), so a Toggle column shows only when it is the first. It draws `checkbox` style as a checkbox and `button` style as a switch.
 - **Web** draws `button` style as `switch`. A toggled cell keeps its place (the row is not rebuilt), so a cell of the same row that depends on the toggled column, such as another Toggle whose `disabledColumn` is that column, changes only at the next rows change.

@@ -209,8 +209,8 @@ object ListView : ActionUIViewConstruction {
                                 }
                             }
                             when (slotLeaf(child).type) {
-                                // No row, as in a Form: a Table is an EmptyView off macOS.
-                                "EmptyView", "Table" -> Unit
+                                // No row, as in a Form.
+                                "EmptyView" -> Unit
                                 // A group of rows, as in a Form (Section.kt).
                                 "Section" -> CompositionLocalProvider(LocalInForm provides true) { build(Modifier) }
                                 // Its title and each child it shows are rows of their own, as on iOS (DisclosureGroup.kt).
@@ -254,7 +254,7 @@ object ListView : ActionUIViewConstruction {
  * selection coexist.
  */
 @Composable
-private fun SelectableRow(
+internal fun SelectableRow(
     selectable: Boolean,
     selected: Boolean,
     onClick: () -> Unit,

@@ -79,13 +79,10 @@ class LayoutParityTest {
         "form-title-on-content-bottom" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "form-titled-rows-on-baselines" to "a Form is a Material settings list on Android (owner, 2026-12-03): full-width rows 16 dp in, not iOS's inset grouped cards",
         "groupbox-titled-min-width" to "the title is Material's titleSmall (a 20 dp line), a little shorter than iOS's headline, so the content sits 1.5 dp higher; the widths match iOS (the box is no narrower than its content and inset)",
-        "hstack-table-between-colors" to "Android has no Table yet (Views/Table.kt draws nothing), where iOS draws SwiftUI's Table, which takes its share",
         "ignoressafearea-child-under-inset" to "a child of the content that ignores the safe area reaches under the inset view on iOS; here it stays within the content: not modeled",
         "ignoressafearea-fixed-at-edges" to "a fixed decoration that ignores the safe area and is aligned to a leading inset reaches into the inset on iOS (aligned to a bottom inset, or centered, it does not): not modeled",
         "labeledcontent-long-title-long-value" to "text metrics: Android's body font wraps the title and the value to other widths and line heights, so the value's content starts at 142 (iOS 156) and the row sits higher",
         "labeledcontent-long-title-shares-row" to "text metrics: Android's body font wraps the long title to fewer, shorter lines, so the rows sit higher, and 'Short' is narrower; the split of the long-title row matches iOS (content at 154, 146 wide; LabeledContentTitleTest)",
-        "table-empty-in-vstack" to "Android has no Table yet (Views/Table.kt draws nothing), where iOS draws SwiftUI's Table, which takes its share",
-        "table-empty-padded-in-vstack" to "Android has no Table yet (Views/Table.kt draws nothing), where iOS draws SwiftUI's Table, which takes its share",
     )
 
     /** Fixtures that stop the renderer (an exception in measure), not rendered, with the reason. */

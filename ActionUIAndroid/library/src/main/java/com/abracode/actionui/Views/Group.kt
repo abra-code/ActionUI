@@ -44,9 +44,8 @@ internal fun stackSlots(
     sectionsAsGroups: Boolean = true,
 ): List<ActionUIElement> = children.flatMap { child ->
     when {
-        // A Table is SwiftUI's EmptyView off macOS (Views/Table.kt draws nothing): no slot, no spacing
-        // (measured on iOS: table-empty-*, hstack-table-takes-no-slot).
-        child.type == "EmptyView" || child.type == "Table" -> emptyList()
+        // An EmptyView takes no slot and no spacing, as in SwiftUI (measured on iOS).
+        child.type == "EmptyView" -> emptyList()
         // A Section with no header outside a List or Form is a Group: SwiftUI lays out its children as the
         // stack's own, a Spacer in it included (measured on iOS and macOS: section-hstack-children puts them
         // side by side in an HStack, section-group-vstack-spacer). With a header it stays a column (Section.kt).
@@ -117,7 +116,7 @@ internal fun templateRowSlots(template: ActionUIElement, inStack: Boolean = fals
 
 /**
  * Whether [element] is one stack slot as it is: a registered view that [stackSlots] keeps whole (not a Group,
- * a Section laid out as one, an EmptyView or a Table). A stack's own template rows take a slot each only then.
+ * a Section laid out as one, or an EmptyView). A stack's own template rows take a slot each only then.
  */
 internal fun takesOneStackSlot(element: ActionUIElement): Boolean =
     ActionUIRegistry.lookup(element.type) != null && stackSlots(listOf(element)).singleOrNull() === element

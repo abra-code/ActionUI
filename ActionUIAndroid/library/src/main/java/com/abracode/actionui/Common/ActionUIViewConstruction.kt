@@ -25,7 +25,7 @@ import androidx.compose.ui.Modifier
  *   * [COLOR] - `ColorPicker`. Carried as a Compose
  *     `androidx.compose.ui.graphics.Color`; parsed/serialized by
  *     `Helpers/ColorHelper.kt`.
- *   * [STRING_LIST] - the `List` (and, on Apple, `Table`) **selection** value:
+ *   * [STRING_LIST] - the `List` and `Table` **selection** value:
  *     the selected row's columns as a `List<String>` (empty when nothing is
  *     selected). Mirrors Apple's `[String]`.
  *   * [COORDINATE] - `Map`. Carried as a
@@ -34,9 +34,6 @@ import androidx.compose.ui.Modifier
  *     parsed/serialized to the canonical `{"latitude": N, "longitude": N}`
  *     JSON string by `Helpers/CoordinateHelper.kt`, matching Apple's
  *     `Map.parseStringValue`/`serializeValueToString`.
- *
- * Apple's `[[String]]` Table-content value has no live Android consumer
- * (`Table` is a macOS-only no-op) and is deferred with that element.
  */
 enum class ActionUIValueType {
     NONE,

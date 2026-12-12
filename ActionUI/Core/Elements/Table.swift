@@ -1,6 +1,6 @@
 // Core/Elements/Table.swift
 /*
- Sample JSON for Table view (macOS, iOS, visionOS, Linux, Windows and Web; an iPhone shows only the first column, as a list; Android renders nothing):
+ Sample JSON for Table view (macOS, iOS, visionOS, Linux, Windows, Android and Web; an iPhone and Android show only the first column, as a list):
  {
    "type": "Table",
    "id": 1,              // Required: Non-zero positive integer for runtime programmatic interaction and diffing

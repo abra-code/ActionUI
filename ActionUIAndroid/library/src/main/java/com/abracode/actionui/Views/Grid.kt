@@ -90,8 +90,8 @@ object Grid : ActionUIViewConstruction {
     private fun BuildContent(element: ActionUIElement, modifier: Modifier) {
         val logger = LocalActionUILogger.current
         val config = resolveGridConfig(element.properties, logger)
-        // An EmptyView takes no cell and a row of them takes no row, as in SwiftUI (measured on iOS), and
-        // so does a Table (an EmptyView off macOS), also with a background or overlay. The measure policy
+        // An EmptyView takes no cell and a row of them takes no row, as in SwiftUI (measured on iOS), also with
+        // a background or overlay. The measure policy
         // below also drops any other cell that makes no layout node.
         // Each child of a Group takes a cell of its own, the Group's modifiers applying to each, as in a stack
         // (Views/Group.kt, stackSlots; measured on iOS, grid-group-children-take-cells).
