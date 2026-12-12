@@ -33,6 +33,7 @@ import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.effectiveElement
 import com.abracode.actionui.Helpers.boundHeightIfUnbounded
 import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
+import com.abracode.actionui.Helpers.LocalSelectedRowHighlight
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.RefreshableScrollContainer
 import com.abracode.actionui.Helpers.RegisterLazyScrollHandle
@@ -283,9 +284,10 @@ internal fun SelectableRow(
         content()
         return
     }
-    val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-    Box(Modifier.fillMaxWidth().background(background).clickable(onClick = onClick)) {
-        content()
+    val highlight = if (selected) MaterialTheme.colorScheme.secondaryContainer else null
+    Box(Modifier.fillMaxWidth().background(highlight ?: Color.Transparent).clickable(onClick = onClick)) {
+        // A row with swipe actions slides on an opaque surface, which draws the highlight itself (SwipeActionsHelper).
+        CompositionLocalProvider(LocalSelectedRowHighlight provides highlight, content = content)
     }
 }
 
@@ -305,7 +307,8 @@ internal val LocalListChildSelection = compositionLocalOf<ListChildSelection?> {
 @Composable
 internal fun SelectableChildRow(selection: ListChildSelection?, id: Int, content: @Composable () -> Unit) {
     if (selection == null || id == 0) {
-        content()
+        // A row that is not selected: in a List or Form inside a selected row, it takes none of that row's highlight.
+        CompositionLocalProvider(LocalSelectedRowHighlight provides null, content = content)
         return
     }
     SelectableRow(selectable = true, selected = selection.selectedID == id, onClick = { selection.select(id) }) {
