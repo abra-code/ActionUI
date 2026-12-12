@@ -129,12 +129,25 @@ final class WebLayoutParityTests: XCTestCase {
     /// - minimum: a padded view that fills shares a row from its padding, so it gets the padding on top of an even share (a padded ContentUnavailableView 516 of 1000, where iOS shares 500 and 500), as an expanding child's minimum on the desktop
     /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
     /// - lazygrid: as on desktop (knownDifferences)
+    /// - button: iOS draws a Button with no style, borderless or plain as its title alone (one line 20 tall, "OK" 23.5 wide; a wrapped title's lines 22 apart) and a borderedProminent one as a capsule 12 wider and 14 taller than its title, where the web draws macOS's 28-tall bordered button
+    /// - menu: iOS draws a Menu as its title alone (one line 20 tall), where the web draws macOS's 28-tall pop-up button
     private static let compactKnownDifferences: [String: String] = [
+        "button-beside-rigid-frame-wider-than-room": "button",
+        "button-in-content-capped-stack": "button",
+        "button-long-titles-fill-width": "button",
+        "button-long-titles-in-narrow-column": "button",
+        "button-long-titles-squeezed-in-row": "button",
+        "button-padded-in-content-capped-stack": "button",
+        "button-short-titles-each-style": "button",
         "contentunavailable-padding": "minimum",
         "form-filling-row": "form",
         "hstack-nested-leaves-room-to-sibling": "lazygrid",
         "hstack-nested-takes-less-than-share": "lazygrid",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
+        "menu-and-button-in-narrow-form": "menu",
+        "menu-in-content-capped-stack": "menu",
+        "menu-long-title-in-narrow-column": "menu",
+        "menu-pair-in-row": "menu",
     ]
 
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.
