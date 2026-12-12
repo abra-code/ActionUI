@@ -73,7 +73,8 @@ import kotlinx.serialization.json.JsonObject
  * `setElementValueFromString`. Selection is **interactive only when a list-level
  * `actionID` is present** (Apple's selectable mode): in the data-row modes
  * (template / homogeneous) a tap selects the row, stores it as the value,
- * highlights it, and fires `actionID` with the row as `context`. Single-selection
+ * highlights it, and fires `actionID` with `viewPartID` 0 and no context, as Apple, the web and Windows do; the
+ * handler reads the selected row from the value. Single-selection
  * only. Per-row `Button` actions still fire independently (the inner control
  * consumes its own tap).
  *
@@ -142,11 +143,11 @@ object ListView : ActionUIViewConstruction {
         val selectable = actionID != null
         @Suppress("UNCHECKED_CAST")
         val selection: List<String> = (viewModel?.value as? List<String>) ?: emptyList()
-        val onSelect: (Int, List<String>) -> Unit = { index, row ->
+        val onSelect: (List<String>) -> Unit = { row ->
             if (selection != row) {
                 viewModel?.value = row
                 actionID?.let {
-                    dispatch.fire(it, viewID = element.id, viewPartID = index, context = row)
+                    dispatch.fire(it, viewID = element.id, viewPartID = 0)
                 }
             }
         }
@@ -187,7 +188,7 @@ object ListView : ActionUIViewConstruction {
                             val index = flatIndex / slots.size
                             val slot = slots[flatIndex % slots.size]
                             val row = rows[index]
-                            SelectableRow(selectable, selected = selection == row, onClick = { onSelect(index, row) }) {
+                            SelectableRow(selectable, selected = selection == row, onClick = { onSelect(row) }) {
                                 FormRow(slot) {
                                     TemplateHelper.BuildTemplateRow(
                                         template = slot, row = row, parentID = element.id, rowIndex = index,
@@ -230,7 +231,7 @@ object ListView : ActionUIViewConstruction {
                     val itemType = resolveItemType(props, logger)
                     LazyColumn(state = listState, modifier = listModifier) {
                         itemsIndexed(rows) { index, row ->
-                            SelectableRow(selectable, selected = selection == row, onClick = { onSelect(index, row) }) {
+                            SelectableRow(selectable, selected = selection == row, onClick = { onSelect(row) }) {
                                 FormRow(null) {
                                     HomogeneousRow(itemType, row.firstOrNull().orEmpty(), index, element.id)
                                 }
@@ -327,8 +328,8 @@ internal fun resolveItemType(props: JsonObject?, logger: ActionUILogger): ListIt
 
 /**
  * One homogeneous row. A `Text` cell shows the value; a `Button` cell fires its
- * `itemType.actionID` with the owning list id as `viewID`, the row index as
- * `viewPartID`, and the value (or the index, for `actionContext == "rowIndex"`)
+ * `itemType.actionID` with the owning list id as `viewID`, 0 as `viewPartID` (as Apple and
+ * the web do), and the value (or the index, for `actionContext == "rowIndex"`)
  * as context.
  */
 @Composable
@@ -341,7 +342,7 @@ private fun HomogeneousRow(itemType: ListItemType, value: String, index: Int, pa
                 itemType.actionID?.let { actionID ->
                     val context: Any = if (itemType.actionContext == "rowIndex") index else value
                     dispatch.fire(
-                        actionID, viewID = parentID, viewPartID = index, context = context,
+                        actionID, viewID = parentID, viewPartID = 0, context = context,
                     )
                 }
             }

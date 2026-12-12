@@ -10,6 +10,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.abracode.actionui.Common.ActionUIModel
@@ -112,5 +113,23 @@ class ListRowsTest {
         assertEquals(56f, center("Bread") - center("Milk"), 1f)
         val title = rule.onAllNodesWithText("Delete", useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
         assertEquals(258f, (title.left.value + title.right.value) / 2, 1f)
+    }
+
+    // A Button item fires its actionID with viewPartID 0 and its actionContext, as on Apple and the web.
+    @Test
+    fun aButtonItemFiresWithPartZeroAndItsContext() {
+        val fired = mutableListOf<Pair<Int, Any?>>()
+        ActionUIModel.registerActionHandler("open") { _, windowUUID, _, viewPartID, context ->
+            if (windowUUID == "list-rows-button") fired.add(viewPartID to context)
+        }
+        try {
+            render("""{"type": "List", "id": 1, "properties": {"itemType": {"viewType": "Button", "actionID": "open", "actionContext": "rowIndex"}}}""",
+                "list-rows-button", rows = listOf(listOf("Milk"), listOf("Bread")))
+            rule.onNodeWithText("Bread", useUnmergedTree = true).performClick()
+            rule.waitForIdle()
+            assertEquals(listOf<Pair<Int, Any?>>(0 to 1), fired)
+        } finally {
+            ActionUIModel.unregisterActionHandler("open")
+        }
     }
 }
