@@ -42,10 +42,10 @@
 // theme.css CSS variables the DOM uses). #hex (3/6/8) and CSS color names pass
 // through untouched; only these named tokens need a table. Light-mode values.
 const NAMED_COLORS = {
-    primary: "#000000", secondary: "rgba(60,60,67,0.6)", accentColor: "#007aff",
-    red: "#ff3b30", orange: "#ff9500", yellow: "#ffcc00", green: "#34c759",
-    mint: "#00c7be", teal: "#30b0c7", cyan: "#32ade6", blue: "#007aff",
-    indigo: "#5856d6", purple: "#af52de", pink: "#ff2d55", brown: "#a2845e",
+    primary: "#000000", secondary: "rgba(60,60,67,0.6)", accentColor: "#0088ff",
+    red: "#ff383c", orange: "#ff8d28", yellow: "#ffcc00", green: "#34c759",
+    mint: "#00c8b3", teal: "#00c3d0", cyan: "#00c0e8", blue: "#0088ff",
+    indigo: "#6155f5", purple: "#cb30e0", pink: "#ff2d55", brown: "#ac7f5e",
     gray: "#8e8e93", white: "#ffffff", black: "#000000", clear: "transparent",
 };
 

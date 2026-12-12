@@ -6,21 +6,22 @@
     /* The flex-grow of a view that fills its stack: far above a Spacer's 1, so the views take the
        free space first (see .aui-spacer). */
     --aui-view-grow: 1000000;
-    --aui-color-accent: #007aff;
+    /* SwiftUI's accent and named hues (the same values as the Android and WinUI renderers'; dark values below). */
+    --aui-color-accent: #0088ff;
     --aui-color-primary: #1d1d1f;
     --aui-color-secondary: #6e6e73;
-    --aui-color-red: #ff3b30;
-    --aui-color-orange: #ff9500;
+    --aui-color-red: #ff383c;
+    --aui-color-orange: #ff8d28;
     --aui-color-yellow: #ffcc00;
     --aui-color-green: #34c759;
-    --aui-color-mint: #00c7be;
-    --aui-color-teal: #30b0c7;
-    --aui-color-cyan: #32ade6;
-    --aui-color-blue: #007aff;
-    --aui-color-indigo: #5856d6;
-    --aui-color-purple: #af52de;
+    --aui-color-mint: #00c8b3;
+    --aui-color-teal: #00c3d0;
+    --aui-color-cyan: #00c0e8;
+    --aui-color-blue: #0088ff;
+    --aui-color-indigo: #6155f5;
+    --aui-color-purple: #cb30e0;
     --aui-color-pink: #ff2d55;
-    --aui-color-brown: #a2845e;
+    --aui-color-brown: #ac7f5e;
     --aui-color-gray: #8e8e93;
 
     --aui-window-background: #ececec;
@@ -118,6 +119,20 @@
     :root {
         --aui-color-primary: #f5f5f7;
         --aui-color-secondary: #98989d;
+        --aui-color-accent: #0091ff;
+        --aui-color-red: #ff4245;
+        --aui-color-orange: #ff9230;
+        --aui-color-yellow: #ffd600;
+        --aui-color-green: #30d158;
+        --aui-color-mint: #00dac3;
+        --aui-color-teal: #00d2e0;
+        --aui-color-cyan: #3cd3fe;
+        --aui-color-blue: #0091ff;
+        --aui-color-indigo: #6d7cff;
+        --aui-color-purple: #db34f2;
+        --aui-color-pink: #ff375f;
+        --aui-color-brown: #b78a66;
+        --aui-color-gray: #98989d;
         --aui-window-background: #2d2d2d;
         --aui-control-background: #1d1d1f;
         --aui-segment-selected: #636366;          /* lighter than its capsule in dark mode, as on macOS */
@@ -2870,7 +2885,7 @@
     border-radius: 8px;
     font: 600 12px/1.2 -apple-system, system-ui, sans-serif;
     color: #fff;
-    background: var(--aui-color-accent, #007aff);
+    background: var(--aui-color-accent, #0088ff);
     text-decoration: none;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
