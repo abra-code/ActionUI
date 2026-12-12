@@ -54,3 +54,13 @@ test("on a phone body-size text has its lines 22 apart, the first 20.3 tall (22n
     // Default or explicit body text; not text in or under another font class (a font is inherited).
     assert.ok(phone.includes(':is(.aui-text.aui-text, .aui-labeled-content-title.aui-labeled-content-title):where(:not([class*="aui-font-"]:not(.aui-font-body), [class*="aui-font-"]:not(.aui-font-body) *)) { line-height: 22px; margin-block: -0.85px; }'));
 });
+
+test("on a phone a TextField or SecureField is plain: 22 tall, no border, background or padding", () => {
+    const start = css.indexOf("/* Phone: iOS's default field style is plain");
+    assert.ok(start > 0);
+    const phone = css.slice(start, css.indexOf("\n}\n", start));
+    assert.match(phone, /:where\(\.aui-size-compact\) \{/);
+    // At least 22 tall, taller for a larger font (font: title would clip in 22); a TextEditor keeps its box.
+    assert.match(phone, /\.aui-textfield\.aui-textfield:not\(\.aui-texteditor\), \.aui-securefield\.aui-securefield \{\n        height: max\(22px, 1\.2em\);\n        padding: 0;\n        border: none;/);
+    assert.match(phone, /background: transparent;/);
+});

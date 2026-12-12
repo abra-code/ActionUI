@@ -2351,6 +2351,20 @@
 .aui-textfield:focus-visible, .aui-securefield:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-textfield::placeholder, .aui-securefield::placeholder { color: var(--aui-color-secondary); }
 .aui-textfield:disabled, .aui-securefield:disabled { opacity: 0.4; }
+/* Phone: iOS's default field style is plain, a 17-point line 22 tall with no border, background or padding (measured on
+   iOS 26: textfield-own-background-height, a field with padding 14 is 50 tall). Its placeholder shows where it is.
+   A larger font (its own or inherited, font: title) grows the line so the text is not clipped. TextEditor shares the
+   field's class but keeps its box and height. */
+:where(.aui-size-compact) {
+    .aui-textfield.aui-textfield:not(.aui-texteditor), .aui-securefield.aui-securefield {
+        height: max(22px, 1.2em);
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        line-height: 22px;
+    }
+}
 
 /* searchable: an inline search field above the List / NavigationStack it modifies
    (the .searchable / Android search-field idiom on web). A native
