@@ -2405,6 +2405,22 @@
 }
 .aui-picker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-picker:disabled { opacity: 0.4; }
+/* Phone: a menu Picker in a Form row fills the row, its title at the leading edge and its value with the up and down
+   chevrons at the trailing edge, in the secondary color and with no box, as iOS draws one (not measured). */
+:where(.aui-size-compact) {
+    .aui-form .aui-labeled-field.aui-form-row.aui-form-row:has(> select.aui-picker) { justify-self: stretch; }
+    .aui-form .aui-labeled-field.aui-form-row > select.aui-picker.aui-picker {
+        flex: 0 1 auto;
+        margin-inline-start: auto;
+        padding-inline-end: 0;
+        border: none;
+        background-color: transparent;
+        color: var(--aui-foreground-secondary);
+        text-align: end;
+    }
+    /* A long title wraps and leaves the value room, where on one line it pushed the value out of the row. */
+    .aui-form .aui-labeled-field.aui-form-row:has(> select.aui-picker) > .aui-field-label { white-space: normal; }
+}
 
 /* radioGroup pickerStyle: a native <fieldset> of <input type="radio">. The
    options stack in a column, or a row with horizontalRadioGroupLayout. */
@@ -2501,15 +2517,20 @@
 /* A Toggle with no style drawn as a switch (a compact width) keeps its title before the control (Toggle.js). */
 .aui-toggle-default.aui-toggle-switch .aui-toggle-title { order: -1; }
 /* Phone: a titled switch fills the width, its title at the leading edge and the switch at the trailing one, as iOS draws a
-   Toggle (Toggle.js marks it; not measured). */
+   Toggle (Toggle.js marks it; not measured). A Stepper whose labels are not hidden does the same with its buttons
+   (Stepper.js marks it; not measured). */
 :where(.aui-size-compact) {
-    .aui-toggle-switch.aui-expands-w { display: flex; justify-content: space-between; }
-    /* An even share of an HStack, as other views that fill, down to its title and switch; so does its frame box (padding)
-       or decoration wrapper, which stands in its place in the stack, the frame box's column taking the Toggle's minimum
+    :is(.aui-toggle-switch, .aui-stepper).aui-expands-w { display: flex; justify-content: space-between; }
+    /* The buttons stay at the trailing edge with an empty label (not drawn), and a long label wraps beside them, as a
+       Toggle's title does, where on one line it pushed them out of the row. */
+    .aui-stepper.aui-expands-w > .aui-stepper-label { white-space: normal; }
+    .aui-stepper.aui-expands-w > .aui-stepper-controls { flex-shrink: 0; margin-inline-start: auto; }
+    /* An even share of an HStack, as other views that fill, down to its title and control; so does its frame box (padding)
+       or decoration wrapper, which stands in its place in the stack, the frame box's column taking the control's minimum
        (as a phone GroupBox's). */
-    :is(.aui-hstack, .aui-hstack > .aui-group) > .aui-toggle-switch.aui-expands-w { flex-basis: 0; min-width: min-content; }
-    :is(.aui-hstack, .aui-hstack > .aui-group) > :is(.aui-frame-box, .aui-decorated).aui-expands-w:has(> .aui-toggle-switch.aui-expands-w, > .aui-frame-box > .aui-toggle-switch.aui-expands-w) { flex-basis: 0; min-width: min-content; }
-    :is(.aui-hstack, .aui-hstack > .aui-group) > .aui-frame-box.aui-expands-w:has(> .aui-toggle-switch.aui-expands-w) { grid-template-columns: minmax(min-content, 1fr); }
+    :is(.aui-hstack, .aui-hstack > .aui-group) > :is(.aui-toggle-switch, .aui-stepper).aui-expands-w { flex-basis: 0; min-width: min-content; }
+    :is(.aui-hstack, .aui-hstack > .aui-group) > :is(.aui-frame-box, .aui-decorated).aui-expands-w:has(> :is(.aui-toggle-switch, .aui-stepper).aui-expands-w, > .aui-frame-box > :is(.aui-toggle-switch, .aui-stepper).aui-expands-w) { flex-basis: 0; min-width: min-content; }
+    :is(.aui-hstack, .aui-hstack > .aui-group) > .aui-frame-box.aui-expands-w:has(> :is(.aui-toggle-switch, .aui-stepper).aui-expands-w) { grid-template-columns: minmax(min-content, 1fr); }
 }
 
 /* checkbox style: 16 x 16, its title 6 beside it (measured on macOS 27: 16 x 16 with hidden labels, 39 wide titled

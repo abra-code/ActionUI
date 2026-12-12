@@ -18,8 +18,31 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction } from "../Common/ModifierResolver.js";
+import { markHandlesAction, refreshExpansion } from "../Common/ModifierResolver.js";
+import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { formatNumber, plainNumber, systemDecimalSeparator } from "../Helpers/NumberPrintf.js";
+
+// On a phone a Stepper fills the width, its label at the leading edge and its buttons at the trailing one, as iOS draws it
+// (theme.css; not measured); with its labels hidden it is the buttons' size, and on a desktop it hugs. Returns whether
+// that changed. A change of the size class marks every Stepper again and reruns the extent pass of each one's parent.
+function fillWidth(wrapper) {
+    const fills = isCompactWidth() && wrapper.auiLabelShown === true;
+    const changed = wrapper.classList.contains("aui-expands-w") !== fills;
+    wrapper.classList.toggle("aui-expands-w", fills);
+    return changed;
+}
+let watchingWidth = false;
+function watchWidth() {
+    if (watchingWidth) return;
+    watchingWidth = true;
+    onCompactWidthChange(() => {
+        const parents = new Set();
+        for (const wrapper of document.querySelectorAll?.(".aui-stepper") ?? []) {
+            if (fillWidth(wrapper) && wrapper.parentNode) parents.add(wrapper.parentNode);
+        }
+        for (const parent of parents) refreshExpansion(parent);
+    });
+}
 
 register("Stepper", {
     valueType: "double",
@@ -119,6 +142,9 @@ register("Stepper", {
         };
         renderLabel();
         wrapper.append(labelText, controls);
+        wrapper.auiLabelShown = !ctx.labelsHidden;
+        fillWidth(wrapper);
+        watchWidth();
 
         const updateDisabled = () => {
             minus.disabled = current <= min;

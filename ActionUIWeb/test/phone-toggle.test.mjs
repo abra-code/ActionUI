@@ -55,9 +55,9 @@ test("the phone rules: title and switch at the two edges, an even share of an HS
     const start = css.indexOf("/* Phone: a titled switch fills the width");
     assert.ok(start > 0);
     const phone = css.slice(start, css.indexOf("\n}\n", start));
-    assert.match(phone, /\.aui-toggle-switch\.aui-expands-w \{ display: flex; justify-content: space-between; \}/);
-    assert.match(phone, /:is\(\.aui-hstack, \.aui-hstack > \.aui-group\) > \.aui-toggle-switch\.aui-expands-w \{ flex-basis: 0; min-width: min-content; \}/);
+    assert.match(phone, /:is\(\.aui-toggle-switch, \.aui-stepper\)\.aui-expands-w \{ display: flex; justify-content: space-between; \}/);
+    assert.match(phone, /:is\(\.aui-hstack, \.aui-hstack > \.aui-group\) > :is\(\.aui-toggle-switch, \.aui-stepper\)\.aui-expands-w \{ flex-basis: 0; min-width: min-content; \}/);
     // Its frame box (padding) or decoration wrapper is the stack's child: it shares the same way.
-    assert.match(phone, /> :is\(\.aui-frame-box, \.aui-decorated\)\.aui-expands-w:has\(> \.aui-toggle-switch\.aui-expands-w, > \.aui-frame-box > \.aui-toggle-switch\.aui-expands-w\) \{ flex-basis: 0; min-width: min-content; \}/);
-    assert.match(phone, /> \.aui-frame-box\.aui-expands-w:has\(> \.aui-toggle-switch\.aui-expands-w\) \{ grid-template-columns: minmax\(min-content, 1fr\); \}/);
+    assert.match(phone, /> :is\(\.aui-frame-box, \.aui-decorated\)\.aui-expands-w:has\(> :is\(\.aui-toggle-switch, \.aui-stepper\)\.aui-expands-w, > \.aui-frame-box > :is\(\.aui-toggle-switch, \.aui-stepper\)\.aui-expands-w\) \{ flex-basis: 0; min-width: min-content; \}/);
+    assert.match(phone, /> \.aui-frame-box\.aui-expands-w:has\(> :is\(\.aui-toggle-switch, \.aui-stepper\)\.aui-expands-w\) \{ grid-template-columns: minmax\(min-content, 1fr\); \}/);
 });
