@@ -106,8 +106,8 @@ internal fun ColumnScope.FormRows(
     rowSlots(children).forEach { child ->
         val builder = ActionUIRegistry.lookup(child.type) ?: return@forEach
         when (slotLeaf(child).type) {
-            // No row: a Table is an EmptyView off macOS (Views/Table.kt draws nothing).
-            "EmptyView", "Table" -> Unit
+            // No row: an EmptyView.
+            "EmptyView" -> Unit
             "Section" -> section(child)
             // No row either: its title is a row, and so is each child it shows (DisclosureGroup.kt).
             "DisclosureGroup" -> CompositionLocalProvider(LocalDisclosureRows provides DisclosureRows(indent = indent)) {

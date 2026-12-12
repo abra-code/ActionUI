@@ -66,10 +66,10 @@ final class ActionUIRegistryTests: XCTestCase {
             let view = registry.buildView(for: element, model: viewModel, windowUUID: windowUUID, properties: properties)
             
             // Allow EmptyView for specific types with empty properties
-            #if canImport(AppKit)
+            #if os(macOS) || os(iOS) || os(visionOS)
             let tableViewType = ""
             #else
-            // on non-macOS OSes Table construction does return EmptyView
+            // where SwiftUI has no Table (tvOS, watchOS), Table construction returns EmptyView
             let tableViewType = "Table"
             #endif
             

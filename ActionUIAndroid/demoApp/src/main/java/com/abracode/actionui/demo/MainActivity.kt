@@ -238,8 +238,8 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Selection cleared.", Toast.LENGTH_SHORT).show()
         }
 
-        // Table.json - Table is macOS-only and renders nothing on Android, but the row
-        // and selection APIs operate on the data model regardless, so each handler
+        // Table.json - a Table shows its first column as a list, as on an iPhone; the row
+        // and selection APIs drive it, and each handler
         // reports its result with a toast. Mirrors the Swift test app's Table demo;
         // the loaded data matches it (Role column holds "Engineer" for rows 1 and 5).
         val tableExtraRows = listOf(

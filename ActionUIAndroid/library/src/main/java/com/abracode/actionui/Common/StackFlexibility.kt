@@ -145,9 +145,8 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
     if (props?.get("padding") != null) return null
     // A template's rows replace the children (HStack, VStack, ZStack) and are known only when shown.
     if (element.template != null) return null
-    // No part of the cap and no gap, as in the stack (Views/Group.kt, stackSlots): an EmptyView, and a
-    // Table (an EmptyView off macOS).
-    val children = element.children.orEmpty().filter { it.type != "EmptyView" && it.type != "Table" }
+    // No part of the cap and no gap, as in the stack (Views/Group.kt, stackSlots): an EmptyView.
+    val children = element.children.orEmpty().filter { it.type != "EmptyView" }
     if (children.isEmpty()) return null
     var anyCapped = false
     val ranges = children.map { child ->
@@ -228,7 +227,7 @@ private fun JsonObject?.string(key: String): String? = (this?.get(key) as? JsonP
 /** Views that take all the room they are offered, in width and height. */
 private val EXPANDS_BOTH = setOf(
     "Color", "Rectangle", "RoundedRectangle", "Circle", "Ellipse", "Capsule", "ShapeView",
-    "Canvas", "Chart", "GeometryReader", "List", "Form", "Map", "WebView", "VideoPlayer",
+    "Canvas", "Chart", "GeometryReader", "List", "Table", "Form", "Map", "WebView", "VideoPlayer",
     "TextEditor", "TabView", "NavigationStack", "NavigationSplitView",
 )
 

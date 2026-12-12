@@ -55,7 +55,9 @@ struct TableToggleCell: SwiftUI.View {
 
 extension Table: ActionUISwiftUIRenderer {
     static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
-        #if canImport(AppKit)
+        // SwiftUI has a Table on macOS, iOS and visionOS. In a compact width (an iPhone) it draws only its
+        // first column, as a plain list with no headers; in a regular width (an iPad) every column.
+        #if os(macOS) || os(iOS) || os(visionOS)
         let props = Props(properties)
         let columnTypes = props.columnTypes
         let columns = props.columns
@@ -179,10 +181,11 @@ extension Table: ActionUISwiftUIRenderer {
             }
         }
         .tableColumnHeaders(columnHeadersVisibility)
-        // Double-click handling. A plain .onTapGesture(count: 2) on a Table never
-        // fires for row clicks on macOS — the rows consume the mouse events for
-        // selection. The collection's own primaryAction is the supported double-click
-        // (and Return-key) hook, so route doubleClickActionID through it instead.
+        // Double-click handling, on macOS only: on iOS a tap selects the row, as in a List. A plain
+        // .onTapGesture(count: 2) on a Table never fires for row clicks on macOS: the rows consume
+        // the mouse events for selection. The collection's own primaryAction is the supported
+        // double-click (and Return-key) hook, so doubleClickActionID goes through it instead.
+        #if os(macOS)
         .contextMenu(forSelectionType: String.self) { _ in
             // No context-menu items: this modifier is used only for its primaryAction.
         } primaryAction: { ids in
@@ -195,6 +198,7 @@ extension Table: ActionUISwiftUIRenderer {
                 ActionUIModel.shared.actionHandler(doubleClickActionID, windowUUID: windowUUID, viewID: element.id, viewPartID: 0, context: index, model: model)
             }
         }
+        #endif
         #else
         return SwiftUI.EmptyView()
         #endif

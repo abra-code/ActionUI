@@ -8,20 +8,18 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 /**
- * Unit tests for [Section] and [Form] / [Table] registry presence. Section seeds
+ * Unit tests for [Section] and [Form] registry presence. Section seeds
  * empty rows for its data-driven (template) mode; the header / children / template
  * `@Composable` rendering is exercised by the app.
  */
 class SectionTest {
 
     @Test
-    fun `Section, Form and Table resolve and carry no value`() {
+    fun `Section and Form resolve and carry no value`() {
         assertSame(Section, ActionUIRegistry.lookup("Section"))
         assertSame(Form, ActionUIRegistry.lookup("Form"))
-        assertSame(Table, ActionUIRegistry.lookup("Table"))
         assertEquals(ActionUIValueType.NONE, Section.valueType)
         assertEquals(ActionUIValueType.NONE, Form.valueType)
-        assertEquals(ActionUIValueType.NONE, Table.valueType)
     }
 
     @Test
