@@ -2500,6 +2500,17 @@
 .aui-toggle-switch input:focus-visible ~ .aui-toggle-visual { box-shadow: var(--aui-focus-ring); }
 /* A Toggle with no style drawn as a switch (a compact width) keeps its title before the control (Toggle.js). */
 .aui-toggle-default.aui-toggle-switch .aui-toggle-title { order: -1; }
+/* Phone: a titled switch fills the width, its title at the leading edge and the switch at the trailing one, as iOS draws a
+   Toggle (Toggle.js marks it; not measured). */
+:where(.aui-size-compact) {
+    .aui-toggle-switch.aui-expands-w { display: flex; justify-content: space-between; }
+    /* An even share of an HStack, as other views that fill, down to its title and switch; so does its frame box (padding)
+       or decoration wrapper, which stands in its place in the stack, the frame box's column taking the Toggle's minimum
+       (as a phone GroupBox's). */
+    :is(.aui-hstack, .aui-hstack > .aui-group) > .aui-toggle-switch.aui-expands-w { flex-basis: 0; min-width: min-content; }
+    :is(.aui-hstack, .aui-hstack > .aui-group) > :is(.aui-frame-box, .aui-decorated).aui-expands-w:has(> .aui-toggle-switch.aui-expands-w, > .aui-frame-box > .aui-toggle-switch.aui-expands-w) { flex-basis: 0; min-width: min-content; }
+    :is(.aui-hstack, .aui-hstack > .aui-group) > .aui-frame-box.aui-expands-w:has(> .aui-toggle-switch.aui-expands-w) { grid-template-columns: minmax(min-content, 1fr); }
+}
 
 /* checkbox style: 16 x 16, its title 6 beside it (measured on macOS 27: 16 x 16 with hidden labels, 39 wide titled
    "On"). */

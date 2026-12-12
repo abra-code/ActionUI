@@ -1,0 +1,63 @@
+// Tests for a Toggle on a phone (Toggle.js, theme.css): a titled switch fills the width, its title at the leading edge
+// and the switch at the trailing one, as iOS draws a Toggle (not measured); with its labels hidden, as a checkbox, or on
+// a desktop it hugs.
+
+import { test, before, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { installDom, makeLogger } from "./dom-stub.mjs";
+
+let buildElementView, ActionUIModel, ActionUIElement, setSizeClass, dom;
+
+before(async () => {
+    installDom();
+    ({ setSizeClass } = await import("../src/ActionUI.js")); // registers every view
+    ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
+    ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
+    ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+});
+beforeEach(() => { dom = installDom(); setSizeClass(null); });
+afterEach(() => setSizeClass(null));
+
+function build(raw) {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const element = ActionUIElement.fromObject(raw, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    return buildElementView(element, ctx);
+}
+
+const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+
+test("built on a phone a titled switch fills the width; hidden labels and a checkbox do not", () => {
+    setSizeClass("compact");
+    assert.ok(build({ type: "Toggle", id: 1, properties: { title: "Wi-Fi" } }).classList.contains("aui-expands-w"));
+    assert.ok(build({ type: "Toggle", id: 2, properties: { title: "Wi-Fi", style: "switch" } }).classList.contains("aui-expands-w"));
+    assert.ok(!build({ type: "Toggle", id: 3, properties: { title: "Wi-Fi", labelsHidden: true } }).classList.contains("aui-expands-w"));
+    assert.ok(!build({ type: "Toggle", id: 4, properties: { title: "Wi-Fi", style: "checkbox" } }).classList.contains("aui-expands-w"));
+});
+
+test("on a desktop it hugs, and a change of the size class follows", () => {
+    const toggle = build({ type: "Toggle", id: 1, properties: { title: "Wi-Fi" } });
+    assert.ok(!toggle.classList.contains("aui-expands-w"));
+    dom.document.querySelectorAll = (selector) => (selector === ".aui-toggle" ? [toggle] : []);
+    setSizeClass("compact");
+    assert.ok(toggle.classList.contains("aui-toggle-switch"));
+    assert.ok(toggle.classList.contains("aui-expands-w"));
+    setSizeClass("regular");
+    assert.ok(toggle.classList.contains("aui-toggle-checkbox"));
+    assert.ok(!toggle.classList.contains("aui-expands-w"));
+});
+
+test("the phone rules: title and switch at the two edges, an even share of an HStack", () => {
+    const start = css.indexOf("/* Phone: a titled switch fills the width");
+    assert.ok(start > 0);
+    const phone = css.slice(start, css.indexOf("\n}\n", start));
+    assert.match(phone, /\.aui-toggle-switch\.aui-expands-w \{ display: flex; justify-content: space-between; \}/);
+    assert.match(phone, /:is\(\.aui-hstack, \.aui-hstack > \.aui-group\) > \.aui-toggle-switch\.aui-expands-w \{ flex-basis: 0; min-width: min-content; \}/);
+    // Its frame box (padding) or decoration wrapper is the stack's child: it shares the same way.
+    assert.match(phone, /> :is\(\.aui-frame-box, \.aui-decorated\)\.aui-expands-w:has\(> \.aui-toggle-switch\.aui-expands-w, > \.aui-frame-box > \.aui-toggle-switch\.aui-expands-w\) \{ flex-basis: 0; min-width: min-content; \}/);
+    assert.match(phone, /> \.aui-frame-box\.aui-expands-w:has\(> \.aui-toggle-switch\.aui-expands-w\) \{ grid-template-columns: minmax\(min-content, 1fr\); \}/);
+});
