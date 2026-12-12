@@ -57,6 +57,7 @@ import { buildTemplateRow, rowsWithCell } from "../Helpers/TemplateHelper.js";
 import { commonRowPrefix } from "../Helpers/RowDiff.js";
 import { reconciledSelection } from "../Helpers/RowSelection.js";
 import { navigateRowsOnKey } from "../Helpers/RowKeyboardNav.js";
+import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { flatContainerBinding } from "../Helpers/InsertionHelper.js";
 
@@ -232,20 +233,34 @@ register("List", {
 // Heterogeneous children mode: each child is a full ActionUI view built through
 // the registry into a row. Selection (when the list has an actionID) is carried
 // as the stringified selected child id. Selection styling reads the live rows
-// (querySelectorAll), so a runtime-inserted child (insertElement) participates
-// without extra bookkeeping.
+// (the List's children), so a runtime-inserted child (insertElement) participates
+// without extra bookkeeping; an inserted row is styled as it is wrapped.
 function buildChildrenRows(node, element, properties, ctx, children, selectable, rowStyle) {
     if (selectable) node.setAttribute("role", "listbox");
 
     let selectedId = "";
 
+    const styleRow = (row) => {
+        // On a phone the selection may be a row inside a DisclosureGroup child: only that row is highlighted.
+        const sub = selectable && selectedId !== "" ? phoneSubrowSelected(row, selectedId, properties) : null;
+        for (const old of row.auiSelectedSubrows ?? []) old.classList.remove("aui-list-subrow-selected");
+        row.auiSelectedSubrows = sub ? [sub] : [];
+        sub?.classList.add("aui-list-subrow-selected");
+        row.classList.toggle("aui-list-row-subselected", sub !== null);
+        const isSelected = selectable && row.dataset.auiRowId === selectedId && selectedId !== "" && sub === null;
+        row.classList.toggle("aui-list-row-selected", isSelected);
+        if (selectable) row.setAttribute("aria-selected", isSelected || sub !== null ? "true" : "false");
+    };
+    // This List's own rows (its children), not those of a List inside one of them, which keeps its own selection.
     const applySelectionStyles = () => {
-        for (const row of node.querySelectorAll(".aui-list-row")) {
-            const isSelected = selectable && row.dataset.auiRowId === selectedId && selectedId !== "";
-            row.classList.toggle("aui-list-row-selected", isSelected);
-            if (selectable) row.setAttribute("aria-selected", isSelected ? "true" : "false");
+        for (const row of [...node.children]) {
+            if (row.classList?.contains("aui-list-row")) styleRow(row);
         }
     };
+    if (selectable) {
+        node.auiApplySelectionStyles = applySelectionStyles;
+        watchSizeClassForSubrows();
+    }
 
     const selectRow = (id, fromUser) => {
         if (!selectable || id === selectedId) return;
@@ -277,6 +292,17 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
                 // own; only a click on inert content selects the row.
                 const control = event.target.closest?.(INTERACTIVE_SELECTOR);
                 if (control && row.contains(control)) return;
+                // On a phone, a row inside a DisclosureGroup child selects by its own id, as on iOS.
+                const sub = phoneSubrowClicked(row, event, properties);
+                if (sub !== null) {
+                    if (sub.chevron) { // the details element toggles; nothing is selected
+                        if (sub.toggle) sub.toggle.open = !sub.toggle.open; // beside the summary: toggled here
+                        return;
+                    }
+                    if (sub.title) event.preventDefault?.(); // the title selects the group and leaves it as it is
+                    if (sub.id !== undefined) selectRow(String(sub.id), true);
+                    return;
+                }
                 selectRow(row.dataset.auiRowId, true);
             });
             row.addEventListener("keydown", (event) => {
@@ -314,7 +340,14 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         // The insertion container: a new child is wrapped via wrapRow and tracked
         // by its element id (so before/after-sibling positions resolve).
         ctx.model.bindContainer(element.id, "children",
-            flatContainerBinding(node, slots, { wrap: (childNode, id) => wrapRow(childNode, id) }));
+            flatContainerBinding(node, slots, {
+                // An inserted row is styled for the selection too: it may be the selected child, or hold the row that is.
+                wrap: (childNode, id) => {
+                    const row = wrapRow(childNode, id);
+                    if (selectable) styleRow(row);
+                    return row;
+                },
+            }));
     }
 
     return node;
@@ -489,6 +522,133 @@ function renderHomogeneousCell(itemType, value, index, element, ctx) {
     const span = document.createElement("span");
     span.textContent = value;
     return span;
+}
+
+// The rows inside a DisclosureGroup child of a selectable List on a phone, as iOS selects them (measured on the iOS 27
+// simulator): the title row selects the group by its id and does not expand or collapse it, the chevron alone does that
+// and selects nothing, and each child row shown selects by the child's id. A sidebar, and the desktop, keep one row per
+// child of the List. The groups among a child's rows are the ones placePhoneDisclosureRows marked (aui-form-disclosure).
+
+// The width at the trailing end of a title row that counts as its chevron: a touch target's.
+const CHEVRON_TARGET = 44;
+
+function phoneSubrows(properties) {
+    return properties.listStyle !== "sidebar" && isCompactWidth();
+}
+
+function hasClass(node, cls) {
+    return !!node?.classList?.contains(cls);
+}
+
+// The group's own id: the details element's, which carries it as the element built.
+function idOf(node) {
+    return node?.auiElementID;
+}
+
+// A click in [row]: null where it is no row inside a group (the List's row selects), else what it hit.
+function phoneSubrowClicked(row, event, properties) {
+    if (!phoneSubrows(properties)) return null;
+    // The innermost group's title or content row under the click: walk up from the target.
+    for (let node = event.target; node && node !== row; node = node.parentNode) {
+        const parent = node.parentNode;
+        if (!parent) break;
+        if (node.tagName === "SUMMARY" && hasClass(parent, "aui-form-disclosure")) {
+            const chevron = onChevron(node, event);
+            return { title: !chevron, chevron, id: idOf(parent) };
+        }
+        // On a group's content itself, not on one of its rows: beside a row narrower than the List's (a content row
+        // hugs its width) or in the margins between rows, which the row's highlight covers.
+        if (hasClass(node, "aui-disclosure-content") && hasClass(parent, "aui-form-disclosure")) {
+            return subrowAtPoint(node, event);
+        }
+        if (hasClass(parent, "aui-disclosure-content") && hasClass(parent.parentNode, "aui-form-disclosure")) {
+            // A nested group's rows are its own: on the group's own box, its row at the click's height.
+            if (hasClass(node, "aui-form-disclosure")) return groupRowAtPoint(node, event);
+            return { id: firstElementID(node) };
+        }
+    }
+    // On the List's row itself (its padding beside the group, or the group's own box): the group's row at that height.
+    const group = [...(row.children ?? [])].find((child) => hasClass(child, "aui-form-disclosure"));
+    return group ? groupRowAtPoint(group, event) : null;
+}
+
+// The title row or the content row of [group] at the click's height. A click beside the title on the chevron's side
+// toggles the group, as the chevron does (the click is not on the summary, so the details element would not).
+function groupRowAtPoint(group, event) {
+    const summary = [...(group.children ?? [])].find((child) => child.tagName === "SUMMARY");
+    const content = [...(group.children ?? [])].find((child) => hasClass(child, "aui-disclosure-content"));
+    const rect = typeof summary?.getBoundingClientRect === "function" ? summary.getBoundingClientRect() : null;
+    if (!content || !group.open || !rect || typeof event.clientY !== "number" || event.clientY < rect.bottom) {
+        const chevron = summary ? onChevron(summary, event) : false;
+        return { title: !chevron, chevron, toggle: chevron ? group : null, id: idOf(group) };
+    }
+    return subrowAtPoint(content, event);
+}
+
+// The row of a group's [content] whose band (the row and its margins) holds the click's height; a nested group's own
+// title or row there. Nothing where no row does.
+function subrowAtPoint(content, event) {
+    if (typeof event.clientY !== "number") return {};
+    for (const child of content.children ?? []) {
+        if (typeof child.getBoundingClientRect !== "function") continue;
+        const rect = child.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) continue; // not drawn
+        const style = typeof getComputedStyle === "function" ? getComputedStyle(child) : null;
+        const top = rect.top - (parseFloat(style?.marginTop) || 0);
+        const bottom = rect.bottom + (parseFloat(style?.marginBottom) || 0);
+        if (event.clientY < top || event.clientY >= bottom) continue;
+        return hasClass(child, "aui-form-disclosure") ? groupRowAtPoint(child, event) : { id: firstElementID(child) };
+    }
+    return {};
+}
+
+// Whether a click on a title row is on its chevron: the trailing CHEVRON_TARGET of the row (theme.css draws the
+// chevron there, after the title).
+function onChevron(summary, event) {
+    if (typeof summary.getBoundingClientRect !== "function" || typeof event.clientX !== "number") return false;
+    const rect = summary.getBoundingClientRect();
+    const rtl = typeof getComputedStyle === "function" && getComputedStyle(summary).direction === "rtl";
+    return rtl ? event.clientX <= rect.left + CHEVRON_TARGET : event.clientX >= rect.right - CHEVRON_TARGET;
+}
+
+// The id of the element a content row stands for: the row's node, or the first node inside a wrapper that holds one
+// (a frame or padding wraps the element's own node).
+function firstElementID(node) {
+    for (let n = node; n; n = n.children?.[0]) {
+        if (n.auiElementID !== undefined) return n.auiElementID;
+    }
+    return undefined;
+}
+
+// The node to highlight in [row] for the selection [id] on a phone: a group's title row or one of its content rows;
+// null where the List's row itself is the selection's, or the desktop.
+function phoneSubrowSelected(row, id, properties) {
+    if (!phoneSubrows(properties)) return null;
+    const groups = [];
+    (function collect(node) {
+        for (const child of node?.children ?? []) {
+            if (hasClass(child, "aui-form-disclosure")) groups.push(child);
+            if (hasClass(child, "aui-form-disclosure") || hasClass(child, "aui-disclosure-content")) collect(child);
+        }
+    })(row);
+    for (const group of groups) {
+        if (String(idOf(group)) === id) return [...group.children].find((child) => child.tagName === "SUMMARY") ?? null;
+        const content = [...group.children].find((child) => hasClass(child, "aui-disclosure-content"));
+        for (const child of content?.children ?? []) {
+            if (!hasClass(child, "aui-form-disclosure") && String(firstElementID(child)) === id) return child;
+        }
+    }
+    return null;
+}
+
+// A change of the size class moves the highlight between a List's row and a row inside it.
+let watchingSizeClass = false;
+function watchSizeClassForSubrows() {
+    if (watchingSizeClass) return;
+    watchingSizeClass = true;
+    onCompactWidthChange(() => {
+        for (const list of document.querySelectorAll?.(".aui-list") ?? []) list.auiApplySelectionStyles?.();
+    });
 }
 
 // On a phone a DisclosureGroup row's children are rows of their own, as in a Form (theme.css), also in a template

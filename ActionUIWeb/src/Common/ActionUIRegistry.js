@@ -84,6 +84,8 @@ export function buildElementView(element, ctx) {
     childCtx.build = (child) => buildElementView(child, childCtx);
     const node = construction.buildView(element, properties, childCtx);
     node.dataset.auiType = element.type;
+    // The element's id, generated (negative) ones too, for a List that selects a row inside a child (List.js).
+    node.auiElementID = element.id;
     // A control that fills its proposal in SwiftUI (a TextField's width, a List) fills its stack,
     // framed or not; a stack expands where its children do (SwiftUI's propagation).
     markGreedy(node, element.type, properties);
@@ -185,5 +187,8 @@ export function buildElementView(element, ctx) {
     // Grid it takes no cell (measured on macOS 27.2 by a reviewer, grid-emptyview-takes-no-cell with a frame or padding
     // added). The outermost wrapper says so, for the Grid's placement and theme.css.
     if (outer !== node && node.classList.contains("aui-empty")) outer.classList.add("aui-wraps-empty");
+    // The outermost wrapper carries the id too: its first child may be another element's view (a background layer)
+    // or none (the swipe panels), so a List reads the id of a row it holds here (List.js firstElementID).
+    outer.auiElementID = element.id;
     return outer;
 }

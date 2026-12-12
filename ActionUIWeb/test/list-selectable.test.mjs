@@ -6,7 +6,7 @@ import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement;
+let buildElementView, ActionUIModel, ActionUIElement, setSizeClass;
 
 before(async () => {
     installDom();
@@ -14,8 +14,9 @@ before(async () => {
     ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
     ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
     ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+    ({ setSizeClass } = await import("../src/Helpers/Modality.js"));
 });
-beforeEach(() => { installDom(); });
+beforeEach(() => { installDom(); setSizeClass(null); });
 
 function rowsOf(node, out = []) {
     if (String(node?.className ?? "").split(/\s+/).includes("aui-list-row")) out.push(node);
@@ -93,4 +94,162 @@ test("with an actionID a child row selection fires it with viewPartID 0 and the 
     assert.ok(selected(rows[1]));
     assert.equal(model.getElementValue(5), "91");
     assert.deepEqual(fired, [["pick", 5, 0, 91]]);
+});
+
+// On a phone, as measured on the iOS 27 simulator: in a selectable List, a DisclosureGroup child's title row selects the
+// group by its id without expanding or collapsing it, its chevron alone does that and selects nothing, and each row it
+// shows selects by its own id. Only that row is highlighted.
+function disclosureList() {
+    const built = build({ type: "List", id: 6, properties: { actionID: "pick" }, children: [
+        { type: "Text", id: 10, properties: { text: "Alpha" } },
+        { type: "DisclosureGroup", id: 20, properties: { title: "Group", isExpanded: true }, children: [
+            { type: "Text", id: 21, properties: { text: "InnerA" } },
+            { type: "Text", properties: { text: "NoID" } },
+        ] },
+    ] });
+    const row = rowsOf(built.root)[1];
+    const group = row.children[0];
+    const summary = group.children.find((child) => child.tagName === "SUMMARY");
+    const content = group.children.find((child) => child.classList.contains("aui-disclosure-content"));
+    return { ...built, row, group, summary, content };
+}
+const subSelected = (node) => node.classList.contains("aui-list-subrow-selected");
+
+test("on a phone a DisclosureGroup child's rows select by their own ids, and only that row is highlighted", () => {
+    setSizeClass("compact");
+    const { model, fired, row, summary, content } = disclosureList();
+    content.children[0].fire("click");
+    assert.equal(model.getElementValue(6), "21");
+    assert.ok(subSelected(content.children[0]) && !subSelected(summary) && !selected(row));
+    const title = summary.fire("click");
+    assert.equal(title.defaultPrevented, true, "the title does not expand or collapse the group");
+    assert.equal(model.getElementValue(6), "20");
+    assert.ok(subSelected(summary) && !subSelected(content.children[0]) && !selected(row));
+    content.children[1].fire("click");
+    const generated = Number(model.getElementValue(6));
+    assert.ok(generated < 0, `a child without an id selects by its generated one: ${generated}`);
+    assert.deepEqual(fired, [["pick", 6, 0, 21], ["pick", 6, 0, 20], ["pick", 6, 0, generated]]);
+});
+
+test("on a phone a DisclosureGroup child's chevron toggles it and selects nothing", () => {
+    setSizeClass("compact");
+    const { model, fired, summary } = disclosureList();
+    summary.getBoundingClientRect = () => ({ left: 0, right: 300, top: 0, bottom: 52 });
+    const chevron = summary.fire("click", { clientX: 290 });
+    assert.equal(chevron.defaultPrevented, false, "the details element toggles");
+    assert.equal(model.getElementValue(6), "");
+    assert.deepEqual(fired, []);
+    const title = summary.fire("click", { clientX: 100 });
+    assert.equal(title.defaultPrevented, true);
+    assert.equal(model.getElementValue(6), "20");
+});
+
+test("on a desktop a DisclosureGroup child is one row, selected by the group's id", () => {
+    setSizeClass("regular");
+    const { model, row, summary, content } = disclosureList();
+    content.children[0].fire("click");
+    assert.equal(model.getElementValue(6), "20");
+    assert.ok(selected(row) && !subSelected(content.children[0]));
+    assert.equal(summary.fire("click").defaultPrevented, false, "the title still toggles the group");
+});
+
+test("a change of the size class moves the highlight between the List's row and the row inside it", () => {
+    setSizeClass("compact");
+    const { root, row, summary } = disclosureList();
+    // The stub document finds no nodes: it is given the List the listener looks for.
+    document.querySelectorAll = (selector) => (selector === ".aui-list" ? [root] : []);
+    summary.fire("click");
+    assert.ok(subSelected(summary) && !selected(row));
+    setSizeClass("regular");
+    assert.ok(selected(row) && !subSelected(summary));
+});
+
+test("on a phone a wrapped row inside a DisclosureGroup child selects by its own id, not a decoration's", () => {
+    setSizeClass("compact");
+    const { model, root } = build({ type: "List", id: 6, properties: { actionID: "pick" }, children: [
+        { type: "DisclosureGroup", id: 20, properties: { title: "Group", isExpanded: true }, children: [
+            { type: "Text", id: 21, properties: { text: "Backed" },
+                background: { type: "Color", id: 31, properties: { color: "green" } } },
+            { type: "Text", id: 22, properties: { text: "Swiped" },
+                swipeActions: [{ type: "Button", id: 32, properties: { title: "Delete", actionID: "row.delete" } }] },
+        ] },
+    ] });
+    const content = rowsOf(root)[0].children[0].children.find((child) => child.classList.contains("aui-disclosure-content"));
+    content.children[0].fire("click");
+    assert.equal(model.getElementValue(6), "21");
+    assert.ok(subSelected(content.children[0]));
+    content.children[1].fire("click");
+    assert.equal(model.getElementValue(6), "22");
+    assert.ok(subSelected(content.children[1]) && !subSelected(content.children[0]));
+});
+
+// Lays out the disclosureList rows: the title 0-52, InnerA 67-89 and NoID 119-141 (15 margins), each 60 wide.
+function placeRows({ summary, content }) {
+    summary.getBoundingClientRect = () => ({ left: 0, right: 300, top: 0, bottom: 52, width: 300, height: 52 });
+    content.getBoundingClientRect = () => ({ left: 0, right: 300, top: 52, bottom: 156, width: 300, height: 104 });
+    content.children[0].getBoundingClientRect = () => ({ left: 20, right: 80, top: 67, bottom: 89, width: 60, height: 22 });
+    content.children[1].getBoundingClientRect = () => ({ left: 20, right: 80, top: 119, bottom: 141, width: 60, height: 22 });
+    globalThis.getComputedStyle = () => ({ marginTop: "15px", marginBottom: "15px", direction: "ltr" });
+}
+
+test("on a phone a click beside a narrow row inside a group, or in its margins, selects that row", (t) => {
+    setSizeClass("compact");
+    const list = disclosureList();
+    const { model, fired, row, summary, content } = list;
+    placeRows(list);
+    t.after(() => { delete globalThis.getComputedStyle; });
+    content.fire("click", { clientX: 250, clientY: 75 });
+    assert.equal(model.getElementValue(6), "21", "beside InnerA");
+    content.fire("click", { clientX: 250, clientY: 105 });
+    assert.ok(Number(model.getElementValue(6)) < 0, "in NoID's top margin");
+    row.fire("click", { clientX: 5, clientY: 80 });
+    assert.equal(model.getElementValue(6), "21", "in the List row's padding beside InnerA");
+    row.fire("click", { clientX: 5, clientY: 20 });
+    assert.equal(model.getElementValue(6), "20", "in the List row's padding beside the title");
+    assert.ok(subSelected(summary) && !selected(row));
+    assert.equal(fired.length, 4);
+});
+
+test("on a phone a click in the List row's padding beside the chevron toggles the group and selects nothing", (t) => {
+    setSizeClass("compact");
+    const list = disclosureList();
+    const { model, fired, row, group } = list;
+    placeRows(list);
+    t.after(() => { delete globalThis.getComputedStyle; });
+    row.fire("click", { clientX: 310, clientY: 20 });
+    assert.equal(group.open, false);
+    assert.equal(model.getElementValue(6), "");
+    assert.deepEqual(fired, []);
+});
+
+test("a List's selection leaves the rows of a List inside one of its rows alone", () => {
+    setSizeClass("regular");
+    const { model, root } = build({ type: "List", id: 6, properties: { actionID: "pick" }, children: [
+        { type: "Text", id: 10, properties: { text: "Alpha" } },
+        { type: "List", id: 40, properties: { actionID: "inner" }, children: [{ type: "Text", id: 41, properties: { text: "Inner" } }] },
+    ] });
+    const [, outerSecond, innerRow] = rowsOf(root);
+    innerRow.fire("click");
+    assert.equal(model.getElementValue(40), "41");
+    assert.ok(selected(innerRow));
+    model.setElementValue(6, 0, "10");
+    assert.ok(selected(innerRow), "the inner List keeps its highlight");
+    assert.ok(!selected(outerSecond));
+});
+
+test("on a phone a row inserted with the selected row inside it is highlighted", () => {
+    setSizeClass("compact");
+    const { model, root } = build({ type: "List", id: 6, properties: { actionID: "pick" }, children: [
+        { type: "Text", id: 10, properties: { text: "Alpha" } },
+    ] });
+    const ctx = { model, windowUUID: "", logger: makeLogger() };
+    ctx.build = (child) => buildElementView(child, ctx);
+    model.setRenderContext(root, (element) => buildElementView(element, ctx), 6);
+    model.setElementValue(6, 0, "21");
+    model.insertElement(6, { type: "DisclosureGroup", id: 20, properties: { title: "Group", isExpanded: true }, children: [
+        { type: "Text", id: 21, properties: { text: "InnerA" } },
+    ] });
+    const row = rowsOf(root)[1];
+    const content = row.children[0].children.find((child) => child.classList.contains("aui-disclosure-content"));
+    assert.ok(subSelected(content.children[0]));
 });
