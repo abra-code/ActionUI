@@ -2,7 +2,7 @@
 /*
  TableTests.swift
 
- Tests for the Table component in the ActionUI component library (macOS only).
+ Tests for the Table component in the ActionUI component library (macOS, iOS and visionOS; an empty view elsewhere).
  Verifies JSON decoding, element creation from dictionaries, view construction, and state handling.
 */
 
@@ -33,7 +33,7 @@ final class TableTests: XCTestCase {
     }
     
     func testTableConstruction() throws {
-        #if os(macOS)
+        #if os(macOS) || os(iOS) || os(visionOS)
         let jsonString = """
         {
             "id": 1,
@@ -127,9 +127,9 @@ final class TableTests: XCTestCase {
         XCTAssertNil(props.doubleClickActionID, "Missing doubleClickActionID should be nil")
     }
 
-    // MARK: - Row management tests (macOS only, Table is macOS-only)
+    // MARK: - Row management tests (where SwiftUI has a Table: macOS, iOS and visionOS)
 
-    #if os(macOS)
+    #if os(macOS) || os(iOS) || os(visionOS)
     private func loadTableElement(columns: [String] = ["Name", "Age"]) throws {
         let elementDict: [String: Any] = [
             "id": 1,

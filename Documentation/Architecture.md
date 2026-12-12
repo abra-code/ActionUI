@@ -187,7 +187,7 @@ See `ActionUIRust/README.md`, `ActionUIRust/RUST_API_REFERENCE.md` and `ActionUI
 - Linux: GNOME 48 and later (GTK 4.18, libadwaita 1.7); see Linux Architecture below
 - Windows 11 (x64, Arm64) with the Windows App SDK 2.7 runtime; see Windows Architecture below
 
-Platform-specific views (e.g., Table on macOS) are conditionally available. Unsupported features degrade gracefully: they are ignored, never a crash.
+Platform-specific views (e.g., HSplitView on macOS) are conditionally available. Unsupported features degrade gracefully: they are ignored, never a crash.
 
 ## Android Architecture
 
