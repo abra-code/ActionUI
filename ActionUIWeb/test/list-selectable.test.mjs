@@ -292,3 +292,67 @@ test("a selected row's swipe content takes the highlight from the nearest row", 
     const content = css.slice(css.indexOf("\n.aui-swipe-content {"));
     assert.match(content.slice(0, content.indexOf("}")), /background: var\(--aui-swipe-fill, var\(--aui-control-background\)\);/);
 });
+
+// A selectable List inside a row of another: a click or a key on one of its rows is that List's, and bubbling on, it
+// does not also select the outer row.
+test("a click or a key on a row of a List inside a row selects only that List's row", () => {
+    const { model, fired, root } = build({ type: "List", id: 8, properties: { actionID: "outer" }, children: [
+        { type: "Text", id: 80, properties: { text: "A" } },
+        { type: "List", id: 81, properties: { actionID: "inner" }, children: [
+            { type: "Text", id: 82, properties: { text: "x" } },
+            { type: "Text", id: 83, properties: { text: "y" } },
+        ] },
+    ] });
+    const [, outerRow, innerX, innerY] = rowsOf(root);
+    innerY.fire("click");
+    assert.equal(model.getElementValue(81), "83");
+    assert.equal(model.getElementValue(8), "", "the outer row is not selected");
+    const enter = innerX.fire("keydown", { key: "Enter" });
+    assert.equal(enter.defaultPrevented, true);
+    assert.equal(model.getElementValue(81), "82");
+    assert.equal(model.getElementValue(8), "");
+    assert.deepEqual(fired.map(([actionID]) => actionID), ["inner", "inner"]);
+    outerRow.fire("click");
+    assert.equal(model.getElementValue(8), "81", "a click on the outer row's own content still selects it");
+});
+
+// An arrow key on a focused row of the inner List moves only its selection; a row of a non-selectable List inside that
+// List is the inner List's row's, so the outer row is not selected either.
+test("an arrow key on a row of a List inside a row moves only that List's selection", () => {
+    const { model, fired, root } = build({ type: "List", id: 9, properties: { actionID: "outer" }, children: [
+        { type: "Text", id: 90, properties: { text: "A" } },
+        { type: "List", id: 91, properties: { actionID: "inner" }, children: [
+            { type: "Text", id: 92, properties: { text: "x" } },
+            { type: "List", id: 93, properties: {}, children: [{ type: "Text", id: 94, properties: { text: "z" } }] },
+        ] },
+    ] });
+    const rows = rowsOf(root);
+    const [, , innerX] = rows;
+    innerX.fire("keydown", { key: "ArrowDown" });
+    assert.equal(model.getElementValue(91), "93");
+    assert.equal(model.getElementValue(9), "");
+    rows[rows.length - 1].fire("click"); // the non-selectable List's row
+    assert.equal(model.getElementValue(91), "93");
+    assert.equal(model.getElementValue(9), "", "the outer row is not selected");
+    assert.deepEqual(fired.map(([actionID]) => actionID), ["inner"]);
+});
+
+// A template row holding a List: a click or a double click on that List's row is that List's, even in the selected
+// template row, whose double click would otherwise fire.
+test("a click or a double click on a row of a List in a template row is that List's", () => {
+    const { model, fired, root } = build({ type: "List", id: 10, properties: { actionID: "outer", doubleClickActionID: "outerOpen" },
+        template: { type: "List", properties: { actionID: "inner" }, children: [
+            { type: "Text", id: 111, properties: { text: "x" } },
+            { type: "Text", id: 112, properties: { text: "y" } },
+        ] } });
+    model.setElementState(10, "content", [["a"], ["b"]]);
+    const outer = rowsOf(root).filter((row) => rowsOf(row).length > 1);
+    const inner = rowsOf(outer[0]).slice(1);
+    assert.equal(inner.length, 2, "the template's List has its rows");
+    outer[0].fire("click"); // the template row's own content
+    assert.equal(model.getElementValue(10), "a");
+    inner[1].fire("click");
+    inner[1].fire("dblclick");
+    assert.equal(model.getElementValue(10), "a");
+    assert.deepEqual(fired.map(([actionID]) => actionID), ["outer", "inner"]);
+});

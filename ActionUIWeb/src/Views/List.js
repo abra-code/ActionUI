@@ -75,6 +75,17 @@ const ITEM_ACTION_CONTEXTS = ["title", "rowIndex"];
 // on neither tag; its class covers the whole control.
 const INTERACTIVE_SELECTOR = "button, input, select, textarea, a, .aui-toggle";
 
+// Whether [event] happened in a selectable row of a List inside [row]: that List selects it, and the event, bubbling
+// on, is not this row's. The nearest selectable row counts, past the rows of a non-selectable List between: in a
+// non-selectable List inside a selectable List inside [row], the middle List's row has the event.
+function eventBelongsToInnerRow(row, event) {
+    for (let nearest = event.target.closest?.(".aui-list-row"); nearest != null && nearest !== row;
+        nearest = nearest.parentNode?.closest?.(".aui-list-row")) {
+        if (nearest.getAttribute?.("role") === "option") return row.contains(nearest);
+    }
+    return false;
+}
+
 // Whether a key in a selectable [row] belongs to a control in it rather than to the row: Enter and Space to any control
 // or a DisclosureGroup's title; the arrow, Home and End keys only to one that moves within itself (a text field, a
 // menu, a slider), so they still move between rows from a focused Button or title.
@@ -298,6 +309,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
             row.setAttribute("aria-selected", "false");
             row.tabIndex = 0;
             row.addEventListener("click", (event) => {
+                if (eventBelongsToInnerRow(row, event)) return;
                 // A click on an interactive cell (e.g. a Button) is the cell's
                 // own; only a click on inert content selects the row.
                 const control = event.target.closest?.(INTERACTIVE_SELECTOR);
@@ -318,7 +330,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
             row.addEventListener("keydown", (event) => {
                 // A key on an interactive cell (Space in a TextField, Enter on a DisclosureGroup's title) is the
                 // cell's own, as in a data row.
-                if (keyBelongsToControl(row, event)) return;
+                if (eventBelongsToInnerRow(row, event) || keyBelongsToControl(row, event)) return;
                 if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     selectRow(row.dataset.auiRowId, true);
@@ -412,13 +424,14 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
             rowNode.setAttribute("aria-selected", "false");
             rowNode.tabIndex = 0;
             rowNode.addEventListener("click", (event) => {
+                if (eventBelongsToInnerRow(rowNode, event)) return;
                 const control = event.target.closest?.(INTERACTIVE_SELECTOR);
                 if (control && rowNode.contains(control)) return;
                 selectRow(index, true);
             });
             rowNode.addEventListener("keydown", (event) => {
                 // A key on an interactive cell (Space on a Toggle, Enter on a DisclosureGroup's title) is the cell's own.
-                if (keyBelongsToControl(rowNode, event)) return;
+                if (eventBelongsToInnerRow(rowNode, event) || keyBelongsToControl(rowNode, event)) return;
                 if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     selectRow(index, true);
@@ -431,7 +444,8 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
                     rowNodes[target].focus();
                 });
             });
-            rowNode.addEventListener("dblclick", () => {
+            rowNode.addEventListener("dblclick", (event) => {
+                if (eventBelongsToInnerRow(rowNode, event)) return;
                 // The row as it is now: a Toggle in it may have written a cell since the node was built.
                 if (typeof properties.doubleClickActionID === "string" && rowValue(rows[index] ?? row) === selectedRow) {
                     ctx.model.dispatchAction(properties.doubleClickActionID, element.id, 0, index, ctx.origin ?? HOST_ORIGIN);
