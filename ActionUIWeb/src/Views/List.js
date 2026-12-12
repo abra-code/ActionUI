@@ -28,8 +28,8 @@
 // (without replacing the rows, firing no actionID) via the model selection API —
 // selectElementRow(index) / selectElementRowWithContent(text, column) /
 // clearElementSelection (the data-driven modes only; heterogeneous children select
-// by child id). Selection is interactive only when a list-level
-// `actionID` is present (Apple's selectable mode): clicking a row selects it,
+// by child id). Data rows (template and itemType) are selectable whether or not the List
+// has an `actionID`, children only with one (as on Apple, Linux and Windows): clicking a row selects it,
 // highlights it, and fires `actionID` (the host then reads the selection — Apple
 // fires with no context and reads model.value, so the web matches and sends none).
 // A row whose click lands on an interactive control (a Button cell) lets that
@@ -39,7 +39,7 @@
 // Properties (mirroring List.swift):
 //   itemType         { viewType, actionContext, actionID, dataInterpretation } —
 //                    homogeneous cell config.
-//   actionID         Fires on selection change (enables selectable mode).
+//   actionID         Fires on selection change (and makes children rows selectable).
 //   onRefreshActionID String; when set, enables pull-to-refresh: a downward pull at
 //                    the top fires this actionID and an indicator stays up until the
 //                    client delivers fresh rows to this list or anything inside it
@@ -201,7 +201,9 @@ register("List", {
         markHandlesAction(node);
 
         const children = element.children();
-        const selectable = typeof properties.actionID === "string";
+        // Data rows (template and itemType) are selectable whether or not there is an actionID, and children only
+        // with one, as on Apple, Linux and Windows.
+        const childrenSelectable = typeof properties.actionID === "string";
         const rowStyle = computeRowStyle(properties, ctx.logger);
 
         // Mode precedence (matching List.swift / List.kt): template → children →
@@ -210,19 +212,19 @@ register("List", {
         if (template) {
             // Template (data-driven repeater): one substituted instance per content
             // row, reusing the shared data-row plumbing.
-            return buildDataRows(node, element, properties, ctx, selectable, rowStyle,
+            return buildDataRows(node, element, properties, ctx, true, rowStyle,
                 (row, index) => buildTemplateRow(template, row, index, element.id, ctx));
         }
 
         if (children.length > 0) {
-            return buildChildrenRows(node, element, properties, ctx, children, selectable, rowStyle);
+            return buildChildrenRows(node, element, properties, ctx, children, childrenSelectable, rowStyle);
         }
 
         // Homogeneous (itemType) mode: each row renders its first column as a
         // single typed cell. validateProperties has already normalized itemType.
         const itemType = (typeof properties.itemType === "object" && properties.itemType !== null)
             ? properties.itemType : { viewType: "Text" };
-        return buildDataRows(node, element, properties, ctx, selectable, rowStyle,
+        return buildDataRows(node, element, properties, ctx, true, rowStyle,
             (row, index) => renderHomogeneousCell(itemType, row[0] ?? "", index, element, ctx));
     },
 });
@@ -252,7 +254,9 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         // Apple fires the selection-change actionID with no context and lets the
         // host read model.value; the web carries the selection as the element
         // value (getString), so it matches — no context sent.
-        if (fromUser) ctx.model.dispatchAction(properties.actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
+        if (fromUser && typeof properties.actionID === "string") {
+            ctx.model.dispatchAction(properties.actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
+        }
     };
 
     // Wraps one built child view in a row + selection wiring. Shared by the
@@ -345,7 +349,9 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
         applySelectionStyles();
         // Apple fires the selection actionID with no context and reads
         // model.value; the web matches — the selection is the element value.
-        if (fromUser) ctx.model.dispatchAction(properties.actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
+        if (fromUser && typeof properties.actionID === "string") {
+            ctx.model.dispatchAction(properties.actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
+        }
     };
 
     const buildRowNode = (row, index) => {
@@ -365,8 +371,8 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
                 selectRow(index, true);
             });
             rowNode.addEventListener("keydown", (event) => {
-                // A key on an interactive cell (Space on a Toggle) is the cell's own.
-                const control = event.target.closest?.(INTERACTIVE_SELECTOR);
+                // A key on an interactive cell (Space on a Toggle, Enter on a DisclosureGroup's title) is the cell's own.
+                const control = event.target.closest?.(`${INTERACTIVE_SELECTOR}, summary`);
                 if (control && rowNode.contains(control)) return;
                 if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
