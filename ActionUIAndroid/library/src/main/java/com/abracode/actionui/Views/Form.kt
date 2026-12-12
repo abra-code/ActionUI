@@ -61,8 +61,9 @@ object Form : ActionUIViewConstruction {
         Column(modifier = modifier.applyScrollContentBackground(element.properties, logger)) {
             FormRows(element.children.orEmpty(), logger) { child ->
                 val builder = ActionUIRegistry.lookup(child.type) ?: return@FormRows
-                // A Section is a group of rows of its own (Section.kt reads LocalInForm).
-                CompositionLocalProvider(LocalInForm provides true) {
+                // A Section is a group of rows of its own (Section.kt reads LocalInForm). Its rows are this Form's,
+                // not those of a List whose Section this Form is in (in the Section's overlay or sheet, say).
+                CompositionLocalProvider(LocalInForm provides true, LocalListChildSelection provides null) {
                     ProvideTextStyleEnvironment(child.properties, logger) {
                         builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger))
                     }
@@ -93,13 +94,15 @@ private val FORM_ROW_SPREAD_TYPES = setOf("Toggle", "Stepper", "DatePicker", "Pi
  * its row. A `Spacer` is an empty row, as on iOS. A `Section` is no row:
  * [section] builds it (its own group of rows); nor is a `DisclosureGroup`, whose title and shown children are rows
  * of their own (DisclosureGroup.kt). [indent] moves the rows' content in from the leading edge: a
- * DisclosureGroup's children are indented.
+ * DisclosureGroup's children are indented. With a [selection] (a Section's rows in a List with an actionID,
+ * List.kt) each row is selectable by its child's id.
  */
 @Composable
 internal fun ColumnScope.FormRows(
     children: List<ActionUIElement>,
     logger: ActionUILogger,
     indent: Dp = 0.dp,
+    selection: ListChildSelection? = null,
     section: @Composable (ActionUIElement) -> Unit,
 ) {
     // Each child of a Group is a row of its own, as on iOS ([rowSlots]); a copy is sorted by the view it stands for.
@@ -118,9 +121,11 @@ internal fun ColumnScope.FormRows(
             // Any other child is a row; a Spacer an empty one, as on iOS (form-spacer-row, form-section-spacer,
             // disclosure-form-spacer), sized by its own frame or padding as any row's content. As a weight it took the
             // Form's remaining height, and in a Section or a DisclosureGroup pushed the Form's later rows out.
-            else -> FormRow(child, buildChildModifier(child.properties, logger), indent) {
-                ProvideTextStyleEnvironment(child.properties, logger) {
-                    builder.BuildViewWithModifiers(child, if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
+            else -> SelectableChildRow(selection, slotLeaf(child).id) {
+                FormRow(child, buildChildModifier(child.properties, logger), indent) {
+                    ProvideTextStyleEnvironment(child.properties, logger) {
+                        builder.BuildViewWithModifiers(child, if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
+                    }
                 }
             }
         }

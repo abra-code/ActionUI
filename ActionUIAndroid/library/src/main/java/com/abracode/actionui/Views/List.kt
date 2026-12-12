@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -84,12 +85,11 @@ import kotlinx.serialization.json.JsonObject
  * the `.refreshable` modifier on the same element.
  *
  * **Deferred vs. Apple (documented).**
- *   * **Children-mode selection.** Heterogeneous `children` are arbitrary,
- *     possibly-interactive views, so wrapping each in a selection surface would
- *     fight their own taps (the conflict Apple sidesteps by requiring Label/Text
- *     children under `List(selection:)`). Children mode keeps its children
- *     interactive and is not row-selectable; the value bridge is still live, so a
- *     host can set/read the selection programmatically.
+ *   * **Children-mode selection.** With an `actionID`, a child row is selectable, as on Apple, Linux, Windows
+ *     and the web: a tap makes the child's id, as text, the value and fires `actionID` with `viewPartID` 0 and
+ *     the id as context. A Group's children and a Section's children are rows of their own, selected by their
+ *     own ids; a DisclosureGroup's rows are not selectable, nor is a child without an id. A control in a row (a Button, a Toggle) consumes
+ *     its own tap, as in the data rows. Without an `actionID` the rows are not selectable.
  *   * **Rows.** Each row is a Material list item, as a Form row is (Form.kt, [FormRow]): full width, at least
  *     56 dp tall, 16 dp in at the sides, its content vertically centered at the leading edge, no dividers. A
  *     DisclosureGroup or a Section among the children is what it is in a Form. iOS's rows are 44 points with
@@ -147,6 +147,17 @@ object ListView : ActionUIViewConstruction {
                 viewModel?.value = row
                 actionID?.let {
                     dispatch.fire(it, viewID = element.id, viewPartID = 0)
+                }
+            }
+        }
+        // Children rows: with an actionID, the selected child's id as text is the value, as on Apple
+        // (RowSelection.commitChildSelection), and the actionID fires with the id as context.
+        val childSelection = actionID?.let { id ->
+            ListChildSelection(selection.singleOrNull()?.toIntOrNull()) { childID ->
+                val value = listOf(childID.toString())
+                if (selection != value) {
+                    viewModel?.value = value
+                    dispatch.fire(id, viewID = element.id, viewPartID = 0, context = childID)
                 }
             }
         }
@@ -211,14 +222,18 @@ object ListView : ActionUIViewConstruction {
                             when (slotLeaf(child).type) {
                                 // No row, as in a Form.
                                 "EmptyView" -> Unit
-                                // A group of rows, as in a Form (Section.kt).
-                                "Section" -> CompositionLocalProvider(LocalInForm provides true) { build(Modifier) }
+                                // A group of rows, as in a Form (Section.kt); its rows are selected as this List's.
+                                "Section" -> CompositionLocalProvider(
+                                    LocalInForm provides true, LocalListChildSelection provides childSelection,
+                                ) { build(Modifier) }
                                 // Its title and each child it shows are rows of their own, as on iOS (DisclosureGroup.kt).
-                                "DisclosureGroup" -> CompositionLocalProvider(LocalDisclosureRows provides DisclosureRows()) {
-                                    build(Modifier)
-                                }
-                                else -> FormRow(effectiveElement(child)) {
-                                    build(if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
+                                "DisclosureGroup" -> CompositionLocalProvider(
+                                    LocalDisclosureRows provides DisclosureRows(), LocalListChildSelection provides null,
+                                ) { build(Modifier) }
+                                else -> SelectableChildRow(childSelection, slotLeaf(child).id) {
+                                    FormRow(effectiveElement(child)) {
+                                        build(if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
+                                    }
                                 }
                             }
                         }
@@ -267,6 +282,29 @@ internal fun SelectableRow(
     val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     Box(Modifier.fillMaxWidth().background(background).clickable(onClick = onClick)) {
         content()
+    }
+}
+
+/** A selectable List's children selection: the selected child's id, and how a tap selects a child. */
+internal class ListChildSelection(val selectedID: Int?, val select: (Int) -> Unit)
+
+/** The selection of the List whose Section is being built, for the Section's rows (Section.kt); else null. */
+internal val LocalListChildSelection = compositionLocalOf<ListChildSelection?> { null }
+
+/**
+ * A List's child row, selectable by the child's [id] when the List is ([selection] not null). The row's
+ * content sees no selection, so a List, a Form or a Section inside the row does not select by this List.
+ * A child without an id (0 here, where Swift and the web generate a unique one) is not selectable: selected
+ * by 0, every such row was highlighted and the actionID named no child.
+ */
+@Composable
+internal fun SelectableChildRow(selection: ListChildSelection?, id: Int, content: @Composable () -> Unit) {
+    if (selection == null || id <= 0) {
+        content()
+        return
+    }
+    SelectableRow(selectable = true, selected = selection.selectedID == id, onClick = { selection.select(id) }) {
+        CompositionLocalProvider(LocalListChildSelection provides null, content = content)
     }
 }
 

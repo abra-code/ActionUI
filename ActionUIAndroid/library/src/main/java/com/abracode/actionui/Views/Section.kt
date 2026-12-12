@@ -62,7 +62,9 @@ object Section : ActionUIViewConstruction {
         // In a Form: a Material settings-list group - its header in the accent color, inset like the
         // rows, then its children as Form rows with dividers between them (Form.kt).
         if (LocalInForm.current) {
-            CompositionLocalProvider(LocalInForm provides false) {
+            // In a List with an actionID, its rows are selected as the List's (List.kt); nothing inside them is.
+            val listSelection = LocalListChildSelection.current
+            CompositionLocalProvider(LocalInForm provides false, LocalListChildSelection provides null) {
                 Column(modifier = modifier.fillMaxWidth()) {
                     if (header != null) {
                         M3Text(
@@ -86,7 +88,7 @@ object Section : ActionUIViewConstruction {
                             }
                         }
                     } else {
-                        FormRows(element.children.orEmpty(), logger) { nested ->
+                        FormRows(element.children.orEmpty(), logger, selection = listSelection) { nested ->
                             // A Section in a Form's Section is one row of this group, drawn as a Section
                             // outside a Form (header above its rows). Offered no height limit, as in a
                             // DisclosureGroup's rows: a Spacer in it takes its minimum, not the Form's remaining
