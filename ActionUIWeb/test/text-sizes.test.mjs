@@ -45,3 +45,12 @@ test("on a touch screen a field is at least 16px, the text's size where larger, 
     assert.match(touch, /\.aui-datepicker \{\n[^}]*font-size: max\(16px, 1em\);/);
     assert.match(touch, /:is\(\.aui-textfield, \.aui-securefield, \.aui-search-field, \.aui-texteditor, \.aui-picker, \.aui-datepicker\):is\(\[class\^="aui-font-"\], \[class\*=" aui-font-"\]\) \{\n        font-size: max\(16px, var\(--aui-styled-font-size, 1em\)\);/);
 });
+
+test("on a phone body-size text has its lines 22 apart, the first 20.3 tall (22n - 1.7 for n lines)", () => {
+    const start = css.indexOf("/* Phone: iOS sets a wrapped Text's lines 22 apart");
+    assert.ok(start > 0);
+    const phone = css.slice(start, css.indexOf("\n}\n", start));
+    assert.match(phone, /:where\(\.aui-size-compact\) \{/);
+    // Default or explicit body text; not text in or under another font class (a font is inherited).
+    assert.ok(phone.includes(':is(.aui-text.aui-text, .aui-labeled-content-title.aui-labeled-content-title):where(:not([class*="aui-font-"]:not(.aui-font-body), [class*="aui-font-"]:not(.aui-font-body) *)) { line-height: 22px; margin-block: -0.85px; }'));
+});

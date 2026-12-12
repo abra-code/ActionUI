@@ -318,7 +318,7 @@ points in uncommon arrangements.
 There, SwiftUI on iOS is the reference: the same test renders each fixture in the compact size class and checks it against the iOS recordings (`../LayoutParity/expected-ios/`). The phone layout is newer than the desktop one, and these differences remain:
 
 - **A Form** is iOS's inset-grouped list (cards 16 points in, rows 20 inside them and at least 52 tall, groups 35 apart), but its rows have no separator lines, and a run of rows outside a Section that is neither the first nor the last has no card.
-- **A wrapped Text** has its lines 20 apart at 17 points, where iOS spaces them 22 apart, so a long title or value is a few points shorter.
+- **A wrapped Text** in a font size other than the body's keeps the browser's line spacing; at the body size its lines are 22 apart, as on iOS.
 - **A padded view that fills** shares a row from its padding, so it gets the padding on top of an even share, where iOS shares the row evenly.
 - **A Table** that is empty keeps its rows' height, where iOS fills the stack's free height, and in an HStack takes a share of the row, where iOS gives it none.
 - **A TextField** keeps its bordered box (28 points tall with 17-point text), where iOS's default field is plain: no border or padding, 22 tall.

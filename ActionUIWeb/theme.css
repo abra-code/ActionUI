@@ -758,7 +758,8 @@
     .aui-labeled-content.aui-labeled-content > :not(.aui-labeled-content-title) { --aui-view-grow: 1; }
     /* A Group's views are the content's views (display: contents), so the first of them goes to the trailing edge. */
     .aui-labeled-content-title + *, .aui-labeled-content-title + .aui-group > :first-child { margin-inline-start: auto; }
-    .aui-form .aui-labeled-content.aui-labeled-content { flex-wrap: wrap; }
+    /* A title too long for the row goes above its content, 4 from it (measured on iOS: form-long-title-column). */
+    .aui-form .aui-labeled-content.aui-labeled-content { flex-wrap: wrap; row-gap: 4px; }
     .aui-form .aui-labeled-content.aui-labeled-content > .aui-labeled-content-title { flex: 0 1 auto; max-width: 100%; }
     .aui-form .aui-labeled-content-title:empty { display: none; }
     .aui-form .aui-labeled-content-title:empty + *, .aui-form .aui-labeled-content-title:empty + .aui-group > :first-child { margin-inline-start: 0; }
@@ -2141,6 +2142,15 @@
    has no line box). The zero-width space makes a line box with no visible glyph;
    it disappears the moment real content is set (`:empty` no longer matches). */
 .aui-text:empty::before { content: "\200b"; }
+/* Phone: iOS sets a wrapped Text's lines 22 apart at the body size, its first line 20.3 tall (measured on iOS 26: four
+   lines are 86.3; labeledcontent-long-title-shares-row, form-long-title-column). A 22 line height with 0.85 taken off
+   above and below gives 22n - 1.7 for n lines. Only text in the body size, by default or set (font: body): other sizes
+   are not measured. A font set on a view around the Text (a VStack with font: title) reaches it too, so text in or
+   under another font class keeps its spacing. The test is in :where, and the doubled classes keep the rule at two
+   classes, under the Form's row margins. */
+:where(.aui-size-compact) {
+    :is(.aui-text.aui-text, .aui-labeled-content-title.aui-labeled-content-title):where(:not([class*="aui-font-"]:not(.aui-font-body), [class*="aui-font-"]:not(.aui-font-body) *)) { line-height: 22px; margin-block: -0.85px; }
+}
 
 /* ---- Button ---- */
 

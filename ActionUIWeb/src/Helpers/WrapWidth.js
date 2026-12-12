@@ -22,8 +22,8 @@
 // it is measured too; a bordered Button's title stays on one line on desktop (theme.css).
 
 const WRAPPING = ".aui-text, .aui-labeled-content-title, :is(.aui-button-borderless, .aui-button-plain) > .aui-button-title";
-// A Text shorter than this has one line: body text is about 16 tall on a desktop width and 21 on a phone, two lines of
-// the smallest font about 26.
+// A Text no taller than this has one line: body text is about 16 tall on a desktop width and 22 on a phone (its line
+// height, theme.css), two lines of the smallest font about 26.
 const ONE_LINE_MAX = 22;
 
 // Starts measuring the Texts under `roots` (the window's root view and its overlay layer). Returns the function that
@@ -83,7 +83,7 @@ export function fitTexts(root) {
     for (const text of texts) {
         if (text.style.maxWidth !== "" || text.style.width !== "") continue; // its frame's
         const box = text.getBoundingClientRect();
-        if (box.height < ONE_LINE_MAX || box.width === 0) continue;
+        if (box.height <= ONE_LINE_MAX || box.width === 0) continue;
         range.selectNodeContents(text);
         const lines = linesOf(range.getClientRects());
         if (lines.length < 2) continue;

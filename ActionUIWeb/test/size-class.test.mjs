@@ -134,6 +134,6 @@ test("a Form fills the width when the class turns compact and hugs its rows agai
 test("the theme's phone and desktop rules key on the class, not on the viewport", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     assert.doesNotMatch(css, /@media[^{]*(max-width: 480px|min-width: 481px)/);
-    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 11);
+    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 12);
     assert.equal((css.match(/^:where\(\.aui-size-regular\) \{$/gm) ?? []).length, 6);
 });

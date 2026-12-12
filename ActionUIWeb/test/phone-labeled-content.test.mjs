@@ -60,7 +60,7 @@ test("the phone rules: the title beside its content, an even share, the content 
     assert.doesNotMatch(phone, /flex-direction: column/, "no longer stacked");
     assert.match(phone, /> :is\(\.aui-labeled-content-title, \.aui-text, \.aui-labeled-content-body:not\(\.aui-expands-w\)\),\n\s*\.aui-labeled-content\.aui-labeled-content > \.aui-group > \.aui-text \{ flex: 1 1 0; max-width: max-content; \}/);
     assert.match(phone, /\.aui-labeled-content-title \+ \*, [^{]*\{ margin-inline-start: auto; \}/);
-    assert.match(phone, /\.aui-form \.aui-labeled-content\.aui-labeled-content \{ flex-wrap: wrap; \}/);
+    assert.match(phone, /\.aui-form \.aui-labeled-content\.aui-labeled-content \{ flex-wrap: wrap; row-gap: 4px; \}/);
     assert.match(phone, /\.aui-form \.aui-labeled-content-title:empty \{ display: none; \}/);
     assert.match(phone, /color: var\(--aui-foreground-secondary\);/);
 });
