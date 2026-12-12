@@ -230,7 +230,7 @@ object ListView : ActionUIViewConstruction {
                                 "DisclosureGroup" -> CompositionLocalProvider(
                                     LocalDisclosureRows provides DisclosureRows(), LocalListChildSelection provides null,
                                 ) { build(Modifier) }
-                                else -> SelectableChildRow(childSelection, slotLeaf(child).id) {
+                                else -> SelectableChildRow(childSelection, selectableChildID(child)) {
                                     FormRow(effectiveElement(child)) {
                                         build(if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
                                     }
@@ -294,18 +294,28 @@ internal val LocalListChildSelection = compositionLocalOf<ListChildSelection?> {
 /**
  * A List's child row, selectable by the child's [id] when the List is ([selection] not null). The row's
  * content sees no selection, so a List, a Form or a Section inside the row does not select by this List.
- * A child without an id (0 here, where Swift and the web generate a unique one) is not selectable: selected
- * by 0, every such row was highlighted and the actionID named no child.
+ * A child whose JSON gives no id has a generated negative one (droppingUntypedElements), as in Swift and on
+ * the web, and is selected by it. Only an element built in Kotlin has id 0; it is not selectable: selected by
+ * 0, every such row was highlighted and the actionID named no child.
  */
 @Composable
 internal fun SelectableChildRow(selection: ListChildSelection?, id: Int, content: @Composable () -> Unit) {
-    if (selection == null || id <= 0) {
+    if (selection == null || id == 0) {
         content()
         return
     }
     SelectableRow(selectable = true, selected = selection.selectedID == id, onClick = { selection.select(id) }) {
         CompositionLocalProvider(LocalListChildSelection provides null, content = content)
     }
+}
+
+/**
+ * The id a List selects the row of [slot] by: its leaf's id ([slotLeaf]), or 0 (not selectable) for a row a Group
+ * template makes. Every row of one template has the template's id, so selecting one by it highlighted them all.
+ */
+internal fun selectableChildID(slot: ActionUIElement): Int {
+    val copy = slot.children as? GroupSlotChildren ?: return slot.id
+    return if (copy.templateRow != null) 0 else copy.firstOrNull()?.let(::selectableChildID) ?: slot.id
 }
 
 /**

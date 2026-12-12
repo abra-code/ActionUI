@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.abracode.actionui.Common.ActionUIModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -90,14 +91,34 @@ class ListChildSelectionTest {
     }
 
     @Test
-    fun aChildWithoutAnIdIsNotSelectable() {
-        // Every child without an id has id 0 here: selecting one by it highlighted them all and sent context 0.
+    fun aChildWithoutAnIdSelectsByItsGeneratedId() {
+        // As in Swift and on the web, a child whose JSON gives no id has a unique negative one, and is selected by it.
         render("""{"type": "List", "id": 1, "properties": {"actionID": "pick"}, "children": [
             {"type": "Text", "properties": {"text": "P"}},
             {"type": "Text", "properties": {"text": "Q"}}
         ]}""", "list-child-no-id")
         tap("Q")
-        assertEquals(emptyList<String>(), ActionUIModel.getElementValue("list-child-no-id", viewID = 1))
+        @Suppress("UNCHECKED_CAST")
+        val q = (ActionUIModel.getElementValue("list-child-no-id", viewID = 1) as List<String>).single().toInt()
+        assertTrue("a generated id is negative: $q", q < -1)
+        assertEquals(listOf("pick" to (0 to q)), fired)
+        tap("P")
+        @Suppress("UNCHECKED_CAST")
+        val p = (ActionUIModel.getElementValue("list-child-no-id", viewID = 1) as List<String>).single().toInt()
+        assertTrue("P has an id of its own: $p, Q's $q", p < -1 && p != q)
+        assertEquals(listOf("pick" to (0 to q), "pick" to (0 to p)), fired)
+    }
+
+    @Test
+    fun aGroupTemplatesRowsAreNotSelectable() {
+        // Every row a Group template makes has the template's id: selected by it, they were all highlighted.
+        render("""{"type": "List", "id": 1, "properties": {"actionID": "pick"}, "children": [
+            {"type": "Group", "id": 50, "template": {"type": "Text", "properties": {"text": "T-$1"}}}
+        ]}""", "list-child-template")
+        rule.runOnIdle { ActionUIModel.setElementRows("list-child-template", viewID = 50, rows = listOf(listOf("one"), listOf("two"))) }
+        rule.waitForIdle()
+        tap("T-two")
+        assertEquals(emptyList<String>(), ActionUIModel.getElementValue("list-child-template", viewID = 1))
         assertEquals(emptyList<Pair<String, Pair<Int, Any?>>>(), fired)
     }
 

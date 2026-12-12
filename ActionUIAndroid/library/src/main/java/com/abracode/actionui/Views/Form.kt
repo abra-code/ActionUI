@@ -121,7 +121,7 @@ internal fun ColumnScope.FormRows(
             // Any other child is a row; a Spacer an empty one, as on iOS (form-spacer-row, form-section-spacer,
             // disclosure-form-spacer), sized by its own frame or padding as any row's content. As a weight it took the
             // Form's remaining height, and in a Section or a DisclosureGroup pushed the Form's later rows out.
-            else -> SelectableChildRow(selection, slotLeaf(child).id) {
+            else -> SelectableChildRow(selection, selectableChildID(child)) {
                 FormRow(child, buildChildModifier(child.properties, logger), indent) {
                     ProvideTextStyleEnvironment(child.properties, logger) {
                         builder.BuildViewWithModifiers(child, if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
