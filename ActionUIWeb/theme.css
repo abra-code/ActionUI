@@ -2638,6 +2638,12 @@
     color: inherit;
 }
 .aui-content-unavailable-description { font-size: 0.95em; }
+/* Phone: no cap, so it shares an HStack evenly, and so does a stack, ZStack or frame box (padding) it fills, from 0
+   rather than from its text's width (measured on iOS: contentunavailable-in-vstack, -padding, -zstack, 500 of 1000
+   beside a Color). The view or its decoration wrapper (an overlay or background view) is the child it fills by. */
+:where(.aui-size-compact) {
+    :is(.aui-hstack, .aui-hstack > .aui-group) > :is(.aui-vstack, .aui-zstack, .aui-frame-box).aui-expands-w:has(> .aui-content-unavailable.aui-cap-width, > .aui-decorated > .aui-content-unavailable.aui-cap-width) { flex-basis: 0; }
+}
 
 /* ---- Label ---- */
 

@@ -561,6 +561,20 @@ export function markGreedy(node, type, properties) {
 // unmeasured for its views among themselves). A Form row's box is the Form's content cell and shares as an HStack.
 const OWN_LABELED_BODY = (node) => node.classList.contains("aui-labeled-content-body") && node.classList.contains("aui-default-spacing");
 
+// A ContentUnavailableView is at most 400 wide on macOS, the cap of frame(maxWidth: 400), so its stack and frame box stop
+// at it; on a phone it fills the width with no cap and shares a row evenly (measured on iOS:
+// contentunavailable-width-1000, 500 of 1000 beside a Color).
+export function capContentUnavailable(node) {
+    const { w, ...rest } = node.auiExtent ?? {};
+    if (isCompactWidth()) {
+        node.style.maxWidth = "";
+        node.auiExtent = rest;
+    } else {
+        node.style.maxWidth = "min(400px, 100%)";
+        node.auiExtent = { ...rest, w: { kind: "cap", value: 400 } };
+    }
+}
+
 // A GroupBox card's padding across each axis, which its extent pass adds to its children's (theme.css): 5 on each side
 // on macOS; 16 on a phone, where a titled box holds the title above the content and the card has none at its top.
 export function groupBoxCardInset(titled) {
@@ -578,6 +592,11 @@ function relayoutForSizeClass() {
         form.classList.toggle("aui-expands-w", compact);
         form.classList.toggle("aui-expands-h", compact);
         refreshExpansion(form);
+    }
+    // Not a Chart's placeholder, which borrows the view and takes its cap off (Chart.js).
+    for (const unavailable of document.querySelectorAll?.(".aui-content-unavailable.aui-cap-width") ?? []) {
+        capContentUnavailable(unavailable);
+        refreshExpansion(unavailable.parentNode);
     }
     for (const card of document.querySelectorAll?.(".aui-groupbox-card") ?? []) {
         const box = card.parentNode;

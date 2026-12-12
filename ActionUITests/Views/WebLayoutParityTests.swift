@@ -126,7 +126,7 @@ final class WebLayoutParityTests: XCTestCase {
 
     /// Fixtures the phone layout (the compact size class) does not match yet, against the iOS recordings, with the causes.
     /// A fixture that starts to match fails the test until it is removed here. The causes, found with this test:
-    /// - contentunavailable: a ContentUnavailableView takes an even share of a row 1000 wide on iOS (500), where the web's takes what its sibling leaves
+    /// - minimum: a padded view that fills shares a row from its padding, so it gets the padding on top of an even share (a padded ContentUnavailableView 516 of 1000, where iOS shares 500 and 500), as an expanding child's minimum on the desktop
     /// - list: a List on a phone keeps the plain rows of the desktop List, where iOS's default List is the inset-grouped one (rows 36 in, the first 51 down, at least 52 tall; a DisclosureGroup's children rows of their own)
     /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
     /// - lines: iOS spaces a wrapped Text's lines 22 apart at 17 points (its first line 20.3 tall, so 4 lines are 86.3), where the web's lines are 20 apart (a long title beside or above its content)
@@ -134,10 +134,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// - table: an empty Table fills its stack's free height on iOS, and a Table in an HStack takes no share of the row
     /// - textfield: iOS's default TextField style is plain, a 17-point line 22 tall with no border or padding, where the web's field keeps its bordered box (28 tall)
     private static let compactKnownDifferences: [String: String] = [
-        "contentunavailable-in-vstack": "contentunavailable",
-        "contentunavailable-padding": "contentunavailable",
-        "contentunavailable-width-1000": "contentunavailable",
-        "contentunavailable-zstack": "contentunavailable",
+        "contentunavailable-padding": "minimum",
         "disclosure-list-children": "list",
         "form-filling-row": "form",
         "form-long-title-column": "lines",
