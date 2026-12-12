@@ -251,11 +251,11 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         if (!selectable || id === selectedId) return;
         selectedId = id;
         applySelectionStyles();
-        // Apple fires the selection-change actionID with no context and lets the
-        // host read model.value; the web carries the selection as the element
-        // value (getString), so it matches — no context sent.
+        // As Apple, Linux and Windows do (RowSelection.commitChildSelection), the actionID fires with the
+        // selected child's id as context; the value holds the same id as text.
         if (fromUser && typeof properties.actionID === "string") {
-            ctx.model.dispatchAction(properties.actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
+            const context = id === "" ? null : Number(id);
+            ctx.model.dispatchAction(properties.actionID, element.id, 0, context, ctx.origin ?? HOST_ORIGIN);
         }
     };
 

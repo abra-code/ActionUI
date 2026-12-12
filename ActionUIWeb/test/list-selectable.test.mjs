@@ -1,6 +1,6 @@
 // Tests for when a List's rows are selectable (List.js): data rows (template and itemType) whether or not the List
 // has an actionID, children only with one, as on Apple, Linux and Windows. A selection by the user fires the
-// actionID, when there is one, with viewPartID 0 and no context.
+// actionID, when there is one, with viewPartID 0: a data row with no context, a child row with its id.
 
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -81,4 +81,16 @@ test("a key on a DisclosureGroup title in a data row is the title's own, not the
         assert.equal(event.defaultPrevented, false, `${JSON.stringify(key)} still toggles the disclosure`);
     }
     assert.equal(model.getElementValue(5), "");
+});
+
+test("with an actionID a child row selection fires it with viewPartID 0 and the child's id", () => {
+    const { model, fired, root } = build({ type: "List", id: 5, properties: { actionID: "pick" }, children: [
+        { type: "Text", id: 90, properties: { text: "A" } },
+        { type: "Text", id: 91, properties: { text: "B" } },
+    ] });
+    const rows = rowsOf(root);
+    rows[1].fire("click");
+    assert.ok(selected(rows[1]));
+    assert.equal(model.getElementValue(5), "91");
+    assert.deepEqual(fired, [["pick", 5, 0, 91]]);
 });
