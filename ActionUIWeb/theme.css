@@ -772,8 +772,8 @@
     .aui-labeled-content > .aui-text, .aui-labeled-content > .aui-group > .aui-text, .aui-labeled-content-body > .aui-text { color: var(--aui-foreground-secondary); }
 
     /* The iOS inset-grouped Form (measured on iOS 26: form-rows-hug, form-text-row-spacing, form-section-spacer): a
-       grid over the grouped background, scrolling, its rows' content 36 from either edge (cards 16 in, rows 20 inside
-       them). ModifierResolver.placePhoneFormRows lists the tracks: a 35 gap before each group, a Section's header, and
+       grid over the grouped background, scrolling, its rows' content 32 from either edge (cards 16 in, rows 16 inside
+       them, measured on iOS 27.2: Form.disclosureProbe; 20 on iOS 26). ModifierResolver.placePhoneFormRows lists the tracks: a 35 gap before each group, a Section's header, and
        a track per row, the row 15 from its top and bottom (more for a short row: a row is at least 52) and centered,
        and 35 at the end where there is room. Each group's card is a
        pseudo-element behind its rows: a Section's ::before (a Section here is display: contents, so its ::before is
@@ -781,7 +781,7 @@
        Section. */
     .aui-form.aui-form {
         display: grid;
-        grid-template-columns: [card-start] 20px [content-start] minmax(0, 1fr) [content-end] 20px [card-end];
+        grid-template-columns: [card-start] 16px [content-start] minmax(0, 1fr) [content-end] 16px [card-end];
         grid-template-rows: var(--aui-form-phone-rows, none);
         grid-auto-rows: min-content;
         align-content: start;
@@ -790,7 +790,25 @@
         background: var(--aui-grouped-background);
         overflow-y: auto;
         overflow-x: hidden;
+        container-type: inline-size; /* a row's separator spans the content column (100cqw): a row hugs its width */
     }
+    /* A row's separator, as a List row's (measured on iOS 27.2: Form.disclosureProbe): 1 point, in the middle of the
+       space between it and the next row, across the content column from the row's leading edge. Not under the last row
+       of a card (placePhoneFormRows marks it), and not a nested Form's, which draws its own. */
+    .aui-form .aui-form-row:not(.aui-form, .aui-disclosure-content > *) { position: relative; }
+    .aui-form .aui-form-row:not(.aui-form, .aui-section-header, .aui-form-row-card-last, .aui-disclosure-content > *)::after {
+        content: "";
+        position: absolute;
+        inset-inline-start: 0;
+        bottom: calc(-1 * var(--aui-form-row-pad, 15px));
+        width: calc(100cqw - 32px);
+        height: 1px;
+        background: var(--aui-phone-row-separator);
+    }
+    /* A DisclosureGroup row has no margins (its title is the 52-tall row), so its line is on its bottom edge. */
+    .aui-form .aui-disclosure.aui-form-row.aui-form-row::after { bottom: 0; }
+    /* A Circle is a size container, so 100cqw on its own line would be its width; a bare one spans the content column. */
+    .aui-form .aui-circle.aui-form-row.aui-form-row::after { width: 100%; }
     .aui-form .aui-form-contents.aui-form-contents { display: contents; }
     .aui-form .aui-form-row.aui-form-row {
         grid-column: content;
@@ -1599,24 +1617,26 @@
        under the title from its leading edge, under each child from the child's, 20 further in, each to the row's
        trailing content edge. A child hugs its width, so its line is as wide as the group's content box (100cqw) from the
        child's leading edge. The last child's line stands for the List row's own; a nested group draws its own rows'.
-       Only in the inset List: a plain List keeps its rows as they were (not measured). */
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) .aui-form-disclosure > .aui-disclosure-title { position: relative; }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) .aui-form-disclosure:is([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > *) > .aui-disclosure-title::before,
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) .aui-form-disclosure > .aui-disclosure-content > :not(.aui-form-disclosure, .aui-form)::after {
+       Only in the inset List and a Form (measured the same on iOS 27.2: Form.disclosureProbe): a plain List keeps its
+       rows as they were (not measured). */
+    :is(.aui-form, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) .aui-form-disclosure > .aui-disclosure-title { position: relative; }
+    :is(.aui-form, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) .aui-form-disclosure:is([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > *) > .aui-disclosure-title::before,
+    :is(.aui-form, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) .aui-form-disclosure > .aui-disclosure-content > :not(.aui-form-disclosure, .aui-form)::after {
         content: "";
         position: absolute;
         height: 1px;
         background: var(--aui-list-separator, var(--aui-phone-row-separator));
     }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) .aui-form-disclosure > .aui-disclosure-title::before { inset: auto 0 0; }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) .aui-form-disclosure > .aui-disclosure-content { container-type: inline-size; }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) .aui-form-disclosure > .aui-disclosure-content > :not(.aui-form-disclosure, .aui-form) { position: relative; }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) .aui-form-disclosure > .aui-disclosure-content > :not(.aui-form-disclosure, .aui-form)::after {
+    :is(.aui-form, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) .aui-form-disclosure > .aui-disclosure-title::before { inset: auto 0 0; }
+    :is(.aui-form, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) .aui-form-disclosure > .aui-disclosure-content { container-type: inline-size; }
+    :is(.aui-form, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) .aui-form-disclosure > .aui-disclosure-content > :not(.aui-form-disclosure, .aui-form) { position: relative; }
+    :is(.aui-form, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) .aui-form-disclosure > .aui-disclosure-content > :not(.aui-form-disclosure, .aui-form)::after {
         inset-inline-start: 0;
         bottom: calc(-1 * var(--aui-form-row-pad, 15px));
         width: 100cqw;
     }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:has(> .aui-form-disclosure[open] > .aui-disclosure-content > *)::after { display: none; }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:has(> .aui-form-disclosure[open] > .aui-disclosure-content > *)::after,
+    .aui-form .aui-form-disclosure.aui-form-row[open]:has(> .aui-disclosure-content > *)::after { display: none; }
     /* A plain List: no box, full-width rows at least 44 tall, the content and the separators 20 in (not measured). */
     .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; background: var(--aui-window-background); }
     .aui-list-style-plain > .aui-list-row.aui-list-row {
@@ -1671,6 +1691,8 @@
        the group of the last List row or one with no separator, of a List row above a selected row or title, and of a
        nested group above a selected child or title. */
     .aui-list > .aui-list-row:is(:last-child, .aui-list-row-no-separator, :has(+ .aui-list-row-selected, + .aui-list-row > .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)) > .aui-form-disclosure :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
+    .aui-form .aui-form-disclosure.aui-form-row-card-last :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
+    .aui-form .aui-form-disclosure.aui-form-row-card-last .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
     .aui-list > .aui-list-row:is(:last-child, .aui-list-row-no-separator, :has(+ .aui-list-row-selected, + .aui-list-row > .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)) > .aui-form-disclosure .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
     .aui-disclosure-content > .aui-form-disclosure:has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > .aui-form-disclosure:has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-disclosure-content > .aui-form-disclosure:has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > .aui-form-disclosure:has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,

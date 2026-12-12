@@ -1056,6 +1056,8 @@ function placePhoneFormRows(form) {
         }
         const first = tracks.length + 1;
         for (const row of group.rows) {
+            // The last row of a card draws no separator under it (theme.css).
+            row.classList.toggle("aui-form-row-card-last", row === group.rows[group.rows.length - 1]);
             tracks.push("min-content");
             row.style.setProperty("--aui-form-line", String(tracks.length));
             setPhoneRowPad(row);

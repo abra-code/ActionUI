@@ -88,13 +88,14 @@ test("the phone window is iOS's systemBackground, white or black, and a plain Li
 test("on a phone a DisclosureGroup's rows in a List are separated as iOS 27 separates them", () => {
     const start = css.indexOf("/* Phone: iOS's default List is the inset-grouped one");
     const phone = css.slice(start, css.indexOf("\n}\n", start));
-    // Only in the inset List: a plain List's rows are as they were.
-    const inset = String.raw`\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)`;
+    // Only in the inset List and a Form: a plain List's rows are as they were.
+    const insetList = String.raw`\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)`;
+    const inset = String.raw`:is\(\.aui-form, ${insetList}\)`;
     assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure:is\(\[open\]:has\(> \.aui-disclosure-content > \*\), \.aui-disclosure-content > \*\) > \.aui-disclosure-title::before,`));
     assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure > \.aui-disclosure-title::before \{ inset: auto 0 0; \}`));
     assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure > \.aui-disclosure-content \{ container-type: inline-size; \}`));
     assert.match(phone, /> :not\(\.aui-form-disclosure, \.aui-form\)::after \{\n\s+inset-inline-start: 0;\n\s+bottom: calc\(-1 \* var\(--aui-form-row-pad, 15px\)\);\n\s+width: 100cqw;\n\s+\}/);
-    assert.match(phone, new RegExp(String.raw`\n    ${inset} > \.aui-list-row:has\(> \.aui-form-disclosure\[open\] > \.aui-disclosure-content > \*\)::after \{ display: none; \}`));
+    assert.match(phone, new RegExp(String.raw`\n    ${insetList} > \.aui-list-row:has\(> \.aui-form-disclosure\[open\] > \.aui-disclosure-content > \*\)::after,\n    \.aui-form \.aui-form-disclosure\.aui-form-row\[open\]:has\(> \.aui-disclosure-content > \*\)::after \{ display: none; \}`));
     assert.doesNotMatch(phone, /\n    \.aui-list \.aui-form-disclosure > \.aui-disclosure-content \{ container-type/, "not in a plain List");
     // Beside a selection: the line above a selected nested title too, and the lines at the bottom of a group at any depth
     // (its last child's, or a closed last nested group's title line), for the last row and above a selection.
