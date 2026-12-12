@@ -75,6 +75,16 @@ const ITEM_ACTION_CONTEXTS = ["title", "rowIndex"];
 // on neither tag; its class covers the whole control.
 const INTERACTIVE_SELECTOR = "button, input, select, textarea, a, .aui-toggle";
 
+// Whether a key in a selectable [row] belongs to a control in it rather than to the row: Enter and Space to any control
+// or a DisclosureGroup's title; the arrow, Home and End keys only to one that moves within itself (a text field, a
+// menu, a slider), so they still move between rows from a focused Button or title.
+function keyBelongsToControl(row, event) {
+    const control = event.target.closest?.(`${INTERACTIVE_SELECTOR}, summary`);
+    if (!control || !row.contains(control)) return false;
+    if (event.key === "Enter" || event.key === " ") return true;
+    return control.closest?.("input, select, textarea") != null;
+}
+
 register("List", {
     // The selected child id / row, as a String ("" = nothing selected). See header.
     valueType: "string",
@@ -306,6 +316,9 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
                 selectRow(row.dataset.auiRowId, true);
             });
             row.addEventListener("keydown", (event) => {
+                // A key on an interactive cell (Space in a TextField, Enter on a DisclosureGroup's title) is the
+                // cell's own, as in a data row.
+                if (keyBelongsToControl(row, event)) return;
                 if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     selectRow(row.dataset.auiRowId, true);
@@ -405,8 +418,7 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
             });
             rowNode.addEventListener("keydown", (event) => {
                 // A key on an interactive cell (Space on a Toggle, Enter on a DisclosureGroup's title) is the cell's own.
-                const control = event.target.closest?.(`${INTERACTIVE_SELECTOR}, summary`);
-                if (control && rowNode.contains(control)) return;
+                if (keyBelongsToControl(rowNode, event)) return;
                 if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     selectRow(index, true);

@@ -253,3 +253,29 @@ test("on a phone a row inserted with the selected row inside it is highlighted",
     const content = row.children[0].children.find((child) => child.classList.contains("aui-disclosure-content"));
     assert.ok(subSelected(content.children[0]));
 });
+
+test("Enter and Space on a control or a DisclosureGroup title in a child row are its own, arrows only in a field", () => {
+    const { model, fired, root } = build({ type: "List", id: 7, properties: { actionID: "pick" }, children: [
+        { type: "TextField", id: 70, properties: { title: "Name" } },
+        { type: "DisclosureGroup", id: 71, properties: { title: "Group" }, children: [{ type: "Text", properties: { text: "x" } }] },
+    ] });
+    const find = (node, tag) => node?.tagName === tag ? node
+        : [...(node?.children ?? [])].map((child) => find(child, tag)).find(Boolean);
+    const rows = rowsOf(root);
+    for (const [row, tag] of [[rows[0], "INPUT"], [rows[1], "SUMMARY"]]) {
+        for (const key of [" ", "Enter"]) {
+            const event = find(row, tag).fire("keydown", { key });
+            assert.equal(event.defaultPrevented, false, `${JSON.stringify(key)} on ${tag} is the control's`);
+        }
+    }
+    const arrowInField = find(rows[0], "INPUT").fire("keydown", { key: "ArrowDown" });
+    assert.equal(arrowInField.defaultPrevented, false, "an arrow key in a text field moves its caret");
+    assert.equal(model.getElementValue(7), "");
+    assert.deepEqual(fired, []);
+    const arrowOnTitle = find(rows[1], "SUMMARY").fire("keydown", { key: "ArrowUp" });
+    assert.equal(arrowOnTitle.defaultPrevented, true, "an arrow key on a title still moves between rows");
+    assert.equal(model.getElementValue(7), "70");
+    const event = rows[1].fire("keydown", { key: "Enter" });
+    assert.equal(event.defaultPrevented, true, "a key on the row itself still selects it");
+    assert.equal(model.getElementValue(7), "71");
+});
