@@ -130,7 +130,7 @@ final class WebLayoutParityTests: XCTestCase {
 
     /// Fixtures the phone layout (the compact size class) does not match yet, against the iOS recordings, with the causes.
     /// A fixture that starts to match fails the test until it is removed here. The causes, found with this test:
-    /// - minimum: a padded view that fills shares a row from its padding, so it gets the padding on top of an even share (a padded ContentUnavailableView 516 of 1000, where iOS shares 500 and 500), as an expanding child's minimum on the desktop
+    /// - minimum: a padded view that fills shares a row from its padding, so it gets the padding on top of an even share (a padded ContentUnavailableView 516 of 1000, where iOS shares 500 and 500; a padded empty Table 156 of 280, where iOS gives 140), as an expanding child's minimum on the desktop
     /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
     /// - lazygrid: as on desktop (knownDifferences)
     /// - squeeze: six long Button titles in a column 400 tall need more than it has; SwiftUI shortens two of them (to two lines with an ellipsis) to fit, the web lets the column overflow
@@ -143,6 +143,7 @@ final class WebLayoutParityTests: XCTestCase {
         "hstack-nested-takes-less-than-share": "lazygrid",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "menu-and-button-in-narrow-form": "decorated",
+        "table-empty-padded-in-vstack": "minimum",
     ]
 
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.

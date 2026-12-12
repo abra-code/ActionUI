@@ -49,8 +49,7 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction, refreshExpansion } from "../Common/ModifierResolver.js";
-import { isCompactWidth } from "../Helpers/Modality.js";
+import { markHandlesAction } from "../Common/ModifierResolver.js";
 import { buildDataImageCell } from "../Helpers/DataImageCell.js";
 import { commonRowPrefix } from "../Helpers/RowDiff.js";
 import { reconciledSelection, sameRow } from "../Helpers/RowSelection.js";
@@ -459,11 +458,6 @@ register("Table", {
                 tbody.appendChild(tr);
             }
             rows = next;
-            // On a phone a Table with no rows takes no place in its stack, as on iOS (theme.css), nor makes its
-            // containers fill (isEmptyView), so their extent passes run again when that changes.
-            const wasEmpty = scroll.classList.contains("aui-table-empty");
-            scroll.classList.toggle("aui-table-empty", rows.length === 0);
-            if (wasEmpty !== (rows.length === 0) && scroll.parentNode && isCompactWidth()) refreshExpansion(scroll.parentNode);
             // A rows change keeps the selection on its row, not on its index, silently
             // (Helpers/RowSelection.js): a row inserted above it, or an edit to another of
             // its columns, must not move it to another row.

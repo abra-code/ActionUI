@@ -9,7 +9,7 @@
 //   FLAT  — an ordered list of child element nodes (stacks, Form, Section, List).
 //   ROWS  — a 2-D grid of cells laid out by explicit grid-row/column (Grid).
 
-import { isEmptyView, refreshExpansion } from "../Common/ModifierResolver.js";
+import { refreshExpansion } from "../Common/ModifierResolver.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 
 // A flat-container binding over `mount`, whose tracked children are direct DOM
@@ -120,8 +120,8 @@ export function placeGridCells(rows) {
     let rowNumber = 0;
     let columnCount = 0;
     for (const row of rows) {
-        // isEmptyView: also an empty Table on a phone.
-        const shown = row.flatMap(gridCellsOf).filter((cell) => !isEmptyView(cell));
+        const shown = row.flatMap(gridCellsOf)
+            .filter((cell) => !cell.classList?.contains("aui-empty") && !cell.classList?.contains("aui-wraps-empty"));
         if (shown.length === 0) continue;
         shown.forEach((cell, column) => {
             cell.style.gridRow = String(2 * rowNumber + 1);

@@ -1814,13 +1814,6 @@
     .aui-table tbody td { padding: 11px 12px; }
     .aui-table-scroll { -webkit-overflow-scrolling: touch; }
 }
-/* Phone: a Table with no rows takes no place in its stack, nor does the padding or decoration around it (measured on
-   iOS 26: table-empty-in-vstack, the Color below it takes the whole free height; hstack-table-takes-no-slot, the Colors
-   beside it are 8 apart; table-empty-padded-in-vstack). Table.js marks it. */
-:where(.aui-size-compact) {
-    .aui-table-scroll.aui-table-empty,
-    :is(.aui-frame-box, .aui-decorated):has(> .aui-table-scroll.aui-table-empty, > :is(.aui-frame-box, .aui-decorated) > .aui-table-scroll.aui-table-empty) { display: none; }
-}
 /* Opt-in (:web stackedCards) phone layout: a Table whose horizontal columns do not
    fit a phone renders each row as a label:value card. The default Table keeps its
    horizontal pan (the correctness-preserving behavior); this lossy convenience is
