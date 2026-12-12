@@ -226,9 +226,13 @@ object ListView : ActionUIViewConstruction {
                                 "Section" -> CompositionLocalProvider(
                                     LocalInForm provides true, LocalListChildSelection provides childSelection,
                                 ) { build(Modifier) }
-                                // Its title and each child it shows are rows of their own, as on iOS (DisclosureGroup.kt).
+                                // Its title and each child it shows are rows of their own, as on iOS, each selected by its
+                                // own id (DisclosureGroup.kt). Not one a Group template makes: its rows share the template's ids.
                                 "DisclosureGroup" -> CompositionLocalProvider(
-                                    LocalDisclosureRows provides DisclosureRows(), LocalListChildSelection provides null,
+                                    LocalDisclosureRows provides DisclosureRows(
+                                        selection = childSelection?.takeIf { selectableChildID(child) != 0 },
+                                    ),
+                                    LocalListChildSelection provides null,
                                 ) { build(Modifier) }
                                 else -> SelectableChildRow(childSelection, selectableChildID(child)) {
                                     FormRow(effectiveElement(child)) {

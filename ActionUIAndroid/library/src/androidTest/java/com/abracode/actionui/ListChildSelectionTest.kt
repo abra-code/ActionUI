@@ -3,6 +3,10 @@ package com.abracode.actionui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -119,6 +123,76 @@ class ListChildSelectionTest {
         rule.waitForIdle()
         tap("T-two")
         assertEquals(emptyList<String>(), ActionUIModel.getElementValue("list-child-template", viewID = 1))
+        assertEquals(emptyList<Pair<String, Pair<Int, Any?>>>(), fired)
+    }
+
+    private val disclosure = """{"type": "List", "id": 1, "properties": {"actionID": "pick"}, "children": [
+        {"type": "Text", "id": 10, "properties": {"text": "Alpha"}},
+        {"type": "DisclosureGroup", "id": 20, "properties": {"title": "Group", "isExpanded": true}, "children": [
+            {"type": "Text", "id": 21, "properties": {"text": "InnerA"}},
+            {"type": "Text", "id": 22, "properties": {"text": "InnerB"}}
+        ]}
+    ]}"""
+
+    @Test
+    fun aDisclosureGroupsTitleAndRowsSelectByTheirOwnIds() {
+        // As measured on iOS: the title row selects the group by its id and leaves it expanded; a child row its own.
+        render(disclosure, "list-child-disclosure")
+        tap("InnerA")
+        assertEquals(listOf("21"), ActionUIModel.getElementValue("list-child-disclosure", viewID = 1))
+        tap("Group")
+        assertEquals(listOf("20"), ActionUIModel.getElementValue("list-child-disclosure", viewID = 1))
+        rule.onNodeWithText("InnerB", useUnmergedTree = true).assertExists()
+        assertEquals(listOf("pick" to (0 to 21), "pick" to (0 to 20)), fired)
+    }
+
+    @Test
+    fun aDisclosureGroupsChevronAloneExpandsAndCollapsesIt() {
+        // As measured on iOS: the chevron collapses and expands the group and selects nothing.
+        render(disclosure, "list-child-chevron")
+        tap("Alpha")
+        // A button of its own for TalkBack, labeled by what it does.
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertContentDescriptionEquals("Collapse")
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("InnerB", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertContentDescriptionEquals("Expand")
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("InnerB", useUnmergedTree = true).assertExists()
+        assertEquals(listOf("10"), ActionUIModel.getElementValue("list-child-chevron", viewID = 1))
+        assertEquals(listOf("pick" to (0 to 10)), fired)
+        // The chevron's touch area does not make the title row taller than the others.
+        val tops = listOf("Alpha", "Group", "InnerA", "InnerB").map {
+            rule.onNodeWithText(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center.y
+        }
+        val steps = tops.zipWithNext { a, b -> b - a }
+        assertTrue("rows are equally tall: $steps", steps.max() - steps.min() < 1f)
+    }
+
+    @Test
+    fun aDisclosureGroupsTitleTogglesItWithoutAnActionID() {
+        render(disclosure.replace(""""properties": {"actionID": "pick"}, """, ""), "list-child-disclosure-plain")
+        tap("Group")
+        rule.onNodeWithText("InnerB", useUnmergedTree = true).assertDoesNotExist()
+        assertEquals(emptyList<String>(), ActionUIModel.getElementValue("list-child-disclosure-plain", viewID = 1))
+    }
+
+    @Test
+    fun aGroupTemplatesDisclosureGroupsAreNotSelectable() {
+        // Each row's group, and each of its children, has the template's ids: selected by them, all were highlighted.
+        // Not selectable, the title toggles the group, as without an actionID.
+        render("""{"type": "List", "id": 1, "properties": {"actionID": "pick"}, "children": [
+            {"type": "Group", "id": 50, "template": {"type": "DisclosureGroup", "id": 51, "properties": {"title": "D-$1", "isExpanded": true},
+                "children": [{"type": "Text", "id": 52, "properties": {"text": "In-$1"}}]}}
+        ]}""", "list-child-template-disclosure")
+        rule.runOnIdle {
+            ActionUIModel.setElementRows("list-child-template-disclosure", viewID = 50, rows = listOf(listOf("one"), listOf("two")))
+        }
+        rule.waitForIdle()
+        tap("In-two")
+        tap("D-two")
+        assertEquals(emptyList<String>(), ActionUIModel.getElementValue("list-child-template-disclosure", viewID = 1))
         assertEquals(emptyList<Pair<String, Pair<Int, Any?>>>(), fired)
     }
 
