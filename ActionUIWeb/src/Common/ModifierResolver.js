@@ -1014,11 +1014,16 @@ function setPhoneRowPad(row) {
 
 // On a phone a Form is iOS's inset-grouped list (measured on iOS 26: form-rows-hug, form-text-row-spacing,
 // form-section-spacer): its rows are in groups 35 apart, the first 35 from the top; a Section is a group, and so is each
-// run of rows outside a Section. A row is at least 52 tall, its content 15 from its top and bottom and centered: a
+// run of rows outside a Section. A Section's header is between its card and the one before, which are then 58 apart
+// with a one-line header, and a first card under a header is 40.33 from the top (iOS 27.2, iPhone 18 Pro:
+// Form.headerProbe): the header's track is 31 (theme.css), so 27 before it, or 9.33 in the first group. A Section with
+// no rows and no header takes no place, and the next group is the first if it was (Form.emptySectionProbe). A row is
+// at least 52 tall, its content 15 from its top and bottom and centered: a
 // row of a set height under 22 gets the margins that make it 52 here, and every other row has a minimum height of 22
 // (theme.css), so a row is 52 also in a Form that scrolls, where its track has no room to grow. Each
 // group is a rounded card behind its rows. theme.css lays the Form out as a grid with the tracks listed here in
-// --aui-form-phone-rows: a 35 gap before each group, the Section's header, then a track per row. Each row and header
+// --aui-form-phone-rows: a gap before each group (35, or before a header 27 or 9.33), the Section's header, then a
+// track per row. Each row and header
 // gets its line (--aui-form-line), and each card the lines it spans (--aui-form-card on a Section; the Form's own
 // ::before and ::after draw the cards of the first and the last run of rows outside a Section, so a run between two
 // Sections has none). The variables are set at every size; only the phone's rules read them.
@@ -1048,13 +1053,22 @@ function placePhoneFormRows(form) {
     visit(form);
     const tracks = [];
     const cards = [];
+    let firstGroup = true;
     for (const group of groups) {
-        tracks.push("35px");
+        if (!group.header && group.rows.length === 0) {
+            if (group.section) group.section.style.setProperty("--aui-form-card", "");
+            continue;
+        }
+        const first = firstGroup;
+        firstGroup = false;
         if (group.header) {
+            tracks.push(first ? "9.33px" : "27px");
             tracks.push("min-content");
             group.header.style.setProperty("--aui-form-line", String(tracks.length));
+        } else {
+            tracks.push("35px");
         }
-        const first = tracks.length + 1;
+        const firstLine = tracks.length + 1;
         for (const row of group.rows) {
             // The last row of a card draws no separator under it (theme.css).
             row.classList.toggle("aui-form-row-card-last", row === group.rows[group.rows.length - 1]);
@@ -1063,7 +1077,7 @@ function placePhoneFormRows(form) {
             setPhoneRowPad(row);
             if (row.classList.contains("aui-disclosure")) placePhoneDisclosureRows(row);
         }
-        const span = group.rows.length > 0 ? `${first} / ${tracks.length + 1}` : null;
+        const span = group.rows.length > 0 ? `${firstLine} / ${tracks.length + 1}` : null;
         // An empty value takes the property off.
         if (group.section) group.section.style.setProperty("--aui-form-card", span ?? "");
         else if (span) cards.push(span);

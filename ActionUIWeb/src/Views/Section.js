@@ -4,7 +4,8 @@
 // A named group of rows within a Form or other container: an optional `header`
 // label above a leading-aligned column of `children`. The header is styled like
 // a list-section label (small, secondary), matching the Android titleSmall/
-// onSurfaceVariant rendering; SwiftUI's footer is not modeled by this element
+// onSurfaceVariant rendering; in a Form it is the platform's (theme.css: plain
+// body text on a desktop, iOS's larger semibold header on a phone). SwiftUI's footer is not modeled by this element
 // on any platform. The template/setElementRows data-driven mode is deferred
 // with the insertion API — only `children` renders.
 //

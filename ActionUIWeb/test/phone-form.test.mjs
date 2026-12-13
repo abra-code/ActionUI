@@ -53,7 +53,8 @@ test("a Section is a group with its header above its card, between runs of rows 
     const header = section.children[0];
     assert.ok(header.classList.contains("aui-section-header"));
     assert.equal(form.style.getPropertyValue("--aui-form-phone-rows"),
-        "35px min-content 35px min-content min-content min-content 35px min-content min-content minmax(0, 35px)");
+        "35px min-content 27px min-content min-content min-content 35px min-content min-content minmax(0, 35px)",
+        "27 before a header, so the cards around it are 58 apart");
     assert.equal(line(form.children[0]), "2");
     assert.equal(line(header), "4", "the header has a track of its own");
     assert.deepEqual([section.children[1], section.children[2]].map(line), ["5", "6"]);
@@ -61,6 +62,22 @@ test("a Section is a group with its header above its card, between runs of rows 
     assert.deepEqual([form.children[2], form.children[3]].map(line), ["8", "9"]);
     assert.equal(form.style.getPropertyValue("--aui-form-card-first"), "2 / 3");
     assert.equal(form.style.getPropertyValue("--aui-form-card-last"), "8 / 10");
+});
+
+test("a header in the first group is 9.33 from the top, and is drawn as iOS 27 draws it", () => {
+    const form = build({ type: "Form", id: 1, children: [
+        { type: "Section", id: 3, properties: { header: "Network" }, children: [color(4)] },
+        { type: "Section", id: 5, children: [color(6)] },
+    ] });
+    assert.equal(form.style.getPropertyValue("--aui-form-phone-rows"), "9.33px min-content min-content 35px min-content minmax(0, 35px)");
+    // An empty Section takes no place, and the group after it is the first (iOS 27.2: Form.emptySectionProbe).
+    const after = build({ type: "Form", id: 1, children: [
+        { type: "Section", id: 3, children: [] },
+        { type: "Section", id: 5, properties: { header: "Two" }, children: [color(6)] },
+    ] });
+    assert.equal(after.style.getPropertyValue("--aui-form-phone-rows"), "9.33px min-content min-content minmax(0, 35px)");
+    assert.equal(after.children[0].style.getPropertyValue("--aui-form-card"), "", "an empty Section draws no card");
+    assert.match(css, /\.aui-section-header\.aui-section-header\.aui-section-header \{[^}]*min-height: 24\.67px;\n\s+padding: 0 0 9px;\n\s+color: var\(--aui-secondary\);\n\s+font-size: 17px;\n\s+line-height: 22px;\n\s+font-weight: 600;\n\s+overflow-wrap: anywhere;/);
 });
 
 test("a row of a set height under 22 gets the margins that make it 52; others keep 15 and a minimum height", () => {
@@ -103,7 +120,7 @@ test("the phone Form's rules: a grid of the listed tracks over the grouped backg
     assert.match(phone, /padding: 0 16px;\n        background: var\(--aui-grouped-background\);\n        overflow-y: auto;/);
     assert.match(phone, /margin: var\(--aui-form-row-pad, 15px\) 0;/);
     assert.match(phone, /\.aui-form \.aui-form-row\.aui-form-row:not\(\.aui-box-fixed-h, \.aui-shape, \[style\*="--aui-form-row-pad"\]\) \{ min-height: 22px; \}/);
-    assert.match(phone, /\.aui-form \.aui-form-contents > \.aui-section-header\.aui-section-header\.aui-section-header \{ grid-column: content;/,
+    assert.match(phone, /\.aui-form \.aui-form-contents > \.aui-section-header\.aui-section-header\.aui-section-header \{\n\s+grid-column: content;/,
         "only the header of a Section of the Form's own, not one in a row's stack");
     assert.match(phone, /\.aui-form\[style\*="--aui-form-card-last"\]::after \{ grid-row: var\(--aui-form-card-last\); order: -1; \}/);
     assert.match(phone, /\.aui-vstack > \.aui-form, \.aui-vstack > \.aui-group > \.aui-form \{ flex-basis: 0; \}/);

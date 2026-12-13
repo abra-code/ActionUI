@@ -789,7 +789,8 @@
     /* The iOS inset-grouped Form (measured on iOS 26: form-rows-hug, form-text-row-spacing, form-section-spacer): a
        grid over the grouped background, scrolling, its rows' content 36 from either edge (cards 16 in, rows 20 inside
        them; the same on iOS 27.2 on the iPhone 18 Pro, the reference, where the iPhone 17 Pro puts rows 16 inside).
-       ModifierResolver.placePhoneFormRows lists the tracks: a 35 gap before each group, a Section's header, and
+       ModifierResolver.placePhoneFormRows lists the tracks: a 35 gap before each group (less before a header, which
+       is 31 tall), a Section's header, and
        a track per row, the row 15 from its top and bottom (more for a short row: a row is at least 52) and centered,
        and 35 at the end where there is room. Each group's card is a
        pseudo-element behind its rows: a Section's ::before (a Section here is display: contents, so its ::before is
@@ -848,8 +849,23 @@
     :is(.aui-form, .aui-list) .aui-form-disclosure > .aui-disclosure-content > :not(.aui-box-fixed-h, .aui-shape, [style*="--aui-form-row-pad"]) { min-height: 22px; }
     .aui-form .aui-form-row.aui-form-row:is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider, .aui-labeled-content) { justify-self: stretch; }
     /* A Section's header is above its card, not a row of it (placeFormRows marks it as a row for the desktop Form). Only
-       a Section of the Form's own (aui-form-contents), not one in a row's stack. */
-    .aui-form .aui-form-contents > .aui-section-header.aui-section-header.aui-section-header { grid-column: content; grid-row: var(--aui-form-line, auto); align-self: end; margin: 0; min-height: 0; padding: 0 0 7px; }
+       a Section of the Form's own (aui-form-contents), not one in a row's stack. As iOS 27.2 draws it (iPhone 18 Pro:
+       Form.headerProbe): 17-point semibold text in the secondary label color, lines 22 apart, the last baseline 13.67
+       above the card (the 9 under its line box); placePhoneFormRows puts the space before it. An empty header still
+       takes a short line, 15.67 (Form.emptyHeaderProbe: its card 34 from the top, 51.67 below the card before). */
+    .aui-form .aui-form-contents > .aui-section-header.aui-section-header.aui-section-header {
+        grid-column: content;
+        grid-row: var(--aui-form-line, auto);
+        align-self: end;
+        margin: 0;
+        min-height: 24.67px;
+        padding: 0 0 9px;
+        color: var(--aui-secondary);
+        font-size: 17px;
+        line-height: 22px;
+        font-weight: 600;
+        overflow-wrap: anywhere; /* a word longer than the line breaks in it, as a SwiftUI Text does */
+    }
     .aui-form[style*="--aui-form-card-first"]::before,
     .aui-form[style*="--aui-form-card-last"]::after,
     .aui-form .aui-section[style*="--aui-form-card"]::before {
