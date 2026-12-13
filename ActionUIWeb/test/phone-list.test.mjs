@@ -140,3 +140,9 @@ test("a phone row's Label lines its title up 40 in, the icon centered in a 24 co
     // A symbol icon in the accent color, unless the Label has a color of its own (foregroundStyle; not a background color).
     assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon:not\\(\\[style\\^="color:"\\], \\[style\\*=" color:"\\]\\) > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-color-accent\\); \\}`));
 });
+
+// A List scrolls its rows when they are taller than it, as on macOS (and on a phone, whose rule sets overflow-y auto);
+// a desktop List clipped them before, out of reach of the wheel.
+test("a desktop List scrolls its rows and clips them across", () => {
+    assert.match(css, /\n\.aui-list \{[^}]*\n\s+overflow: hidden auto;\n\}/);
+});

@@ -1650,7 +1650,8 @@
     border: 1px solid var(--aui-control-border);
     border-radius: var(--aui-control-radius);
     background: var(--aui-control-background);
-    overflow: hidden;
+    /* A List scrolls its rows when they are taller than it (macOS), and clips them to its corners across. */
+    overflow: hidden auto;
 }
 .aui-list-row {
     padding: 6px 10px;
