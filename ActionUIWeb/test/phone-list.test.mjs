@@ -88,21 +88,31 @@ test("the phone window is iOS's systemBackground, white or black, and a plain Li
 test("on a phone a DisclosureGroup's rows in a List are separated as iOS 27 separates them", () => {
     const start = css.indexOf("/* Phone: iOS's default List is the inset-grouped one");
     const phone = css.slice(start, css.indexOf("\n}\n", start));
-    // Only in the inset List and a Form: a plain List's rows are as they were.
-    const insetList = String.raw`\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)`;
+    // In the inset and the plain List and a Form (iOS 27.2: List.plainProbe); a sidebar keeps its own rows.
+    const insetList = String.raw`\.aui-list:not\(\.aui-list-style-sidebar\)`;
     const inset = String.raw`:is\(\.aui-form, ${insetList}\)`;
     assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure:is\(\[open\]:has\(> \.aui-disclosure-content > \*\), \.aui-disclosure-content > \*\) > \.aui-disclosure-title::before,`));
     assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure > \.aui-disclosure-title::before \{ inset: auto 0 0; \}`));
     assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure > \.aui-disclosure-content \{ container-type: inline-size; \}`));
     assert.match(phone, /> :not\(\.aui-form-disclosure, \.aui-form\)::after \{\n\s+inset-inline-start: 0;\n\s+bottom: calc\(-1 \* var\(--aui-form-row-pad, 15px\)\);\n\s+width: 100cqw;\n\s+\}/);
     assert.match(phone, new RegExp(String.raw`\n    ${insetList} > \.aui-list-row:has\(> \.aui-form-disclosure\[open\] > \.aui-disclosure-content > \*\)::after,\n    \.aui-form \.aui-form-disclosure\.aui-form-row\[open\]:has\(> \.aui-disclosure-content > \*\)::after \{ display: none; \}`));
-    assert.doesNotMatch(phone, /\n    \.aui-list \.aui-form-disclosure > \.aui-disclosure-content \{ container-type/, "not in a plain List");
+    assert.doesNotMatch(phone, /\n    \.aui-list \.aui-form-disclosure > \.aui-disclosure-content \{ container-type/, "not in a sidebar");
     // Beside a selection: the line above a selected nested title too, and the lines at the bottom of a group at any depth
     // (its last child's, or a closed last nested group's title line), for the last row and above a selection.
     assert.match(phone, /> :is\(\.aui-list-subrow-selected, :has\(\+ \.aui-list-subrow-selected, \+ \.aui-form-disclosure > \.aui-disclosure-title\.aui-list-subrow-selected\)\)::after,/);
     assert.match(phone, /> :last-child:not\(\.aui-form, \.aui-disclosure-content > :not\(:last-child\) \*\)::after,/);
     assert.match(phone, /\.aui-form-disclosure:last-child:not\(\[open\]:has\(> \.aui-disclosure-content > \*\), \.aui-disclosure-content > :not\(:last-child\) \*\) > \.aui-disclosure-title::before,/);
     assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-title::after \{ border-color: currentColor; \}/);
+});
+
+// iOS 27.2, iPhone 18 Pro (List.plainProbe): a plain List's rows are 52 tall, the content 16 in, and every row has a
+// separator 16 from both edges, the last row included; so does the bottom of a DisclosureGroup that is the last row.
+test("on a phone a plain List's rows are drawn as on iOS 27", () => {
+    const start = css.indexOf("/* Phone: iOS's default List is the inset-grouped one");
+    const phone = css.slice(start, css.indexOf("\n}\n", start));
+    assert.match(phone, /\.aui-list-style-plain > \.aui-list-row\.aui-list-row \{[^}]*min-height: 52px;\n\s+padding: 15px 16px;/);
+    assert.match(phone, /\.aui-list-style-plain > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{[^}]*inset: auto 16px 0;\n\s+height: 1px;\n\s+background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
+    assert.match(phone, /\.aui-list > \.aui-list-row:is\(:last-child:not\(\.aui-list-style-plain > \*\), \.aui-list-row-no-separator,/);
 });
 
 test("on a phone an inset List's card has iOS 27's 26-point corners, so a one-row List is a capsule", () => {
