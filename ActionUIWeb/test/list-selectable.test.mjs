@@ -400,3 +400,36 @@ test("on a phone a selected List row is gray, keeps its text color and hides the
     assert.match(block, /\.aui-list-subrow-selected\.aui-list-subrow-selected \{\n\s+background: var\(--aui-phone-row-selected\);\n\s+box-shadow: 0 0 0 100vmax var\(--aui-phone-row-selected\);/);
     assert.doesNotMatch(block, /background: var\(--aui-color-accent\)|#ffffff/, "no accent background or white text");
 });
+
+// The Right and Left arrows open and close a DisclosureGroup in a row, as in a macOS outline: on a phone a click on its
+// title selects it and leaves it as it is, so they are the keyboard's way to open it. The selection stays.
+test("the Right and Left arrows open and close a DisclosureGroup in a row, on its title or on the row", () => {
+    setSizeClass("compact");
+    const group = (id) => ({ type: "DisclosureGroup", id, properties: { title: "Group" }, children: [
+        { type: "Text", id: id + 1, properties: { text: "Inner" } }] });
+    const { model, fired, root } = build({ type: "List", id: 6, properties: { actionID: "pick" }, children: [group(20), group(30)] });
+    const rows = rowsOf(root);
+    const details = (row) => row.children.find((child) => child.tagName === "DETAILS");
+    const summary = (row) => details(row).children.find((child) => child.tagName === "SUMMARY");
+    const right = summary(rows[0]).fire("keydown", { key: "ArrowRight" });
+    assert.equal(details(rows[0]).open, true);
+    assert.equal(right.defaultPrevented, true);
+    summary(rows[0]).fire("keydown", { key: "ArrowLeft" });
+    assert.equal(details(rows[0]).open, false);
+    const back = summary(rows[1]).fire("keydown", { key: "ArrowLeft", metaKey: true });
+    assert.equal(back.defaultPrevented, false, "Command-Left stays the browser's");
+    rows[1].fire("keydown", { key: "ArrowRight" });
+    assert.equal(details(rows[1]).open, true, "on the row: its own group");
+    assert.deepEqual(fired, [], "nothing is selected");
+    assert.equal(model.getElementValue(6), "");
+});
+
+test("the Right and Left arrows open and close a DisclosureGroup in a data row too", () => {
+    const { model, root } = build({ type: "List", id: 7, template: { type: "DisclosureGroup", properties: { title: "$1" }, children: [
+        { type: "Text", properties: { text: "$2" } }] } });
+    model.setElementState(7, "content", [["a", "b"]]);
+    const row = rowsOf(root)[0];
+    const details = row.children.find((child) => child.tagName === "DETAILS");
+    row.fire("keydown", { key: "ArrowRight" });
+    assert.equal(details.open, true);
+});

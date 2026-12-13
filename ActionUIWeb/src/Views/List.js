@@ -280,6 +280,39 @@ function listSectionIn(view) {
     return null;
 }
 
+// The Right and Left arrows open and close the DisclosureGroup whose title has the focus, or the row's own group, as in
+// a macOS outline (mirrored in right-to-left text): on a phone a click on a group's title selects it and leaves it as it
+// is, so the keyboard had no way to open it. True when the key was one of them (it then does nothing else).
+function toggleDisclosureOnKey(row, event) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return false;
+    // With Command, Option or Control the key is the browser's (Command-Left is Back) or the system's.
+    if (event.metaKey || event.ctrlKey || event.altKey) return false;
+    const group = disclosureForKey(row, event);
+    if (group) {
+        event.preventDefault();
+        const rtl = typeof getComputedStyle === "function" && getComputedStyle(group).direction === "rtl";
+        const open = (event.key === "ArrowRight") !== rtl;
+        if (group.open !== open) group.open = open;
+    }
+    return true;
+}
+
+// The DisclosureGroup a Right or Left arrow in [row] opens or closes: the one whose title has the focus, or, on the row
+// itself, the group that is the row's view. Null where there is none (the key then does nothing).
+function disclosureForKey(row, event) {
+    const summary = event.target.closest?.("summary");
+    if (summary && row.contains(summary) && summary.parentNode?.tagName === "DETAILS") return summary.parentNode;
+    if (event.target !== row) return null;
+    for (const child of row.children ?? []) {
+        if (child.tagName === "DETAILS") return child;
+        // Past the box of its padding or frame only: a stack holding a group is another view, not the group.
+        if (child.dataset?.auiType !== undefined) continue;
+        const inner = child.querySelector?.(":scope > details");
+        if (inner) return inner;
+    }
+    return null;
+}
+
 // Heterogeneous children mode: each child is a full ActionUI view built through
 // the registry into a row. Selection (when the list has an actionID) is carried
 // as the stringified selected child id. Selection styling reads the live rows
@@ -371,6 +404,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
                     selectRow(row.dataset.auiRowId, true);
                     return;
                 }
+                if (toggleDisclosureOnKey(row, event)) return;
                 // Arrow / Home / End move selection+focus to the adjacent row, a Section's rows included. The
                 // rows are read live (insertion can add and reorder them). The rows of a hidden Section are passed
                 // over: they take no focus, and the selection would stop on them.
@@ -481,6 +515,7 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
                     selectRow(index, true);
                     return;
                 }
+                if (toggleDisclosureOnKey(rowNode, event)) return;
                 // Arrow / Home / End move the selection (and focus) to the adjacent
                 // row, the listbox keyboard pattern - else the key scrolls the parent.
                 navigateRowsOnKey(event, index, rowNodes.length, (target) => {
