@@ -394,8 +394,9 @@ test("on a phone a selected List row is gray, keeps its text color and hides the
     const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
     const start = css.indexOf(":where(.aui-size-compact) {\n    .aui-list.aui-list:not(");
     const block = css.slice(start, css.indexOf("\n}\n", start));
-    assert.match(block, /\.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-row\.aui-list-row-selected \{\n\s+color: inherit;\n\s+background: var\(--aui-phone-row-selected\);\n\s+--aui-swipe-fill: var\(--aui-phone-row-selected\);\n\s+\}/);
-    assert.match(block, /\.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-row:is\(\.aui-list-row-selected, :has\(\+ \.aui-list-row-selected\)\)::after \{ display: none; \}/);
+    // The rows of a Section in the List too (list-sections.test.mjs).
+    assert.match(block, /:is\(\.aui-list:not\(\.aui-list-style-sidebar\), \.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-section\) > \.aui-list-row\.aui-list-row-selected \{\n\s+color: inherit;\n\s+background: var\(--aui-phone-row-selected\);\n\s+--aui-swipe-fill: var\(--aui-phone-row-selected\);\n\s+\}/);
+    assert.match(block, /:is\(\.aui-list:not\(\.aui-list-style-sidebar\), \.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-section\) > \.aui-list-row:is\(\.aui-list-row-selected, :has\(\+ \.aui-list-row-selected\)\)::after \{ display: none; \}/);
     assert.match(block, /\.aui-list-subrow-selected\.aui-list-subrow-selected \{\n\s+background: var\(--aui-phone-row-selected\);\n\s+box-shadow: 0 0 0 100vmax var\(--aui-phone-row-selected\);/);
     assert.doesNotMatch(block, /background: var\(--aui-color-accent\)|#ffffff/, "no accent background or white text");
 });

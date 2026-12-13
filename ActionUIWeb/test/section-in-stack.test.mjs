@@ -1,6 +1,7 @@
 // Tests for where a Section lays out its children on the web renderer: in a stack, one with no header lays them
-// out as the stack's own, as a Group does (SwiftUI, measured on macOS and iOS: section-hstack-children); in a Form
-// or a List, or with a header, it is a column of rows. A Group between them passes the stack on.
+// out as the stack's own, as a Group does (SwiftUI, measured on macOS and iOS: section-hstack-children); in a Form,
+// or with a header, it is a column of rows; in a List its children are the List's rows (list-sections.test.mjs). A
+// Group between them passes the stack on.
 
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -55,10 +56,9 @@ test("in each stack, a Section with no header is a Group", () => {
     }
 });
 
-test("a Section with a header, or in a Form or a List, is a column", () => {
+test("a Section with a header, or in a Form, is a column", () => {
     assert.ok(isColumn(findByDataId(build({ type: "HStack", id: 1, children: [section({ header: "Title" })] }), 3)));
     assert.ok(isColumn(findByDataId(build({ type: "Form", id: 1, children: [section()] }), 3)));
-    assert.ok(isColumn(findByDataId(build({ type: "List", id: 1, children: [section()] }), 3)));
 });
 
 test("a Group passes its parent on", () => {

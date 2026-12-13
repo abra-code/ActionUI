@@ -212,6 +212,9 @@ register("List", {
     initialStates: () => ({ content: [] }),
 
     buildView: (element, properties, ctx) => {
+        // The context its children build in: a Section among them is the List's rows only in children mode
+        // (buildChildrenRows sets this), not in a template row or as the rows of a List around this one.
+        ctx.listRows = undefined;
         const node = document.createElement("div");
         node.className = "aui-list";
         if (typeof properties.listStyle === "string") {
@@ -251,6 +254,32 @@ register("List", {
     },
 });
 
+// The selectable rows of a children List [node], in order: its own rows, and the rows of each Section in it, which are
+// the List's own (Section.js builds them through ctx.listRows), not those of a List inside a row.
+function rowsOf(node) {
+    const rows = [];
+    for (const child of node.children) {
+        if (child.classList?.contains("aui-list-row")) rows.push(child);
+        else if (child.classList?.contains("aui-list-section")) {
+            for (const row of child.children) if (row.classList?.contains("aui-list-row")) rows.push(row);
+        }
+    }
+    return rows;
+}
+
+// The Section node that a List child's [view] is, when it holds the List's rows (Section.js), past the boxes its
+// modifiers wrapped it in (padding or a frame, a background or overlay view); else null. Another element's own node
+// (a decoration layer's view) ends the search.
+function listSectionIn(view) {
+    if (view.classList?.contains("aui-list-section")) return view;
+    if (view.dataset?.auiType !== undefined) return null;
+    for (const child of view.children ?? []) {
+        const section = listSectionIn(child);
+        if (section) return section;
+    }
+    return null;
+}
+
 // Heterogeneous children mode: each child is a full ActionUI view built through
 // the registry into a row. Selection (when the list has an actionID) is carried
 // as the stringified selected child id. Selection styling reads the live rows
@@ -274,9 +303,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
     };
     // This List's own rows (its children), not those of a List inside one of them, which keeps its own selection.
     const applySelectionStyles = () => {
-        for (const row of [...node.children]) {
-            if (row.classList?.contains("aui-list-row")) styleRow(row);
-        }
+        for (const row of rowsOf(node)) styleRow(row);
     };
     if (selectable) {
         node.auiApplySelectionStyles = applySelectionStyles;
@@ -298,6 +325,14 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
     // Wraps one built child view in a row + selection wiring. Shared by the
     // initial build and runtime insertion (the container binding's `wrap`).
     const wrapRow = (childNode, childId) => {
+        // A Section's children are the List's rows (Section.js wrapped each through ctx.listRows); the Section itself
+        // is no row, and holds them. The boxes of its padding, frame or decoration are left out: its modifiers reach
+        // none of its rows, as on Linux (a box around them would make it a row holding rows).
+        const section = listSectionIn(childNode);
+        if (section) {
+            if (section !== childNode) section.remove();
+            return section;
+        }
         const row = document.createElement("div");
         row.className = "aui-list-row";
         applyRowStyle(row, rowStyle);
@@ -336,18 +371,30 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
                     selectRow(row.dataset.auiRowId, true);
                     return;
                 }
-                // Arrow / Home / End move selection+focus to the adjacent row. The
-                // current position is resolved live (insertion can reorder `slots`).
-                const i = slots.findIndex((slot) => slot.dom === row);
-                navigateRowsOnKey(event, i, slots.length, (target) => {
-                    selectRow(slots[target].dom.dataset.auiRowId, true); // string id, like the click path
-                    slots[target].dom.focus();
+                // Arrow / Home / End move selection+focus to the adjacent row, a Section's rows included. The
+                // rows are read live (insertion can add and reorder them). The rows of a hidden Section are passed
+                // over: they take no focus, and the selection would stop on them.
+                const rows = rowsOf(node).filter((other) => other === row || other.checkVisibility?.({ visibilityProperty: true }) !== false);
+                navigateRowsOnKey(event, rows.indexOf(row), rows.length, (target) => {
+                    selectRow(rows[target].dataset.auiRowId, true); // string id, like the click path
+                    rows[target].focus();
                 });
             });
         }
         return row;
     };
 
+    // A row the List wraps for a Section's child, built now or inserted later: styled for the selection too.
+    const wrapSectionRow = (childNode, id) => {
+        const row = wrapRow(childNode, id);
+        // An inserted Section is no row (its rows were styled as it built them): no aria-selected on its group.
+        if (selectable && row.classList.contains("aui-list-row")) styleRow(row);
+        return row;
+    };
+    // A Section among the children wraps its own children as the List's rows, as SwiftUI and the other platforms make
+    // them (measured on iOS 27.2: each selects by its own id, the header by none). Only the List's own children read
+    // this: a Section in a row's view is laid out by that view (Section.js checks that its parent is the List).
+    ctx.listRows = wrapSectionRow;
     const slots = children.map((child) => {
         const row = wrapRow(ctx.build(child), child.id);
         node.appendChild(row);
@@ -364,15 +411,12 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         });
         // The insertion container: a new child is wrapped via wrapRow and tracked
         // by its element id (so before/after-sibling positions resolve).
-        ctx.model.bindContainer(element.id, "children",
-            flatContainerBinding(node, slots, {
-                // An inserted row is styled for the selection too: it may be the selected child, or hold the row that is.
-                wrap: (childNode, id) => {
-                    const row = wrapRow(childNode, id);
-                    if (selectable) styleRow(row);
-                    return row;
-                },
-            }));
+        // An inserted row is styled for the selection too: it may be the selected child, or hold the row that is.
+        const binding = flatContainerBinding(node, slots, { wrap: wrapSectionRow });
+        // An inserted Section is built as the authored ones are: its children are the List's rows.
+        binding.parentType = "List";
+        binding.environment = { listRows: wrapSectionRow };
+        ctx.model.bindContainer(element.id, "children", binding);
     }
 
     return node;

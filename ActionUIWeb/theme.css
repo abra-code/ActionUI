@@ -1587,7 +1587,28 @@
     padding: 6px 10px;
     border-bottom: 1px solid var(--aui-control-border);
 }
-.aui-list-row:last-child { border-bottom: none; }
+.aui-list > .aui-list-row:is(:last-child, :has(+ .aui-list-section:empty:last-child)), .aui-list > .aui-list-section:is(:last-child, :has(+ .aui-list-section:empty:last-child)) > .aui-list-row:last-child { border-bottom: none; }
+/* A Section among a List's children holds the List's rows under its header, and draws nothing itself (Section.js,
+   List.js). Its header, as macOS 27 draws it in a List (measured, actionui-mcp render): 11-point bold text in the
+   secondary color, as far in as the rows' text, its baseline 9 above a line under it, in a block 48 tall with the line,
+   right under the row before; the first one, pinned at the List's top, 28.5 tall with its line and 8.5 above the first
+   row. A Section with no header starts 20 below the row before it. */
+.aui-list-section { display: contents; }
+.aui-list > .aui-list-section > .aui-section-header {
+    padding: 27.5px 10px 6.5px; /* 48 with a 13-point line and the line under it */
+    border-bottom: 1px solid var(--aui-control-border);
+    font-weight: 700;
+    line-height: 13px;
+}
+.aui-list > .aui-list-section:first-child > .aui-section-header { padding-top: 8px; margin-bottom: 8.5px; }
+/* A sidebar's header (macOS 27, as measured for the Linux List): a block one row tall (32) with no line, its text 2
+   left of the rows' text (the rows' 10 inside the sidebar's 4). */
+.aui-list-style-sidebar > .aui-list-section > .aui-section-header.aui-section-header {
+    padding: 12.5px 8px 6.5px;
+    margin-bottom: 0;
+    border-bottom: none;
+}
+.aui-list > .aui-list-section:not(:first-child) > .aui-list-row:first-child { margin-top: 20px; }
 .aui-list-row-no-separator { border-bottom: none; }
 .aui-list-row-selected { background: var(--aui-color-accent); color: #ffffff; }
 .aui-list[role="listbox"] .aui-list-row { cursor: default; }
@@ -1626,7 +1647,7 @@
         background: var(--aui-grouped-background);
         overflow-y: auto;
     }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row.aui-list-row {
+    :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-section) > .aui-list-row.aui-list-row {
         position: relative;
         content-visibility: visible;
         display: flex;
@@ -1643,10 +1664,34 @@
     }
     /* The insets are the rows' margins, not the List's padding, which would be a floor under its share of a stack. The
        card's corners are 26 (iOS 27.2 draws a continuous corner that a 26-point arc follows to within a point), so a
-       one-row List is a capsule, as on an iPhone. */
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child { margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:last-child { margin-bottom: 35px; border-end-start-radius: 26px; border-end-end-radius: 26px; }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:not(:last-child, .aui-list-row-no-separator)::after {
+       one-row List is a capsule, as on an iPhone. Each Section's rows are a card, and so is each run of the List's own
+       rows between them, 35 apart, as in a Form (iOS 27.2: List.section_insetGrouped); a Section with nothing in it
+       takes no place. Under a header the card has no gap: the header's own track is above it. */
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:is(:first-child, .aui-list-section:not(:empty) + *),
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-section > .aui-list-row:first-child { margin-top: 35px; }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:is(:first-child, .aui-list-section:not(:empty) + *),
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-section > .aui-list-row:is(:first-child, .aui-section-header + *) { border-start-start-radius: 26px; border-start-end-radius: 26px; }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:is(:last-child, :has(+ .aui-list-section:is(:not(:empty), :last-child))),
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-section > .aui-list-row:last-child { border-end-start-radius: 26px; border-end-end-radius: 26px; }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:is(:last-child, :has(+ .aui-list-section:empty:last-child)),
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-section:is(:last-child, :has(+ .aui-list-section:empty:last-child)) > .aui-list-row:last-child { margin-bottom: 35px; }
+    /* A Section's header, as a Form's (iOS 27.2: the same 17-point semibold text, 27 below the card before, 9.33 from
+       the top in the first place, and 9 above its card). */
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-section > .aui-section-header.aui-section-header {
+        display: block;
+        min-height: 0;
+        margin: 27px 16px 0;
+        padding: 0 20px 9px;
+        border: none;
+        color: var(--aui-secondary);
+        font-size: 17px;
+        line-height: 22px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-section:first-child > .aui-section-header.aui-section-header { margin-top: 9.33px; }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:not(:last-child, :has(+ .aui-list-section:is(:not(:empty), :last-child)), .aui-list-row-no-separator)::after,
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-section > .aui-list-row:not(:last-child, .aui-list-row-no-separator)::after {
         content: "";
         position: absolute;
         inset: auto 20px 0;
@@ -1675,12 +1720,12 @@
         bottom: calc(-1 * var(--aui-form-row-pad, 15px));
         width: 100cqw;
     }
-    .aui-list:not(.aui-list-style-sidebar) > .aui-list-row:has(> .aui-form-disclosure[open] > .aui-disclosure-content > *)::after,
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-section) > .aui-list-row:has(> .aui-form-disclosure[open] > .aui-disclosure-content > *)::after,
     .aui-form .aui-form-disclosure.aui-form-row[open]:has(> .aui-disclosure-content > *)::after { display: none; }
     /* A plain List (measured on iOS 27.2, iPhone 18 Pro: List.plainProbe): no box, full-width rows at least 52 tall, the
        content 16 in, and a separator under every row, the last one's included, 16 from both edges. */
     .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; background: var(--aui-window-background); }
-    .aui-list-style-plain > .aui-list-row.aui-list-row {
+    :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-section) > .aui-list-row.aui-list-row {
         position: relative;
         content-visibility: visible;
         display: flex;
@@ -1692,7 +1737,7 @@
         padding: 15px 16px;
         border: none;
     }
-    .aui-list-style-plain > .aui-list-row:not(.aui-list-row-no-separator)::after {
+    :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-section) > .aui-list-row:not(.aui-list-row-no-separator)::after {
         content: "";
         position: absolute;
         inset: auto 16px 0;
@@ -1700,7 +1745,23 @@
         background: var(--aui-list-separator, var(--aui-phone-row-separator));
     }
     .aui-list-row > :is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider, .aui-swipe-row) { align-self: stretch; }
-    .aui-list:not(.aui-list-style-sidebar) > .aui-list-row.aui-list-row:has(> .aui-form-disclosure) { padding-block: 0; }
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-section) > .aui-list-row.aui-list-row:has(> .aui-form-disclosure) { padding-block: 0; }
+    /* A plain List's Section header (iOS 27.2: List.section_plain): the same text as an inset List's, on the List's
+       background, in a line 40.33 tall 21 below the row before (or the top), its baseline 12.67 above the next row; no
+       line under it. A Section with no header adds nothing between the rows (none of the desktop's gap). */
+    .aui-list-style-plain > .aui-list-section > .aui-list-row.aui-list-row:first-child { margin-top: 0; }
+    .aui-list-style-plain > .aui-list-section > .aui-section-header.aui-section-header {
+        display: block;
+        min-height: 0;
+        margin: 21px 0 0;
+        padding: 10.33px 16px 8px; /* a 22-point line's baseline is about 5 above its bottom */
+        border: none;
+        color: var(--aui-secondary);
+        font-size: 17px;
+        line-height: 22px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
     /* A DisclosureGroup child's title row or one of its rows, selected on its own (List.js), is highlighted across
        the whole List row, as iOS highlights that one cell: a shadow spreads the highlight to the sides, into the
        row's margins, and the List's row clips it to its own edges. */
@@ -1714,26 +1775,26 @@
     .aui-disclosure-title.aui-list-subrow-selected.aui-list-subrow-selected { clip-path: inset(0 -100vmax); }
     /* A selected row is as on an iPhone (measured on iOS 27.2, as a Table's): gray across the full width, its text
        keeps its color, and the separators beside it are gone. A sidebar's keeps the accent. */
-    .aui-list:not(.aui-list-style-sidebar) > .aui-list-row.aui-list-row-selected {
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-section) > .aui-list-row.aui-list-row-selected {
         color: inherit;
         background: var(--aui-phone-row-selected);
         --aui-swipe-fill: var(--aui-phone-row-selected);
     }
-    .aui-list:not(.aui-list-style-sidebar) > .aui-list-row:is(.aui-list-row-selected, :has(+ .aui-list-row-selected))::after { display: none; }
-    .aui-list:not(.aui-list-style-sidebar) > .aui-list-row-selected .aui-list-button { color: var(--aui-color-accent); }
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-section) > .aui-list-row:is(.aui-list-row-selected, :has(+ .aui-list-row-selected))::after { display: none; }
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-section) > .aui-list-row-selected .aui-list-button { color: var(--aui-color-accent); }
     /* So are the separators beside a selected title or child of a DisclosureGroup, which may be the List row's. */
     .aui-list .aui-form-disclosure > .aui-disclosure-content > :is(.aui-list-subrow-selected, :has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected))::after,
     .aui-list .aui-form-disclosure:has(> .aui-disclosure-title.aui-list-subrow-selected, > .aui-disclosure-content > .aui-list-subrow-selected:first-child, > .aui-disclosure-content > .aui-form-disclosure:first-child > .aui-disclosure-title.aui-list-subrow-selected) > .aui-disclosure-title::before,
-    .aui-list > .aui-list-row:has(+ .aui-list-row > .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)::after,
-    .aui-list > .aui-list-row:has(> .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)::after { display: none; }
+    :is(.aui-list, .aui-list > .aui-list-section) > .aui-list-row:has(+ .aui-list-row > .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)::after,
+    :is(.aui-list, .aui-list > .aui-list-section) > .aui-list-row:has(> .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)::after { display: none; }
     /* The lines at the bottom of a group, at any depth: its last child's, or the title's of a closed last nested group (a
        row of the group between them and the group is followed by another: :not(... > :not(:last-child) *)). Hidden for
        the group of the last row of an inset List or a row with no separator, of a List row above a selected row or
        title, and of a nested group above a selected child or title. */
-    .aui-list > .aui-list-row:is(:last-child:not(.aui-list-style-plain > *), .aui-list-row-no-separator, :has(+ .aui-list-row-selected, + .aui-list-row > .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)) > .aui-form-disclosure :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
+    :is(.aui-list, .aui-list > .aui-list-section) > .aui-list-row:is(:last-child:not(.aui-list-style-plain > *, .aui-list-style-plain > .aui-list-section > *), .aui-list-row-no-separator, :has(+ .aui-list-row-selected, + .aui-list-row > .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)) > .aui-form-disclosure :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-form .aui-form-disclosure.aui-form-row-card-last :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-form .aui-form-disclosure.aui-form-row-card-last .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
-    .aui-list > .aui-list-row:is(:last-child:not(.aui-list-style-plain > *), .aui-list-row-no-separator, :has(+ .aui-list-row-selected, + .aui-list-row > .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)) > .aui-form-disclosure .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
+    :is(.aui-list, .aui-list > .aui-list-section) > .aui-list-row:is(:last-child:not(.aui-list-style-plain > *, .aui-list-style-plain > .aui-list-section > *), .aui-list-row-no-separator, :has(+ .aui-list-row-selected, + .aui-list-row > .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected)) > .aui-form-disclosure .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
     .aui-disclosure-content > .aui-form-disclosure:has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > .aui-form-disclosure:has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-disclosure-content > .aui-form-disclosure:has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > .aui-form-disclosure:has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
     .aui-disclosure-content > .aui-form-disclosure:not([open]:has(> .aui-disclosure-content > *)):has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) > .aui-disclosure-title::before { display: none; }

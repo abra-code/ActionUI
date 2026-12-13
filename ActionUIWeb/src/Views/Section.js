@@ -49,6 +49,24 @@ register("Section", {
             buildFlatChildren(node, element, groupCtx);
             return node;
         }
+        // Among a List's children, its children are the List's own rows, each selectable by its id, under its header,
+        // which is no row (measured on iOS 27.2 and macOS 27; Android, Linux and Windows do the same). Its node holds
+        // them and draws nothing itself (theme.css), so the List's rows and the Section's insertions stay as they are.
+        if (ctx.viewParentType === "List" && typeof ctx.listRows === "function") {
+            const node = document.createElement("div");
+            node.className = "aui-list-section";
+            if (typeof properties.header === "string") {
+                const header = document.createElement("div");
+                header.className = "aui-section-header";
+                header.textContent = properties.header;
+                node.appendChild(header);
+                // In a selectable List (a listbox) the Section is a group of its options, named by its header.
+                node.setAttribute("role", "group");
+                node.setAttribute("aria-label", properties.header);
+            }
+            buildFlatChildren(node, element, ctx, { wrap: ctx.listRows });
+            return node;
+        }
         const node = document.createElement("section");
         node.className = "aui-stack aui-vstack aui-section";
         node.dataset.auiAxis = StackAxis.Vertical;

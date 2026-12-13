@@ -29,6 +29,9 @@ register("Group", {
     validateProperties: (properties) => properties,
 
     buildView: (element, properties, ctx) => {
+        // A Group among a List's children is one row of the List, so a Section in it, which learns the List as its
+        // parent through the Group, is laid out in that row, not as rows of the List inside it (List.js, Section.js).
+        ctx.listRows = undefined;
         const node = document.createElement("div");
         node.className = "aui-group";
         // SwiftUI applies a Group's padding and frame to each child, which then sits in the parent's layout (measured

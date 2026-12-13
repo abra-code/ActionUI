@@ -95,7 +95,7 @@ test("on a phone a DisclosureGroup's rows in a List are separated as iOS 27 sepa
     assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure > \.aui-disclosure-title::before \{ inset: auto 0 0; \}`));
     assert.match(phone, new RegExp(String.raw`\n    ${inset} \.aui-form-disclosure > \.aui-disclosure-content \{ container-type: inline-size; \}`));
     assert.match(phone, /> :not\(\.aui-form-disclosure, \.aui-form\)::after \{\n\s+inset-inline-start: 0;\n\s+bottom: calc\(-1 \* var\(--aui-form-row-pad, 15px\)\);\n\s+width: 100cqw;\n\s+\}/);
-    assert.match(phone, new RegExp(String.raw`\n    ${insetList} > \.aui-list-row:has\(> \.aui-form-disclosure\[open\] > \.aui-disclosure-content > \*\)::after,\n    \.aui-form \.aui-form-disclosure\.aui-form-row\[open\]:has\(> \.aui-disclosure-content > \*\)::after \{ display: none; \}`));
+    assert.match(phone, new RegExp(String.raw`\n    :is\(${insetList}, ${insetList} > \.aui-list-section\) > \.aui-list-row:has\(> \.aui-form-disclosure\[open\] > \.aui-disclosure-content > \*\)::after,\n    \.aui-form \.aui-form-disclosure\.aui-form-row\[open\]:has\(> \.aui-disclosure-content > \*\)::after \{ display: none; \}`));
     assert.doesNotMatch(phone, /\n    \.aui-list \.aui-form-disclosure > \.aui-disclosure-content \{ container-type/, "not in a sidebar");
     // Beside a selection: the line above a selected nested title too, and the lines at the bottom of a group at any depth
     // (its last child's, or a closed last nested group's title line), for the last row and above a selection.
@@ -110,12 +110,13 @@ test("on a phone a DisclosureGroup's rows in a List are separated as iOS 27 sepa
 test("on a phone a plain List's rows are drawn as on iOS 27", () => {
     const start = css.indexOf("/* Phone: iOS's default List is the inset-grouped one");
     const phone = css.slice(start, css.indexOf("\n}\n", start));
-    assert.match(phone, /\.aui-list-style-plain > \.aui-list-row\.aui-list-row \{[^}]*min-height: 52px;\n\s+padding: 15px 16px;/);
-    assert.match(phone, /\.aui-list-style-plain > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{[^}]*inset: auto 16px 0;\n\s+height: 1px;\n\s+background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
-    assert.match(phone, /\.aui-list > \.aui-list-row:is\(:last-child:not\(\.aui-list-style-plain > \*\), \.aui-list-row-no-separator,/);
+    assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-section\) > \.aui-list-row\.aui-list-row \{[^}]*min-height: 52px;\n\s+padding: 15px 16px;/);
+    assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-section\) > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{[^}]*inset: auto 16px 0;\n\s+height: 1px;\n\s+background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
+    assert.match(phone, /:is\(\.aui-list, \.aui-list > \.aui-list-section\) > \.aui-list-row:is\(:last-child:not\(\.aui-list-style-plain > \*, \.aui-list-style-plain > \.aui-list-section > \*\), \.aui-list-row-no-separator,/);
 });
 
 test("on a phone an inset List's card has iOS 27's 26-point corners, so a one-row List is a capsule", () => {
-    assert.match(css, /\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-row:first-child \{[^}]*border-start-start-radius: 26px; border-start-end-radius: 26px; \}/);
-    assert.match(css, /\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-row:last-child \{[^}]*border-end-start-radius: 26px; border-end-end-radius: 26px; \}/);
+    // A card's first and last rows: the List's, or a run's between Sections, or a Section's (iOS 27.2: List.section_insetGrouped).
+    assert.match(css, /\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-row:is\(:first-child, \.aui-list-section:not\(:empty\) \+ \*\),\n\s+\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-section > \.aui-list-row:is\(:first-child, \.aui-section-header \+ \*\) \{ border-start-start-radius: 26px; border-start-end-radius: 26px; \}/);
+    assert.match(css, /\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-row:is\(:last-child, :has\(\+ \.aui-list-section:is\(:not\(:empty\), :last-child\)\)\),\n\s+\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-section > \.aui-list-row:last-child \{ border-end-start-radius: 26px; border-end-end-radius: 26px; \}/);
 });
