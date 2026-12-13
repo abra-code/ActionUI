@@ -89,9 +89,11 @@ export function unmarkSizeClass(node) {
 }
 
 // Calls `listener` whenever the size class changes (the screen crosses the compact width, or a host chooses a class).
+// Returns a function that stops the calls (for a view that is torn down).
 export function onCompactWidthChange(listener) {
     listeners.add(listener);
     watch();
+    return () => listeners.delete(listener);
 }
 
 export function prefersReducedMotion() {

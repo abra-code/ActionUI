@@ -59,7 +59,7 @@ import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { registerNavigationHistory } from "../Helpers/NavigationHistory.js";
 import { navigateRowsOnKey } from "../Helpers/RowKeyboardNav.js";
-import { prefersReducedMotion } from "../Helpers/Modality.js";
+import { isCompactWidth, onCompactWidthChange, prefersReducedMotion } from "../Helpers/Modality.js";
 import { attachEdgeBackSwipe } from "../Helpers/EdgeSwipe.js";
 import {
     persistentToolbarItems,
@@ -180,7 +180,31 @@ register("NavigationSplitView", {
         let defaultDetailMounts = {};
         let sidebarMounts = {};
         let sidebarHostNode = null;         // built lazily; hidden whenever it is not in use
-        let ensureSidebarMounts = () => {}; // replaced in the selection-driven form
+        // The sidebar's own bar for the persistent items, built LAZILY on the first placement that targets the sidebar:
+        // the items usually live in the detail, and an eagerly-built bar would be a permanently empty strip with a rule
+        // under it above the sidebar's content. It sits above that content and does not grow (theme.css).
+        // A static sidebar view with a top bar of its own (a navigationTitle or a toolbar) takes the items into that bar,
+        // as the detail does, rather than stacking a second bar above it; that bar belongs to the view, so it is never
+        // hidden (sidebarHostNode stays null).
+        let staticSidebarView = null;
+        let sidebarMountsBuilt = false;
+        const ensureSidebarMounts = () => {
+            if (sidebarMountsBuilt) return;
+            sidebarMountsBuilt = true;
+            const view = staticSidebarView;
+            const viewHasTopBar = typeof view?.className === "string" && view.className.split(/\s+/).includes("aui-toolbar-host")
+                && Array.from(view.children ?? []).some((child) => typeof child.className === "string"
+                    && child.className.split(/\s+/).includes("aui-toolbar-top"));
+            if (viewHasTopBar && !persistentSlots.includes("bottom")) {
+                sidebarMounts = attachPersistentToolbarMounts(view, persistentSlots).mounts;
+                return;
+            }
+            const mounted = attachPersistentToolbarMounts(document.createElement("div"), persistentSlots);
+            sidebarMounts = mounted.mounts;
+            sidebarHostNode = mounted.node;
+            sidebarHostNode.classList.add("aui-nav-split-sidebar-bar");
+            sidebarPane.insertBefore(sidebarHostNode, sidebarPane.children[0] ?? null);
+        };
 
         // Opt-in browser back/forward (authored `browserHistory:web`, off by
         // default): a user selection adds a history entry, a popstate restores the
@@ -283,12 +307,13 @@ register("NavigationSplitView", {
             );
         };
         // Moves the ONE persistent node into whatever is on screen now. The sidebar is the
-        // target only when it is the only pane showing (compact, selection-driven, nothing
-        // selected); otherwise the visible detail node is, so the items sit in the pane the
-        // user is actually navigating and appear exactly once.
+        // target only when it is the only pane showing (compact and selection-driven with
+        // nothing selected, or a static split on a phone, which shows its sidebar alone);
+        // otherwise the visible detail node is, so the items sit in the pane the user is
+        // actually navigating and appear exactly once.
         const placePersistentToolbar = () => {
             if (persistentGroups === null) return;
-            if (compact && selectionDriven && selectedDestination === 0) {
+            if (compact && (selectionDriven ? selectedDestination === 0 : isCompactWidth())) {
                 ensureSidebarMounts();
                 if (sidebarHostNode !== null) sidebarHostNode.style.display = "";
                 movePersistentToolbar(persistentGroups, sidebarMounts, ctx.logger);
@@ -436,17 +461,7 @@ register("NavigationSplitView", {
             }
 
             // The sidebar builds its rows directly rather than through the registry, so it
-            // has no chrome host to merge into and needs one of its own. Built LAZILY, on
-            // the first placement that actually targets the sidebar: expanded, the items
-            // always live in the detail, and an eagerly-built bar would be a permanently
-            // empty strip with a rule under it above the first row on every desktop render.
-            ensureSidebarMounts = () => {
-                if (sidebarHostNode !== null) return;
-                const mounted = attachPersistentToolbarMounts(document.createElement("div"), persistentSlots);
-                sidebarMounts = mounted.mounts;
-                sidebarHostNode = mounted.node;
-                sidebarPane.insertBefore(sidebarHostNode, sidebarPane.children[0] ?? null);
-            };
+            // has no chrome host to merge into: it takes the lazy bar (ensureSidebarMounts).
 
             if (threePane) {
                 const contentPane = document.createElement("div");
@@ -458,13 +473,13 @@ register("NavigationSplitView", {
                 node.append(sidebarPane, detailPane);
             }
         } else {
-            // Static form: build each declared pane through the registry. Both panes are
-            // always on screen here (compact stacks them vertically rather than showing
-            // one at a time), so the detail carries the persistent items and the sidebar
-            // never does - the same one-item-once rule as the expanded selection-driven
-            // layout. A split with no `detail` still gets a host, or the items would have
-            // nowhere to live.
-            sidebarPane.appendChild(ctx.build(sidebar));
+            // Static form: build each declared pane through the registry. On a desktop both
+            // panes are on screen (compact stacks them vertically), so the detail carries the
+            // persistent items - the same one-item-once rule as the expanded selection-driven
+            // layout; on a phone only the sidebar shows, and its lazy bar takes them. A split
+            // with no `detail` still gets a host, or the items would have nowhere to live.
+            staticSidebarView = ctx.build(sidebar);
+            sidebarPane.appendChild(staticSidebarView);
             if (detail || persistentSlots.length > 0) {
                 const mountedStaticDetail = attachPersistentToolbarMounts(
                     detail ? ctx.build(detail) : document.createElement("div"),
@@ -530,6 +545,19 @@ register("NavigationSplitView", {
             observer.observe(node);
             const prevDestroy = node._auiDestroy;
             node._auiDestroy = () => { observer.disconnect(); if (prevDestroy) prevDestroy(); };
+        }
+        // A static split's items follow the size class too: on a phone its sidebar is the pane on screen.
+        if (!selectionDriven && persistentGroups !== null) {
+            // Nothing calls _auiDestroy today, so the listener also drops itself once the split has left the document
+            // (once it was in it: a split built but not yet presented still follows the size class).
+            let wasConnected = false;
+            const stop = onCompactWidthChange(() => {
+                if (node.isConnected === false && wasConnected) { stop(); return; }
+                if (node.isConnected === true) wasConnected = true;
+                placePersistentToolbar();
+            });
+            const prevDestroy = node._auiDestroy;
+            node._auiDestroy = () => { stop(); if (prevDestroy) prevDestroy(); };
         }
 
         applySelection();

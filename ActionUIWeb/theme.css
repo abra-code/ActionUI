@@ -2165,6 +2165,18 @@
 .aui-nav-split[data-compact="true"][data-compact-pane="sidebar"] .aui-nav-split-content { display: none; }
 .aui-nav-split[data-compact="true"][data-compact-pane="detail"] .aui-nav-split-sidebar,
 .aui-nav-split[data-compact="true"][data-compact-pane="detail"] .aui-nav-split-content { display: none; }
+/* On a phone a collapsed split shows its sidebar alone until a row is picked, and a split with no selection shows only
+   its sidebar, whatever its columnVisibility, on the window's background (iOS 27.2, iPhone 18 Pro: NavigationSplitView
+   with each columnVisibility).
+   A desktop window narrower than the split's compact width keeps the stacked panes: macOS never collapses a split.
+   Showing the sidebar again restores the pane's own display: a flex column, so a List fills it and a short view
+   centers as on iOS, or a block for a selection-driven split's rows (see the pane rules below). */
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar { display: flex; flex: 1 1 auto; background: none; }
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] { display: block; }
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane]) :is(.aui-nav-split-content, .aui-nav-split-detail) { display: none; }
+/* The sidebar's own bar for the persistent items (NavigationSplitView.js) sits above its content and does not take the
+   free height a List or a filling view below it takes. */
+.aui-nav-split-sidebar > .aui-toolbar-host.aui-nav-split-sidebar-bar { flex: 0 0 auto; }
 /* Back affordance: only in compact detail mode (the iOS back-to-sidebar gesture). */
 .aui-nav-split-back {
     appearance: none;
