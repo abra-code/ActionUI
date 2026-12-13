@@ -159,3 +159,9 @@ test("a phone List row's NavigationLink has no inset of its own and iOS's gray c
 test("a disabled NavigationLink on a phone is drawn at half opacity", () => {
     assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-nav-link:is\(\.aui-disabled, \.aui-disabled-inherited\) \{ opacity: 0\.5; \}/);
 });
+
+// A phone List's rows are positioned and opaque, so a focused row sits above its neighbors, or the next row would cover
+// the bottom of its focus ring.
+test("a focused phone List row is drawn above the rows around it", () => {
+    assert.match(css, /\n    :is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\), [^{]*\) > \.aui-list-row:focus-visible \{ z-index: 1; \}/);
+});

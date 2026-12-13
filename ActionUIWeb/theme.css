@@ -1738,6 +1738,8 @@
         border-radius: 0; /* the inset style's rows are rounded on the desktop */
         background: var(--aui-grouped-card);
     }
+    /* The rows are positioned and opaque, so the next row would paint over the bottom of a focused row's ring. */
+    :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:focus-visible { z-index: 1; }
     /* The insets are the rows' margins, not the List's padding, which would be a floor under its share of a stack. The
        card's corners are 26 (iOS 27.2 draws a continuous corner that a 26-point arc follows to within a point), so a
        one-row List is a capsule, as on an iPhone. Each Section's rows are a card, and so is each run of the List's own
