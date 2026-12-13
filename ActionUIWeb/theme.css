@@ -2246,6 +2246,37 @@
 /* The sidebar's own bar for the persistent items (NavigationSplitView.js) sits above its content and does not take the
    free height a List or a filling view below it takes. */
 .aui-nav-split-sidebar > .aui-toolbar-host.aui-nav-split-sidebar-bar { flex: 0 0 auto; }
+/* A selection-driven split's rows on a phone: iOS draws the sidebar's List as its default inset-grouped List (measured
+   on iOS 27.2, iPhone 18 Pro: NavigationSplitView.destinations), so the rows take the phone List's card (the List
+   rules above): the grouped background, a card 16 in from the edges and 35 from the top and bottom, corners 26, rows
+   at least 52 tall with their content 20 in, separators from the content's leading edge to 20 before the card's end.
+   The split builds these rows itself (the List is not built), so they get the look here. Back clears the selection,
+   so no row is left selected on the sidebar. */
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] { padding: 0; background: var(--aui-grouped-background); }
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 52px;
+    margin-inline: 16px;
+    padding: 15px 20px;
+    border-radius: 0;
+    background: var(--aui-grouped-card);
+    font-size: 17px;
+}
+/* The rows are positioned and opaque, so the next row would paint over the bottom of a focused row's ring. */
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:focus-visible { z-index: 1; }
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:not(.aui-nav-split-row ~ .aui-nav-split-row) { margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; }
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:last-child { margin-bottom: 35px; border-end-start-radius: 26px; border-end-end-radius: 26px; }
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: auto 20px 0;
+    height: 1px;
+    background: var(--aui-list-separator, var(--aui-phone-row-separator));
+}
 /* Back affordance: only in compact detail mode (the iOS back-to-sidebar gesture). */
 .aui-nav-split-back {
     appearance: none;

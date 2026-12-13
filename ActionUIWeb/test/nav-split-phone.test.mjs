@@ -24,3 +24,17 @@ test("on a phone a split with no selection hides its content and detail columns;
 test("the sidebar's bar for the persistent items does not grow", () => {
     assert.match(css, /\n\.aui-nav-split-sidebar > \.aui-toolbar-host\.aui-nav-split-sidebar-bar \{ flex: 0 0 auto; \}/);
 });
+
+// A selection-driven split's rows on a phone take the phone List's inset-grouped card, as iOS draws the sidebar's List
+// (iOS 27.2: NavigationSplitView.destinations); the desktop keeps the sidebar rows.
+test("on a phone a selection-driven split's rows are an inset-grouped card on the grouped background", () => {
+    const P = String.raw`:where\(\.aui-size-compact\) \.aui-nav-split\[data-compact="true"\]:not\(\[data-compact-pane="detail"\]\) \.aui-nav-split-sidebar\[role="listbox"\]`;
+    assert.match(css, new RegExp(String.raw`\n${P} \{ padding: 0; background: var\(--aui-grouped-background\); \}`));
+    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row \{[^}]*min-height: 52px;\n\s+margin-inline: 16px;\n\s+padding: 15px 20px;[^}]*background: var\(--aui-grouped-card\);\n\s+font-size: 17px;`));
+    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:focus-visible \{ z-index: 1; \}`),
+        "a focused row's ring is drawn over the next row");
+    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:not\(\.aui-nav-split-row ~ \.aui-nav-split-row\) \{ margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; \}`),
+        "the first row, after the persistent items' bar if there is one");
+    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:last-child \{ margin-bottom: 35px; border-end-start-radius: 26px; border-end-end-radius: 26px; \}`));
+    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:not\(:last-child\)::after \{[^}]*inset: auto 20px 0;`));
+});
