@@ -62,11 +62,15 @@ test("the phone rules: the box drawn around the title, the content inset 16, an 
     const start = css.indexOf("/* Phone: iOS draws the box around the title and the content");
     assert.ok(start > 0);
     const phone = css.slice(start, css.indexOf("\n}\n", start));
-    assert.match(phone, /\.aui-groupbox\.aui-groupbox \{ gap: 10px; border-radius: 8px; background: var\(--aui-groupbox-fill\); \}/);
+    assert.match(phone, /\.aui-groupbox\.aui-groupbox \{ align-items: stretch; gap: 10px; border-radius: 8px; background: var\(--aui-groupbox-fill\); \}/);
     assert.match(phone, /\.aui-groupbox-card\.aui-groupbox-card \{ justify-content: center; min-height: 0; padding: 16px; border-radius: 0; background: none; \}/);
     assert.match(phone, /\.aui-groupbox-title \+ \.aui-groupbox-card\.aui-groupbox-card \{ padding-top: 0; \}/);
     assert.match(phone, /> \.aui-groupbox\.aui-groupbox\.aui-expands-w \{ flex-basis: 0; min-width: min-content; \}/);
     // Its frame box (padding) or decoration wrapper shares the HStack in its place, the box's minimum its own.
     assert.match(phone, /> :is\(\.aui-frame-box, \.aui-decorated\)\.aui-expands-w:has\(> \.aui-groupbox\.aui-expands-w\) \{ flex-basis: 0; min-width: min-content; \}/);
     assert.match(phone, /> \.aui-frame-box\.aui-expands-w:has\(> \.aui-groupbox\.aui-expands-w\) \{ grid-template-columns: minmax\(min-content, 1fr\); \}/);
+});
+
+test("on a phone a Text that starts a GroupBox's content is 2 below the title, as on iOS 27", () => {
+    assert.match(css, /\.aui-groupbox\.aui-groupbox:has\(> \.aui-groupbox-title \+ \.aui-groupbox-card > \.aui-text:first-child\) \{ gap: 2px; \}/);
 });

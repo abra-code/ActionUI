@@ -726,10 +726,15 @@
    content in a box 60 tall start at 6), so the card may shrink to the box. The fill is iOS's secondary system
    background; its corners are 8 (iOS 27.2, VStack.groupBoxProbe). */
 :where(.aui-size-compact) {
-    .aui-groupbox.aui-groupbox { gap: 10px; border-radius: 8px; background: var(--aui-groupbox-fill); }
+    /* The card spans the box, so its content is centered across it (iOS 27.2, VStack.groupBoxProbe: a Text under a
+       title, centered in the box 370 wide); the title stays at the leading edge. */
+    .aui-groupbox.aui-groupbox { align-items: stretch; gap: 10px; border-radius: 8px; background: var(--aui-groupbox-fill); }
     .aui-groupbox.aui-groupbox:has(> .aui-groupbox-title) { padding-top: 16px; }
     .aui-groupbox-card.aui-groupbox-card { justify-content: center; min-height: 0; padding: 16px; border-radius: 0; background: none; }
     .aui-groupbox-title + .aui-groupbox-card.aui-groupbox-card { padding-top: 0; }
+    /* Under a title, content that starts with a Text is 2 below the title's line, where a Color is 10 below it
+       (iOS 27.2, VStack.groupBoxProbe: the title's frame ends at 114.33 and the Text's starts at 116.33; groupbox-*). */
+    .aui-groupbox.aui-groupbox:has(> .aui-groupbox-title + .aui-groupbox-card > .aui-text:first-child) { gap: 2px; }
     /* A titled box fills the width (greedyAxes) and shares an HStack evenly, its content its minimum; so does its frame
        box (padding) or decoration wrapper, which stands in its place in the stack. The frame box's column is
        minmax(0, 1fr), which would make its minimum its padding alone, so it takes the box's minimum here. */
