@@ -104,3 +104,8 @@ test("on a phone a DisclosureGroup's rows in a List are separated as iOS 27 sepa
     assert.match(phone, /\.aui-form-disclosure:last-child:not\(\[open\]:has\(> \.aui-disclosure-content > \*\), \.aui-disclosure-content > :not\(:last-child\) \*\) > \.aui-disclosure-title::before,/);
     assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-title::after \{ border-color: currentColor; \}/);
 });
+
+test("on a phone an inset List's card has iOS 27's 26-point corners, so a one-row List is a capsule", () => {
+    assert.match(css, /\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-row:first-child \{[^}]*border-start-start-radius: 26px; border-start-end-radius: 26px; \}/);
+    assert.match(css, /\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-row:last-child \{[^}]*border-end-start-radius: 26px; border-end-end-radius: 26px; \}/);
+});

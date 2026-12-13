@@ -130,3 +130,7 @@ test("the last row of each card is marked, so no separator is drawn under it", (
     assert.deepEqual([form.children[0], section.children[1], section.children[2], form.children[2], form.children[3]].map(last),
         [true, false, true, false, true]);
 });
+
+test("on a phone a Form's cards have iOS 27's 26-point corners", () => {
+    assert.match(css, /\.aui-form \.aui-section\[style\*="--aui-form-card"\]::before \{\n\s+content: "";\n\s+grid-column: card;\n\s+align-self: stretch;\n\s+justify-self: stretch;\n\s+border-radius: 26px;/);
+});

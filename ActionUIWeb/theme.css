@@ -724,7 +724,7 @@
    on every side and centered, a title in the headline style at the leading edge, 16 from the top and 10 above the
    content. Content taller than the box less its padding stays centered in it (groupbox-spacer-squeezed: 48 points of
    content in a box 60 tall start at 6), so the card may shrink to the box. The fill is iOS's secondary system
-   background; its corner radius is not measured. */
+   background; its corners are 8 (iOS 27.2, VStack.groupBoxProbe). */
 :where(.aui-size-compact) {
     .aui-groupbox.aui-groupbox { gap: 10px; border-radius: 8px; background: var(--aui-groupbox-fill); }
     .aui-groupbox.aui-groupbox:has(> .aui-groupbox-title) { padding-top: 16px; }
@@ -857,7 +857,7 @@
         grid-column: card;
         align-self: stretch;
         justify-self: stretch;
-        border-radius: 10px;
+        border-radius: 26px; /* a card's corners, as a List's (iOS 27.2): a one-row card is a capsule */
         background: var(--aui-grouped-card);
     }
     .aui-form[style*="--aui-form-card-first"]::before { grid-row: var(--aui-form-card-first); }
@@ -1620,9 +1620,11 @@
         border-radius: 0; /* the inset style's rows are rounded on the desktop */
         background: var(--aui-grouped-card);
     }
-    /* The insets are the rows' margins, not the List's padding, which would be a floor under its share of a stack. */
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child { margin-top: 35px; border-start-start-radius: 10px; border-start-end-radius: 10px; }
-    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:last-child { margin-bottom: 35px; border-end-start-radius: 10px; border-end-end-radius: 10px; }
+    /* The insets are the rows' margins, not the List's padding, which would be a floor under its share of a stack. The
+       card's corners are 26 (iOS 27.2 draws a continuous corner that a 26-point arc follows to within a point), so a
+       one-row List is a capsule, as on an iPhone. */
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child { margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; }
+    .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:last-child { margin-bottom: 35px; border-end-start-radius: 26px; border-end-end-radius: 26px; }
     .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:not(:last-child, .aui-list-row-no-separator)::after {
         content: "";
         position: absolute;
