@@ -545,3 +545,29 @@ test("frame box: the element types that fill their proposal in SwiftUI (measured
     assert.deepEqual(expansion("Gauge", { style: "accessoryCircular" }), [false, false]);
     assert.deepEqual(expansion("List", { frame: { width: 200 } }), [false, true], "a fixed width stops the expansion on that axis");
 });
+
+// multilineTextAlignment is SwiftUI's environment value for how wrapped lines align, down the whole subtree; CSS
+// text-align inherits the same way, leading and trailing following the writing direction.
+test("multilineTextAlignment aligns the lines, at build time and as a runtime property", () => {
+    assert.equal(applied({ multilineTextAlignment: "center" }).node.style.textAlign, "center");
+    assert.equal(applied({ multilineTextAlignment: "leading" }).node.style.textAlign, "start");
+    assert.equal(applied({ multilineTextAlignment: "trailing" }).node.style.textAlign, "end");
+    assert.equal(applied({ multilineTextAlignment: "justified" }).node.style.textAlign ?? "", "", "not a SwiftUI value");
+    const node = makeElement("div");
+    applyElementProperty(node, "multilineTextAlignment", "trailing", makeLogger());
+    assert.equal(node.style.textAlign, "end");
+    applyElementProperty(node, "multilineTextAlignment", undefined, makeLogger());
+    assert.equal(node.style.textAlign, "", "back to inherited when removed");
+});
+
+// A container's alignment reaches text fields (a form control does not inherit text-align by default), and leaves the
+// full-width titles SwiftUI draws as hugging Texts, and a Menu's panel, at the leading edge.
+test("multilineTextAlignment reaches text fields and leaves full-width titles and menus leading", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n:where\(\.aui-textfield, \.aui-securefield\) \{ text-align: inherit; \}/);
+    assert.match(css, /\n\.aui-groupbox-title \{[^}]*text-align: start; \}/);
+    assert.match(css, /\n\.aui-progress-title \{[^}]*text-align: start; \}/);
+    assert.match(css, /\n\.aui-section-header \{[^}]*text-align: start;/);
+    assert.match(css, /\n\.aui-menu-items \{[^}]*text-align: start;/);
+});

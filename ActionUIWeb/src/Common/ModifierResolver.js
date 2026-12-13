@@ -311,6 +311,7 @@ function containerActionDisabled(node) {
 // animatable / host-driven visual properties; properties read inside an element's
 // buildView (Text `text`, Button `title`, ...) are not here — those are the value
 // bridge's job. Each applier resets to the CSS default when the value is absent.
+const TEXT_ALIGN = { leading: "start", center: "center", trailing: "end" };
 const PROPERTY_APPLIERS = {
     // Opacity, scale and rotation come after the background and the clip on Apple, so with a
     // frame box they apply to the box (its padding and background fade and turn with the element).
@@ -364,6 +365,9 @@ const PROPERTY_APPLIERS = {
         if (control) control.disabled = on;
     },
     foregroundStyle: (node, value, logger) => { node.style.color = resolveColor(value, logger) ?? ""; },
+    // How a view's wrapped lines align, down its whole subtree (SwiftUI's environment value; CSS text-align inherits the
+    // same way): leading and trailing follow the writing direction.
+    multilineTextAlignment: (node, value) => { node.style.textAlign = TEXT_ALIGN[value] ?? ""; },
     background: (node, value, logger) => {
         for (const target of paintTargets(node)) target.style.backgroundColor = resolveColor(value, logger) ?? "";
     },
@@ -1742,6 +1746,10 @@ export function applyViewModifiers(node, element, properties, ctx) {
 
     const foreground = resolveColor(properties.foregroundStyle, logger);
     if (foreground) node.style.color = foreground;
+    // How the view's wrapped lines align, down its whole subtree: SwiftUI's environment value, which CSS text-align
+    // inherits the same way; leading and trailing follow the writing direction.
+    const textAlign = TEXT_ALIGN[properties.multilineTextAlignment];
+    if (textAlign) node.style.textAlign = textAlign;
 
     if (typeof properties.font === "string") {
         if (FONT_TEXT_STYLES.has(properties.font)) {

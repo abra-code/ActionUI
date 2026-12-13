@@ -705,6 +705,8 @@
     font-size: 11px;
     font-weight: 600;
     padding: 8px 0 4px;
+    /* A container's multilineTextAlignment (inherited text-align) leaves the header at the leading edge, as SwiftUI's header Text hugs its line. */
+    text-align: start;
 }
 
 /* GroupBox (Views/GroupBox.js): the title above a card, as macOS 27 draws it (measured). The
@@ -719,7 +721,7 @@
     padding: 5px;
     background: color-mix(in srgb, var(--aui-color-gray) 7%, transparent);
 }
-.aui-groupbox-title { font-size: 11px; line-height: 13px; min-height: 13px; padding-inline-start: 10px; }
+.aui-groupbox-title { font-size: 11px; line-height: 13px; min-height: 13px; padding-inline-start: 10px; text-align: start; }
 /* Phone: iOS draws the box around the title and the content (measured on iOS 26: groupbox-*): the content inset 16
    on every side and centered, a title in the headline style at the leading edge, 16 from the top and 10 above the
    content. Content taller than the box less its padding stays centered in it (groupbox-spacer-squeezed: 48 points of
@@ -1301,6 +1303,8 @@
 .aui-menu-items {
     /* The browser's popover style sets CanvasText: the panel takes the window's text color, also in dark mode. */
     color: var(--aui-color-primary);
+    /* The menu is not SwiftUI content: a container's multilineTextAlignment does not reach its items or section headers. */
+    text-align: start;
     z-index: 10;
     min-width: 168px;
     padding: 4px;
@@ -2682,7 +2686,8 @@
    animated indeterminate bar — the web counterpart of the SwiftUI/Material
    spinner. A title stacks above it in a column. */
 .aui-progress { display: flex; flex-direction: column; gap: 4px; }
-.aui-progress-title { color: var(--aui-color-primary); }
+/* At the leading edge under a container's multilineTextAlignment, as SwiftUI's title Text hugs its line. */
+.aui-progress-title { color: var(--aui-color-primary); text-align: start; }
 .aui-progress-bar {
     accent-color: var(--aui-color-accent);
     width: 100%;
@@ -2780,6 +2785,8 @@
    later in the sheet, so it overrode them - a styled field (e.g. font: title2)
    fell back to the inherited 13px while a sibling Text kept 17px. */
 :where(.aui-textfield, .aui-securefield) { font: inherit; }
+/* SwiftUI's multilineTextAlignment aligns a field's text too, its own or a container's: a form control does not inherit text-align by default. */
+:where(.aui-textfield, .aui-securefield) { text-align: inherit; }
 .aui-textfield:focus-visible, .aui-securefield:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-textfield::placeholder, .aui-securefield::placeholder { color: var(--aui-color-secondary); }
 .aui-textfield:disabled, .aui-securefield:disabled { opacity: 0.4; }
