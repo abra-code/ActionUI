@@ -66,13 +66,13 @@ test("the phone rules: the inset-grouped look by default, insets as row margins,
     assert.ok(start > 0);
     const phone = css.slice(start, css.indexOf("\n}\n", start));
     assert.match(phone, /\.aui-list\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) \{\n        gap: 0;\n        padding: 0;/);
-    assert.match(phone, /flex-shrink: 0;\n        justify-content: center;\n        align-items: flex-start;\n        min-height: 52px;\n        margin-inline: 16px;\n        padding: 15px 16px;/);
+    assert.match(phone, /flex-shrink: 0;\n        justify-content: center;\n        align-items: flex-start;\n        min-height: 52px;\n        margin-inline: 16px;\n        padding: 15px 20px;/);
     assert.match(phone, /> \.aui-list-row:first-child \{ margin-top: 35px;/);
     assert.match(phone, /> \.aui-list-row:last-child \{ margin-bottom: 35px;/);
-    assert.match(phone, /inset: auto 16px 0;\n        height: 1px;\n        background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
+    assert.match(phone, /inset: auto 20px 0;\n        height: 1px;\n        background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
     // Not content-visibility auto (the desktop row's): WebKit left the content without a layout after a switch back.
     assert.equal((phone.match(/position: relative;\n        content-visibility: visible;\n        display: flex;/g) ?? []).length, 2);
-    assert.match(phone, /padding: 15px 16px;\n        border: none;\n        border-radius: 0;/, "no inset-style corners on the middle rows");
+    assert.match(phone, /padding: 15px 20px;\n        border: none;\n        border-radius: 0;/, "no inset-style corners on the middle rows");
     assert.match(phone, /, \.aui-swipe-row\) \{ align-self: stretch; \}/, "a swipe row spans its row");
     assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-title\.aui-disclosure-title/);
 });

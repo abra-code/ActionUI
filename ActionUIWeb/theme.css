@@ -787,8 +787,9 @@
     .aui-labeled-content > .aui-text, .aui-labeled-content > .aui-group > .aui-text, .aui-labeled-content-body > .aui-text { color: var(--aui-foreground-secondary); }
 
     /* The iOS inset-grouped Form (measured on iOS 26: form-rows-hug, form-text-row-spacing, form-section-spacer): a
-       grid over the grouped background, scrolling, its rows' content 32 from either edge (cards 16 in, rows 16 inside
-       them, measured on iOS 27.2: Form.disclosureProbe; 20 on iOS 26). ModifierResolver.placePhoneFormRows lists the tracks: a 35 gap before each group, a Section's header, and
+       grid over the grouped background, scrolling, its rows' content 36 from either edge (cards 16 in, rows 20 inside
+       them; the same on iOS 27.2 on the iPhone 18 Pro, the reference, where the iPhone 17 Pro puts rows 16 inside).
+       ModifierResolver.placePhoneFormRows lists the tracks: a 35 gap before each group, a Section's header, and
        a track per row, the row 15 from its top and bottom (more for a short row: a row is at least 52) and centered,
        and 35 at the end where there is room. Each group's card is a
        pseudo-element behind its rows: a Section's ::before (a Section here is display: contents, so its ::before is
@@ -796,7 +797,7 @@
        Section. */
     .aui-form.aui-form {
         display: grid;
-        grid-template-columns: [card-start] 16px [content-start] minmax(0, 1fr) [content-end] 16px [card-end];
+        grid-template-columns: [card-start] 20px [content-start] minmax(0, 1fr) [content-end] 20px [card-end];
         grid-template-rows: var(--aui-form-phone-rows, none);
         grid-auto-rows: min-content;
         align-content: start;
@@ -807,7 +808,7 @@
         overflow-x: hidden;
         container-type: inline-size; /* a row's separator spans the content column (100cqw): a row hugs its width */
     }
-    /* A row's separator, as a List row's (measured on iOS 27.2: Form.disclosureProbe): 1 point, in the middle of the
+    /* A row's separator, as a List row's (measured on iOS 27.2, iPhone 18 Pro: Form.disclosureProbe): 1 point, in the middle of the
        space between it and the next row, across the content column from the row's leading edge. Not under the last row
        of a card (placePhoneFormRows marks it), and not a nested Form's, which draws its own. */
     .aui-form .aui-form-row:not(.aui-form, .aui-disclosure-content > *) { position: relative; }
@@ -816,7 +817,7 @@
         position: absolute;
         inset-inline-start: 0;
         bottom: calc(-1 * var(--aui-form-row-pad, 15px));
-        width: calc(100cqw - 32px);
+        width: calc(100cqw - 40px);
         height: 1px;
         background: var(--aui-phone-row-separator);
     }
@@ -1588,8 +1589,9 @@
 .aui-list-row-selected .aui-list-button { color: #ffffff; }
 /* Phone: iOS's default List is the inset-grouped one, as a phone Form (measured on iOS 26: disclosure-list-children):
    on the grouped background, its rows on a rounded card 16 in from the edges and 35 from the top and bottom, each row at least 52
-   tall with its content 16 in, 15 from top and bottom and centered, 1-point separators from the content's leading edge
-   to 16 before the card's trailing edge (the inset and the separators measured on iOS 27.2: List.disclosureProbe). The
+   tall with its content 20 in, 15 from top and bottom and centered, 1-point separators from the content's leading edge
+   to 20 before the card's trailing edge (the separators measured on iOS 27.2 on the iPhone 18 Pro, the reference:
+   List.disclosureProbe; the iPhone 17 Pro puts the content and the separators' ends 16 in). The
    insetGrouped, inset and grouped styles look so too; a plain List has full-width rows, and a sidebar keeps its own.
    A row keeps its height and the List scrolls. A DisclosureGroup row draws its title and children as rows of their own,
    as in a Form (List.js marks it). A phone row draws its content even off screen (content-visibility visible, not the
@@ -1613,7 +1615,7 @@
         align-items: flex-start;
         min-height: 52px;
         margin-inline: 16px;
-        padding: 15px 16px;
+        padding: 15px 20px;
         border: none;
         border-radius: 0; /* the inset style's rows are rounded on the desktop */
         background: var(--aui-grouped-card);
@@ -1624,7 +1626,7 @@
     .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:not(:last-child, .aui-list-row-no-separator)::after {
         content: "";
         position: absolute;
-        inset: auto 16px 0;
+        inset: auto 20px 0;
         height: 1px;
         background: var(--aui-list-separator, var(--aui-phone-row-separator));
     }
