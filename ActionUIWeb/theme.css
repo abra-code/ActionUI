@@ -1178,6 +1178,75 @@
         background: color-mix(in srgb, var(--aui-color-primary) 3.5%, var(--aui-background));
     }
 }
+/* On a phone a TabView's bar floats at the bottom, iOS 27's capsule (measured, iPhone 18 Pro, iOS 27.2, TabView): 63
+   tall, each tab about 89 wide and the bar 9.33 wider than its tabs, centered, 20.33 above the bottom of the TabView,
+   15.67 below the content (a TabView in a tab sits its bar 36 above the outer one); the selected tab on a gray capsule
+   4.67 inside the bar, its icon and title in the accent color, the others in the label color; a 24-tall icon 8 below
+   the bar's top over a 10-point semibold title whose baseline is 14 above the bar's bottom; a badge at the icon's top
+   trailing corner. A sidebarAdaptable TabView takes the same bar, as on an iPhone; a page TabView, a pager with page
+   dots on iOS, keeps the strip. The block comes after the sidebarAdaptable rules, whose weight it shares. More than
+   five tabs shrink in the bar (iOS moves the rest to a More tab). */
+:where(.aui-size-compact) {
+    .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) { flex-direction: column-reverse; align-items: stretch; }
+    .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) > .aui-tabbar {
+        position: relative;
+        flex-direction: row;
+        align-self: center;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        height: 63px;
+        min-width: 0;
+        max-width: calc(100% - 32px);
+        margin: 15.67px 0 20.33px;
+        padding: 3.67px; /* with the border, the selected capsule 4.67 inside the bar */
+        gap: 0;
+        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border-radius: 999px;
+        background: var(--aui-background);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+    .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) > .aui-tabbar > .aui-tab {
+        position: relative;
+        flex: 0 1 auto;
+        width: 89px; /* a width, not a basis: the bar's own width is its tabs' */
+        min-width: 0;
+        height: 100%;
+        min-height: 0;
+        box-sizing: border-box;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: center;
+        gap: 0;
+        margin: 0;
+        padding: 7.67px 4px 7.1px;
+        border: none;
+        border-radius: 999px;
+        color: var(--aui-color-primary);
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 12px;
+    }
+    .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) > .aui-tabbar > .aui-tab-selected {
+        color: var(--aui-color-accent);
+        background: color-mix(in srgb, var(--aui-color-primary) 8%, var(--aui-background));
+    }
+    .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) > .aui-tabbar > .aui-tab > .aui-tab-icon { display: block; height: 24px; font-size: 22px; line-height: 24px; }
+    /* The title keeps its place at the bottom with no icon too (an asset image the web leaves out). */
+    .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) > .aui-tabbar > .aui-tab > .aui-tab-title { max-width: 100%; margin-top: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) > .aui-tabbar > .aui-tab > .aui-tab-badge {
+        position: absolute;
+        top: 0;
+        inset-inline-start: calc(50% + 6px);
+        min-width: 18px;
+        height: 18px;
+        box-sizing: border-box;
+        padding: 0 5px;
+        font-size: 12px;
+        line-height: 18px;
+        white-space: nowrap; /* a text badge ("2 new") stays one line: past the tab's middle it would wrap out of its 18 */
+    }
+    .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) > .aui-tabview-content { padding: 0; }
+}
 
 /* ---- Menu ---- */
 
