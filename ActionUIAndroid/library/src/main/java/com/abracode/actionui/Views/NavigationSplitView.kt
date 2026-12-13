@@ -348,7 +348,7 @@ internal fun customizeSplitDirective(
  */
 internal fun navigationSplitDestinations(element: ActionUIElement): Map<Int, ActionUIElement> {
     val map = LinkedHashMap<Int, ActionUIElement>()
-    element.destinations?.forEach { if (it.id != 0) map[it.id] = it }
+    element.destinations?.forEach { if (it.id > 0) map[it.id] = it }
     return map
 }
 

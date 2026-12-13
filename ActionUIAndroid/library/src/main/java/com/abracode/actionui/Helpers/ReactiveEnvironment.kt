@@ -209,6 +209,8 @@ internal fun ProvideModalEnvironment(environment: ModalEnvironment?, content: @C
         LocalNavPush provides {},
         LocalDisclosureRows provides null,
         LocalSwipeRowPadding provides null,
+        // Not the selected row's highlight either: a swipe row in a sheet or popover from a selected row painted it.
+        LocalSelectedRowHighlight provides null,
         LocalSpacerFillsZStack provides false,
         LocalControlGroupSegment provides null,
         LocalPendingControlGroupSegment provides null,

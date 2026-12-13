@@ -172,13 +172,13 @@ internal fun buildDestinationMap(stack: ActionUIElement): Map<Int, ActionUIEleme
     val map = LinkedHashMap<Int, ActionUIElement>()
     stack.content?.let { collectInlineDestinations(it, map) }
     // destinations[] is authoritative: overwrite any inline entry sharing an id.
-    stack.destinations?.forEach { if (it.id != 0) map[it.id] = it }
+    stack.destinations?.forEach { if (it.id > 0) map[it.id] = it }
     return map
 }
 
 private fun collectInlineDestinations(element: ActionUIElement, into: MutableMap<Int, ActionUIElement>) {
     element.destination?.let { dest ->
-        if (dest.id != 0) into.putIfAbsent(dest.id, dest)
+        if (dest.id > 0) into.putIfAbsent(dest.id, dest)
         collectInlineDestinations(dest, into)
     }
     element.children?.forEach { collectInlineDestinations(it, into) }
