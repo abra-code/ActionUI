@@ -54,7 +54,7 @@ register("Section", {
         // them and draws nothing itself (theme.css), so the List's rows and the Section's insertions stay as they are.
         if (ctx.viewParentType === "List" && typeof ctx.listRows === "function") {
             const node = document.createElement("div");
-            node.className = "aui-list-section";
+            node.className = "aui-list-rows aui-list-section";
             if (typeof properties.header === "string") {
                 const header = document.createElement("div");
                 header.className = "aui-section-header";
@@ -67,6 +67,8 @@ register("Section", {
             buildFlatChildren(node, element, ctx, { wrap: ctx.listRows });
             return node;
         }
+        // Anywhere else its children are laid out in it: a Group in it is not rows of a List around it.
+        ctx.listRows = undefined;
         const node = document.createElement("section");
         node.className = "aui-stack aui-vstack aui-section";
         node.dataset.auiAxis = StackAxis.Vertical;

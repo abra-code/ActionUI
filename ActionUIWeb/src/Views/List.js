@@ -254,28 +254,68 @@ register("List", {
     },
 });
 
-// The selectable rows of a children List [node], in order: its own rows, and the rows of each Section in it, which are
-// the List's own (Section.js builds them through ctx.listRows), not those of a List inside a row.
-function rowsOf(node) {
-    const rows = [];
-    for (const child of node.children) {
+// Whether [node] holds rows of the List it is in: a Section's or a Group's node among the List's children (Section.js,
+// Group.js build them through ctx.listRows), at any depth.
+function holdsListRows(node) {
+    return !!node.classList?.contains("aui-list-rows");
+}
+
+// The selectable rows of a children List [node], in order: its own rows, and those of each Section and Group in it,
+// which are the List's own, not those of a List inside a row.
+function rowsOf(node, rows = []) {
+    for (const child of node.children ?? []) {
         if (child.classList?.contains("aui-list-row")) rows.push(child);
-        else if (child.classList?.contains("aui-list-section")) {
-            for (const row of child.children) if (row.classList?.contains("aui-list-row")) rows.push(row);
-        }
+        else if (holdsListRows(child)) rowsOf(child, rows);
     }
     return rows;
 }
 
-// The Section node that a List child's [view] is, when it holds the List's rows (Section.js), past the boxes its
+// Marks where the List's cards begin and end, for theme.css: a Section's rows are a card of their own, and so is each
+// run of the List's rows between Sections; a Group's rows go on in the card they are in; a Section with neither rows
+// nor a header takes no place. Each row is marked as the first of its card (aui-list-row-card-first), right under a
+// header (aui-list-row-headed), the last of its card (aui-list-row-card-last), the List's last (aui-list-row-end), or
+// the first of a Section with no header after rows before it (aui-list-row-section-gap); a header with nothing before
+// it is aui-section-header-first. Run after the build and after every insertion or removal (refreshExpansion).
+function markListRows(node) {
+    const marks = [];
+    let start = true, headed = false, gap = false, headerFirst = true;
+    (function walk(container) {
+        for (const child of container.children ?? []) {
+            if (child.classList?.contains("aui-list-row")) {
+                marks.push({ row: child, start, headed, gap });
+                start = false; headed = false; gap = false; headerFirst = false;
+            } else if (child.classList?.contains("aui-list-group")) {
+                walk(child);
+            } else if (child.classList?.contains("aui-list-section")) {
+                const header = [...child.children].find((part) => part.classList?.contains("aui-section-header"));
+                if (!header && rowsOf(child).length === 0) continue;
+                header?.classList.toggle("aui-section-header-first", headerFirst);
+                if (header) headerFirst = false;
+                start = true; headed = !!header; gap = !header && marks.length > 0;
+                walk(child);
+                start = true; headed = false; gap = false;
+            }
+        }
+    })(node);
+    marks.forEach((mark, i) => {
+        const next = marks[i + 1];
+        mark.row.classList.toggle("aui-list-row-card-first", mark.start);
+        mark.row.classList.toggle("aui-list-row-headed", mark.headed);
+        mark.row.classList.toggle("aui-list-row-section-gap", mark.gap);
+        mark.row.classList.toggle("aui-list-row-card-last", !next || next.start);
+        mark.row.classList.toggle("aui-list-row-end", !next);
+    });
+}
+
+// The Section's or Group's node that a List child's [view] is, when it holds the List's rows, past the boxes its
 // modifiers wrapped it in (padding or a frame, a background or overlay view); else null. Another element's own node
 // (a decoration layer's view) ends the search.
-function listSectionIn(view) {
-    if (view.classList?.contains("aui-list-section")) return view;
+function listRowsHolderIn(view) {
+    if (holdsListRows(view)) return view;
     if (view.dataset?.auiType !== undefined) return null;
     for (const child of view.children ?? []) {
-        const section = listSectionIn(child);
-        if (section) return section;
+        const holder = listRowsHolderIn(child);
+        if (holder) return holder;
     }
     return null;
 }
@@ -335,8 +375,17 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         if (selectable) row.setAttribute("aria-selected", isSelected || sub !== null ? "true" : "false");
     };
     // This List's own rows (its children), not those of a List inside one of them, which keeps its own selection.
+    // The row above a selected row, or above a row whose DisclosureGroup title is selected, is marked too (theme.css
+    // hides the separator between them), as rows in a Group have no sibling across its edges for a CSS rule to see.
     const applySelectionStyles = () => {
-        for (const row of rowsOf(node)) styleRow(row);
+        const rows = rowsOf(node);
+        for (const row of rows) styleRow(row);
+        rows.forEach((row, i) => {
+            const next = rows[i + 1];
+            const title = next?.auiSelectedSubrows?.[0];
+            const titleSelected = !!title && title.classList.contains("aui-disclosure-title") && title.parentNode?.parentNode === next;
+            row.classList.toggle("aui-list-row-before-selected", !!next && (next.classList.contains("aui-list-row-selected") || titleSelected));
+        });
     };
     if (selectable) {
         node.auiApplySelectionStyles = applySelectionStyles;
@@ -358,13 +407,13 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
     // Wraps one built child view in a row + selection wiring. Shared by the
     // initial build and runtime insertion (the container binding's `wrap`).
     const wrapRow = (childNode, childId) => {
-        // A Section's children are the List's rows (Section.js wrapped each through ctx.listRows); the Section itself
-        // is no row, and holds them. The boxes of its padding, frame or decoration are left out: its modifiers reach
+        // A Section's or Group's children are the List's rows (wrapped each through ctx.listRows); the Section or Group
+        // itself is no row, and holds them. The boxes of its padding, frame or decoration are left out: its modifiers reach
         // none of its rows, as on Linux (a box around them would make it a row holding rows).
-        const section = listSectionIn(childNode);
-        if (section) {
-            if (section !== childNode) section.remove();
-            return section;
+        const holder = listRowsHolderIn(childNode);
+        if (holder) {
+            if (holder !== childNode) holder.remove();
+            return holder;
         }
         const row = document.createElement("div");
         row.className = "aui-list-row";
@@ -434,6 +483,12 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         node.appendChild(row);
         return { id: child.id, dom: row };
     });
+    // Where the cards begin and end, now and after each insertion or removal in the List, a Section or a Group.
+    markListRows(node);
+    node.auiRowsPass = () => {
+        markListRows(node);
+        if (selectable) applySelectionStyles(); // the row above a selected one may have changed
+    };
 
     if (element.id > 0) {
         ctx.model.bind(element.id, {

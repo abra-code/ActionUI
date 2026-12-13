@@ -385,9 +385,9 @@ const PROPERTY_APPLIERS = {
 };
 
 // The nodes a runtime paint or effect goes on: the frame box when there is one, else the element; for a framed Group,
-// the frame box of each child (Group.js), which carries the Group's padding, frame and paint.
+// the frame box of each child (Group.js), which carries the Group's padding, frame and paint; in a List, in the rows.
 function paintTargets(node) {
-    if (node.auiPaintsChildren) return [...node.children];
+    if (node.auiPaintsChildren) return node.auiChildBoxes?.() ?? [...node.children];
     return [node.auiFrameBox ?? node];
 }
 
@@ -1586,6 +1586,7 @@ export function refreshExpansion(container) {
         if (node.auiBoxPass) markBoxExtent(node);
         if (node.auiReaderPass) markReaderContent(node, node.auiReaderPass.content, node.auiReaderPass.place);
         if (node.auiInsetPass) node.auiInsetPass();
+        if (node.auiRowsPass) node.auiRowsPass(); // a List marks its rows' cards again (List.js)
     }
 }
 
@@ -1778,7 +1779,7 @@ export function applyViewModifiers(node, element, properties, ctx) {
     if (node.auiPaintsChildren) {
         // An EmptyView's box (aui-wraps-empty) is no target: SwiftUI gives an EmptyView nothing to tap.
         const wireChild = (box) => { if (!box.classList.contains("aui-wraps-empty")) wire(box); };
-        for (const box of node.children) wireChild(box);
+        for (const box of node.auiChildBoxes?.() ?? node.children) wireChild(box);
         node.auiWireChild = wireChild;
     } else {
         wire(node.auiFrameBox ?? node);

@@ -144,13 +144,98 @@ test("a Section with padding, a frame or a background view still makes the List'
     assert.deepEqual(all(root, "aui-list-row").map(text), ["R10", "R11", "R12"]);
 });
 
-test("a Section in a Group among a List's children is laid out in the Group's row", () => {
-    const { root } = build({ type: "List", id: 1, properties: { actionID: "pick" }, children: [
-        { type: "Group", id: 5, children: [{ type: "Section", id: 3, properties: { header: "First" }, children: [txt(10, "Alpha")] }] },
-        txt(14, "Loose"),
+// A Group among a List's children gives the List its rows too, with nothing between them and the rows around it
+// (iOS 27.2: List.groupSelect, a tap on a Group's row selects its id); a Section or a Group in it does the same.
+test("a Group's children are the List's rows, each selecting by its id, and a Section in it too", () => {
+    const { model, fired, root } = build({ type: "List", id: 1, properties: { actionID: "pick" }, children: [
+        txt(9, "Before"),
+        { type: "Group", id: 5, children: [
+            txt(10, "GroupA"),
+            { type: "Section", id: 3, properties: { header: "Inner" }, children: [txt(11, "Alpha")] },
+            { type: "Group", id: 6, children: [txt(12, "Deep")] },
+        ] },
+        txt(14, "After"),
     ] });
-    assert.deepEqual(all(root, "aui-list-row").map((row) => row.dataset.auiRowId), ["5", "14"]);
-    assert.equal(all(root, "aui-list-section").length, 0);
+    const rows = all(root, "aui-list-row");
+    assert.deepEqual(rows.map((row) => row.dataset.auiRowId), ["9", "10", "11", "12", "14"]);
+    assert.equal(all(root, "aui-list-group").length, 2);
+    rows[3].fire("click");
+    assert.deepEqual(fired, [["pick", 1, 0, 12]]);
+    rows[0].fire("keydown", { key: "ArrowDown" });
+    assert.equal(model.getElementValue(1), "10");
+    model.insertElement(5, txt(20, "Inserted"));
+    assert.deepEqual(all(root, "aui-list-row").map((row) => row.dataset.auiRowId), ["9", "10", "11", "12", "20", "14"]);
+});
+
+// The host's insertions are built as the authored children are (InsertionHelper passes the List's row wrapper on).
+test("a Group inserted in a List's Section or Group, and a Section inserted in a Group, give the List rows", () => {
+    const { model, root } = build({ type: "List", id: 1, properties: { actionID: "pick" }, children: [
+        { type: "Section", id: 3, properties: { header: "S" }, children: [txt(10, "A")] },
+        { type: "Group", id: 5, children: [txt(11, "B")] },
+    ] });
+    model.insertElement(3, { type: "Group", id: 6, children: [txt(20, "C"), txt(21, "D")] });
+    model.insertElement(5, { type: "Group", id: 7, children: [txt(22, "E")] });
+    model.insertElement(5, { type: "Section", id: 8, properties: { header: "T" }, children: [txt(23, "F")] });
+    assert.deepEqual(all(root, "aui-list-row").map((row) => row.dataset.auiRowId), ["10", "20", "21", "11", "22", "23"]);
+});
+
+test("a Group in a List's Section gives rows; one in a row's view or a nested Section stays in its row", () => {
+    const { root } = build({ type: "List", id: 1, properties: { actionID: "pick" }, children: [
+        { type: "Section", id: 3, properties: { header: "S" }, children: [{ type: "Group", id: 5, children: [txt(10, "A"), txt(11, "B")] }] },
+        { type: "VStack", id: 6, children: [{ type: "Group", id: 7, children: [txt(12, "C")] }] },
+        { type: "Section", id: 8, children: [{ type: "Section", id: 9, children: [{ type: "Group", id: 13, children: [txt(14, "D")] }] }] },
+    ] });
+    assert.deepEqual(all(root, "aui-list-row").map((row) => row.dataset.auiRowId), ["10", "11", "6", "9"]);
+});
+
+// No CSS sibling rule sees across a Group's edges, so the List marks the row above a selected one itself.
+test("the row above a selected row is marked across a Group's edges, and after an insertion", () => {
+    const { model, root } = build({ type: "List", id: 1, properties: { actionID: "pick" }, children: [
+        txt(9, "Before"),
+        { type: "Group", id: 5, children: [txt(10, "GroupA"), txt(11, "GroupB")] },
+        txt(14, "After"),
+    ] });
+    const above = () => all(root, "aui-list-row").filter((row) => row.classList.contains("aui-list-row-before-selected")).map((row) => row.dataset.auiRowId);
+    model.setElementValue(1, 0, "10");
+    assert.deepEqual(above(), ["9"]);
+    model.setElementValue(1, 0, "14");
+    assert.deepEqual(above(), ["11"]);
+    model.insertElement(5, txt(20, "GroupC"));
+    assert.deepEqual(above(), ["20"]);
+});
+
+// A Group's padding or frame goes on each child, as in a stack; in a List the row holds the child's box.
+test("a framed Group's children are rows holding its boxes, which take its paint", () => {
+    const { model, root } = build({ type: "List", id: 1, properties: { actionID: "pick" }, children: [
+        { type: "Group", id: 5, properties: { padding: 4, background: "red" }, children: [txt(10, "A"), txt(11, "B")] },
+    ] });
+    const rows = all(root, "aui-list-row");
+    assert.deepEqual(rows.map((row) => row.dataset.auiRowId), ["10", "11"]);
+    const boxes = rows.map((row) => row.children.find((child) => child.classList.contains("aui-frame-box")));
+    assert.ok(boxes.every(Boolean), "each row holds a frame box");
+    model.setElementProperty(5, "opacity", 0.5);
+    assert.deepEqual(boxes.map((box) => box.style.opacity), ["0.5", "0.5"]);
+});
+
+// theme.css draws the cards from these marks (markListRows): a Section's rows are a card, and so is each run of the
+// List's rows between Sections; a Group goes on in the card it is in; an empty Section takes no place.
+test("the List marks where its cards begin and end, after insertions and removals too", () => {
+    const { model, root } = build({ type: "List", id: 1, properties: { actionID: "pick" }, children: [
+        txt(9, "Before"),
+        { type: "Group", id: 5, children: [txt(10, "GroupA")] },
+        { type: "Section", id: 3, properties: { header: "S" }, children: [txt(11, "Alpha"), txt(12, "Beta")] },
+        { type: "Section", id: 4, children: [] },
+        txt(14, "After"),
+        { type: "Section", id: 7, children: [txt(15, "NoHeader")] },
+    ] });
+    const marks = () => all(root, "aui-list-row").map((row) => ["card-first", "card-last", "headed", "end", "section-gap"]
+        .filter((mark) => row.classList.contains(`aui-list-row-${mark}`)).join("+"));
+    assert.deepEqual(marks(), ["card-first", "card-last", "card-first+headed", "card-last", "card-first+card-last", "card-first+card-last+end+section-gap"]);
+    assert.ok(all(root, "aui-section-header")[0].classList.contains("aui-section-header-first") === false, "rows came before");
+    model.removeElement(15);
+    assert.deepEqual(marks(), ["card-first", "card-last", "card-first+headed", "card-last", "card-first+card-last+end"]);
+    model.insertElement(5, txt(20, "GroupB"));
+    assert.deepEqual(marks(), ["card-first", "", "card-last", "card-first+headed", "card-last", "card-first+card-last+end"]);
 });
 
 test("an inserted Section takes no aria-selected, and the arrow keys pass over a hidden Section's rows", () => {
@@ -179,22 +264,26 @@ import { fileURLToPath } from "node:url";
 const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
 
 test("a List's Section draws nothing itself, and its header is macOS's on a desktop", () => {
-    assert.match(css, /\n\.aui-list-section \{ display: contents; \}/);
-    assert.match(css, /\n\.aui-list > \.aui-list-section > \.aui-section-header \{\n\s+padding: 27\.5px 10px 6\.5px;[^}]*border-bottom: 1px solid var\(--aui-control-border\);\n\s+font-weight: 700;\n\s+line-height: 13px;/);
-    assert.match(css, /\n\.aui-list > \.aui-list-section:first-child > \.aui-section-header \{ padding-top: 8px; margin-bottom: 8\.5px; \}/);
-    assert.match(css, /\n\.aui-list > \.aui-list-section:not\(:first-child\) > \.aui-list-row:first-child \{ margin-top: 20px; \}/);
-    assert.match(css, /\n\.aui-list > \.aui-list-row:is\(:last-child, :has\(\+ \.aui-list-section:empty:last-child\)\), \.aui-list > \.aui-list-section:is\(:last-child, :has\(\+ \.aui-list-section:empty:last-child\)\) > \.aui-list-row:last-child \{ border-bottom: none; \}/);
+    assert.match(css, /\n\.aui-list-rows \{ display: contents; \}/);
+    assert.match(css, /\n\.aui-list-rows > \.aui-section-header\.aui-section-header \{\n\s+padding: 27\.5px 10px 6\.5px;[^}]*border-bottom: 1px solid var\(--aui-control-border\);\n\s+font-weight: 700;\n\s+line-height: 13px;/);
+    assert.match(css, /\n\.aui-list-rows > \.aui-section-header\.aui-section-header-first \{ padding-top: 8px; margin-bottom: 8\.5px; \}/);
+    assert.match(css, /\n\.aui-list-row\.aui-list-row-section-gap \{ margin-top: 20px; \}/);
+    assert.match(css, /\n\.aui-list > \.aui-list-row:last-child, \.aui-list-row\.aui-list-row-end \{ border-bottom: none; \}/);
 });
 
 test("on a phone an inset List's Sections are cards under a Form's headers, and a plain List's headers are lines", () => {
     const inset = String.raw`\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)`;
-    assert.match(css, new RegExp(String.raw`${inset} > \.aui-list-section > \.aui-section-header\.aui-section-header \{[^}]*margin: 27px 16px 0;\n\s+padding: 0 20px 9px;[^}]*font-size: 17px;\n\s+line-height: 22px;\n\s+font-weight: 600;`));
-    assert.match(css, new RegExp(String.raw`${inset} > \.aui-list-section:first-child > \.aui-section-header\.aui-section-header \{ margin-top: 9\.33px; \}`));
-    assert.match(css, new RegExp(String.raw`${inset} > \.aui-list-section > \.aui-list-row:first-child \{ margin-top: 35px; \}`));
-    assert.match(css, /\.aui-list-style-plain > \.aui-list-section > \.aui-section-header\.aui-section-header \{[^}]*margin: 21px 0 0;\n\s+padding: 10\.33px 16px 8px;/);
-    assert.match(css, /\.aui-list-style-plain > \.aui-list-section > \.aui-list-row\.aui-list-row:first-child \{ margin-top: 0; \}/);
+    const held = (list) => String.raw`:is\(${list} > \.aui-list-rows, ${list} > \.aui-list-rows > \.aui-list-rows\)`;
+    const rows = (list) => String.raw`:is\(${list}, ${list} > \.aui-list-rows, ${list} > \.aui-list-rows > \.aui-list-rows\)`;
+    assert.match(css, new RegExp(String.raw`${held(inset)} > \.aui-section-header\.aui-section-header \{[^}]*margin: 27px 16px 0;\n\s+padding: 0 20px 9px;[^}]*font-size: 17px;\n\s+line-height: 22px;\n\s+font-weight: 600;`));
+    assert.match(css, new RegExp(String.raw`${held(inset)} > \.aui-section-header\.aui-section-header-first \{ margin-top: 9\.33px; \}`));
+    assert.match(css, new RegExp(String.raw`${rows(inset)} > \.aui-list-row\.aui-list-row-card-first \{ margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; \}`));
+    assert.match(css, new RegExp(String.raw`${rows(inset)} > \.aui-list-row\.aui-list-row-headed \{ margin-top: 0; \}`));
+    const plain = String.raw`\.aui-list-style-plain`;
+    assert.match(css, new RegExp(String.raw`${held(plain)} > \.aui-section-header\.aui-section-header \{[^}]*margin: 21px 0 0;\n\s+padding: 10\.33px 16px 8px;`));
+    assert.match(css, new RegExp(String.raw`${rows(plain)} > \.aui-list-row\.aui-list-row-section-gap \{ margin-top: 0; \}`));
 });
 
 test("a sidebar's Section header is a row-tall block with no line, 2 left of the rows' text", () => {
-    assert.match(css, /\n\.aui-list-style-sidebar > \.aui-list-section > \.aui-section-header\.aui-section-header \{\n\s+padding: 12\.5px 8px 6\.5px;\n\s+margin-bottom: 0;\n\s+border-bottom: none;\n\}/);
+    assert.match(css, /\n:is\(\.aui-list-style-sidebar > \.aui-list-rows, \.aui-list-style-sidebar > \.aui-list-rows > \.aui-list-rows\) > \.aui-section-header\.aui-section-header \{\n\s+padding: 12\.5px 8px 6\.5px;\n\s+margin-bottom: 0;\n\s+border-bottom: none;\n\}/);
 });
