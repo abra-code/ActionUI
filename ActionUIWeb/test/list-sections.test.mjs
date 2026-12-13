@@ -273,8 +273,8 @@ test("a List's Section draws nothing itself, and its header is macOS's on a desk
 
 test("on a phone an inset List's Sections are cards under a Form's headers, and a plain List's headers are lines", () => {
     const inset = String.raw`\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)`;
-    const held = (list) => String.raw`:is\(${list} > \.aui-list-rows, ${list} > \.aui-list-rows > \.aui-list-rows\)`;
-    const rows = (list) => String.raw`:is\(${list}, ${list} > \.aui-list-rows, ${list} > \.aui-list-rows > \.aui-list-rows\)`;
+    const held = (list) => String.raw`:is\(${list} > \.aui-list-rows, ${list} > \.aui-list-rows > :where\(\.aui-list-rows\)\)`;
+    const rows = (list) => String.raw`:is\(${list}, ${list} > \.aui-list-rows, ${list} > \.aui-list-rows > :where\(\.aui-list-rows\)\)`;
     assert.match(css, new RegExp(String.raw`${held(inset)} > \.aui-section-header\.aui-section-header \{[^}]*margin: 27px 16px 0;\n\s+padding: 0 20px 9px;[^}]*font-size: 17px;\n\s+line-height: 22px;\n\s+font-weight: 600;`));
     assert.match(css, new RegExp(String.raw`${held(inset)} > \.aui-section-header\.aui-section-header-first \{ margin-top: 9\.33px; \}`));
     assert.match(css, new RegExp(String.raw`${rows(inset)} > \.aui-list-row\.aui-list-row-card-first \{ margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; \}`));
@@ -285,5 +285,5 @@ test("on a phone an inset List's Sections are cards under a Form's headers, and 
 });
 
 test("a sidebar's Section header is a row-tall block with no line, 2 left of the rows' text", () => {
-    assert.match(css, /\n:is\(\.aui-list-style-sidebar > \.aui-list-rows, \.aui-list-style-sidebar > \.aui-list-rows > \.aui-list-rows\) > \.aui-section-header\.aui-section-header \{\n\s+padding: 12\.5px 8px 6\.5px;\n\s+margin-bottom: 0;\n\s+border-bottom: none;\n\}/);
+    assert.match(css, /\n:is\(\.aui-list-style-sidebar > \.aui-list-rows, \.aui-list-style-sidebar > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-section-header\.aui-section-header \{\n\s+padding: 12\.5px 8px 6\.5px;\n\s+margin-bottom: 0;\n\s+border-bottom: none;\n\}/);
 });
