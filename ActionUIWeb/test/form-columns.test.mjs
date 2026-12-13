@@ -158,7 +158,9 @@ test("a text field in a titled desktop Form row takes no minimum from its defaul
 
 // An on switch: the accent color on macOS (desktop), green on iOS (compact width).
 test("an on switch takes the accent color on a desktop width and green on a compact one", () => {
-    assert.match(css, /\/\* An on switch takes the accent color[^*]*\*\/\n\.aui-toggle-switch input:checked ~ \.aui-toggle-visual \{ background: var\(--aui-color-accent\); \}\n:where\(\.aui-size-compact\) \{\n    \.aui-toggle-switch input:checked ~ \.aui-toggle-visual \{ background: var\(--aui-color-green\); \}\n\}/);
+    assert.match(css, /\/\* An on switch takes the accent color[^*]*\*\/\n\.aui-toggle-switch input:checked ~ \.aui-toggle-visual \{ background: var\(--aui-color-accent\); \}\n/);
+    const phone = css.slice(css.indexOf("/* iOS 27's switch"), css.indexOf("/* A Toggle with no style drawn as a switch"));
+    assert.match(phone, /\n:where\(\.aui-size-compact\) \{\n[^]*\n    \.aui-toggle-switch input:checked ~ \.aui-toggle-visual \{ background: var\(--aui-color-green\); \}\n/);
 });
 
 // A row that fills its height takes the Form's free height (macOS 27: a VStack of a Spacer and a Text in a 400-tall

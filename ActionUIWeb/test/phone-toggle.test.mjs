@@ -61,3 +61,17 @@ test("the phone rules: title and switch at the two edges, an even share of an HS
     assert.match(phone, /> :is\(\.aui-frame-box, \.aui-decorated\)\.aui-expands-w:has\(> :is\(\.aui-toggle-switch, \.aui-stepper\)\.aui-expands-w, > \.aui-frame-box > :is\(\.aui-toggle-switch, \.aui-stepper\)\.aui-expands-w\) \{ flex-basis: 0; min-width: min-content; \}/);
     assert.match(phone, /> \.aui-frame-box\.aui-expands-w:has\(> :is\(\.aui-toggle-switch, \.aui-stepper\)\.aui-expands-w\) \{ grid-template-columns: minmax\(min-content, 1fr\); \}/);
 });
+
+// iOS 27's switch on a phone (iPhone 18 Pro, iOS 27.2: Form.toggleProbe): 63 x 28, a 37 x 24 knob inset 2 that travels
+// 22, off in the tertiary label gray, standing 3 out of its row's content above and below and 2 past its trailing edge;
+// disabled in a Form, only the switch dims, to half. A touch screen takes the same size, in its size class's colors.
+test("on a phone a switch is iOS 27's, and a touch screen takes its size", () => {
+    const phone = css.slice(css.indexOf("/* iOS 27's switch"), css.indexOf("/* A Toggle with no style drawn as a switch"));
+    assert.match(phone, /\.aui-toggle-switch \.aui-toggle-visual \{\n\s+width: 63px;\n\s+height: 28px;\n\s+border-radius: 14px;\n\s+background: var\(--aui-tertiary\);\n\s+\}/);
+    assert.match(phone, /\n\s+:is\(\.aui-form, \.aui-list-row\) \.aui-toggle-switch \.aui-toggle-visual \{ margin-block: -3px; margin-inline-end: -2px; \}/, "only in a row");
+    assert.match(phone, /\.aui-toggle-switch \.aui-toggle-visual::after \{ width: 37px; height: 24px; border-radius: 12px; \}/);
+    assert.match(phone, /\.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ transform: translateX\(22px\); \}/);
+    assert.match(phone, /:is\(\.aui-form, \.aui-list-row\) \.aui-toggle-switch:is\(\.aui-disabled, \.aui-disabled-inherited, :has\(input:disabled\)\) \{ opacity: 1; \}/);
+    assert.match(phone, /:is\(\.aui-form, \.aui-list-row\) \.aui-toggle-switch:is\(\.aui-disabled, \.aui-disabled-inherited, :has\(input:disabled\)\) > \.aui-toggle-visual \{ opacity: 0\.5; \}/);
+    assert.match(css, /\n    \.aui-toggle-switch \.aui-toggle-visual \{ width: 63px; height: 28px; border-radius: 14px; \}\n    \.aui-toggle-switch \.aui-toggle-visual::after \{ top: 2px; left: 2px; width: 37px; height: 24px; border-radius: 12px; \}\n    \.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ transform: translateX\(22px\); \}/, "the touch size, no colors");
+});
