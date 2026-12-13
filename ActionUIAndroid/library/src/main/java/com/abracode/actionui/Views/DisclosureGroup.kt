@@ -1,9 +1,11 @@
 package com.abracode.actionui.Views
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Helpers.rememberActionDispatch
@@ -119,7 +122,7 @@ object DisclosureGroup : ActionUIViewConstruction {
         val rows = LocalDisclosureRows.current
         CompositionLocalProvider(LocalDisclosureRows provides null) {
             if (rows != null) {
-                FormDisclosure(element, modifier, rows.indent, title, expanded, onToggle)
+                FormDisclosure(element, modifier, rows, title, expanded, onToggle)
                 return@CompositionLocalProvider
             }
             Column(modifier = modifier) {
@@ -189,24 +192,42 @@ object DisclosureGroup : ActionUIViewConstruction {
      * child shown is a Form row of its own, indented [ROW_INDENT] more than the title, as iOS indents them under
      * it. The rows are [FormRows], so a Section and a nested DisclosureGroup are what they are there; a Spacer
      * is an empty row, as on iOS (disclosure-form-spacer).
+     *
+     * In a List with an actionID ([DisclosureRows.selection]), as measured on iOS: the title row selects the group
+     * by its id and the chevron alone expands or collapses it; each child row shown selects by the child's id.
      */
     @Composable
     private fun FormDisclosure(
         element: ActionUIElement,
         modifier: Modifier,
-        indent: Dp,
+        rows: DisclosureRows,
         title: String,
         expanded: Boolean,
         onToggle: () -> Unit,
     ) {
         val logger = LocalActionUILogger.current
+        val indent = rows.indent
+        val selection = rows.selection?.takeIf { element.id != 0 }
+        val enabled = LocalActionUIEnabled.current
         Column(modifier = modifier.fillMaxWidth()) {
             // Not the group's element: the row holds only its title, so the group's own swipe actions, outside this
             // view, are no swipe row of this FormRow.
-            FormRow(null, Modifier.clickable(enabled = LocalActionUIEnabled.current, onClick = onToggle), indent) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    M3Text(title, modifier = Modifier.weight(1f))
-                    DisclosureChevron(expanded)
+            SelectableChildRow(selection, element.id) {
+                FormRow(null, if (selection == null) Modifier.clickable(enabled = enabled, onClick = onToggle) else Modifier, indent) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        M3Text(title, modifier = Modifier.weight(1f))
+                        if (selection == null) {
+                            DisclosureChevron(expanded)
+                        } else {
+                            // 40 dp, the room a 56 dp row has inside its padding: 48 dp would make the title row
+                            // taller than the others. Compose still takes a touch within 48 dp as the chevron's.
+                            // A button of its own for TalkBack, so it is labeled by what it does.
+                            Box(
+                                Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onToggle).defaultMinSize(40.dp, 40.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { DisclosureChevron(expanded, contentDescription = if (expanded) "Collapse" else "Expand") }
+                        }
+                    }
                 }
             }
             if (!expanded) return@Column
@@ -228,7 +249,7 @@ object DisclosureGroup : ActionUIViewConstruction {
                 // Offered no height limit, as the content in a VStack (DisclosureContent): a child with a weight among
                 // the rows takes its minimum, not the Form's remaining room. (A Spacer is an empty row, FormRows.)
                 Column(Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true)) {
-                    FormRows(element.children.orEmpty(), logger, indent = indent + ROW_INDENT) { section ->
+                    FormRows(element.children.orEmpty(), logger, indent = indent + ROW_INDENT, selection = rows.selection) { section ->
                         // A Section among the rows is one row, drawn as a Section outside a Form, as in a Form's Section.
                         FormRow(section, indent = indent + ROW_INDENT) {
                             val builder = ActionUIRegistry.lookup(section.type) ?: return@FormRow
@@ -249,9 +270,10 @@ object DisclosureGroup : ActionUIViewConstruction {
 /**
  * Set for a DisclosureGroup that is a row of a Form or a List ([indent]: how far its title row's content is in
  * from the row's own): its title and each child it shows are Form rows of their own, as on iOS, not one row
- * holding a VStack. Null elsewhere, and for the group's own content.
+ * holding a VStack. [selection]: the List's, when the List has an actionID. Null elsewhere, and for the group's
+ * own content.
  */
-internal data class DisclosureRows(val indent: Dp = 0.dp)
+internal data class DisclosureRows(val indent: Dp = 0.dp, val selection: ListChildSelection? = null)
 
 internal val LocalDisclosureRows = staticCompositionLocalOf<DisclosureRows?> { null }
 
@@ -263,10 +285,10 @@ internal val LocalDisclosureRows = staticCompositionLocalOf<DisclosureRows?> { n
  * `foregroundStyle`; the up/down orientation is RTL-neutral.
  */
 @Composable
-private fun DisclosureChevron(expanded: Boolean) {
+private fun DisclosureChevron(expanded: Boolean, contentDescription: String? = null) {
     ChromeSymbolIcon(
         name = "keyboard_arrow_down",
-        contentDescription = null,
+        contentDescription = contentDescription,
         modifier = Modifier.rotate(if (expanded) 180f else 0f),
     )
 }

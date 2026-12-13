@@ -1,5 +1,6 @@
 package com.abracode.actionui.Common
 
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
@@ -155,9 +156,10 @@ data class ActionUIElement(
  * place in a container and its id is not registered. The element itself is kept whatever its
  * type (the caller decides what a root with none means). Each one left out is logged at info.
  *
- * Every decode of ActionUI JSON runs through here, so it also drops a negative id, with a warning: ids
- * in JSON are positive, and the element is then one without an id (0), as Swift and the Web renderer
- * replace it with a generated one.
+ * Every decode of ActionUI JSON runs through here, so it also gives each element without an id a unique
+ * negative one ([generateNegativeID]), as Swift and the Web renderer do: a List selects a child row by its id.
+ * Ids in JSON are positive, so a negative one is replaced the same way, with a warning. Only positive ids
+ * register a state; an element built in Kotlin without an id keeps 0.
  *
  * And it drops a `frame` that Apple ignores (one mixing the fixed and flexible forms, or with a size that
  * is not a number: [invalidFrameReason]), with a warning, so no reader here applies part of it. A frame it
@@ -177,7 +179,7 @@ fun ActionUIElement.droppingUntypedElements(logger: ActionUILogger?): ActionUIEl
     val frameIssue = invalidFrameReason(properties?.get("frame"))
     if (frameIssue != null) logger?.log(ignoredFrameMessage(type, id, frameIssue), LoggerLevel.warning)
     return copy(
-        id = if (id < 0) 0 else id,
+        id = if (id > 0) id else generateNegativeID(),
         properties = when {
             frameIssue != null -> properties?.let { JsonObject(it - "frame") }
             else -> properties?.get("frame")
@@ -207,6 +209,12 @@ fun ActionUIElement.droppingUntypedElements(logger: ActionUILogger?): ActionUIEl
         label = one(label),
     )
 }
+
+// Starts at -2, as in Swift (ActionUIElement.generateNegativeID): -1 is never handed out.
+private val negativeIDCounter = AtomicInteger(-2)
+
+/** A unique negative id for an element whose JSON gives none (or an invalid one), as Swift's generateNegativeID. */
+internal fun generateNegativeID(): Int = negativeIDCounter.getAndDecrement()
 
 internal const val SKIPPED_UNTYPED_ELEMENT =
     "Skipped an element with no type (its type is given only for other platforms, or missing)"

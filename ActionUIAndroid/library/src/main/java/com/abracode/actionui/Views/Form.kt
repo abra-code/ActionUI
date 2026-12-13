@@ -95,7 +95,7 @@ private val FORM_ROW_SPREAD_TYPES = setOf("Toggle", "Stepper", "DatePicker", "Pi
  * [section] builds it (its own group of rows); nor is a `DisclosureGroup`, whose title and shown children are rows
  * of their own (DisclosureGroup.kt). [indent] moves the rows' content in from the leading edge: a
  * DisclosureGroup's children are indented. With a [selection] (a Section's rows in a List with an actionID,
- * List.kt) each row is selectable by its child's id.
+ * List.kt) each row is selectable by its child's id, and so are a DisclosureGroup's title and rows among them.
  */
 @Composable
 internal fun ColumnScope.FormRows(
@@ -112,8 +112,11 @@ internal fun ColumnScope.FormRows(
             // No row: an EmptyView.
             "EmptyView" -> Unit
             "Section" -> section(child)
-            // No row either: its title is a row, and so is each child it shows (DisclosureGroup.kt).
-            "DisclosureGroup" -> CompositionLocalProvider(LocalDisclosureRows provides DisclosureRows(indent = indent)) {
+            // No row either: its title is a row, and so is each child it shows (DisclosureGroup.kt). One a Group
+            // template makes is not selectable: its rows share the template's ids ([selectableChildID]).
+            "DisclosureGroup" -> CompositionLocalProvider(
+                LocalDisclosureRows provides DisclosureRows(indent, selection?.takeIf { selectableChildID(child) != 0 }),
+            ) {
                 ProvideTextStyleEnvironment(child.properties, logger) {
                     builder.BuildViewWithModifiers(child, buildChildModifier(child.properties, logger))
                 }
@@ -121,7 +124,7 @@ internal fun ColumnScope.FormRows(
             // Any other child is a row; a Spacer an empty one, as on iOS (form-spacer-row, form-section-spacer,
             // disclosure-form-spacer), sized by its own frame or padding as any row's content. As a weight it took the
             // Form's remaining height, and in a Section or a DisclosureGroup pushed the Form's later rows out.
-            else -> SelectableChildRow(selection, slotLeaf(child).id) {
+            else -> SelectableChildRow(selection, selectableChildID(child)) {
                 FormRow(child, buildChildModifier(child.properties, logger), indent) {
                     ProvideTextStyleEnvironment(child.properties, logger) {
                         builder.BuildViewWithModifiers(child, if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)

@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -173,6 +174,7 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
                 .heightIn(min = ROW_MIN_HEIGHT)
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
                 .background(MaterialTheme.colorScheme.surface)
+                .background(LocalSelectedRowHighlight.current ?: Color.Transparent)
                 .draggable(
                     // A hidden or disabled row must not claim the horizontal drag - it
                     // would swipe invisibly AND swallow the gesture meant for whatever
@@ -300,5 +302,13 @@ private val ROW_MIN_HEIGHT = 56.dp
  * surface puts inside itself (around the content) in place of the row box around the whole. Null elsewhere.
  */
 internal val LocalSwipeRowPadding = staticCompositionLocalOf<PaddingValues?> { null }
+
+/**
+ * Set by a List row (List.kt, SelectableRow): its highlight when selected, else null. The swipe surface is opaque, so it
+ * draws the highlight itself; drawn behind the surface, it did not show. A swipe element nested in the row draws it
+ * too, matching the highlight around it; the rows of a List inside set their own. Null in a sheet or popover
+ * (ReactiveEnvironment).
+ */
+internal val LocalSelectedRowHighlight = compositionLocalOf<Color?> { null }
 /** Drag past this fraction of the row width on an allowsFullSwipe edge fires its first button, if usable. */
 private const val FULL_SWIPE_FRACTION = 0.5f

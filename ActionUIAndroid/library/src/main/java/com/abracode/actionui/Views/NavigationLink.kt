@@ -132,4 +132,4 @@ object NavigationLink : ActionUIViewConstruction {
  */
 internal fun resolveLinkTarget(element: ActionUIElement): Int? =
     element.properties?.intProperty("destinationViewId")
-        ?: element.destination?.id?.takeIf { it != 0 }
+        ?: element.destination?.id?.takeIf { it > 0 }

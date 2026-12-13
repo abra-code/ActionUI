@@ -33,6 +33,7 @@ import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.effectiveElement
 import com.abracode.actionui.Helpers.boundHeightIfUnbounded
 import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
+import com.abracode.actionui.Helpers.LocalSelectedRowHighlight
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.RefreshableScrollContainer
 import com.abracode.actionui.Helpers.RegisterLazyScrollHandle
@@ -226,11 +227,15 @@ object ListView : ActionUIViewConstruction {
                                 "Section" -> CompositionLocalProvider(
                                     LocalInForm provides true, LocalListChildSelection provides childSelection,
                                 ) { build(Modifier) }
-                                // Its title and each child it shows are rows of their own, as on iOS (DisclosureGroup.kt).
+                                // Its title and each child it shows are rows of their own, as on iOS, each selected by its
+                                // own id (DisclosureGroup.kt). Not one a Group template makes: its rows share the template's ids.
                                 "DisclosureGroup" -> CompositionLocalProvider(
-                                    LocalDisclosureRows provides DisclosureRows(), LocalListChildSelection provides null,
+                                    LocalDisclosureRows provides DisclosureRows(
+                                        selection = childSelection?.takeIf { selectableChildID(child) != 0 },
+                                    ),
+                                    LocalListChildSelection provides null,
                                 ) { build(Modifier) }
-                                else -> SelectableChildRow(childSelection, slotLeaf(child).id) {
+                                else -> SelectableChildRow(childSelection, selectableChildID(child)) {
                                     FormRow(effectiveElement(child)) {
                                         build(if (formRowFills(child)) Modifier.fillMaxWidth() else Modifier)
                                     }
@@ -279,9 +284,10 @@ internal fun SelectableRow(
         content()
         return
     }
-    val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-    Box(Modifier.fillMaxWidth().background(background).clickable(onClick = onClick)) {
-        content()
+    val highlight = if (selected) MaterialTheme.colorScheme.secondaryContainer else null
+    Box(Modifier.fillMaxWidth().background(highlight ?: Color.Transparent).clickable(onClick = onClick)) {
+        // A row with swipe actions slides on an opaque surface, which draws the highlight itself (SwipeActionsHelper).
+        CompositionLocalProvider(LocalSelectedRowHighlight provides highlight, content = content)
     }
 }
 
@@ -294,18 +300,29 @@ internal val LocalListChildSelection = compositionLocalOf<ListChildSelection?> {
 /**
  * A List's child row, selectable by the child's [id] when the List is ([selection] not null). The row's
  * content sees no selection, so a List, a Form or a Section inside the row does not select by this List.
- * A child without an id (0 here, where Swift and the web generate a unique one) is not selectable: selected
- * by 0, every such row was highlighted and the actionID named no child.
+ * A child whose JSON gives no id has a generated negative one (droppingUntypedElements), as in Swift and on
+ * the web, and is selected by it. Only an element built in Kotlin has id 0; it is not selectable: selected by
+ * 0, every such row was highlighted and the actionID named no child.
  */
 @Composable
 internal fun SelectableChildRow(selection: ListChildSelection?, id: Int, content: @Composable () -> Unit) {
-    if (selection == null || id <= 0) {
-        content()
+    if (selection == null || id == 0) {
+        // A row that is not selected: in a List or Form inside a selected row, it takes none of that row's highlight.
+        CompositionLocalProvider(LocalSelectedRowHighlight provides null, content = content)
         return
     }
     SelectableRow(selectable = true, selected = selection.selectedID == id, onClick = { selection.select(id) }) {
         CompositionLocalProvider(LocalListChildSelection provides null, content = content)
     }
+}
+
+/**
+ * The id a List selects the row of [slot] by: its leaf's id ([slotLeaf]), or 0 (not selectable) for a row a Group
+ * template makes. Every row of one template has the template's id, so selecting one by it highlighted them all.
+ */
+internal fun selectableChildID(slot: ActionUIElement): Int {
+    val copy = slot.children as? GroupSlotChildren ?: return slot.id
+    return if (copy.templateRow != null) 0 else copy.firstOrNull()?.let(::selectableChildID) ?: slot.id
 }
 
 /**
