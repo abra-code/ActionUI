@@ -2277,6 +2277,21 @@
     height: 1px;
     background: var(--aui-list-separator, var(--aui-phone-row-separator));
 }
+/* A Label that is a phone row's content (iOS 27.2, iPhone 18 Pro: List.labelProbe, icons 10 to 40 wide): its icon is
+   centered in a column 24 wide at the content's leading edge, wider ones spilling out on both sides, and its title
+   starts 40 in, so the titles of a List line up; the row's separator starts at the title. A row of other content keeps
+   its separator at the content's edge. A symbol icon is in the accent color, unless the Label has a color of its own
+   (foregroundStyle) or is the debug placeholder for a missing symbol (red). In the inset List and a split's rows (a
+   plain List is unmeasured). */
+:where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row) > .aui-label.aui-label-has-icon { gap: 16px; }
+:where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row) > .aui-label.aui-label-has-icon > :not(.aui-label-title) {
+    flex: none;
+    display: inline-flex;
+    justify-content: center;
+    width: 24px;
+}
+:where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row) > .aui-label.aui-label-has-icon:not([style^="color:"], [style*=" color:"]) > .aui-symbol:not(.aui-symbol-missing) { color: var(--aui-color-accent); }
+:where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row):has(> .aui-label.aui-label-has-icon)::after { inset-inline-start: 60px; }
 /* Back affordance: only in compact detail mode (the iOS back-to-sidebar gesture). */
 .aui-nav-split-back {
     appearance: none;

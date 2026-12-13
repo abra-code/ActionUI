@@ -126,3 +126,17 @@ test("on a phone an inset List's card has iOS 27's 26-point corners, so a one-ro
     // A separator under every row but a card's last; in a Group, its last row's too.
     assert.match(css, /\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-row:not\(:last-child, \.aui-list-row-card-last, \.aui-list-row-no-separator\)::after,\n\s+:is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-rows, \.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:not\(\.aui-list-row-card-last, \.aui-list-row-no-separator\)::after \{/);
 });
+
+// A Label that is a phone row's content (iOS 27.2, iPhone 18 Pro: List.labelProbe): its icon centered in a column 24
+// wide, its title 40 in, the row's separator from the title; in the inset List and a selection-driven split's rows.
+test("a phone row's Label lines its title up 40 in, the icon centered in a 24 column, the separator from the title", () => {
+    const at = css.indexOf("List.labelProbe");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("/* Back affordance", at));
+    const both = /:where\(\.aui-size-compact\) :is\(:is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)[^{]*\.aui-nav-split-sidebar\[role="listbox"\] > \.aui-nav-split-row\)/.source;
+    assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon \\{ gap: 16px; \\}`));
+    assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon > :not\\(\\.aui-label-title\\) \\{\\n\\s+flex: none;\\n\\s+display: inline-flex;\\n\\s+justify-content: center;\\n\\s+width: 24px;`));
+    assert.match(block, new RegExp(`${both}:has\\(> \\.aui-label\\.aui-label-has-icon\\)::after \\{ inset-inline-start: 60px; \\}`));
+    // A symbol icon in the accent color, unless the Label has a color of its own (foregroundStyle; not a background color).
+    assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon:not\\(\\[style\\^="color:"\\], \\[style\\*=" color:"\\]\\) > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-color-accent\\); \\}`));
+});
