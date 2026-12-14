@@ -388,3 +388,12 @@ test("a segmented Picker in a frame box fills a phone's offered width and trails
     // edge when wider than the row.
     assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-regular\\) ${holder} > \\.aui-frame-box:has\\(> \\.aui-picker-segmented\\) \\{\\n(?:\\s+\\/\\*[^*]*\\*\\/\\n)?\\s+width: auto;\\n\\s+${swipe}\\n\\s+& > \\.aui-picker-segmented \\{ justify-self: end; max-width: 100%; \\}`));
 });
+
+// A view that fills its width fills a List row, with or without swipe actions (iOS 27.2: List.capFieldProbe; macOS 27
+// the same): the swipe content grows it, a capped frame is as wide as the row up to its cap, and a TextField fills a
+// desktop row.
+test("a view that fills its width fills a List row, with or without swipe actions", () => {
+    assert.match(css, /\n\.aui-swipe-content > :is\(\.aui-fill-width, \.aui-expands-w, \.aui-cap-width\) \{ flex: 1 1 auto; min-width: 0; \}/);
+    assert.match(css, /\n\.aui-list-row > \.aui-cap-width, \.aui-list-row > :is\(\.aui-textfield, \.aui-securefield\) \{ width: 100%; \}/);
+    assert.match(css, /\n\.aui-swipe-content > :is\(\.aui-labeled-field:has\(> :is\(select\.aui-picker, \.aui-picker-segmented, \.aui-datepicker, \.aui-colorpicker\)\), \.aui-labeled-content\) \{ flex: 1 1 auto; min-width: 0; \}/, "a titled control spans a swipe row");
+});

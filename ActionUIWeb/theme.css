@@ -1956,6 +1956,16 @@
     background: var(--aui-swipe-fill, var(--aui-swipe-rest, var(--aui-control-background)));
     touch-action: pan-y;       /* let vertical list scroll through; we own the horizontal axis */
 }
+/* A view that fills its width fills a List row, with or without swipe actions (iOS 27.2: List.capFieldProbe; macOS 27
+   the same, measured): the content of a swipe row is a flex row, so a fill-width frame, an expanding view such as a
+   TextField or a Slider, or a frame with a width cap grows across it. A frame with a width cap is as wide as the row up
+   to the cap, with its view centered in it, where a phone row (a flex column whose items start at the leading edge)
+   made it hug its view; a TextField, SecureField or TextEditor fills a desktop row (a block), where an input kept its own
+   width. A titled control or a LabeledContent, which spans a row with its control at the trailing edge, spans a swipe
+   row's content too. */
+.aui-swipe-content > :is(.aui-fill-width, .aui-expands-w, .aui-cap-width) { flex: 1 1 auto; min-width: 0; }
+.aui-swipe-content > :is(.aui-labeled-field:has(> :is(select.aui-picker, .aui-picker-segmented, .aui-datepicker, .aui-colorpicker)), .aui-labeled-content) { flex: 1 1 auto; min-width: 0; }
+.aui-list-row > .aui-cap-width, .aui-list-row > :is(.aui-textfield, .aui-securefield) { width: 100%; }
 /* A selected List row's swipe content shows the row's highlight, as on iOS: opaque, it hid the highlight behind it.
    Also a selected row inside a DisclosureGroup child on a phone (List.js). The nearest row decides, so the swipe rows
    of a List inside the row keep their own selection, at any depth. */
