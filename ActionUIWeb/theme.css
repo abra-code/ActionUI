@@ -2421,7 +2421,9 @@
     background: none;
     font: inherit;
     color: inherit;
-    text-align: left;
+    /* The title at the leading edge, the right one right to left (iOS 27.2, List.rtlProbe: as a Text row's; the chevron
+       is mirrored to the left below). */
+    text-align: start;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -2997,16 +2999,18 @@
 .aui-toggle-switch .aui-toggle-visual::after {
     content: "";
     position: absolute;
-    top: 2px; left: 2px;
+    /* The knob is placed from the leading edge, so right to left the switch is mirrored: off at the right, on at the
+       left (iOS 27.2, List.rtlProbe). */
+    top: 2px; inset-inline-start: 2px;
     width: 32px; height: 20px;
     border-radius: 10px;
     background: #ffffff;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-    transition: transform 0.15s ease;
+    transition: inset-inline-start 0.15s ease;
 }
 /* An on switch takes the accent color on macOS and green on iOS (the compact width). */
 .aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-accent); }
-.aui-toggle-switch input:checked ~ .aui-toggle-visual::after { transform: translateX(18px); }
+.aui-toggle-switch input:checked ~ .aui-toggle-visual::after { inset-inline-start: 20px; }
 /* iOS 27's switch (measured on the iPhone 18 Pro, iOS 27.2: Form.toggleProbe): a pill 63 x 28, off in the tertiary label
    gray (197, 197, 199 on white), on in green, with a pill knob 37 x 24 inset 2. It stands out of its row's 22 of
    content by 3 above and below, so a Toggle row is 52 tall as any row, and 2 past the content's trailing edge. Disabled,
@@ -3023,7 +3027,7 @@
     :is(.aui-form, .aui-list-row) .aui-toggle-switch .aui-toggle-visual { margin-block: -3px; margin-inline-end: -2px; }
     .aui-toggle-switch .aui-toggle-visual::after { width: 37px; height: 24px; border-radius: 12px; }
     .aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-green); }
-    .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { transform: translateX(22px); }
+    .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { inset-inline-start: 24px; }
     :is(.aui-form, .aui-list-row) .aui-toggle-switch:is(.aui-disabled, .aui-disabled-inherited, :has(input:disabled)) { opacity: 1; }
     :is(.aui-form, .aui-list-row) .aui-toggle-switch:is(.aui-disabled, .aui-disabled-inherited, :has(input:disabled)) > .aui-toggle-visual { opacity: 0.5; }
 }
@@ -3559,8 +3563,8 @@
     /* The switch and slider get finger-sized affordances: the switch takes iOS 27's size (the compact block above; the
        knob travels 63 - 37 - 2 * 2 = 22), in the colors of its size class. */
     .aui-toggle-switch .aui-toggle-visual { width: 63px; height: 28px; border-radius: 14px; }
-    .aui-toggle-switch .aui-toggle-visual::after { top: 2px; left: 2px; width: 37px; height: 24px; border-radius: 12px; }
-    .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { transform: translateX(22px); }
+    .aui-toggle-switch .aui-toggle-visual::after { top: 2px; inset-inline-start: 2px; width: 37px; height: 24px; border-radius: 12px; }
+    .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { inset-inline-start: 24px; }
     .aui-slider { height: var(--aui-touch-target); }
 
     /* Wider table-column resizer so the drag handle is touchable. */

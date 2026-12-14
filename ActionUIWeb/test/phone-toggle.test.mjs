@@ -70,8 +70,17 @@ test("on a phone a switch is iOS 27's, and a touch screen takes its size", () =>
     assert.match(phone, /\.aui-toggle-switch \.aui-toggle-visual \{\n\s+width: 63px;\n\s+height: 28px;\n\s+border-radius: 14px;\n\s+background: var\(--aui-tertiary\);\n\s+\}/);
     assert.match(phone, /\n\s+:is\(\.aui-form, \.aui-list-row\) \.aui-toggle-switch \.aui-toggle-visual \{ margin-block: -3px; margin-inline-end: -2px; \}/, "only in a row");
     assert.match(phone, /\.aui-toggle-switch \.aui-toggle-visual::after \{ width: 37px; height: 24px; border-radius: 12px; \}/);
-    assert.match(phone, /\.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ transform: translateX\(22px\); \}/);
+    assert.match(phone, /\.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ inset-inline-start: 24px; \}/);
     assert.match(phone, /:is\(\.aui-form, \.aui-list-row\) \.aui-toggle-switch:is\(\.aui-disabled, \.aui-disabled-inherited, :has\(input:disabled\)\) \{ opacity: 1; \}/);
     assert.match(phone, /:is\(\.aui-form, \.aui-list-row\) \.aui-toggle-switch:is\(\.aui-disabled, \.aui-disabled-inherited, :has\(input:disabled\)\) > \.aui-toggle-visual \{ opacity: 0\.5; \}/);
-    assert.match(css, /\n    \.aui-toggle-switch \.aui-toggle-visual \{ width: 63px; height: 28px; border-radius: 14px; \}\n    \.aui-toggle-switch \.aui-toggle-visual::after \{ top: 2px; left: 2px; width: 37px; height: 24px; border-radius: 12px; \}\n    \.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ transform: translateX\(22px\); \}/, "the touch size, no colors");
+    assert.match(css, /\n    \.aui-toggle-switch \.aui-toggle-visual \{ width: 63px; height: 28px; border-radius: 14px; \}\n    \.aui-toggle-switch \.aui-toggle-visual::after \{ top: 2px; inset-inline-start: 2px; width: 37px; height: 24px; border-radius: 12px; \}\n    \.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ inset-inline-start: 24px; \}/, "the touch size, no colors");
+});
+
+// Right to left (iOS 27.2, List.rtlProbe) the switch is mirrored, off with its knob at the right and on at the left, and a
+// NavigationLink's title is at the right: the knob is placed and moved from the leading edge, the title aligns to it.
+test("right to left a switch is mirrored and a NavigationLink's title is at the leading edge", () => {
+    assert.match(css, /\n\.aui-toggle-switch \.aui-toggle-visual::after \{[^}]*top: 2px; inset-inline-start: 2px;[^}]*transition: inset-inline-start 0\.15s ease;/);
+    assert.match(css, /\n\.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ inset-inline-start: 20px; \}/, "the desktop knob travels 18");
+    assert.doesNotMatch(css, /\.aui-toggle-switch[^{]*toggle-visual::after \{[^}]*(\bleft:|translateX)/, "no physical side or transform left on the switch knob");
+    assert.match(css, /\n\.aui-nav-link \{[^}]*text-align: start;/);
 });
