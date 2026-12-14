@@ -231,3 +231,17 @@ test("a List row's Label with padding or an overlay keeps the row Label's column
     assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(:is\\(:is\\(\\.aui-list:not\\(\\.aui-list-style-sidebar\\)[^{]*\\.aui-nav-split-row\\) \\{\\n\\s+${wrapped}\\n\\s+gap: 16px;\\n\\s+& > :not\\(\\.aui-label-title\\) \\{ flex: none; display: inline-flex; justify-content: center; width: 24px; \\}\\n\\s+& > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`));
     assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-regular\\) :is\\(:is\\([^{]*\\) > \\.aui-list-row:not\\(\\.aui-list-row-selected\\), [^{]*> \\.aui-swipe-row > \\.aui-swipe-content\\) \\{\\n\\s+${wrapped}\\n\\s+& > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`), "the desktop's accent");
 });
+
+// A Label in a frame that keeps it at the leading edge (no padding; no width, or a leading alignment) starts the phone
+// separator at its title, as a row's own Label does: 60 in an inset row, 56 in a plain one, 40 in a DisclosureGroup's
+// child row (iOS 27.2: List.frameLabelProbe).
+test("a List row's Label in a leading frame starts the phone separator at its title", () => {
+    const at = css.indexOf("List.frameLabelProbe");
+    assert.ok(at > 0);
+    const fb = /\.aui-frame-box:is\(:not\(\.aui-fill-width, \.aui-cap-width, \[style\*="width"\]\), \[style\*="--aui-frame-inline: start"\]\):not\(\[style\*="padding"\]\)/.source;
+    const label = /\.aui-label\.aui-label-has-icon/.source;
+    const forms = `> ${fb} > ${label}, > \\.aui-swipe-row > \\.aui-swipe-content > ${fb} > ${label}`;
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(:is\\(\\.aui-list:not\\(\\.aui-list-style-plain, \\.aui-list-style-sidebar\\)[^{]*\\.aui-nav-split-row\\):has\\(${forms}\\)::after \\{ inset-inline-start: 60px; \\}`));
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(\\.aui-list-style-plain[^{]*> \\.aui-list-row:has\\(${forms}\\)::after \\{ inset-inline-start: 56px; \\}`));
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) \\.aui-list:not\\(\\.aui-list-style-sidebar\\) \\.aui-form-disclosure > \\.aui-disclosure-content > :is\\(${fb}:has\\(> ${label}\\), \\.aui-swipe-row:has\\(> \\.aui-swipe-content > ${fb} > ${label}\\)\\)::after \\{ inset-inline-start: 40px; width: calc\\(100cqw - 40px\\); \\}`));
+});
