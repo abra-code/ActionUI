@@ -359,3 +359,14 @@ test("a titled control in a List row puts its control at the trailing edge", () 
     assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${field} > \\.aui-labeled-field:has\\(> \\.aui-picker-segmented\\) \\{\\n\\s+& > \\.aui-field-label \\{ display: none; \\}\\n\\s+& > \\.aui-picker-segmented \\{ flex: 1 1 auto; margin-inline-start: 0; \\}\\n\\s+& > \\.aui-picker-segmented \\.aui-segment \\{ flex: 1 1 0; min-width: 0; \\}`));
     assert.match(block, /\n\s+& > \.aui-picker-segmented \.aui-segment > span \{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/, "many options truncate in their shares");
 });
+
+// An untitled segmented Picker as a List row's content fills a phone row in equal shares and sits at the trailing edge
+// of a desktop row at its own width (iOS 27.2 and macOS 27: List.segUntitledProbe).
+test("an untitled segmented Picker fills a phone List row and trails a desktop one", () => {
+    const at = css.indexOf("List.segUntitledProbe");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("/* radioGroup pickerStyle", at));
+    const holder = /:is\(:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row, [^{]*> \.aui-swipe-row > \.aui-swipe-content\)/.source;
+    assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${holder} > \\.aui-picker-segmented \\{\\n(?:\\s+\\/\\*[^*]*\\*\\/\\n)?\\s+display: flex;\\n\\s+align-self: stretch;\\n\\s+\\.aui-swipe-content > & \\{ flex: 1 1 auto; min-width: 0; \\}\\n\\s+& \\.aui-segment \\{ flex: 1 1 0; min-width: 0; \\}\\n\\s+& \\.aui-segment > span \\{[^}]*text-overflow: ellipsis;`));
+    assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-regular\\) ${holder} > \\.aui-picker-segmented \\{ display: flex; width: fit-content; max-width: 100%; margin-inline-start: auto; \\}`));
+});

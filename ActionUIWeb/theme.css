@@ -3021,6 +3021,19 @@
     /* A title longer than its share ends in an ellipsis, where it ran over its neighbors (many options). */
     & > .aui-picker-segmented .aui-segment > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/* An untitled segmented Picker as a List row's content (iOS 27.2 and macOS 27, measured: List.segUntitledProbe): on a
+   phone it fills the row in equal shares, as the titled one does; on the desktop it goes to the trailing edge at its own
+   width (a desktop row is a block, so the bar becomes a block-level bar of its own width). */
+:where(.aui-size-compact) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-picker-segmented {
+    /* A flex column row stretches it; a sidebar List's row is a block, so it fills as a block; a swipe content is a
+       flex row, so it grows. Equal shares of a bar at its own width cut its widest title. */
+    display: flex;
+    align-self: stretch;
+    .aui-swipe-content > & { flex: 1 1 auto; min-width: 0; }
+    & .aui-segment { flex: 1 1 0; min-width: 0; }
+    & .aui-segment > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+:where(.aui-size-regular) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-picker-segmented { display: flex; width: fit-content; max-width: 100%; margin-inline-start: auto; }
 /* radioGroup pickerStyle: a native <fieldset> of <input type="radio">. The
    options stack in a column, or a row with horizontalRadioGroupLayout. */
 .aui-picker-radio {
