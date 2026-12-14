@@ -397,3 +397,24 @@ test("a view that fills its width fills a List row, with or without swipe action
     assert.match(css, /\n\.aui-list-row > \.aui-cap-width, \.aui-list-row > :is\(\.aui-textfield, \.aui-securefield\) \{ width: 100%; \}/);
     assert.match(css, /\n\.aui-swipe-content > :is\(\.aui-labeled-field:has\(> :is\(select\.aui-picker, \.aui-picker-segmented, \.aui-datepicker, \.aui-colorpicker\)\), \.aui-labeled-content\) \{ flex: 1 1 auto; min-width: 0; \}/, "a titled control spans a swipe row");
 });
+
+// A desktop List with a DisclosureGroup draws an outline, as macOS 27 does: every row's content 9 further in, the
+// chevron 11 before a group's title, children 13 further in at each depth at their leading edge, each a row with the
+// List's line under it, and no line under the List row's last row.
+test("a desktop List with a DisclosureGroup draws an outline", () => {
+    const at = css.indexOf("A desktop List with a DisclosureGroup draws an outline");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("\n}\n", at) + 2);
+    assert.match(block, /\n:where\(\.aui-size-regular\) \{\n/);
+    assert.match(block, /\.aui-list:not\(\.aui-list-style-sidebar\):has\(> \.aui-list-row > \.aui-form-disclosure, [^{]*\{\n\s+&, & > \.aui-list-rows, & > \.aui-list-rows > :where\(\.aui-list-rows\) \{ & > \.aui-list-row \{ padding-inline-start: 19px; \} \}/);
+    assert.match(block, /& > \.aui-disclosure-title::-webkit-details-marker \{ display: none; \}/);
+    assert.match(block, /& > \.aui-disclosure-title::after \{[^}]*inset-inline-start: -10px;[^}]*border-right: 1\.5px solid var\(--aui-color-secondary\);[^}]*rotate\(-45deg\);/);
+    assert.match(block, /&\[open\] > \.aui-disclosure-title::after \{ transform: translateY\(-75%\) rotate\(45deg\); \}/);
+    assert.match(block, /& > \.aui-disclosure-content \{ align-items: flex-start; gap: 0; padding-inline-start: 13px; \}/);
+    assert.match(block, /& > \.aui-disclosure-content > :not\(\.aui-form-disclosure\) \{ position: relative; margin-block: 6px 7px; \}/);
+    assert.match(block, /& > \.aui-disclosure-content > \.aui-swipe-row \{ align-self: stretch; overflow: clip visible; \}/);
+    assert.match(block, /background: var\(--aui-list-separator, var\(--aui-control-border\)\);/);
+    assert.match(block, /\.aui-list-row-selected & > \.aui-disclosure-title::after \{ border-color: currentColor; \}/);
+    assert.match(block, /:is\(\.aui-list-row-no-separator, \.aui-list-style-inset\) & > \.aui-disclosure-content > :not\(\.aui-form-disclosure\)::after \{ content: none; \}/);
+    assert.match(block, /& > \.aui-disclosure-content > :last-child:not\(\.aui-form-disclosure > \.aui-disclosure-content > :not\(:last-child\) \*\) \{\n\s+margin-block-end: 0;/);
+});

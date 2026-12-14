@@ -1759,6 +1759,64 @@
         & > .aui-symbol:not(.aui-symbol-missing) { color: var(--aui-foreground-style, var(--aui-color-accent)); }
     }
 }
+/* A desktop List with a DisclosureGroup draws an outline, as macOS 27 does (measured, actionui-mcp render: a List of
+   Colors with a DisclosureGroup and a nested one): every row's content moves 9 in, making room for the chevron, which
+   sits 11 before a group's title, in the secondary color, pointing to the trailing side when closed and down when open;
+   a group's children are rows of their own, 13 further in at each depth, at their leading edge (a view that fills
+   its width fills the row), each as far apart as the List's rows with the List's line under it, across the row; a
+   title with rows under it has the line under it from its text. The last row of a List row has none: the List row's
+   own line stands for it. The row's paint containment clips the lines to it. A sidebar is left as it was. */
+:where(.aui-size-regular) {
+    .aui-list:not(.aui-list-style-sidebar):has(> .aui-list-row > .aui-form-disclosure, > .aui-list-rows > .aui-list-row > .aui-form-disclosure, > .aui-list-rows > .aui-list-rows > .aui-list-row > .aui-form-disclosure) {
+        &, & > .aui-list-rows, & > .aui-list-rows > :where(.aui-list-rows) { & > .aui-list-row { padding-inline-start: 19px; } }
+    }
+    .aui-list:not(.aui-list-style-sidebar) .aui-form-disclosure {
+        & > .aui-disclosure-title { position: relative; list-style: none; }
+        & > .aui-disclosure-title::-webkit-details-marker { display: none; }
+        & > .aui-disclosure-title::after {
+            content: "";
+            position: absolute;
+            inset-inline-start: -10px;
+            top: 12px; /* the middle of the title's 24-point line */
+            width: 5px;
+            height: 5px;
+            border-right: 1.5px solid var(--aui-color-secondary);
+            border-bottom: 1.5px solid var(--aui-color-secondary);
+            transform: translateY(-50%) rotate(-45deg);
+        }
+        &:dir(rtl) > .aui-disclosure-title::after { transform: translateY(-50%) rotate(135deg); }
+        &[open] > .aui-disclosure-title::after { transform: translateY(-75%) rotate(45deg); }
+        & > .aui-disclosure-content > .aui-form-disclosure > .aui-disclosure-title::after { top: 18px; }
+        & > .aui-disclosure-content { align-items: flex-start; gap: 0; padding-inline-start: 13px; }
+        & > .aui-disclosure-content > :not(.aui-form-disclosure) { position: relative; margin-block: 6px 7px; }
+        /* A child with swipe actions spans the row, as a row does, and clips only across, so its line shows, from its
+           leading edge (iOS's phone rows do the same). An input child (a TextField) cannot draw a line. */
+        & > .aui-disclosure-content > .aui-swipe-row { align-self: stretch; overflow: clip visible; }
+        & > .aui-disclosure-content > .aui-form-disclosure > .aui-disclosure-title { padding-block: 6px 7px; }
+        &[open]:has(> .aui-disclosure-content > *) > .aui-disclosure-title { padding-block-end: 7px; }
+        &[open]:has(> .aui-disclosure-content > *) > .aui-disclosure-title::before,
+        & > .aui-disclosure-content > .aui-form-disclosure > .aui-disclosure-title::before,
+        & > .aui-disclosure-content > :not(.aui-form-disclosure)::after {
+            content: "";
+            position: absolute;
+            bottom: 0;
+            inset-inline: 0 -100vw;
+            height: 1px;
+            background: var(--aui-list-separator, var(--aui-control-border)); /* listRowSeparatorTint, as the List row's */
+        }
+        & > .aui-disclosure-content > :not(.aui-form-disclosure)::after { bottom: -7px; inset-inline-start: -100vw; }
+        /* A selected List row draws its chevrons in its text color; listRowSeparator hidden hides the children's lines too. */
+        .aui-list-row-selected & > .aui-disclosure-title::after { border-color: currentColor; }
+        :is(.aui-list-row-no-separator, .aui-list-style-inset) & > .aui-disclosure-title.aui-disclosure-title::before,
+        :is(.aui-list-row-no-separator, .aui-list-style-inset) & > .aui-disclosure-content > :not(.aui-form-disclosure)::after { content: none; }
+        /* The last row of the List row: no line, and the List row's padding under it. */
+        & > .aui-disclosure-content > :last-child:not(.aui-form-disclosure > .aui-disclosure-content > :not(:last-child) *) {
+            margin-block-end: 0;
+            &::after, &:not([open]:has(> .aui-disclosure-content > *)) > .aui-disclosure-title::before { content: none; }
+            &:not([open]:has(> .aui-disclosure-content > *)) > .aui-disclosure-title { padding-block-end: 0; }
+        }
+    }
+}
 /* Phone: iOS's default List is the inset-grouped one, as a phone Form (measured on iOS 26: disclosure-list-children):
    on the grouped background, its rows on a rounded card 16 in from the edges and 35 from the top and bottom, each row at least 52
    tall with its content 20 in, 15 from top and bottom and centered, 1-point separators from the content's leading edge
