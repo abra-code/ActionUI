@@ -424,8 +424,8 @@ test("a desktop List with a DisclosureGroup draws an outline", () => {
 // List.divSwipeProbe); it was 0 tall in a row and 0 wide in a swipe row.
 test("a Divider that is a List row's content draws a line, vertical on a phone", () => {
     assert.match(css, /\n\.aui-list-row > \.aui-divider, \.aui-swipe-content > \.aui-divider \{ height: 1px; margin-block: 7px; align-self: center; \}\n\.aui-swipe-content > \.aui-divider \{ flex: 1 1 auto; \}\n/);
-    assert.match(css, /\n {4}:is\(\.aui-list-row, :where\(\.aui-list-row > \.aui-swipe-row\) > \.aui-swipe-content\) > \.aui-divider \{ flex: none; align-self: auto; width: 1px; height: 22px; margin-block: 0; \}\n/, "a List row's own swipe row only, not a Form row's or a DisclosureGroup child's");
-    assert.ok(css.indexOf(".aui-swipe-content > .aui-divider { flex: 1 1 auto; }") < css.indexOf(":is(.aui-list-row, :where(.aui-list-row > .aui-swipe-row) > .aui-swipe-content) > .aui-divider { flex: none;"),
+    assert.match(css, /\n {4}:is\(\.aui-list-row, :where\(\.aui-list-row > \.aui-decorated\), :where\(\.aui-list-row > \.aui-swipe-row\) > \.aui-swipe-content, :where\(\.aui-list-row > \.aui-swipe-row > \.aui-swipe-content > \.aui-decorated\)\) > \.aui-divider \{ flex: none; align-self: auto; width: 1px; height: 22px; margin-block: 0; \}\n/, "a List row's own swipe row only, not a Form row's or a DisclosureGroup child's");
+    assert.ok(css.indexOf(".aui-swipe-content > .aui-divider { flex: 1 1 auto; }") < css.indexOf(":is(.aui-list-row, :where(.aui-list-row > .aui-decorated), :where(.aui-list-row > .aui-swipe-row) > .aui-swipe-content, :where(.aui-list-row > .aui-swipe-row > .aui-swipe-content > .aui-decorated)) > .aui-divider { flex: none;"),
         "the phone rule comes after the general one, which it overrides at the same specificity");
 });
 
@@ -459,4 +459,16 @@ test("a Divider among a phone List DisclosureGroup's children is a vertical line
     assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:has\(> \.aui-divider\) \{ box-sizing: border-box; min-height: 22px; \}\n`));
     assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:not\(\.aui-fill-width\):has\(> \.aui-divider\) \{ align-self: auto; \}`));
     assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}\n`));
+});
+
+// A Divider with an overlay or background view in a List row (List.decoDivProbe) drew nothing, its wrapper out of reach
+// of the bare Divider rules: the view now covers the line's own frame, across the row on a desktop (macOS 27), 1 wide and
+// 22 tall on a phone (iOS 27.2), the wrapper taking the row's space; in a swipe row as in a plain row, and as wide as the
+// line in a phone sidebar's row (a block, where the wrapper spanned the row).
+test("a Divider with an overlay or background view in a List row draws its line under the view", () => {
+    const swipe = String.raw`:where\(\.aui-list-row > \.aui-swipe-row\) > \.aui-swipe-content`;
+    assert.match(css, /\n:where\(\.aui-list-row > \.aui-decorated, \.aui-list-row > \.aui-swipe-row > \.aui-swipe-content > \.aui-decorated\) > \.aui-divider \{ height: 1px; margin-block: 0; align-self: center; \}\n/);
+    assert.match(css, new RegExp(String.raw`\n:is\(\.aui-list-row, ${swipe}\) > \.aui-decorated:has\(> \.aui-divider\) \{ margin-block: 7px; \}\n${swipe} > \.aui-decorated:has\(> \.aui-divider\) \{ flex: 1 1 auto; \}\n`), "growing across a swipe row, as the bare Divider does");
+    assert.match(css, /\n {4}:is\(\.aui-list-row, :where\(\.aui-list-row > \.aui-decorated\), :where\(\.aui-list-row > \.aui-swipe-row\) > \.aui-swipe-content, :where\(\.aui-list-row > \.aui-swipe-row > \.aui-swipe-content > \.aui-decorated\)\) > \.aui-divider \{ flex: none;/);
+    assert.match(css, new RegExp(String.raw`\n {4}:is\(\.aui-list-row, ${swipe}\) > \.aui-decorated:has\(> \.aui-divider\) \{ flex: none; width: fit-content; margin-block: 0; \}\n`), "as wide as the line in a phone sidebar's row too");
 });
