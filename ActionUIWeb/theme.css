@@ -2864,6 +2864,9 @@
        the inline accent-color the modifier resolver may set). */
     accent-color: var(--aui-color-accent);
     width: 100%;
+    /* Not the browser's 2 around a range control: a Slider's frame is the width it is offered and 16 tall, the knob at
+       its ends, as on macOS 27 (measured in a VStack 200 wide); with the margin it overflowed its List row or stack by 4. */
+    margin: 0;
     cursor: pointer;
 }
 .aui-slider:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); border-radius: 4px; }

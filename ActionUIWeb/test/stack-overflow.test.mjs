@@ -51,3 +51,13 @@ test("a frame box exports its alignment for the stack it holds", () => {
     const none = build(stack(undefined));
     assert.equal(none.style.getPropertyValue("--aui-frame-inline"), "", "the class rule's center applies");
 });
+
+// A Slider's frame is the width it is offered and 16 tall, as on macOS 27 (measured in a VStack 200 wide): not the
+// browser's 2 around a range control, which with its width of 100% overflowed its List row or stack by 4.
+test("a Slider has no margin, so it fits the width it is offered", () => {
+    const at = css.indexOf("\n.aui-slider {");
+    assert.ok(at > 0);
+    const rule = css.slice(at, css.indexOf("\n}", at));
+    assert.match(rule, /\n {4}width: 100%;\n/);
+    assert.match(rule, /\n {4}margin: 0;\n/);
+});
