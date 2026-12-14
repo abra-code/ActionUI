@@ -479,3 +479,12 @@ test("a decorated Divider among a phone List DisclosureGroup's children is a ver
     const g = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content`;
     assert.match(css, new RegExp(String.raw`\n${g} > \.aui-decorated:not\(\.aui-fill-width\):has\(> \.aui-divider, > \.aui-frame-box > \.aui-divider\) \{ align-self: auto; \} /\* [^\n]*\*/\n${g} > \.aui-decorated > \.aui-divider \{ width: 1px; height: 22px; \}\n`));
 });
+
+// A phone List DisclosureGroup's child row with no text (a Divider or a Color, also framed or decorated) has its line from
+// the List row's content edge up to three groups deep, as iOS draws it (iOS 27.2: List.dgSepProbe, from 36 one or two groups deep).
+test("a phone List group's child row with no text has its line from the List row's content edge", () => {
+    const p = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-list-row > \.aui-form-disclosure > \.aui-disclosure-content`;
+    const level = String.raw` > \.aui-form-disclosure > \.aui-disclosure-content`;
+    const textless = String.raw` > :is\(\.aui-divider, \.aui-shape, \.aui-frame-box:has\(> :is\(\.aui-divider, \.aui-shape\)\), \.aui-decorated:has\(> :is\(\.aui-divider, \.aui-shape\)\), \.aui-decorated:has\(> \.aui-frame-box > :is\(\.aui-divider, \.aui-shape\)\)\)::after`;
+    [20, 40, 60].forEach((inset, depth) => assert.match(css, new RegExp(String.raw`\n${p}${level.repeat(depth)}${textless} \{ inset-inline-start: -${inset}px; width: calc\(100cqw \+ ${inset}px\); \}\n`)));
+});
