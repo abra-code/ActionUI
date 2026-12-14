@@ -79,7 +79,7 @@ test("the phone rules: the inset-grouped look by default, insets as row margins,
 
 test("the phone window is iOS's systemBackground, white or black, and a plain List draws on it", () => {
     assert.match(css, /:where\(\.aui-size-compact\) \{ --aui-window-background: #ffffff; \}\n@media \(prefers-color-scheme: dark\) \{\n    :where\(\.aui-size-compact\) \{ --aui-window-background: #000000; \}\n\}/);
-    assert.match(css, /\.aui-list\.aui-list\.aui-list-style-plain \{ border: none; border-radius: 0; overflow-y: auto; background: var\(--aui-window-background\); \}/);
+    assert.match(css, /\.aui-list\.aui-list\.aui-list-style-plain \{ border: none; border-radius: 0; overflow-y: auto; background: var\(--aui-window-background\); --aui-swipe-rest: var\(--aui-window-background\); \}/);
 });
 
 // iOS 27.2 (List.disclosureProbe): a DisclosureGroup row's title and children are separated as the List's rows, each line
@@ -185,4 +185,13 @@ test("a phone swipe row is as tall as a plain row, and its Label lines up", () =
     assert.match(css, new RegExp(`:where\\(\\.aui-size-compact\\) :is\\(${rows}, ${rows} > \\.aui-swipe-row > \\.aui-swipe-content, \\.aui-nav-split[^{]*\\) > \\.aui-label\\.aui-label-has-icon > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`), "the accent icon");
     assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${rows} > \\.aui-swipe-row \\{ margin-block: -3px; \\}\\n:where\\(\\.aui-size-compact\\) ${rows} > \\.aui-swipe-row > \\.aui-swipe-content \\{ padding-block: 3px; \\}`));
     assert.match(css, /\.aui-swipe-content \{[^}]*min-height: 28px;/, "the pill's floor is unchanged");
+});
+
+// A closed swipe row's content is opaque, to hide its actions, in the color of the surface its row is on: a phone
+// inset List's card, a phone plain List's window, the control color elsewhere (it was the control color everywhere,
+// one step off the card in dark mode and a band on a dark plain List).
+test("a closed phone swipe row is the color of its List's rows, also in dark mode", () => {
+    assert.match(css, /\.aui-swipe-content \{[^}]*background: var\(--aui-swipe-fill, var\(--aui-swipe-rest, var\(--aui-control-background\)\)\);/);
+    assert.match(css, /\.aui-list\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) \{[^}]*--aui-swipe-rest: var\(--aui-grouped-card\);/);
+    assert.match(css, /\.aui-list\.aui-list\.aui-list-style-plain \{[^}]*--aui-swipe-rest: var\(--aui-window-background\); \}/);
 });

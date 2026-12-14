@@ -290,7 +290,7 @@ test("a selected row's swipe content takes the highlight from the nearest row", 
     assert.match(css, /\n\.aui-list-row-selected, \.aui-list-subrow-selected \{ --aui-swipe-fill: var\(--aui-color-accent\); \}\n/);
     assert.match(css, /\n\.aui-list-row:not\(\.aui-list-row-selected\) \{ --aui-swipe-fill: initial; \}\n/);
     const content = css.slice(css.indexOf("\n.aui-swipe-content {"));
-    assert.match(content.slice(0, content.indexOf("}")), /background: var\(--aui-swipe-fill, var\(--aui-control-background\)\);/);
+    assert.match(content.slice(0, content.indexOf("}")), /background: var\(--aui-swipe-fill, var\(--aui-swipe-rest, var\(--aui-control-background\)\)\);/);
 });
 
 // A selectable List inside a row of another: a click or a key on one of its rows is that List's, and bubbling on, it

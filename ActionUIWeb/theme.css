@@ -1735,6 +1735,7 @@
         border-radius: 0;
         background: var(--aui-grouped-background);
         overflow-y: auto;
+        --aui-swipe-rest: var(--aui-grouped-card); /* a closed swipe row is the card's color, also in dark mode */
     }
     :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row {
         position: relative;
@@ -1818,7 +1819,7 @@
     .aui-form .aui-form-disclosure.aui-form-row[open]:has(> .aui-disclosure-content > *)::after { display: none; }
     /* A plain List (measured on iOS 27.2, iPhone 18 Pro: List.plainProbe): no box, full-width rows at least 52 tall, the
        content 16 in, and a separator under every row, the last one's included, 16 from both edges. */
-    .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; background: var(--aui-window-background); }
+    .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; background: var(--aui-window-background); --aui-swipe-rest: var(--aui-window-background); }
     :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row {
         position: relative;
         content-visibility: visible;
@@ -1909,8 +1910,9 @@
        a row taller than STACK_MIN_HEIGHT switches to the stacked icon-circle + label
        layout (SwipeActionsModifier.js toggles .aui-swipe-stacked). */
     min-height: 28px;
-    /* Opaque, so the actions hide when closed; in a selected row, the row's highlight (below). */
-    background: var(--aui-swipe-fill, var(--aui-control-background));
+    /* Opaque, so the actions hide when closed: the surface the row is on (--aui-swipe-rest, which a phone List sets to
+       its rows' color), and in a selected row the row's highlight (below). */
+    background: var(--aui-swipe-fill, var(--aui-swipe-rest, var(--aui-control-background)));
     touch-action: pan-y;       /* let vertical list scroll through; we own the horizontal axis */
 }
 /* A selected List row's swipe content shows the row's highlight, as on iOS: opaque, it hid the highlight behind it.
