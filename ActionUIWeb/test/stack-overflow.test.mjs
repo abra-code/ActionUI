@@ -61,3 +61,32 @@ test("a Slider has no margin, so it fits the width it is offered", () => {
     assert.match(rule, /\n {4}width: 100%;\n/);
     assert.match(rule, /\n {4}margin: 0;\n/);
 });
+
+// A Divider behind padding or an overlay or background view fills across its stack as a bare one does (macOS 27: a
+// padded one spans its VStack inset by the padding, a background colors the line across a VStack and down an HStack):
+// the stack expands, and the wrapper stretches with the line inside it. A frame width of its own keeps it from filling.
+test("a Divider behind padding or an overlay or background view fills across its stack", () => {
+    const red = { type: "Color", id: 90, properties: { color: "red" } };
+    const vstack = (divider) => build({ type: "VStack", id: 1, children: [{ type: "Text", id: 2, properties: { text: "Above" } }, divider] });
+    const has = (node, name) => node.classList.contains(name);
+    assert.ok(has(vstack({ type: "Divider", id: 3, properties: { padding: 8 } }), "aui-expands-w"), "a padded Divider");
+    assert.ok(has(vstack({ type: "Divider", id: 3, background: red }), "aui-expands-w"), "a Divider with a background view");
+    assert.ok(has(vstack({ type: "Divider", id: 3, properties: { padding: 8 }, overlay: red }), "aui-expands-w"), "both");
+    assert.ok(!has(vstack({ type: "Divider", id: 3, properties: { frame: { width: 100 } }, background: red }), "aui-expands-w"),
+        "a frame width of its own");
+    // A frame height of its own in a VStack still fills across (macOS 27: a 9-tall band across the VStack).
+    assert.ok(has(vstack({ type: "Divider", id: 3, properties: { frame: { height: 9 } }, background: red }), "aui-expands-w"),
+        "a frame height of its own in a VStack");
+    const hstack = build({ type: "HStack", id: 1, children: [{ type: "Text", id: 2, properties: { text: "L" } },
+        { type: "Divider", id: 3, background: red }] });
+    assert.ok(has(hstack, "aui-expands-h") && !has(hstack, "aui-expands-w"), "down an HStack");
+    // It shares a VStack's height as a bare Divider's HStack does (macOS 27: 30 and 30 of 60 beside a Color).
+    assert.ok(has(hstack, "aui-fills-height-by-dividers"), "an HStack that fills its height through such a Divider");
+    // The wrapper stretches across unless the frame sets its size across the stack (a width in a VStack, a height in an
+    // HStack), also in a Group.
+    assert.match(css, /\n\.aui-vstack > \.aui-decorated:has\(> \.aui-divider, > \.aui-frame-box:not\(\[style\^="width"\], \[style\*=" width"\]\) > \.aui-divider\),\n\.aui-vstack > \.aui-group > \.aui-decorated:has\(> \.aui-divider, > \.aui-frame-box:not\(\[style\^="width"\], \[style\*=" width"\]\) > \.aui-divider\) \{ align-self: stretch; \}\n/);
+    assert.match(css, /\n\.aui-hstack > \.aui-decorated:has\(> \.aui-divider, > \.aui-frame-box:not\(\[style\^="height"\], \[style\*=" height"\]\) > \.aui-divider\),\n\.aui-hstack > \.aui-group > \.aui-decorated:has\(> \.aui-divider, > \.aui-frame-box:not\(\[style\^="height"\], \[style\*=" height"\]\) > \.aui-divider\) \{ align-self: stretch; \}\n/);
+    assert.match(css, /\n\.aui-vstack > \.aui-decorated > \.aui-divider, \.aui-vstack > \.aui-decorated > \.aui-frame-box > \.aui-divider,\n\.aui-vstack > \.aui-group > \.aui-decorated > \.aui-divider, \.aui-vstack > \.aui-group > \.aui-decorated > \.aui-frame-box > \.aui-divider \{ height: 1px; justify-self: stretch; \}\n/);
+    assert.match(css, /\n\.aui-hstack > \.aui-decorated > \.aui-divider, \.aui-hstack > \.aui-decorated > \.aui-frame-box > \.aui-divider,\n\.aui-hstack > \.aui-group > \.aui-decorated > \.aui-divider, \.aui-hstack > \.aui-group > \.aui-decorated > \.aui-frame-box > \.aui-divider \{ width: 1px; align-self: stretch; \}\n/);
+    assert.match(css, /\n\.aui-vstack > \.aui-group > \.aui-frame-box:has\(> \.aui-divider\), \.aui-hstack > \.aui-group > \.aui-frame-box:has\(> \.aui-divider\) \{ align-self: stretch; \}\n/);
+});

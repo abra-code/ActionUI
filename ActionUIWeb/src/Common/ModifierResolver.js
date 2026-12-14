@@ -694,11 +694,28 @@ export function expansionOf(child, parentAxis) {
         return [parentAxis === StackAxis.Vertical, parentAxis === StackAxis.Horizontal];
     }
     const shape = c.contains("aui-shape");
+    // A Divider behind padding or an overlay or background view fills across its stack too (macOS 27: a padded one
+    // spans its VStack, a background colors the line across it).
+    const across = parentAxis !== null && dividerFillsAcross(child, parentAxis);
     const width = (shape && !child.style.width) || c.contains("aui-fill-width") || c.contains("aui-cap-width")
-        || c.contains("aui-expands-w");
+        || c.contains("aui-expands-w") || (across && parentAxis === StackAxis.Vertical);
     const height = (shape && !child.style.height) || c.contains("aui-fill-height") || c.contains("aui-cap-height")
-        || c.contains("aui-expands-h");
+        || c.contains("aui-expands-h") || (across && parentAxis === StackAxis.Horizontal);
     return [width, height];
+}
+
+// Whether `child` shows a Divider that fills across a stack of `parentAxis`: the Divider in an overlay or background
+// view's wrapper, or in a frame box that sets no width (in a VStack; no height in an HStack) of its own, or both.
+function dividerFillsAcross(child, parentAxis) {
+    let node = child;
+    if (node.classList?.contains("aui-decorated")) node = node.auiCarrier;
+    if (node && node !== child && node.classList?.contains("aui-divider")) return true;
+    if (!node?.classList?.contains("aui-frame-box")) return false;
+    const { content, properties = {} } = node.auiBoxPass ?? {};
+    if (!content?.classList?.contains("aui-divider")) return false;
+    const frame = typeof properties.frame === "object" && properties.frame !== null ? properties.frame : {};
+    const sizes = parentAxis === StackAxis.Vertical ? [frame.width, frame.maxWidth] : [frame.height, frame.maxHeight];
+    return sizes.every((size) => size === undefined);
 }
 
 // A stack or ZStack expands in an axis when one of its children does, as in SwiftUI (a VStack
@@ -745,9 +762,11 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     if (node.classList.contains("aui-lazyhstack")) width = false;
     // An HStack that fills its height only through its Dividers takes an even share of a VStack's height with its
     // content as its minimum, as SwiftUI shares it (measured on macOS: divider-hstack-height, 30 and 30 of 60 beside a
-    // Color), where a flex basis of its content would add the content to its share (theme.css).
+    // Color), where a flex basis of its content would add the content to its share (theme.css). A padded Divider or one
+    // with a background view counts as one (macOS 27: 30 and 30 of 60 too).
     if (height && axis === StackAxis.Horizontal
-        && children.every((child) => child.classList?.contains("aui-divider") || !expansionOf(child, axis)[1])) {
+        && children.every((child) => child.classList?.contains("aui-divider") || dividerFillsAcross(child, axis)
+            || !expansionOf(child, axis)[1])) {
         markClass(node, "aui-fills-height-by-dividers");
     }
     const along = (a) => (a === "w" ? axis === StackAxis.Horizontal : axis === StackAxis.Vertical);

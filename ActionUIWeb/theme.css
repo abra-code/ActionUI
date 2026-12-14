@@ -330,9 +330,21 @@
 .aui-frame-box > .aui-image, .aui-frame-box > .aui-async-image { place-self: stretch; }
 /* A Divider keeps its 1 px rule and its stretch across the stack through a frame box (padding
    around a Divider): the .aui-vstack > .aui-divider rules above do not reach it there. */
-.aui-vstack > .aui-frame-box:has(> .aui-divider), .aui-hstack > .aui-frame-box:has(> .aui-divider) { align-self: stretch; }
-.aui-vstack > .aui-frame-box > .aui-divider { height: 1px; justify-self: stretch; }
-.aui-hstack > .aui-frame-box > .aui-divider { width: 1px; align-self: stretch; }
+.aui-vstack > .aui-frame-box:has(> .aui-divider), .aui-hstack > .aui-frame-box:has(> .aui-divider),
+.aui-vstack > .aui-group > .aui-frame-box:has(> .aui-divider), .aui-hstack > .aui-group > .aui-frame-box:has(> .aui-divider) { align-self: stretch; }
+.aui-vstack > .aui-frame-box > .aui-divider, .aui-vstack > .aui-group > .aui-frame-box > .aui-divider { height: 1px; justify-self: stretch; }
+.aui-hstack > .aui-frame-box > .aui-divider, .aui-hstack > .aui-group > .aui-frame-box > .aui-divider { width: 1px; align-self: stretch; }
+/* The same through an overlay or background view's wrapper, around the Divider or its frame box (the wrapper stretches
+   across, unless the frame sets its size across the stack): the view covers the line, as on macOS 27 (a background colors
+   the 1-point line across a VStack, down an HStack; a frame height of 9 in a VStack colors a 9-tall band across it). */
+.aui-vstack > .aui-decorated:has(> .aui-divider, > .aui-frame-box:not([style^="width"], [style*=" width"]) > .aui-divider),
+.aui-vstack > .aui-group > .aui-decorated:has(> .aui-divider, > .aui-frame-box:not([style^="width"], [style*=" width"]) > .aui-divider) { align-self: stretch; }
+.aui-hstack > .aui-decorated:has(> .aui-divider, > .aui-frame-box:not([style^="height"], [style*=" height"]) > .aui-divider),
+.aui-hstack > .aui-group > .aui-decorated:has(> .aui-divider, > .aui-frame-box:not([style^="height"], [style*=" height"]) > .aui-divider) { align-self: stretch; }
+.aui-vstack > .aui-decorated > .aui-divider, .aui-vstack > .aui-decorated > .aui-frame-box > .aui-divider,
+.aui-vstack > .aui-group > .aui-decorated > .aui-divider, .aui-vstack > .aui-group > .aui-decorated > .aui-frame-box > .aui-divider { height: 1px; justify-self: stretch; }
+.aui-hstack > .aui-decorated > .aui-divider, .aui-hstack > .aui-decorated > .aui-frame-box > .aui-divider,
+.aui-hstack > .aui-group > .aui-decorated > .aui-divider, .aui-hstack > .aui-group > .aui-decorated > .aui-frame-box > .aui-divider { width: 1px; align-self: stretch; }
 /* Expansion (ModifierResolver markExpansion, wrapWithFrameBox): a stack whose child fills an
    axis, or a frame box around such content, grows along its stack's axis and stretches across
    it, as a filling view does; in a frame box or a ZStack it fills that axis. The flex basis is
