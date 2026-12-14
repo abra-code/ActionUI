@@ -137,8 +137,8 @@ test("a phone row's Label lines its title up 40 in, the icon centered in a 24 co
     assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon \\{ gap: 16px; \\}`));
     assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon > :not\\(\\.aui-label-title\\) \\{\\n\\s+flex: none;\\n\\s+display: inline-flex;\\n\\s+justify-content: center;\\n\\s+width: 24px;`));
     assert.match(block, new RegExp(`${both}:has\\(> \\.aui-label\\.aui-label-has-icon\\)::after \\{ inset-inline-start: 60px; \\}`));
-    // A symbol icon in the accent color, unless the Label has a color of its own (foregroundStyle; not a background color).
-    assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon:not\\(\\[style\\^="color:"\\], \\[style\\*=" color:"\\]\\) > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-color-accent\\); \\}`));
+    // A symbol icon in the accent color, unless a foregroundStyle on the Label or above it colors it (not a background color).
+    assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`));
 });
 
 // A List scrolls its rows when they are taller than it, as on macOS (and on a phone, whose rule sets overflow-y auto);
@@ -164,4 +164,14 @@ test("a disabled NavigationLink on a phone is drawn at half opacity", () => {
 // the bottom of its focus ring.
 test("a focused phone List row is drawn above the rows around it", () => {
     assert.match(css, /\n    :is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\), [^{]*\) > \.aui-list-row:focus-visible \{ z-index: 1; \}/);
+});
+
+// A foregroundStyle on a Section, a List or anything around them colors the Section headers and a phone List Label's
+// icons, as SwiftUI's environment does (iOS 27.2 and macOS 27); without one they keep the secondary gray and the accent.
+test("a foregroundStyle above a Section header or a phone Label icon colors it", () => {
+    assert.match(css, /\n:is\(\[style\^="color:"\], \[style\*=" color:"\]\) \{ --aui-foreground-style: currentColor; \}\n\.aui-section-header \{\n\s+color: var\(--aui-foreground-style, var\(--aui-color-secondary\)\);/);
+    assert.equal(css.match(/color: var\(--aui-foreground-style, var\(--aui-secondary\)\);/g)?.length, 3, "the phone Form, inset List and plain List headers");
+    assert.doesNotMatch(css, /\.aui-section-header[^{}]*\{[^}]*color: var\(--aui-(color-)?secondary\);/, "no Section header keeps a fixed gray");
+    // An inline color on the host page above the window is none of the window's, and weighs less than a root view's own.
+    assert.match(css, /\n:where\(\.aui-window, \.aui-window-overlays\) \{ --aui-foreground-style: initial; \}/);
 });

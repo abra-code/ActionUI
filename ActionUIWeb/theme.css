@@ -199,6 +199,10 @@
     color-scheme: light dark;
 }
 .aui-window-overlays *, .aui-window-overlays *::before, .aui-window-overlays *::after { box-sizing: inherit; }
+/* An inline color on the host page above the window is no foregroundStyle (--aui-foreground-style, under Section): the
+   window and its layer drop it, weighing nothing, so a foregroundStyle on the root view (the window's node) still
+   publishes. */
+:where(.aui-window, .aui-window-overlays) { --aui-foreground-style: initial; }
 
 /* ---- layout ---- */
 
@@ -700,8 +704,13 @@
 /* Section: an optional header label above the rows, styled like a section
    label (small, secondary, semibold — the Material titleSmall analog). */
 .aui-section { align-items: flex-start; }
+/* A foregroundStyle colors what SwiftUI draws in its own color below it: a Section's header and, on a phone, a List
+   Label's icon (iOS 27.2 and macOS 27, measured with the style on a Section, a List and a stack around a List). Only
+   foregroundStyle sets an inline color (ModifierResolver), so an element with one publishes it, as currentColor, which
+   resolves where it is used to the inherited color; those rules fall back to their own color without one. */
+:is([style^="color:"], [style*=" color:"]) { --aui-foreground-style: currentColor; }
 .aui-section-header {
-    color: var(--aui-color-secondary);
+    color: var(--aui-foreground-style, var(--aui-color-secondary));
     font-size: 11px;
     font-weight: 600;
     padding: 8px 0 4px;
@@ -867,7 +876,7 @@
         margin: 0;
         min-height: 24.67px;
         padding: 0 0 9px;
-        color: var(--aui-secondary);
+        color: var(--aui-foreground-style, var(--aui-secondary));
         font-size: 17px;
         line-height: 22px;
         font-weight: 600;
@@ -1764,7 +1773,7 @@
         margin: 27px 16px 0;
         padding: 0 20px 9px;
         border: none;
-        color: var(--aui-secondary);
+        color: var(--aui-foreground-style, var(--aui-secondary));
         font-size: 17px;
         line-height: 22px;
         font-weight: 600;
@@ -1837,7 +1846,7 @@
         margin: 21px 0 0;
         padding: 10.33px 16px 8px; /* a 22-point line's baseline is about 5 above its bottom */
         border: none;
-        color: var(--aui-secondary);
+        color: var(--aui-foreground-style, var(--aui-secondary));
         font-size: 17px;
         line-height: 22px;
         font-weight: 600;
@@ -2287,9 +2296,9 @@
 /* A Label that is a phone row's content (iOS 27.2, iPhone 18 Pro: List.labelProbe, icons 10 to 40 wide): its icon is
    centered in a column 24 wide at the content's leading edge, wider ones spilling out on both sides, and its title
    starts 40 in, so the titles of a List line up; the row's separator starts at the title. A row of other content keeps
-   its separator at the content's edge. A symbol icon is in the accent color, unless the Label has a color of its own
-   (foregroundStyle) or is the debug placeholder for a missing symbol (red). In the inset List and a split's rows (a
-   plain List is unmeasured). */
+   its separator at the content's edge. A symbol icon is in the accent color, unless a foregroundStyle on the Label or
+   above it colors it (--aui-foreground-style) or it is the debug placeholder for a missing symbol (red). In the inset
+   List and a split's rows (a plain List is unmeasured). */
 :where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row) > .aui-label.aui-label-has-icon { gap: 16px; }
 :where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row) > .aui-label.aui-label-has-icon > :not(.aui-label-title) {
     flex: none;
@@ -2297,7 +2306,7 @@
     justify-content: center;
     width: 24px;
 }
-:where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row) > .aui-label.aui-label-has-icon:not([style^="color:"], [style*=" color:"]) > .aui-symbol:not(.aui-symbol-missing) { color: var(--aui-color-accent); }
+:where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row) > .aui-label.aui-label-has-icon > .aui-symbol:not(.aui-symbol-missing) { color: var(--aui-foreground-style, var(--aui-color-accent)); }
 :where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row):has(> .aui-label.aui-label-has-icon)::after { inset-inline-start: 60px; }
 /* Back affordance: only in compact detail mode (the iOS back-to-sidebar gesture). */
 .aui-nav-split-back {

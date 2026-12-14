@@ -77,7 +77,7 @@ test("a header in the first group is 9.33 from the top, and is drawn as iOS 27 d
     ] });
     assert.equal(after.style.getPropertyValue("--aui-form-phone-rows"), "9.33px min-content min-content minmax(0, 35px)");
     assert.equal(after.children[0].style.getPropertyValue("--aui-form-card"), "", "an empty Section draws no card");
-    assert.match(css, /\.aui-section-header\.aui-section-header\.aui-section-header \{[^}]*min-height: 24\.67px;\n\s+padding: 0 0 9px;\n\s+color: var\(--aui-secondary\);\n\s+font-size: 17px;\n\s+line-height: 22px;\n\s+font-weight: 600;\n\s+overflow-wrap: anywhere;/);
+    assert.match(css, /\.aui-section-header\.aui-section-header\.aui-section-header \{[^}]*min-height: 24\.67px;\n\s+padding: 0 0 9px;\n\s+color: var\(--aui-foreground-style, var\(--aui-secondary\)\);\n\s+font-size: 17px;\n\s+line-height: 22px;\n\s+font-weight: 600;\n\s+overflow-wrap: anywhere;/);
 });
 
 test("a row of a set height under 22 gets the margins that make it 52; others keep 15 and a minimum height", () => {
