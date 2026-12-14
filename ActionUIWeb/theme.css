@@ -2984,6 +2984,32 @@
     .aui-form .aui-labeled-field.aui-form-row:has(> select.aui-picker) > .aui-field-label { white-space: normal; }
 }
 
+/* A titled menu Picker, DatePicker or ColorPicker as a List row's content (iOS 27.2: List.controlRowsProbe; macOS 27
+   the same, measured): its title at the row's leading edge and the control at the trailing edge, at its own width. On a
+   phone the Picker is drawn as in a Form row: its value and chevrons in the secondary color, with no box. On the desktop
+   a LabeledContent's value goes to the trailing edge too, in the secondary color, as on a phone everywhere; outside a
+   List macOS keeps it beside its title. */
+:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-field:has(> :is(select.aui-picker, .aui-datepicker, .aui-colorpicker)) { align-self: stretch; }
+:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-field > :is(select.aui-picker, .aui-datepicker, .aui-colorpicker) { flex: 0 1 auto; margin-inline-start: auto; }
+/* A long title wraps and leaves the control its width, as on macOS 27 (measured, actionui-mcp render) and as the phone Form
+   row does; on one line it squeezed the control to nothing. */
+:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-field:has(> :is(select.aui-picker, .aui-datepicker, .aui-colorpicker)) > .aui-field-label { flex: 1 1 0; white-space: normal; }
+:where(.aui-size-compact) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-field > select.aui-picker {
+    padding-inline-end: 0;
+    border: none;
+    background-color: transparent;
+    color: var(--aui-foreground-secondary);
+    text-align: end;
+}
+:where(.aui-size-regular) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-content {
+    & > .aui-labeled-content-title + *, & > .aui-labeled-content-title + .aui-group > :first-child { margin-inline-start: auto; }
+    & > .aui-text, & > .aui-group > .aui-text, & > .aui-labeled-content-body > .aui-text { color: var(--aui-foreground-secondary); }
+    /* A selected row's value stays white with its title. */
+    :is(.aui-list-row-selected, .aui-list-row-selected > .aui-swipe-row > .aui-swipe-content) > & {
+        & > .aui-text, & > .aui-group > .aui-text, & > .aui-labeled-content-body > .aui-text { color: inherit; }
+    }
+}
+
 /* radioGroup pickerStyle: a native <fieldset> of <input type="radio">. The
    options stack in a column, or a row with horizontalRadioGroupLayout. */
 .aui-picker-radio {

@@ -335,3 +335,21 @@ test("a desktop List row's padded content sits at its leading edge", () => {
     assert.match(css, new RegExp(`\\n\\.aui-list-row > :is\\(\\.aui-frame-box, \\.aui-decorated\\):not\\(\\.aui-expands-w, \\.aui-fill-width, \\.aui-cap-width, :has\\(> ${fills}, > \\.aui-frame-box:not\\(\\[style\\^="width"\\], \\[style\\*=" width"\\]\\) > ${fills}\\)\\) \\{ width: fit-content; \\}`));
     assert.match(css, /\n\.aui-list-row > \.aui-frame-box > :is\(\.aui-labeled-field, \.aui-labeled-content, \.aui-progress\),\n\.aui-list-row > \.aui-decorated > \.aui-frame-box > :is\(\.aui-labeled-field, \.aui-labeled-content, \.aui-progress\) \{ justify-self: stretch; \}/);
 });
+
+// A titled menu Picker, DatePicker or ColorPicker as a List row's content has its title at the leading edge and the
+// control at the trailing edge, at both sizes (iOS 27.2: List.controlRowsProbe; macOS 27 the same); a phone Picker is
+// drawn as in a Form row, and a desktop LabeledContent's value goes to the trailing edge in the secondary color.
+test("a titled control in a List row puts its control at the trailing edge", () => {
+    const at = css.indexOf("List.controlRowsProbe");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("/* radioGroup pickerStyle", at));
+    const holder = /:is\(:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row, [^{]*> \.aui-swipe-row > \.aui-swipe-content\)/.source;
+    const controls = /:is\(select\.aui-picker, \.aui-datepicker, \.aui-colorpicker\)/.source;
+    assert.match(block, new RegExp(`\\n${holder} > \\.aui-labeled-field:has\\(> ${controls}\\) \\{ align-self: stretch; \\}`));
+    assert.match(block, new RegExp(`\\n${holder} > \\.aui-labeled-field > ${controls} \\{ flex: 0 1 auto; margin-inline-start: auto; \\}`));
+    // A long title wraps beside the control (macOS 27: the control keeps its width), and a selected row's value stays white.
+    assert.match(block, new RegExp(`\\n${holder} > \\.aui-labeled-field:has\\(> ${controls}\\) > \\.aui-field-label \\{ flex: 1 1 0; white-space: normal; \\}`));
+    assert.match(block, /\n\s+:is\(\.aui-list-row-selected, \.aui-list-row-selected > \.aui-swipe-row > \.aui-swipe-content\) > & \{\n\s+& > \.aui-text, [^\n]*\{ color: inherit; \}/);
+    assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${holder} > \\.aui-labeled-field > select\\.aui-picker \\{[^}]*border: none;[^}]*color: var\\(--aui-foreground-secondary\\);`));
+    assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-regular\\) ${holder} > \\.aui-labeled-content \\{\\n\\s+& > \\.aui-labeled-content-title \\+ \\*, [^\\n]*\\{ margin-inline-start: auto; \\}\\n\\s+& > \\.aui-text, [^\\n]*\\{ color: var\\(--aui-foreground-secondary\\); \\}`));
+});
