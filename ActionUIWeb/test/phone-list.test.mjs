@@ -113,7 +113,7 @@ test("on a phone a plain List's rows are drawn as on iOS 27", () => {
     assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row\.aui-list-row \{[^}]*min-height: 52px;\n\s+padding: 15px 16px;/);
     assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{[^}]*inset: auto 16px 0;\n\s+height: 1px;\n\s+background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
     // The last row of a card (List.js markListRows), or of a List of data rows; not in a plain List.
-    assert.match(phone, /:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:is\(:is\(\.aui-list > :last-child, \.aui-list-row-card-last\):not\(:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \*\), \.aui-list-row-no-separator, \.aui-list-row-before-selected,/);
+    assert.match(phone, /:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:is\(:is\(\.aui-list > :last-child, \.aui-list-row-card-last\):not\(:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \*\), \.aui-list-row-no-separator, \.aui-list-row-before-selected[,)]/);
 });
 
 test("on a phone an inset List's card has iOS 27's 26-point corners, so a one-row List is a capsule", () => {

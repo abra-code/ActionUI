@@ -488,3 +488,21 @@ test("a phone List group's child row with no text has its line from the List row
     const textless = String.raw` > :is\(\.aui-divider, \.aui-shape, \.aui-frame-box:has\(> :is\(\.aui-divider, \.aui-shape\)\), \.aui-decorated:has\(> :is\(\.aui-divider, \.aui-shape\)\), \.aui-decorated:has\(> \.aui-frame-box > :is\(\.aui-divider, \.aui-shape\)\)\)::after`;
     [20, 40, 60].forEach((inset, depth) => assert.match(css, new RegExp(String.raw`\n${p}${level.repeat(depth)}${textless} \{ inset-inline-start: -${inset}px; width: calc\(100cqw \+ ${inset}px\); \}\n`)));
 });
+
+// The rule that hides a group's bottom lines finds the List row above a selected row or title by its class (List.js
+// marks it), with no :has() on the row: a :has() there made WebKit (macOS 27.2) skip the :not() exception for the rows
+// that follow a nested group when it resolved the style afresh, so the line under the nested group's last child was
+// hidden (iOS 27.2 draws it: List.dgSepProbe, from 76 two levels deep).
+test("the rule hiding a List group's bottom lines puts no :has() on the List row", () => {
+    const at = css.indexOf("title, and of a nested group above a selected child or title.");
+    assert.ok(at > 0);
+    const rule = css.slice(at, css.indexOf("{ display: none; }", at));
+    const rows = String.raw`:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row`;
+    for (const tail of [String.raw` > \.aui-form-disclosure :is\(\.aui-form-disclosure > \.aui-disclosure-content\) > :last-child:not\(\.aui-form, \.aui-disclosure-content > :not\(:last-child\) \*\)::after,`,
+        String.raw` > \.aui-form-disclosure \.aui-form-disclosure:last-child:not\(\[open\]:has\(> \.aui-disclosure-content > \*\), \.aui-disclosure-content > :not\(:last-child\) \*\) > \.aui-disclosure-title::before,`]) {
+        assert.match(rule, new RegExp(String.raw`\n *${rows}:is\([^\n]*\.aui-list-row-before-selected\)${tail}\n`));
+    }
+    const rowLines = rule.split("\n").filter((l) => l.includes(" > .aui-list-row"));
+    assert.equal(rowLines.length, 2);
+    for (const line of rowLines) assert.ok(!line.slice(0, line.indexOf(" > .aui-form-disclosure")).includes(":has("), line);
+});
