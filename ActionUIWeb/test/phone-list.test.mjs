@@ -128,17 +128,21 @@ test("on a phone an inset List's card has iOS 27's 26-point corners, so a one-ro
 });
 
 // A Label that is a phone row's content (iOS 27.2, iPhone 18 Pro: List.labelProbe): its icon centered in a column 24
-// wide, its title 40 in, the row's separator from the title; in the inset List and a selection-driven split's rows.
+// wide, its title 40 in, the row's separator from the title; in the inset and the plain List's rows, a List
+// DisclosureGroup's child rows and a selection-driven split's rows.
 test("a phone row's Label lines its title up 40 in, the icon centered in a 24 column, the separator from the title", () => {
     const at = css.indexOf("List.labelProbe");
     assert.ok(at > 0);
     const block = css.slice(at, css.indexOf("/* Back affordance", at));
     const both = /:where\(\.aui-size-compact\) :is\(:is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)[^{]*\.aui-nav-split-sidebar\[role="listbox"\] > \.aui-nav-split-row\)/.source;
-    assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon \\{ gap: 16px; \\}`));
-    assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon > :not\\(\\.aui-label-title\\) \\{\\n\\s+flex: none;\\n\\s+display: inline-flex;\\n\\s+justify-content: center;\\n\\s+width: 24px;`));
+    // The Label rules' holders: an inset or plain List row, a List DisclosureGroup's child stack, the swipe content in
+    // either, and a split's row.
+    const holders = /:where\(\.aui-size-compact\) :is\(:is\(:is\(\.aui-list:not\(\.aui-list-style-sidebar\)[^{]*?\) > \.aui-list-row, \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content\), [^{]*\.aui-nav-split-sidebar\[role="listbox"\] > \.aui-nav-split-row\)/.source;
+    assert.match(block, new RegExp(`${holders} > \\.aui-label\\.aui-label-has-icon \\{ gap: 16px; \\}`));
+    assert.match(block, new RegExp(`${holders} > \\.aui-label\\.aui-label-has-icon > :not\\(\\.aui-label-title\\) \\{\\n\\s+flex: none;\\n\\s+display: inline-flex;\\n\\s+justify-content: center;\\n\\s+width: 24px;`));
     assert.match(block, new RegExp(`${both}:has\\(> \\.aui-label\\.aui-label-has-icon, > \\.aui-swipe-row > \\.aui-swipe-content > \\.aui-label\\.aui-label-has-icon\\)::after \\{ inset-inline-start: 60px; \\}`));
     // A symbol icon in the accent color, unless a foregroundStyle on the Label or above it colors it (not a background color).
-    assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`));
+    assert.match(block, new RegExp(`${holders} > \\.aui-label\\.aui-label-has-icon > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`));
 });
 
 // A List scrolls its rows when they are taller than it, as on macOS (and on a phone, whose rule sets overflow-y auto);
@@ -179,12 +183,21 @@ test("a foregroundStyle above a Section header or a phone Label icon colors it",
 // A row with swipeActions on a phone (iOS 27.2: List.swipeLabelProbe) is 52 tall like the others, and its Label lines up
 // as in a plain row; the swipe content keeps the 28 its action pill needs, 3 of it inside the row's padding.
 test("a phone swipe row is as tall as a plain row, and its Label lines up", () => {
-    const rows = /:is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row/.source;
-    assert.match(css, new RegExp(`:where\\(\\.aui-size-compact\\) :is\\(${rows}, ${rows} > \\.aui-swipe-row > \\.aui-swipe-content, \\.aui-nav-split[^{]*\\) > \\.aui-label\\.aui-label-has-icon \\{ gap: 16px; \\}`));
-    assert.match(css, new RegExp(`:where\\(\\.aui-size-compact\\) :is\\(${rows}, ${rows} > \\.aui-swipe-row > \\.aui-swipe-content, \\.aui-nav-split[^{]*\\) > \\.aui-label\\.aui-label-has-icon > :not\\(\\.aui-label-title\\) \\{[^}]*width: 24px;`), "the icon column");
-    assert.match(css, new RegExp(`:where\\(\\.aui-size-compact\\) :is\\(${rows}, ${rows} > \\.aui-swipe-row > \\.aui-swipe-content, \\.aui-nav-split[^{]*\\) > \\.aui-label\\.aui-label-has-icon > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`), "the accent icon");
-    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${rows} > \\.aui-swipe-row \\{ margin-block: -3px; \\}\\n:where\\(\\.aui-size-compact\\) ${rows} > \\.aui-swipe-row > \\.aui-swipe-content \\{ padding-block: 3px; \\}`));
+    const holder = /:is\(:is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row, \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content\)/.source;
+    for (const rule of [/ \{ gap: 16px; \}/.source, / > :not\(\.aui-label-title\) \{[^}]*width: 24px;/.source, / > \.aui-symbol:not\(\.aui-symbol-missing\) \{ color: var\(--aui-foreground-style, var\(--aui-color-accent\)\); \}/.source]) {
+        assert.match(css, new RegExp(`:where\\(\\.aui-size-compact\\) :is\\(${holder}, ${holder} > \\.aui-swipe-row > \\.aui-swipe-content, \\.aui-nav-split[^{]*\\) > \\.aui-label\\.aui-label-has-icon${rule}`));
+    }
+    assert.match(css, /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row > \.aui-swipe-row \{ margin-block: -3px; \}/, "a List row's, inset or plain");
+    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content > \.aui-swipe-row \{ --aui-form-row-pad: 12px; align-self: stretch; overflow: clip visible; \}/, "a DisclosureGroup child's, through its row pad, clipped only across");
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${holder} > \\.aui-swipe-row > \\.aui-swipe-content \\{ box-sizing: border-box; padding-block: 3px; \\}`));
     assert.match(css, /\.aui-swipe-content \{[^}]*min-height: 28px;/, "the pill's floor is unchanged");
+});
+
+// iOS 27.2 (List.plainLabelProbe, List.disclosureLabelProbe): the separator under a Label starts at its title in a plain
+// List's row (16 + 40) and in a DisclosureGroup's child row (40 from the child's edge).
+test("a phone plain List row's and a DisclosureGroup child's Label separator starts at the title", () => {
+    assert.match(css, /\n:where\(\.aui-size-compact\) :is\(\.aui-list-style-plain, [^{]*\) > \.aui-list-row:has\(> \.aui-label\.aui-label-has-icon, > \.aui-swipe-row > \.aui-swipe-content > \.aui-label\.aui-label-has-icon\)::after \{ inset-inline-start: 56px; \}/);
+    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content > :is\(\.aui-label\.aui-label-has-icon, \.aui-swipe-row:has\(> \.aui-swipe-content > \.aui-label\.aui-label-has-icon\)\)::after \{ inset-inline-start: 40px; width: calc\(100cqw - 40px\); \}/);
 });
 
 // A closed swipe row's content is opaque, to hide its actions, in the color of the surface its row is on: a phone
