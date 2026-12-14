@@ -3161,6 +3161,19 @@
 .aui-radio-section-title { color: var(--aui-color-secondary); font-size: 0.9em; margin-top: 4px; }
 .aui-radio-divider { width: 100%; border: none; border-top: 1px solid var(--aui-control-border); margin: 2px 0; }
 
+/* On a phone a segmented Picker fills the width it is offered (Picker.js marks it), its segments in equal shares, and
+   shows no title, as iOS draws it (iOS 27.2, measured: List.segBareProbe); its group keeps the title as its label. */
+:where(.aui-size-compact) .aui-labeled-field:has(> .aui-picker-segmented) > .aui-field-label { display: none; }
+:where(.aui-size-compact) .aui-labeled-field > .aui-picker-segmented { flex: 1 1 auto; }
+:where(.aui-size-compact) :is(.aui-picker-segmented.aui-expands-w, .aui-labeled-field.aui-expands-w > .aui-picker-segmented) {
+    /* Equal columns: where the bar is not stretched (a toolbar, a LazyHStack, a horizontal ScrollView) each is as wide
+       as the widest title, so none is cut; equal flex shares of the bar's own width cut its widest title. */
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    & .aui-segment { min-width: 0; }
+    & .aui-segment > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 /* segmented pickerStyle: the radio group styled as a joined button bar — the
    native, no-infra analog of SwiftUI's .segmented. The radios are visually
    hidden; the labels are the segments, with the checked one filled. */

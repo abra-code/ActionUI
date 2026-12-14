@@ -131,6 +131,28 @@ test("a Form fills the width when the class turns compact and hugs its rows agai
     win.dismiss();
 });
 
+// A segmented Picker fills the width it is offered on a phone, as iOS draws it, and keeps its own width on a desktop, as
+// macOS does (iOS 27.2: List.segBareProbe): its outer element, its labeled field when titled, expands on a phone only.
+test("a segmented Picker expands when the class turns compact and keeps its width when it turns back", () => {
+    const container = makeElement("div");
+    const win = Window.fromJSON({ type: "VStack", id: 1, children: [
+        { type: "Picker", id: 2, properties: { options: ["One", "Two"], pickerStyle: "segmented" } },
+        { type: "Picker", id: 3, properties: { title: "Mode", options: ["One", "Two"], pickerStyle: "segmented" } },
+        { type: "Picker", id: 4, properties: { options: ["One", "Two"] } }] }, undefined, makeLogger());
+    win.present(container);
+    dom.document.querySelectorAll = (selector) => container.querySelectorAll(selector);
+    const [bare, titled, menu] = container.children[0].children;
+    assert.ok(has(bare, "aui-picker-segmented") && has(titled, "aui-labeled-field"));
+    assert.ok(!has(bare, "aui-expands-w") && !has(titled, "aui-expands-w"), "a desktop segmented Picker keeps its width");
+    setSizeClass("compact");
+    assert.ok(has(bare, "aui-expands-w") && has(titled, "aui-expands-w"), "a phone segmented Picker fills the width");
+    assert.ok(!has(titled.children[1], "aui-expands-w"), "a titled one's field expands, not its bar");
+    assert.ok(!has(menu, "aui-expands-w"), "a menu Picker is not changed");
+    setSizeClass("regular");
+    assert.ok(!has(bare, "aui-expands-w") && !has(titled, "aui-expands-w"));
+    win.dismiss();
+});
+
 test("the theme's phone and desktop rules key on the class, not on the viewport", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     assert.doesNotMatch(css, /@media[^{]*(max-width: 480px|min-width: 481px)/);
