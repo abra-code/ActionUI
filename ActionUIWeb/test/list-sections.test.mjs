@@ -434,8 +434,16 @@ test("a Divider that is a List row's content draws a line, vertical on a phone",
 // shorter than 10 (iOS 27.2). The box's height floor gives way to a frame's height, the line follows the frame's
 // alignment, and a box inside an overlay or background view's wrapper is reached too.
 test("a framed or padded Divider in a List row draws its line, vertical on a phone", () => {
-    const box = String.raw`:is\(\.aui-list-row, \.aui-list-row > \.aui-decorated\) > \.aui-frame-box`;
+    const box = String.raw`:is\(\.aui-list-row, \.aui-list-row > \.aui-decorated, :where\(\.aui-list-row > \.aui-swipe-row\) > \.aui-swipe-content\) > \.aui-frame-box`;
     const floor = String.raw`${box}:not\(\[style\*="height"\]\):has\(> \.aui-divider\)`;
     assert.match(css, new RegExp(String.raw`\n${floor} \{ min-height: 15px; \}\n${box} > \.aui-divider \{ justify-self: stretch; align-self: var\(--aui-frame-block\); height: 1px; \}\n`));
     assert.match(css, new RegExp(String.raw`\n {4}${floor} \{ min-height: 22px; \}\n {4}${box} > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}\n`));
+});
+
+// A framed or padded Divider in a swipe row draws as in a plain row, as on iOS 27.2 (List.swipeFrameDivProbe): its box
+// grows across the swipe row's content on a desktop when it sets no width, and hugs its line on a phone unless it fills.
+test("a framed or padded Divider in a List row's swipe row draws as in a plain row", () => {
+    const swipe = String.raw`:where\(\.aui-list-row > \.aui-swipe-row\) > \.aui-swipe-content > \.aui-frame-box`;
+    assert.match(css, new RegExp(String.raw`\n${swipe}:not\(\[style\^="width"\], \[style\*=" width"\]\):has\(> \.aui-divider\) \{ flex: 1 1 auto; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n {4}${swipe}:not\(\[style\^="width"\], \[style\*=" width"\], \.aui-fill-width, \.aui-expands-w, \.aui-cap-width\):has\(> \.aui-divider\) \{ flex: none; \}\n`));
 });
