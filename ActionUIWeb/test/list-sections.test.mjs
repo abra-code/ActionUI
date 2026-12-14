@@ -238,6 +238,27 @@ test("the List marks where its cards begin and end, after insertions and removal
     assert.deepEqual(marks(), ["card-first", "", "card-last", "card-first+headed", "card-last", "card-first+card-last+end"]);
 });
 
+// iOS 27.2 (List.headerOnlyLastProbe): a header-only last Section is 27 below the card before it, as any header; the
+// List's closing space goes under that header, not under the last row (it was both, 35 more above the header).
+test("a header-only last Section ends the List in place of the last row, until it gets a row", () => {
+    const { model, root } = build({ type: "List", id: 1, children: [
+        { type: "Section", id: 3, properties: { header: "One" }, children: [txt(10, "A"), txt(11, "B")] },
+        { type: "Section", id: 4, properties: { header: "Two" }, children: [] },
+    ] });
+    const ends = () => [...all(root, "aui-list-row").filter((row) => row.classList.contains("aui-list-row-end")).map((row) => row.dataset.auiId ?? text(row)),
+        ...all(root, "aui-section-header").filter((header) => header.classList.contains("aui-section-header-end")).map(text)];
+    assert.deepEqual(ends(), ["Two"]);
+    assert.ok(all(root, "aui-list-row")[1].classList.contains("aui-list-row-card-last"), "the card still ends at B");
+    model.insertElement(4, txt(12, "C"));
+    assert.equal(ends().length, 1);
+    assert.equal(all(root, "aui-section-header").some((header) => header.classList.contains("aui-section-header-end")), false, "a row after it ends the List again");
+    model.removeElement(12);
+    assert.deepEqual(ends(), ["Two"]);
+    assert.match(css, /\.aui-section-header\.aui-section-header-first \{ margin-top: 9\.33px; \}\n(\s+\/\*[^*]*\*\/\n)?\s+:is\([^{]*\) > \.aui-section-header\.aui-section-header-end \{ margin-bottom: 35px; \}/, "on a phone, after the header rules");
+    assert.equal(css.match(/> \.aui-section-header\.aui-section-header \{\n\s+display: block;\n\s+min-height: 0;\n\s+flex-shrink: 0;/g)?.length, 2,
+        "a phone header (inset and plain) keeps its height in a List that scrolls");
+});
+
 test("an inserted Section takes no aria-selected, and the arrow keys pass over a hidden Section's rows", () => {
     const { model, root } = build(list());
     model.insertElement(1, { type: "Section", id: 5, properties: { header: "Later" }, children: [txt(21, "Late")] });

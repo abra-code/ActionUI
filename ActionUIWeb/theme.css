@@ -1770,6 +1770,7 @@
     :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-section-header.aui-section-header {
         display: block;
         min-height: 0;
+        flex-shrink: 0; /* in a List that scrolls, as a row: not squeezed to its padding */
         margin: 27px 16px 0;
         padding: 0 20px 9px;
         border: none;
@@ -1780,6 +1781,9 @@
         overflow-wrap: anywhere;
     }
     :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-section-header.aui-section-header-first { margin-top: 9.33px; }
+    /* A header-only last Section ends the List, so the List's closing space is under its header, not under the rows
+       before it (List.headerOnlyLastProbe: the header is 27 below the card, as after any card). */
+    :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-section-header.aui-section-header-end { margin-bottom: 35px; }
     .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:not(:last-child, .aui-list-row-card-last, .aui-list-row-no-separator)::after,
     :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-card-last, .aui-list-row-no-separator)::after {
         content: "";
@@ -1843,6 +1847,7 @@
     :is(.aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-section-header.aui-section-header {
         display: block;
         min-height: 0;
+        flex-shrink: 0;
         margin: 21px 0 0;
         padding: 10.33px 16px 8px; /* a 22-point line's baseline is about 5 above its bottom */
         border: none;

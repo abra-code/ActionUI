@@ -275,22 +275,24 @@ function rowsOf(node, rows = []) {
 // nor a header takes no place. Each row is marked as the first of its card (aui-list-row-card-first), right under a
 // header (aui-list-row-headed), the last of its card (aui-list-row-card-last), the List's last (aui-list-row-end), or
 // the first of a Section with no header after rows before it (aui-list-row-section-gap); a header with nothing before
-// it is aui-section-header-first. Run after the build and after every insertion or removal (refreshExpansion).
+// it is aui-section-header-first, and one with no row after it, a header-only last Section, ends the List in place of
+// the last row (aui-section-header-end). Run after the build and after every insertion or removal (refreshExpansion).
 function markListRows(node) {
     const marks = [];
-    let start = true, headed = false, gap = false, headerFirst = true;
+    const headers = [];
+    let start = true, headed = false, gap = false, headerFirst = true, lastHeader = null;
     (function walk(container) {
         for (const child of container.children ?? []) {
             if (child.classList?.contains("aui-list-row")) {
                 marks.push({ row: child, start, headed, gap });
-                start = false; headed = false; gap = false; headerFirst = false;
+                start = false; headed = false; gap = false; headerFirst = false; lastHeader = null;
             } else if (child.classList?.contains("aui-list-group")) {
                 walk(child);
             } else if (child.classList?.contains("aui-list-section")) {
                 const header = [...child.children].find((part) => part.classList?.contains("aui-section-header"));
                 if (!header && rowsOf(child).length === 0) continue;
                 header?.classList.toggle("aui-section-header-first", headerFirst);
-                if (header) headerFirst = false;
+                if (header) { headerFirst = false; headers.push(header); lastHeader = header; }
                 start = true; headed = !!header; gap = !header && marks.length > 0;
                 walk(child);
                 start = true; headed = false; gap = false;
@@ -303,8 +305,9 @@ function markListRows(node) {
         mark.row.classList.toggle("aui-list-row-headed", mark.headed);
         mark.row.classList.toggle("aui-list-row-section-gap", mark.gap);
         mark.row.classList.toggle("aui-list-row-card-last", !next || next.start);
-        mark.row.classList.toggle("aui-list-row-end", !next);
+        mark.row.classList.toggle("aui-list-row-end", !next && !lastHeader);
     });
+    for (const header of headers) header.classList.toggle("aui-section-header-end", header === lastHeader);
 }
 
 // The Section's or Group's node that a List child's [view] is, when it holds the List's rows, past the boxes its
