@@ -506,3 +506,21 @@ test("the rule hiding a List group's bottom lines puts no :has() on the List row
     assert.equal(rowLines.length, 2);
     for (const line of rowLines) assert.ok(!line.slice(0, line.indexOf(" > .aui-form-disclosure")).includes(":has("), line);
 });
+
+// A Divider with swipe actions among a phone List DisclosureGroup's children is a vertical line as a bare one is (iOS 27.2:
+// List.dgSwipeSepProbe, 1 by 22 at 56 in a 52 row), not the horizontal line of a swipe row's Divider elsewhere.
+test("a Divider with swipe actions among a phone List DisclosureGroup's children is a vertical line too", () => {
+    const g = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content`;
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-swipe-row > \.aui-swipe-content > \.aui-divider \{ flex: none; align-self: auto; width: 1px; height: 22px; margin-block: 0; \}`));
+});
+
+// Decorated, padded or framed, it is the line a group child without swipe actions draws (iOS 27.2: List.dgSwipeDecoProbe,
+// 1 by 22 at 56 with a background, padded 8 a 10-tall line at 64 in a 56 row, in a 100 by 40 frame 40 tall at 106 in a 70
+// row), not a line of no width in the swipe row's flex row.
+test("a decorated, padded or framed Divider with swipe actions among a phone List DisclosureGroup's children is a vertical line too", () => {
+    const s = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content > \.aui-swipe-row > \.aui-swipe-content`;
+    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-decorated > \.aui-divider \{ width: 1px; height: 22px; \}`));
+    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box:has\(> \.aui-divider\), ${s} > \.aui-decorated > \.aui-frame-box:has\(> \.aui-divider\) \{ box-sizing: border-box; min-height: 22px; \}`));
+    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box\[style\*="height"\]:has\(> \.aui-divider\), ${s} > \.aui-decorated > \.aui-frame-box\[style\*="height"\]:has\(> \.aui-divider\) \{ min-height: 0; \}`));
+    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box > \.aui-divider, ${s} > \.aui-decorated > \.aui-frame-box > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}`));
+});
