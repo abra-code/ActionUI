@@ -3044,6 +3044,31 @@
     & .aui-segment > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 :where(.aui-size-regular) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-picker-segmented { display: flex; width: fit-content; max-width: 100%; margin-inline-start: auto; }
+/* A segmented Picker in a frame box (a frame or padding; iOS 27.2 and macOS 27, measured: List.segFillProbe): on a phone
+   it fills the width it is offered, as a UISegmentedControl does: a fill-width frame's whole width, and a List row's
+   inside its padding. macOS keeps it at its own width, centered in a fill-width frame outside a List and at the
+   trailing edge of the box in a List row, padded or not. */
+:where(.aui-size-compact) .aui-fill-width > .aui-picker-segmented,
+:where(.aui-size-compact) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box > .aui-picker-segmented {
+    display: flex;
+    justify-self: stretch;
+    & .aui-segment { flex: 1 1 0; min-width: 0; }
+    & .aui-segment > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+:where(.aui-size-compact) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box:has(> .aui-picker-segmented) {
+    align-self: stretch;
+    width: auto;
+    /* A swipe content is a flex row: the box grows across it, unless it sets its width. */
+    .aui-swipe-content > &:not([style^="width"], [style*=" width"]) { flex: 1 1 auto; min-width: 0; }
+}
+:where(.aui-size-regular) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box:has(> .aui-picker-segmented) {
+    /* The box spans the row, as a padded one's background does on macOS 27; a box of a set width stays at the leading
+       edge with the bar at its end (measured). A bar wider than the row starts at the leading edge and is cut at the
+       trailing one. */
+    width: auto;
+    .aui-swipe-content > &:not([style^="width"], [style*=" width"]) { flex: 1 1 auto; min-width: 0; }
+    & > .aui-picker-segmented { justify-self: end; max-width: 100%; }
+}
 /* radioGroup pickerStyle: a native <fieldset> of <input type="radio">. The
    options stack in a column, or a row with horizontalRadioGroupLayout. */
 .aui-picker-radio {

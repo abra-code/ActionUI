@@ -371,3 +371,20 @@ test("an untitled segmented Picker fills a phone List row and trails a desktop o
     assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${holder} > \\.aui-picker-segmented \\{\\n(?:\\s+\\/\\*[^*]*\\*\\/\\n)?\\s+display: flex;\\n\\s+align-self: stretch;\\n\\s+\\.aui-swipe-content > & \\{ flex: 1 1 auto; min-width: 0; \\}\\n\\s+& \\.aui-segment \\{ flex: 1 1 0; min-width: 0; \\}\\n\\s+& \\.aui-segment > span \\{[^}]*text-overflow: ellipsis;`));
     assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-regular\\) ${holder} > \\.aui-picker-segmented \\{ display: flex; width: fit-content; max-width: 100%; margin-inline-start: auto; \\}`));
 });
+
+// A segmented Picker in a frame box fills the width it is offered on a phone (a fill-width frame's, or a List row's inside
+// its padding) and keeps its own width on the desktop, at a List row's trailing edge (iOS 27.2 and macOS 27:
+// List.segFillProbe).
+test("a segmented Picker in a frame box fills a phone's offered width and trails a desktop List row", () => {
+    const at = css.indexOf("List.segFillProbe");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("/* radioGroup pickerStyle", at));
+    const holder = /:is\(:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row, [^{]*> \.aui-swipe-row > \.aui-swipe-content\)/.source;
+    assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-compact\\) \\.aui-fill-width > \\.aui-picker-segmented,\\n:where\\(\\.aui-size-compact\\) ${holder} > \\.aui-frame-box > \\.aui-picker-segmented \\{\\n\\s+display: flex;\\n\\s+justify-self: stretch;\\n\\s+& \\.aui-segment \\{ flex: 1 1 0; min-width: 0; \\}\\n\\s+& \\.aui-segment > span \\{[^}]*text-overflow: ellipsis;`));
+    // A swipe content is a flex row, where the box grows unless it sets its width.
+    const swipe = /\.aui-swipe-content > &:not\(\[style\^="width"\], \[style\*=" width"\]\) \{ flex: 1 1 auto; min-width: 0; \}/.source;
+    assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${holder} > \\.aui-frame-box:has\\(> \\.aui-picker-segmented\\) \\{\\n\\s+align-self: stretch;\\n\\s+width: auto;\\n(?:\\s+\\/\\*[^*]*\\*\\/\\n)?\\s+${swipe}`));
+    // The desktop box spans the row (a set width keeps it at the leading edge), the bar at its end, cut at the trailing
+    // edge when wider than the row.
+    assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-regular\\) ${holder} > \\.aui-frame-box:has\\(> \\.aui-picker-segmented\\) \\{\\n(?:\\s+\\/\\*[^*]*\\*\\/\\n)?\\s+width: auto;\\n\\s+${swipe}\\n\\s+& > \\.aui-picker-segmented \\{ justify-self: end; max-width: 100%; \\}`));
+});
