@@ -1718,6 +1718,12 @@
     cursor: pointer;
 }
 .aui-list-row-selected .aui-list-button { color: #ffffff; }
+/* A Label that is a desktop List row's content draws a symbol icon in the accent color, as macOS 27 does in the
+   automatic, plain and inset styles (a Label outside a List keeps the text color), unless a foregroundStyle on it or
+   above it colors it (--aui-foreground-style) or it is the debug placeholder for a missing symbol (red). A selected
+   row's icon is white with its text. The sidebar is left as it was (unmeasured in an active window); the phone has its
+   own rule. */
+:where(.aui-size-regular) :is(:is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-selected), :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-selected) > .aui-swipe-row > .aui-swipe-content) > .aui-label.aui-label-has-icon > .aui-symbol:not(.aui-symbol-missing) { color: var(--aui-foreground-style, var(--aui-color-accent)); }
 /* Phone: iOS's default List is the inset-grouped one, as a phone Form (measured on iOS 26: disclosure-list-children):
    on the grouped background, its rows on a rounded card 16 in from the edges and 35 from the top and bottom, each row at least 52
    tall with its content 20 in, 15 from top and bottom and centered, 1-point separators from the content's leading edge

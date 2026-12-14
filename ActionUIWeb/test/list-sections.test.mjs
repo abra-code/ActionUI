@@ -308,3 +308,9 @@ test("on a phone an inset List's Sections are cards under a Form's headers, and 
 test("a sidebar's Section header is a row-tall block with no line, 2 left of the rows' text", () => {
     assert.match(css, /\n:is\(\.aui-list-style-sidebar > \.aui-list-rows, \.aui-list-style-sidebar > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-section-header\.aui-section-header \{\n\s+padding: 12\.5px 8px 6\.5px;\n\s+margin-bottom: 0;\n\s+border-bottom: none;\n\}/);
 });
+
+// macOS 27 draws a List Label's symbol icon in the accent color in the automatic, plain and inset styles; a selected
+// row's icon is white with its text, and a foregroundStyle still wins.
+test("a desktop List Label's icon is in the accent color, outside a sidebar and a selected row", () => {
+    assert.match(css, /\n:where\(\.aui-size-regular\) :is\(:is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*\) > \.aui-list-row:not\(\.aui-list-row-selected\), [^{]*> \.aui-swipe-row > \.aui-swipe-content\) > \.aui-label\.aui-label-has-icon > \.aui-symbol:not\(\.aui-symbol-missing\) \{ color: var\(--aui-foreground-style, var\(--aui-color-accent\)\); \}/);
+});
