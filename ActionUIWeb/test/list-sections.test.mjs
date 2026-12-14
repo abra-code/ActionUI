@@ -328,8 +328,10 @@ test("a desktop List DisclosureGroup child's Label icon is in the accent color",
 // A desktop List row's content sits at its leading edge, as on macOS 27: a padded Label or Text was as wide as the row
 // and centered in it. A box that fills, has a width cap or a set width keeps its width, as does a box around a Divider,
 // a titled Picker or a LabeledContent, which fill the row on macOS (and the box, as they fill a row without one), and
-// a ProgressView with no value, which fills its row on the web.
+// a ProgressView with no value, which fills its row on the web. The same for the wrapper of a view with an overlay or a
+// background view, unless the frame box in it sets its width.
 test("a desktop List row's padded content sits at its leading edge", () => {
-    assert.match(css, /\n\.aui-list-row > \.aui-frame-box:not\(\.aui-expands-w, \.aui-fill-width, \.aui-cap-width, :has\(> :is\(\.aui-divider, \.aui-labeled-field, \.aui-labeled-content, \.aui-progress, \.aui-progress-bar\)\)\) \{ width: fit-content; \}/);
-    assert.match(css, /\n\.aui-list-row > \.aui-frame-box > :is\(\.aui-labeled-field, \.aui-labeled-content, \.aui-progress\) \{ justify-self: stretch; \}/);
+    const fills = /:is\(\.aui-divider, \.aui-labeled-field, \.aui-labeled-content, \.aui-progress, \.aui-progress-bar\)/.source;
+    assert.match(css, new RegExp(`\\n\\.aui-list-row > :is\\(\\.aui-frame-box, \\.aui-decorated\\):not\\(\\.aui-expands-w, \\.aui-fill-width, \\.aui-cap-width, :has\\(> ${fills}, > \\.aui-frame-box:not\\(\\[style\\^="width"\\], \\[style\\*=" width"\\]\\) > ${fills}\\)\\) \\{ width: fit-content; \\}`));
+    assert.match(css, /\n\.aui-list-row > \.aui-frame-box > :is\(\.aui-labeled-field, \.aui-labeled-content, \.aui-progress\),\n\.aui-list-row > \.aui-decorated > \.aui-frame-box > :is\(\.aui-labeled-field, \.aui-labeled-content, \.aui-progress\) \{ justify-self: stretch; \}/);
 });

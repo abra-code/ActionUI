@@ -1677,9 +1677,13 @@
    Divider, a titled Picker or a LabeledContent, which fill the row on macOS 27 (measured: a padded one's background
    spans the row); the Picker and the LabeledContent fill the box, as they fill a row without one. A ProgressView with
    no value, a bar here that fills its row (a spinner on macOS), keeps its width too: in a box as wide as its content it
-   had none; a titled one fills the box. */
-.aui-list-row > .aui-frame-box:not(.aui-expands-w, .aui-fill-width, .aui-cap-width, :has(> :is(.aui-divider, .aui-labeled-field, .aui-labeled-content, .aui-progress, .aui-progress-bar))) { width: fit-content; }
-.aui-list-row > .aui-frame-box > :is(.aui-labeled-field, .aui-labeled-content, .aui-progress) { justify-self: stretch; }
+   had none; a titled one fills the box. The same for the wrapper of a view with an overlay or a background view,
+   around the view or its frame box (macOS 27, measured: a Text with an overlay hugs the leading edge, the overlay on
+   the text; a titled Picker's fills the row), unless that frame box sets its width (an inline width, with or without
+   padding: the overlay is on the box). */
+.aui-list-row > :is(.aui-frame-box, .aui-decorated):not(.aui-expands-w, .aui-fill-width, .aui-cap-width, :has(> :is(.aui-divider, .aui-labeled-field, .aui-labeled-content, .aui-progress, .aui-progress-bar), > .aui-frame-box:not([style^="width"], [style*=" width"]) > :is(.aui-divider, .aui-labeled-field, .aui-labeled-content, .aui-progress, .aui-progress-bar))) { width: fit-content; }
+.aui-list-row > .aui-frame-box > :is(.aui-labeled-field, .aui-labeled-content, .aui-progress),
+.aui-list-row > .aui-decorated > .aui-frame-box > :is(.aui-labeled-field, .aui-labeled-content, .aui-progress) { justify-self: stretch; }
 /* A Section among a List's children holds the List's rows under its header, and draws nothing itself (Section.js,
    List.js). Its header, as macOS 27 draws it in a List (measured, actionui-mcp render): 11-point bold text in the
    secondary color, as far in as the rows' text, its baseline 9 above a line under it, in a block 48 tall with the line,
