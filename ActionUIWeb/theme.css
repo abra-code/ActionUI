@@ -1671,6 +1671,15 @@
     border-bottom: 1px solid var(--aui-control-border);
 }
 .aui-list > .aui-list-row:last-child, .aui-list-row.aui-list-row-end { border-bottom: none; }
+/* A row's content sits at its leading edge, as on macOS 27 (measured: a padded Label and Text start 8 in, a 200-wide
+   frame sits at the leading edge): a frame box (padding, a frame) is as wide as its content, not the row, where it
+   centered its content. A box of a set width, a width cap or one that fills keeps its width, and so does a box around a
+   Divider, a titled Picker or a LabeledContent, which fill the row on macOS 27 (measured: a padded one's background
+   spans the row); the Picker and the LabeledContent fill the box, as they fill a row without one. A ProgressView with
+   no value, a bar here that fills its row (a spinner on macOS), keeps its width too: in a box as wide as its content it
+   had none; a titled one fills the box. */
+.aui-list-row > .aui-frame-box:not(.aui-expands-w, .aui-fill-width, .aui-cap-width, :has(> :is(.aui-divider, .aui-labeled-field, .aui-labeled-content, .aui-progress, .aui-progress-bar))) { width: fit-content; }
+.aui-list-row > .aui-frame-box > :is(.aui-labeled-field, .aui-labeled-content, .aui-progress) { justify-self: stretch; }
 /* A Section among a List's children holds the List's rows under its header, and draws nothing itself (Section.js,
    List.js). Its header, as macOS 27 draws it in a List (measured, actionui-mcp render): 11-point bold text in the
    secondary color, as far in as the rows' text, its baseline 9 above a line under it, in a block 48 tall with the line,

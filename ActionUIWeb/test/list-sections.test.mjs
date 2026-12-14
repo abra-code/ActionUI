@@ -324,3 +324,12 @@ test("a desktop List DisclosureGroup child's Label icon is in the accent color",
     assert.match(rule, /:where\(\.aui-size-regular\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*\) > \.aui-list-row:not\(\.aui-list-row-selected\) \.aui-form-disclosure > \.aui-disclosure-content \{\n/);
     assert.match(rule, /\n\s+& > \.aui-label\.aui-label-has-icon, & > \.aui-swipe-row > \.aui-swipe-content > \.aui-label\.aui-label-has-icon,\n\s+& > \.aui-hstack > \.aui-label\.aui-label-has-icon:first-child \{\n\s+& > \.aui-symbol:not\(\.aui-symbol-missing\) \{ color: var\(--aui-foreground-style, var\(--aui-color-accent\)\); \}/);
 });
+
+// A desktop List row's content sits at its leading edge, as on macOS 27: a padded Label or Text was as wide as the row
+// and centered in it. A box that fills, has a width cap or a set width keeps its width, as does a box around a Divider,
+// a titled Picker or a LabeledContent, which fill the row on macOS (and the box, as they fill a row without one), and
+// a ProgressView with no value, which fills its row on the web.
+test("a desktop List row's padded content sits at its leading edge", () => {
+    assert.match(css, /\n\.aui-list-row > \.aui-frame-box:not\(\.aui-expands-w, \.aui-fill-width, \.aui-cap-width, :has\(> :is\(\.aui-divider, \.aui-labeled-field, \.aui-labeled-content, \.aui-progress, \.aui-progress-bar\)\)\) \{ width: fit-content; \}/);
+    assert.match(css, /\n\.aui-list-row > \.aui-frame-box > :is\(\.aui-labeled-field, \.aui-labeled-content, \.aui-progress\) \{ justify-self: stretch; \}/);
+});
