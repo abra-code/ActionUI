@@ -314,3 +314,13 @@ test("a sidebar's Section header is a row-tall block with no line, 2 left of the
 test("a desktop List Label's icon is in the accent color, outside a sidebar and a selected row", () => {
     assert.match(css, /\n:where\(\.aui-size-regular\) :is\(:is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*\) > \.aui-list-row:not\(\.aui-list-row-selected\), [^{]*> \.aui-swipe-row > \.aui-swipe-content\) > \.aui-label\.aui-label-has-icon > \.aui-symbol:not\(\.aui-symbol-missing\) \{ color: var\(--aui-foreground-style, var\(--aui-color-accent\)\); \}/);
 });
+
+// macOS 27 draws the icon of a Label in a List DisclosureGroup's child rows in the accent color too; a child's selection
+// is its List row's on the desktop, so a selected row's children keep its white.
+test("a desktop List DisclosureGroup child's Label icon is in the accent color", () => {
+    const at = css.indexOf("A DisclosureGroup's child rows in such a List too");
+    assert.ok(at > 0);
+    const rule = css.slice(css.indexOf("\n", at + 1) + 1, css.indexOf("\n}\n", at) + 2);
+    assert.match(rule, /:where\(\.aui-size-regular\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*\) > \.aui-list-row:not\(\.aui-list-row-selected\) \.aui-form-disclosure > \.aui-disclosure-content \{\n/);
+    assert.match(rule, /\n\s+& > \.aui-label\.aui-label-has-icon, & > \.aui-swipe-row > \.aui-swipe-content > \.aui-label\.aui-label-has-icon,\n\s+& > \.aui-hstack > \.aui-label\.aui-label-has-icon:first-child \{\n\s+& > \.aui-symbol:not\(\.aui-symbol-missing\) \{ color: var\(--aui-foreground-style, var\(--aui-color-accent\)\); \}/);
+});

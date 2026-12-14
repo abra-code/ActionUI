@@ -1725,6 +1725,14 @@
    own rule. */
 :where(.aui-size-regular) :is(:is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-selected), :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-selected) > .aui-swipe-row > .aui-swipe-content) > .aui-label.aui-label-has-icon > .aui-symbol:not(.aui-symbol-missing) { color: var(--aui-foreground-style, var(--aui-color-accent)); }
 :where(.aui-size-regular) :is(:is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-selected), :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-selected) > .aui-swipe-row > .aui-swipe-content) > .aui-hstack > .aui-label.aui-label-has-icon:first-child > .aui-symbol:not(.aui-symbol-missing) { color: var(--aui-foreground-style, var(--aui-color-accent)); }
+/* A DisclosureGroup's child rows in such a List too (macOS 27, measured: a child Label's icon is accent), unless the
+   List row is selected: on the desktop a child's selection is its List row's. */
+:where(.aui-size-regular) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-selected) .aui-form-disclosure > .aui-disclosure-content {
+    & > .aui-label.aui-label-has-icon, & > .aui-swipe-row > .aui-swipe-content > .aui-label.aui-label-has-icon,
+    & > .aui-hstack > .aui-label.aui-label-has-icon:first-child {
+        & > .aui-symbol:not(.aui-symbol-missing) { color: var(--aui-foreground-style, var(--aui-color-accent)); }
+    }
+}
 /* Phone: iOS's default List is the inset-grouped one, as a phone Form (measured on iOS 26: disclosure-list-children):
    on the grouped background, its rows on a rounded card 16 in from the edges and 35 from the top and bottom, each row at least 52
    tall with its content 20 in, 15 from top and bottom and centered, 1-point separators from the content's leading edge
