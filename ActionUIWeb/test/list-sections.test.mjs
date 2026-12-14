@@ -428,3 +428,14 @@ test("a Divider that is a List row's content draws a line, vertical on a phone",
     assert.ok(css.indexOf(".aui-swipe-content > .aui-divider { flex: 1 1 auto; }") < css.indexOf(":is(.aui-list-row, :where(.aui-list-row > .aui-swipe-row) > .aui-swipe-content) > .aui-divider { flex: none;"),
         "the phone rule comes after the general one, which it overrides at the same specificity");
 });
+
+// A Divider in a frame box or padding in a List row (List.frameDivProbe) drew nothing: on a desktop a line across the
+// box, the box a text line tall (macOS 27); on a phone a vertical line in the box, as tall as its text line and never
+// shorter than 10 (iOS 27.2). The box's height floor gives way to a frame's height, the line follows the frame's
+// alignment, and a box inside an overlay or background view's wrapper is reached too.
+test("a framed or padded Divider in a List row draws its line, vertical on a phone", () => {
+    const box = String.raw`:is\(\.aui-list-row, \.aui-list-row > \.aui-decorated\) > \.aui-frame-box`;
+    const floor = String.raw`${box}:not\(\[style\*="height"\]\):has\(> \.aui-divider\)`;
+    assert.match(css, new RegExp(String.raw`\n${floor} \{ min-height: 15px; \}\n${box} > \.aui-divider \{ justify-self: stretch; align-self: var\(--aui-frame-block\); height: 1px; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n {4}${floor} \{ min-height: 22px; \}\n {4}${box} > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}\n`));
+});

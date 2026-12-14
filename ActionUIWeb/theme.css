@@ -1724,6 +1724,11 @@
    text, as macOS 27 draws it (List.divSwipeProbe); on a phone a vertical line (below). */
 .aui-list-row > .aui-divider, .aui-swipe-content > .aui-divider { height: 1px; margin-block: 7px; align-self: center; }
 .aui-swipe-content > .aui-divider { flex: 1 1 auto; }
+/* The same in a frame box or padding (List.frameDivProbe): macOS draws the line across the box (inset by the padding,
+   100 at the leading edge in a frame 100 wide), the box at least a text line tall unless the frame sets its height, the
+   line placed by the frame's alignment (centered by default). */
+:is(.aui-list-row, .aui-list-row > .aui-decorated) > .aui-frame-box:not([style*="height"]):has(> .aui-divider) { min-height: 15px; }
+:is(.aui-list-row, .aui-list-row > .aui-decorated) > .aui-frame-box > .aui-divider { justify-self: stretch; align-self: var(--aui-frame-block); height: 1px; }
 .aui-list-empty { min-height: 28px; }
 /* Homogeneous itemType Button cell (a borderless action inside a row). */
 .aui-list-button {
@@ -1948,6 +1953,12 @@
        Only a List row's own swipe row: one in a Form row or a DisclosureGroup child keeps the line across, as a
        Divider there without swipe actions (a VStack's). The :where() keeps the weight of the general rule above. */
     :is(.aui-list-row, :where(.aui-list-row > .aui-swipe-row) > .aui-swipe-content) > .aui-divider { flex: none; align-self: auto; width: 1px; height: 22px; margin-block: 0; }
+    /* In a frame box or padding it is a vertical line in the box, placed across it by the frame's alignment (centered
+       by default), as tall as the box's text line unless the frame sets its height, and never shorter than 10, as iOS
+       draws it (List.frameDivProbe: at 86 in a frame 100 wide, 201 in one that fills; padded 8, 10 tall at 44 in a 56
+       row). */
+    :is(.aui-list-row, .aui-list-row > .aui-decorated) > .aui-frame-box:not([style*="height"]):has(> .aui-divider) { min-height: 22px; }
+    :is(.aui-list-row, .aui-list-row > .aui-decorated) > .aui-frame-box > .aui-divider { justify-self: var(--aui-frame-inline); align-self: stretch; width: 1px; height: auto; min-height: 10px; }
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-form-disclosure) { padding-block: 0; }
     /* A plain List's Section header (iOS 27.2: List.section_plain): the same text as an inset List's, on the List's
        background, in a line 40.33 tall 21 below the row before (or the top), its baseline 12.67 above the next row; no
