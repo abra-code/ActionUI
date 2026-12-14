@@ -136,7 +136,7 @@ test("a phone row's Label lines its title up 40 in, the icon centered in a 24 co
     const both = /:where\(\.aui-size-compact\) :is\(:is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)[^{]*\.aui-nav-split-sidebar\[role="listbox"\] > \.aui-nav-split-row\)/.source;
     assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon \\{ gap: 16px; \\}`));
     assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon > :not\\(\\.aui-label-title\\) \\{\\n\\s+flex: none;\\n\\s+display: inline-flex;\\n\\s+justify-content: center;\\n\\s+width: 24px;`));
-    assert.match(block, new RegExp(`${both}:has\\(> \\.aui-label\\.aui-label-has-icon\\)::after \\{ inset-inline-start: 60px; \\}`));
+    assert.match(block, new RegExp(`${both}:has\\(> \\.aui-label\\.aui-label-has-icon, > \\.aui-swipe-row > \\.aui-swipe-content > \\.aui-label\\.aui-label-has-icon\\)::after \\{ inset-inline-start: 60px; \\}`));
     // A symbol icon in the accent color, unless a foregroundStyle on the Label or above it colors it (not a background color).
     assert.match(block, new RegExp(`${both} > \\.aui-label\\.aui-label-has-icon > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`));
 });
@@ -174,4 +174,15 @@ test("a foregroundStyle above a Section header or a phone Label icon colors it",
     assert.doesNotMatch(css, /\.aui-section-header[^{}]*\{[^}]*color: var\(--aui-(color-)?secondary\);/, "no Section header keeps a fixed gray");
     // An inline color on the host page above the window is none of the window's, and weighs less than a root view's own.
     assert.match(css, /\n:where\(\.aui-window, \.aui-window-overlays\) \{ --aui-foreground-style: initial; \}/);
+});
+
+// A row with swipeActions on a phone (iOS 27.2: List.swipeLabelProbe) is 52 tall like the others, and its Label lines up
+// as in a plain row; the swipe content keeps the 28 its action pill needs, 3 of it inside the row's padding.
+test("a phone swipe row is as tall as a plain row, and its Label lines up", () => {
+    const rows = /:is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row/.source;
+    assert.match(css, new RegExp(`:where\\(\\.aui-size-compact\\) :is\\(${rows}, ${rows} > \\.aui-swipe-row > \\.aui-swipe-content, \\.aui-nav-split[^{]*\\) > \\.aui-label\\.aui-label-has-icon \\{ gap: 16px; \\}`));
+    assert.match(css, new RegExp(`:where\\(\\.aui-size-compact\\) :is\\(${rows}, ${rows} > \\.aui-swipe-row > \\.aui-swipe-content, \\.aui-nav-split[^{]*\\) > \\.aui-label\\.aui-label-has-icon > :not\\(\\.aui-label-title\\) \\{[^}]*width: 24px;`), "the icon column");
+    assert.match(css, new RegExp(`:where\\(\\.aui-size-compact\\) :is\\(${rows}, ${rows} > \\.aui-swipe-row > \\.aui-swipe-content, \\.aui-nav-split[^{]*\\) > \\.aui-label\\.aui-label-has-icon > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`), "the accent icon");
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${rows} > \\.aui-swipe-row \\{ margin-block: -3px; \\}\\n:where\\(\\.aui-size-compact\\) ${rows} > \\.aui-swipe-row > \\.aui-swipe-content \\{ padding-block: 3px; \\}`));
+    assert.match(css, /\.aui-swipe-content \{[^}]*min-height: 28px;/, "the pill's floor is unchanged");
 });
