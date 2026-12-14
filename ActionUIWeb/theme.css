@@ -1334,7 +1334,7 @@
 .aui-menu-items.is-open:not([popover]) { display: flex; }
 .aui-menu-item {
     font: inherit;
-    text-align: left;
+    text-align: start;
     color: var(--aui-color-primary);
     background: transparent;
     border: none;
@@ -1501,7 +1501,7 @@
 
 /* Menu items shared by the drawer and the account popover. */
 .aui-menubar-item {
-    font: inherit; text-align: left; width: 100%;
+    font: inherit; text-align: start; width: 100%;
     color: var(--aui-color-primary); background: transparent; border: none;
     border-radius: 6px; padding: 7px 10px; cursor: pointer;
     display: flex; align-items: center; gap: 0.55em;
@@ -2058,7 +2058,7 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    text-align: left;
+    text-align: start;
     font-weight: 600;
     color: var(--aui-color-secondary);
     padding: 5px 10px;
@@ -2153,7 +2153,7 @@
         align-items: center;
         gap: 12px;
         padding: 8px 0;
-        text-align: right;
+        text-align: end;
         border-bottom: 1px solid var(--aui-control-border);
     }
     .aui-table-stackable .aui-table tr td:last-child { border-bottom: none; }
@@ -2161,7 +2161,7 @@
         content: attr(data-label);
         font-weight: 600;
         color: var(--aui-color-secondary);
-        text-align: left;
+        text-align: start;
     }
     /* Selected card: color the whole card, not each cell (which would patch-fill). */
     .aui-table-stackable .aui-table-row-selected { background: var(--aui-color-accent); }
