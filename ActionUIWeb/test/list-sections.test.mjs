@@ -456,9 +456,9 @@ test("a Divider among a phone List DisclosureGroup's children is a vertical line
     assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider \{ align-self: auto; width: 1px; height: 22px; margin-block: 15px; \}\n`));
     assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider::after \{ bottom: -15px; \}`));
     assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider\.aui-list-subrow-selected \{ clip-path: inset\(-15px -100vmax\); \}`));
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:has\(> \.aui-divider\) \{ box-sizing: border-box; min-height: 22px; \}\n`));
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:not\(\.aui-fill-width\):has\(> \.aui-divider\) \{ align-self: auto; \}`));
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:has\(> \.aui-divider\), ${g} > \.aui-decorated > \.aui-frame-box:has\(> \.aui-divider\) \{ box-sizing: border-box; min-height: 22px; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:not\(\.aui-fill-width\):has\(> \.aui-divider\), ${g} > \.aui-decorated > \.aui-frame-box:not\(\.aui-fill-width\):has\(> \.aui-divider\) \{ align-self: auto; \}`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box > \.aui-divider, ${g} > \.aui-decorated > \.aui-frame-box > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}\n`));
 });
 
 // A Divider with an overlay or background view in a List row (List.decoDivProbe) drew nothing, its wrapper out of reach
@@ -471,4 +471,11 @@ test("a Divider with an overlay or background view in a List row draws its line 
     assert.match(css, new RegExp(String.raw`\n:is\(\.aui-list-row, ${swipe}\) > \.aui-decorated:has\(> \.aui-divider\) \{ margin-block: 7px; \}\n${swipe} > \.aui-decorated:has\(> \.aui-divider\) \{ flex: 1 1 auto; \}\n`), "growing across a swipe row, as the bare Divider does");
     assert.match(css, /\n {4}:is\(\.aui-list-row, :where\(\.aui-list-row > \.aui-decorated\), :where\(\.aui-list-row > \.aui-swipe-row\) > \.aui-swipe-content, :where\(\.aui-list-row > \.aui-swipe-row > \.aui-swipe-content > \.aui-decorated\)\) > \.aui-divider \{ flex: none;/);
     assert.match(css, new RegExp(String.raw`\n {4}:is\(\.aui-list-row, ${swipe}\) > \.aui-decorated:has\(> \.aui-divider\) \{ flex: none; width: fit-content; margin-block: 0; \}\n`), "as wide as the line in a phone sidebar's row too");
+});
+
+// A Divider with an overlay or background view among a phone List DisclosureGroup's children is drawn as a bare one, the
+// wrapper being the row and hugging the line (iOS 27.2: List.dgDecoProbe, 1 by 22 at 56; padded 16.33 by 26).
+test("a decorated Divider among a phone List DisclosureGroup's children is a vertical line too", () => {
+    const g = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content`;
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-decorated:not\(\.aui-fill-width\):has\(> \.aui-divider, > \.aui-frame-box > \.aui-divider\) \{ align-self: auto; \} /\* [^\n]*\*/\n${g} > \.aui-decorated > \.aui-divider \{ width: 1px; height: 22px; \}\n`));
 });
