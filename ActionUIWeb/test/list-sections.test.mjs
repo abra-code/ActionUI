@@ -447,3 +447,16 @@ test("a framed or padded Divider in a List row's swipe row draws as in a plain r
     assert.match(css, new RegExp(String.raw`\n${swipe}:not\(\[style\^="width"\], \[style\*=" width"\]\):has\(> \.aui-divider\) \{ flex: 1 1 auto; \}\n`));
     assert.match(css, new RegExp(String.raw`\n {4}${swipe}:not\(\[style\^="width"\], \[style\*=" width"\], \.aui-fill-width, \.aui-expands-w, \.aui-cap-width\):has\(> \.aui-divider\) \{ flex: none; \}\n`));
 });
+
+// A Divider among a phone List DisclosureGroup's children is drawn as a List row's Divider at the children's indent, as
+// iOS 27.2 draws it (List.dgDivProbe): a vertical line 22 tall in a 52 row, and padded a 10 line in a 56 row, with the
+// row's line 15 under it; a Form's children keep their horizontal line.
+test("a Divider among a phone List DisclosureGroup's children is a vertical line, as a List row's", () => {
+    const g = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content`;
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider \{ align-self: auto; width: 1px; height: 22px; margin-block: 15px; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider::after \{ bottom: -15px; \}`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider\.aui-list-subrow-selected \{ clip-path: inset\(-15px -100vmax\); \}`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:has\(> \.aui-divider\) \{ box-sizing: border-box; min-height: 22px; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:not\(\.aui-fill-width\):has\(> \.aui-divider\) \{ align-self: auto; \}`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}\n`));
+});
