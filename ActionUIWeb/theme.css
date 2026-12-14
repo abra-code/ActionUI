@@ -2989,12 +2989,12 @@
    phone the Picker is drawn as in a Form row: its value and chevrons in the secondary color, with no box. On the desktop
    a LabeledContent's value goes to the trailing edge too, in the secondary color, as on a phone everywhere; outside a
    List macOS keeps it beside its title. */
-:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-field:has(> :is(select.aui-picker, .aui-datepicker, .aui-colorpicker)) { align-self: stretch; }
-:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-field > :is(select.aui-picker, .aui-datepicker, .aui-colorpicker) { flex: 0 1 auto; margin-inline-start: auto; }
+:is(:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content), :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box) > .aui-labeled-field:has(> :is(select.aui-picker, .aui-picker-segmented, .aui-datepicker, .aui-colorpicker)) { align-self: stretch; }
+:is(:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content), :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box) > .aui-labeled-field > :is(select.aui-picker, .aui-picker-segmented, .aui-datepicker, .aui-colorpicker) { flex: 0 1 auto; margin-inline-start: auto; }
 /* A long title wraps and leaves the control its width, as on macOS 27 (measured, actionui-mcp render) and as the phone Form
    row does; on one line it squeezed the control to nothing. */
-:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-field:has(> :is(select.aui-picker, .aui-datepicker, .aui-colorpicker)) > .aui-field-label { flex: 1 1 0; white-space: normal; }
-:where(.aui-size-compact) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-field > select.aui-picker {
+:is(:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content), :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box) > .aui-labeled-field:has(> :is(select.aui-picker, .aui-picker-segmented, .aui-datepicker, .aui-colorpicker)) > .aui-field-label { flex: 1 1 0; white-space: normal; }
+:where(.aui-size-compact) :is(:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content), :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box) > .aui-labeled-field > select.aui-picker {
     padding-inline-end: 0;
     border: none;
     background-color: transparent;
@@ -3010,6 +3010,17 @@
     }
 }
 
+/* A padded one (macOS 27 and iOS 27.2, measured: List.segPickerProbe) the same, inside its padding: on a phone its box
+   spans the row. A segmented Picker on a phone drops its title and fills the row, as iOS draws it; on the desktop it
+   goes to the trailing edge like the others. */
+:where(.aui-size-compact) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box:has(> .aui-labeled-field > :is(select.aui-picker, .aui-picker-segmented, .aui-datepicker, .aui-colorpicker)) { align-self: stretch; }
+:where(.aui-size-compact) :is(:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content), :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box) > .aui-labeled-field:has(> .aui-picker-segmented) {
+    & > .aui-field-label { display: none; }
+    & > .aui-picker-segmented { flex: 1 1 auto; margin-inline-start: 0; }
+    & > .aui-picker-segmented .aui-segment { flex: 1 1 0; min-width: 0; } /* equal shares, as when it fills its width */
+    /* A title longer than its share ends in an ellipsis, where it ran over its neighbors (many options). */
+    & > .aui-picker-segmented .aui-segment > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 /* radioGroup pickerStyle: a native <fieldset> of <input type="radio">. The
    options stack in a column, or a row with horizontalRadioGroupLayout. */
 .aui-picker-radio {
