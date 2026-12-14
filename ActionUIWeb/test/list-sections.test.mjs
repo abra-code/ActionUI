@@ -418,3 +418,13 @@ test("a desktop List with a DisclosureGroup draws an outline", () => {
     assert.match(block, /:is\(\.aui-list-row-no-separator, \.aui-list-style-inset\) & > \.aui-disclosure-content > :not\(\.aui-form-disclosure\)::after \{ content: none; \}/);
     assert.match(block, /& > \.aui-disclosure-content > :last-child:not\(\.aui-form-disclosure > \.aui-disclosure-content > :not\(:last-child\) \*\) \{\n\s+margin-block-end: 0;/);
 });
+
+// A Divider that is a List row's content, in a swipe row too: a line across the row on a desktop, the row as tall as a
+// row of text (macOS 27), and on a phone a vertical line one text line tall at the leading edge (iOS 27.2:
+// List.divSwipeProbe); it was 0 tall in a row and 0 wide in a swipe row.
+test("a Divider that is a List row's content draws a line, vertical on a phone", () => {
+    assert.match(css, /\n\.aui-list-row > \.aui-divider, \.aui-swipe-content > \.aui-divider \{ height: 1px; margin-block: 7px; align-self: center; \}\n\.aui-swipe-content > \.aui-divider \{ flex: 1 1 auto; \}\n/);
+    assert.match(css, /\n {4}:is\(\.aui-list-row, :where\(\.aui-list-row > \.aui-swipe-row\) > \.aui-swipe-content\) > \.aui-divider \{ flex: none; align-self: auto; width: 1px; height: 22px; margin-block: 0; \}\n/, "a List row's own swipe row only, not a Form row's or a DisclosureGroup child's");
+    assert.ok(css.indexOf(".aui-swipe-content > .aui-divider { flex: 1 1 auto; }") < css.indexOf(":is(.aui-list-row, :where(.aui-list-row > .aui-swipe-row) > .aui-swipe-content) > .aui-divider { flex: none;"),
+        "the phone rule comes after the general one, which it overrides at the same specificity");
+});

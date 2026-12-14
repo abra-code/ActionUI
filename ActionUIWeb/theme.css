@@ -1720,6 +1720,10 @@
     border-bottom: none;
     border-radius: 5px;
 }
+/* A Divider that is a List row's content is a line across the row, in a swipe row too, the row as tall as a row of
+   text, as macOS 27 draws it (List.divSwipeProbe); on a phone a vertical line (below). */
+.aui-list-row > .aui-divider, .aui-swipe-content > .aui-divider { height: 1px; margin-block: 7px; align-self: center; }
+.aui-swipe-content > .aui-divider { flex: 1 1 auto; }
 .aui-list-empty { min-height: 28px; }
 /* Homogeneous itemType Button cell (a borderless action inside a row). */
 .aui-list-button {
@@ -1938,7 +1942,12 @@
         height: 1px;
         background: var(--aui-list-separator, var(--aui-phone-row-separator));
     }
-    .aui-list-row > :is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider, .aui-swipe-row) { align-self: stretch; }
+    .aui-list-row > :is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-swipe-row) { align-self: stretch; }
+    /* A Divider that is a List row's content is a vertical line one text line tall at the row's leading edge, in a swipe
+       row too, as iOS draws it (the row lays out like an HStack; iOS 27.2: List.divSwipeProbe, 1 pixel at 36, 22 tall).
+       Only a List row's own swipe row: one in a Form row or a DisclosureGroup child keeps the line across, as a
+       Divider there without swipe actions (a VStack's). The :where() keeps the weight of the general rule above. */
+    :is(.aui-list-row, :where(.aui-list-row > .aui-swipe-row) > .aui-swipe-content) > .aui-divider { flex: none; align-self: auto; width: 1px; height: 22px; margin-block: 0; }
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-form-disclosure) { padding-block: 0; }
     /* A plain List's Section header (iOS 27.2: List.section_plain): the same text as an inset List's, on the List's
        background, in a line 40.33 tall 21 below the row before (or the top), its baseline 12.67 above the next row; no
