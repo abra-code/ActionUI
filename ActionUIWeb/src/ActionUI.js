@@ -128,15 +128,115 @@ function markWindowIdealSize(node, frame) {
 }
 
 // Mobile Safari applies :active to a touched element only when a touch listener runs in the page, so the press look of a
-// Button or Stepper (theme.css) shows on a phone. One passive listener on the document, added once, does nothing else.
-// The same document also passes on row clicks (below).
+// Button or Stepper (theme.css) shows on a phone. The passive touch listeners on the document, added once, also follow
+// a held touch (below), and the same document passes on row clicks (below).
 const documentsListeningForTouches = new WeakSet();
 
 function listenForTouches(doc) {
     if (!doc?.addEventListener || documentsListeningForTouches.has(doc)) return;
     documentsListeningForTouches.add(doc);
-    doc.addEventListener("touchstart", () => {}, { passive: true });
-    doc.addEventListener("click", passRowClickToControl, true);
+    doc.addEventListener("touchstart", followHeldTouch, { passive: true });
+    doc.addEventListener("touchmove", followHeldTouch, { passive: true });
+    doc.addEventListener("touchend", followHeldTouch, { passive: true });
+    doc.addEventListener("touchcancel", followHeldTouch, { passive: true });
+    doc.addEventListener("scroll", followHeldTouch, { capture: true, passive: true }); // any scroll in the page
+    doc.addEventListener("click", followClick, true);
+}
+
+function followClick(event) {
+    if (noteClickAfterHeldTouch(event)) return;
+    passRowClickToControl(event);
+}
+
+// On iOS a Button runs its action when a touch held on it is let go there, however long it was held. Mobile Safari sends
+// no click after a touch held about 1.5 s or longer (measured on iOS 27.2), so a long press ran nothing and seemed to
+// have no effect. When a touch that started on a button ends on it without moving, and no click follows within a short
+// wait, the button gets the click. The same for a tap on a row whose control does not get the click (see
+// passRowClickToControl). Left alone: a touch that moved (a scroll), one that closed an open menu or popover
+// (pressIsSwallowed), a view with a context menu (a long press opens it), and a Stepper half (iOS repeats it while held).
+// Also left alone: a touch that stops a scroll still moving (Safari sends no click for it, and iOS does not press the
+// button under it) and a touch during which something scrolled. A click of the browser that comes after the wait, on a
+// slow device or a page that waits for a double tap, is stopped, so the button does not run twice.
+const HELD_TOUCH_SLOP = 10;        // pixels a touch may move and still be a press
+const HELD_TOUCH_CLICK_WAIT = 350; // milliseconds to wait for the click of the browser before sending one
+const HELD_TOUCH_SCROLL_QUIET = 100; // milliseconds after a scroll before a touch counts as a press
+const HELD_TOUCH_LATE_CLICK = 1000;  // milliseconds after a sent click that a late click of the browser is stopped
+let heldTouch = null;   // the touch being followed: { control, x, y, time }
+let pendingHeld = null; // a touch let go on its control, waiting for its click: { control }
+let heldClicked = null; // a control clicked after a touch, until a late click of the browser: { control, until }
+let lastScrollTime = -Infinity;
+
+function heldTouchControl(node) {
+    const control = node?.closest?.("button");
+    if (!control || control.disabled || control.classList.contains("aui-stepper-button")) return null;
+    if (control.closest(".aui-context-menu-host") !== null) return null;
+    return control.closest(".aui-window, .aui-window-overlays") !== null ? control : null;
+}
+
+export function followHeldTouch(event) {
+    if (event.type === "scroll") {
+        lastScrollTime = Date.now();
+        return;
+    }
+    const touch = event.changedTouches?.[0] ?? event.touches?.[0];
+    if (event.type === "touchstart") {
+        heldTouch = null;
+        heldClicked = null; // a click from here on is the one of this touch
+        if ((event.touches?.length ?? 1) !== 1 || !touch || pressIsSwallowed()) return;
+        if (Date.now() - lastScrollTime < HELD_TOUCH_SCROLL_QUIET) return;
+        // A touch on the empty part of a row can land on the row itself rather than on the touch layer of its control,
+        // and Safari then sends no click at all: the control at the point is the one touched.
+        const doc = event.target?.ownerDocument ?? (typeof document === "undefined" ? undefined : document);
+        const control = heldTouchControl(event.target)
+            ?? heldTouchControl(rowControlAt(doc?.elementFromPoint?.(touch.clientX, touch.clientY))?.control);
+        if (control) heldTouch = { control, x: touch.clientX, y: touch.clientY, time: Date.now() };
+        return;
+    }
+    const held = heldTouch;
+    if (!held) return;
+    if (event.type === "touchmove") {
+        if (!touch || Math.hypot(touch.clientX - held.x, touch.clientY - held.y) > HELD_TOUCH_SLOP) heldTouch = null;
+        return;
+    }
+    heldTouch = null;
+    if (event.type !== "touchend" || !touch || pressIsSwallowed()) return;
+    if (Math.hypot(touch.clientX - held.x, touch.clientY - held.y) > HELD_TOUCH_SLOP) return;
+    if (lastScrollTime >= held.time) return; // something scrolled under the touch
+    const pending = { control: held.control };
+    pendingHeld = pending;
+    setTimeout(() => {
+        if (pendingHeld !== pending) return; // its click came, or a later touch took over
+        pendingHeld = null;
+        const control = pending.control;
+        if (control.isConnected === false || control.disabled) return;
+        control.click();
+        heldClicked = { control, until: Date.now() + HELD_TOUCH_LATE_CLICK };
+    }, HELD_TOUCH_CLICK_WAIT);
+}
+
+// The click of the browser after the touch (on the button, or on the row under its touch layer) ends the wait. One that
+// comes after the wait, when the button was already clicked, is stopped: the return is true, and the click goes no
+// further.
+// A click from the keyboard, from assistive technology or from element.click() (detail 0) is never stopped.
+export function noteClickAfterHeldTouch(event) {
+    const target = event.target;
+    if (!target?.contains) return false;
+    const onControl = (control) => target.contains(control) || control.contains(target);
+    const clicked = heldClicked;
+    if (clicked && event.detail !== 0 && onControl(clicked.control)) {
+        heldClicked = null;
+        if (Date.now() <= clicked.until) {
+            event.stopPropagation?.();
+            event.preventDefault?.();
+            return true;
+        }
+    }
+    // Any click of the browser in the wait is the one of the touch, even where Safari aimed it elsewhere (its touch
+    // target adjustment): the touch then did something, and the button gets no second click. A click from a script or
+    // the keyboard (detail 0) ends it only on the button or its row.
+    const pending = pendingHeld;
+    if (pending && (event.detail !== 0 || onControl(pending.control))) pendingHeld = null;
+    return false;
 }
 
 // On a phone a List or Form row that is a NavigationLink, or a Button with no style or an automatic one, responds to a
