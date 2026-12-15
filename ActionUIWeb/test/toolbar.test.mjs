@@ -252,3 +252,12 @@ test("a disabled toolbar Button is a disabled button, marked as a disabled view"
     assert.match(css, /\n\.aui-toolbar-button:disabled \{ opacity: 0\.4; cursor: default; \}\n/);
     assert.match(css, /\n {4}\.aui-toolbar-host > \.aui-toolbar-bar \.aui-toolbar-button:disabled \{ opacity: 1; color: color-mix\(in srgb, var\(--aui-color-primary\) 34%, var\(--aui-background\)\); \}\n/);
 });
+
+// iOS 27.2 draws a Button in the title slot as its title alone, as it draws a Menu there; the web drew the capsule of a
+// bar Button.
+test("a Button in the title slot of a phone bar has no capsule", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const button = String.raw`\.aui-toolbar-host > \.aui-toolbar-top > \.aui-toolbar-principal > \.aui-toolbar-button`;
+    assert.match(css, new RegExp(String.raw`\n {4}` + button + String.raw` \{ min-width: 0; padding: 0; border: none; background: none; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n {4}` + button + String.raw`:where\(:not\(:focus-visible\)\) \{ box-shadow: none; \}\n`));
+});

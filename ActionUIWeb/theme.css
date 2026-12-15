@@ -2807,6 +2807,10 @@
         font-size: 17px;
         font-weight: 600;
     }
+    /* A Button in the title slot is its title alone, with no capsule (iOS 27.2: Nav.principalBtnProbe, the same text as a
+       Menu there). Four classes, over the bar capsule rule below. */
+    .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal > .aui-toolbar-button { min-width: 0; padding: 0; border: none; background: none; }
+    .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal > .aui-toolbar-button:where(:not(:focus-visible)) { box-shadow: none; }
     .aui-toolbar-host > .aui-toolbar-largetitle {
         position: relative;
         z-index: 1;
