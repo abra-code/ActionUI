@@ -181,3 +181,22 @@ test("a phone navigation bar matches iOS 27", () => {
     assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-bottom \.aui-toolbar-button \{ height: 48px;/);
     assert.match(block, /\.aui-toolbar-host:has\(> \.aui-toolbar-body > :is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\), \.aui-form\)\) \{ background: var\(--aui-grouped-background\); \}/);
 });
+
+// On a phone two or more items on one side of the navigation bar share one capsule, each item its content with 14 on
+// either side and no gap (iOS 27.2: Nav.rvManyProbe); one item alone keeps its own capsule or circle, and each side
+// hugs its items at its edge. Two items of a persistent toolbar (one span) count as two, and the count is written so
+// that WebKit restyles the side when a mount is inserted at its front.
+test("phone bar items on the same side share one capsule", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const visible = String.raw`\(2 of :not\(\.aui-chrome-hidden\)\)`;
+    const group = String.raw`\.aui-toolbar-host > \.aui-toolbar-top > :is\(\.aui-toolbar-leading, \.aui-toolbar-trailing\)`
+        + String.raw`:has\(> :nth-child${visible}, > :nth-last-child${visible}, > \.aui-toolbar-persistent-mount > \.aui-toolbar-persistent > :nth-last-child${visible}\)`;
+    const at = css.search(new RegExp(`\\n {4}${group} \\{\\n`));
+    assert.ok(at > 0, "the shared capsule rule");
+    const rule = css.slice(at, css.indexOf("\n    }\n", at));
+    assert.match(rule, /\{\n {8}box-sizing: border-box;\n {8}height: 44px;\n {8}gap: 0;\n[^}]*border-radius: 999px;[^}]*box-shadow: 0 4px 16px/);
+    assert.match(rule, /\n {8}& \.aui-toolbar-button:where\(:not\(\.aui-toolbar-overflow-item\)\) \{[^}]*width: auto;[^}]*padding: 0 14px;[^}]*border: none;[^}]*background: none;/);
+    assert.match(rule, /\n {8}& \.aui-toolbar-button:where\(:not\(\.aui-toolbar-overflow-item, :focus-visible\)\) \{ box-shadow: none; \}/);
+    assert.match(rule, /\n {8}& > :not\(\.aui-toolbar-button, \.aui-toolbar-overflow, \.aui-toolbar-persistent-mount\) \{ margin-inline: 14px; \}/);
+    assert.match(css, /\n {4}\.aui-toolbar-host > \.aui-toolbar-top > \.aui-toolbar-leading \{ justify-self: start; \}\n {4}\.aui-toolbar-host > \.aui-toolbar-top > \.aui-toolbar-trailing \{ justify-self: end; \}\n/);
+});

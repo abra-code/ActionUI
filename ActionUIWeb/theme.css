@@ -2838,6 +2838,37 @@
     .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:is(.aui-toolbar-button-has-icon, .aui-toolbar-overflow-trigger):where(:not(.aui-toolbar-overflow-item)) { width: 44px; padding: 0; }
     .aui-toolbar-host > .aui-toolbar-bottom .aui-toolbar-button.aui-toolbar-button-has-icon { width: 48px; }
     .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button.aui-toolbar-button-has-icon:where(:not(.aui-toolbar-overflow-item)) > :not(:first-child) { display: none; }
+    /* Each side hugs its items at its edge of its grid column (so a shared capsule below is as wide as its items). */
+    .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-leading { justify-self: start; }
+    .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-trailing { justify-self: end; }
+    /* Two or more items on a side share one capsule, the items in it each their content with 14 on either side and
+       no gap between them (iOS 27.2: Nav.rvManyProbe, Edit and a Sort icon in one capsule 113.33 wide, an Add icon,
+       Share and the "..." menu in one 175 wide). An item that is not a toolbar Button (a Menu, a Toggle, a Picker)
+       takes the 14 as a margin. Items of a persistent toolbar arrive in one span (ToolbarHelper.js), so two of them
+       count as two.
+       Counted as "a second visible child from the start or from the end", not as "A ~ B": WebKit (macOS 27.2) does
+       not restyle the side for "A ~ B" or :nth-child when a child is inserted or removed at the front (where the
+       mount of a persistent toolbar goes, after the bar is shown in a split view sidebar), nor for :nth-last-child
+       when one is removed at the end; the pair covers both. */
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) {
+        box-sizing: border-box;
+        height: 44px;
+        gap: 0;
+        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border-radius: 999px;
+        background: var(--aui-background);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        & .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item)) {
+            width: auto;
+            min-width: 0;
+            height: 42px;
+            padding: 0 14px;
+            border: none;
+            background: none;
+        }
+        & .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item, :focus-visible)) { box-shadow: none; }
+        & > :not(.aui-toolbar-button, .aui-toolbar-overflow, .aui-toolbar-persistent-mount) { margin-inline: 14px; }
+    }
 }
 
 /* ---- LoadableView ---- */
