@@ -2931,12 +2931,12 @@
 .aui-nav-link:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-nav-link-title { flex: 1; }
 .aui-nav-link-chevron { color: var(--aui-color-secondary); }
-/* A NavigationLink that is a phone List row's content (iOS 27.2, iPhone 18 Pro: NavigationStack): the row's padding is
-   its only inset, so its title starts at the row's content edge, and its chevron is iOS's chevron, 7 by 12 in the
+/* A NavigationLink that is the content of a phone List row, or a phone Form row (iOS 27.2, iPhone 18 Pro: NavigationStack,
+   Form.rowPressProbe: 52 tall with its margins, as any Form row): the row padding or margins are its only inset, so its title starts at the row's content edge, and its chevron is iOS's chevron, 7 by 12 in the
    tertiary label color, ending 2.67 before the content's trailing edge, centered on the row (the desktop keeps the
    text chevron). */
-:where(.aui-size-compact) .aui-list-row > .aui-nav-link { min-height: 0; padding: 0; border-bottom: none; }
-:where(.aui-size-compact) .aui-list-row > .aui-nav-link > .aui-nav-link-chevron {
+:where(.aui-size-compact) :is(.aui-list-row > .aui-nav-link, .aui-form .aui-nav-link.aui-form-row) { min-height: 0; padding: 0; border-bottom: none; }
+:where(.aui-size-compact) :is(.aui-list-row > .aui-nav-link, .aui-form .aui-nav-link.aui-form-row) > .aui-nav-link-chevron {
     flex: none;
     width: 7px;
     height: 12px;
@@ -2946,7 +2946,7 @@
     -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 12'><path d='M1 1l5 5-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
     mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 12'><path d='M1 1l5 5-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
 }
-:where(.aui-size-compact) .aui-list-row > .aui-nav-link > .aui-nav-link-chevron:dir(rtl) { transform: scaleX(-1); }
+:where(.aui-size-compact) :is(.aui-list-row > .aui-nav-link, .aui-form .aui-nav-link.aui-form-row) > .aui-nav-link-chevron:dir(rtl) { transform: scaleX(-1); }
 /* A disabled link on a phone is drawn at half opacity, its title and chevron alike (iOS 27.2: List.disabledRowsProbe, the
    title 127 gray, the chevron 226). */
 :where(.aui-size-compact) .aui-nav-link:is(.aui-disabled, .aui-disabled-inherited) { opacity: 0.5; }

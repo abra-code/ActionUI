@@ -153,9 +153,11 @@ test("a desktop List scrolls its rows and clips them across", () => {
 
 // A NavigationLink as a phone List row's content (iOS 27.2: NavigationStack): no inset of its own, and iOS's chevron,
 // 7 by 12 in the tertiary label color, 2.67 before the content's trailing edge; the desktop keeps the text chevron.
-test("a phone List row's NavigationLink has no inset of its own and iOS's gray chevron", () => {
-    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-list-row > \.aui-nav-link \{ min-height: 0; padding: 0; border-bottom: none; \}/);
-    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-list-row > \.aui-nav-link > \.aui-nav-link-chevron \{[^}]*width: 7px;\n\s+height: 12px;\n\s+margin-inline-end: 2\.67px;\n\s+font-size: 0;\n\s+background: var\(--aui-tertiary\);[^}]*\n\s+mask: url\("data:image\/svg\+xml,[^"]*"\) center \/ contain no-repeat;/);
+test("a NavigationLink in a phone List row or a phone Form row has no inset of its own and the gray chevron of iOS", () => {
+    const link = String.raw`:is\(\.aui-list-row > \.aui-nav-link, \.aui-form \.aui-nav-link\.aui-form-row\)`;
+    assert.match(css, new RegExp(String.raw`\n:where\(\.aui-size-compact\) ${link} \{ min-height: 0; padding: 0; border-bottom: none; \}`));
+    assert.match(css, new RegExp(String.raw`\n:where\(\.aui-size-compact\) ${link} > \.aui-nav-link-chevron:dir\(rtl\)`));
+    assert.match(css, /\n:where\(\.aui-size-compact\) :is\(\.aui-list-row > \.aui-nav-link, \.aui-form \.aui-nav-link\.aui-form-row\) > \.aui-nav-link-chevron \{[^}]*width: 7px;\n\s+height: 12px;\n\s+margin-inline-end: 2\.67px;\n\s+font-size: 0;\n\s+background: var\(--aui-tertiary\);[^}]*\n\s+mask: url\("data:image\/svg\+xml,[^"]*"\) center \/ contain no-repeat;/);
     assert.match(css, /\.aui-nav-link-chevron:dir\(rtl\) \{ transform: scaleX\(-1\); \}/, "it points the other way right to left");
     assert.match(css, /\n\.aui-nav-link-chevron \{ color: var\(--aui-color-secondary\); \}/, "the desktop chevron is unchanged");
 });
