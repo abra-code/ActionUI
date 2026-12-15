@@ -950,6 +950,11 @@
     .aui-form .aui-form-row.aui-form-row.aui-form-gap-0 { margin-top: -8px; }
     /* A Divider row is a horizontal rule across the content column, as a filling row is (measured on macOS 27). */
     .aui-form .aui-form-row:is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-divider) { justify-self: stretch; }
+    /* So is one behind padding or an overlay or background view (a padded one inset by its padding, the view across the
+       row: macOS 27 draws them so in a Form, as in a VStack), unless its frame sets a width of its own. The line inside
+       stretches by the VStack rules above for most rows; the second rule reaches rows a Group or more deeper. */
+    .aui-form .aui-form-row:is(.aui-frame-box:not([style^="width"], [style*=" width"]):has(> .aui-divider), .aui-decorated:has(> .aui-divider, > .aui-frame-box:not([style^="width"], [style*=" width"]) > .aui-divider)) { justify-self: stretch; }
+    .aui-form .aui-form-row:is(.aui-frame-box, .aui-decorated) > .aui-divider, .aui-form .aui-form-row.aui-decorated > .aui-frame-box > .aui-divider { justify-self: stretch; }
     .aui-form .aui-form-row:is(.aui-expands-h, .aui-fill-height, .aui-shape:not([style*="height"]), .aui-spacer) { align-self: stretch; }
     .aui-form .aui-form-row.aui-form-row-titled {
         grid-column: 1 / -1;

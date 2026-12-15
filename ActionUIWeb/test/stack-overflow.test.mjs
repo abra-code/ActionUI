@@ -90,3 +90,14 @@ test("a Divider behind padding or an overlay or background view fills across its
     assert.match(css, /\n\.aui-hstack > \.aui-decorated > \.aui-divider, \.aui-hstack > \.aui-decorated > \.aui-frame-box > \.aui-divider,\n\.aui-hstack > \.aui-group > \.aui-decorated > \.aui-divider, \.aui-hstack > \.aui-group > \.aui-decorated > \.aui-frame-box > \.aui-divider \{ width: 1px; align-self: stretch; \}\n/);
     assert.match(css, /\n\.aui-vstack > \.aui-group > \.aui-frame-box:has\(> \.aui-divider\), \.aui-hstack > \.aui-group > \.aui-frame-box:has\(> \.aui-divider\) \{ align-self: stretch; \}\n/);
 });
+
+// On the desktop a Divider row of a Form behind padding or an overlay or background view spans the content column as a
+// bare one does (macOS 27: a padded one inset by its padding, a background colored across the row), unless its frame
+// sets a width of its own; before, its box or wrapper hugged a line of no width.
+test("a desktop Form's padded or decorated Divider row spans the content column", () => {
+    const at = css.indexOf("\n:where(.aui-size-regular) {");
+    assert.ok(at > 0);
+    const block = css.slice(at);
+    assert.match(block, /\n {4}\.aui-form \.aui-form-row:is\(\.aui-frame-box:not\(\[style\^="width"\], \[style\*=" width"\]\):has\(> \.aui-divider\), \.aui-decorated:has\(> \.aui-divider, > \.aui-frame-box:not\(\[style\^="width"\], \[style\*=" width"\]\) > \.aui-divider\)\) \{ justify-self: stretch; \}\n/);
+    assert.match(block, /\n {4}\.aui-form \.aui-form-row:is\(\.aui-frame-box, \.aui-decorated\) > \.aui-divider, \.aui-form \.aui-form-row\.aui-decorated > \.aui-frame-box > \.aui-divider \{ justify-self: stretch; \}\n/);
+});
