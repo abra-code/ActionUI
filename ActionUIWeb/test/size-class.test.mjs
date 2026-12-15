@@ -238,3 +238,21 @@ test("a Menu in a phone bar looks like a bar Button", () => {
     assert.match(css, new RegExp(trigger + String.raw`:has\(> \.aui-image\) \{ justify-content: center; width: 44px; padding: 0; \}`));
     assert.match(css, /\.aui-toolbar-principal > \.aui-menu\.aui-chrome-item > \.aui-menu-trigger \{ min-width: 0; padding: 0; border: none; background: none; \}/);
 });
+
+// iOS 27.2 draws a Toggle in a navigation bar as a button with its title, in a capsule as a Button is; when on, the
+// title sits in an accent pill 36 tall, inset 5 from the sides of the capsule (probes Nav.toggleProbe and
+// Nav.toggleTopProbe). A Toggle with a style of its own, or one in the "..." panel, is not a bar item.
+test("a Toggle in a phone bar is a capsule button with an accent pill when on", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const toggle = String.raw`\.aui-toolbar-host > \.aui-toolbar-bar \.aui-toggle\.aui-toggle-default\.aui-chrome-item:where\(:not\(\.aui-toolbar-overflow-items \*\)\)`;
+    assert.match(css, new RegExp(toggle + String.raw` \{[^}]*flex: none;[^}]*height: 44px;[^}]*padding: 0 5px;[^}]*border-radius: 999px;[^}]*color: var\(--aui-color-primary\);`));
+    assert.match(css, /\.aui-toolbar-host > \.aui-toolbar-bottom \.aui-toggle\.aui-toggle-default\.aui-chrome-item \{ height: 48px; \}/);
+    assert.match(css, new RegExp(toggle + String.raw` > \.aui-toggle-visual \{ display: none; \}`));
+    assert.match(css, new RegExp(toggle + String.raw` > \.aui-toggle-title \{[^}]*height: 36px;[^}]*padding: 0 10\.5px;[^}]*border-radius: 999px;`));
+    assert.match(css, new RegExp(toggle + String.raw` > input:checked ~ \.aui-toggle-title \{ background: var\(--aui-color-accent\); color: #fff; \}`));
+    assert.match(css, new RegExp(toggle + String.raw`:has\(> input:focus-visible\) \{ box-shadow: var\(--aui-focus-ring\); \}`));
+    assert.match(css, new RegExp(toggle + String.raw`:has\(> input:disabled\) \{ opacity: 1; \}`));
+    assert.match(css, new RegExp(toggle + String.raw` > input:disabled:checked ~ \.aui-toggle-title \{ background: color-mix\(in srgb, var\(--aui-color-primary\) 30%, var\(--aui-background\)\);`));
+    assert.match(css, /& \.aui-toggle\.aui-toggle-default\.aui-chrome-item:where\(:not\(\.aui-toolbar-overflow-items \*\)\) > \.aui-toggle-title \{ padding: 0 7px; \}/);
+    assert.match(css, /& \.aui-toggle\.aui-toggle-default\.aui-chrome-item:where\(:not\(\.aui-toolbar-overflow-items \*\)\) \{[^}]*margin-inline: 4px;[^}]*border: none;[^}]*background: none;/);
+});

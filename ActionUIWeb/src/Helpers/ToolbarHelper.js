@@ -37,6 +37,7 @@ import { makeFloatingPanel } from "./PopoverPlacement.js";
 // because the parser needs it too, and the model is the layer neither side can
 // avoid importing - one definition rather than two that can drift.
 import { isNavigationContainer } from "../Common/ActionUIElement.js";
+import { buildElementView } from "../Common/ActionUIRegistry.js";
 
 // Maps a SwiftUI toolbar placement to a web chrome slot. The web is a
 // macOS-like desktop target: iOS leading/trailing map to the bar ends, the
@@ -236,6 +237,14 @@ function buildChromeNode(element, ctx) {
             node.addEventListener("click", () => ctx.model.dispatchAction(props.actionID, element.id, 0, { title }, ctx.origin));
         }
         return node;
+    }
+    // A Toggle is built knowing it is a bar item: iOS draws a Toggle there as a button with its title, even with its
+    // labels hidden (Toggle.js). The context is the one ctx.build uses, with that flag added. The flag names this
+    // element, so a Toggle built under it (in an overlay or a popover of the bar Toggle) does not take it as its own.
+    if (element.type === "Toggle") {
+        const itemCtx = { ...ctx, toolbarItem: element };
+        itemCtx.build = (child) => buildElementView(child, itemCtx);
+        return buildElementView(element, itemCtx);
     }
     return ctx.build(element);
 }

@@ -2899,6 +2899,41 @@
     /* Each side hugs its items at its edge of its grid column (so a shared capsule below is as wide as its items). */
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-leading { justify-self: start; }
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-trailing { justify-self: end; }
+    /* A Toggle in a bar is a button with its title, in a capsule as a Button is; when on, its title sits in an accent
+       pill 36 tall, inset 5 from the sides of the capsule (iOS 27.2: Nav.toggleProbe and Nav.toggleTopProbe, "Flag" in
+       the bottom bar and "Mute" in the top bar). Not a Toggle with a style of its own, nor one in the "..." panel. */
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) {
+        box-sizing: border-box;
+        flex: none;
+        justify-content: center;
+        width: auto;
+        height: 44px;
+        min-width: 44px;
+        padding: 0 5px;
+        gap: 0;
+        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border-radius: 999px;
+        background: var(--aui-background);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        color: var(--aui-color-primary);
+        font-weight: 500;
+    }
+    .aui-toolbar-host > .aui-toolbar-bottom .aui-toggle.aui-toggle-default.aui-chrome-item { height: 48px; }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > .aui-toggle-visual { display: none; }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > .aui-toggle-title {
+        display: inline-flex;
+        align-items: center;
+        height: 36px;
+        padding: 0 10.5px;
+        border-radius: 999px;
+    }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > input:checked ~ .aui-toggle-title { background: var(--aui-color-accent); color: #fff; }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)):has(> input:focus-visible) { box-shadow: var(--aui-focus-ring); }
+    /* Disabled, it keeps the capsule whole as a disabled bar Button does: an off title turns gray, and an on pill turns
+       gray with a darker gray title (iOS 27.2: Nav.toggleRvProbe, the pill 188 and its title 112 on white). */
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)):has(> input:disabled) { opacity: 1; }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > input:disabled:not(:checked) ~ .aui-toggle-title { color: color-mix(in srgb, var(--aui-color-primary) 34%, var(--aui-background)); }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > input:disabled:checked ~ .aui-toggle-title { background: color-mix(in srgb, var(--aui-color-primary) 30%, var(--aui-background)); color: color-mix(in srgb, var(--aui-color-primary) 63%, var(--aui-background)); }
     /* Two or more items on a side share one capsule, the items in it each their content with 14 on either side and
        no gap between them (iOS 27.2: Nav.rvManyProbe, Edit and a Sort icon in one capsule 113.33 wide, an Add icon,
        Share and the "..." menu in one 175 wide). An item that is not a toolbar Button (a Menu, a Toggle, a Picker)
@@ -2916,6 +2951,19 @@
         border-radius: 999px;
         background: var(--aui-background);
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        /* A Toggle in a shared capsule drops its own capsule, 4 outside its pill, and its pill is narrower, 7 each side of
+           the title (iOS 27.2: Nav.toggleRvProbe, "Star" after "Edit", the pill 46.33 wide and 4.33 from the end of the
+           capsule). */
+        & .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) {
+            height: 42px;
+            min-width: 0;
+            margin-inline: 4px;
+            padding: 0;
+            border: none;
+            background: none;
+        }
+        & .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)):where(:not(:has(> input:focus-visible))) { box-shadow: none; }
+        & .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > .aui-toggle-title { padding: 0 7px; }
         & .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item)) {
             width: auto;
             min-width: 0;
@@ -3482,6 +3530,8 @@
    pane "Controls grows the page" bug). */
 .aui-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; position: relative; }
 .aui-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+/* A bar Toggle with its labels hidden keeps its title for the phone bar (Toggle.js); everywhere else it is not shown. */
+.aui-toggle-labels-hidden > .aui-toggle-title { display: none; }
 .aui-toggle:is(.aui-disabled, .aui-disabled-inherited), .aui-toggle:has(input:disabled) { opacity: 0.4; cursor: default; }
 
 /* switch style: macOS 27's pill fills its 54 x 24 frame, with a wide knob (measured: a switch with hidden labels is

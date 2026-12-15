@@ -35,7 +35,8 @@ function setDrawnStyle(wrapper, style) {
 // iOS draws a Toggle (theme.css); with its labels hidden it is the switch's size, and on a desktop it hugs. Returns
 // whether that changed.
 function fillWidth(wrapper) {
-    const titled = [...wrapper.children].some((child) => child.classList?.contains("aui-toggle-title"));
+    const titled = !wrapper.classList.contains("aui-toggle-labels-hidden")
+        && [...wrapper.children].some((child) => child.classList?.contains("aui-toggle-title"));
     const fills = isCompactWidth() && wrapper.classList.contains("aui-toggle-switch") && titled;
     const changed = wrapper.classList.contains("aui-expands-w") !== fills;
     wrapper.classList.toggle("aui-expands-w", fills);
@@ -109,7 +110,14 @@ register("Toggle", {
         // checkboxes put the box first (a default Toggle is built in the checkbox order, and theme.css moves its title
         // first when it is drawn as a switch). Hidden labels (labelsHidden, here or on a view
         // around it) leave the title as the control's accessible name only, as in SwiftUI.
-        if (ctx.labelsHidden) {
+        // In a toolbar the title stays: iOS 27.2 draws a bar Toggle as a button with its title even with labels hidden
+        // (Nav.toggleRvProbe). It is marked, and theme.css shows it only in a phone bar, where the Toggle is drawn that way.
+        if (ctx.labelsHidden && ctx.toolbarItem === element) {
+            input.setAttribute("aria-label", title.textContent);
+            title.setAttribute("aria-hidden", "true");
+            wrapper.classList.add("aui-toggle-labels-hidden");
+            wrapper.append(input, visual, title);
+        } else if (ctx.labelsHidden) {
             input.setAttribute("aria-label", title.textContent);
             wrapper.append(input, visual);
         } else if (style === "switch" && !byDefault) wrapper.append(title, input, visual);
