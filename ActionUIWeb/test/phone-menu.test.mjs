@@ -247,3 +247,59 @@ test("a phone context menu dims the screen behind it", () => {
     assert.ok(css.includes(".aui-context-menu.aui-menu-phone::backdrop { background: rgba(0, 0, 0, 0.2); }"));
     assert.ok(css.includes(".aui-context-menu.aui-menu-phone.aui-panel-upward > .aui-context-menu-preview { order: 1; }"), "the preview stays above the items");
 });
+
+// A toolbar whose overflow holds a Button and a Menu, built with the real views; returns the overflow panel and the
+// Menu row, with the overflow open.
+function openOverflowWithMenu(extraItems = []) {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const secondary = (content) => ({ type: "ToolbarItem", properties: { placement: "secondaryAction" }, content });
+    const element = ActionUIElement.fromObject({ type: "VStack", toolbar: [
+        secondary({ type: "Button", id: 30, properties: { title: "Archive", actionID: "a" } }),
+        secondary({ type: "Menu", id: 31, properties: { title: "Sort" }, children: [item(32, "Name"), ...extraItems] }),
+    ] }, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const host = wrapWithToolbar(document.createElement("div"), element, element.properties, ctx);
+    find(host, "aui-toolbar-overflow-trigger").fire("click");
+    const panel = find(host, "aui-toolbar-overflow-items");
+    return { panel, menuRow: [...panel.children].find((n) => n.classList.contains("aui-menu")) };
+}
+
+test("a Menu in the overflow opens from its row and leaves the overflow open; one of its items closes both", () => {
+    for (const size of ["compact", "regular"]) {
+        setSizeClass(size);
+        const { panel, menuRow } = openOverflowWithMenu();
+        assert.ok(panel.classList.contains("is-open"), `${size}: the overflow is open`);
+        find(menuRow, "aui-menu-trigger").fire("click");
+        const menuPanel = find(menuRow, "aui-menu-items");
+        assert.ok(panel.classList.contains("is-open"), `${size}: the overflow stays open`);
+        assert.ok(menuPanel.classList.contains("is-open"), `${size}: the Menu panel opens`);
+        find(menuPanel, "aui-menu-item").fire("click");
+        assert.ok(!panel.classList.contains("is-open"), `${size}: an item closes the overflow`);
+        assert.ok(!menuPanel.classList.contains("is-open"), `${size}: and the Menu panel`);
+    }
+});
+
+test("on a phone a Menu in the overflow is a row with a chevron at its end, its button filling the row", () => {
+    const start = css.indexOf("    .aui-menu-items.aui-menu-phone > .aui-toolbar-overflow-item.aui-menu {");
+    assert.ok(start > 0);
+    const rules = css.slice(start, css.indexOf("\n    }\n", start));
+    assert.match(rules, /align-items: stretch;\n {8}padding: 0;/);
+    assert.match(rules, /& > \.aui-menu-trigger \{\n {12}flex: 1;\n {12}min-height: 42px;\n {12}padding-inline: 27px 20px;/);
+    assert.match(rules, /& > \.aui-menu-trigger > \.aui-menu-caret \{[^}]*display: block;[^}]*border-width: 2px 2px 0 0;[^}]*transform: rotate\(45deg\);/);
+    assert.ok(css.includes(".aui-menu-items.aui-menu-phone.aui-menu-titles-aligned > .aui-toolbar-overflow-item.aui-menu > .aui-menu-trigger {\n        padding-inline-start: 63px;"));
+});
+
+test("a click inside the panel of a Menu in the overflow that is not on an item leaves both panels open", () => {
+    for (const size of ["compact", "regular"]) {
+        setSizeClass(size);
+        const { panel, menuRow } = openOverflowWithMenu([{ type: "Section", id: 33, properties: { header: "Order" }, children: [item(34, "Date")] }]);
+        find(menuRow, "aui-menu-trigger").fire("click");
+        const menuPanel = find(menuRow, "aui-menu-items");
+        find(menuPanel, "aui-menu-section-header").fire("click");
+        menuPanel.fire("click");
+        assert.ok(panel.classList.contains("is-open"), `${size}: the overflow stays open`);
+        assert.ok(menuPanel.classList.contains("is-open"), `${size}: the Menu panel stays open`);
+    }
+});

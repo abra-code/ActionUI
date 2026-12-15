@@ -1655,6 +1655,37 @@
     }
     /* An overflow row that is not a Button (a Menu, a Toggle, a Text) is centered in its row too. */
     .aui-menu-items.aui-menu-phone > .aui-toolbar-overflow-item { display: flex; align-items: center; }
+    /* A Menu in the overflow is a row with a chevron at its end (iOS 27.2: Nav.overflow2Probe). Its button fills the row,
+       so its panel opens over the row, as on iOS. */
+    .aui-menu-items.aui-menu-phone > .aui-toolbar-overflow-item.aui-menu {
+        align-items: stretch;
+        padding: 0;
+        & > .aui-menu-trigger {
+            flex: 1;
+            min-height: 42px;
+            padding-inline: 27px 20px;
+            justify-content: space-between;
+            border-radius: 0;
+            color: var(--aui-color-primary);
+            font-size: 17px;
+        }
+        & > .aui-menu-trigger > .aui-menu-title { text-align: start; }
+        & > .aui-menu-trigger > .aui-menu-caret {
+            display: block;
+            width: 8px;
+            height: 8px;
+            flex-shrink: 0; /* it has no content, so a long title that wraps would squeeze it */
+            margin-inline-end: 3px;
+            font-size: 0;
+            border: solid currentColor;
+            border-width: 2px 2px 0 0;
+            transform: rotate(45deg);
+        }
+        & > .aui-menu-trigger > .aui-menu-caret:dir(rtl) { transform: rotate(-135deg); }
+    }
+    .aui-menu-items.aui-menu-phone.aui-menu-titles-aligned > .aui-toolbar-overflow-item.aui-menu > .aui-menu-trigger {
+        padding-inline-start: 63px;
+    }
     .aui-menu-items.aui-menu-phone.aui-panel-upward { flex-direction: column-reverse; }
     /* Sections (iOS 27.2: Nav.menuSectProbe, Nav.menuSect2Probe): a header in 13 gray type, 28 from the edge, in a block
        29 tall; a line inset 24 on both sides, 10 from the rows above and below it, between a section and the items

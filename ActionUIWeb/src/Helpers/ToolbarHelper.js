@@ -293,7 +293,16 @@ function buildOverflowMenu(items, ctx) {
     items.forEach((el) => {
         const itemNode = renderChromeItem(el, ctx);
         itemNode.classList.add("aui-toolbar-overflow-item");
-        itemNode.addEventListener("click", () => floating.close());
+        // A Menu in the overflow opens its own panel from its row, so a click on its trigger leaves the overflow open; a
+        // click on one of its items closes both. A click elsewhere in its panel (a section header, a divider) closes
+        // neither: closing the overflow alone would hide the panel of the Menu and leave it open.
+        itemNode.addEventListener("click", (event) => {
+            const target = event.target;
+            if (target?.closest?.(".aui-menu-trigger")) return;
+            const nestedPanel = target?.closest?.(".aui-menu-items");
+            if (nestedPanel && nestedPanel !== panel && !target.closest(".aui-menu-item")) return;
+            floating.close();
+        });
         panel.appendChild(itemNode);
     });
 
