@@ -25,11 +25,15 @@
 //     (a desktop target, like macOS, where a confirmationDialog is a small dialog
 //     rather than iOS's bottom action sheet); a marker class stacks its buttons
 //     vertically (the action-sheet shape) where alert lays them in a trailing row.
-//   * Escape / backdrop dismiss fires no action (Apple's dismissDialog), so a
-//     dialog should always carry a cancel affordance; an empty button list gets a
-//     default "Cancel" so the dialog is never un-dismissable.
+//     On a phone both take the iOS 27.2 look (theme.css), and a confirmation
+//     dialog hides its cancel button, which a tap outside the dialog runs.
+//   * Escape dismisses with no action (Apple's dismissDialog), so a dialog should
+//     always carry a cancel affordance; an empty button list gets a default
+//     "Cancel" so the dialog is never un-dismissable. A click on the backdrop of a
+//     modal <dialog> does nothing, except the phone tap outside above.
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
+import { isCompactWidth } from "../Helpers/Modality.js";
 
 const DEFAULT_ALERT_BUTTONS = [{ title: "OK", role: "cancel" }];
 const ROLES = new Set(["default", "cancel", "destructive"]);
@@ -77,6 +81,28 @@ export function presentDialog(host, spec, model, logger) {
     // Escape / backdrop -> dismiss with no action (Apple's dismissDialog). The
     // native 'cancel' event closes the dialog, which 'close' then cleans up.
     dialog.addEventListener("close", () => dialog.remove());
+
+    // On a phone a confirmation dialog shows no cancel button (theme.css), as on iOS 27.2, where a tap outside the dialog
+    // cancels it: the tap runs the cancel button, or closes the dialog with no action when it has none. A tap on the
+    // backdrop reaches the dialog itself, outside its box. A press that starts inside and ends outside (a text selection,
+    // or a press dragged off a button) also clicks the dialog outside its box, so the press must start outside too.
+    if (style === "confirmationDialog") {
+        const isOutside = (event) => {
+            if (event.target !== dialog) return false;
+            const box = dialog.getBoundingClientRect();
+            return event.clientX < box.left || event.clientX > box.right
+                || event.clientY < box.top || event.clientY > box.bottom;
+        };
+        let pressedOutside = false;
+        dialog.addEventListener("pointerdown", (event) => { pressedOutside = isOutside(event); });
+        dialog.addEventListener("click", (event) => {
+            const tappedOutside = pressedOutside && isOutside(event);
+            pressedOutside = false;
+            if (!tappedOutside || !isCompactWidth()) return;
+            const cancel = [...row.children].find((b) => b.classList.contains("aui-dialog-button-cancel"));
+            if (cancel) cancel.click(); else dialog.close();
+        });
+    }
 
     host.appendChild(dialog);
     dialog.showModal();

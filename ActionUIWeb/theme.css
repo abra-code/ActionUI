@@ -4077,6 +4077,52 @@
 .aui-dialog-button:hover { background: color-mix(in srgb, var(--aui-color-accent) 12%, transparent); }
 .aui-dialog-button-default:hover { background: color-mix(in srgb, var(--aui-color-accent) 88%, #000); }
 .aui-dialog-button:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
+/* A dialog on a phone, as iOS 27.2 draws one (Alert.custom, Alert.confirm): a card with a radius of 34, its title and
+   message 30 in, and capsule buttons 48 tall in 17 type, 16 in from the edges and 8 apart. An alert is 320 wide on a
+   gray card over a light dim; two buttons sit side by side with the cancel one first, and three or more are stacked
+   with the cancel one last. A confirmation dialog is 240 wide on the window background with no dim, its buttons
+   stacked in the order given; it shows no cancel button, and a tap outside cancels it (DialogHost.js). */
+:where(.aui-size-compact) {
+    .aui-dialog {
+        box-sizing: border-box;
+        width: 320px;
+        min-width: 0;
+        max-width: calc(100vw - 32px);
+        padding: 20px 16px 16px;
+        border-radius: 34px;
+        background: color-mix(in srgb, var(--aui-background) 92%, var(--aui-color-primary));
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+    }
+    .aui-dialog::backdrop { background: rgba(0, 0, 0, 0.2); backdrop-filter: none; }
+    .aui-dialog-title { margin: 0 14px 5px; font-size: 17px; line-height: 22px; }
+    .aui-dialog-message { margin: 0 14px 20px; font-size: 15px; line-height: 20px; }
+    .aui-dialog-button {
+        flex: 1 1 0;
+        min-height: 48px;
+        padding: 0 16px;
+        border: none;
+        border-radius: 24px;
+        background: color-mix(in srgb, var(--aui-color-primary) 15%, transparent);
+        color: var(--aui-color-primary);
+        font-size: 17px;
+    }
+    .aui-dialog-button:hover { background: color-mix(in srgb, var(--aui-color-primary) 22%, transparent); }
+    .aui-dialog-button-destructive { color: var(--aui-color-red); }
+    .aui-dialog-alert .aui-dialog-button-cancel { order: -1; }
+    .aui-dialog-alert .aui-dialog-buttons:has(> :nth-child(3)) {
+        flex-direction: column;
+        & > .aui-dialog-button { flex: none; }
+        & > .aui-dialog-button-cancel { order: 1; }
+    }
+    .aui-dialog-confirmationDialog {
+        width: 240px;
+        background: var(--aui-background);
+        &::backdrop { background: transparent; }
+        & .aui-dialog-buttons { flex-direction: column; }
+        & .aui-dialog-button { flex: none; }
+        & .aui-dialog-buttons:has(> :not(.aui-dialog-button-cancel)) > .aui-dialog-button-cancel { display: none; }
+    }
+}
 
 /* ---- Scenes: window-level toast (snackbar) ---- */
 /* A transient, non-modal banner (Scenes/ToastHost.js). NOT a <dialog>: it must not
