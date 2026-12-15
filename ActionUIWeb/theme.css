@@ -2786,6 +2786,10 @@
    the bars take the grouped background, because on iOS the List runs under them. */
 :where(.aui-size-compact) {
     .aui-toolbar-host:has(> .aui-toolbar-body > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form), > .aui-toolbar-body > .aui-searchable > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) { background: var(--aui-grouped-background); }
+    /* The same with the List in one or two wrappers: pull to refresh, an overlay or background, a loaded view. A separate
+       rule, so the weight of the one above stays as it was. */
+    .aui-toolbar-host:has(> .aui-toolbar-body > :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form), > .aui-toolbar-body > :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form),
+        > .aui-toolbar-body > .aui-searchable > :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), > .aui-toolbar-body > .aui-searchable > :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) { background: var(--aui-grouped-background); }
     /* The title is centered in the bar while it fits between the items on either side; a longer one moves off center
        and then truncates, as on iOS. The side columns are equal and never narrower than their items. */
     .aui-toolbar-host > .aui-toolbar-top {
@@ -2826,12 +2830,14 @@
     /* An inset List or Form keeps its top inset above its first card; under a large title iOS starts the card 16 below
        the title baseline, so the top inset of the List runs up under the title. */
     .aui-toolbar-host:has(> .aui-toolbar-body > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form)) > .aui-toolbar-largetitle { margin-bottom: -26.33px; }
+    /* The same with the List in one or two wrappers. */
+    .aui-toolbar-host:has(> .aui-toolbar-body > :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form), > .aui-toolbar-body > :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form)) > .aui-toolbar-largetitle { margin-bottom: -26.33px; }
     /* A search field (searchable) on a phone is iOS's: a gray capsule 44 tall, 16 in from each side, right under the bar
        or 8.33 under a large title, with the List's content 10 below it, its first card too (iOS 27.2: Nav.searchProbe,
        Nav.searchLargeProbe, Nav.searchPlainProbe). Behind an inset List the field sits on the List's grouped gray. */
     /* Twice: the base rule, later in the file, has one class. */
     .aui-searchable.aui-searchable { gap: 10px; }
-    .aui-searchable:has(> .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) { background: var(--aui-grouped-background); }
+    .aui-searchable:has(> .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), > :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), > :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar)) { background: var(--aui-grouped-background); }
     .aui-toolbar-host:has(> .aui-toolbar-body > .aui-searchable) > .aui-toolbar-largetitle { margin-bottom: 8.33px; }
     .aui-searchable > .aui-search-bar {
         box-sizing: border-box;
@@ -2849,7 +2855,13 @@
     .aui-searchable > .aui-search-bar > .aui-search-field::placeholder { color: var(--aui-secondary); }
     .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child,
     .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-row:first-child,
-    .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-rows:first-child > .aui-list-row:first-child { margin-top: 0; }
+    .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-rows:first-child > .aui-list-row:first-child,
+    .aui-searchable > .aui-search-bar + :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child,
+    .aui-searchable > .aui-search-bar + :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child,
+    .aui-searchable > .aui-search-bar + :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-row:first-child,
+    .aui-searchable > .aui-search-bar + :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-row:first-child,
+    .aui-searchable > .aui-search-bar + :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-rows:first-child > .aui-list-row:first-child,
+    .aui-searchable > .aui-search-bar + :is(.aui-refresh, .aui-decorated, .aui-loadable) > :is(.aui-refresh, .aui-decorated, .aui-loadable) > .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-rows:first-child > .aui-list-row:first-child { margin-top: 0; }
     .aui-toolbar-host > .aui-toolbar-bottom {
         justify-content: center;
         margin: 0;

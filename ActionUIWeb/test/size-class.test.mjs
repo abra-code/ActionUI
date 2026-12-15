@@ -194,12 +194,32 @@ test("a phone search field matches iOS 27", () => {
     assert.match(block, /\.aui-searchable > \.aui-search-bar \{[^}]*flex-shrink: 0;[^}]*height: 44px;[^}]*margin: 0 16px;[^}]*border: none;[^}]*border-radius: 999px;[^}]*background: var\(--aui-fill-tertiary\);[^}]*font-size: 17px;/);
     assert.match(block, /\.aui-search-field::placeholder \{ color: var\(--aui-secondary\); \}/);
     assert.match(block, /\.aui-toolbar-host:has\(> \.aui-toolbar-body > \.aui-searchable\) > \.aui-toolbar-largetitle \{ margin-bottom: 8\.33px; \}/);
-    assert.match(block, new RegExp(String.raw`\.aui-searchable:has\(> ${inset}\) \{ background: var\(--aui-grouped-background\); \}`));
+    assert.match(block, new RegExp(String.raw`\.aui-searchable:has\(> ${inset}[,)][^{]*\{ background: var\(--aui-grouped-background\); \}`));
     assert.match(block, new RegExp(String.raw`\.aui-toolbar-host:has\([^{]*> \.aui-toolbar-body > \.aui-searchable > ${inset}\) \{ background: var\(--aui-grouped-background\); \}`));
     for (const rows of ["", String.raw` > \.aui-list-rows:first-child`, String.raw` > \.aui-list-rows:first-child > \.aui-list-rows:first-child`]) {
         assert.match(block, new RegExp(String.raw`\.aui-searchable > \.aui-search-bar \+ ${inset}${rows} > \.aui-list-row:first-child[,{ ]`));
     }
     assert.match(block, /> \.aui-list-row:first-child \{ margin-top: 0; \}/);
+});
+
+// A grouped List in a wrapper (pull to refresh, an overlay or background, a loaded view) still gives the phone bar the
+// grouped background, the large title spacing and, under a search field, the gray and the first row margin.
+test("a wrapped grouped List under a phone bar draws as an unwrapped one", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const at = css.indexOf("/* Phone navigation bars, measured on iOS 27.2");
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    const list = String.raw`\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)`;
+    const wrap = String.raw`:is\(\.aui-refresh, \.aui-decorated, \.aui-loadable\)`;
+    const body = String.raw`> \.aui-toolbar-body > `;
+    const listOrForm = String.raw`:is\(` + list + String.raw`, \.aui-form\)`;
+    assert.match(block, new RegExp(String.raw`\.aui-toolbar-host:has\(` + body + wrap + " > " + listOrForm + ", " + body + wrap + " > " + wrap + " > " + listOrForm + String.raw`,\n {8}`
+        + body + String.raw`\.aui-searchable > ` + wrap + " > " + list + ", " + body + String.raw`\.aui-searchable > ` + wrap + " > " + wrap + " > " + list + String.raw`\) \{ background: var\(--aui-grouped-background\); \}`));
+    assert.match(block, new RegExp(String.raw`\.aui-toolbar-host:has\(` + body + wrap + " > " + listOrForm + ", " + body + wrap + " > " + wrap + " > " + listOrForm + String.raw`\) > \.aui-toolbar-largetitle \{ margin-bottom: -26\.33px; \}`));
+    assert.match(block, new RegExp(String.raw`\.aui-searchable:has\(> ` + list + ", > " + wrap + " > " + list + ", > " + wrap + " > " + wrap + " > " + list + String.raw`\) \{ background: var\(--aui-grouped-background\); \}`));
+    assert.match(block, new RegExp(String.raw`\.aui-searchable > \.aui-search-bar \+ ` + wrap + " > " + list + String.raw` > \.aui-list-rows:first-child > \.aui-list-rows:first-child > \.aui-list-row:first-child[,{ ]`));
+    // Two wrappers: a List with pull to refresh and an overlay, or a loaded List with pull to refresh.
+    assert.match(block, new RegExp(String.raw`> \.aui-toolbar-body > ` + wrap + " > " + wrap + String.raw` > :is\(` + list + String.raw`, \.aui-form\)\) > \.aui-toolbar-largetitle`));
+    assert.match(block, new RegExp(String.raw`\.aui-searchable > \.aui-search-bar \+ ` + wrap + " > " + wrap + " > " + list + String.raw` > \.aui-list-row:first-child,`));
 });
 
 // On a phone two or more items on one side of the navigation bar share one capsule, each item its content with 14 on
