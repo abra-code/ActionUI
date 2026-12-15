@@ -219,6 +219,8 @@ function buildChromeNode(element, ctx) {
             node.appendChild(icon);
         }
         if (title) {
+            // A phone bar shows the icon alone (theme.css), which would leave the button without a name.
+            if (icon) node.setAttribute("aria-label", title);
             const span = document.createElement("span");
             span.textContent = title;
             node.appendChild(span);

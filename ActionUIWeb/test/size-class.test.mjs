@@ -156,6 +156,28 @@ test("a segmented Picker expands when the class turns compact and keeps its widt
 test("the theme's phone and desktop rules key on the class, not on the viewport", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     assert.doesNotMatch(css, /@media[^{]*(max-width: 480px|min-width: 481px)/);
-    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 16);
+    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 17);
     assert.equal((css.match(/^:where\(\.aui-size-regular\) \{$/gm) ?? []).length, 7);
+});
+
+// A phone navigation bar matches iOS 27.2 (iPhone 18 Pro): glass capsules 44 tall 16 from the edges, a
+// Button with an icon a 44 circle with the icon alone, a centered 17 semibold title, a 34 bold large title, a 48 tall
+// bottom capsule, no rules between the bars and the content, and the grouped background behind an inset List or Form.
+test("a phone navigation bar matches iOS 27", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const at = css.indexOf("/* Phone navigation bars, measured on iOS 27.2");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-top \{[^}]*height: 44px;[^}]*padding: 0 16px 10\.33px;[^}]*border: none;/);
+    assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-top \{[^}]*grid-template-columns: minmax\(max-content, 1fr\) minmax\(0, max-content\) minmax\(max-content, 1fr\);/);
+    assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-top > \.aui-toolbar-principal \{ justify-content: center; \}/);
+    assert.match(block, /\.aui-toolbar-title \{[^}]*text-overflow: ellipsis;[^}]*font-size: 17px;[^}]*font-weight: 600;/);
+    assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-largetitle \{[^}]*font-size: 34px;[^}]*font-weight: 700;/);
+    assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-largetitle:first-child \{ margin-top: 56\.66px; \}/);
+    assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-bar \.aui-toolbar-button:where\(:not\(\.aui-toolbar-overflow-item\)\) \{[^}]*height: 44px;[^}]*border-radius: 999px;[^}]*color: var\(--aui-color-primary\);/);
+    assert.match(block, /\.aui-toolbar-button-has-icon:where\(:not\(\.aui-toolbar-overflow-item\)\) > :not\(:first-child\) \{ display: none; \}/);
+    assert.match(block, /:is\(\.aui-toolbar-button-has-icon, \.aui-toolbar-overflow-trigger\):where\(:not\(\.aui-toolbar-overflow-item\)\) \{ width: 44px; padding: 0; \}/);
+    assert.match(block, /:where\(:not\(\.aui-toolbar-overflow-item\)\):focus-visible \{ box-shadow: var\(--aui-focus-ring\); \}/);
+    assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-bottom \.aui-toolbar-button \{ height: 48px;/);
+    assert.match(block, /\.aui-toolbar-host:has\(> \.aui-toolbar-body > :is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\), \.aui-form\)\) \{ background: var\(--aui-grouped-background\); \}/);
 });

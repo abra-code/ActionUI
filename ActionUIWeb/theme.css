@@ -2768,6 +2768,78 @@
 .aui-toolbar-button:hover { background: color-mix(in srgb, var(--aui-color-accent) 12%, transparent); }
 .aui-toolbar-button:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 
+/* Phone navigation bars, measured on iOS 27.2 (iPhone 18 Pro; a List in a NavigationStack with a title, and Buttons
+   on the leading, trailing and bottom bars). No rule runs under or over a bar. Bar items are floating glass capsules,
+   44 tall, in the label color, 16 from the edges; a Button with an icon is a 44 circle that shows only the icon. The
+   inline title is 17 semibold and centered. Content starts 54.33 below the top of the bar (the card of an inset List
+   at 89.33). A large title is 34 bold and 16 in, with its baseline 90.33 below the top of the bar and the card 16
+   under it. The bottom bar is one capsule, 48 tall, centered, 28.67 above the bottom. Behind an inset List or a Form
+   the bars take the grouped background, because on iOS the List runs under them. */
+:where(.aui-size-compact) {
+    .aui-toolbar-host:has(> .aui-toolbar-body > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form)) { background: var(--aui-grouped-background); }
+    /* The title is centered in the bar while it fits between the items on either side; a longer one moves off center
+       and then truncates, as on iOS. The side columns are equal and never narrower than their items. */
+    .aui-toolbar-host > .aui-toolbar-top {
+        display: grid;
+        grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+        box-sizing: content-box;
+        height: 44px;
+        margin: 0;
+        padding: 0 16px 10.33px;
+        border: none;
+        gap: 8px;
+    }
+    .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal { justify-content: center; }
+    .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal > .aui-toolbar-title {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 17px;
+        font-weight: 600;
+    }
+    .aui-toolbar-host > .aui-toolbar-largetitle {
+        position: relative;
+        z-index: 1;
+        margin: 2.33px 0 0;
+        padding: 0 16px;
+        border: none;
+        font-size: 34px;
+        font-weight: 700;
+        line-height: 41px;
+    }
+    /* With no bar items there is no bar row, but iOS keeps the bar height above the large title. */
+    .aui-toolbar-host > .aui-toolbar-largetitle:first-child { margin-top: 56.66px; }
+    /* An inset List or Form keeps its top inset above its first card; under a large title iOS starts the card 16 below
+       the title baseline, so the top inset of the List runs up under the title. */
+    .aui-toolbar-host:has(> .aui-toolbar-body > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form)) > .aui-toolbar-largetitle { margin-bottom: -26.33px; }
+    .aui-toolbar-host > .aui-toolbar-bottom {
+        justify-content: center;
+        margin: 0;
+        padding: 0 16px 28.67px;
+        border: none;
+    }
+    /* Not the rows of the overflow ("...") menu: its panel sits in the bar DOM (a top-layer popover) but is a menu. */
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item)) {
+        box-sizing: border-box;
+        justify-content: center;
+        height: 44px;
+        min-width: 44px;
+        padding: 0 15.5px;
+        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border-radius: 999px;
+        background: var(--aui-background);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        color: var(--aui-color-primary);
+        font-weight: 500;
+    }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item)):focus-visible { box-shadow: var(--aui-focus-ring); }
+    .aui-toolbar-host > .aui-toolbar-bottom .aui-toolbar-button { height: 48px; padding: 0 11.25px; }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:is(.aui-toolbar-button-has-icon, .aui-toolbar-overflow-trigger):where(:not(.aui-toolbar-overflow-item)) { width: 44px; padding: 0; }
+    .aui-toolbar-host > .aui-toolbar-bottom .aui-toolbar-button.aui-toolbar-button-has-icon { width: 48px; }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button.aui-toolbar-button-has-icon:where(:not(.aui-toolbar-overflow-item)) > :not(:first-child) { display: none; }
+}
+
 /* ---- LoadableView ---- */
 
 /* A dynamic include: JSON for a sub-view fetched and rendered inline. A plain block
