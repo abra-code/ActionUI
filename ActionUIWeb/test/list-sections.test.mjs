@@ -453,12 +453,12 @@ test("a framed or padded Divider in a List row's swipe row draws as in a plain r
 // row's line 15 under it; a Form's children keep their horizontal line.
 test("a Divider among a phone List DisclosureGroup's children is a vertical line, as a List row's", () => {
     const g = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content`;
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider \{ align-self: auto; width: 1px; height: 22px; margin-block: 15px; \}\n`));
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider::after \{ bottom: -15px; \}`));
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider\.aui-list-subrow-selected \{ clip-path: inset\(-15px -100vmax\); \}`));
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:has\(> \.aui-divider\), ${g} > \.aui-decorated > \.aui-frame-box:has\(> \.aui-divider\) \{ box-sizing: border-box; min-height: 22px; \}\n`));
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:not\(\.aui-fill-width\):has\(> \.aui-divider\), ${g} > \.aui-decorated > \.aui-frame-box:not\(\.aui-fill-width\):has\(> \.aui-divider\) \{ align-self: auto; \}`));
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box > \.aui-divider, ${g} > \.aui-decorated > \.aui-frame-box > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider(?:, [^{\n]*)? \{ align-self: auto; width: 1px; height: 22px; margin-block: 15px; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider::after(?:, [^{\n]*)? \{ bottom: -15px; \}`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-divider\.aui-divider\.aui-list-subrow-selected(?:, [^{\n]*)? \{ clip-path: inset\(-15px -100vmax\); \}`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:has\(> \.aui-divider\), ${g} > \.aui-decorated > \.aui-frame-box:has\(> \.aui-divider\)(?:, [^{\n]*)? \{ box-sizing: border-box; min-height: 22px; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box:not\(\.aui-fill-width\):has\(> \.aui-divider\), ${g} > \.aui-decorated > \.aui-frame-box:not\(\.aui-fill-width\):has\(> \.aui-divider\)(?:, [^{\n]*)? \{ align-self: auto; \}`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-frame-box > \.aui-divider, ${g} > \.aui-decorated > \.aui-frame-box > \.aui-divider(?:, [^{\n]*)? \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}\n`));
 });
 
 // A Divider with an overlay or background view in a List row (List.decoDivProbe) drew nothing, its wrapper out of reach
@@ -477,7 +477,7 @@ test("a Divider with an overlay or background view in a List row draws its line 
 // wrapper being the row and hugging the line (iOS 27.2: List.dgDecoProbe, 1 by 22 at 56; padded 16.33 by 26).
 test("a decorated Divider among a phone List DisclosureGroup's children is a vertical line too", () => {
     const g = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content`;
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-decorated:not\(\.aui-fill-width\):has\(> \.aui-divider, > \.aui-frame-box > \.aui-divider\) \{ align-self: auto; \} /\* [^\n]*\*/\n${g} > \.aui-decorated > \.aui-divider \{ width: 1px; height: 22px; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-decorated:not\(\.aui-fill-width\):has\(> \.aui-divider, > \.aui-frame-box > \.aui-divider\)(?:, [^{\n]*)? \{ align-self: auto; \} /\* [^\n]*\*/\n${g} > \.aui-decorated > \.aui-divider(?:, [^{\n]*)? \{ width: 1px; height: 22px; \}\n`));
 });
 
 // A phone List DisclosureGroup's child row with no text (a Divider or a Color, also framed or decorated) has its line from
@@ -523,4 +523,22 @@ test("a decorated, padded or framed Divider with swipe actions among a phone Lis
     assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box:has\(> \.aui-divider\), ${s} > \.aui-decorated > \.aui-frame-box:has\(> \.aui-divider\) \{ box-sizing: border-box; min-height: 22px; \}`));
     assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box\[style\*="height"\]:has\(> \.aui-divider\), ${s} > \.aui-decorated > \.aui-frame-box\[style\*="height"\]:has\(> \.aui-divider\) \{ min-height: 0; \}`));
     assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box > \.aui-divider, ${s} > \.aui-decorated > \.aui-frame-box > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}`));
+});
+
+// A Divider among a phone Form's own rows is drawn as one among a List DisclosureGroup's children (iOS 27.2: Form.divProbe,
+// a vertical line 1 by 22 at 36 in a 52 row; padded 10 tall at 44 in a 56 row), also in a Group or a nested Section (aui-form-contents):
+// every group Divider rule has a Form item.
+test("a phone Form's Divider rows take the group Divider rules", () => {
+    const g = ":where(.aui-size-compact) .aui-list:not(.aui-list-style-sidebar) .aui-form-disclosure > .aui-disclosure-content > ";
+    const f = ":where(.aui-size-compact) :is(.aui-form, .aui-form .aui-form-contents) > ";
+    const rules = css.split("\n").filter((line) => line.startsWith(g) && /aui-divider/.test(line.split(" {")[0]) && !line.includes(".aui-swipe-row"));
+    assert.ok(rules.length >= 9, String(rules.length));
+    for (const rule of rules) {
+        const selectors = rule.split(" {")[0];
+        for (const item of selectors.split(`, ${g}`).slice(1).concat(selectors.slice(g.length).split(`, ${g}`)[0])) {
+            const own = item.split(`, ${f}`)[0];
+            assert.ok(selectors.includes(`${f}${own}`), `${own} has no Form item`);
+        }
+    }
+    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content > \.aui-divider\.aui-divider, :where\(\.aui-size-compact\) :is\(\.aui-form, \.aui-form \.aui-form-contents\) > \.aui-divider\.aui-divider \{ align-self: auto; width: 1px; height: 22px; margin-block: 15px; \}\n/);
 });
