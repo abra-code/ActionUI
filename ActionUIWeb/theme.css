@@ -3453,6 +3453,53 @@
 }
 .aui-slider:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); border-radius: 4px; }
 .aui-slider:disabled { opacity: 0.4; cursor: default; }
+/* Phone: the iOS slider, 31 tall, a track 6 thick in the accent color up to the knob and gray after it, and a white
+   capsule knob 37 x 24 with a soft shadow that stops at the ends; disabled, all of it at half (iOS 27.2, measured:
+   Nav.sliderProbe). Slider.js keeps the position as a fraction in --aui-slider-fraction for the filled part. */
+:where(.aui-size-compact) { --aui-slider-track: #e6e6e6; }
+@media (prefers-color-scheme: dark) {
+    :where(.aui-size-compact) { --aui-slider-track: #191919; }
+}
+:where(.aui-size-compact) {
+    .aui-slider {
+        --aui-slider-to: calc(18.5px + var(--aui-slider-fraction, 0) * (100% - 37px));
+        -webkit-appearance: none;
+        appearance: none;
+        height: 31px;
+        background: transparent;
+    }
+    .aui-slider:disabled { opacity: 0.5; }
+    /* In a row it stands out of the 22 of content by 4.5 above and below, so the row is 52 tall as any row (List.stepperRowsProbe). */
+    :is(.aui-form, .aui-list-row) .aui-slider { margin-block: -4.5px; }
+    .aui-slider::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 3px;
+        background: linear-gradient(to right, var(--aui-color-accent) var(--aui-slider-to), var(--aui-slider-track) var(--aui-slider-to));
+    }
+    .aui-slider:dir(rtl)::-webkit-slider-runnable-track {
+        background: linear-gradient(to left, var(--aui-color-accent) var(--aui-slider-to), var(--aui-slider-track) var(--aui-slider-to));
+    }
+    .aui-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 37px;
+        height: 24px;
+        margin-top: -9px;
+        border-radius: 12px;
+        background: #ffffff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.1);
+    }
+    .aui-slider::-moz-range-track { height: 6px; border-radius: 3px; background: var(--aui-slider-track); }
+    .aui-slider::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--aui-color-accent); }
+    .aui-slider::-moz-range-thumb {
+        width: 37px;
+        height: 24px;
+        border: none;
+        border-radius: 12px;
+        background: #ffffff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.1);
+    }
+}
 
 /* ---- ProgressView ---- */
 
