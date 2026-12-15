@@ -1799,6 +1799,9 @@
         text-align: center;
         transform: translateY(-50%);
     }
+    /* A symbol keeps a left-to-right direction for its ligature (.aui-symbol), so its own inline start is always its left:
+       in a right-to-left menu the offset is set from the right. */
+    .aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):dir(rtl) > .aui-symbol { left: auto; right: 23px; }
     /* A menu with a check item moves its titles and section headers 16 and its icons 15 toward the end, the mark centered
        27 from the edge; the header row of a submenu stays (iOS 27.2: Nav.menuToggleProbe, Nav.menuToggleSectProbe). */
     .aui-menu-items.aui-menu-phone:is(:has(> .aui-menu-item-check), :has(> .aui-menu-section > .aui-menu-item-check)) {
@@ -1811,6 +1814,8 @@
         &.aui-menu-titles-aligned > .aui-menu-section > .aui-menu-item { padding-inline-start: 79px; }
         & > .aui-menu-item > .aui-symbol,
         & > .aui-menu-section > .aui-menu-item > .aui-symbol { inset-inline-start: 38px; }
+        & > .aui-menu-item:dir(rtl) > .aui-symbol,
+        & > .aui-menu-section > .aui-menu-item:dir(rtl) > .aui-symbol { left: auto; right: 38px; }
         & > .aui-menu-item > .aui-menu-check,
         & > .aui-menu-section > .aui-menu-item > .aui-menu-check { inset-inline-start: 22px; }
     }

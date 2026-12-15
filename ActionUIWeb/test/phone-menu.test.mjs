@@ -515,3 +515,9 @@ test("a menu with a check item makes room for the mark in every row: 16 more on 
     assert.match(rules, /> \.aui-symbol \{ inset-inline-start: 38px; \}/);
     assert.match(rules, /& > \.aui-menu-section > \.aui-menu-item > \.aui-menu-check \{ inset-inline-start: 22px; \}/);
 });
+
+test("in a right-to-left phone menu the icons are placed from the right edge, as the symbol keeps a left-to-right direction", () => {
+    assert.ok(css.includes(".aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):dir(rtl) > .aui-symbol { left: auto; right: 23px; }"));
+    assert.ok(css.includes("& > .aui-menu-section > .aui-menu-item:dir(rtl) > .aui-symbol { left: auto; right: 38px; }"));
+    assert.match(css, /\.aui-symbol \{[^}]*direction: ltr;/, "the reason for the rules above");
+});
