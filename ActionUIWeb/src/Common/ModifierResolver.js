@@ -1128,7 +1128,9 @@ function placePhoneFormRows(form) {
         }
         const firstLine = tracks.length + 1;
         for (const row of group.rows) {
-            // The last row of a card draws no separator under it (theme.css).
+            // The last row of a card draws no separator under it; the first and the last round a pressed row to the
+            // card (theme.css).
+            row.classList.toggle("aui-form-row-card-first", row === group.rows[0]);
             row.classList.toggle("aui-form-row-card-last", row === group.rows[group.rows.length - 1]);
             tracks.push("min-content");
             row.style.setProperty("--aui-form-line", String(tracks.length));

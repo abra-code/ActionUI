@@ -148,6 +148,18 @@ test("the last row of each card is marked, so no separator is drawn under it", (
         [true, false, true, false, true]);
 });
 
+test("the first row of each card is marked, so a pressed one takes the card corners", () => {
+    const form = build({ type: "Form", id: 1, children: [
+        color(2),
+        { type: "Section", id: 3, properties: { header: "Network" }, children: [color(4), color(5)] },
+        text(6), text(7),
+    ] });
+    const section = form.children[1];
+    const first = (node) => node.classList.contains("aui-form-row-card-first");
+    assert.deepEqual([form.children[0], section.children[1], section.children[2], form.children[2], form.children[3]].map(first),
+        [true, true, false, true, false]);
+});
+
 test("on a phone a Form's cards have iOS 27's 26-point corners", () => {
     assert.match(css, /\.aui-form \.aui-section\[style\*="--aui-form-card"\]::before \{\n\s+content: "";\n\s+grid-column: card;\n\s+align-self: stretch;\n\s+justify-self: stretch;\n\s+border-radius: 26px;/);
 });

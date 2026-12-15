@@ -878,6 +878,22 @@
     .aui-form .aui-disclosure.aui-form-row.aui-form-row::after { bottom: 0; }
     /* A Circle is a size container, so 100cqw on its own line would be its width; a bare one spans the content column. */
     .aui-form .aui-circle.aui-form-row.aui-form-row::after { width: 100%; }
+    /* A pressed row is as a selected List row (iOS 27.2: Form.rowPressProbe, as Nav.rowPressProbe): gray across the
+       card and the row margins, the card corners kept, the separators above and below it gone. Here the row is the
+       Button itself, in the content column 20 inside the card: a shadow spreads its fill and the clip trims it to the
+       card (100cqw is the card width). */
+    .aui-form .aui-form-row { --aui-form-row-top-radius: 0px; --aui-form-row-bottom-radius: 0px; }
+    .aui-form .aui-form-row.aui-form-row-card-first { --aui-form-row-top-radius: 26px; }
+    .aui-form .aui-form-row.aui-form-row-card-last { --aui-form-row-bottom-radius: 26px; }
+    .aui-form .aui-form-row:is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled) {
+        background-color: var(--aui-phone-row-selected);
+        box-shadow: 0 0 0 100vmax var(--aui-phone-row-selected);
+        clip-path: inset(calc(-1 * var(--aui-form-row-pad, 15px)) calc(100% - 100cqw + 20px) calc(-1 * var(--aui-form-row-pad, 15px)) -20px round var(--aui-form-row-top-radius) var(--aui-form-row-top-radius) var(--aui-form-row-bottom-radius) var(--aui-form-row-bottom-radius));
+    }
+    .aui-form .aui-form-row:is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled):dir(rtl) {
+        clip-path: inset(calc(-1 * var(--aui-form-row-pad, 15px)) -20px calc(-1 * var(--aui-form-row-pad, 15px)) calc(100% - 100cqw + 20px) round var(--aui-form-row-top-radius) var(--aui-form-row-top-radius) var(--aui-form-row-bottom-radius) var(--aui-form-row-bottom-radius));
+    }
+    .aui-form .aui-form-row:is(:is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled), :has(+ .aui-form-row:is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled)))::after { display: none; }
     .aui-form .aui-form-contents.aui-form-contents { display: contents; }
     .aui-form .aui-form-row.aui-form-row {
         grid-column: content;
@@ -2241,6 +2257,14 @@
     }
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(.aui-list-row-selected, .aui-list-row-before-selected, :has(+ .aui-list-row-selected))::after { display: none; }
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row-selected .aui-list-button { color: var(--aui-color-accent); }
+    /* A pressed row is as a selected one (iOS 27.2: Nav.rowPressProbe, the row 209,209,214, dark 58,58,60, for 52 tall
+       and the separators above and below it gone): a row that is a NavigationLink or a Button with no style or an
+       automatic one. Its title keeps its color. */
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:has(> :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled), > .aui-swipe-row > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled)) {
+        background: var(--aui-phone-row-selected);
+        --aui-swipe-fill: var(--aui-phone-row-selected);
+    }
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:has(> :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled), > .aui-swipe-row > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled)), :has(+ .aui-list-row > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled), + .aui-list-row > .aui-swipe-row > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled)))::after { display: none; }
     /* So are the separators beside a selected title or child of a DisclosureGroup, which may be the List row's. */
     .aui-list .aui-form-disclosure > .aui-disclosure-content > :is(.aui-list-subrow-selected, :has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected))::after,
     .aui-list .aui-form-disclosure:has(> .aui-disclosure-title.aui-list-subrow-selected, > .aui-disclosure-content > .aui-list-subrow-selected:first-child, > .aui-disclosure-content > .aui-form-disclosure:first-child > .aui-disclosure-title.aui-list-subrow-selected) > .aui-disclosure-title::before,
@@ -3429,13 +3453,15 @@
     }
     /* Pressed (iOS 27.2, measured: Nav.pressProbe, each Button held down): a Button drawn as its title fades it to 20%,
        40% in dark mode; a plain one, and a bordered or borderedProminent capsule, fade to 75%. In dark mode a capsule
-       lightens instead (below). None changes size. A Button that is a List or Form row keeps its title: iOS grays the
-       row instead (Nav.rowPressProbe). It shows at once and eases back on release, so a short tap shows
-       too (the release time is not measured). Safari applies :active on a touch because the window listens for
-       touches (Window.present). */
+       lightens instead (below). None changes size. A List or Form row that is a Button with no style or an automatic
+       one keeps its title: iOS grays the row instead (Nav.rowPressProbe; a borderless or plain one there fades as
+       anywhere). Only a Button whose row is grayed keeps its title: one in a Form swipe row or a DisclosureGroup child
+       fades. It shows at once and eases back on release, so a short tap shows too (the release time is not measured).
+       Safari applies :active on a touch because the window listens for touches (Window.present). */
     .aui-button { transition: opacity 0.2s ease-out; }
     .aui-button:where(:not(.aui-sharelink-default)):active:not(:disabled) { transition-duration: 0s; filter: none; }
-    .aui-button:is(.aui-button-default, .aui-button-automatic, .aui-button-borderless):where(:not(.aui-sharelink-default, .aui-form-row, .aui-list-row > *, .aui-swipe-content > *)):active:not(:disabled) { opacity: var(--aui-pressed-title-opacity); }
+    .aui-button:is(.aui-button-default, .aui-button-automatic):where(:not(.aui-sharelink-default, .aui-form-row, .aui-list-row > *, .aui-list-row > .aui-swipe-row > .aui-swipe-content > *)):active:not(:disabled),
+    .aui-button.aui-button-borderless:where(:not(.aui-sharelink-default)):active:not(:disabled) { opacity: var(--aui-pressed-title-opacity); }
     .aui-button.aui-button-plain:active:not(:disabled),
     .aui-button:is(.aui-button-bordered, .aui-button-borderedProminent):not(.aui-button-default, .aui-sharelink-default):active:not(:disabled) { opacity: 0.75; }
     /* Side by side in an HStack, Buttons and Menus share as Texts do: each grows from 0 by an even share up to its
