@@ -21,8 +21,8 @@ function menuItemKind(child) {
     }
 }
 
-// Interprets one child into its menu-item DOM node(s) (a Section expands to a header +
-// its nested items, flattened - the web collapses submenus to inline items). `dismiss`
+// Interprets one child into its menu-item DOM node(s) (a Section becomes one group holding
+// its header and its nested items - the web collapses submenus to inline items). `dismiss`
 // closes the menu after an action. Returns the node list so the caller can append it or
 // insert it at a runtime offset (the insertion API).
 export function buildMenuChildNodes(child, ctx, dismiss) {
@@ -35,18 +35,23 @@ export function buildMenuChildNodes(child, ctx, dismiss) {
             return [rule];
         }
         case "section": {
-            const nodes = [];
+            // One group around the header and the items. It adds no box (theme.css), except in a phone menu, which draws
+            // a line between a section and its neighbors and keeps the header on top when the items are reversed.
+            const group = document.createElement("div");
+            group.className = "aui-menu-section";
+            group.setAttribute("role", "group");
             const header = child.properties?.header;
             if (typeof header === "string") {
                 const heading = document.createElement("div");
                 heading.className = "aui-menu-section-header";
                 heading.textContent = header;
-                nodes.push(heading);
+                group.appendChild(heading);
+                group.setAttribute("aria-label", header);
             }
             for (const nested of child.children()) {
-                nodes.push(...buildMenuChildNodes(nested, ctx, dismiss));
+                buildMenuChildNodes(nested, ctx, dismiss).forEach((node) => group.appendChild(node));
             }
-            return nodes;
+            return [group];
         }
         default: {
             ctx.logger.log(`Menu child '${child.type}' is not a menu item; showing a plain label`, "warning");

@@ -122,3 +122,32 @@ test("the phone menu has the iOS metrics", () => {
     assert.match(rules, /\.aui-menu-items\.aui-menu-phone\.aui-panel-upward \{ flex-direction: column-reverse; \}/);
     assert.doesNotMatch(css, /aui-menu-sheet/, "no menu sheet is left");
 });
+
+test("a Section in a menu is one group holding its header and its items", () => {
+    const menu = build({ type: "Menu", id: 1, properties: { title: "Sort" }, children: [
+        { type: "Section", id: 2, properties: { header: "Sort by" }, children: [item(3, "Name"), item(4, "Date")] },
+        { type: "Divider", id: 5 },
+        item(6, "Flagged"),
+    ] });
+    const panel = find(menu, "aui-menu-items");
+    const [group, divider, flagged] = panel.children;
+    assert.ok(group.classList.contains("aui-menu-section"));
+    assert.equal(group.getAttribute("role"), "group");
+    assert.equal(group.getAttribute("aria-label"), "Sort by");
+    const text = (n) => n.textContent || [...n.children].map(text).join("");
+    assert.deepEqual([...group.children].map(text), ["Sort by", "Name", "Date"]);
+    assert.ok(divider.classList.contains("aui-menu-divider"));
+    assert.ok(flagged.classList.contains("aui-menu-item"));
+});
+
+test("a menu section adds no box, except on a phone, where it has the iOS header, lines and upward order", () => {
+    assert.match(css, /\n\.aui-menu-section \{ display: contents; \}/);
+    const start = css.indexOf("    .aui-menu-items.aui-menu-phone {\n        .aui-menu-section {");
+    assert.ok(start > 0, "the section rules are in the phone block");
+    const rules = css.slice(start, css.indexOf("\n    }\n", start));
+    assert.match(rules, /\.aui-menu-section-header \{\n {12}padding-block: 2px 11px;\n {12}padding-inline: 27px 20px;\n {12}font-size: 13px;\n {12}line-height: 16px;/);
+    assert.match(rules, /\.aui-menu-divider,\n {8}\.aui-menu-section:not\(:first-child\):not\(\.aui-menu-divider \+ \*\)::before,\n {8}\.aui-menu-section:has\(\+ \.aui-menu-item\)::after \{[^}]*margin: 10px 24px;/);
+    assert.match(rules, /&\.aui-panel-upward \.aui-menu-section \{ flex-direction: column-reverse; \}/);
+    assert.match(rules, /&\.aui-panel-upward \.aui-menu-section-header \{ order: 1; \}/);
+    assert.match(rules, /&\.aui-panel-upward \.aui-menu-section::after \{ order: 2; \}/);
+});

@@ -14,7 +14,7 @@
 //     dismisses the menu and dispatches the button's actionID.
 //   * Divider → a separator line between items.
 //   * Section → its `header` as a non-interactive label, then its children as
-//     nested items — a named group.
+//     nested items, in one named group.
 //   * anything else → a best-effort label item (warns); arbitrary view content
 //     has no menu analog.
 //
@@ -42,8 +42,8 @@ register("Menu", {
 
     // `children` is a runtime-insertable flat container (Apple's
     // Menu.insertableContainers["children"]): a host can add/remove items at
-    // runtime. A child is interpreted into menu item node(s) (a Section expands to
-    // a header + its items), so this is the interpretive insertion path.
+    // runtime. A child is interpreted into menu item node(s) (a Section becomes
+    // one group of its header and its items), so this is the interpretive insertion path.
     insertableContainers: { children: ContainerShape.FLAT },
 
     // Mirrors Menu.swift validateProperties (warning text verbatim).
@@ -108,8 +108,8 @@ register("Menu", {
         });
         const dismiss = () => panel.close();
 
-        // Each child maps to one slot of one-or-more DOM nodes (a Section expands
-        // to a header + its items). The slots track child order/nodes so a runtime
+        // Each child maps to one slot of one-or-more DOM nodes (a Section is one
+        // group of its header and its items). The slots track child order/nodes so a runtime
         // insertElement places an item at the right offset and removeElement tears
         // its node(s) down.
         const slots = []; // [{ id, nodes: [Node, ...] }]
