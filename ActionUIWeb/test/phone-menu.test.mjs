@@ -28,8 +28,9 @@ before(async () => {
 
 // A 402 x 812 screen, and a layout box for every new node: the button of a Menu at x 20...80, y 20...40, its panel
 // 250 x 104.
+let dom;
 beforeEach(() => {
-    installDom();
+    dom = installDom();
     Object.defineProperty(globalThis.document, "documentElement", {
         value: { clientWidth: 402, clientHeight: 812 }, configurable: true,
     });
@@ -302,4 +303,28 @@ test("a click inside the panel of a Menu in the overflow that is not on an item 
         assert.ok(panel.classList.contains("is-open"), `${size}: the overflow stays open`);
         assert.ok(menuPanel.classList.contains("is-open"), `${size}: the Menu panel stays open`);
     }
+});
+
+test("Escape closes only the Menu panel opened from the overflow, and a second Escape the overflow", () => {
+    setSizeClass("regular");
+    const { panel, menuRow } = openOverflowWithMenu();
+    find(menuRow, "aui-menu-trigger").fire("click");
+    const menuPanel = find(menuRow, "aui-menu-items");
+    dom.fireDocument("keydown", { key: "Escape", preventDefault() {} });
+    assert.ok(!menuPanel.classList.contains("is-open"), "the Menu panel closes");
+    assert.ok(panel.classList.contains("is-open"), "the overflow stays open");
+    dom.fireDocument("keydown", { key: "Escape", preventDefault() {} });
+    assert.ok(!panel.classList.contains("is-open"), "then the overflow closes");
+});
+
+test("Escape skips a panel taken out of the page while open, and is canceled for the dialog under the panel", () => {
+    setSizeClass("regular");
+    const { panel, menuRow } = openOverflowWithMenu();
+    find(menuRow, "aui-menu-trigger").fire("click");
+    const menuPanel = find(menuRow, "aui-menu-items");
+    Object.defineProperty(menuPanel, "isConnected", { value: false }); // its view was rebuilt
+    const event = { key: "Escape", defaultPrevented: false, preventDefault() { event.defaultPrevented = true; } };
+    dom.fireDocument("keydown", event);
+    assert.ok(!panel.classList.contains("is-open"), "the overflow closes");
+    assert.ok(event.defaultPrevented, "a dialog under the panel does not also close");
 });

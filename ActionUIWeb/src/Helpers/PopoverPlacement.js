@@ -83,6 +83,10 @@ export function placeFloatingPanel(panel, anchor, side = "below") {
     panel.style.top = `${top}px`;
 }
 
+// The open panels, in the order they opened. Escape closes only the last one, as Escape on macOS closes only the
+// innermost menu (a Menu inside the toolbar overflow, a Menu inside a popover).
+const openPanels = [];
+
 // A floating-panel controller. Promotes `panel` to the top layer (or a fallback
 // class), anchors it to `anchor`, keeps it placed while open (scroll/resize), and
 // dismisses on an outside pointerdown or Escape. The caller wires the trigger(s)
@@ -117,7 +121,15 @@ export function makeFloatingPanel(panel, anchor, options = {}) {
     const isInside = (target) => panel.contains(target)
         || containmentRoots.some((root) => root && root.contains(target));
     const onPointerDown = (event) => { if (!isInside(event.target)) autoClose(); };
-    const onKeyDown = (event) => { if (event.key === "Escape") autoClose(); };
+    // A panel taken out of the page while open (its view was rebuilt) no longer counts as the last one.
+    const onKeyDown = (event) => {
+        if (event.key !== "Escape" || event.auiEscapeTaken) return;
+        if (openPanels.findLast((p) => p.isConnected !== false) !== panel) return;
+        event.auiEscapeTaken = true;
+        // The key closes this panel and nothing else: a sheet or dialog under it stays open, as on macOS.
+        event.preventDefault();
+        autoClose();
+    };
 
     function bindGlobal() {
         window.addEventListener("scroll", place, true); // capture: follow a scrolling ancestor
@@ -135,6 +147,7 @@ export function makeFloatingPanel(panel, anchor, options = {}) {
     function show() {
         if (open) return;
         open = true;
+        openPanels.push(panel);
         if (SUPPORTS_POPOVER) panel.showPopover();
         else panel.classList.add(fallbackOpenClass);
         place();
@@ -143,6 +156,8 @@ export function makeFloatingPanel(panel, anchor, options = {}) {
     function close() {
         if (!open) return;
         open = false;
+        const index = openPanels.lastIndexOf(panel);
+        if (index >= 0) openPanels.splice(index, 1);
         if (SUPPORTS_POPOVER) { if (panel.matches(":popover-open")) panel.hidePopover(); }
         else panel.classList.remove(fallbackOpenClass);
         unbindGlobal();
