@@ -261,3 +261,12 @@ test("a Button in the title slot of a phone bar has no capsule", () => {
     assert.match(css, new RegExp(String.raw`\n {4}` + button + String.raw` \{ min-width: 0; padding: 0; border: none; background: none; \}\n`));
     assert.match(css, new RegExp(String.raw`\n {4}` + button + String.raw`:where\(:not\(:focus-visible\)\) \{ box-shadow: none; \}\n`));
 });
+
+// iOS 27.2 draws a symbol in a navigation bar or bottom bar about 1.65 times the ink of the Material glyph at the
+// default size; a phone bar draws its symbols at 1.94em (33 on a 17 label) to match. Not the rows of the "..." menu.
+test("a symbol in a phone bar is drawn at the iOS size", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const at = css.indexOf("/* Phone navigation bars, measured on iOS 27.2");
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    assert.match(block, /\n {4}\.aui-toolbar-host > \.aui-toolbar-bar \.aui-symbol:where\(:not\(\.aui-toolbar-overflow-items \*\)\) \{ font-size: 1\.94em; \}\n/);
+});

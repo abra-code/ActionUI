@@ -2868,6 +2868,10 @@
         padding: 0 16px 28.67px;
         border: none;
     }
+    /* A symbol in a bar is drawn larger than in the content: iOS 27.2 draws plus, trash, share and gear about 1.65 times the
+       ink of the Material glyph at the default size (Nav.barIconsProbe: plus 17.33 wide, trash 23.67 tall). Not in the
+       rows of the overflow ("...") menu. */
+    .aui-toolbar-host > .aui-toolbar-bar .aui-symbol:where(:not(.aui-toolbar-overflow-items *)) { font-size: 1.94em; }
     /* Not the rows of the overflow ("...") menu: its panel sits in the bar DOM (a top-layer popover) but is a menu. */
     .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item)) {
         box-sizing: border-box;
