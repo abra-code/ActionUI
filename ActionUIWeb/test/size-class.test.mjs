@@ -220,3 +220,21 @@ test("phone bar items on the same side share one capsule", () => {
     assert.match(rule, /\n {8}& > :not\(\.aui-toolbar-button, \.aui-toolbar-overflow, \.aui-toolbar-persistent-mount\) \{ margin-inline: 14px; \}/);
     assert.match(css, /\n {4}\.aui-toolbar-host > \.aui-toolbar-top > \.aui-toolbar-leading \{ justify-self: start; \}\n {4}\.aui-toolbar-host > \.aui-toolbar-top > \.aui-toolbar-trailing \{ justify-self: end; \}\n/);
 });
+
+// iOS 27.2 draws a Menu in a navigation bar as a Button: a capsule 44 tall in the label color, or its title alone in a
+// shared capsule with 12 on either side (probes Nav.menuProbe and Nav.menuGroupProbe). A Menu in the "..." panel is not
+// a bar item.
+test("a Menu in a phone bar looks like a bar Button", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const trigger = String.raw`\.aui-toolbar-host > \.aui-toolbar-bar \.aui-menu\.aui-chrome-item:where\(:not\(\.aui-toolbar-overflow-items \*\)\) > \.aui-menu-trigger`;
+    assert.match(css, new RegExp(trigger + String.raw` \{[^}]*height: 44px;[^}]*padding: 0 15\.5px;[^}]*border-radius: 999px;[^}]*color: var\(--aui-color-primary\);[^}]*font-weight: 500;`));
+    assert.match(css, new RegExp(trigger + String.raw`:focus-visible \{ box-shadow: var\(--aui-focus-ring\); \}`));
+    assert.match(css, /\.aui-toolbar-host > \.aui-toolbar-bottom \.aui-menu\.aui-chrome-item > \.aui-menu-trigger \{ height: 48px; padding: 0 11\.25px; \}/);
+    // In a shared capsule, also a persistent toolbar Menu inside its span; not a Menu in the "..." panel.
+    const shared = String.raw`& \.aui-menu\.aui-chrome-item:where\(:not\(\.aui-toolbar-overflow-item\)\)`;
+    assert.match(css, new RegExp(shared + String.raw` \{ margin-inline: 12px; \}`));
+    assert.match(css, new RegExp(shared + String.raw` > \.aui-menu-trigger \{[^}]*width: auto;[^}]*height: 42px;[^}]*padding: 0;[^}]*border: none;[^}]*background: none;`));
+    // An image label makes a circle; in the title slot a Menu is its title alone (Nav.rvEdgeMenuProbe).
+    assert.match(css, new RegExp(trigger + String.raw`:has\(> \.aui-image\) \{ justify-content: center; width: 44px; padding: 0; \}`));
+    assert.match(css, /\.aui-toolbar-principal > \.aui-menu\.aui-chrome-item > \.aui-menu-trigger \{ min-width: 0; padding: 0; border: none; background: none; \}/);
+});
