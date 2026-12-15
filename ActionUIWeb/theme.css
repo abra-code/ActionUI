@@ -185,6 +185,12 @@
 @media (prefers-color-scheme: dark) {
     :where(.aui-size-compact) { --aui-bordered-disabled-title: #525257; --aui-stepper-fill: #121213; --aui-stepper-divider: #535356; }
 }
+/* Pressed on a phone (iOS 27.2, measured: Nav.pressProbe, each control held down): a Button drawn as its title fades it
+   to 20%, 40% in dark mode; the pressed half of a Stepper turns darker. */
+:where(.aui-size-compact) { --aui-pressed-title-opacity: 0.2; --aui-stepper-pressed: #dadadb; }
+@media (prefers-color-scheme: dark) {
+    :where(.aui-size-compact) { --aui-pressed-title-opacity: 0.4; --aui-stepper-pressed: #000000; }
+}
 
 /* ---- window host ---- */
 
@@ -3421,6 +3427,17 @@
         background: var(--aui-fill-secondary);
         color: var(--aui-bordered-disabled-title);
     }
+    /* Pressed (iOS 27.2, measured: Nav.pressProbe, each Button held down): a Button drawn as its title fades it to 20%,
+       40% in dark mode; a plain one, and a bordered or borderedProminent capsule, fade to 75%. In dark mode a capsule
+       lightens instead (below). None changes size. A Button that is a List or Form row keeps its title: iOS grays the
+       row instead (Nav.rowPressProbe). It shows at once and eases back on release, so a short tap shows
+       too (the release time is not measured). Safari applies :active on a touch because the window listens for
+       touches (Window.present). */
+    .aui-button { transition: opacity 0.2s ease-out; }
+    .aui-button:where(:not(.aui-sharelink-default)):active:not(:disabled) { transition-duration: 0s; filter: none; }
+    .aui-button:is(.aui-button-default, .aui-button-automatic, .aui-button-borderless):where(:not(.aui-sharelink-default, .aui-form-row, .aui-list-row > *, .aui-swipe-content > *)):active:not(:disabled) { opacity: var(--aui-pressed-title-opacity); }
+    .aui-button.aui-button-plain:active:not(:disabled),
+    .aui-button:is(.aui-button-bordered, .aui-button-borderedProminent):not(.aui-button-default, .aui-sharelink-default):active:not(:disabled) { opacity: 0.75; }
     /* Side by side in an HStack, Buttons and Menus share as Texts do: each grows from 0 by an even share up to its
        title's width, and WrapWidth.js holds a wrapped one to its longest line, so what one leaves goes to the other
        (iOS 27.2: two long titles in a row 200 wide are 99 and 88.5; two Menus in 300, 184 and 108). Not a frame that
@@ -3436,6 +3453,20 @@
     .aui-button > .aui-button-title { line-height: 22px; margin-block: -0.85px; text-align: center; }
     .aui-button-plain > .aui-button-title,
     .aui-form .aui-button:is(.aui-button-default, .aui-button-automatic) > .aui-button-title { text-align: start; }
+}
+/* Pressed in dark mode, a capsule lightens: 5% white over a bordered one (its fill 38 to 49) and 20% over a
+   borderedProminent one, whose title fades to 80% (iOS 27.2, measured: Nav.pressProbe). */
+@media (prefers-color-scheme: dark) {
+    :where(.aui-size-compact) {
+        .aui-button:is(.aui-button-bordered, .aui-button-borderedProminent):not(.aui-button-default, .aui-sharelink-default):active:not(:disabled) { opacity: 1; }
+        .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):active:not(:disabled) {
+            background-image: linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05));
+        }
+        .aui-button.aui-button-borderedProminent:not(.aui-button-default, .aui-sharelink-default):active:not(:disabled) {
+            background-image: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.2));
+            color: rgb(255 255 255 / 0.8);
+        }
+    }
 }
 .aui-button-destructive { color: var(--aui-color-red); }
 .aui-button-borderedProminent.aui-button-destructive {
@@ -3631,6 +3662,8 @@
         --aui-stepper-bar: linear-gradient(var(--aui-stepper-divider), var(--aui-stepper-divider));
         opacity: 1;
     }
+    /* Pressed, a half turns darker: 218 on white, black in dark mode (iOS 27.2, measured: Nav.pressProbe). */
+    .aui-stepper-button:active:not(:disabled) { background-color: var(--aui-stepper-pressed); filter: none; }
 }
 
 /* ---- TextField ---- */
@@ -4615,4 +4648,18 @@
        and let the frame / content height drive the size. */
     .aui-texteditor { resize: none; }
     .aui-window, .aui-window-overlays { -webkit-tap-highlight-color: transparent; }
+    /* A long press on a control selects no text and opens no callout (the copy menu), as on iOS; its press look
+       shows instead. Fields and Text keep theirs. */
+    :is(.aui-window, .aui-window-overlays) :is(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"]) {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+    /* A field inside one (a TextField in a selectable List row, role option) is not part of it: the callout setting
+       is inherited, and so is the selection setting in WebKit. */
+    :is(.aui-window, .aui-window-overlays) :is(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"]) :is(input, textarea) {
+        -webkit-user-select: auto;
+        user-select: auto;
+        -webkit-touch-callout: default;
+    }
 }

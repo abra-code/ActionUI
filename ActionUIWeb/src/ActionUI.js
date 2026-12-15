@@ -126,6 +126,16 @@ function markWindowIdealSize(node, frame) {
     }
 }
 
+// Mobile Safari applies :active to a touched element only when a touch listener runs in the page, so the press look of a
+// Button or Stepper (theme.css) shows on a phone. One passive listener on the document, added once, does nothing else.
+const documentsListeningForTouches = new WeakSet();
+
+function listenForTouches(doc) {
+    if (!doc?.addEventListener || documentsListeningForTouches.has(doc)) return;
+    documentsListeningForTouches.add(doc);
+    doc.addEventListener("touchstart", () => {}, { passive: true });
+}
+
 // A UUID for the window/element key space. `crypto.randomUUID()` is the ideal source,
 // but it is SECURE-CONTEXT-ONLY: it is `undefined` on a plain-http origin that is not
 // localhost (e.g. the Android emulator's `http://10.0.2.2`, or a LAN IP), so calling it
@@ -239,6 +249,7 @@ export class Window {
         // root view, not in it: inside a root Form or stack they were taken for its rows or children.
         this.overlayNode = document.createElement("div");
         this.overlayNode.className = "aui-window-overlays aui-overlay";
+        listenForTouches(container.ownerDocument ?? (typeof document === "undefined" ? undefined : document));
         // Hand the render context to the model so the insertion API can render
         // inserted subtrees and query the live tree by id. What the host adds itself
         // (insertElement, insertRow, presentModal) is the host's, whatever the window's
