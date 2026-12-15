@@ -17,8 +17,8 @@ test("on a phone a bordered Button is a gray capsule, a destructive one too", ()
 
 test("on a phone a disabled bordered Button keeps its capsule and grays its title", () => {
     assert.ok(css.includes("    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):disabled { opacity: 1; color: var(--aui-bordered-disabled-title); }"));
-    assert.ok(css.includes(":where(.aui-size-compact) { --aui-bordered-disabled-title: #c2c2c5; }"));
-    assert.ok(css.includes("@media (prefers-color-scheme: dark) {\n    :where(.aui-size-compact) { --aui-bordered-disabled-title: #525257; }\n}"));
+    assert.match(css, /\n:where\(\.aui-size-compact\) \{ --aui-bordered-disabled-title: #c2c2c5;/);
+    assert.match(css, /@media \(prefers-color-scheme: dark\) \{\n {4}:where\(\.aui-size-compact\) \{ --aui-bordered-disabled-title: #525257;/);
 });
 
 test("on a phone a disabled borderedProminent Button is drawn as a disabled bordered one", () => {

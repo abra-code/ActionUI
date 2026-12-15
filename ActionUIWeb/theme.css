@@ -179,10 +179,11 @@
 @media (prefers-color-scheme: dark) {
     :where(.aui-size-compact) { --aui-segment-selected: #5a5a5f; }
 }
-/* The title of a disabled bordered Button on a phone (iOS 27.2, measured: Nav.borderProbe). */
-:where(.aui-size-compact) { --aui-bordered-disabled-title: #c2c2c5; }
+/* The title of a disabled bordered Button on a phone, and the fill and middle line of a phone Stepper (iOS 27.2,
+   measured: Nav.borderProbe). */
+:where(.aui-size-compact) { --aui-bordered-disabled-title: #c2c2c5; --aui-stepper-fill: #eeeeef; --aui-stepper-divider: #b9b9bc; }
 @media (prefers-color-scheme: dark) {
-    :where(.aui-size-compact) { --aui-bordered-disabled-title: #525257; }
+    :where(.aui-size-compact) { --aui-bordered-disabled-title: #525257; --aui-stepper-fill: #121213; --aui-stepper-divider: #535356; }
 }
 
 /* ---- window host ---- */
@@ -3539,6 +3540,45 @@
 .aui-stepper-button:active:not(:disabled) { filter: brightness(0.92); }
 .aui-stepper-button:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); position: relative; }
 .aui-stepper-button:disabled { opacity: 0.4; cursor: default; }
+/* Phone: the iOS stepper, a gray capsule 94 x 32 split into two halves 47 wide by a line 1 wide and 24 tall, with a
+   minus and a plus 12.67 across and 1.33 thick in the text color (iOS 27.2, measured: Nav.touchProbe and
+   Nav.borderProbe). The glyphs are drawn as bars; the buttons keep their text, hidden, as their names. At a bound
+   the glyph of that half takes the color of the line, its half as it was (Nav.disabledProbe2). */
+:where(.aui-size-compact) {
+    .aui-stepper-controls { position: relative; border-radius: 16px; background: var(--aui-stepper-fill); }
+    /* In a row it stands out of the 22 of content by 5 above and below, so the row is 52 tall as any row (List.stepperRowsProbe). */
+    :is(.aui-form, .aui-list-row) .aui-stepper-controls { margin-block: -5px; }
+    .aui-stepper-controls::after {
+        content: "";
+        position: absolute;
+        top: 4px;
+        bottom: 4px;
+        left: calc(50% - 0.5px);
+        width: 1px;
+        background: var(--aui-stepper-divider);
+        pointer-events: none;
+    }
+    .aui-stepper-button {
+        --aui-stepper-bar: linear-gradient(var(--aui-color-primary), var(--aui-color-primary));
+        width: 47px;
+        height: 32px;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        color: transparent;
+        background: var(--aui-stepper-bar) center / 12.67px 1.33px no-repeat;
+    }
+    .aui-stepper-decrement { border-start-start-radius: 16px; border-end-start-radius: 16px; }
+    .aui-stepper-increment {
+        border-start-end-radius: 16px;
+        border-end-end-radius: 16px;
+        background: var(--aui-stepper-bar) center / 12.67px 1.33px no-repeat, var(--aui-stepper-bar) center / 1.33px 12.67px no-repeat;
+    }
+    .aui-stepper-button:disabled {
+        --aui-stepper-bar: linear-gradient(var(--aui-stepper-divider), var(--aui-stepper-divider));
+        opacity: 1;
+    }
+}
 
 /* ---- TextField ---- */
 
