@@ -30,6 +30,12 @@ private func cReply(_ text: String) -> UnsafeMutablePointer<CChar>? {
     return strdup(text)
 }
 
+/// The string a C function wrote into `buffer`, up to its terminating zero. truncatingIfNeeded,
+/// not bitPattern: CChar is unsigned on Linux arm64.
+private func string(fromCBuffer buffer: [CChar]) -> String {
+    String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(truncatingIfNeeded: $0) }, as: UTF8.self)
+}
+
 /// A C method policy that records "method|label" and refuses actionui.listWindows.
 private let cPolicyForTests: ActionUIRemoteMethodPolicyCallback = { context, method, paramsJSON, tokenLabel in
     let name = String(cString: method)
@@ -761,7 +767,7 @@ final class ActionUIRemoteSharedServerTests: XCTestCase {
                        "the windows must be a JSON array of strings")
         let windowsJSON = #"[""# + mine + #""]"#
         XCTAssertTrue("job".withCString { label in windowsJSON.withCString { actionUIRemoteMintScopedToken(label, $0, true, &buffer, buffer.count) } })
-        let scoped = String(cString: buffer)
+        let scoped = string(fromCBuffer: buffer)
 
         let client = try TestSocketClient(path: path, timeoutSeconds: 10)
         let hello = try XCTUnwrap(exchangeJSON(client,
@@ -788,7 +794,7 @@ final class ActionUIRemoteSharedServerTests: XCTestCase {
 
         // A scope of windows only: the full method set, in its own window.
         XCTAssertTrue("job-w".withCString { label in windowsJSON.withCString { actionUIRemoteMintScopedToken(label, $0, false, &buffer, buffer.count) } })
-        let windowsOnly = String(cString: buffer)
+        let windowsOnly = string(fromCBuffer: buffer)
         let structural = try TestSocketClient(path: path, timeoutSeconds: 10)
         let insertOwn = try XCTUnwrap(exchangeJSON(structural,
             #"{"jsonrpc":"2.0","id":1,"method":"actionui.insertElement","params":{"token":"\#(windowsOnly)","window":"\#(mine)","parentID":1,"element":{"type":"Text","id":9}}}"#))
@@ -798,7 +804,7 @@ final class ActionUIRemoteSharedServerTests: XCTestCase {
         XCTAssertEqual((insertOther["error"] as? [String: Any])?["code"] as? Int, 1001)
         // An empty set reaches no window.
         XCTAssertTrue("job-none".withCString { label in "[]".withCString { actionUIRemoteMintScopedToken(label, $0, false, &buffer, buffer.count) } })
-        let nothing = String(cString: buffer)
+        let nothing = string(fromCBuffer: buffer)
         let empty = try TestSocketClient(path: path, timeoutSeconds: 10)
         let none = try XCTUnwrap(exchangeJSON(empty,
             #"{"jsonrpc":"2.0","id":1,"method":"actionui.listWindows","params":{"token":"\#(nothing)"}}"#))

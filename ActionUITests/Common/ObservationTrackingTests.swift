@@ -72,28 +72,28 @@ final class ObservationTrackingTests: XCTestCase {
 
     func testSetElementPropertyChangesTheProperties() throws {
         let viewModel = try XCTUnwrap(load(toggle).viewModels[1])
-        try expectChange("properties", read: { _ = viewModel.properties }) {
+        expectChange("properties", read: { _ = viewModel.properties }) {
             model.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "actionID", value: "toggle.B")
         }
     }
 
     func testSetElementPropertyChangesWhatActionUIViewReads() throws {
         let viewModel = try XCTUnwrap(load(toggle).viewModels[1])
-        try expectChange("trackAllChanges", read: { viewModel.trackAllChanges() }) {
+        expectChange("trackAllChanges", read: { viewModel.trackAllChanges() }) {
             model.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "actionID", value: "toggle.B")
         }
     }
 
     func testSetElementValueChangesWhatActionUIViewReads() throws {
         let viewModel = try XCTUnwrap(load(toggle).viewModels[1])
-        try expectChange("value", read: { viewModel.trackAllChanges() }) {
+        expectChange("value", read: { viewModel.trackAllChanges() }) {
             model.setElementValue(windowUUID: windowUUID, viewID: 1, value: true)
         }
     }
 
     func testSetElementStateChangesWhatActionUIViewReads() throws {
         let viewModel = try XCTUnwrap(load(toggle).viewModels[1])
-        try expectChange("states", read: { viewModel.trackAllChanges() }) {
+        expectChange("states", read: { viewModel.trackAllChanges() }) {
             model.setElementState(windowUUID: windowUUID, viewID: 1, key: "custom", value: 3)
         }
     }

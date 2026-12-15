@@ -18,7 +18,7 @@ struct ChatLoggerAdapter: ChatLogger {
     }
 }
 
-extension ViewModel: ChatContentSource {
+extension ViewModel: @retroactive ChatContentSource {
     public func observeChatContent(_ handler: @escaping (Any?) -> Void) -> AnyCancellable {
         statesPublisher.sink { handler($0["content"]) }
     }

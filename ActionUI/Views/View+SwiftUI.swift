@@ -16,6 +16,12 @@ private func resolveAlignment(_ name: BaseModifiers.AlignmentName?) -> Alignment
     }
 }
 
+/// A frame length for SwiftUI: a negative one is 0. SwiftUI lays a negative frame dimension out as
+/// 0 too, but logs "Invalid frame dimension" for it; Android and the web clamp the same way.
+private func resolveFrameLength(_ value: Double?) -> CGFloat? {
+    value.map { CGFloat(max(0, $0)) }
+}
+
 // safe-area helpers (ignoresSafeArea / safeAreaInset).
 private func resolveSafeAreaEdges(_ edges: BaseModifiers.SafeArea.Edges) -> Edge.Set {
     switch edges {
@@ -248,18 +254,18 @@ extension View: ActionUISwiftUIRenderer {
             let alignment = resolveAlignment(frame.alignment)
             if frame.isFixed {
                 modifiedView = modifiedView.frame(
-                    width: frame.width.map { CGFloat($0) },
-                    height: frame.height.map { CGFloat($0) },
+                    width: resolveFrameLength(frame.width),
+                    height: resolveFrameLength(frame.height),
                     alignment: alignment
                 )
             } else if frame.isFlexible {
                 modifiedView = modifiedView.frame(
-                    minWidth: frame.minWidth.map { CGFloat($0) },
-                    idealWidth: frame.idealWidth.map { CGFloat($0) },
-                    maxWidth: frame.maxWidth.map { CGFloat($0) },
-                    minHeight: frame.minHeight.map { CGFloat($0) },
-                    idealHeight: frame.idealHeight.map { CGFloat($0) },
-                    maxHeight: frame.maxHeight.map { CGFloat($0) },
+                    minWidth: resolveFrameLength(frame.minWidth),
+                    idealWidth: resolveFrameLength(frame.idealWidth),
+                    maxWidth: resolveFrameLength(frame.maxWidth),
+                    minHeight: resolveFrameLength(frame.minHeight),
+                    idealHeight: resolveFrameLength(frame.idealHeight),
+                    maxHeight: resolveFrameLength(frame.maxHeight),
                     alignment: alignment
                 )
             } else {
