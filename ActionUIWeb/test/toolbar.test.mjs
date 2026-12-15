@@ -287,3 +287,10 @@ test("two or more phone bottom bar items share one capsule", () => {
     // The mount of a persistent toolbar is a span around its items: no margin of its own.
     assert.match(rule, /\n {8}& > :not\(\.aui-toolbar-button, \.aui-menu, \.aui-toggle, \.aui-toolbar-persistent-mount\) \{ margin-inline: 15px; \}/);
 });
+
+// The persistent items of a NavigationStack sat inside two inline spans, so they lined up on the text baseline: an
+// icon item about 10 above a text item, and one pushed down and one up in the bar. The spans add no box now.
+test("the spans that hold persistent toolbar items add no box", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n\.aui-toolbar-persistent-mount, \.aui-toolbar-persistent \{ display: contents; \}\n/);
+});

@@ -2711,6 +2711,9 @@
 .aui-toolbar-leading, .aui-toolbar-trailing { display: flex; align-items: center; gap: 4px; }
 .aui-toolbar-principal { flex: 1; min-width: 0; display: flex; align-items: center; }
 .aui-toolbar-trailing { justify-content: flex-end; }
+/* The spans that hold the persistent items of a NavigationStack add no box: the items are laid out as the screen's
+   own items are, centered in the bar, not on the text baseline of an inline span (ToolbarHelper.js). */
+.aui-toolbar-persistent-mount, .aui-toolbar-persistent { display: contents; }
 .aui-toolbar-title { font-weight: 600; font-size: 1.05em; }
 /* Navigation-title size modes (toolbarTitleDisplayMode). automatic/inline keep the
    compact in-bar title; large/inlineLarge render a big title on its own row beneath
