@@ -270,3 +270,20 @@ test("a symbol in a phone bar is drawn at the iOS size", () => {
     const block = css.slice(at, css.indexOf("\n}\n", at));
     assert.match(block, /\n {4}\.aui-toolbar-host > \.aui-toolbar-bar \.aui-symbol:where\(:not\(\.aui-toolbar-overflow-items \*\)\) \{ font-size: 1\.94em; \}\n/);
 });
+
+// iOS 27.2 puts two or more bottom bar items in one capsule, 48 tall and as wide as its items, as it does for two items
+// on one side of the top bar; the items drop their own capsules (Nav.botTextProbe, Nav.barIconsProbe).
+test("two or more phone bottom bar items share one capsule", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const at = css.indexOf("/* Phone navigation bars, measured on iOS 27.2");
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    const start = block.indexOf("    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) {\n");
+    assert.ok(start > 0, "the bottom capsule rule is in the phone block");
+    const rule = block.slice(start, block.indexOf("\n    }\n", start));
+    assert.match(rule, /\n {8}height: 48px;\n {8}margin: 0 auto 28\.67px;\n {8}padding: 0;/);
+    assert.match(rule, /\n {8}border-radius: 999px;\n {8}background: var\(--aui-background\);/);
+    assert.match(rule, /\n {8}& \.aui-toolbar-button:where\(:not\(\.aui-toolbar-overflow-item\)\) \{[^}]*height: 46px;[^}]*padding: 0 15px;[^}]*border: none;[^}]*background: none;/);
+    assert.match(rule, /\n {8}& \.aui-toolbar-button\.aui-toolbar-button-has-icon:where\(:not\(\.aui-toolbar-overflow-item\)\) \{ padding: 0 11px; \}/);
+    // The mount of a persistent toolbar is a span around its items: no margin of its own.
+    assert.match(rule, /\n {8}& > :not\(\.aui-toolbar-button, \.aui-menu, \.aui-toggle, \.aui-toolbar-persistent-mount\) \{ margin-inline: 15px; \}/);
+});

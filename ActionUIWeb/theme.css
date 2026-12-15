@@ -3020,6 +3020,53 @@
         & .aui-menu.aui-chrome-item:where(:not(.aui-toolbar-overflow-item)) > .aui-menu-trigger:where(:not(:focus-visible)) { box-shadow: none; }
         & > :not(.aui-toolbar-button, .aui-toolbar-overflow, .aui-toolbar-persistent-mount) { margin-inline: 14px; }
     }
+    /* Two or more items in the bottom bar share one capsule too, 48 tall and as wide as its items, centered (iOS 27.2:
+       Nav.botTextProbe, "Edit", "Share" and a gear 105 to 297; Nav.barIconsProbe, four icons 89.33 to 313). A text item
+       has 15 on either side, an icon 11. Counted as for the top bar (above). */
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) {
+        box-sizing: border-box;
+        align-self: center;
+        max-width: calc(100% - 32px); /* many items: kept on screen, 16 from each edge */
+        height: 48px;
+        margin: 0 auto 28.67px;
+        padding: 0;
+        gap: 0;
+        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border-radius: 999px;
+        background: var(--aui-background);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        & .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item)) {
+            width: auto;
+            min-width: 0;
+            height: 46px;
+            padding: 0 15px;
+            border: none;
+            background: none;
+        }
+        & .aui-toolbar-button.aui-toolbar-button-has-icon:where(:not(.aui-toolbar-overflow-item)) { padding: 0 11px; }
+        & .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item, :focus-visible)) { box-shadow: none; }
+        & .aui-menu.aui-chrome-item > .aui-menu-trigger {
+            width: auto;
+            min-width: 0;
+            height: 46px;
+            padding: 0 15px;
+            border: none;
+            background: none;
+        }
+        & .aui-menu.aui-chrome-item > .aui-menu-trigger:has(> :is(.aui-image, .aui-label-has-icon)) { padding: 0 11px; }
+        & .aui-menu.aui-chrome-item > .aui-menu-trigger:where(:not(:focus-visible)) { box-shadow: none; }
+        & .aui-toggle.aui-toggle-default.aui-chrome-item {
+            height: 46px;
+            min-width: 0;
+            margin-inline: 4px;
+            padding: 0;
+            border: none;
+            background: none;
+        }
+        & .aui-toggle.aui-toggle-default.aui-chrome-item:where(:not(:has(> input:focus-visible))) { box-shadow: none; }
+        & .aui-toggle.aui-toggle-default.aui-chrome-item > .aui-toggle-title { padding: 0 7px; }
+        & > :not(.aui-toolbar-button, .aui-menu, .aui-toggle, .aui-toolbar-persistent-mount) { margin-inline: 15px; }
+    }
 }
 
 /* ---- LoadableView ---- */
