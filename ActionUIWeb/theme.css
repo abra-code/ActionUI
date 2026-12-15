@@ -2892,8 +2892,17 @@
     .aui-toolbar-host > .aui-toolbar-bar .aui-menu.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > .aui-menu-trigger > .aui-menu-title { margin-block: 0; }
     .aui-toolbar-host > .aui-toolbar-bottom .aui-menu.aui-chrome-item > .aui-menu-trigger { height: 48px; padding: 0 11.25px; }
     /* A Menu with an image for its label is a circle, as an icon Button is (iOS 27.2: Nav.rvEdgeMenuProbe, 44 wide). */
-    .aui-toolbar-host > .aui-toolbar-bar .aui-menu.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > .aui-menu-trigger:has(> .aui-image) { justify-content: center; width: 44px; padding: 0; }
-    .aui-toolbar-host > .aui-toolbar-bottom .aui-menu.aui-chrome-item > .aui-menu-trigger:has(> .aui-image) { width: 48px; }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-menu.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > .aui-menu-trigger:has(> :is(.aui-image, .aui-label-has-icon)) { justify-content: center; width: 44px; padding: 0; }
+    .aui-toolbar-host > .aui-toolbar-bottom .aui-menu.aui-chrome-item > .aui-menu-trigger:has(> :is(.aui-image, .aui-label-has-icon)) { width: 48px; }
+    /* A Label with an icon shows the icon alone (iOS 27.2: Nav.menuLabelProbe); its title is kept for screen readers. */
+    .aui-toolbar-host > .aui-toolbar-bar .aui-menu.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > .aui-menu-trigger > .aui-label-has-icon > .aui-label-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
     /* A Menu in the title slot is its title alone, with no capsule (iOS 27.2: Nav.rvEdgeMenuProbe). */
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal > .aui-menu.aui-chrome-item > .aui-menu-trigger { min-width: 0; padding: 0; border: none; background: none; }
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal > .aui-menu.aui-chrome-item > .aui-menu-trigger:where(:not(:focus-visible)) { box-shadow: none; }

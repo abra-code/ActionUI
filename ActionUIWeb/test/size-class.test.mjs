@@ -234,8 +234,7 @@ test("a Menu in a phone bar looks like a bar Button", () => {
     const shared = String.raw`& \.aui-menu\.aui-chrome-item:where\(:not\(\.aui-toolbar-overflow-item\)\)`;
     assert.match(css, new RegExp(shared + String.raw` \{ margin-inline: 12px; \}`));
     assert.match(css, new RegExp(shared + String.raw` > \.aui-menu-trigger \{[^}]*width: auto;[^}]*height: 42px;[^}]*padding: 0;[^}]*border: none;[^}]*background: none;`));
-    // An image label makes a circle; in the title slot a Menu is its title alone (Nav.rvEdgeMenuProbe).
-    assert.match(css, new RegExp(trigger + String.raw`:has\(> \.aui-image\) \{ justify-content: center; width: 44px; padding: 0; \}`));
+    // In the title slot a Menu is its title alone (Nav.rvEdgeMenuProbe).
     assert.match(css, /\.aui-toolbar-principal > \.aui-menu\.aui-chrome-item > \.aui-menu-trigger \{ min-width: 0; padding: 0; border: none; background: none; \}/);
 });
 
@@ -264,4 +263,14 @@ test("a disabled Menu dims, and in a phone bar grays its label", () => {
     assert.match(css, /\n\.aui-menu-trigger:disabled \{ opacity: 0\.4; cursor: default; \}\n/);
     assert.match(css, /\n\.aui-menu-trigger:where\(:not\(:disabled\)\):hover \{/);
     assert.match(css, /\n {4}\.aui-toolbar-host > \.aui-toolbar-bar \.aui-menu\.aui-chrome-item > \.aui-menu-trigger:disabled \{ opacity: 1; color: color-mix\(in srgb, var\(--aui-color-primary\) 34%, var\(--aui-background\)\); \}\n/);
+});
+
+// iOS 27.2 draws a Menu in a bar whose label is a Label with an icon as the icon alone, in a 44 circle (48 in the bottom
+// bar), as for an Image label (Nav.menuLabelProbe). The title stays readable by screen readers.
+test("a Menu with a Label in a phone bar shows the icon alone", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const trigger = String.raw`\.aui-toolbar-host > \.aui-toolbar-bar \.aui-menu\.aui-chrome-item:where\(:not\(\.aui-toolbar-overflow-items \*\)\) > \.aui-menu-trigger`;
+    assert.match(css, new RegExp(trigger + String.raw`:has\(> :is\(\.aui-image, \.aui-label-has-icon\)\) \{ justify-content: center; width: 44px; padding: 0; \}`));
+    assert.match(css, /\.aui-toolbar-bottom \.aui-menu\.aui-chrome-item > \.aui-menu-trigger:has\(> :is\(\.aui-image, \.aui-label-has-icon\)\) \{ width: 48px; \}/);
+    assert.match(css, new RegExp(trigger + String.raw` > \.aui-label-has-icon > \.aui-label-title \{[^}]*position: absolute;[^}]*clip-path: inset\(50%\);`));
 });
