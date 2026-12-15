@@ -1692,6 +1692,10 @@
         text-align: center;
         transform: translateY(-50%);
     }
+    /* A context menu dims the screen behind it (iOS 27.2: Nav.ctxProbe, white drawn as 204). */
+    .aui-context-menu.aui-menu-phone::backdrop { background: rgba(0, 0, 0, 0.2); }
+    /* The preview stays above the items, its line between them, when the menu opens upward and lists them from the bottom. */
+    .aui-context-menu.aui-menu-phone.aui-panel-upward > .aui-context-menu-preview { order: 1; }
     .aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):hover { background: var(--aui-fill-tertiary); color: var(--aui-color-primary); }
     .aui-menu-items.aui-menu-phone .aui-menu-item-destructive:hover { color: var(--aui-color-red); }
 

@@ -20,6 +20,7 @@ export const SUPPORTS_POPOVER = typeof HTMLElement !== "undefined"
     && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
 
 const GAP = 4; // px between the anchor and the panel
+const CONTEXT_GAP = 16; // px between a view and its context menu on a phone (iOS 27.2: Nav.ctxProbe)
 
 // Positions `panel` (already sized by the browser) relative to `anchor` on the
 // given side of it: "below" (the default, where menus open), "above", "leading"
@@ -47,6 +48,14 @@ export function placeFloatingPanel(panel, anchor, side = "below") {
             if (left < GAP && rect.right + pw + GAP <= vw - GAP) left = rect.right + GAP;
         }
         left = Math.max(GAP, Math.min(left, vw - pw - GAP));
+    } else if (side === "centered-below") {
+        // As an iOS context menu opens: centered on the screen, 16 below the anchor, or 16 above it when there is no
+        // room below, its items then listed from the bottom, the first nearest the anchor (theme.css).
+        left = Math.max(GAP, (vw - pw) / 2);
+        const upward = rect.bottom + CONTEXT_GAP + ph > vh && rect.top - CONTEXT_GAP - ph >= 0;
+        top = upward ? rect.top - CONTEXT_GAP - ph : rect.bottom + CONTEXT_GAP;
+        top = Math.max(0, Math.min(top, vh - ph));
+        panel.classList.toggle("aui-panel-upward", upward);
     } else if (side === "over") {
         // Over the anchor, as an iOS menu opens: its top at the top of the anchor (its bottom at the bottom of the anchor
         // when it would run past the screen), its left edge at the left of the anchor, or its right edge at the right of

@@ -20,7 +20,8 @@
 // the web idiom for a context menu: the native `contextmenu` event (right-click) plus a
 // long-press on touch.
 
-import { buildMenuChildNodes } from "./MenuItems.js";
+import { buildMenuChildNodes, markPhoneMenu } from "./MenuItems.js";
+import { isCompactWidth } from "./Modality.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
 import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces.js";
 
@@ -69,7 +70,11 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         owner.auiContextMenu = menu;
     }
 
-    const controller = makeFloatingPanel(menu.panel, node, { containmentRoots: [node] });
+    // On a phone the menu opens as an iOS context menu: centered on the screen below the view, with the phone menu look.
+    const controller = makeFloatingPanel(menu.panel, node, {
+        containmentRoots: [node],
+        side: () => (isCompactWidth() ? "centered-below" : "below"),
+    });
     // Shows the panel at this target, closing it first where another target opened it.
     const showHere = () => {
         // A long press can outlive its target (a template row rebuilt during the hold). Opened
@@ -81,6 +86,7 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         if (!menu.panel.parentNode) (ctx.model.overlayNode ?? ctx.model.rootNode ?? document.body).appendChild(menu.panel);
         trackPresentedSurface(ctx.model, node, menu.panel, () => menu.current?.close());
         menu.current = controller;
+        markPhoneMenu(menu.panel, [...menu.panel.querySelectorAll(".aui-menu-item")]);
         controller.show();
     };
 

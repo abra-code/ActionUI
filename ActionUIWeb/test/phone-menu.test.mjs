@@ -3,7 +3,8 @@
 // the button, or its right edge at the right of the button in the right half of the screen; its top at the top of the
 // button, or its bottom at the bottom of the button when it would run past the screen, its items then listed from the
 // bottom. The titles of the items without an icon line up with the others only when more than half of the items have
-// one. On a desktop the menu opens below its button, as before. The toolbar overflow ("...") menu opens the same way.
+// one. On a desktop the menu opens below its button, as before. The toolbar overflow ("...") menu opens the same way,
+// and a context menu opens as iOS opens one: centered on the screen, 16 below its view, over a light dim.
 
 import { test, before, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement, setSizeClass, placeFloatingPanel, wrapWithToolbar;
+let buildElementView, ActionUIModel, ActionUIElement, setSizeClass, placeFloatingPanel, wrapWithToolbar, applyContextMenu;
 
 before(async () => {
     installDom();
@@ -22,6 +23,7 @@ before(async () => {
     ({ setSizeClass } = await import("../src/Helpers/Modality.js"));
     ({ placeFloatingPanel } = await import("../src/Helpers/PopoverPlacement.js"));
     ({ wrapWithToolbar } = await import("../src/Helpers/ToolbarHelper.js"));
+    ({ applyContextMenu } = await import("../src/Helpers/ContextMenuModifier.js"));
 });
 
 // A 402 x 812 screen, and a layout box for every new node: the button of a Menu at x 20...80, y 20...40, its panel
@@ -192,4 +194,56 @@ test("the rows of a phone overflow menu take the metrics of the phone menu rows"
         ".aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item) > .aui-symbol {",
         ".aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):hover {",
     ]) assert.ok(css.includes(rule), rule);
+});
+
+// Opens the context menu of a view at x 20...80, y 20...40 and returns its panel.
+function openContextMenu() {
+    const logger = makeLogger();
+    const element = ActionUIElement.fromObject({ type: "Text", id: 7, properties: { text: "Hold me" }, contextMenu: [
+        { type: "Button", id: 10, properties: { title: "Copy", systemImage: "doc.on.doc", actionID: "a" } },
+        { type: "Button", id: 11, properties: { title: "Share", systemImage: "square.and.arrow.up", actionID: "b" } },
+        { type: "Button", id: 12, properties: { title: "Rename", actionID: "c" } },
+    ] }, logger);
+    const node = document.createElement("div");
+    const rootNode = document.createElement("div");
+    const ctx = { logger, model: { rootNode, dispatchAction() {} }, build: () => document.createElement("div") };
+    applyContextMenu(node, element, element.properties, ctx);
+    node.fire("contextmenu");
+    return node.auiContextMenu.panel;
+}
+
+test("on a phone a context menu opens as the iOS menu, centered below its view", () => {
+    setSizeClass("compact");
+    const panel = openContextMenu();
+    assert.ok(panel.classList.contains("aui-menu-phone"));
+    assert.ok(panel.classList.contains("aui-menu-titles-aligned"), "2 of 3 rows have an icon");
+    assert.equal(panel.style.left, "76px", "centered: (402 - 250) / 2");
+    assert.equal(panel.style.top, "56px", "16 below the view: 40 + 16");
+});
+
+test("on a desktop a context menu opens below its view, as before", () => {
+    setSizeClass("regular");
+    const panel = openContextMenu();
+    assert.ok(!panel.classList.contains("aui-menu-phone"));
+    assert.equal(panel.style.left, "20px");
+    assert.equal(panel.style.top, "44px", "below: 40 + 4");
+});
+
+test("a context menu with no room below its view opens above it, its items listed from the bottom", () => {
+    const panel = document.createElement("div");
+    Object.defineProperty(panel, "offsetWidth", { value: 250 });
+    Object.defineProperty(panel, "offsetHeight", { value: 146 });
+    placeFloatingPanel(panel, { getBoundingClientRect: () => ({ left: 20, right: 80, top: 700, bottom: 740, width: 60, height: 40 }) }, "centered-below");
+    assert.equal(panel.style.left, "76px");
+    assert.equal(panel.style.top, "538px", "above: 700 - 16 - 146");
+    assert.ok(panel.classList.contains("aui-panel-upward"));
+    // Opened again with room below, it lists its items from the top.
+    placeFloatingPanel(panel, { getBoundingClientRect: () => ({ left: 20, right: 80, top: 20, bottom: 40, width: 60, height: 40 }) }, "centered-below");
+    assert.equal(panel.style.top, "56px");
+    assert.ok(!panel.classList.contains("aui-panel-upward"));
+});
+
+test("a phone context menu dims the screen behind it", () => {
+    assert.ok(css.includes(".aui-context-menu.aui-menu-phone::backdrop { background: rgba(0, 0, 0, 0.2); }"));
+    assert.ok(css.includes(".aui-context-menu.aui-menu-phone.aui-panel-upward > .aui-context-menu-preview { order: 1; }"), "the preview stays above the items");
 });
