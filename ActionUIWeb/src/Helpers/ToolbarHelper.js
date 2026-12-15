@@ -112,7 +112,8 @@ export function screenToolbarItems(element) {
 // A toolbar Button remains unaddressable at runtime either way: renderChromeItem builds
 // its node directly and sets no `data-aui-id` (deliberately - a persistent item is
 // mounted in several panes at once, so one id would match several nodes). Author a
-// Button's chrome visibility in the JSON.
+// Button's chrome visibility in the JSON. Its own `disabled` is likewise applied from the JSON only
+// (buildChromeNode).
 function chromeHidden(element) {
     return element.properties?.hidden === true;
 }
@@ -224,6 +225,12 @@ function buildChromeNode(element, ctx) {
             const span = document.createElement("span");
             span.textContent = title;
             node.appendChild(span);
+        }
+        // A disabled Button is drawn dimmed and takes no click or focus, as everywhere else. It is built here, past the
+        // view modifiers, so its own `disabled` is applied here (static, as its `hidden` is).
+        if (props.disabled === true) {
+            node.disabled = true;
+            node.classList.add("aui-disabled");
         }
         if (typeof props.actionID === "string") {
             node.addEventListener("click", () => ctx.model.dispatchAction(props.actionID, element.id, 0, { title }, ctx.origin));

@@ -2770,7 +2770,10 @@
     padding: 4px 8px;
     border-radius: var(--aui-control-radius);
 }
-.aui-toolbar-button:hover { background: color-mix(in srgb, var(--aui-color-accent) 12%, transparent); }
+/* :where keeps this at 0-2-0, under the overflow row's own hover above (0-3-0), which would otherwise lose on source
+   order and leave a white label on this pale tint. */
+.aui-toolbar-button:where(:not(:disabled)):hover { background: color-mix(in srgb, var(--aui-color-accent) 12%, transparent); }
+.aui-toolbar-button:disabled { opacity: 0.4; cursor: default; }
 .aui-toolbar-button:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 
 /* Phone navigation bars, measured on iOS 27.2 (iPhone 18 Pro; a List in a NavigationStack with a title, and Buttons
@@ -2843,6 +2846,9 @@
     .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:is(.aui-toolbar-button-has-icon, .aui-toolbar-overflow-trigger):where(:not(.aui-toolbar-overflow-item)) { width: 44px; padding: 0; }
     .aui-toolbar-host > .aui-toolbar-bottom .aui-toolbar-button.aui-toolbar-button-has-icon { width: 48px; }
     .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button.aui-toolbar-button-has-icon:where(:not(.aui-toolbar-overflow-item)) > :not(:first-child) { display: none; }
+    /* A disabled bar Button keeps its glass capsule whole and grays its label (iOS 27.2: Nav.disabledProbe, the label 168
+       on a 243 capsule, about a third of the label color over the background). */
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:disabled { opacity: 1; color: color-mix(in srgb, var(--aui-color-primary) 34%, var(--aui-background)); }
     /* Each side hugs its items at its edge of its grid column (so a shared capsule below is as wide as its items). */
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-leading { justify-self: start; }
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-trailing { justify-self: end; }

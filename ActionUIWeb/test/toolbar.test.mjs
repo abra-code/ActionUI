@@ -4,6 +4,7 @@
 
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { installDom, makeElement, makeLogger } from "./dom-stub.mjs";
 import { ActionUIElement } from "../src/Common/ActionUIElement.js";
 import { resolveToolbar, wrapWithToolbar, buildPersistentToolbar, persistentToolbarItems } from "../src/Helpers/ToolbarHelper.js";
@@ -228,4 +229,26 @@ test("an invalid toolbarTitleDisplayMode warns and falls back to automatic", () 
     const host = wrapWithToolbar(makeElement("div"), el, el.properties, makeCtx(logger));
     assert.equal(host.dataset.auiTitleMode, "automatic");
     assert.ok(logger.warned("Invalid toolbarTitleDisplayMode"));
+});
+
+// A toolbar Button is built past the view modifiers, so its own `disabled` was dropped: it stayed live and clickable.
+// It is now a disabled button (no click, no focus), marked as any disabled view is.
+test("a disabled toolbar Button is a disabled button, marked as a disabled view", () => {
+    const logger = makeLogger();
+    const el = withToolbar([
+        { type: "ToolbarItem", properties: { placement: "topBarLeading" }, content: { type: "Button", properties: { title: "Edit", actionID: "edit", disabled: true } } },
+        { type: "ToolbarItem", properties: { placement: "topBarTrailing" }, content: { type: "Button", properties: { title: "Add", actionID: "add" } } },
+    ]);
+    const ctx = makeCtx(logger);
+    const host = wrapWithToolbar(makeElement("div"), el, el.properties, ctx);
+    const edit = findByClass(findByClass(host, "aui-toolbar-leading"), "aui-toolbar-button");
+    const add = findByClass(findByClass(host, "aui-toolbar-trailing"), "aui-toolbar-button");
+    assert.equal(edit.disabled, true);
+    assert.ok(hasClass(edit, "aui-disabled"));
+    assert.notEqual(add.disabled, true);
+    assert.equal(hasClass(add, "aui-disabled"), false);
+    // Drawn dimmed: on the desktop as any disabled control; on a phone the label grays inside a whole capsule (iOS 27.2).
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n\.aui-toolbar-button:disabled \{ opacity: 0\.4; cursor: default; \}\n/);
+    assert.match(css, /\n {4}\.aui-toolbar-host > \.aui-toolbar-bar \.aui-toolbar-button:disabled \{ opacity: 1; color: color-mix\(in srgb, var\(--aui-color-primary\) 34%, var\(--aui-background\)\); \}\n/);
 });
