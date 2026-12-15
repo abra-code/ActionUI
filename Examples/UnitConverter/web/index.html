@@ -14,9 +14,14 @@
   <!-- ActionUIWeb's default skin, via the local `actionui` symlink. -->
   <link rel="stylesheet" href="./actionui/theme.css" />
   <style>
+    /* The page follows the system light or dark mode, as the app does. */
+    html { color-scheme: light dark; }
     html, body { margin: 0; }
     /* ActionUIWeb mounts into a definite-height box. */
-    #root { height: 100dvh; }
+    #root { height: 100dvh; display: grid; }
+    /* The app is a small window the size its JSON asks for: centered on a desktop page. On a phone it fills the
+       screen, so the margins add nothing there. */
+    #root > .aui-window { margin: auto; }
   </style>
 </head>
 <body>
