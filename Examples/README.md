@@ -47,6 +47,7 @@ Details live in each example's README. In short:
 
 ```
 # Web (from ActionUI repo root)
+bash ActionUIWeb/scripts/make-symbol-fonts.sh   # once after cloning: the Fluent symbol font and map
 python3 -m http.server 8080 --protocol HTTP/1.1
 # open http://localhost:8080/Examples/TemperatureConverter/web/
 

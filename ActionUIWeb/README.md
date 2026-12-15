@@ -18,9 +18,12 @@ ES modules and `fetch` require an HTTP server (not `file://`):
 
 ```sh
 cd ActionUIWeb
+bash scripts/make-symbol-fonts.sh       # once after cloning: the Fluent symbol font and map
 python3 -m http.server 8080 --protocol HTTP/1.1
 # open http://localhost:8080/demo/
 ```
+
+The first command makes the files that draw the SF Symbols Material Symbols has no glyph for (see [Fluent fill-ins](#fluent-fill-ins)); they are generated, not committed. It needs Python 3.10+ and, the first time, access to GitHub and PyPI. Without them the demo still runs, but those symbols (every other glyph in the Fluent rows of the Symbols section) draw nothing.
 
 The `--protocol HTTP/1.1` matters off-localhost. The demo loads ~100 small ES module
 files individually (no bundle, by design), and `http.server` defaults to HTTP/1.0 with
@@ -46,7 +49,7 @@ that needs Node; the library and demo ship with zero runtime dependencies.
 
 ```sh
 cd ActionUIWeb
-npm test        # node --test test/*.test.mjs - 142 tests
+npm test        # node --test test/*.test.mjs - about 900 tests
 ```
 
 ## Symbol map
