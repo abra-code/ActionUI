@@ -2447,13 +2447,16 @@
     gap: 0.34em;
 }
 .aui-table-row-selected .aui-table-button { color: #ffffff; }
-/* Touch: roomier header/data cells so a row is a comfortable tap target, plus
-   momentum scrolling for the horizontal pan. The table already scrolls
+/* Touch: roomier header/data cells so a row is a comfortable tap target (at a
+   regular size; a phone keeps its iOS rows), plus momentum scrolling for the
+   horizontal pan. The table already scrolls
    (.aui-table-scroll overflow:auto) with a sticky header and a touch-usable
    resizer (Part 1), so this is the remaining touch comfort. */
 @media (pointer: coarse) {
-    .aui-table thead th,
-    .aui-table tbody td { padding: 11px 12px; }
+    :where(.aui-size-regular) {
+        .aui-table thead th,
+        .aui-table tbody td { padding: 11px 12px; }
+    }
     .aui-table-scroll { -webkit-overflow-scrolling: touch; }
 }
 /* Opt-in (:web stackedCards) phone layout: a Table whose horizontal columns do not
@@ -3806,7 +3809,7 @@
 .aui-toggle:is(.aui-disabled, .aui-disabled-inherited), .aui-toggle:has(input:disabled) { opacity: 0.4; cursor: default; }
 
 /* switch style: macOS 27's pill fills its 54 x 24 frame, with a wide knob (measured: a switch with hidden labels is
-   54 x 24, one titled "On" 80 wide); a phone's touch block below gives the iOS size. */
+   54 x 24, one titled "On" 80 wide); on a phone the compact block below gives the iOS size. */
 .aui-toggle-switch .aui-toggle-visual {
     width: 54px;
     height: 24px;
@@ -3834,8 +3837,8 @@
 /* iOS 27's switch (measured on the iPhone 18 Pro, iOS 27.2: Form.toggleProbe): a pill 63 x 28, off in the tertiary label
    gray (197, 197, 199 on white), on in green, with a pill knob 37 x 24 inset 2. It stands out of its row's 22 of
    content by 3 above and below, so a Toggle row is 52 tall as any row, and 2 past the content's trailing edge. Disabled,
-   only the switch dims, to half, its title as it was (in a Form or a List row: List.disabledRowsProbe). The touch block below gives a touch screen the same
-   size. */
+   only the switch dims, to half, its title as it was (in a Form or a List row: List.disabledRowsProbe). The touch block below gives a touch screen at the regular
+   size the same switch. */
 :where(.aui-size-compact) {
     .aui-toggle-switch .aui-toggle-visual {
         width: 63px;
@@ -4353,88 +4356,96 @@
 /* On coarse pointers the controls grow to the touch target, so the default 6px
    corner radius reads as under-rounded at ~44px. Bump the token to match. It
    feeds every control (buttons, fields, menus, steppers, segmented, the
-   nav-split frame), so the rounding stays proportional across the board. */
+   nav-split frame), so the rounding stays proportional across the board.
+   Only at a regular size: a phone keeps the iOS metrics (below). */
 @media (pointer: coarse) {
-    :root { --aui-control-radius: 10px; }
+    :where(.aui-size-regular) { --aui-control-radius: 10px; }
 }
 
 /* ---- Coarse pointer: enlarge hit targets ----
    `pointer: coarse` means touch is the primary input. Grow the interactive
    controls to --aui-touch-target and open up row padding so taps land
-   without precision. A fine pointer (desktop) is left untouched. */
+   without precision. A fine pointer (desktop) is left untouched, and so is a
+   phone (the compact size class): there the controls already have the iOS
+   sizes, which iOS keeps on a touch screen, and growing them would move every
+   view below them (a Button 44 tall where iOS draws it 20). */
 @media (pointer: coarse) {
-    .aui-button,
-    .aui-stepper-button,
-    .aui-picker,
-    .aui-datepicker,
-    .aui-colorpicker,
-    .aui-menu-item,
-    .aui-menubar-item,
-    .aui-tab,
-    .aui-picker-segmented .aui-segment {
-        min-height: var(--aui-touch-target);
+    :where(.aui-size-regular) {
+        .aui-button,
+        .aui-stepper-button,
+        .aui-picker,
+        .aui-datepicker,
+        .aui-colorpicker,
+        .aui-menu-item,
+        .aui-menubar-item,
+        .aui-tab,
+        .aui-picker-segmented .aui-segment {
+            min-height: var(--aui-touch-target);
+        }
+
+        /* Row-like controls: comfortable tap height via padding, so the row
+           separator / selection background still spans the full row. */
+        .aui-list-row,
+        .aui-nav-link,
+        .aui-nav-split-row {
+            min-height: var(--aui-touch-target);
+            padding-top: 10px;
+            padding-bottom: 10px;
+        }
+
+        /* A swipe row carries its own large hit targets (the action pills) and the swipe
+           gesture itself, so it does not need the full touch row padding - keeping it dense
+           avoids the over-spaced look. */
+        .aui-list-row:has(.aui-swipe-row) {
+            min-height: 0;
+            padding-top: 4px;
+            padding-bottom: 4px;
+        }
+
+        /* Sidebar section labels grow another step on touch, so its rows read at iOS
+           list-row scale (~17px) rather than the desktop 15px (a phone has its own
+           sidebar rows). The em-relative icon follows. */
+        .aui-nav-split-row { font-size: 17px; }
+
+        /* Toolbar / app-bar actions. A toolbar Button and the overflow ("...") trigger
+           are frequently icon-only, so they need a square ~44px target, not just a tall
+           one - hence min-width too, centered. The overflow menu rows get the row
+           treatment. This finishes the touch-target audit for the toolbar (the other
+           controls were already covered above). */
+        .aui-toolbar-button,
+        .aui-toolbar-overflow-trigger {
+            min-height: var(--aui-touch-target);
+            min-width: var(--aui-touch-target);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .aui-toolbar-overflow-items .aui-toolbar-overflow-item {
+            min-height: var(--aui-touch-target);
+        }
+
+        /* The switch and slider get finger-sized affordances: the switch takes iOS 27's size (the compact block above; the
+           knob travels 63 - 37 - 2 * 2 = 22), in the colors of its size class. */
+        .aui-toggle-switch .aui-toggle-visual { width: 63px; height: 28px; border-radius: 14px; }
+        .aui-toggle-switch .aui-toggle-visual::after { top: 2px; inset-inline-start: 2px; width: 37px; height: 24px; border-radius: 12px; }
+        .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { inset-inline-start: 24px; }
+        .aui-slider { height: var(--aui-touch-target); }
+
+        /* Wider table-column resizer so the drag handle is touchable. */
+        .aui-table-resizer { width: 16px; }
     }
 
-    /* Row-like controls: comfortable tap height via padding, so the row
-       separator / selection background still spans the full row. */
-    .aui-list-row,
-    .aui-nav-link,
-    .aui-nav-split-row {
-        min-height: var(--aui-touch-target);
-        padding-top: 10px;
-        padding-bottom: 10px;
-    }
-
-    /* A swipe row carries its own large hit targets (the action pills) and the swipe
-       gesture itself, so it does not need the full touch row padding - keeping it dense
-       avoids the over-spaced look on a phone. */
-    .aui-list-row:has(.aui-swipe-row) {
-        min-height: 0;
-        padding-top: 4px;
-        padding-bottom: 4px;
-    }
-
-    /* Sidebar section labels grow another step on touch - on a phone the sidebar
-       is the full-screen landing list, so its rows read at iOS list-row scale
-       (~17px) rather than the desktop 15px. The em-relative icon follows. */
-    .aui-nav-split-row { font-size: 17px; }
-
-    /* Compact Back affordances: the NavigationSplitView "back to sidebar" and
+    /* Compact Back affordances, on every size: the NavigationSplitView "back to sidebar" and
        the NavigationStack back button are small inline text buttons that a phone
        only surfaces in the compact (one-column) flow. Give them a real touch
-       target now that the small-screen landing routes users through them. */
+       target now that the small-screen landing routes users through them. No phone
+       rule sizes them from an iOS measurement, so without this a phone back button
+       is 24 tall, under the 44-point target of the iOS back button. */
     .aui-nav-split-back,
     .aui-nav-stack-back {
         min-height: var(--aui-touch-target);
         padding: 10px 8px;
     }
-
-    /* Toolbar / app-bar actions. A toolbar Button and the overflow ("...") trigger
-       are frequently icon-only, so they need a square ~44px target, not just a tall
-       one - hence min-width too, centered. The overflow menu rows get the row
-       treatment. This finishes the touch-target audit for the toolbar (the other
-       controls were already covered above). */
-    .aui-toolbar-button,
-    .aui-toolbar-overflow-trigger {
-        min-height: var(--aui-touch-target);
-        min-width: var(--aui-touch-target);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .aui-toolbar-overflow-items .aui-toolbar-overflow-item {
-        min-height: var(--aui-touch-target);
-    }
-
-    /* The switch and slider get finger-sized affordances: the switch takes iOS 27's size (the compact block above; the
-       knob travels 63 - 37 - 2 * 2 = 22), in the colors of its size class. */
-    .aui-toggle-switch .aui-toggle-visual { width: 63px; height: 28px; border-radius: 14px; }
-    .aui-toggle-switch .aui-toggle-visual::after { top: 2px; inset-inline-start: 2px; width: 37px; height: 24px; border-radius: 12px; }
-    .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { inset-inline-start: 24px; }
-    .aui-slider { height: var(--aui-touch-target); }
-
-    /* Wider table-column resizer so the drag handle is touchable. */
-    .aui-table-resizer { width: 16px; }
 }
 
 /* ---- No hover: never hide an affordance behind :hover ----

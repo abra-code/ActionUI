@@ -73,7 +73,7 @@ test("on a phone a switch is iOS 27's, and a touch screen takes its size", () =>
     assert.match(phone, /\.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ inset-inline-start: 24px; \}/);
     assert.match(phone, /:is\(\.aui-form, \.aui-list-row\) \.aui-toggle-switch:is\(\.aui-disabled, \.aui-disabled-inherited, :has\(input:disabled\)\) \{ opacity: 1; \}/);
     assert.match(phone, /:is\(\.aui-form, \.aui-list-row\) \.aui-toggle-switch:is\(\.aui-disabled, \.aui-disabled-inherited, :has\(input:disabled\)\) > \.aui-toggle-visual \{ opacity: 0\.5; \}/);
-    assert.match(css, /\n    \.aui-toggle-switch \.aui-toggle-visual \{ width: 63px; height: 28px; border-radius: 14px; \}\n    \.aui-toggle-switch \.aui-toggle-visual::after \{ top: 2px; inset-inline-start: 2px; width: 37px; height: 24px; border-radius: 12px; \}\n    \.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ inset-inline-start: 24px; \}/, "the touch size, no colors");
+    assert.match(css, /\n {8}\.aui-toggle-switch \.aui-toggle-visual \{ width: 63px; height: 28px; border-radius: 14px; \}\n {8}\.aui-toggle-switch \.aui-toggle-visual::after \{ top: 2px; inset-inline-start: 2px; width: 37px; height: 24px; border-radius: 12px; \}\n {8}\.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ inset-inline-start: 24px; \}/, "the touch size, no colors (at a regular size)");
 });
 
 // Right to left (iOS 27.2, List.rtlProbe) the switch is mirrored, off with its knob at the right and on at the left, and a
