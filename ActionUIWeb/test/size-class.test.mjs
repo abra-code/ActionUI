@@ -179,7 +179,27 @@ test("a phone navigation bar matches iOS 27", () => {
     assert.match(block, /:is\(\.aui-toolbar-button-has-icon, \.aui-toolbar-overflow-trigger\):where\(:not\(\.aui-toolbar-overflow-item\)\) \{ width: 44px; padding: 0; \}/);
     assert.match(block, /:where\(:not\(\.aui-toolbar-overflow-item\)\):focus-visible \{ box-shadow: var\(--aui-focus-ring\); \}/);
     assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-bottom \.aui-toolbar-button \{ height: 48px;/);
-    assert.match(block, /\.aui-toolbar-host:has\(> \.aui-toolbar-body > :is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\), \.aui-form\)\) \{ background: var\(--aui-grouped-background\); \}/);
+    assert.match(block, /\.aui-toolbar-host:has\(> \.aui-toolbar-body > :is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\), \.aui-form\)(?:, [^{]*?)?\) \{ background: var\(--aui-grouped-background\); \}/);
+});
+
+// On a phone a search field is iOS 27's (iPhone 18 Pro, iOS 27.2): a gray capsule 44 tall, 16 in from each side, right
+// under the bar or 8.33 under a large title, with the List's content and its first card 10 below; on the grouped gray
+// of an inset List, in the bar too.
+test("a phone search field matches iOS 27", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const at = css.indexOf("/* Phone navigation bars, measured on iOS 27.2");
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    const inset = String.raw`\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)`;
+    assert.match(block, /\.aui-searchable\.aui-searchable \{ gap: 10px; \}/);
+    assert.match(block, /\.aui-searchable > \.aui-search-bar \{[^}]*flex-shrink: 0;[^}]*height: 44px;[^}]*margin: 0 16px;[^}]*border: none;[^}]*border-radius: 999px;[^}]*background: var\(--aui-fill-tertiary\);[^}]*font-size: 17px;/);
+    assert.match(block, /\.aui-search-field::placeholder \{ color: var\(--aui-secondary\); \}/);
+    assert.match(block, /\.aui-toolbar-host:has\(> \.aui-toolbar-body > \.aui-searchable\) > \.aui-toolbar-largetitle \{ margin-bottom: 8\.33px; \}/);
+    assert.match(block, new RegExp(String.raw`\.aui-searchable:has\(> ${inset}\) \{ background: var\(--aui-grouped-background\); \}`));
+    assert.match(block, new RegExp(String.raw`\.aui-toolbar-host:has\([^{]*> \.aui-toolbar-body > \.aui-searchable > ${inset}\) \{ background: var\(--aui-grouped-background\); \}`));
+    for (const rows of ["", String.raw` > \.aui-list-rows:first-child`, String.raw` > \.aui-list-rows:first-child > \.aui-list-rows:first-child`]) {
+        assert.match(block, new RegExp(String.raw`\.aui-searchable > \.aui-search-bar \+ ${inset}${rows} > \.aui-list-row:first-child[,{ ]`));
+    }
+    assert.match(block, /> \.aui-list-row:first-child \{ margin-top: 0; \}/);
 });
 
 // On a phone two or more items on one side of the navigation bar share one capsule, each item its content with 14 on
