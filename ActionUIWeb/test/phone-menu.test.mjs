@@ -1,0 +1,124 @@
+// Tests for a Menu opened on a phone (Menu.js, PopoverPlacement.js, theme.css): as iOS 27.2 opens one (measured on the
+// iPhone 18 Pro simulator), the menu opens over its button, not as a sheet from the bottom: its left edge at the left of
+// the button, or its right edge at the right of the button in the right half of the screen; its top at the top of the
+// button, or its bottom at the bottom of the button when it would run past the screen, its items then listed from the
+// bottom. The titles of the items without an icon line up with the others only when more than half of the items have
+// one. On a desktop the menu opens below its button, as before.
+
+import { test, before, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { installDom, makeLogger } from "./dom-stub.mjs";
+
+let buildElementView, ActionUIModel, ActionUIElement, setSizeClass, placeFloatingPanel;
+
+before(async () => {
+    installDom();
+    await import("../src/ActionUI.js"); // registers every view
+    ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
+    ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
+    ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+    ({ setSizeClass } = await import("../src/Helpers/Modality.js"));
+    ({ placeFloatingPanel } = await import("../src/Helpers/PopoverPlacement.js"));
+});
+
+// A 402 x 812 screen, and a layout box for every new node: the button of a Menu at x 20...80, y 20...40, its panel
+// 250 x 104.
+beforeEach(() => {
+    installDom();
+    Object.defineProperty(globalThis.document, "documentElement", {
+        value: { clientWidth: 402, clientHeight: 812 }, configurable: true,
+    });
+    const create = globalThis.document.createElement;
+    globalThis.document.createElement = (tag) => {
+        const el = create(tag);
+        el.getBoundingClientRect ??= () => ({ top: 20, left: 20, right: 80, bottom: 40, width: 60, height: 20 });
+        el.offsetWidth ??= 250;
+        el.offsetHeight ??= 104;
+        return el;
+    };
+});
+afterEach(() => { setSizeClass(null); });
+
+function build(raw) {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const element = ActionUIElement.fromObject(raw, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    return buildElementView(element, ctx);
+}
+
+function find(node, cls) {
+    if (node?.classList?.contains(cls)) return node;
+    for (const child of node?.children ?? []) {
+        const hit = find(child, cls);
+        if (hit) return hit;
+    }
+    return null;
+}
+
+const item = (id, title, systemImage) => ({ type: "Button", id, properties: { title, actionID: "a", ...(systemImage ? { systemImage } : {}) } });
+
+// Opens a Menu with these items and returns its panel.
+function open(items) {
+    const menu = build({ type: "Menu", id: 1, properties: { title: "Sort" }, children: items });
+    find(menu, "aui-menu-trigger").fire("click");
+    return find(menu, "aui-menu-items");
+}
+
+test("on a phone a Menu opens as the iOS menu, not as a sheet", () => {
+    setSizeClass("compact");
+    const panel = open([item(2, "Name"), item(3, "Date", "calendar")]);
+    assert.ok(panel.classList.contains("aui-menu-phone"));
+    assert.ok(!panel.classList.contains("aui-menu-sheet"));
+    assert.equal(panel.style.top, "20px", "over its button: at the top of the button");
+});
+
+test("on a phone the titles line up only when more than half of the items have an icon", () => {
+    setSizeClass("compact");
+    const aligned = (items) => open(items).classList.contains("aui-menu-titles-aligned");
+    assert.equal(aligned([item(2, "All"), item(3, "Unread", "envelope.badge"), item(4, "Flagged", "flag")]), true, "2 of 3");
+    assert.equal(aligned([item(2, "Name"), item(3, "Date", "calendar")]), false, "1 of 2");
+    assert.equal(aligned([item(2, "All"), item(3, "Unread", "envelope"), item(4, "Flagged", "flag"), item(5, "Plain")]), false, "2 of 4");
+});
+
+test("on a desktop a Menu opens below its button, as before", () => {
+    setSizeClass("regular");
+    const panel = open([item(2, "Name"), item(3, "Date", "calendar")]);
+    assert.ok(!panel.classList.contains("aui-menu-phone"));
+    assert.equal(panel.style.top, "44px", "below: 40 + 4");
+});
+
+// Places a 250 x 104 panel over an anchor on the 402 x 812 screen.
+function over(anchorRect) {
+    const panel = document.createElement("div");
+    Object.defineProperty(panel, "offsetWidth", { value: 250 });
+    Object.defineProperty(panel, "offsetHeight", { value: 104 });
+    placeFloatingPanel(panel, { getBoundingClientRect: () => anchorRect }, "over");
+    return { left: parseFloat(panel.style.left), top: parseFloat(panel.style.top), upward: panel.classList.contains("aui-panel-upward") };
+}
+
+test("a panel over its anchor opens as an iOS menu does", () => {
+    assert.deepEqual(over({ left: 20, right: 52, top: 20, bottom: 40, width: 32, height: 20 }), { left: 20, top: 20, upward: false },
+        "left half: from the top left of the anchor");
+    assert.deepEqual(over({ left: 322, right: 382, top: 772, bottom: 792, width: 60, height: 20 }), { left: 132, top: 688, upward: true },
+        "right half, near the bottom: its right edge and bottom at those of the anchor, the items listed from the bottom");
+    assert.deepEqual(over({ left: 16, right: 88, top: 0, bottom: 44, width: 72, height: 44 }), { left: 16, top: 0, upward: false },
+        "a bar item at the top edge: the panel too");
+});
+
+const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+
+test("the phone menu has the iOS metrics", () => {
+    const start = css.indexOf("    .aui-menu-items.aui-menu-phone {");
+    assert.ok(start > 0, "the rules are in the phone block");
+    const rules = css.slice(start, css.indexOf("\n}\n", start));
+    assert.match(rules, /min-width: 250px;/);
+    assert.match(rules, /border-radius: 26px;/);
+    assert.match(rules, /\.aui-menu-items\.aui-menu-phone \.aui-menu-item \{[^}]*min-height: 42px;[^}]*padding-inline: 27px 20px;/);
+    assert.match(rules, /\.aui-menu-item:has\(> \.aui-symbol\),\n {4}\.aui-menu-items\.aui-menu-phone\.aui-menu-titles-aligned \.aui-menu-item \{\n {8}padding-inline-start: 63px;/);
+    assert.match(rules, /\.aui-menu-items\.aui-menu-phone\.aui-panel-upward \{ flex-direction: column-reverse; \}/);
+    assert.doesNotMatch(css, /aui-menu-sheet/, "no menu sheet is left");
+});

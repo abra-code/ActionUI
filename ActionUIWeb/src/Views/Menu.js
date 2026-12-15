@@ -27,8 +27,7 @@ import { buildMenuChildNodes } from "../Helpers/MenuItems.js";
 import { makeFloatingPanel } from "../Helpers/PopoverPlacement.js";
 import { interpretiveFlatBinding } from "../Helpers/InsertionHelper.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
-// At phone width a Menu pull-down presents as a bottom action sheet rather than an
-// anchored dropdown (the bottom-sheet theme rules use the same 480px breakpoint).
+// At phone width a Menu opens over its trigger with the iOS menu look (theme.css, aui-menu-phone), not below it.
 import { isCompactWidth } from "../Helpers/Modality.js";
 
 // The dropdown is a shared top-layer floating panel (Helpers/PopoverPlacement.js):
@@ -89,13 +88,22 @@ register("Menu", {
         // Wire open/close before building items so each item can dismiss the menu.
         // The whole menu (trigger + items) counts as "inside" for outside-click
         // dismissal; the trigger toggles it.
-        const panel = makeFloatingPanel(items, trigger, { containmentRoots: [menu] });
+        const panel = makeFloatingPanel(items, trigger, {
+            containmentRoots: [menu],
+            side: () => (isCompactWidth() ? "over" : "below"),
+        });
         trigger.addEventListener("click", () => {
             if (panel.open) { panel.close(); return; }
-            // Compact (phone): present as a bottom action sheet (the iOS idiom),
-            // not an anchored dropdown - the theme overrides the JS placement when
-            // the class is set; the controller still owns open/close + light-dismiss.
-            items.classList.toggle("aui-menu-sheet", isCompactWidth());
+            // Compact (phone): the iOS menu, over the trigger (iOS 27.2: Nav.menuOpenProbe). iOS lines the titles of the
+            // items without an icon up with the others only when more than half of the items have one; counted at each
+            // opening, as items may have been added or removed.
+            const phone = isCompactWidth();
+            items.classList.toggle("aui-menu-phone", phone);
+            if (phone) {
+                const rows = [...items.querySelectorAll(".aui-menu-item")];
+                const withIcon = rows.filter((row) => [...row.children].some((c) => c.classList.contains("aui-symbol")));
+                items.classList.toggle("aui-menu-titles-aligned", withIcon.length * 2 > rows.length);
+            }
             panel.show();
         });
         const dismiss = () => panel.close();

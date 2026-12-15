@@ -47,6 +47,17 @@ export function placeFloatingPanel(panel, anchor, side = "below") {
             if (left < GAP && rect.right + pw + GAP <= vw - GAP) left = rect.right + GAP;
         }
         left = Math.max(GAP, Math.min(left, vw - pw - GAP));
+    } else if (side === "over") {
+        // Over the anchor, as an iOS menu opens: its top at the top of the anchor (its bottom at the bottom of the anchor
+        // when it would run past the screen), its left edge at the left of the anchor, or its right edge at the right of
+        // the anchor when the anchor is in the right half of the screen.
+        left = rect.left + rect.width / 2 > vw / 2 ? rect.right - pw : rect.left;
+        left = Math.max(GAP, Math.min(left, vw - pw - GAP));
+        const upward = rect.top + ph > vh;
+        top = upward ? rect.bottom - ph : rect.top;
+        top = Math.max(0, Math.min(top, vh - ph)); // as the anchor may: a bar item sits at the top edge
+        // An iOS menu that opens upward lists its items from the bottom, the first nearest the anchor (theme.css).
+        panel.classList.toggle("aui-panel-upward", upward);
     } else {
         // Vertical: left edge aligned to the anchor (clamped horizontally).
         left = Math.max(GAP, Math.min(rect.left, vw - pw - GAP));
@@ -90,7 +101,8 @@ export function makeFloatingPanel(panel, anchor, options = {}) {
 
     if (SUPPORTS_POPOVER) panel.setAttribute("popover", "manual"); // top layer; we own dismissal
 
-    const place = () => placeFloatingPanel(panel, anchor, side);
+    // `side` may be a function, read at each placement (a Menu opens below its trigger on a desktop, over it on a phone).
+    const place = () => placeFloatingPanel(panel, anchor, typeof side === "function" ? side() : side);
     let open = false;
 
     const isInside = (target) => panel.contains(target)

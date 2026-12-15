@@ -1619,32 +1619,58 @@
         padding-bottom: env(safe-area-inset-bottom);
         animation: aui-sheet-up 0.24s ease-out;
     }
-    /* A Menu pull-down presents as a bottom action sheet (Menu.js adds the class
-       on compact). Same bottom-sheet shape; the items get bigger, full-width rows. */
-    .aui-menu-items.aui-menu-sheet {
-        top: auto !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
-        margin: 0 !important;
-        width: 100% !important;
-        min-width: 0 !important;
-        max-width: 100% !important;
-        max-height: 80vh;
+    /* A Menu opens over its trigger as an iOS menu (Menu.js adds the class on compact and places the panel; iOS 27.2:
+       Nav.menuOpenProbe, Nav.menuContentProbe): 250 wide, rounded, white (in dark mode lighter than the black window), with
+       a soft shadow and no scrim; rows 42 tall in 17 type; an icon centered 40 from the edge and its title 64 from it. A title without an icon
+       starts 28 from the edge, or 64 when more than half of the items have an icon (Menu.js adds the class). A menu that
+       opens upward lists its items from the bottom (PopoverPlacement.js adds the class). */
+    .aui-menu-items.aui-menu-phone {
+        box-sizing: border-box;
+        min-width: 250px;
+        max-width: calc(100vw - 32px);
+        max-height: calc(100dvh - 32px);
         overflow: auto;
-        border-radius: 14px 14px 0 0;
-        padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-        animation: aui-sheet-up 0.24s ease-out;
+        padding: 9px 0;
+        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border-radius: 26px;
+        background: var(--aui-background);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
+        font-size: 17px;
     }
-    .aui-menu-items.aui-menu-sheet .aui-menu-item { padding: 12px 14px; border-radius: 8px; }
+    .aui-menu-items.aui-menu-phone .aui-menu-item {
+        position: relative;
+        min-height: 42px;
+        padding-block: 0;
+        padding-inline: 27px 20px; /* 28 from the leading edge of the panel, less its border, in either writing direction */
+        border-radius: 0;
+        font-size: 17px;
+    }
+    .aui-menu-items.aui-menu-phone .aui-menu-item:has(> .aui-symbol),
+    .aui-menu-items.aui-menu-phone.aui-menu-titles-aligned .aui-menu-item {
+        padding-inline-start: 63px;
+    }
+    .aui-menu-items.aui-menu-phone.aui-panel-upward { flex-direction: column-reverse; }
+    /* Centered in a 32-wide box from 23 to 55 inside the border, in either writing direction. */
+    .aui-menu-items.aui-menu-phone .aui-menu-item > .aui-symbol {
+        position: absolute;
+        inset-inline-start: 23px;
+        top: 50%;
+        width: 32px;
+        text-align: center;
+        transform: translateY(-50%);
+    }
+    .aui-menu-items.aui-menu-phone .aui-menu-item:hover { background: var(--aui-fill-tertiary); color: var(--aui-color-primary); }
+    .aui-menu-items.aui-menu-phone .aui-menu-item-destructive:hover { color: var(--aui-color-red); }
 
     /* Dim scrim behind the bottom sheet. The .sheet is a <dialog> and already gets
-       a modal scrim (.aui-modal::backdrop); the popover and menu sheets are manual
-       Popover-API panels, so they have no scrim by default - dim their ::backdrop to
+       a modal scrim (.aui-modal::backdrop); the popover sheet is a manual
+       Popover-API panel, so it has no scrim by default - dim its ::backdrop to
        match, so a phone bottom sheet reads as a layer above the content rather than
        floating on it. A tap on the dim is an outside pointerdown, which the panel
        controller already treats as light-dismiss. (No ::backdrop exists on the
        no-Popover-API fallback path, so it stays scrimless there - acceptable, since
        every compact-capable mobile browser supports the Popover API.) */
-    .aui-popover-panel.aui-popover-sheet::backdrop,
-    .aui-menu-items.aui-menu-sheet::backdrop {
+    .aui-popover-panel.aui-popover-sheet::backdrop {
         background: rgba(0, 0, 0, 0.3);
         backdrop-filter: blur(1px);
         animation: aui-backdrop-in 0.24s ease-out;
@@ -1662,9 +1688,7 @@
 @media (prefers-reduced-motion: reduce) {
     .aui-modal-sheet,
     .aui-popover-panel.aui-popover-sheet,
-    .aui-menu-items.aui-menu-sheet,
-    .aui-popover-panel.aui-popover-sheet::backdrop,
-    .aui-menu-items.aui-menu-sheet::backdrop { animation: none; }
+    .aui-popover-panel.aui-popover-sheet::backdrop { animation: none; }
 }
 
 /* ---- List ---- */

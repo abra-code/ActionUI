@@ -4,9 +4,10 @@
 // there is one source of truth - and one place the headless test DOM can drive
 // (the dom-stub's controllable matchMedia: setViewportWidth / setReducedMotion):
 //   * isCompactWidth()       - the phone size class (Apple's compact horizontal
-//     size class) where a Menu / popover presents as a bottom sheet and the
-//     layout follows iOS; the theme's rules key on the class each window's
-//     container carries (markSizeClass), so JS and CSS agree on "compact".
+//     size class) where a popover presents as a bottom sheet, a Menu opens over
+//     its button, and the layout follows iOS; the rules of the theme key on the
+//     class that the container of each window carries (markSizeClass), so JS and
+//     CSS agree on "compact".
 //   * prefersReducedMotion() - the user asked the OS to minimize animation, so the
 //     WAAPI navigation / cross-fade transitions skip their motion (the end state
 //     is applied instantly) and the implicit `animation` transition is not armed.
