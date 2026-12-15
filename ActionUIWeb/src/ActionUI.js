@@ -13,6 +13,7 @@ import { ActionUIElement } from "./Common/ActionUIElement.js";
 import { ActionUIModel } from "./Common/ActionUIModel.js";
 import { buildElementView } from "./Common/ActionUIRegistry.js";
 import { ConsoleLogger } from "./Common/ConsoleLogger.js";
+import { withValidFrame } from "./Common/FrameValidity.js";
 import { PlatformFilter } from "./Common/PlatformFilter.js";
 import { InsertPosition, collectElementIds } from "./Common/ActionUIInsertion.js";
 import { presentDialog, dismissActiveDialog } from "./Scenes/DialogHost.js";
@@ -101,6 +102,29 @@ export { configure, getConfiguration, ConfigurationError };
 // The size class every window lays out for: "compact" (as on an iPhone), "regular" (as on a Mac), or null to follow the
 // screen (compact at most 480px wide, or on a touch screen at most 480px tall).
 export { setSizeClass };
+
+// An ideal size on the window's root view is the size the window takes where it sizes itself, as a macOS window opens at
+// it. On a phone the screen is the window and gives the root view its size, as on iOS, where an ideal size applies only
+// to a window that sizes itself. So the root view takes the ideal size through a variable the size class reads
+// (theme.css, window host) instead of the fixed inline size the frame sets. `frame` is the frame as the build applied it
+// (FrameValidity), so a size pinned by an equal minimum and maximum has no ideal and stays fixed, as a fixed size does.
+const WINDOW_IDEAL_AXES = [
+    { ideal: "idealWidth", property: "width", variable: "--aui-window-ideal-w", className: "aui-window-ideal-w" },
+    { ideal: "idealHeight", property: "height", variable: "--aui-window-ideal-h", className: "aui-window-ideal-h" },
+];
+
+function markWindowIdealSize(node, frame) {
+    if (!frame || typeof frame !== "object") return;
+    for (const axis of WINDOW_IDEAL_AXES) {
+        const ideal = frame[axis.ideal];
+        if (typeof ideal !== "number") continue;
+        // Only where the frame set it on this node: a root view whose frame sits inside a wrapper keeps its size.
+        if (node.style.getPropertyValue(axis.property) !== `${ideal}px`) continue;
+        node.style.removeProperty(axis.property);
+        node.style.setProperty(axis.variable, `${ideal}px`);
+        node.classList.add(axis.className);
+    }
+}
 
 // A UUID for the window/element key space. `crypto.randomUUID()` is the ideal source,
 // but it is SECURE-CONTEXT-ONLY: it is `undefined` on a plain-http origin that is not
@@ -209,6 +233,8 @@ export class Window {
         for (const id of collectElementIds(this.rootElement)) this.model.origins.set(id, this.origin);
         this.rootNode = ctx.build(this.rootElement);
         this.rootNode.classList.add("aui-window");
+        // The frame as the build applied it (a negative size 0, equal bounds pinned), not as the JSON wrote it.
+        markWindowIdealSize(this.rootNode, withValidFrame(this.rootElement.properties, { log() {} }, this.rootElement)?.frame);
         // Sheets, popovers, context menus, alerts and toasts float above the window, so they go in a layer beside its
         // root view, not in it: inside a root Form or stack they were taken for its rows or children.
         this.overlayNode = document.createElement("div");

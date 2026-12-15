@@ -199,6 +199,12 @@
     color-scheme: light dark;
 }
 .aui-window *, .aui-window *::before, .aui-window *::after { box-sizing: inherit; }
+/* A window root view with an ideal size (Window.present): that size on a desktop, where the window sizes itself; on a
+   phone the root view fills the screen and its frame centers the content, as on iOS. */
+.aui-window-ideal-w { width: var(--aui-window-ideal-w); }
+.aui-window-ideal-h { height: var(--aui-window-ideal-h); }
+:where(.aui-size-compact) > .aui-window-ideal-w { width: 100%; }
+:where(.aui-size-compact) > .aui-window-ideal-h { height: 100%; }
 /* The layer beside the window's root view that holds its sheets, popovers, context menus, alerts and toasts
    (Window.present): no box of its own (they are fixed or in the top layer), the window's text style. */
 .aui-window-overlays {

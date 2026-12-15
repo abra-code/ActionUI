@@ -72,6 +72,7 @@ export function makeElement(tag = "div") {
         style: {
             setProperty(name, val) { this[name] = val; },
             getPropertyValue(name) { return this[name] ?? ""; },
+            removeProperty(name) { const old = this[name] ?? ""; delete this[name]; return old; },
         },
         dataset: {},
         children: [],

@@ -105,6 +105,8 @@ setSizeClass("compact");  // lay out as on an iPhone; "regular" as on a Mac; nul
 
 The windows already presented follow at once, as they do when the screen crosses the compact width.
 
+An ideal size on the window's root view (`"frame": { "idealWidth": 360, "idealHeight": 320 }`) is the window's size on a desktop, as a macOS window opens at it; where the window sits on the page is the host page's choice (the Examples center it). On a phone the screen is the window: the root view fills the container and its content is centered, as on iOS. Give the container a definite height (`height: 100dvh`, as the demo and the Examples do); in a container of auto height the root view is only as tall as its minimum or its content.
+
 Text takes the platform's sizes: on a desktop width macOS's (body 13 points), on a phone iOS's standard Dynamic Type sizes (body 17, headline 17 semibold, title 28, large title 34, footnote 13, caption 12). The theme keeps them in `--aui-font-size-*` variables, which a host's stylesheet can change: the desktop sizes on `:root`, the phone sizes on `.aui-size-compact` (the window's container sets those, so a phone does not see a change made on `:root`).
 
 On a touch screen at the regular size (a tablet, or a laptop with a touch screen) the controls, rows and table cells grow to a 44-point touch target. A phone keeps the iOS sizes of its controls, as iOS does on its own touch screen.
