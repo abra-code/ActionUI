@@ -21,7 +21,8 @@ private final class OffscreenCaptureWindow: NSWindow {
 }
 
 extension AppKitPlatform {
-    func capture(_ windowID: String) throws -> CapturedImage {
+    /// `async` only to match `WindowPlatform`: AppKit draws the window synchronously on the main actor.
+    func capture(_ windowID: String) async throws -> CapturedImage {
         guard let window = windows[windowID] else { throw MCPToolError("the window has no content to capture") }
         return try image(of: window)
     }

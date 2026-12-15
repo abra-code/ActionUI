@@ -84,7 +84,9 @@ enum HostSupport {
             .appendingPathComponent("actionui-mcp-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         var template = Array((folder.path + "-XXXXXX").utf8CString)
         if mkdtemp(&template) != nil {
-            return URL(fileURLWithPath: String(cString: template), isDirectory: true)
+            // truncatingIfNeeded, not bitPattern: CChar is unsigned on Linux arm64.
+            let bytes = template.prefix { $0 != 0 }.map { UInt8(truncatingIfNeeded: $0) }
+            return URL(fileURLWithPath: String(decoding: bytes, as: UTF8.self), isDirectory: true)
         }
         // Never a name another user could guess and create first in /tmp, and private as mkdtemp's:
         // the later createDirectory calls would make it with the umask's mode, readable by all.

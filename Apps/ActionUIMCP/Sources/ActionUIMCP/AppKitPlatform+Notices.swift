@@ -42,8 +42,9 @@ extension AppKitPlatform {
     private static let noticeMargin = 16.0
     private static let noticeGap = 8.0
 
-    /// The oldest notice goes when more than `maxNotices` would be on screen.
-    func showNotice(title: String?, message: String, subtitle: String, duration: Double) throws {
+    /// The oldest notice goes when more than `maxNotices` would be on screen. `async` only to match
+    /// `WindowPlatform`: the notice window opens synchronously on the main actor.
+    func showNotice(title: String?, message: String, subtitle: String, duration: Double) async throws {
         guard let host else { return }
         var children: [[String: Any]] = []
         if let title, !title.isEmpty {
