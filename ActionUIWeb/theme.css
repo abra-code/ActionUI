@@ -26,7 +26,7 @@
 
     --aui-window-background: #ececec;
     --aui-control-background: #ffffff;
-    --aui-segment-selected: #ffffff;              /* a segmented control's selected segment (macOS) */
+    --aui-segment-selected: #ffffff;              /* the selected segment of a segmented control (macOS, and an iOS phone) */
     --aui-control-border: #d2d2d7;
     --aui-control-radius: 6px;
     --aui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--aui-color-accent) 35%, transparent);
@@ -173,6 +173,11 @@
 :where(.aui-size-compact) { --aui-window-background: #ffffff; }
 @media (prefers-color-scheme: dark) {
     :where(.aui-size-compact) { --aui-window-background: #000000; }
+}
+/* In dark mode the selected segment of a phone segmented control is a darker gray than on macOS (iOS 27.2, measured:
+   Nav.borderProbe). */
+@media (prefers-color-scheme: dark) {
+    :where(.aui-size-compact) { --aui-segment-selected: #5a5a5f; }
 }
 
 /* ---- window host ---- */
@@ -3794,6 +3799,29 @@
 .aui-picker-segmented .aui-segment > input { position: absolute; opacity: 0; pointer-events: none; }
 .aui-picker-segmented .aui-segment:has(> input:checked) { background: var(--aui-color-accent); color: #fff; }
 .aui-picker-segmented .aui-segment:has(> input:focus-visible) { box-shadow: inset 0 0 0 2px var(--aui-color-accent); }
+/* Phone: the iOS segmented control, a gray capsule 32 tall with the selected segment a white capsule 2 inside it, the
+   titles 13 in the text color (iOS 27.2, measured: Nav.touchProbe and Nav.borderProbe, the track drawn as 238 on white
+   and 28 on black, the selected segment white or 90). Its frame is 31 tall, the capsule standing out of it by 1 at the
+   bottom, so a row that holds it is 61 tall (List.stepperRowsProbe). Disabled, all of it is at half (Nav.disabledProbe2). */
+:where(.aui-size-compact) .aui-picker-segmented {
+    box-sizing: border-box; /* 32 tall with its padding, also in a content-box parent (the top bar) */
+    min-height: 32px;
+    margin-bottom: -1px;
+    padding: 2px;
+    border: none;
+    border-radius: 16px;
+    background: var(--aui-fill-tertiary);
+    font-size: 13px;
+    & .aui-segment {
+        min-height: 28px;
+        padding: 0 12px;
+        border-left: none;
+        border-radius: 14px;
+        color: var(--aui-color-primary);
+    }
+    & .aui-segment:has(> input:checked) { background: var(--aui-segment-selected); color: var(--aui-color-primary); }
+    &:is(.aui-disabled, .aui-disabled-inherited, :has(input:disabled)) { opacity: 0.5; }
+}
 
 /* ---- Toggle ---- */
 
