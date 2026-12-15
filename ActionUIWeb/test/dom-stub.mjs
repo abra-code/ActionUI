@@ -176,9 +176,13 @@ export function makeElement(tag = "div") {
         querySelectorAll(selector) {
             // A comma-separated list of those too (ModifierResolver's "button, input, textarea, select").
             const parts = typeof selector === "string" ? selector.split(",").map((part) => part.trim()).filter(Boolean) : [];
-            const matches = (n) => parts.some((part) => (part.startsWith(".")
-                ? (typeof n.className === "string" && n.className.split(/\s+/).includes(part.slice(1)))
-                : n.tagName === part.toUpperCase()));
+            // An attribute presence selector ("[data-aui-id]") matches a dataset entry, which is how views set them.
+            const datasetKey = (part) => part.slice(6, -1).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+            const matches = (n) => parts.some((part) => {
+                if (part.startsWith(".")) return typeof n.className === "string" && n.className.split(/\s+/).includes(part.slice(1));
+                if (part.startsWith("[data-") && part.endsWith("]")) return n.dataset?.[datasetKey(part)] !== undefined;
+                return n.tagName === part.toUpperCase();
+            });
             const out = [];
             const walk = (n) => { for (const c of n.children) { if (matches(c)) out.push(c); walk(c); } };
             walk(el);

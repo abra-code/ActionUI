@@ -521,3 +521,36 @@ test("in a right-to-left phone menu the icons are placed from the right edge, as
     assert.ok(css.includes("& > .aui-menu-section > .aui-menu-item:dir(rtl) > .aui-symbol { left: auto; right: 38px; }"));
     assert.match(css, /\.aui-symbol \{[^}]*direction: ltr;/, "the reason for the rules above");
 });
+
+test("removing a view drops the bindings of check items in its context menu, which lives outside its subtree", () => {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    const element = ActionUIElement.fromObject({ type: "Text", id: 7, properties: { text: "Hold me" }, contextMenu: [
+        { type: "Toggle", id: 20, properties: { title: "Pinned", isOn: true } },
+    ] }, logger);
+    const parent = document.createElement("div");
+    const node = document.createElement("div");
+    parent.appendChild(node);
+    applyContextMenu(node, element, element.properties, { logger, model, build: () => document.createElement("div") });
+    assert.equal(model.getElementValue(20), true, "bound while the view is there");
+    assert.ok(model.collectMountedIds(1, parent).includes(20), "a host inside the removed subtree");
+    assert.ok(model.collectMountedIds(7, node).includes(20), "the owner itself removed");
+});
+
+
+test("removing a view drops the bindings of its context menu when a frame box or the boxes of a Group open the menu", () => {
+    const menu = [{ type: "Toggle", id: 20, properties: { title: "Pinned", isOn: true } }];
+    const group = { type: "Group", id: 3, properties: { padding: 8 }, contextMenu: menu, children: [
+        { type: "Text", id: 7, properties: { text: "a" } }, { type: "Text", id: 8, properties: { text: "b" } },
+    ] };
+    const padded = { type: "Text", id: 7, properties: { text: "a", padding: 8 }, contextMenu: menu };
+    for (const child of [padded, group]) {
+        const logger = makeLogger();
+        const model = new ActionUIModel("", logger);
+        model.dispatchAction = () => {};
+        const element = ActionUIElement.fromObject({ type: "VStack", id: 1, children: [child] }, logger);
+        const ctx = { model, windowUUID: "", logger, build: (sub) => buildElementView(sub, ctx) };
+        const root = buildElementView(element, ctx);
+        assert.ok(model.collectMountedIds(1, root).includes(20), `${child.type}: the menu leaves with an ancestor`);
+    }
+});

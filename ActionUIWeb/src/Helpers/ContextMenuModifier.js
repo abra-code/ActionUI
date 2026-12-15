@@ -68,6 +68,9 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         // The panel joins the window only when it opens (showHere), as a popover's does: added
         // here, at build time, each rebuilt template row would leave one more behind.
         owner.auiContextMenu = menu;
+        // The model finds the panel by this class when it removes the view (ActionUIModel.collectMountedIds). A target
+        // is not always the owner: a frame box or a child box of a Group holds the listeners, the view holds the panel.
+        owner.classList.add("aui-context-menu-owner");
     }
 
     // On a phone the menu opens as an iOS context menu: centered on the screen below the view, with the phone menu look.
