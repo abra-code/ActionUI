@@ -137,7 +137,7 @@ test("a phone row's Label lines its title up 40 in, the icon centered in a 24 co
     const both = /:where\(\.aui-size-compact\) :is\(:is\(\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\)[^{]*\.aui-nav-split-sidebar\[role="listbox"\] > \.aui-nav-split-row\)/.source;
     // The Label rules' holders: an inset or plain List row, a List DisclosureGroup's child stack, the swipe content in
     // either, and a split's row.
-    const holders = /:where\(\.aui-size-compact\) :is\(:is\(:is\(\.aui-list:not\(\.aui-list-style-sidebar\)[^{]*?\) > \.aui-list-row, :is\(\.aui-list:not\(\.aui-list-style-sidebar\), \.aui-form\) \.aui-form-disclosure > \.aui-disclosure-content\), [^{]*\.aui-nav-split-sidebar\[role="listbox"\] > \.aui-nav-split-row\)/.source;
+    const holders = /:where\(\.aui-size-compact\) :is\(:is\(:is\(\.aui-list:not\(\.aui-list-style-sidebar\)[^{]*?\) > \.aui-list-row, :is\(\.aui-list:not\(\.aui-list-style-sidebar\), \.aui-form\) \.aui-form-disclosure > \.aui-disclosure-content\), [^{]*\.aui-nav-split-sidebar\[role="listbox"\] > \.aui-nav-split-row(?:, [^{]*?)?\)/.source;
     assert.match(block, new RegExp(`${holders} > \\.aui-label\\.aui-label-has-icon \\{ gap: 16px; \\}`));
     assert.match(block, new RegExp(`${holders} > \\.aui-label\\.aui-label-has-icon > :not\\(\\.aui-label-title\\) \\{\\n\\s+flex: none;\\n\\s+display: inline-flex;\\n\\s+justify-content: center;\\n\\s+width: 24px;`));
     assert.match(block, new RegExp(`${both}:has\\(> \\.aui-label\\.aui-label-has-icon, > \\.aui-swipe-row > \\.aui-swipe-content > \\.aui-label\\.aui-label-has-icon, > \\.aui-hstack > \\.aui-label\\.aui-label-has-icon:first-child, > \\.aui-swipe-row > \\.aui-swipe-content > \\.aui-hstack > \\.aui-label\\.aui-label-has-icon:first-child, > \\.aui-decorated > \\.aui-label\\.aui-label-has-icon, > \\.aui-swipe-row > \\.aui-swipe-content > \\.aui-decorated > \\.aui-label\\.aui-label-has-icon, > \\.aui-hstack > \\.aui-decorated:first-child > \\.aui-label\\.aui-label-has-icon, > \\.aui-swipe-row > \\.aui-swipe-content > \\.aui-hstack > \\.aui-decorated:first-child > \\.aui-label\\.aui-label-has-icon\\)::after \\{ inset-inline-start: 60px; \\}`));
@@ -216,7 +216,7 @@ test("a Label that leads a List row's HStack lines up and takes the accent, as a
     const at = css.indexOf("List.nestedLabelProbe");
     assert.ok(at > 0);
     const rule = css.slice(css.lastIndexOf("\n", css.indexOf(":where(.aui-size-compact)", at)) + 1, css.indexOf("\n}\n", at) + 2);
-    assert.match(rule, /^:where\(\.aui-size-compact\) :is\(:is\(:is\(\.aui-list:not\(\.aui-list-style-sidebar\)[^{]*\.aui-nav-split-row\) > \.aui-hstack > \.aui-label\.aui-label-has-icon:first-child \{\n\s+gap: 16px;\n/);
+    assert.match(rule, /^:where\(\.aui-size-compact\) :is\(:is\(:is\(\.aui-list:not\(\.aui-list-style-sidebar\)[^{]*\.aui-nav-split-row(?:, [^{]*?)?\) > \.aui-hstack > \.aui-label\.aui-label-has-icon:first-child \{\n\s+gap: 16px;\n/);
     assert.match(rule, /\n\s+& > :not\(\.aui-label-title\) \{ flex: none; display: inline-flex; justify-content: center; width: 24px; \}\n/);
     assert.match(rule, /\n\s+& > \.aui-symbol:not\(\.aui-symbol-missing\) \{ color: var\(--aui-foreground-style, var\(--aui-color-accent\)\); \}\n\}$/);
     assert.match(css, /\n:where\(\.aui-size-regular\) :is\([^{]*\) > \.aui-hstack > \.aui-label\.aui-label-has-icon:first-child > \.aui-symbol:not\(\.aui-symbol-missing\) \{ color: var\(--aui-foreground-style, var\(--aui-color-accent\)\); \}/, "the desktop's accent");
@@ -228,7 +228,7 @@ test("a Label that leads a List row's HStack lines up and takes the accent, as a
 test("a List row's Label with padding or an overlay keeps the row Label's column and accent", () => {
     // Also leading the row's HStack (iOS 27.2: List.hstackPaddedLabelProbe; macOS 27 the same).
     const wrapped = /& > :is\(\.aui-frame-box, \.aui-decorated\) > \.aui-label\.aui-label-has-icon, & > \.aui-decorated > \.aui-frame-box > \.aui-label\.aui-label-has-icon,\n\s+& > \.aui-hstack > :is\(\.aui-frame-box, \.aui-decorated\):first-child > \.aui-label\.aui-label-has-icon,\n\s+& > \.aui-hstack > \.aui-decorated:first-child > \.aui-frame-box > \.aui-label\.aui-label-has-icon \{/.source;
-    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(:is\\(:is\\(\\.aui-list:not\\(\\.aui-list-style-sidebar\\)[^{]*\\.aui-nav-split-row\\) \\{\\n\\s+${wrapped}\\n\\s+gap: 16px;\\n\\s+& > :not\\(\\.aui-label-title\\) \\{ flex: none; display: inline-flex; justify-content: center; width: 24px; \\}\\n\\s+& > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`));
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(:is\\(:is\\(\\.aui-list:not\\(\\.aui-list-style-sidebar\\)[^{]*\\.aui-nav-split-row(?:, [^{]*?)?\\) \\{\\n\\s+${wrapped}\\n\\s+gap: 16px;\\n\\s+& > :not\\(\\.aui-label-title\\) \\{ flex: none; display: inline-flex; justify-content: center; width: 24px; \\}\\n\\s+& > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`));
     assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-regular\\) :is\\(:is\\([^{]*\\) > \\.aui-list-row:not\\(\\.aui-list-row-selected\\), [^{]*> \\.aui-swipe-row > \\.aui-swipe-content\\) \\{\\n\\s+${wrapped}\\n\\s+& > \\.aui-symbol:not\\(\\.aui-symbol-missing\\) \\{ color: var\\(--aui-foreground-style, var\\(--aui-color-accent\\)\\); \\}`), "the desktop's accent");
 });
 
@@ -244,4 +244,14 @@ test("a List row's Label in a leading frame starts the phone separator at its ti
     assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(:is\\(\\.aui-list:not\\(\\.aui-list-style-plain, \\.aui-list-style-sidebar\\)[^{]*\\.aui-nav-split-row\\):has\\(${forms}\\)::after \\{ inset-inline-start: 60px; \\}`));
     assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(\\.aui-list-style-plain[^{]*> \\.aui-list-row:has\\(${forms}\\)::after \\{ inset-inline-start: 56px; \\}`));
     assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(\\.aui-list:not\\(\\.aui-list-style-sidebar\\), \\.aui-form\\) \\.aui-form-disclosure > \\.aui-disclosure-content > :is\\(${fb}:has\\(> ${label}\\), \\.aui-swipe-row:has\\(> \\.aui-swipe-content > ${fb} > ${label}\\)\\)::after \\{ inset-inline-start: 40px; width: calc\\(100cqw - 40px\\); \\}`));
+});
+
+// A phone Form row's Label is drawn as a List row's (iOS 27.2: Form.labelRowProbe): the Label rules name a Form's rows
+// and their swipe content too, and the row's line starts at the title, 40 into the content column.
+test("a phone Form row's Label lines up as a List row's, its line from the title", () => {
+    const form = ":is(.aui-form, .aui-form .aui-form-contents), :is(.aui-form, .aui-form .aui-form-contents) > .aui-swipe-row > .aui-swipe-content)";
+    const holders = css.split("\n").filter((line) => line.startsWith(":where(.aui-size-compact) :is(:is(:is(.aui-list:not(.aui-list-style-sidebar)") && line.includes(`.aui-nav-split-row, ${form}`));
+    assert.equal(holders.length, 5);
+    assert.ok(holders.some((line) => line.endsWith(") > .aui-label.aui-label-has-icon { gap: 16px; }")));
+    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-form \.aui-form-row\.aui-form-row:is\(\.aui-label\.aui-label-has-icon, [^{]*\)::after \{ inset-inline-start: 40px; width: calc\(100cqw - 80px\); \}\n/);
 });
