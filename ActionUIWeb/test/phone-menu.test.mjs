@@ -43,7 +43,8 @@ beforeEach(() => {
         return el;
     };
 });
-afterEach(() => { setSizeClass(null); });
+const savedGetComputedStyle = globalThis.getComputedStyle;
+afterEach(() => { setSizeClass(null); globalThis.getComputedStyle = savedGetComputedStyle; });
 
 function build(raw) {
     const logger = makeLogger();
@@ -122,7 +123,7 @@ test("the phone menu has the iOS metrics", () => {
     assert.match(rules, /min-width: 250px;/);
     assert.match(rules, /border-radius: 26px;/);
     assert.match(rules, /\.aui-menu-items\.aui-menu-phone :is\(\.aui-menu-item, \.aui-toolbar-overflow-item\) \{[^}]*min-height: 42px;[^}]*padding-inline: 27px 20px;/);
-    assert.match(rules, /\.aui-toolbar-overflow-item\):has\(> \.aui-symbol\),\n {4}\.aui-menu-items\.aui-menu-phone\.aui-menu-titles-aligned > \.aui-toolbar-overflow-item,\n {4}\.aui-menu-items\.aui-menu-phone\.aui-menu-titles-aligned:not\(\.aui-toolbar-overflow-items\) \.aui-menu-item \{\n {8}padding-inline-start: 63px;/);
+    assert.match(rules, /\.aui-toolbar-overflow-item\):has\(> \.aui-symbol\),\n {4}\.aui-menu-items\.aui-menu-phone\.aui-menu-titles-aligned > \.aui-toolbar-overflow-item,\n {4}\.aui-menu-items\.aui-menu-phone\.aui-menu-titles-aligned:not\(\.aui-toolbar-overflow-items\) > \.aui-menu-item,\n {4}\.aui-menu-items\.aui-menu-phone\.aui-menu-titles-aligned:not\(\.aui-toolbar-overflow-items\) > \.aui-menu-section > \.aui-menu-item \{\n {8}padding-inline-start: 63px;/);
     assert.match(rules, /\.aui-menu-items\.aui-menu-phone\.aui-panel-upward \{ flex-direction: column-reverse; \}/);
     assert.doesNotMatch(css, /aui-menu-sheet/, "no menu sheet is left");
 });
@@ -151,9 +152,10 @@ test("a menu section adds no box, except on a phone, where it has the iOS header
     const rules = css.slice(start, css.indexOf("\n    }\n", start));
     assert.match(rules, /\.aui-menu-section-header \{\n {12}padding-block: 2px 11px;\n {12}padding-inline: 27px 20px;\n {12}font-size: 13px;\n {12}line-height: 16px;/);
     assert.match(rules, /\.aui-menu-divider,\n {8}\.aui-menu-section:not\(:first-child\):not\(\.aui-menu-divider \+ \*\)::before,\n {8}\.aui-menu-section:has\(\+ \.aui-menu-item\)::after \{[^}]*margin: 10px 24px;/);
-    assert.match(rules, /&\.aui-panel-upward \.aui-menu-section \{ flex-direction: column-reverse; \}/);
-    assert.match(rules, /&\.aui-panel-upward \.aui-menu-section-header \{ order: 1; \}/);
-    assert.match(rules, /&\.aui-panel-upward \.aui-menu-section::after \{ order: 2; \}/);
+    // A submenu in a menu that opens upward opens downward itself: its sections keep their order.
+    assert.match(rules, /&\.aui-panel-upward \.aui-menu-section:not\(\.aui-menu-submenu \.aui-menu-section\) \{ flex-direction: column-reverse; \}/);
+    assert.match(rules, /&\.aui-panel-upward \.aui-menu-section-header:not\(\.aui-menu-submenu \.aui-menu-section-header\) \{ order: 1; \}/);
+    assert.match(rules, /&\.aui-panel-upward \.aui-menu-section:not\(\.aui-menu-submenu \.aui-menu-section\)::after \{ order: 2; \}/);
 });
 
 // Opens the overflow ("...") menu of a toolbar with these secondaryAction Buttons and returns its panel.
@@ -305,6 +307,20 @@ test("a click inside the panel of a Menu in the overflow that is not on an item 
     }
 });
 
+test("a submenu row in a Menu in the overflow opens the submenu and leaves the overflow and the Menu open", () => {
+    globalThis.getComputedStyle = () => ({ direction: "ltr", paddingTop: "4px" });
+    for (const size of ["compact", "regular"]) {
+        setSizeClass(size);
+        const { panel, menuRow } = openOverflowWithMenu([{ type: "Menu", id: 35, properties: { title: "More" }, children: [item(36, "Size")] }]);
+        find(menuRow, "aui-menu-trigger").fire("click");
+        const menuPanel = find(menuRow, "aui-menu-items");
+        find(menuPanel, "aui-menu-item-submenu").fire("click");
+        assert.ok(find(menuPanel, "aui-menu-submenu").classList.contains("is-open"), `${size}: the submenu opens`);
+        assert.ok(panel.classList.contains("is-open"), `${size}: the overflow stays open`);
+        assert.ok(menuPanel.classList.contains("is-open"), `${size}: the Menu panel stays open`);
+    }
+});
+
 test("Escape closes only the Menu panel opened from the overflow, and a second Escape the overflow", () => {
     setSizeClass("regular");
     const { panel, menuRow } = openOverflowWithMenu();
@@ -327,4 +343,116 @@ test("Escape skips a panel taken out of the page while open, and is canceled for
     dom.fireDocument("keydown", event);
     assert.ok(!panel.classList.contains("is-open"), "the overflow closes");
     assert.ok(event.defaultPrevented, "a dialog under the panel does not also close");
+});
+
+// A Menu whose last item is a "Sort" submenu of two items; returns the menu panel, the submenu row and its panel, with the
+// menu open. The rows of the menu are at y 20...40 (the stub box), so the submenu row is too.
+function openWithSubmenu(items = [item(2, "Copy", "doc.on.doc"), item(3, "Share", "square.and.arrow.up"), item(4, "Archive")]) {
+    globalThis.getComputedStyle = () => ({ direction: "ltr", paddingTop: "4px" });
+    const panel = open([...items, { type: "Menu", id: 5, properties: { title: "Sort" }, children: [item(6, "Name"), item(7, "Date")] }]);
+    const row = find(panel, "aui-menu-item-submenu");
+    return { panel, row, sub: find(panel, "aui-menu-submenu") };
+}
+
+test("a Menu inside a Menu is a submenu row with a chevron, its items in a panel of their own", () => {
+    setSizeClass("regular");
+    const { panel, row, sub } = openWithSubmenu();
+    assert.equal(row.getAttribute("aria-haspopup"), "menu");
+    assert.ok(row.children.some((n) => n.classList.contains("aui-menu-chevron")));
+    assert.equal(sub.parentNode, panel, "the submenu panel follows its row inside the menu panel");
+    assert.equal(sub.children.filter((n) => n.classList.contains("aui-menu-item")).length, 2);
+    assert.ok(!sub.classList.contains("is-open"), "closed until the row is chosen");
+});
+
+test("on a desktop a submenu opens beside the menu, level with its row, and stays open on a second click", () => {
+    setSizeClass("regular");
+    const { panel, row, sub } = openWithSubmenu();
+    row.fire("click");
+    assert.ok(sub.classList.contains("is-open"));
+    assert.equal(row.getAttribute("aria-expanded"), "true");
+    assert.ok(panel.classList.contains("aui-menu-submenu-shown"));
+    assert.equal(sub.style.left, "85px", "beside: the row ends at 80, then 5");
+    assert.equal(sub.style.top, "16px", "its first item level with the row: 20 less the 4 of padding");
+    row.fire("click");
+    assert.ok(sub.classList.contains("is-open"), "a click on the open row keeps it open, as on macOS");
+});
+
+test("on a desktop the pointer resting on the row opens the submenu, and on another row closes it after a delay", async () => {
+    setSizeClass("regular");
+    const { panel, row, sub } = openWithSubmenu();
+    row.fire("pointerenter", { pointerType: "mouse", bubbles: false });
+    assert.ok(sub.classList.contains("is-open"));
+    find(panel, "aui-menu-item").fire("pointerover");
+    assert.ok(sub.classList.contains("is-open"), "not at once: the pointer may be on its way to the submenu");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.ok(!sub.classList.contains("is-open"));
+    assert.ok(!panel.classList.contains("aui-menu-submenu-shown"));
+    assert.equal(row.getAttribute("aria-expanded"), "false");
+});
+
+test("on a phone a submenu opens over its row, 14 above it, with the phone menu look; a second tap closes it", () => {
+    setSizeClass("compact");
+    // 3 of the 5 rows of the menu have an icon; with the 2 rows of the submenu counted it would be 3 of 7.
+    const { panel, row, sub } = openWithSubmenu([item(2, "Copy", "doc.on.doc"), item(3, "Share", "square.and.arrow.up"),
+        item(8, "Pin", "pin"), item(4, "Archive")]);
+    row.fire("click");
+    assert.ok(sub.classList.contains("is-open"));
+    assert.ok(sub.classList.contains("aui-menu-phone"));
+    assert.ok(!sub.classList.contains("aui-menu-titles-aligned"), "no item of the submenu has an icon");
+    assert.ok(panel.classList.contains("aui-menu-titles-aligned"), "the rows of the submenu do not count for the menu");
+    assert.equal(sub.style.left, "20px");
+    assert.equal(sub.style.top, "6px", "20 - 14");
+    row.fire("click");
+    assert.ok(!sub.classList.contains("is-open"));
+});
+
+test("an item of a submenu closes the submenu and the menu", () => {
+    for (const size of ["compact", "regular"]) {
+        setSizeClass(size);
+        const { panel, row, sub } = openWithSubmenu();
+        row.fire("click");
+        find(sub, "aui-menu-item").fire("click");
+        assert.ok(!sub.classList.contains("is-open"), `${size}: the submenu closes`);
+        assert.ok(!panel.classList.contains("is-open"), `${size}: and the menu`);
+        assert.ok(!panel.classList.contains("aui-menu-submenu-shown"), `${size}: the menu rows no longer fade`);
+    }
+});
+
+test("Escape closes only the submenu; the header row of a phone submenu closes it too", () => {
+    setSizeClass("compact");
+    const { panel, row, sub } = openWithSubmenu();
+    row.fire("click");
+    dom.fireDocument("keydown", { key: "Escape", preventDefault() {} });
+    assert.ok(!sub.classList.contains("is-open"));
+    assert.ok(panel.classList.contains("is-open"));
+    assert.ok(!panel.classList.contains("aui-menu-submenu-shown"));
+    row.fire("click");
+    find(sub, "aui-menu-submenu-header").fire("click");
+    assert.ok(!sub.classList.contains("is-open"));
+    assert.ok(panel.classList.contains("is-open"));
+});
+
+test("the phone submenu rules: a bold header row with a down chevron, a line under it, the menu rows faded", () => {
+    const start = css.indexOf("    .aui-menu-items.aui-menu-phone > .aui-menu-submenu-header {");
+    assert.ok(start > 0);
+    const rules = css.slice(start, css.indexOf("        opacity: 0.5;", start));
+    assert.match(rules, /min-height: 40px;\n {8}padding: 0 18px 0 27px;\n {8}font: inherit;\n {8}font-weight: 600;/);
+    assert.match(rules, /\.aui-menu-submenu-header \+ \.aui-menu-item \{\n {8}margin-top: 21px;/);
+    assert.match(rules, /top: -11px;\n {8}inset-inline: 24px;/);
+    assert.match(rules, /\.aui-menu-submenu-header > \.aui-menu-chevron \{ transform: rotate\(135deg\); \}/);
+    assert.ok(css.includes(".aui-menu-submenu-header { display: none; }"), "no header row on a desktop");
+});
+
+test("on a desktop the pointer reaching the submenu after crossing another row keeps it open", async () => {
+    setSizeClass("regular");
+    const { panel, row, sub } = openWithSubmenu();
+    row.fire("pointerenter", { pointerType: "mouse", bubbles: false });
+    find(panel, "aui-menu-item").fire("pointerover");
+    find(sub, "aui-menu-item").fire("pointerover");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.ok(sub.classList.contains("is-open"));
+});
+
+test("on a phone the faded rows of the menu take no taps while a submenu is open", () => {
+    assert.match(css, /> \.aui-menu-section > :not\(\.aui-menu-submenu\) \{\n {8}opacity: 0\.5;\n {8}pointer-events: none;/);
 });

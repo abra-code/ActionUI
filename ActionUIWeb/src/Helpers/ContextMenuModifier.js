@@ -20,7 +20,7 @@
 // the web idiom for a context menu: the native `contextmenu` event (right-click) plus a
 // long-press on touch.
 
-import { buildMenuChildNodes, markPhoneMenu } from "./MenuItems.js";
+import { buildMenuChildNodes, markPhoneMenu, menuRows } from "./MenuItems.js";
 import { isCompactWidth } from "./Modality.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
 import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces.js";
@@ -86,7 +86,7 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         if (!menu.panel.parentNode) (ctx.model.overlayNode ?? ctx.model.rootNode ?? document.body).appendChild(menu.panel);
         trackPresentedSurface(ctx.model, node, menu.panel, () => menu.current?.close());
         menu.current = controller;
-        markPhoneMenu(menu.panel, [...menu.panel.querySelectorAll(".aui-menu-item")]);
+        markPhoneMenu(menu.panel, menuRows(menu.panel));
         controller.show();
     };
 

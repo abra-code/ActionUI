@@ -20,6 +20,8 @@ export const SUPPORTS_POPOVER = typeof HTMLElement !== "undefined"
     && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
 
 const GAP = 4; // px between the anchor and the panel
+const SUBMENU_GAP = 5; // px from a desktop menu row to its submenu: the padding of the menu panel and its border
+const SUBMENU_LIFT = 14; // px a phone submenu sits above its row (iOS 27.2: Nav.overflow2Probe)
 const CONTEXT_GAP = 16; // px between a view and its context menu on a phone (iOS 27.2: Nav.ctxProbe)
 
 // Positions `panel` (already sized by the browser) relative to `anchor` on the
@@ -48,6 +50,22 @@ export function placeFloatingPanel(panel, anchor, side = "below") {
             if (left < GAP && rect.right + pw + GAP <= vw - GAP) left = rect.right + GAP;
         }
         left = Math.max(GAP, Math.min(left, vw - pw - GAP));
+    } else if (side === "submenu") {
+        // A macOS submenu: beside the parent menu, after the row in the writing direction (before it when there is no
+        // room), its first item level with the row.
+        const rtl = getComputedStyle(anchor).direction === "rtl";
+        const after = rtl ? rect.left - SUBMENU_GAP - pw : rect.right + SUBMENU_GAP;
+        const before = rtl ? rect.right + SUBMENU_GAP : rect.left - SUBMENU_GAP - pw;
+        left = after >= GAP && after + pw <= vw - GAP ? after : before;
+        left = Math.max(GAP, Math.min(left, vw - pw - GAP));
+        top = rect.top - (parseFloat(getComputedStyle(panel).paddingTop) || 0);
+        top = Math.max(GAP, Math.min(top, vh - ph - GAP));
+    } else if (side === "submenu-over") {
+        // An iOS submenu: over its row, at the side the row is on (as "over"), lifted so that its header row covers the
+        // row (iOS 27.2: Nav.overflow2Probe, the panel 14 above the row).
+        left = rect.left + rect.width / 2 > vw / 2 ? rect.right - pw : rect.left;
+        left = Math.max(GAP, Math.min(left, vw - pw - GAP));
+        top = Math.max(0, Math.min(rect.top - SUBMENU_LIFT, vh - ph));
     } else if (side === "centered-below") {
         // As an iOS context menu opens: centered on the screen, 16 below the anchor, or 16 above it when there is no
         // room below, its items then listed from the bottom, the first nearest the anchor (theme.css).

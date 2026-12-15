@@ -11,6 +11,7 @@
 
 import { selectLabelIcon, labelIcon } from "./SymbolIcon.js";
 import { isCompactWidth } from "./Modality.js";
+import { makeFloatingPanel } from "./PopoverPlacement.js";
 
 // Classifies one child by type, mirroring Android's menuItemKind.
 function menuItemKind(child) {
@@ -18,6 +19,7 @@ function menuItemKind(child) {
         case "Button": return "action";
         case "Divider": return "divider";
         case "Section": return "section";
+        case "Menu": return "submenu";
         default: return "other";
     }
 }
@@ -26,6 +28,13 @@ function menuItemKind(child) {
 // desktop. Used by Menu and by the toolbar overflow ("...") menu.
 export function menuSide() {
     return isCompactWidth() ? "over" : "below";
+}
+
+// The rows of a menu panel: its own items and those of its sections, not those of a submenu panel inside it.
+export function menuRows(panel) {
+    return [...panel.children]
+        .flatMap((node) => (node.classList.contains("aui-menu-section") ? [...node.children] : [node]))
+        .filter((node) => node.classList.contains("aui-menu-item"));
 }
 
 // Marks a menu panel, before it opens, as a phone menu or not (theme.css, aui-menu-phone; iOS 27.2: Nav.menuOpenProbe,
@@ -40,7 +49,7 @@ export function markPhoneMenu(panel, rows) {
 }
 
 // Interprets one child into its menu-item DOM node(s) (a Section becomes one group holding
-// its header and its nested items - the web collapses submenus to inline items). `dismiss`
+// its header and its nested items; a Menu becomes a submenu row and its panel). `dismiss`
 // closes the menu after an action. Returns the node list so the caller can append it or
 // insert it at a runtime offset (the insertion API).
 export function buildMenuChildNodes(child, ctx, dismiss) {
@@ -71,6 +80,8 @@ export function buildMenuChildNodes(child, ctx, dismiss) {
             }
             return [group];
         }
+        case "submenu":
+            return buildSubmenu(child, ctx, dismiss);
         default: {
             ctx.logger.log(`Menu child '${child.type}' is not a menu item; showing a plain label`, "warning");
             const props = child.properties ?? {};
@@ -85,6 +96,104 @@ export function buildMenuChildNodes(child, ctx, dismiss) {
             return [item];
         }
     }
+}
+
+const SUBMENU_CLOSE_DELAY_MS = 250;
+
+// A Menu inside a menu: a row with its title and a chevron, which opens a panel of its own items. On a desktop the
+// panel opens beside the row, as a macOS submenu does; on a phone it opens over the row with a header row that closes it,
+// and the rows under it fade, as iOS 27.2 shows one (Nav.overflow2Probe). The panel sits after the row in the DOM, inside
+// the parent panel, so a press in it counts as inside the parent menu. Choosing one of its items closes every menu.
+function buildSubmenu(child, ctx, dismiss) {
+    const props = child.properties ?? {};
+    const title = typeof props.title === "string" ? props.title : "";
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "aui-menu-item aui-menu-item-submenu";
+    row.setAttribute("role", "menuitem");
+    row.setAttribute("aria-haspopup", "menu");
+    row.setAttribute("aria-expanded", "false");
+    const icon = labelIcon(selectLabelIcon(props, "assetImage", "Menu item", ctx.logger), props, "Menu item", ctx.logger);
+    if (icon) row.appendChild(icon);
+    const text = document.createElement("span");
+    text.textContent = title;
+    row.appendChild(text);
+    const chevron = document.createElement("span");
+    chevron.className = "aui-menu-chevron";
+    chevron.setAttribute("aria-hidden", "true");
+    row.appendChild(chevron);
+
+    const panel = document.createElement("div");
+    panel.className = "aui-menu-items aui-menu-submenu";
+    panel.setAttribute("role", "menu");
+    if (title) panel.setAttribute("aria-label", title);
+    const header = document.createElement("button");
+    header.type = "button";
+    header.className = "aui-menu-submenu-header";
+    const headerText = document.createElement("span");
+    headerText.textContent = title;
+    const headerChevron = document.createElement("span");
+    headerChevron.className = "aui-menu-chevron";
+    headerChevron.setAttribute("aria-hidden", "true");
+    header.append(headerText, headerChevron);
+    panel.appendChild(header);
+
+    let parentPanel = null;
+    const settle = () => {
+        cancelClose();
+        row.setAttribute("aria-expanded", "false");
+        parentPanel?.classList.remove("aui-menu-submenu-shown");
+        parentPanel?.removeEventListener("pointerover", onParentOver);
+        parentPanel?.removeEventListener("toggle", onParentToggle);
+        parentPanel = null;
+    };
+    const controller = makeFloatingPanel(panel, row, {
+        containmentRoots: [row],
+        side: () => (isCompactWidth() ? "submenu-over" : "submenu"),
+        onAutoDismiss: settle,
+    });
+    const close = () => { cancelClose(); controller.close(); settle(); };
+    // The pointer resting on another row of the parent menu closes the submenu, as on macOS: after a short delay, so a
+    // diagonal move from the row toward the submenu that crosses another row does not close it.
+    let closeTimer = null;
+    const cancelClose = () => { clearTimeout(closeTimer); closeTimer = null; };
+    function onParentOver(event) {
+        const target = event.target;
+        if (!target?.closest) return;
+        if (panel.contains(target) || row.contains(target)) { cancelClose(); return; }
+        if (target.closest(".aui-menu-item") && closeTimer === null) closeTimer = setTimeout(close, SUBMENU_CLOSE_DELAY_MS);
+    }
+    // The parent menu closing by any path closes the submenu too, so it does not reappear with it.
+    function onParentToggle(event) {
+        if (event.newState === "closed") close();
+    }
+    const open = () => {
+        if (controller.open) return;
+        parentPanel = row.parentNode?.closest?.(".aui-menu-items") ?? null;
+        parentPanel?.classList.add("aui-menu-submenu-shown");
+        parentPanel?.addEventListener("pointerover", onParentOver);
+        parentPanel?.addEventListener("toggle", onParentToggle);
+        row.setAttribute("aria-expanded", "true");
+        markPhoneMenu(panel, menuRows(panel));
+        controller.show();
+    };
+
+    // A click opens the submenu; on a phone a second tap on the row closes it. On a desktop the row keeps it open, as
+    // on macOS, where the pointer resting on the row has already opened it.
+    row.addEventListener("click", () => {
+        if (!controller.open) open();
+        else if (isCompactWidth()) close();
+    });
+    row.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "mouse" && !isCompactWidth()) open();
+    });
+    header.addEventListener("click", close);
+
+    const closeAll = () => { close(); dismiss(); };
+    for (const nested of child.children()) {
+        buildMenuChildNodes(nested, ctx, closeAll).forEach((node) => panel.appendChild(node));
+    }
+    return [row, panel];
 }
 
 // An action item: the button's title (+ icon through the shared glyph seam); a

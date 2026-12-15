@@ -1368,6 +1368,25 @@
 /* contextMenu (Helpers/ContextMenuModifier.js) reuses the menu-item styling. A
    "destructive" item is red, inverting to a red fill on hover (the system idiom). */
 .aui-menu-item-destructive { color: var(--aui-color-red); }
+/* A submenu row (MenuItems.js) ends in a chevron pointing into the writing direction, as on macOS and iOS. Its header
+   row shows only in a phone menu. */
+.aui-menu-chevron {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    margin-inline: auto 8px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+}
+.aui-menu-chevron:dir(rtl) { transform: rotate(-135deg); }
+.aui-menu-submenu-header { display: none; }
+/* On a desktop the row of an open submenu stays highlighted, as on macOS. */
+.aui-menu-items:not(.aui-menu-phone) > .aui-menu-item-submenu[aria-expanded="true"],
+.aui-menu-items:not(.aui-menu-phone) > .aui-menu-section > .aui-menu-item-submenu[aria-expanded="true"] {
+    background: var(--aui-color-accent);
+    color: #ffffff;
+}
 .aui-menu-item-destructive:hover { background: var(--aui-color-red); color: #ffffff; }
 /* A contextMenu host (Helpers/ContextMenuModifier.js): suppress the platform's own
    long-press behaviour so only our menu appears. -webkit-touch-callout:none kills iOS
@@ -1650,8 +1669,42 @@
        reaches only its own rows: the rows of the Menu follow the alignment of their own panel. */
     .aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):has(> .aui-symbol),
     .aui-menu-items.aui-menu-phone.aui-menu-titles-aligned > .aui-toolbar-overflow-item,
-    .aui-menu-items.aui-menu-phone.aui-menu-titles-aligned:not(.aui-toolbar-overflow-items) .aui-menu-item {
+    .aui-menu-items.aui-menu-phone.aui-menu-titles-aligned:not(.aui-toolbar-overflow-items) > .aui-menu-item,
+    .aui-menu-items.aui-menu-phone.aui-menu-titles-aligned:not(.aui-toolbar-overflow-items) > .aui-menu-section > .aui-menu-item {
         padding-inline-start: 63px;
+    }
+    /* A submenu (MenuItems.js): a header row with its title in bold and a down chevron, which closes it, then a line
+       inset 24 as between sections, then its items; the rows of the menu under it fade to half (iOS 27.2:
+       Nav.overflow2Probe). */
+    .aui-menu-items.aui-menu-phone > .aui-menu-submenu-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 40px;
+        padding: 0 18px 0 27px;
+        font: inherit;
+        font-weight: 600;
+        color: var(--aui-color-primary);
+        background: transparent;
+        border: none;
+        cursor: pointer;
+    }
+    .aui-menu-items.aui-menu-phone > .aui-menu-submenu-header + .aui-menu-item {
+        margin-top: 21px;
+        position: relative;
+    }
+    .aui-menu-items.aui-menu-phone > .aui-menu-submenu-header + .aui-menu-item::before {
+        content: "";
+        position: absolute;
+        top: -11px;
+        inset-inline: 24px;
+        border-top: 1px solid color-mix(in srgb, var(--aui-color-primary) 9%, transparent);
+    }
+    .aui-menu-items.aui-menu-phone > .aui-menu-submenu-header > .aui-menu-chevron { transform: rotate(135deg); }
+    .aui-menu-items.aui-menu-phone.aui-menu-submenu-shown > :not(.aui-menu-submenu),
+    .aui-menu-items.aui-menu-phone.aui-menu-submenu-shown > .aui-menu-section > :not(.aui-menu-submenu) {
+        opacity: 0.5;
+        pointer-events: none; /* a tap on a faded row only closes the submenu, as on iOS */
     }
     /* An overflow row that is not a Button (a Menu, a Toggle, a Text) is centered in its row too. */
     .aui-menu-items.aui-menu-phone > .aui-toolbar-overflow-item { display: flex; align-items: center; }
@@ -1690,10 +1743,11 @@
     /* Sections (iOS 27.2: Nav.menuSectProbe, Nav.menuSect2Probe): a header in 13 gray type, 28 from the edge, in a block
        29 tall; a line inset 24 on both sides, 10 from the rows above and below it, between a section and the items
        or sections beside it, and for a Divider; a Divider beside a section draws the one line. A menu that opens
-       upward reverses the items of each section too and keeps its header on top. */
+       upward reverses the items of each section too and keeps its header on top; a submenu in it opens downward, so its
+       sections are not reversed. */
     .aui-menu-items.aui-menu-phone {
         .aui-menu-section { display: flex; flex-direction: column; }
-        &.aui-panel-upward .aui-menu-section { flex-direction: column-reverse; }
+        &.aui-panel-upward .aui-menu-section:not(.aui-menu-submenu .aui-menu-section) { flex-direction: column-reverse; }
         .aui-menu-section-header {
             padding-block: 2px 11px;
             padding-inline: 27px 20px;
@@ -1711,8 +1765,8 @@
             border: none;
             border-top: 1px solid color-mix(in srgb, var(--aui-color-primary) 9%, transparent);
         }
-        &.aui-panel-upward .aui-menu-section-header { order: 1; }
-        &.aui-panel-upward .aui-menu-section::after { order: 2; }
+        &.aui-panel-upward .aui-menu-section-header:not(.aui-menu-submenu .aui-menu-section-header) { order: 1; }
+        &.aui-panel-upward .aui-menu-section:not(.aui-menu-submenu .aui-menu-section)::after { order: 2; }
     }
     /* Centered in a 32-wide box from 23 to 55 inside the border, in either writing direction. */
     .aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item) > .aui-symbol {

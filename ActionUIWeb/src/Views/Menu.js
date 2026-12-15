@@ -17,13 +17,13 @@
 //     nested items, in one named group.
 //   * anything else → a best-effort label item (warns); arbitrary view content
 //     has no menu analog.
+// A Menu child is a submenu (Helpers/MenuItems.js).
 //
-// Divergence from Apple: submenus collapse to inline items (no nested popovers),
-// and the trigger defaults to "Menu" when the title is empty and there is no
+// Divergence from Apple: the trigger defaults to "Menu" when the title is empty and there is no
 // label (so the control is visible), the Android stance.
 
 import { register } from "../Common/ActionUIRegistry.js";
-import { buildMenuChildNodes, markPhoneMenu, menuSide } from "../Helpers/MenuItems.js";
+import { buildMenuChildNodes, markPhoneMenu, menuRows, menuSide } from "../Helpers/MenuItems.js";
 import { makeFloatingPanel } from "../Helpers/PopoverPlacement.js";
 import { interpretiveFlatBinding } from "../Helpers/InsertionHelper.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
@@ -92,7 +92,7 @@ register("Menu", {
         });
         trigger.addEventListener("click", () => {
             if (panel.open) { panel.close(); return; }
-            markPhoneMenu(items, [...items.querySelectorAll(".aui-menu-item")]);
+            markPhoneMenu(items, menuRows(items));
             panel.show();
         });
         const dismiss = () => panel.close();
