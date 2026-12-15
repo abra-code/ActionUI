@@ -179,6 +179,11 @@
 @media (prefers-color-scheme: dark) {
     :where(.aui-size-compact) { --aui-segment-selected: #5a5a5f; }
 }
+/* The title of a disabled bordered Button on a phone (iOS 27.2, measured: Nav.borderProbe). */
+:where(.aui-size-compact) { --aui-bordered-disabled-title: #c2c2c5; }
+@media (prefers-color-scheme: dark) {
+    :where(.aui-size-compact) { --aui-bordered-disabled-title: #525257; }
+}
 
 /* ---- window host ---- */
 
@@ -3396,11 +3401,19 @@
         padding: 7px 12px;
     }
     .aui-button.aui-button.aui-button:focus-visible { box-shadow: var(--aui-focus-ring); }
-    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default) {
-        background: color-mix(in srgb, var(--aui-color-accent) 15%, transparent);
-        color: var(--aui-color-accent);
+    /* A bordered capsule is gray, the iOS secondary fill, with the title in the accent color, or red for a destructive
+       one (iOS 27.2, measured: Nav.borderProbe, the fill drawn as 233 on white and 38 on black). Disabled, the capsule
+       stays as it is and only the title turns gray; a disabled borderedProminent one takes the same gray capsule and
+       title (Nav.disabledProbe2). */
+    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default) { background: var(--aui-fill-secondary); }
+    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default) { color: var(--aui-color-accent); }
+    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):disabled { opacity: 1; color: var(--aui-bordered-disabled-title); }
+    .aui-button.aui-button-borderedProminent:not(.aui-button-default, .aui-sharelink-default):disabled {
+        opacity: 1;
+        border-color: transparent;
+        background: var(--aui-fill-secondary);
+        color: var(--aui-bordered-disabled-title);
     }
-    .aui-button.aui-button-bordered.aui-button-destructive:not(.aui-button-default) { background: color-mix(in srgb, var(--aui-color-red) 15%, transparent); }
     /* Side by side in an HStack, Buttons and Menus share as Texts do: each grows from 0 by an even share up to its
        title's width, and WrapWidth.js holds a wrapped one to its longest line, so what one leaves goes to the other
        (iOS 27.2: two long titles in a row 200 wide are 99 and 88.5; two Menus in 300, 184 and 108). Not a frame that
