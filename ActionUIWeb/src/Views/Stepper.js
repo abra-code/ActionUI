@@ -18,7 +18,7 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction, refreshExpansion } from "../Common/ModifierResolver.js";
+import { markHandlesAction, refreshExpansion, setOwnDisabled } from "../Common/ModifierResolver.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { formatNumber, plainNumber, systemDecimalSeparator } from "../Helpers/NumberPrintf.js";
 
@@ -147,8 +147,8 @@ register("Stepper", {
         watchWidth();
 
         const updateDisabled = () => {
-            minus.disabled = current <= min;
-            plus.disabled = current >= max;
+            setOwnDisabled(minus, current <= min);
+            setOwnDisabled(plus, current >= max);
         };
         updateDisabled();
 

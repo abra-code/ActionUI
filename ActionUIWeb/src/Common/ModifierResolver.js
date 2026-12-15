@@ -303,6 +303,47 @@ function containerActionDisabled(node) {
     return node?.closest?.(".aui-disabled, .aui-disabled-inherited") != null;
 }
 
+// SwiftUI's `disabled` reaches the view's whole subtree: every control in a disabled VStack or Form is disabled and
+// drawn dimmed (seen on macOS 27: Buttons and a Toggle under a disabled VStack), and a view inside a
+// disabled one stays disabled whatever its own `disabled` says. The web disabled only the first control it found,
+// which for a container was its first child's: the rest stayed live to the keyboard and looked enabled.
+// Every control at or under the node is disabled natively (which also gives it its own :disabled look), and marked,
+// so turning it off again releases only the controls this disabled, and only once no disabled view is above them: a
+// control disabled on its own, or one its view keeps disabled (a Stepper's button at its bound), keeps its state.
+// Content added under a disabled view later (new List rows) is not reached; the mouse is still kept out of it by
+// `.aui-disabled { pointer-events: none }`.
+const DISABLE_CONTROLS = "button, input, textarea, select";
+function applyDisabled(node, on) {
+    node.classList.toggle("aui-disabled", on);
+    syncDisabledControls(node, on);
+}
+
+// The controls at or under `node` follow a disabled state set on it (its own, or an inherited one: a sheet's or a
+// popover's content under a disabled presenter, PresentationModifier.js).
+export function syncDisabledControls(node, on) {
+    const controls = [...("disabled" in node ? [node] : []), ...(node.querySelectorAll?.(DISABLE_CONTROLS) ?? [])];
+    for (const control of controls) {
+        if (on) {
+            if (!control.disabled) {
+                control.disabled = true;
+                control.auiDisabledByView = true;
+            }
+        } else if (control.auiDisabledByView && !containerActionDisabled(control)) {
+            control.disabled = false;
+            delete control.auiDisabledByView;
+        }
+    }
+}
+
+// For a view that sets one of its own controls' `disabled` after it is built (a Stepper's button at its bound): its
+// `false` does not lift a disabled ancestor's state, and its `true` is not lifted when that ancestor is enabled.
+export function setOwnDisabled(control, on) {
+    const byView = !on && containerActionDisabled(control);
+    control.disabled = on || byView;
+    if (byView) control.auiDisabledByView = true;
+    else delete control.auiDisabledByView;
+}
+
 // Per-property appliers for runtime `setElementProperty` mutations — each sets ONE
 // visual View property on an already-mounted node, bidirectionally (so a host can
 // turn a property on AND off). Deliberately surgical (not a re-run of
@@ -357,13 +398,7 @@ const PROPERTY_APPLIERS = {
     help: (node, value) => {
         for (const target of paintTargets(node)) target.title = typeof value === "string" ? value : "";
     },
-    disabled: (node, value) => {
-        const on = value === true;
-        node.classList.toggle("aui-disabled", on);
-        if ("disabled" in node) node.disabled = on;
-        const control = node.querySelector?.("button, input, textarea, select");
-        if (control) control.disabled = on;
-    },
+    disabled: (node, value) => applyDisabled(node, value === true),
     foregroundStyle: (node, value, logger) => { node.style.color = resolveColor(value, logger) ?? ""; },
     // How a view's wrapped lines align, down its whole subtree (SwiftUI's environment value; CSS text-align inherits the
     // same way): leading and trailing follow the writing direction.
@@ -1789,12 +1824,7 @@ export function applyViewModifiers(node, element, properties, ctx) {
     // clip, so the padding and background fade and turn with the element.
     if (!boxed) applyBoxEffects(node, properties);
 
-    if (properties.disabled === true) {
-        node.classList.add("aui-disabled");
-        if ("disabled" in node) node.disabled = true;
-        const control = node.querySelector?.("button, input, textarea, select");
-        if (control) control.disabled = true;
-    }
+    if (properties.disabled === true) applyDisabled(node, true);
 
     // The interactions cover the frame box when there is one: its padding and background are
     // part of the view a tap, a hover, a drop or a help tag reaches, as on Apple. A Group with

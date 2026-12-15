@@ -42,6 +42,7 @@ import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces
 // At phone width Apple presents a popover as a sheet (and the bottom-sheet theme
 // rules for .sheet apply at the same 480px breakpoint).
 import { isCompactWidth } from "./Modality.js";
+import { syncDisabledControls } from "../Common/ModifierResolver.js";
 
 // SwiftUI's arrowEdge is the edge of the carrier the arrow is at, and the popover
 // opens on that side (measured on macOS 27): "top" above the carrier (the default),
@@ -133,7 +134,9 @@ export function inheritPresenterEnvironment(surface, content, carrier, host) {
     // The value as set (a theme variable for a named color), so it keeps following dark mode.
     surface.style.color = colorFrom ? colorFrom.style.color : "";
     // Also under a sheet whose content itself inherited it (a popover opened inside it).
-    content.classList.toggle("aui-disabled-inherited", from?.closest?.(".aui-disabled, .aui-disabled-inherited") != null);
+    const disabled = from?.closest?.(".aui-disabled, .aui-disabled-inherited") != null;
+    content.classList.toggle("aui-disabled-inherited", disabled);
+    syncDisabledControls(content, disabled);
 }
 
 // The nearest of `from` and its ancestors, inside the window, that `sets` accepts.

@@ -171,12 +171,14 @@ export function makeElement(tag = "div") {
         focus() { focusedElement = el; },          // tracked via document.activeElement
         blur() { if (focusedElement === el) focusedElement = null; },
         querySelector() { return null; },
-        // Minimal descendant query: a single class (".foo") or tag selector. Enough
+        // Minimal descendant query: class (".foo") or tag selectors. Enough
         // for List's children-mode applySelectionStyles (querySelectorAll(".aui-list-row")).
         querySelectorAll(selector) {
-            const matches = (n) => typeof selector === "string" && (selector.startsWith(".")
-                ? (typeof n.className === "string" && n.className.split(/\s+/).includes(selector.slice(1)))
-                : n.tagName === selector.toUpperCase());
+            // A comma-separated list of those too (ModifierResolver's "button, input, textarea, select").
+            const parts = typeof selector === "string" ? selector.split(",").map((part) => part.trim()).filter(Boolean) : [];
+            const matches = (n) => parts.some((part) => (part.startsWith(".")
+                ? (typeof n.className === "string" && n.className.split(/\s+/).includes(part.slice(1)))
+                : n.tagName === part.toUpperCase()));
             const out = [];
             const walk = (n) => { for (const c of n.children) { if (matches(c)) out.push(c); walk(c); } };
             walk(el);
