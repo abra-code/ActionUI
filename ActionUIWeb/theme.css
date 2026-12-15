@@ -186,10 +186,12 @@
     :where(.aui-size-compact) { --aui-bordered-disabled-title: #525257; --aui-stepper-fill: #121213; --aui-stepper-divider: #535356; }
 }
 /* Pressed on a phone (iOS 27.2, measured: Nav.pressProbe, each control held down): a Button drawn as its title fades it
-   to 20%, 40% in dark mode; the pressed half of a Stepper turns darker. */
+   to 20%, 40% in dark mode; the pressed half of a Stepper turns darker. A pressed bar Button: see the bar rules. */
 :where(.aui-size-compact) { --aui-pressed-title-opacity: 0.2; --aui-stepper-pressed: #dadadb; }
+:where(.aui-size-compact) { --aui-bar-pressed-fill: #ffffff; --aui-bar-pressed-title: 13%; --aui-bar-pressed-icon: 64%; }
 @media (prefers-color-scheme: dark) {
     :where(.aui-size-compact) { --aui-pressed-title-opacity: 0.4; --aui-stepper-pressed: #000000; }
+    :where(.aui-size-compact) { --aui-bar-pressed-fill: #6e6e6e; --aui-bar-pressed-title: 53%; --aui-bar-pressed-icon: 100%; }
 }
 
 /* ---- window host ---- */
@@ -3151,6 +3153,21 @@
     /* A disabled bar Button keeps its glass capsule whole and grays its label (iOS 27.2: Nav.disabledProbe, the label 168
        on a 243 capsule, about a third of the label color over the background). */
     .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:disabled { opacity: 1; color: color-mix(in srgb, var(--aui-color-primary) 34%, var(--aui-background)); }
+    /* A pressed bar Button grows, turns white (a light gray in dark mode) and fades its label, the title far more than an
+       icon (iOS 27.2: Nav.rowPressProbe, Edit and Add held: the Edit capsule 64 by 45 grows to 80 by 54 with its title,
+       the Add circle 45 to 61; light fill 255, Edit 0 to 226, plus 13 to 111; dark fill 31 to 110, Edit 255 to 181, plus
+       unchanged). Not a Button in the title slot, which has no capsule, nor the "..." button: on iOS that menu opens on
+       touch down, and a grown button would place its menu off the button. */
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item, .aui-toolbar-overflow-trigger, .aui-toolbar-principal > *)) { transition: scale 0.15s ease-out, background-color 0.15s ease-out; }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item, .aui-toolbar-overflow-trigger, .aui-toolbar-principal > *)):active:not(:disabled) {
+        scale: 1.25;
+        background: var(--aui-bar-pressed-fill);
+        color: color-mix(in srgb, var(--aui-color-primary) var(--aui-bar-pressed-title), var(--aui-bar-pressed-fill));
+    }
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button.aui-toolbar-button-has-icon:where(:not(.aui-toolbar-overflow-item, .aui-toolbar-overflow-trigger, .aui-toolbar-principal > *)):active:not(:disabled) {
+        scale: 1.36;
+        color: color-mix(in srgb, var(--aui-color-primary) var(--aui-bar-pressed-icon), var(--aui-bar-pressed-fill));
+    }
     /* A Menu in a bar is a capsule as a Button is, its title in the label color (iOS 27.2: Nav.menuProbe, "Filter" 72
        wide, the same 16 from the edge as a Button). Not a Menu in the overflow ("...") panel. */
     .aui-toolbar-host > .aui-toolbar-bar .aui-menu.aui-chrome-item:where(:not(.aui-toolbar-overflow-items *)) > .aui-menu-trigger {
@@ -3277,6 +3294,16 @@
         & .aui-menu.aui-chrome-item:where(:not(.aui-toolbar-overflow-item)) > .aui-menu-trigger:where(:not(:focus-visible)) { box-shadow: none; }
         & > :not(.aui-toolbar-button, .aui-toolbar-overflow, .aui-toolbar-persistent-mount) { margin-inline: 14px; }
     }
+    /* A pressed item in a shared capsule grows the whole capsule and turns it white; the item fades its own label alone
+       (iOS 27.2: Nav.rvManyProbe, Edit held: the capsule of Edit and Sort grows 8 on each side and 6 in height, Sort
+       unchanged). The item itself does not grow. In the bottom bar (not measured) the item fades its label alone. */
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) { transition: scale 0.15s ease-out, background-color 0.15s ease-out; }
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):has(> .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger)) {
+        scale: 1.12;
+        background: var(--aui-bar-pressed-fill);
+    }
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) .aui-toolbar-button:active:not(:disabled),
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) .aui-toolbar-button:active:not(:disabled) { scale: none; }
     /* Two or more items in the bottom bar share one capsule too, 48 tall and as wide as its items, centered (iOS 27.2:
        Nav.botTextProbe, "Edit", "Share" and a gear 105 to 297; Nav.barIconsProbe, four icons 89.33 to 313). A text item
        has 15 on either side, an icon 11. Counted as for the top bar (above). */

@@ -91,3 +91,22 @@ test("a pressed phone Form row is gray across its card, rounded to the card corn
     assert.match(row, new RegExp(String.raw`\.aui-form \.aui-form-row${p}:dir\(rtl\) \{\n\s+clip-path: inset\(calc\(-1 \* var\(--aui-form-row-pad, 15px\)\) -20px calc\(-1 \* var\(--aui-form-row-pad, 15px\)\) calc\(100% - 100cqw \+ 20px\) round`));
     assert.match(row, new RegExp(String.raw`\.aui-form \.aui-form-row:is\(${p}, :has\(\+ \.aui-form-row${p}\)\)::after \{ display: none; \}`));
 });
+
+test("a pressed phone bar Button grows, turns white and fades its label, the title more than an icon; not the \"...\" button", () => {
+    const bar = String.raw`\.aui-toolbar-host > \.aui-toolbar-bar \.aui-toolbar-button`;
+    const not = String.raw`:where\(:not\(\.aui-toolbar-overflow-item, \.aui-toolbar-overflow-trigger, \.aui-toolbar-principal > \*\)\)`;
+    assert.match(css, new RegExp(String.raw`\n    ${bar}${not}:active:not\(:disabled\) \{\n        scale: 1\.25;\n        background: var\(--aui-bar-pressed-fill\);\n        color: color-mix\(in srgb, var\(--aui-color-primary\) var\(--aui-bar-pressed-title\), var\(--aui-bar-pressed-fill\)\);`));
+    assert.match(css, new RegExp(String.raw`\n    ${bar}\.aui-toolbar-button-has-icon${not}:active:not\(:disabled\) \{\n        scale: 1\.36;\n        color: color-mix\(in srgb, var\(--aui-color-primary\) var\(--aui-bar-pressed-icon\), var\(--aui-bar-pressed-fill\)\);`));
+    assert.match(css, /\n:where\(\.aui-size-compact\) \{ --aui-bar-pressed-fill: #ffffff; --aui-bar-pressed-title: 13%; --aui-bar-pressed-icon: 64%; \}\n/);
+    assert.match(css, /\n {4}:where\(\.aui-size-compact\) \{ --aui-bar-pressed-fill: #6e6e6e; --aui-bar-pressed-title: 53%; --aui-bar-pressed-icon: 100%; \}\n/, "dark mode");
+    // Inside the phone block, not for a desktop bar.
+    const before = css.slice(0, css.indexOf(".aui-toolbar-principal > *)):active:not(:disabled) {"));
+    assert.ok(before.lastIndexOf("\n:where(.aui-size-compact) {\n") > before.lastIndexOf("\n}\n"));
+});
+
+test("a pressed item in a shared phone bar capsule grows the capsule and turns it white, not itself", () => {
+    const shared = String.raw`\.aui-toolbar-host > \.aui-toolbar-top > :is\(\.aui-toolbar-leading, \.aui-toolbar-trailing\):has\(> :nth-child\(2 of :not\(\.aui-chrome-hidden\)\), [^{]*?\)`;
+    const pressed = String.raw`\.aui-toolbar-button:active:not\(:disabled, \.aui-toolbar-overflow-trigger\)`;
+    assert.match(css, new RegExp(String.raw`\n    ${shared}:has\(> ${pressed}, > \.aui-toolbar-persistent-mount > \.aui-toolbar-persistent > ${pressed}\) \{\n        scale: 1\.12;\n        background: var\(--aui-bar-pressed-fill\);\n    \}`));
+    assert.match(css, new RegExp(String.raw`\n    ${shared} \.aui-toolbar-button:active:not\(:disabled\),\n    \.aui-toolbar-host > \.aui-toolbar-bottom:has\([^{]*\) \.aui-toolbar-button:active:not\(:disabled\) \{ scale: none; \}`));
+});
