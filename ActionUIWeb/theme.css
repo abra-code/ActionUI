@@ -1388,6 +1388,28 @@
     color: #ffffff;
 }
 .aui-menu-item-destructive:hover { background: var(--aui-color-red); color: #ffffff; }
+/* A check item (MenuItems.js, a Toggle in a menu): a check mark at the leading edge while it is on. A menu with one makes
+   room for the mark in every row. The desktop metrics are not measured on macOS. */
+.aui-menu-item-check { position: relative; }
+.aui-menu-check {
+    position: absolute;
+    inset-inline-start: 8px;
+    top: 50%;
+    width: 10px;
+    height: 5px;
+    margin-top: -5px;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: rotate(-45deg);
+    visibility: hidden;
+}
+.aui-menu-item-check[aria-checked="true"] > .aui-menu-check { visibility: visible; }
+.aui-menu-items:has(> .aui-menu-item-check) > .aui-menu-item,
+.aui-menu-items:has(> .aui-menu-item-check) > .aui-menu-section > .aui-menu-item,
+.aui-menu-items:has(> .aui-menu-section > .aui-menu-item-check) > .aui-menu-item,
+.aui-menu-items:has(> .aui-menu-section > .aui-menu-item-check) > .aui-menu-section > .aui-menu-item {
+    padding-inline-start: 24px;
+}
 /* A contextMenu host (Helpers/ContextMenuModifier.js): suppress the platform's own
    long-press behaviour so only our menu appears. -webkit-touch-callout:none kills iOS
    Safari's long-press callout (Save Image / Copy / link preview); user-select:none kills
@@ -1776,6 +1798,21 @@
         width: 32px;
         text-align: center;
         transform: translateY(-50%);
+    }
+    /* A menu with a check item moves its titles and section headers 16 and its icons 15 toward the end, the mark centered
+       27 from the edge; the header row of a submenu stays (iOS 27.2: Nav.menuToggleProbe, Nav.menuToggleSectProbe). */
+    .aui-menu-items.aui-menu-phone:is(:has(> .aui-menu-item-check), :has(> .aui-menu-section > .aui-menu-item-check)) {
+        & > .aui-menu-item,
+        & > .aui-menu-section > .aui-menu-item,
+        & > .aui-menu-section > .aui-menu-section-header { padding-inline-start: 43px; }
+        & > .aui-menu-item:has(> .aui-symbol),
+        & > .aui-menu-section > .aui-menu-item:has(> .aui-symbol),
+        &.aui-menu-titles-aligned > .aui-menu-item,
+        &.aui-menu-titles-aligned > .aui-menu-section > .aui-menu-item { padding-inline-start: 79px; }
+        & > .aui-menu-item > .aui-symbol,
+        & > .aui-menu-section > .aui-menu-item > .aui-symbol { inset-inline-start: 38px; }
+        & > .aui-menu-item > .aui-menu-check,
+        & > .aui-menu-section > .aui-menu-item > .aui-menu-check { inset-inline-start: 22px; }
     }
     /* A context menu dims the screen behind it (iOS 27.2: Nav.ctxProbe, white drawn as 204). */
     .aui-context-menu.aui-menu-phone::backdrop { background: rgba(0, 0, 0, 0.2); }

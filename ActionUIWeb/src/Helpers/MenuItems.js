@@ -20,6 +20,7 @@ function menuItemKind(child) {
         case "Divider": return "divider";
         case "Section": return "section";
         case "Menu": return "submenu";
+        case "Toggle": return "check";
         default: return "other";
     }
 }
@@ -82,6 +83,8 @@ export function buildMenuChildNodes(child, ctx, dismiss) {
         }
         case "submenu":
             return buildSubmenu(child, ctx, dismiss);
+        case "check":
+            return [buildCheckItem(child, ctx, dismiss)];
         default: {
             ctx.logger.log(`Menu child '${child.type}' is not a menu item; showing a plain label`, "warning");
             const props = child.properties ?? {};
@@ -194,6 +197,58 @@ function buildSubmenu(child, ctx, dismiss) {
         buildMenuChildNodes(nested, ctx, closeAll).forEach((node) => panel.appendChild(node));
     }
     return [row, panel];
+}
+
+// A Toggle inside a menu: a row with its title and a check mark while it is on, as on Apple, Linux and Android. Choosing
+// it closes the menu, flips the value and fires its actionID with { isOn }, as a Toggle drawn as a control does. Its value
+// is bound to its id, so a host reads and sets it as for any Toggle. Every row of a menu with a check item makes room
+// for the mark (theme.css).
+let warnedTemplateCheck = false;
+function buildCheckItem(child, ctx, dismiss) {
+    const props = child.properties ?? {};
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "aui-menu-item aui-menu-item-check";
+    item.setAttribute("role", "menuitemcheckbox");
+    const mark = document.createElement("span");
+    mark.className = "aui-menu-check";
+    mark.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    text.textContent = typeof props.title === "string" ? props.title : "";
+    item.append(mark, text);
+
+    // In a template row the value is a reference to a row cell, which the web reads only for a Toggle drawn as a control.
+    if (ctx.templateContext && !warnedTemplateCheck) {
+        warnedTemplateCheck = true;
+        ctx.logger.log("A Toggle in a menu in a template row is shown off and does not change on the web", "warning");
+    }
+    let isOn = !ctx.templateContext && props.isOn === true;
+    const show = () => item.setAttribute("aria-checked", String(isOn));
+    show();
+    const dispatchValueChange = () => {
+        if (typeof props.valueChangeActionID === "string") {
+            ctx.model.dispatchAction(props.valueChangeActionID, child.id, 0, null, ctx.origin);
+        }
+    };
+    if (child.id > 0 && !ctx.templateContext) {
+        // The id on the row lets the model find it, so removing the menu drops this binding and a reused id is refused.
+        item.dataset.auiId = String(child.id);
+        ctx.model.bind(child.id, {
+            getValue: () => isOn,
+            setValue: (value) => { isOn = Boolean(value); show(); dispatchValueChange(); },
+        });
+    }
+    item.addEventListener("click", () => {
+        dismiss();
+        if (ctx.templateContext) return;
+        isOn = !isOn;
+        show();
+        dispatchValueChange();
+        if (typeof props.actionID === "string") {
+            ctx.model.dispatchAction(props.actionID, child.id, 0, { isOn }, ctx.origin);
+        }
+    });
+    return item;
 }
 
 // An action item: the button's title (+ icon through the shared glyph seam); a

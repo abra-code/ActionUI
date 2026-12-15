@@ -456,3 +456,62 @@ test("on a desktop the pointer reaching the submenu after crossing another row k
 test("on a phone the faded rows of the menu take no taps while a submenu is open", () => {
     assert.match(css, /> \.aui-menu-section > :not\(\.aui-menu-submenu\) \{\n {8}opacity: 0\.5;\n {8}pointer-events: none;/);
 });
+// A Menu with a Toggle that is on, one that is off and a Button, built with a model that records its dispatches.
+function openWithChecks() {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    const dispatched = [];
+    model.dispatchAction = (...args) => dispatched.push(args);
+    const element = ActionUIElement.fromObject({ type: "Menu", id: 1, properties: { title: "Filter" }, children: [
+        { type: "Toggle", id: 3, properties: { title: "Show Hidden", isOn: true, actionID: "hidden", valueChangeActionID: "changed" } },
+        { type: "Toggle", id: 4, properties: { title: "Group by Kind" } },
+        item(5, "Refresh"),
+    ] }, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const menu = buildElementView(element, ctx);
+    find(menu, "aui-menu-trigger").fire("click");
+    const panel = find(menu, "aui-menu-items");
+    return { model, dispatched, panel, rows: panel.children };
+}
+
+test("a Toggle in a menu is a check item, its mark shown while it is on", () => {
+    const { rows } = openWithChecks();
+    assert.equal(rows[0].getAttribute("role"), "menuitemcheckbox");
+    assert.equal(rows[0].getAttribute("aria-checked"), "true");
+    assert.equal(rows[1].getAttribute("aria-checked"), "false", "isOn defaults to off");
+    assert.ok(rows[0].children[0].classList.contains("aui-menu-check"));
+    assert.ok(!rows[2].classList.contains("aui-menu-item-check"), "a Button stays an action item");
+});
+
+test("choosing a check item closes the menu, flips it and fires its actions with isOn", () => {
+    const { model, dispatched, panel, rows } = openWithChecks();
+    rows[0].fire("click");
+    assert.ok(!panel.classList.contains("is-open"));
+    assert.equal(rows[0].getAttribute("aria-checked"), "false");
+    assert.equal(model.getElementValue(3), false);
+    assert.deepEqual(dispatched.map((d) => [d[0], d[1], d[3]]), [["changed", 3, null], ["hidden", 3, { isOn: false }]]);
+});
+
+test("a host sets and reads the value of a check item by its id", () => {
+    const { model, dispatched, rows } = openWithChecks();
+    model.setElementValue(4, 0, true);
+    assert.equal(rows[1].getAttribute("aria-checked"), "true");
+    assert.equal(model.getElementValue(4), true);
+    model.setElementValue(3, 0, false);
+    assert.equal(rows[0].getAttribute("aria-checked"), "false");
+    assert.deepEqual(dispatched.map((d) => d[0]), ["changed"], "a set value fires valueChangeActionID only");
+    // The row carries its id, so removing the menu finds it and drops the binding.
+    assert.equal(rows[0].dataset.auiId, "3");
+});
+
+test("a menu with a check item makes room for the mark in every row: 16 more on a phone, as iOS", () => {
+    assert.ok(css.includes(".aui-menu-items:has(> .aui-menu-item-check) > .aui-menu-item,"));
+    assert.ok(css.includes('.aui-menu-item-check[aria-checked="true"] > .aui-menu-check { visibility: visible; }'));
+    const start = css.indexOf("    .aui-menu-items.aui-menu-phone:is(:has(> .aui-menu-item-check), :has(> .aui-menu-section > .aui-menu-item-check)) {");
+    assert.ok(start > 0);
+    const rules = css.slice(start, css.indexOf("\n    }\n", start));
+    assert.match(rules, /& > \.aui-menu-section > \.aui-menu-item,\n {8}& > \.aui-menu-section > \.aui-menu-section-header \{ padding-inline-start: 43px; \}/);
+    assert.match(rules, /&\.aui-menu-titles-aligned > \.aui-menu-section > \.aui-menu-item \{ padding-inline-start: 79px; \}/);
+    assert.match(rules, /> \.aui-symbol \{ inset-inline-start: 38px; \}/);
+    assert.match(rules, /& > \.aui-menu-section > \.aui-menu-item > \.aui-menu-check \{ inset-inline-start: 22px; \}/);
+});
