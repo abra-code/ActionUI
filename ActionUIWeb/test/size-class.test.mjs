@@ -256,3 +256,12 @@ test("a Toggle in a phone bar is a capsule button with an accent pill when on", 
     assert.match(css, /& \.aui-toggle\.aui-toggle-default\.aui-chrome-item:where\(:not\(\.aui-toolbar-overflow-items \*\)\) > \.aui-toggle-title \{ padding: 0 7px; \}/);
     assert.match(css, /& \.aui-toggle\.aui-toggle-default\.aui-chrome-item:where\(:not\(\.aui-toolbar-overflow-items \*\)\) \{[^}]*margin-inline: 4px;[^}]*border: none;[^}]*background: none;/);
 });
+
+// A disabled Menu was drawn at full strength everywhere. It now dims as a disabled Button does, and in a phone bar it
+// grays its label inside a whole capsule, as a disabled bar Button does (iOS 27.2: Nav.rvEdgeMenuProbe).
+test("a disabled Menu dims, and in a phone bar grays its label", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n\.aui-menu-trigger:disabled \{ opacity: 0\.4; cursor: default; \}\n/);
+    assert.match(css, /\n\.aui-menu-trigger:where\(:not\(:disabled\)\):hover \{/);
+    assert.match(css, /\n {4}\.aui-toolbar-host > \.aui-toolbar-bar \.aui-menu\.aui-chrome-item > \.aui-menu-trigger:disabled \{ opacity: 1; color: color-mix\(in srgb, var\(--aui-color-primary\) 34%, var\(--aui-background\)\); \}\n/);
+});
