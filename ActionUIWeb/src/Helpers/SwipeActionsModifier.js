@@ -126,6 +126,8 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         startX = event.clientX;
         baseOffset = currentOffset;
         dragging = false;
+        // A drag that ended without pointerup or pointercancel (the capture lost) must not keep the row unpressed.
+        wrapper.classList.remove("aui-swipe-dragging");
         // Set inline/stacked from the row height first, then measure (the layout changes the
         // panel widths), all before the actions are revealed by the drag.
         applyLayout();
@@ -139,6 +141,8 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         if (event.pointerType === "mouse" && (event.buttons & 1) === 0) return;
         const dx = event.clientX - startX;
         if (!dragging && Math.abs(dx) < DRAG_SLOP) return;
+        // A dragged row is not pressed: as on iOS it drops its pressed look once it moves (theme.css).
+        if (!dragging) wrapper.classList.add("aui-swipe-dragging");
         dragging = true;
         draggedThisGesture = true;
         content.style.transition = "none";
@@ -151,6 +155,7 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         content.releasePointerCapture?.(event.pointerId);
         if (!dragging) return; // a tap, not a swipe - leave the row as-is
         dragging = false;
+        wrapper.classList.remove("aui-swipe-dragging");
         const { target, fire: which } = swipeSettleTarget(currentOffset, {
             leadingWidth: leadW, trailingWidth: trailW, rowWidth: rowW, leadingFull, trailingFull,
         });

@@ -10,6 +10,7 @@
 
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { installDom, makeElement, makeLogger } from "./dom-stub.mjs";
 import { wrapWithSwipeActions, swipeSettleTarget, swipeEdge, swipeIsStacked } from "../src/Helpers/SwipeActionsModifier.js";
 import { ActionUIElement } from "../src/Common/ActionUIElement.js";
@@ -114,4 +115,33 @@ test("tapping a revealed action dispatches that Button's own actionID (viewID = 
     });
     trailingPanel.children[0].fire("click", { stopPropagation() {} });
     assert.deepEqual(dispatched.map((args) => args.slice(0, 2)), [["row.delete", 4]]);
+});
+
+test("a dragged swipe row is marked while it moves, so it drops the pressed row look, and unmarked on release", () => {
+    const { wrapped } = wired({
+        properties: { text: "Row" },
+        swipeActions: [{ type: "Button", id: 4, properties: { title: "Delete", actionID: "row.delete" } }],
+    });
+    const content = wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+    const dragging = () => wrapped.classList.contains("aui-swipe-dragging");
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 200 });
+    content.fire("pointermove", { pointerType: "touch", pointerId: 1, clientX: 198 });
+    assert.equal(dragging(), false, "a move inside the slop is still a press");
+    content.fire("pointermove", { pointerType: "touch", pointerId: 1, clientX: 150 });
+    assert.equal(dragging(), true);
+    content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 150 });
+    assert.equal(dragging(), false);
+    // A drag that never sees pointerup (the capture lost) is unmarked by the next press.
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 200 });
+    content.fire("pointermove", { pointerType: "touch", pointerId: 2, clientX: 150 });
+    assert.equal(dragging(), true);
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 3, clientX: 200 });
+    assert.equal(dragging(), false, "a new press is a press, not a drag");
+});
+
+test("a pressed phone List swipe row is gray only while it is not dragged", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const rule = css.slice(css.indexOf("/* A pressed row is as a selected one (iOS 27.2: Nav.rowPressProbe"));
+    assert.equal(rule.slice(0, 2000).match(/> \.aui-swipe-row:not\(\.aui-swipe-dragging\) > \.aui-swipe-content > /g)?.length, 3);
+    assert.equal(rule.slice(0, 2000).match(/> \.aui-swipe-row > \.aui-swipe-content > /g), null);
 });
