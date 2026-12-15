@@ -26,7 +26,8 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction, registerElementPropertyApplier } from "../Common/ModifierResolver.js";
+import { markHandlesAction, refreshExpansion, registerElementPropertyApplier } from "../Common/ModifierResolver.js";
+import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 
 // The macOS-valid styles (the web's default skin is macOS-flavored). "wheel" is
 // iOS/visionOS-only, so it warns here as it does on macOS.
@@ -326,9 +327,37 @@ function buildSegmented(element, properties, ctx, items, initial) {
         label.className = "aui-field-label";
         label.textContent = properties.title;
         wrapper.append(label, group);
+        fillWidth(wrapper);
         return wrapper;
     }
+    fillWidth(group);
     return group;
+}
+
+// On a phone a segmented Picker fills the width it is offered, as iOS draws it (measured on iOS 27.2:
+// List.segBareProbe, in a VStack, an HStack, a Form row and a padded one), and its title is not shown (theme.css);
+// on a desktop it keeps its own width, as on macOS 27. The Picker's outer element (its labeled field when titled)
+// expands then. Returns whether that changed.
+function fillWidth(outer) {
+    const fills = isCompactWidth();
+    const changed = outer.classList.contains("aui-expands-w") !== fills;
+    outer.classList.toggle("aui-expands-w", fills);
+    watchWidth();
+    return changed;
+}
+let watchingWidth = false;
+function watchWidth() {
+    if (watchingWidth) return;
+    watchingWidth = true;
+    onCompactWidthChange(() => {
+        const refresh = new Set();
+        for (const group of document.querySelectorAll?.(".aui-picker-segmented") ?? []) {
+            const parent = group.parentNode;
+            const outer = parent?.classList?.contains("aui-labeled-field") ? parent : group;
+            if (fillWidth(outer) && outer.parentNode) refresh.add(outer.parentNode);
+        }
+        for (const container of refresh) refreshExpansion(container);
+    });
 }
 
 function makeOptGroup(label) {

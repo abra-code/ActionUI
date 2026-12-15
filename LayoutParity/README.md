@@ -23,4 +23,6 @@ After adding a fixture, or when a new macOS changes SwiftUI's layout, record the
 ACTIONUI_LAYOUT_RECORD=1 swift test --filter ActionUITests.LayoutParityTests
 ```
 
-The iOS recording comes from the same test on the iOS simulator, which xcodebuild runs with the variable as `TEST_RUNNER_ACTIONUI_LAYOUT_RECORD=1`.
+The iOS recording comes from the same test on the iOS simulator, which xcodebuild runs with the variable as `TEST_RUNNER_ACTIONUI_LAYOUT_RECORD=1`. It writes every fixture: keep only the new recordings and check that the others did not change.
+
+The TabView fixtures have no iOS recording: on iOS a TabView keeps the simulator's screen insets (the camera housing at the top, the tab bar and the home indicator at the bottom), so their frames depend on the device model. A fixture with no iOS recording is skipped on iOS, by the web's phone run and by Android.

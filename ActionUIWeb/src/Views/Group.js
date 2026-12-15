@@ -29,26 +29,46 @@ register("Group", {
     validateProperties: (properties) => properties,
 
     buildView: (element, properties, ctx) => {
+        // Among a List's children, or in a Section that gives the List its rows (Section.js passes the List's rows on
+        // only then), its children are the List's own rows, each selectable by its id, with nothing between them and
+        // the rows around it (measured on iOS 27.2: List.groupSelect; Android, Linux and Windows do the same). A
+        // Section or a Group in it is the List's too: it learns the List as its parent through this one. Its node holds
+        // them and draws nothing (theme.css), as a Section's does. Anywhere else, a Section in it is laid out in the
+        // Group's place, not as rows of a List around it.
+        const listRows = (ctx.viewParentType === "List" || ctx.viewParentType === "Section") && typeof ctx.listRows === "function"
+            ? ctx.listRows : null;
+        if (!listRows) ctx.listRows = undefined;
         const node = document.createElement("div");
-        node.className = "aui-group";
+        node.className = listRows ? "aui-list-rows aui-list-group" : "aui-group";
         // SwiftUI applies a Group's padding and frame to each child, which then sits in the parent's layout (measured
         // on macOS: group-padding-per-child, group-frame-per-child), so each child gets its own frame box with them,
         // a child the host inserts later too (the binding's wrap). The runtime paint and effect appliers reach every
         // box (auiPaintsChildren), and the Group's tap, hover, drop, help and context menu are wired on each box
         // (applyViewModifiers, then node.auiWireChild for a child inserted later), as SwiftUI makes each child a target.
-        if (!needsFrameBox(properties)) {
+        // In a List, the row holds the child's box.
+        const framed = needsFrameBox(properties);
+        if (!framed && !listRows) {
             buildFlatChildren(node, element, ctx);
             return node;
         }
-        const wrap = (child) => {
+        const boxed = (child) => {
             const box = wrapWithFrameBox(child, node, properties, ctx.logger);
             delete node.auiFrameBox;
             // An EmptyView stays empty in its box, as buildElementView marks a framed one.
             if (child.classList.contains("aui-empty") || child.classList.contains("aui-wraps-empty")) box.classList.add("aui-wraps-empty");
             node.auiWireChild?.(box);
+            box.auiBoxOfGroup = node;
             return box;
         };
-        node.auiPaintsChildren = true;
+        const wrap = (child, id) => {
+            const view = framed ? boxed(child) : child;
+            return listRows ? listRows(view, id) : view;
+        };
+        if (framed) {
+            node.auiPaintsChildren = true;
+            // In a List the boxes are in the rows (ModifierResolver paints and wires them).
+            if (listRows) node.auiChildBoxes = () => [...node.children].flatMap((row) => [...(row.children ?? [])].filter((child) => child.auiBoxOfGroup === node));
+        }
         buildFlatChildren(node, element, ctx, { wrap });
         return node;
     },

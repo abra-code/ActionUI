@@ -20,8 +20,9 @@
 // the web idiom for a context menu: the native `contextmenu` event (right-click) plus a
 // long-press on touch.
 
-import { buildMenuChildNodes } from "./MenuItems.js";
-import { makeFloatingPanel } from "./PopoverPlacement.js";
+import { buildMenuChildNodes, markPhoneMenu, menuRows } from "./MenuItems.js";
+import { isCompactWidth } from "./Modality.js";
+import { makeFloatingPanel, pressIsSwallowed } from "./PopoverPlacement.js";
 import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces.js";
 
 const LONG_PRESS_MS = 500; // touch hold to open (the platform long-press convention)
@@ -67,9 +68,16 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         // The panel joins the window only when it opens (showHere), as a popover's does: added
         // here, at build time, each rebuilt template row would leave one more behind.
         owner.auiContextMenu = menu;
+        // The model finds the panel by this class when it removes the view (ActionUIModel.collectMountedIds). A target
+        // is not always the owner: a frame box or a child box of a Group holds the listeners, the view holds the panel.
+        owner.classList.add("aui-context-menu-owner");
     }
 
-    const controller = makeFloatingPanel(menu.panel, node, { containmentRoots: [node] });
+    // On a phone the menu opens as an iOS context menu: centered on the screen below the view, with the phone menu look.
+    const controller = makeFloatingPanel(menu.panel, node, {
+        containmentRoots: [node],
+        side: () => (isCompactWidth() ? "centered-below" : "below"),
+    });
     // Shows the panel at this target, closing it first where another target opened it.
     const showHere = () => {
         // A long press can outlive its target (a template row rebuilt during the hold). Opened
@@ -81,6 +89,7 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         if (!menu.panel.parentNode) (ctx.model.overlayNode ?? ctx.model.rootNode ?? document.body).appendChild(menu.panel);
         trackPresentedSurface(ctx.model, node, menu.panel, () => menu.current?.close());
         menu.current = controller;
+        markPhoneMenu(menu.panel, menuRows(menu.panel));
         controller.show();
     };
 
@@ -122,6 +131,7 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         cancelPress();
         if (fromSurfaceWithin(event, node)) return; // a hold in an open menu or popover at the root
         if (event.auiContextMenuTaken) return; // an inner view's menu answers this hold
+        if (pressIsSwallowed()) return; // the touch closed an open panel, and does nothing else
         event.auiContextMenuTaken = true;
         pressTimer = setTimeout(() => { pressTimer = null; showHere(); }, LONG_PRESS_MS);
     }, { passive: true });

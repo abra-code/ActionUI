@@ -48,6 +48,7 @@
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { allows } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
+import { markGreedy } from "../Common/ModifierResolver.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { NAV_PUSH_EVENT } from "./NavigationLink.js";
 import { registerNavigationHistory } from "../Helpers/NavigationHistory.js";
@@ -156,6 +157,9 @@ register("NavigationStack", {
             if (header) rootPane.appendChild(header);
             const listBox = document.createElement("div");
             listBox.className = "aui-list";
+            // It fills the pane as a List built through the registry does (macOS and iOS: the List fills the stack's
+            // screen, its grouped background to the bottom on a phone): it is greedy, in the body the normal form has.
+            markGreedy(listBox, "List", content.properties ?? {});
             listBox.setAttribute("role", "listbox");
             for (const child of selectableChildren) {
                 const row = document.createElement("div");
@@ -190,7 +194,10 @@ register("NavigationStack", {
             // there are persistent items, and is a pass-through when there are none.
             const mountedList = attachPersistentToolbarMounts(listBox, persistentSlots);
             rootMounts = mountedList.mounts;
-            rootPane.appendChild(mountedList.node);
+            const listBody = document.createElement("div");
+            listBody.className = "aui-nav-stack-body";
+            listBody.appendChild(mountedList.node);
+            rootPane.appendChild(listBody);
         } else {
             // Normal form: the content is built through the registry, so its own
             // `navigationTitle`/`toolbar` renders as chrome (ToolbarHelper) — the

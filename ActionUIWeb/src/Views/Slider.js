@@ -89,6 +89,12 @@ register("Slider", {
         input.step = (typeof properties.step === "number" && properties.step > 0)
             ? String(properties.step) : "any";
         input.value = String(clamp(initial, min, max));
+        // The position as a fraction of the range, for the filled part of the phone track (theme.css).
+        const showFraction = () => {
+            const fraction = max > min ? (clamp(Number(input.value), min, max) - min) / (max - min) : 0;
+            input.style.setProperty("--aui-slider-fraction", String(fraction));
+        };
+        showFraction();
 
         const dispatchValueChange = () => {
             if (typeof properties.valueChangeActionID === "string") {
@@ -99,7 +105,10 @@ register("Slider", {
         markHandlesAction(input);
         // `input` fires on every position change during a drag (SwiftUI's binding
         // set); `change` would only fire on release.
-        input.addEventListener("input", dispatchValueChange);
+        input.addEventListener("input", () => {
+            showFraction();
+            dispatchValueChange();
+        });
 
         if (element.id > 0) {
             ctx.model.bind(element.id, {
@@ -107,6 +116,7 @@ register("Slider", {
                 setValue: (value) => {
                     const n = Number(value);
                     input.value = String(clamp(Number.isFinite(n) ? n : initial, min, max));
+                    showFraction();
                     dispatchValueChange();
                 },
             });

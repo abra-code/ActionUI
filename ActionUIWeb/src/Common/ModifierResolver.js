@@ -36,7 +36,7 @@
 
 import { HOST_ORIGIN } from "./TrustPolicy.js";
 import { StackAxis } from "./StackAxis.js";
-import { isCompactWidth } from "../Helpers/Modality.js";
+import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
 import { fromSurfaceWithin } from "../Helpers/PresentationSurfaces.js";
 import { applyIgnoresSafeArea } from "../Helpers/SafeAreaModifier.js";
@@ -303,6 +303,47 @@ function containerActionDisabled(node) {
     return node?.closest?.(".aui-disabled, .aui-disabled-inherited") != null;
 }
 
+// SwiftUI's `disabled` reaches the view's whole subtree: every control in a disabled VStack or Form is disabled and
+// drawn dimmed (seen on macOS 27: Buttons and a Toggle under a disabled VStack), and a view inside a
+// disabled one stays disabled whatever its own `disabled` says. The web disabled only the first control it found,
+// which for a container was its first child's: the rest stayed live to the keyboard and looked enabled.
+// Every control at or under the node is disabled natively (which also gives it its own :disabled look), and marked,
+// so turning it off again releases only the controls this disabled, and only once no disabled view is above them: a
+// control disabled on its own, or one its view keeps disabled (a Stepper's button at its bound), keeps its state.
+// Content added under a disabled view later (new List rows) is not reached; the mouse is still kept out of it by
+// `.aui-disabled { pointer-events: none }`.
+const DISABLE_CONTROLS = "button, input, textarea, select";
+function applyDisabled(node, on) {
+    node.classList.toggle("aui-disabled", on);
+    syncDisabledControls(node, on);
+}
+
+// The controls at or under `node` follow a disabled state set on it (its own, or an inherited one: a sheet's or a
+// popover's content under a disabled presenter, PresentationModifier.js).
+export function syncDisabledControls(node, on) {
+    const controls = [...("disabled" in node ? [node] : []), ...(node.querySelectorAll?.(DISABLE_CONTROLS) ?? [])];
+    for (const control of controls) {
+        if (on) {
+            if (!control.disabled) {
+                control.disabled = true;
+                control.auiDisabledByView = true;
+            }
+        } else if (control.auiDisabledByView && !containerActionDisabled(control)) {
+            control.disabled = false;
+            delete control.auiDisabledByView;
+        }
+    }
+}
+
+// For a view that sets one of its own controls' `disabled` after it is built (a Stepper's button at its bound): its
+// `false` does not lift a disabled ancestor's state, and its `true` is not lifted when that ancestor is enabled.
+export function setOwnDisabled(control, on) {
+    const byView = !on && containerActionDisabled(control);
+    control.disabled = on || byView;
+    if (byView) control.auiDisabledByView = true;
+    else delete control.auiDisabledByView;
+}
+
 // Per-property appliers for runtime `setElementProperty` mutations — each sets ONE
 // visual View property on an already-mounted node, bidirectionally (so a host can
 // turn a property on AND off). Deliberately surgical (not a re-run of
@@ -311,6 +352,7 @@ function containerActionDisabled(node) {
 // animatable / host-driven visual properties; properties read inside an element's
 // buildView (Text `text`, Button `title`, ...) are not here — those are the value
 // bridge's job. Each applier resets to the CSS default when the value is absent.
+const TEXT_ALIGN = { leading: "start", center: "center", trailing: "end" };
 const PROPERTY_APPLIERS = {
     // Opacity, scale and rotation come after the background and the clip on Apple, so with a
     // frame box they apply to the box (its padding and background fade and turn with the element).
@@ -356,14 +398,11 @@ const PROPERTY_APPLIERS = {
     help: (node, value) => {
         for (const target of paintTargets(node)) target.title = typeof value === "string" ? value : "";
     },
-    disabled: (node, value) => {
-        const on = value === true;
-        node.classList.toggle("aui-disabled", on);
-        if ("disabled" in node) node.disabled = on;
-        const control = node.querySelector?.("button, input, textarea, select");
-        if (control) control.disabled = on;
-    },
+    disabled: (node, value) => applyDisabled(node, value === true),
     foregroundStyle: (node, value, logger) => { node.style.color = resolveColor(value, logger) ?? ""; },
+    // How a view's wrapped lines align, down its whole subtree (SwiftUI's environment value; CSS text-align inherits the
+    // same way): leading and trailing follow the writing direction.
+    multilineTextAlignment: (node, value) => { node.style.textAlign = TEXT_ALIGN[value] ?? ""; },
     background: (node, value, logger) => {
         for (const target of paintTargets(node)) target.style.backgroundColor = resolveColor(value, logger) ?? "";
     },
@@ -385,9 +424,9 @@ const PROPERTY_APPLIERS = {
 };
 
 // The nodes a runtime paint or effect goes on: the frame box when there is one, else the element; for a framed Group,
-// the frame box of each child (Group.js), which carries the Group's padding, frame and paint.
+// the frame box of each child (Group.js), which carries the Group's padding, frame and paint; in a List, in the rows.
 function paintTargets(node) {
-    if (node.auiPaintsChildren) return [...node.children];
+    if (node.auiPaintsChildren) return node.auiChildBoxes?.() ?? [...node.children];
     return [node.auiFrameBox ?? node];
 }
 
@@ -556,6 +595,62 @@ export function markGreedy(node, type, properties) {
     if (greedyHeight) node.classList.add("aui-expands-h");
 }
 
+// A LabeledContent's box of several views outside a Form (LabeledContent.js) lays them out as the LabeledContent laid
+// them out before it had the box: without the even shares of an HStack (measured on macOS 27 for the LabeledContent;
+// unmeasured for its views among themselves). A Form row's box is the Form's content cell and shares as an HStack.
+const OWN_LABELED_BODY = (node) => node.classList.contains("aui-labeled-content-body") && node.classList.contains("aui-default-spacing");
+
+// A ContentUnavailableView is at most 400 wide on macOS, the cap of frame(maxWidth: 400), so its stack and frame box stop
+// at it; on a phone it fills the width with no cap and shares a row evenly (measured on iOS:
+// contentunavailable-width-1000, 500 of 1000 beside a Color).
+export function capContentUnavailable(node) {
+    const { w, ...rest } = node.auiExtent ?? {};
+    if (isCompactWidth()) {
+        node.style.maxWidth = "";
+        node.auiExtent = rest;
+    } else {
+        node.style.maxWidth = "min(400px, 100%)";
+        node.auiExtent = { ...rest, w: { kind: "cap", value: 400 } };
+    }
+}
+
+// A GroupBox card's padding across each axis, which its extent pass adds to its children's (theme.css): 5 on each side
+// on macOS; 16 on a phone, where a titled box holds the title above the content and the card has none at its top.
+export function groupBoxCardInset(titled) {
+    if (!isCompactWidth()) return { w: 10, h: 10 };
+    return { w: 32, h: titled ? 16 : 32 };
+}
+const hasGroupBoxTitle = (box) => [...(box?.children ?? [])].some((child) => child.classList?.contains("aui-groupbox-title"));
+
+// What the size class decides is decided again when it changes (a phone turned, a browser window resized across the
+// compact width, a host choosing a class): a Form fills its proposal only on a phone, a LabeledContent and a titled
+// GroupBox fill the width only there, a GroupBox card's padding differs, so their extent passes run again, and their parents' after them (refreshExpansion).
+function relayoutForSizeClass() {
+    const compact = isCompactWidth();
+    for (const form of document.querySelectorAll?.(".aui-form") ?? []) {
+        form.classList.toggle("aui-expands-w", compact);
+        form.classList.toggle("aui-expands-h", compact);
+        refreshExpansion(form);
+    }
+    // Not a Chart's placeholder, which borrows the view and takes its cap off (Chart.js).
+    for (const unavailable of document.querySelectorAll?.(".aui-content-unavailable.aui-cap-width") ?? []) {
+        capContentUnavailable(unavailable);
+        refreshExpansion(unavailable.parentNode);
+    }
+    for (const card of document.querySelectorAll?.(".aui-groupbox-card") ?? []) {
+        const box = card.parentNode;
+        const titled = hasGroupBoxTitle(box);
+        if (card.auiPass) card.auiPass.inset = groupBoxCardInset(titled);
+        box?.classList?.toggle("aui-expands-w", compact && titled);
+        refreshExpansion(card);
+    }
+    for (const labeled of document.querySelectorAll?.(".aui-labeled-content") ?? []) {
+        labeled.classList.toggle("aui-expands-w", compact);
+        refreshExpansion(labeled);
+    }
+}
+onCompactWidthChange(relayoutForSizeClass);
+
 // A ScrollView takes its content's size across its axis (measured on macOS: scrollview-vertical-in-hstack hugs its
 // 100-wide content, scrollview-vertical-expanding-content fills beside a fixed view because its content fills), so
 // it expands across when its content does. Called by ScrollView.js once the content is built, and again by
@@ -584,13 +679,20 @@ export function markReaderContent(reader, content, place) {
     if (height && !content.classList.contains("aui-cap-height")) content.style.alignSelf = "stretch";
 }
 
-function greedyAxes(type, properties) {
+function greedyAxes(type, properties, node = null) {
     if (GREEDY_BOTH.has(type)) return [true, true];
     if (GREEDY_WIDTH.has(type)) return [true, false];
     if (GREEDY_HEIGHT.has(type)) return [false, true];
-    // A Form fills the width on a phone, an iOS inset-grouped list; on macOS it hugs its rows unless one fills (measured
-    // on macOS 27, form-rows-hug), as a VStack does (placeFormRows).
-    if (type === "Form") return [isCompactWidth(), false];
+    // A Form fills its proposal on a phone, an iOS inset-grouped list that scrolls (measured on iOS: form-rows-hug, a Form
+    // and a Color in a VStack 200 tall are 100 and 100); on macOS it hugs its rows unless one fills (measured on macOS
+    // 27, form-rows-hug), as a VStack does (placeFormRows).
+    if (type === "Form") return [isCompactWidth(), isCompactWidth()];
+    // A LabeledContent fills the width on a phone, its content at the trailing edge (measured on iOS:
+    // labeledcontent-hugs-in-vstack); on macOS it hugs its title and content.
+    if (type === "LabeledContent") return [isCompactWidth(), false];
+    // A titled GroupBox fills the width on a phone, so it takes an even share of an HStack (measured on iOS:
+    // groupbox-titled-in-hstack, 150 of 300 beside a Color); an untitled one hugs its content, as on macOS.
+    if (type === "GroupBox") return [isCompactWidth() && (typeof properties.title === "string" || hasGroupBoxTitle(node)), false];
     if (type === "ProgressView") {
         // A bar fills the width; SwiftUI's automatic style draws a spinner of its content size
         // (62 x 53 with a title, measured on macOS 27) while there is no progress.
@@ -627,11 +729,28 @@ export function expansionOf(child, parentAxis) {
         return [parentAxis === StackAxis.Vertical, parentAxis === StackAxis.Horizontal];
     }
     const shape = c.contains("aui-shape");
+    // A Divider behind padding or an overlay or background view fills across its stack too (macOS 27: a padded one
+    // spans its VStack, a background colors the line across it).
+    const across = parentAxis !== null && dividerFillsAcross(child, parentAxis);
     const width = (shape && !child.style.width) || c.contains("aui-fill-width") || c.contains("aui-cap-width")
-        || c.contains("aui-expands-w");
+        || c.contains("aui-expands-w") || (across && parentAxis === StackAxis.Vertical);
     const height = (shape && !child.style.height) || c.contains("aui-fill-height") || c.contains("aui-cap-height")
-        || c.contains("aui-expands-h");
+        || c.contains("aui-expands-h") || (across && parentAxis === StackAxis.Horizontal);
     return [width, height];
+}
+
+// Whether `child` shows a Divider that fills across a stack of `parentAxis`: the Divider in an overlay or background
+// view's wrapper, or in a frame box that sets no width (in a VStack; no height in an HStack) of its own, or both.
+function dividerFillsAcross(child, parentAxis) {
+    let node = child;
+    if (node.classList?.contains("aui-decorated")) node = node.auiCarrier;
+    if (node && node !== child && node.classList?.contains("aui-divider")) return true;
+    if (!node?.classList?.contains("aui-frame-box")) return false;
+    const { content, properties = {} } = node.auiBoxPass ?? {};
+    if (!content?.classList?.contains("aui-divider")) return false;
+    const frame = typeof properties.frame === "object" && properties.frame !== null ? properties.frame : {};
+    const sizes = parentAxis === StackAxis.Vertical ? [frame.width, frame.maxWidth] : [frame.height, frame.maxHeight];
+    return sizes.every((size) => size === undefined);
 }
 
 // A stack or ZStack expands in an axis when one of its children does, as in SwiftUI (a VStack
@@ -678,14 +797,16 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     if (node.classList.contains("aui-lazyhstack")) width = false;
     // An HStack that fills its height only through its Dividers takes an even share of a VStack's height with its
     // content as its minimum, as SwiftUI shares it (measured on macOS: divider-hstack-height, 30 and 30 of 60 beside a
-    // Color), where a flex basis of its content would add the content to its share (theme.css).
+    // Color), where a flex basis of its content would add the content to its share (theme.css). A padded Divider or one
+    // with a background view counts as one (macOS 27: 30 and 30 of 60 too).
     if (height && axis === StackAxis.Horizontal
-        && children.every((child) => child.classList?.contains("aui-divider") || !expansionOf(child, axis)[1])) {
+        && children.every((child) => child.classList?.contains("aui-divider") || dividerFillsAcross(child, axis)
+            || !expansionOf(child, axis)[1])) {
         markClass(node, "aui-fills-height-by-dividers");
     }
     const along = (a) => (a === "w" ? axis === StackAxis.Horizontal : axis === StackAxis.Vertical);
     // A container that fills an axis by type (a Form, a LazyVStack) is not held to its children.
-    const [greedyWidth, greedyHeight] = greedyAxes(node.dataset?.auiType, {});
+    const [greedyWidth, greedyHeight] = greedyAxes(node.dataset?.auiType, {}, node);
     // Whether every child that fills the width fills it only up to its content (HUGS_CONTENT_W): then so does the stack.
     // A desktop Form of such rows hugs them and is centered, as a Form of rows that do not fill (measured on macOS 27:
     // a Form of an HStack of "Row" and a Color capped at 40 puts the Color at 147 of 300).
@@ -710,9 +831,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         // (--aui-cap-h); a max-height would beat that floor and let a tall Text spill over the next view.
         // A child that is itself such a stack is both: its cap, and its content's height (macOS 27: a LabeledContent of
         // an HStack of "Hi" and a Color capped at 20 is a 20-tall Form row, of a long Text and that Color the Text's 48).
-        // Not on a phone width, where a LabeledContent puts its title above its content (theme.css).
-        const across = !(node.classList.contains("aui-labeled-content") && isCompactWidth());
-        const capsWithContent = a === "h" && across ? extents.map((e, i) => (e.kind === "unbounded" && children[i].classList.contains(CAP_CONTENT.h)
+        const capsWithContent = a === "h" ? extents.map((e, i) => (e.kind === "unbounded" && children[i].classList.contains(CAP_CONTENT.h)
             ? { kind: "cap", value: parseFloat(children[i].style.getPropertyValue("--aui-cap-h")) || 0, content: true } : e)) : extents;
         if (expands && a === "h" && !greedy && !along(a)
             && capsWithContent.some((e) => e.kind === "cap")
@@ -737,7 +856,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             }
         }
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
-            && !node.classList.contains("aui-labeled-content")
+            && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node)
             && extents.some((e) => e.kind === "cap")
             && extents.every((e) => e.kind === "cap" || e.kind === "fixed" || e.kind === "unknown")
             && extents.some((e) => e.kind === "unknown")) {
@@ -751,7 +870,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         // safeAreaInset's wrapper, whose inset view is sized first (macOS 27: a long Text inset at the leading edge of a
         // filling Color in 300 is 263 wide, the Color 29).
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
-            && !node.classList.contains("aui-labeled-content") && !node.classList.contains("aui-safe-area-inset")
+            && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node) && !node.classList.contains("aui-safe-area-inset")
             && extents.some((e) => e.kind === "unknown")
             && extents.some((e, i) => e.kind === "unbounded" && fillsWidth(children[i]))
             && extents.every((e, i) => e.kind !== "unbounded" || fillsWidth(children[i]))) {
@@ -759,7 +878,9 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             continue;
         }
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
-            if (expands) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
+            // A container that fills by type keeps the class markGreedy gave it: a pass that marked it for a filling
+            // child takes it off first (beginPass), so a later pass with no such child marks it again.
+            if (expands || greedy) markClass(node, a === "w" ? "aui-expands-w" : "aui-expands-h");
             if (expands && a === "w" && hugsWidth && !greedy) markClass(node, HUGS_CONTENT_W);
             continue;
         }
@@ -848,7 +969,7 @@ function capByContent(node, a, extents, inset) {
 // the Form's (its header one of them), and a Spacer row takes the height the Form has to spare. So the Form is a CSS
 // grid on a desktop width (theme.css): each row is marked here, a titled row a subgrid across both columns, and the
 // rows' track sizes are listed in --aui-form-rows, a Spacer's flexible. Called by markExpansion, so again after a
-// view is inserted or removed. A phone width keeps the iOS inset-grouped column, which ignores the marks.
+// view is inserted or removed. A phone lays the same rows out as iOS's inset-grouped list (placePhoneFormRows).
 const FORM_TITLES = ["aui-labeled-content-title", "aui-field-label"];
 function formRows(node) {
     const rows = [];
@@ -937,6 +1058,106 @@ function placeFormRows(form) {
         : capped(row) && row.classList.contains("aui-form-row-titled") ? `minmax(max-content, calc(${capOf(row)} * var(--aui-form-row-caps, 1)))`
         : "auto"));
     form.style.setProperty("--aui-form-rows", tracks.length > 0 ? tracks.join(" ") : "none");
+    placePhoneFormRows(form);
+}
+
+// A phone Form row of a set height under 22 takes more than 15 above and below, so it is 52 (theme.css gives every
+// other row a minimum height of 22 instead, which would stretch it). Its height is its recorded extent: a frame's, also
+// with padding, or a stack's of such views; a Divider is a 1-point line.
+function setPhoneRowPad(row) {
+    const extent = extentOf(row, "h", StackAxis.Vertical);
+    const height = row.classList.contains("aui-divider") ? 1 : extent.kind === "fixed" ? extent.value : NaN;
+    row.style.setProperty("--aui-form-row-pad", height < 22 ? `${(52 - height) / 2}px` : "");
+}
+
+// On a phone a Form is iOS's inset-grouped list (measured on iOS 26: form-rows-hug, form-text-row-spacing,
+// form-section-spacer): its rows are in groups 35 apart, the first 35 from the top; a Section is a group, and so is each
+// run of rows outside a Section. A Section's header is between its card and the one before, which are then 58 apart
+// with a one-line header, and a first card under a header is 40.33 from the top (iOS 27.2, iPhone 18 Pro:
+// Form.headerProbe): the header's track is 31 (theme.css), so 27 before it, or 9.33 in the first group. A Section with
+// no rows and no header takes no place, and the next group is the first if it was (Form.emptySectionProbe). A row is
+// at least 52 tall, its content 15 from its top and bottom and centered: a
+// row of a set height under 22 gets the margins that make it 52 here, and every other row has a minimum height of 22
+// (theme.css), so a row is 52 also in a Form that scrolls, where its track has no room to grow. Each
+// group is a rounded card behind its rows. theme.css lays the Form out as a grid with the tracks listed here in
+// --aui-form-phone-rows: a gap before each group (35, or before a header 27 or 9.33), the Section's header, then a
+// track per row. Each row and header
+// gets its line (--aui-form-line), and each card the lines it spans (--aui-form-card on a Section; the Form's own
+// ::before and ::after draw the cards of the first and the last run of rows outside a Section, so a run between two
+// Sections has none). The variables are set at every size; only the phone's rules read them.
+function placePhoneFormRows(form) {
+    const groups = [];
+    const loose = () => {
+        const last = groups[groups.length - 1];
+        if (last?.section === null) return last;
+        const group = { section: null, header: null, rows: [] };
+        groups.push(group);
+        return group;
+    };
+    const shown = (row) => !isEmptyView(row) && row.style?.display !== "none";
+    const visit = (node) => {
+        for (const child of node.children) {
+            if (child.classList.contains("aui-overlay")) continue;
+            if (child.classList.contains("aui-section")) {
+                const header = [...child.children].find((c) => c.classList.contains("aui-section-header")) ?? null;
+                groups.push({ section: child, header, rows: formRows(child).filter((row) => row !== header && shown(row)) });
+            } else if (child.classList.contains("aui-group")) {
+                visit(child);
+            } else if (shown(child)) {
+                loose().rows.push(child);
+            }
+        }
+    };
+    visit(form);
+    const tracks = [];
+    const cards = [];
+    let firstGroup = true;
+    for (const group of groups) {
+        if (!group.header && group.rows.length === 0) {
+            if (group.section) group.section.style.setProperty("--aui-form-card", "");
+            continue;
+        }
+        const first = firstGroup;
+        firstGroup = false;
+        if (group.header) {
+            tracks.push(first ? "9.33px" : "27px");
+            tracks.push("min-content");
+            group.header.style.setProperty("--aui-form-line", String(tracks.length));
+        } else {
+            tracks.push("35px");
+        }
+        const firstLine = tracks.length + 1;
+        for (const row of group.rows) {
+            // The last row of a card draws no separator under it (theme.css).
+            row.classList.toggle("aui-form-row-card-last", row === group.rows[group.rows.length - 1]);
+            tracks.push("min-content");
+            row.style.setProperty("--aui-form-line", String(tracks.length));
+            setPhoneRowPad(row);
+            if (row.classList.contains("aui-disclosure")) placePhoneDisclosureRows(row);
+        }
+        const span = group.rows.length > 0 ? `${firstLine} / ${tracks.length + 1}` : null;
+        // An empty value takes the property off.
+        if (group.section) group.section.style.setProperty("--aui-form-card", span ?? "");
+        else if (span) cards.push(span);
+    }
+    form.style.setProperty("--aui-form-card-first", cards[0] ?? "");
+    form.style.setProperty("--aui-form-card-last", cards.length > 1 ? cards[cards.length - 1] : "");
+    // 35 below the last group too, where the Form has the room: a scrolling Form's height is its frame's, and
+    // padding would make the rows share less than that.
+    if (tracks.length > 0) tracks.push("minmax(0, 35px)");
+    form.style.setProperty("--aui-form-phone-rows", tracks.length > 0 ? tracks.join(" ") : "none");
+}
+
+// A DisclosureGroup row's children are rows of their own on iOS, and so are those of a DisclosureGroup among them
+// (theme.css draws them in its row). aui-form-disclosure marks each DisclosureGroup laid out so, and not one in a
+// row's stack, which keeps the DisclosureGroup's own phone layout.
+export function placePhoneDisclosureRows(disclosure) {
+    disclosure.classList.add("aui-form-disclosure");
+    const content = [...disclosure.children].find((child) => child.classList.contains("aui-disclosure-content"));
+    for (const child of content?.children ?? []) {
+        setPhoneRowPad(child);
+        if (child.classList.contains("aui-disclosure")) placePhoneDisclosureRows(child);
+    }
 }
 
 // Rows of a Form are 8 apart, less where a row's edge holds text (measured on macOS 27: form-text-row-spacing and
@@ -1423,6 +1644,7 @@ export function refreshExpansion(container) {
         if (node.auiBoxPass) markBoxExtent(node);
         if (node.auiReaderPass) markReaderContent(node, node.auiReaderPass.content, node.auiReaderPass.place);
         if (node.auiInsetPass) node.auiInsetPass();
+        if (node.auiRowsPass) node.auiRowsPass(); // a List marks its rows' cards again (List.js)
     }
 }
 
@@ -1578,6 +1800,10 @@ export function applyViewModifiers(node, element, properties, ctx) {
 
     const foreground = resolveColor(properties.foregroundStyle, logger);
     if (foreground) node.style.color = foreground;
+    // How the view's wrapped lines align, down its whole subtree: SwiftUI's environment value, which CSS text-align
+    // inherits the same way; leading and trailing follow the writing direction.
+    const textAlign = TEXT_ALIGN[properties.multilineTextAlignment];
+    if (textAlign) node.style.textAlign = textAlign;
 
     if (typeof properties.font === "string") {
         if (FONT_TEXT_STYLES.has(properties.font)) {
@@ -1598,12 +1824,7 @@ export function applyViewModifiers(node, element, properties, ctx) {
     // clip, so the padding and background fade and turn with the element.
     if (!boxed) applyBoxEffects(node, properties);
 
-    if (properties.disabled === true) {
-        node.classList.add("aui-disabled");
-        if ("disabled" in node) node.disabled = true;
-        const control = node.querySelector?.("button, input, textarea, select");
-        if (control) control.disabled = true;
-    }
+    if (properties.disabled === true) applyDisabled(node, true);
 
     // The interactions cover the frame box when there is one: its padding and background are
     // part of the view a tap, a hover, a drop or a help tag reaches, as on Apple. A Group with
@@ -1615,7 +1836,7 @@ export function applyViewModifiers(node, element, properties, ctx) {
     if (node.auiPaintsChildren) {
         // An EmptyView's box (aui-wraps-empty) is no target: SwiftUI gives an EmptyView nothing to tap.
         const wireChild = (box) => { if (!box.classList.contains("aui-wraps-empty")) wire(box); };
-        for (const box of node.children) wireChild(box);
+        for (const box of node.auiChildBoxes?.() ?? node.children) wireChild(box);
         node.auiWireChild = wireChild;
     } else {
         wire(node.auiFrameBox ?? node);

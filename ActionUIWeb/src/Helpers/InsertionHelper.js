@@ -71,8 +71,9 @@ export function buildFlatChildren(mount, element, ctx, options = {}) {
         // (ctx.parentType), so a Section the host inserts in a stack lays out as the built ones do.
         binding.parentType = ctx.parentType;
         // And what its siblings learn from the views above them: whether they are in a Form (a TextField's title is a
-        // label there), are its rows, and have their labels hidden.
-        binding.environment = { inForm: ctx.inForm, formRows: ctx.formRows, labelsHidden: ctx.labelsHidden };
+        // label there), are its rows, and have their labels hidden; and, in a Section or Group that gives a List its
+        // rows, the List's row wrapper, so a Section or Group inserted there gives the List rows too (Group.js).
+        binding.environment = { inForm: ctx.inForm, formRows: ctx.formRows, labelsHidden: ctx.labelsHidden, listRows: ctx.listRows };
         ctx.model.bindContainer(element.id, options.container ?? "children", binding);
     }
 }

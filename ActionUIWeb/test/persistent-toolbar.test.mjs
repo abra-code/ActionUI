@@ -486,3 +486,22 @@ test("persistentToolbar: a stack nested in a destination keeps BOTH containers' 
     assert.equal(countText("PERS"), 1, "still exactly one outer item after pushing inside the inner stack");
     assert.equal(countText("INNER"), 1, "and still exactly one inner item");
 });
+
+// The List a NavigationStack builds itself from a List of destinations fills the pane, as a List built through the
+// registry does (macOS and iOS: on a phone its grouped background reaches the bottom of the screen): it is greedy, in
+// the body the normal form has, with or without persistent items.
+test("a NavigationStack's List of destinations fills its page, in the stack's body", () => {
+    for (const persistentToolbar of [undefined, [item("topBarTrailing", 61, "PERS")]]) {
+        const { root } = build({
+            type: "NavigationStack", id: 40, ...(persistentToolbar ? { persistentToolbar } : {}),
+            content: { type: "List", id: 41, properties: { actionID: "pick" }, children: [
+                { type: "Label", id: 42, properties: { title: "A", destinationViewId: 70 } }] },
+            destinations: [{ type: "Text", id: 70, properties: { text: "Detail A" } }],
+        });
+        const list = findByClass(root, "aui-list");
+        assert.ok(hasClass(list, "aui-expands-w") && hasClass(list, "aui-expands-h"), "greedy, as a List");
+        let body = list.parentNode;
+        while (body && !hasClass(body, "aui-nav-stack-body") && !hasClass(body, "aui-nav-stack-pane")) body = body.parentNode;
+        assert.ok(hasClass(body, "aui-nav-stack-body"), "in the stack's body");
+    }
+});

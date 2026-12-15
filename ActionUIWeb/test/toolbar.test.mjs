@@ -4,6 +4,7 @@
 
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { installDom, makeElement, makeLogger } from "./dom-stub.mjs";
 import { ActionUIElement } from "../src/Common/ActionUIElement.js";
 import { resolveToolbar, wrapWithToolbar, buildPersistentToolbar, persistentToolbarItems } from "../src/Helpers/ToolbarHelper.js";
@@ -228,4 +229,68 @@ test("an invalid toolbarTitleDisplayMode warns and falls back to automatic", () 
     const host = wrapWithToolbar(makeElement("div"), el, el.properties, makeCtx(logger));
     assert.equal(host.dataset.auiTitleMode, "automatic");
     assert.ok(logger.warned("Invalid toolbarTitleDisplayMode"));
+});
+
+// A toolbar Button is built past the view modifiers, so its own `disabled` was dropped: it stayed live and clickable.
+// It is now a disabled button (no click, no focus), marked as any disabled view is.
+test("a disabled toolbar Button is a disabled button, marked as a disabled view", () => {
+    const logger = makeLogger();
+    const el = withToolbar([
+        { type: "ToolbarItem", properties: { placement: "topBarLeading" }, content: { type: "Button", properties: { title: "Edit", actionID: "edit", disabled: true } } },
+        { type: "ToolbarItem", properties: { placement: "topBarTrailing" }, content: { type: "Button", properties: { title: "Add", actionID: "add" } } },
+    ]);
+    const ctx = makeCtx(logger);
+    const host = wrapWithToolbar(makeElement("div"), el, el.properties, ctx);
+    const edit = findByClass(findByClass(host, "aui-toolbar-leading"), "aui-toolbar-button");
+    const add = findByClass(findByClass(host, "aui-toolbar-trailing"), "aui-toolbar-button");
+    assert.equal(edit.disabled, true);
+    assert.ok(hasClass(edit, "aui-disabled"));
+    assert.notEqual(add.disabled, true);
+    assert.equal(hasClass(add, "aui-disabled"), false);
+    // Drawn dimmed: on the desktop as any disabled control; on a phone the label grays inside a whole capsule (iOS 27.2).
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n\.aui-toolbar-button:disabled \{ opacity: 0\.4; cursor: default; \}\n/);
+    assert.match(css, /\n {4}\.aui-toolbar-host > \.aui-toolbar-bar \.aui-toolbar-button:disabled \{ opacity: 1; color: color-mix\(in srgb, var\(--aui-color-primary\) 34%, var\(--aui-background\)\); \}\n/);
+});
+
+// iOS 27.2 draws a Button in the title slot as its title alone, as it draws a Menu there; the web drew the capsule of a
+// bar Button.
+test("a Button in the title slot of a phone bar has no capsule", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const button = String.raw`\.aui-toolbar-host > \.aui-toolbar-top > \.aui-toolbar-principal > \.aui-toolbar-button`;
+    assert.match(css, new RegExp(String.raw`\n {4}` + button + String.raw` \{ min-width: 0; padding: 0; border: none; background: none; \}\n`));
+    assert.match(css, new RegExp(String.raw`\n {4}` + button + String.raw`:where\(:not\(:focus-visible\)\) \{ box-shadow: none; \}\n`));
+});
+
+// iOS 27.2 draws a symbol in a navigation bar or bottom bar about 1.65 times the ink of the Material glyph at the
+// default size; a phone bar draws its symbols at 1.94em (33 on a 17 label) to match. Not the rows of the "..." menu.
+test("a symbol in a phone bar is drawn at the iOS size", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const at = css.indexOf("/* Phone navigation bars, measured on iOS 27.2");
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    assert.match(block, /\n {4}\.aui-toolbar-host > \.aui-toolbar-bar \.aui-symbol:where\(:not\(\.aui-toolbar-overflow-items \*\)\) \{ font-size: 1\.94em; \}\n/);
+});
+
+// iOS 27.2 puts two or more bottom bar items in one capsule, 48 tall and as wide as its items, as it does for two items
+// on one side of the top bar; the items drop their own capsules (Nav.botTextProbe, Nav.barIconsProbe).
+test("two or more phone bottom bar items share one capsule", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const at = css.indexOf("/* Phone navigation bars, measured on iOS 27.2");
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    const start = block.indexOf("    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) {\n");
+    assert.ok(start > 0, "the bottom capsule rule is in the phone block");
+    const rule = block.slice(start, block.indexOf("\n    }\n", start));
+    assert.match(rule, /\n {8}height: 48px;\n {8}margin: 0 auto 28\.67px;\n {8}padding: 0;/);
+    assert.match(rule, /\n {8}border-radius: 999px;\n {8}background: var\(--aui-background\);/);
+    assert.match(rule, /\n {8}& \.aui-toolbar-button:where\(:not\(\.aui-toolbar-overflow-item\)\) \{[^}]*height: 46px;[^}]*padding: 0 15px;[^}]*border: none;[^}]*background: none;/);
+    assert.match(rule, /\n {8}& \.aui-toolbar-button\.aui-toolbar-button-has-icon:where\(:not\(\.aui-toolbar-overflow-item\)\) \{ padding: 0 11px; \}/);
+    // The mount of a persistent toolbar is a span around its items: no margin of its own.
+    assert.match(rule, /\n {8}& > :not\(\.aui-toolbar-button, \.aui-menu, \.aui-toggle, \.aui-toolbar-persistent-mount\) \{ margin-inline: 15px; \}/);
+});
+
+// The persistent items of a NavigationStack sat inside two inline spans, so they lined up on the text baseline: an
+// icon item about 10 above a text item, and one pushed down and one up in the bar. The spans add no box now.
+test("the spans that hold persistent toolbar items add no box", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n\.aui-toolbar-persistent-mount, \.aui-toolbar-persistent \{ display: contents; \}\n/);
 });

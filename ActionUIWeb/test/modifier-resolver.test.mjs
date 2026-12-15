@@ -8,7 +8,7 @@ import { installDom, makeElement, makeLogger } from "./dom-stub.mjs";
 // The frame box is made with document.createElement.
 before(() => installDom());
 import { HOST_ORIGIN } from "../src/Common/TrustPolicy.js";
-import { resolveColor, applyViewModifiers, markHandlesAction, applyElementProperty, needsFrameBox, makeFrameBox, finishFrameBox, wrapWithFrameBox, markGreedy } from "../src/Common/ModifierResolver.js";
+import { resolveColor, applyViewModifiers, markHandlesAction, applyElementProperty, needsFrameBox, makeFrameBox, finishFrameBox, wrapWithFrameBox, markGreedy, setOwnDisabled } from "../src/Common/ModifierResolver.js";
 
 test("resolveColor: named -> CSS var, hex pass-through, unknown warns -> null", () => {
     const logger = makeLogger();
@@ -544,4 +544,80 @@ test("frame box: the element types that fill their proposal in SwiftUI (measured
     assert.deepEqual(expansion("Gauge"), [true, false]);
     assert.deepEqual(expansion("Gauge", { style: "accessoryCircular" }), [false, false]);
     assert.deepEqual(expansion("List", { frame: { width: 200 } }), [false, true], "a fixed width stops the expansion on that axis");
+});
+
+// multilineTextAlignment is SwiftUI's environment value for how wrapped lines align, down the whole subtree; CSS
+// text-align inherits the same way, leading and trailing following the writing direction.
+test("multilineTextAlignment aligns the lines, at build time and as a runtime property", () => {
+    assert.equal(applied({ multilineTextAlignment: "center" }).node.style.textAlign, "center");
+    assert.equal(applied({ multilineTextAlignment: "leading" }).node.style.textAlign, "start");
+    assert.equal(applied({ multilineTextAlignment: "trailing" }).node.style.textAlign, "end");
+    assert.equal(applied({ multilineTextAlignment: "justified" }).node.style.textAlign ?? "", "", "not a SwiftUI value");
+    const node = makeElement("div");
+    applyElementProperty(node, "multilineTextAlignment", "trailing", makeLogger());
+    assert.equal(node.style.textAlign, "end");
+    applyElementProperty(node, "multilineTextAlignment", undefined, makeLogger());
+    assert.equal(node.style.textAlign, "", "back to inherited when removed");
+});
+
+// A container's alignment reaches text fields (a form control does not inherit text-align by default), and leaves the
+// full-width titles SwiftUI draws as hugging Texts, and a Menu's panel, at the leading edge.
+test("multilineTextAlignment reaches text fields and leaves full-width titles and menus leading", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n:where\(\.aui-textfield, \.aui-securefield\) \{ text-align: inherit; \}/);
+    assert.match(css, /\n\.aui-groupbox-title \{[^}]*text-align: start; \}/);
+    assert.match(css, /\n\.aui-progress-title \{[^}]*text-align: start; \}/);
+    assert.match(css, /\n\.aui-section-header \{[^}]*text-align: start;/);
+    assert.match(css, /\n\.aui-menu-items \{[^}]*text-align: start;/);
+});
+
+// SwiftUI's `disabled` reaches the whole subtree (macOS 27: every Button and Toggle under a disabled VStack
+// is disabled and dimmed). The web disabled only the first control it found, which for a container was its first
+// child's. Every control under the view is disabled now, and turning it off releases only what it disabled.
+test("a disabled container disables every control under it, and releases only those", () => {
+    const logger = makeLogger();
+    const stack = makeElement("div");
+    const first = makeElement("button");
+    const second = makeElement("button");
+    const toggle = makeElement("label");
+    const box = makeElement("input");
+    const atBound = makeElement("button");
+    first.disabled = false; second.disabled = false; box.disabled = false;
+    atBound.disabled = true; // disabled by its own view (a Stepper's button at its bound)
+    toggle.append(box);
+    stack.append(first, second, toggle, atBound);
+
+    applyViewModifiers(stack, { id: 1 }, { disabled: true }, { logger });
+    assert.deepEqual([first, second, box, atBound].map((n) => n.disabled), [true, true, true, true], "all of them, not only the first");
+
+    // The second Button disabled on its own; the stack enabled again: only what the stack disabled comes back.
+    applyElementProperty(second, "disabled", true, logger);
+    applyElementProperty(stack, "disabled", false, logger);
+    assert.deepEqual([first, second, box, atBound].map((n) => n.disabled), [false, true, false, true]);
+
+    // A view's own `false` does not escape a disabled ancestor.
+    applyElementProperty(stack, "disabled", true, logger);
+    applyElementProperty(second, "disabled", false, logger);
+    assert.equal(second.disabled, true, "still under the disabled stack");
+    applyElementProperty(stack, "disabled", false, logger);
+    assert.deepEqual([first, second, box, atBound].map((n) => n.disabled), [false, false, false, true]);
+});
+
+// A view that sets its own control's `disabled` after build (a Stepper's button at its bound) neither lifts a
+// disabled ancestor's state nor has its own lifted when that ancestor is enabled again.
+test("a view's own later disabled state and a disabled ancestor do not undo each other", () => {
+    const logger = makeLogger();
+    const stack = makeElement("div");
+    const button = makeElement("button");
+    stack.append(button);
+    applyViewModifiers(stack, { id: 1 }, { disabled: true }, { logger });
+
+    setOwnDisabled(button, false); // e.g. the value moved off the bound while the stack is disabled
+    assert.equal(button.disabled, true, "still under the disabled stack");
+    setOwnDisabled(button, true); // back at the bound
+    applyElementProperty(stack, "disabled", false, logger);
+    assert.equal(button.disabled, true, "its own state stays");
+    setOwnDisabled(button, false);
+    assert.equal(button.disabled, false);
 });

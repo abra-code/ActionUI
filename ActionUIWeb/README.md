@@ -90,6 +90,22 @@ The configuration has the same keys as on the other platforms: `limits` (`maximu
 
 ActionUI JSON from the page's own origin is trusted, and so is JSON from a trusted origin (an https scheme, host and port, nothing more), but only where the content around it is trusted, and only by the address it finally came from (the fetch Response's `url`, after redirects): a redirect to another origin gives less-trusted content. The server must still allow the page to read it (CORS). `setTrustPolicy({ trust, allows })` lets the host decide otherwise; its `byDefault` trust already counts the trusted origins. Rows are judged as the content they are shown in: row text a template places into an address (`"url": "$1"` on a Link, an AsyncImage, a VideoPlayer, a WebView or a LoadableView, or a Table's link and image cells) opens or loads with that content's trust, so a host that sets rows from text it got elsewhere (search results, file names, a server's data) checks the addresses in it first.
 
+## Size classes: a Mac or an iPhone
+
+On a desktop width the renderer lays out as macOS does, and on a phone as iOS does. The phone layout (the compact size class) is used when the page is at most 480 px wide, or on a touch screen at most 480 px tall (a phone on its side, which iOS also lays out as compact). Each presented window's container carries the class, `aui-size-compact` or `aui-size-regular`, and the theme's phone and desktop rules key on it. A host can choose the class for every window instead, for example to show a phone-sized preview on a desktop page:
+
+```js
+import { setSizeClass } from "./src/ActionUI.js";
+
+setSizeClass("compact");  // lay out as on an iPhone; "regular" as on a Mac; null follows the screen again
+```
+
+The windows already presented follow at once, as they do when the screen crosses the compact width.
+
+Text takes the platform's sizes: on a desktop width macOS's (body 13 points), on a phone iOS's standard Dynamic Type sizes (body 17, headline 17 semibold, title 28, large title 34, footnote 13, caption 12). The theme keeps them in `--aui-font-size-*` variables, which a host's stylesheet can change: the desktop sizes on `:root`, the phone sizes on `.aui-size-compact` (the window's container sets those, so a phone does not see a change made on `:root`).
+
+On a touch screen at the regular size (a tablet, or a laptop with a touch screen) the controls, rows and table cells grow to a 44-point touch target. A phone keeps the iOS sizes of its controls, as iOS does on its own touch screen.
+
 ## What is implemented
 
 - **Core** (`src/Common/`): element parsing with negative-ID generation and
@@ -262,8 +278,8 @@ space differently from SwiftUI's stacks:
 - **A Form lines up only its rows' own titles.** On a desktop width a Form lays out as on macOS: a
   row's title (a LabeledContent's, or a Picker's or TextField's, an empty one too) in a column at
   its trailing edge, on the content's baseline, the content in a column at its leading edge, the
-  Form as wide as its rows and centered unless a row fills (a phone width keeps the iOS
-  inset-grouped column). A row of a Text beside views capped in width, or a LabeledContent of one,
+  Form as wide as its rows and centered unless a row fills (a phone width lays it out as
+  iOS's inset-grouped list). A row of a Text beside views capped in width, or a LabeledContent of one,
   fills only up to its content, so it leaves the Form centered too, and one capped in height is as
   tall as the larger of the cap and the Text. macOS also lines up the titled controls inside a
   stack row, averaging them over a VStack's rows (`form-nested-title-in-hstack`,
@@ -298,6 +314,18 @@ set their sizes with SwiftUI's sharing rules, as the GTK renderer's `StackSolver
 leaving the sharing to flexbox. That is not done. It would take over the browser's layout of every
 stack, add a measuring pass on every resize and content change, and the differences are a few
 points in uncommon arrangements.
+
+### On a phone (the compact size class)
+
+There, SwiftUI on iOS is the reference: the same test renders each fixture in the compact size class and checks it against the iOS recordings (`../LayoutParity/expected-ios/`). The phone layout is newer than the desktop one, and these differences remain:
+
+- **A Form** is iOS's inset-grouped list (cards 16 points in, rows 20 inside them and at least 52 tall, groups 35 apart), but its rows have no separator lines, and a run of rows outside a Section that is neither the first nor the last has no card.
+- **A wrapped Text** in a font size other than the body's keeps the browser's line spacing; at the body size its lines are 22 apart, as on iOS.
+- **A padded view that fills** shares a row from its padding, so it gets the padding on top of an even share, where iOS shares the row evenly.
+- **Lazy grids** in nested stacks differ as on the desktop.
+- **A column too short for its Buttons' wrapped titles** overflows, where iOS shortens some titles to fit.
+- **A Form row whose view has a background** is at least 22 points tall, and its background with it; iOS keeps a one-line Menu and its background 20 tall.
+- **A Table** shows its first column as a list, as on an iPhone, but a Toggle column there keeps its checkbox style, where iOS draws a switch.
 
 ## Deferred
 

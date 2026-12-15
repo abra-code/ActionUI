@@ -31,20 +31,33 @@ function setDrawnStyle(wrapper, style) {
     wrapper.classList.toggle("aui-toggle-switch", style === "switch");
     wrapper.classList.toggle("aui-toggle-checkbox", style === "checkbox");
 }
+// On a phone a switch with a title fills the width, its title at the leading edge and the switch at the trailing one, as
+// iOS draws a Toggle (theme.css); with its labels hidden it is the switch's size, and on a desktop it hugs. Returns
+// whether that changed.
+function fillWidth(wrapper) {
+    const titled = !wrapper.classList.contains("aui-toggle-labels-hidden")
+        && [...wrapper.children].some((child) => child.classList?.contains("aui-toggle-title"));
+    const fills = isCompactWidth() && wrapper.classList.contains("aui-toggle-switch") && titled;
+    const changed = wrapper.classList.contains("aui-expands-w") !== fills;
+    wrapper.classList.toggle("aui-expands-w", fills);
+    return changed;
+}
 let watchingWidth = false;
 function watchWidth() {
     if (watchingWidth) return;
     watchingWidth = true;
     onCompactWidthChange(() => {
         const style = defaultStyle();
-        const forms = new Set();
-        for (const wrapper of document.querySelectorAll?.(".aui-toggle-default") ?? []) {
-            setDrawnStyle(wrapper, style);
-            const form = wrapper.closest?.(".aui-form");
-            if (form) forms.add(form);
+        const refresh = new Set();
+        for (const wrapper of document.querySelectorAll?.(".aui-toggle") ?? []) {
+            const byDefault = wrapper.classList.contains("aui-toggle-default");
+            if (byDefault) setDrawnStyle(wrapper, style);
+            // A desktop Form's rows depend on the style (a switch's title in the label column, a checkbox's gaps), and a
+            // stack's shares on whether the Toggle fills.
+            const container = fillWidth(wrapper) ? wrapper.parentNode : (byDefault ? wrapper.closest?.(".aui-form") : null);
+            if (container) refresh.add(container);
         }
-        // A desktop Form's rows depend on the style (a switch's title in the label column, a checkbox's gaps).
-        for (const form of forms) refreshExpansion(form);
+        for (const container of refresh) refreshExpansion(container);
     });
 }
 
@@ -80,10 +93,7 @@ register("Toggle", {
         }
         const wrapper = document.createElement("label");
         wrapper.className = `aui-toggle aui-toggle-${style}`;
-        if (byDefault) {
-            wrapper.classList.add("aui-toggle-default");
-            watchWidth();
-        }
+        if (byDefault) wrapper.classList.add("aui-toggle-default");
 
         const input = document.createElement("input");
         input.type = "checkbox";
@@ -100,11 +110,20 @@ register("Toggle", {
         // checkboxes put the box first (a default Toggle is built in the checkbox order, and theme.css moves its title
         // first when it is drawn as a switch). Hidden labels (labelsHidden, here or on a view
         // around it) leave the title as the control's accessible name only, as in SwiftUI.
-        if (ctx.labelsHidden) {
+        // In a toolbar the title stays: iOS 27.2 draws a bar Toggle as a button with its title even with labels hidden
+        // (Nav.toggleRvProbe). It is marked, and theme.css shows it only in a phone bar, where the Toggle is drawn that way.
+        if (ctx.labelsHidden && ctx.toolbarItem === element) {
+            input.setAttribute("aria-label", title.textContent);
+            title.setAttribute("aria-hidden", "true");
+            wrapper.classList.add("aui-toggle-labels-hidden");
+            wrapper.append(input, visual, title);
+        } else if (ctx.labelsHidden) {
             input.setAttribute("aria-label", title.textContent);
             wrapper.append(input, visual);
         } else if (style === "switch" && !byDefault) wrapper.append(title, input, visual);
         else wrapper.append(input, visual, title);
+        fillWidth(wrapper);
+        watchWidth();
 
         const dispatchValueChange = () => {
             if (typeof properties.valueChangeActionID === "string") {

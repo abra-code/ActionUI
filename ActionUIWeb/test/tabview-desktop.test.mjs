@@ -11,7 +11,7 @@ const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
 const desktop = (() => {
     const start = css.indexOf("/* On desktop a TabView is macOS's");
     assert.ok(start >= 0, "the desktop TabView block");
-    const media = css.indexOf("@media not (max-width: 480px) {", start);
+    const media = css.indexOf(":where(.aui-size-regular) {", start);
     const end = css.indexOf("\n}\n", media);
     return css.slice(media, end);
 })();

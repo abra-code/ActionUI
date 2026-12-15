@@ -532,10 +532,17 @@ export class ActionUIModel {
     // descendant carrying a data-aui-id) - the set to purge from the model maps.
     collectMountedIds(viewID, node) {
         const ids = [viewID];
-        node.querySelectorAll("[data-aui-id]").forEach((el) => {
+        const collect = (root) => root.querySelectorAll("[data-aui-id]").forEach((el) => {
             const id = Number(el.dataset.auiId);
             if (Number.isInteger(id)) ids.push(id);
         });
+        collect(node);
+        // The panel of a context menu is kept at the window root, outside the subtree of its view, and its items can be
+        // bound (a Toggle in it is a check item with a value): its ids leave with the view. The panel is stored on the
+        // view (the owner), which is not always the node that opens it (a frame box, the child boxes of a Group).
+        for (const owner of [node, ...node.querySelectorAll(".aui-context-menu-owner")]) {
+            if (owner.auiContextMenu?.panel) collect(owner.auiContextMenu.panel);
+        }
         return ids;
     }
 

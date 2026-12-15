@@ -7,8 +7,9 @@
 // (not a value): it lives under the "isExpanded" key and is read/driven through
 // the state side of the bridge (win.getState / win.setState) — this is the
 // first web element to use it, as DisclosureGroup was on Android. One visual
-// divergence: the native disclosure marker leads the title, whereas SwiftUI's
-// chevron trails it. The template/setElementRows
+// divergence on a desktop width: the native disclosure marker leads the title,
+// whereas SwiftUI's chevron trails it (on a phone theme.css draws iOS's trailing
+// chevron, and in a Form each child is a row of its own). The template/setElementRows
 // data-driven mode is deferred with the insertion API — only `children` renders.
 //
 // Properties: title (String header label, defaults to ""), isExpanded (Boolean

@@ -26,6 +26,7 @@
 // (non-search) or the query (search). get/setElementValue round-trips it; a host
 // setString("planets") on a search view re-renders it as "No Results for ...".
 
+import { capContentUnavailable } from "../Common/ModifierResolver.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { materialNameGlyph, sfSymbolGlyph } from "../Helpers/SymbolIcon.js";
 
@@ -73,10 +74,10 @@ register("ContentUnavailableView", {
         const node = document.createElement("div");
         node.className = "aui-content-unavailable";
         // At most 400 wide, filling the width it is offered up to that, as SwiftUI's view is
-        // (measured on macOS 27): the cap of frame(maxWidth: 400).
+        // (measured on macOS 27): the cap of frame(maxWidth: 400). On a phone it fills the width
+        // with no cap (capContentUnavailable).
         node.classList.add("aui-cap-width");
-        node.style.maxWidth = "min(400px, 100%)";
-        node.auiExtent = { w: { kind: "cap", value: 400 } }; // its stack and frame box stop at it
+        capContentUnavailable(node);
         // (Chart.js borrows this buildView for its placeholder and takes the cap off again.)
 
         const render = (value) => {

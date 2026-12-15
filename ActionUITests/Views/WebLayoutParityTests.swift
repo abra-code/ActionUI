@@ -41,8 +41,13 @@ private final class WebFiles: NSObject, WKURLSchemeHandler {
         }, true);
         </script>
         <script type="module">
-        import { Window } from "/src/ActionUI.js";
+        import { Window, setSizeClass } from "/src/ActionUI.js";
+        import { preloadSymbolMap } from "/src/Helpers/MaterialSymbolResolver.js";
+        // An icon takes its glyph once the symbol map is in; loaded first, every fixture's icons are drawn alike.
+        // The test page has no Material Symbols font (the host page loads it), so a glyph is the fallback's box.
+        await preloadSymbolMap().catch(() => {});
         let current = null;
+        window.setSizeClass = setSizeClass;
         window.renderFixture = (json) => {
             current?.dismiss();
             current = Window.fromJSON(json);
@@ -123,6 +128,24 @@ final class WebLayoutParityTests: XCTestCase {
         "table-empty-padded-in-vstack": "minimum",
     ]
 
+    /// Fixtures the phone layout (the compact size class) does not match yet, against the iOS recordings, with the causes.
+    /// A fixture that starts to match fails the test until it is removed here. The causes, found with this test:
+    /// - minimum: a padded view that fills shares a row from its padding, so it gets the padding on top of an even share (a padded ContentUnavailableView 516 of 1000, where iOS shares 500 and 500; a padded empty Table 156 of 280, where iOS gives 140), as an expanding child's minimum on the desktop
+    /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
+    /// - lazygrid: as on desktop (knownDifferences)
+    /// - squeeze: six long Button titles in a column 400 tall need more than it has; SwiftUI shortens two of them (to two lines with an ellipsis) to fit, the web lets the column overflow
+    /// - decorated: a Form row whose view has a background is at least 22 tall and its background with it (the background covers the row's box), where iOS keeps a one-line Menu and its background 20 tall in a 52-tall row
+    private static let compactKnownDifferences: [String: String] = [
+        "button-long-titles-in-narrow-column": "squeeze",
+        "contentunavailable-padding": "minimum",
+        "form-filling-row": "form",
+        "hstack-nested-leaves-room-to-sibling": "lazygrid",
+        "hstack-nested-takes-less-than-share": "lazygrid",
+        "lazyvgrid-in-hstack-before-fixed": "lazygrid",
+        "menu-and-button-in-narrow-form": "decorated",
+        "table-empty-padded-in-vstack": "minimum",
+    ]
+
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.
     private static let folder = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -183,7 +206,21 @@ final class WebLayoutParityTests: XCTestCase {
     }
 
     func testTheWebRendererMatchesSwiftUIsFrames() async throws {
+        try await checkFixtures(sizeClass: "regular", expectedFolder: "expected", knownDifferences: Self.knownDifferences)
+    }
+
+    /// The phone layout (the compact size class) against the iOS recordings. The web view stays 1200 wide, so a fixture
+    /// wider than a phone still renders whole; the host's size class choice switches the rule set.
+    func testTheCompactWebRendererMatchesiOSFrames() async throws {
+        try await checkFixtures(sizeClass: "compact", expectedFolder: "expected-ios", knownDifferences: Self.compactKnownDifferences)
+    }
+
+    private func checkFixtures(sizeClass: String, expectedFolder: String, knownDifferences: [String: String]) async throws {
         let webView = try await makeWebView()
+        _ = try await withDeadline(5, "choosing the \(sizeClass) size class") {
+            try await webView.callAsyncJavaScript("setSizeClass(sizeClass); return true;", arguments: ["sizeClass": sizeClass],
+                                                  contentWorld: .page)
+        }
         let fixtures = try FileManager.default
             .contentsOfDirectory(at: Self.folder.appendingPathComponent("fixtures"), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" }
@@ -191,12 +228,17 @@ final class WebLayoutParityTests: XCTestCase {
         XCTAssertFalse(fixtures.isEmpty, "no fixtures in \(Self.folder.path)/fixtures")
         for fixture in fixtures {
             let name = fixture.deletingPathExtension().lastPathComponent
-            let expected = try JSONDecoder().decode(LayoutParityExpectation.self, from: Data(contentsOf:
-                Self.folder.appendingPathComponent("expected").appendingPathComponent(name + ".json")))
+            let recording = Self.folder.appendingPathComponent(expectedFolder).appendingPathComponent(name + ".json")
+            // A fixture newer than the iOS recordings has none yet: it is checked once it is recorded on iOS.
+            if expectedFolder != "expected" && !FileManager.default.fileExists(atPath: recording.path) {
+                print("[web layout parity] \(name): no \(expectedFolder) recording, not checked")
+                continue
+            }
+            let expected = try JSONDecoder().decode(LayoutParityExpectation.self, from: Data(contentsOf: recording))
             let differences = try await differences(fixture, expected, in: webView)
-            if let reason = Self.knownDifferences[name] {
+            if let reason = knownDifferences[name] {
                 if differences.isEmpty {
-                    XCTFail("\(name) now matches SwiftUI: remove it from knownDifferences")
+                    XCTFail("\(name) now matches SwiftUI: remove it from \(sizeClass == "compact" ? "compactKnownDifferences" : "knownDifferences")")
                 } else {
                     print("[web layout parity] \(name): known difference (\(reason)): \(differences.joined(separator: "; "))")
                 }

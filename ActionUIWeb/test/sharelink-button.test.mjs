@@ -47,7 +47,7 @@ test("a ShareLink takes its buttonStyle; an unknown one leaves the default", () 
 
 test("at compact width the ellipsis is hidden and a ShareLink with no style is borderless in the accent color", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
-    const compact = css.match(/@media \(max-width: 480px\) \{\n    \.aui-sharelink-ellipsis \{ display: none; \}\n    \.aui-sharelink-default \{([^}]*)\}/);
+    const compact = css.match(/:where\(\.aui-size-compact\) \{\n    \.aui-sharelink-ellipsis \{ display: none; \}\n    \.aui-sharelink-default \{([^}]*)\}/);
     assert.ok(compact, "the compact ShareLink rules");
     assert.match(compact[1], /color: var\(--aui-color-accent\);/);
     assert.match(compact[1], /border-width: 0;/);

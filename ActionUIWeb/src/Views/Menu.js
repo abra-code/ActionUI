@@ -14,22 +14,19 @@
 //     dismisses the menu and dispatches the button's actionID.
 //   * Divider → a separator line between items.
 //   * Section → its `header` as a non-interactive label, then its children as
-//     nested items — a named group.
+//     nested items, in one named group.
 //   * anything else → a best-effort label item (warns); arbitrary view content
 //     has no menu analog.
+// A Menu child is a submenu (Helpers/MenuItems.js).
 //
-// Divergence from Apple: submenus collapse to inline items (no nested popovers),
-// and the trigger defaults to "Menu" when the title is empty and there is no
+// Divergence from Apple: the trigger defaults to "Menu" when the title is empty and there is no
 // label (so the control is visible), the Android stance.
 
 import { register } from "../Common/ActionUIRegistry.js";
-import { buildMenuChildNodes } from "../Helpers/MenuItems.js";
+import { buildMenuChildNodes, markPhoneMenu, menuRows, menuSide } from "../Helpers/MenuItems.js";
 import { makeFloatingPanel } from "../Helpers/PopoverPlacement.js";
 import { interpretiveFlatBinding } from "../Helpers/InsertionHelper.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
-// At phone width a Menu pull-down presents as a bottom action sheet rather than an
-// anchored dropdown (the bottom-sheet theme rules use the same 480px breakpoint).
-import { isCompactWidth } from "../Helpers/Modality.js";
 
 // The dropdown is a shared top-layer floating panel (Helpers/PopoverPlacement.js):
 // it renders in the browser top layer (the Popover API), escaping every ancestor
@@ -43,8 +40,8 @@ register("Menu", {
 
     // `children` is a runtime-insertable flat container (Apple's
     // Menu.insertableContainers["children"]): a host can add/remove items at
-    // runtime. A child is interpreted into menu item node(s) (a Section expands to
-    // a header + its items), so this is the interpretive insertion path.
+    // runtime. A child is interpreted into menu item node(s) (a Section becomes
+    // one group of its header and its items), so this is the interpretive insertion path.
     insertableContainers: { children: ContainerShape.FLAT },
 
     // Mirrors Menu.swift validateProperties (warning text verbatim).
@@ -89,19 +86,19 @@ register("Menu", {
         // Wire open/close before building items so each item can dismiss the menu.
         // The whole menu (trigger + items) counts as "inside" for outside-click
         // dismissal; the trigger toggles it.
-        const panel = makeFloatingPanel(items, trigger, { containmentRoots: [menu] });
+        const panel = makeFloatingPanel(items, trigger, {
+            containmentRoots: [menu],
+            side: menuSide, // over the trigger on a phone, with the iOS menu look
+        });
         trigger.addEventListener("click", () => {
             if (panel.open) { panel.close(); return; }
-            // Compact (phone): present as a bottom action sheet (the iOS idiom),
-            // not an anchored dropdown - the theme overrides the JS placement when
-            // the class is set; the controller still owns open/close + light-dismiss.
-            items.classList.toggle("aui-menu-sheet", isCompactWidth());
+            markPhoneMenu(items, menuRows(items));
             panel.show();
         });
         const dismiss = () => panel.close();
 
-        // Each child maps to one slot of one-or-more DOM nodes (a Section expands
-        // to a header + its items). The slots track child order/nodes so a runtime
+        // Each child maps to one slot of one-or-more DOM nodes (a Section is one
+        // group of its header and its items). The slots track child order/nodes so a runtime
         // insertElement places an item at the right offset and removeElement tears
         // its node(s) down.
         const slots = []; // [{ id, nodes: [Node, ...] }]

@@ -218,7 +218,7 @@ The Web renderer targets any modern browser and reproduces this architecture in 
 
 **What differs:**
 - Views are **DOM nodes**; the "no virtual DOM, no reconciliation" property here means the renderer manipulates the real DOM directly rather than diffing a shadow tree, so the `animation` modifier is expressed over armed CSS transitions.
-- A dedicated **mobile/touch adaptation layer** presents sheets, popovers, and menus as bottom action sheets on phones, collapses TabView to a bottom tab bar and NavigationSplitView to a stack, and adds left-edge swipe-back, pull-to-refresh, and safe-area handling — behaviors the Apple and Android UI frameworks provide natively.
+- A dedicated **mobile/touch adaptation layer** presents sheets and popovers as bottom sheets on phones, opens menus over their button as iOS does, collapses TabView to a bottom tab bar and NavigationSplitView to a stack, and adds left-edge swipe-back, pull-to-refresh, and safe-area handling - behaviors the Apple and Android UI frameworks provide natively.
 - SF Symbol names are resolved to Material Symbol glyphs for the web font, and lazy containers use `content-visibility` plus incremental rendering in place of the native lazy stacks.
 - There is no compiled language adapter layer; app logic is JavaScript in the page. A [live demo](https://abracode.com/ActionUIWeb/demo/) runs the renderer directly from static files.
 

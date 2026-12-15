@@ -3,10 +3,11 @@
 // Two Web-Platform media checks that several views branch on, factored here so
 // there is one source of truth - and one place the headless test DOM can drive
 // (the dom-stub's controllable matchMedia: setViewportWidth / setReducedMotion):
-//   * isCompactWidth()       - the phone-width size class (Apple's compact
-//     horizontal size class) where a Menu / popover presents as a bottom sheet
-//     and a split collapses to one column. 480px is the breakpoint the
-//     bottom-sheet theme rules key off, so JS and CSS agree on "compact".
+//   * isCompactWidth()       - the phone size class (Apple's compact horizontal
+//     size class) where a popover presents as a bottom sheet, a Menu opens over
+//     its button, and the layout follows iOS; the rules of the theme key on the
+//     class that the container of each window carries (markSizeClass), so JS and
+//     CSS agree on "compact".
 //   * prefersReducedMotion() - the user asked the OS to minimize animation, so the
 //     WAAPI navigation / cross-fade transitions skip their motion (the end state
 //     is applied instantly) and the implicit `animation` transition is not armed.
@@ -16,25 +17,84 @@
 // shared owner the per-view copies (Menu, PresentationModifier, the animated
 // navigation views) referred to when they noted "factor this out".
 
-// The compact horizontal size class. Mirrors the 480px the compact-overlays theme
-// block uses; keep the two in sync if either moves.
-const COMPACT_MAX_WIDTH = 480;
+// The compact horizontal size class (iOS's), where the web lays out as on an iPhone: a window at most 480px wide, or a
+// touch screen at most 480px tall (a phone on its side, which iOS also gives a compact width). A host, or a test, can
+// choose the class instead (setSizeClass). Each presented window's container carries it as a class, aui-size-compact
+// or aui-size-regular, which the theme's phone and desktop rules key on, so CSS and JS agree on "compact".
+const COMPACT_MAX = 480;
+const COMPACT_QUERY = `(max-width: ${COMPACT_MAX}px), (pointer: coarse) and (max-height: ${COMPACT_MAX}px)`;
 
 function mediaMatches(query) {
     return typeof window !== "undefined" && typeof window.matchMedia === "function"
         && window.matchMedia(query).matches;
 }
 
+let chosen = null;            // "compact" | "regular" | null (follow the screen)
+const marked = new Map();     // the containers that carry the class, each with the number of windows that marked it
+const listeners = new Set();  // called when the class changes
+let watched = null;           // the shared MediaQueryList
+let lastCompact = null;       // the class the listeners last ran for
+
 export function isCompactWidth() {
-    return mediaMatches(`(max-width: ${COMPACT_MAX_WIDTH}px)`);
+    if (chosen !== null) return chosen === "compact";
+    return mediaMatches(COMPACT_QUERY);
 }
 
-// Calls `listener` whenever the window moves into or out of the compact width. One query is shared by every caller.
-let compactQuery = null;
+// Chooses the size class for every window ("compact" or "regular"), or null to follow the screen again. Marked
+// containers and the listeners follow at once.
+export function setSizeClass(sizeClass) {
+    chosen = sizeClass === "compact" || sizeClass === "regular" ? sizeClass : null;
+    refresh();
+}
+
+function applyClass(node, compact) {
+    node.classList?.toggle("aui-size-compact", compact);
+    node.classList?.toggle("aui-size-regular", !compact);
+}
+
+function watch() {
+    if (watched || typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    watched = window.matchMedia(COMPACT_QUERY);
+    watched.addEventListener?.("change", refresh);
+    lastCompact ??= isCompactWidth();
+}
+
+function refresh() {
+    const compact = isCompactWidth();
+    for (const node of marked.keys()) applyClass(node, compact);
+    if (compact === lastCompact) return;
+    lastCompact = compact;
+    for (const listener of listeners) listener();
+}
+
+// Puts the size class on `node` (a window's container) and keeps it current; unmarkSizeClass takes it off again once
+// every window that marked the node has unmarked it (a host may present a window into the container of one it closes
+// after). Marking leaves lastCompact alone: a screen change whose event is still queued (media query changes are
+// reported after a resize event's handlers run) still runs the listeners.
+export function markSizeClass(node) {
+    if (!node) return;
+    marked.set(node, (marked.get(node) ?? 0) + 1);
+    applyClass(node, isCompactWidth());
+    watch();
+}
+
+export function unmarkSizeClass(node) {
+    const count = node ? marked.get(node) : undefined;
+    if (count === undefined) return;
+    if (count > 1) {
+        marked.set(node, count - 1);
+        return;
+    }
+    marked.delete(node);
+    node.classList?.remove("aui-size-compact", "aui-size-regular");
+}
+
+// Calls `listener` whenever the size class changes (the screen crosses the compact width, or a host chooses a class).
+// Returns a function that stops the calls (for a view that is torn down).
 export function onCompactWidthChange(listener) {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    compactQuery ??= window.matchMedia(`(max-width: ${COMPACT_MAX_WIDTH}px)`);
-    compactQuery.addEventListener?.("change", listener);
+    listeners.add(listener);
+    watch();
+    return () => listeners.delete(listener);
 }
 
 export function prefersReducedMotion() {

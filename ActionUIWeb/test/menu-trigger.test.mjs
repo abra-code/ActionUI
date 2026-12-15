@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
 
 test("a Menu's trigger has the macOS metrics and a one-line title on desktop", () => {
-    const start = css.indexOf("@media not (max-width: 480px) {\n    .aui-menu {");
+    const start = css.indexOf(":where(.aui-size-regular) {\n    .aui-menu {");
     assert.ok(start >= 0, "the rules are inside the desktop media query");
     const desktop = css.slice(start, css.indexOf("\n}", start));
     assert.match(desktop, /\.aui-menu \{ min-width: 0; max-width: 100%; \}/);

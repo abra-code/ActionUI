@@ -29,6 +29,7 @@
 import { allows } from "../Common/TrustPolicy.js";
 import { selectLabelIcon, labelIcon, sfSymbolGlyph } from "./SymbolIcon.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
+import { markPhoneMenu, menuSide } from "./MenuItems.js";
 
 // The navigation containers own their own per-pane chrome (NavigationStack
 // renders chrome on each destination it builds; NavigationSplitView on its
@@ -37,6 +38,7 @@ import { makeFloatingPanel } from "./PopoverPlacement.js";
 // because the parser needs it too, and the model is the layer neither side can
 // avoid importing - one definition rather than two that can drift.
 import { isNavigationContainer } from "../Common/ActionUIElement.js";
+import { buildElementView } from "../Common/ActionUIRegistry.js";
 
 // Maps a SwiftUI toolbar placement to a web chrome slot. The web is a
 // macOS-like desktop target: iOS leading/trailing map to the bar ends, the
@@ -112,7 +114,8 @@ export function screenToolbarItems(element) {
 // A toolbar Button remains unaddressable at runtime either way: renderChromeItem builds
 // its node directly and sets no `data-aui-id` (deliberately - a persistent item is
 // mounted in several panes at once, so one id would match several nodes). Author a
-// Button's chrome visibility in the JSON.
+// Button's chrome visibility in the JSON. Its own `disabled` is likewise applied from the JSON only
+// (buildChromeNode).
 function chromeHidden(element) {
     return element.properties?.hidden === true;
 }
@@ -219,14 +222,30 @@ function buildChromeNode(element, ctx) {
             node.appendChild(icon);
         }
         if (title) {
+            // A phone bar shows the icon alone (theme.css), which would leave the button without a name.
+            if (icon) node.setAttribute("aria-label", title);
             const span = document.createElement("span");
             span.textContent = title;
             node.appendChild(span);
+        }
+        // A disabled Button is drawn dimmed and takes no click or focus, as everywhere else. It is built here, past the
+        // view modifiers, so its own `disabled` is applied here (static, as its `hidden` is).
+        if (props.disabled === true) {
+            node.disabled = true;
+            node.classList.add("aui-disabled");
         }
         if (typeof props.actionID === "string") {
             node.addEventListener("click", () => ctx.model.dispatchAction(props.actionID, element.id, 0, { title }, ctx.origin));
         }
         return node;
+    }
+    // A Toggle is built knowing it is a bar item: iOS draws a Toggle there as a button with its title, even with its
+    // labels hidden (Toggle.js). The context is the one ctx.build uses, with that flag added. The flag names this
+    // element, so a Toggle built under it (in an overlay or a popover of the bar Toggle) does not take it as its own.
+    if (element.type === "Toggle") {
+        const itemCtx = { ...ctx, toolbarItem: element };
+        itemCtx.build = (child) => buildElementView(child, itemCtx);
+        return buildElementView(element, itemCtx);
     }
     return ctx.build(element);
 }
@@ -263,13 +282,28 @@ function buildOverflowMenu(items, ctx) {
     panel.className = "aui-menu-items aui-toolbar-overflow-items";
     panel.setAttribute("role", "menu");
 
-    const floating = makeFloatingPanel(panel, trigger, { containmentRoots: [wrap] });
-    trigger.addEventListener("click", () => { if (floating.open) floating.close(); else floating.show(); });
+    // On a phone the menu opens over the trigger as an iOS menu, as a Menu does (MenuItems.js).
+    const floating = makeFloatingPanel(panel, trigger, { containmentRoots: [wrap], side: menuSide });
+    trigger.addEventListener("click", () => {
+        if (floating.open) { floating.close(); return; }
+        markPhoneMenu(panel, [...panel.children].filter((n) => !n.classList.contains("aui-chrome-hidden")));
+        floating.show();
+    });
 
     items.forEach((el) => {
         const itemNode = renderChromeItem(el, ctx);
         itemNode.classList.add("aui-toolbar-overflow-item");
-        itemNode.addEventListener("click", () => floating.close());
+        // A Menu in the overflow opens its own panel from its row, so a click on its trigger leaves the overflow open; a
+        // click on one of its items closes both. A click elsewhere in its panel (a section header, a divider, a submenu
+        // row) closes neither: closing the overflow alone would hide the panel of the Menu and leave it open.
+        itemNode.addEventListener("click", (event) => {
+            const target = event.target;
+            if (target?.closest?.(".aui-menu-trigger")) return;
+            const nestedPanel = target?.closest?.(".aui-menu-items");
+            const row = target?.closest?.(".aui-menu-item");
+            if (nestedPanel && nestedPanel !== panel && (!row || row.classList.contains("aui-menu-item-submenu"))) return;
+            floating.close();
+        });
         panel.appendChild(itemNode);
     });
 
