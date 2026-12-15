@@ -22,7 +22,7 @@
 
 import { buildMenuChildNodes, markPhoneMenu, menuRows } from "./MenuItems.js";
 import { isCompactWidth } from "./Modality.js";
-import { makeFloatingPanel } from "./PopoverPlacement.js";
+import { makeFloatingPanel, pressIsSwallowed } from "./PopoverPlacement.js";
 import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces.js";
 
 const LONG_PRESS_MS = 500; // touch hold to open (the platform long-press convention)
@@ -131,6 +131,7 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         cancelPress();
         if (fromSurfaceWithin(event, node)) return; // a hold in an open menu or popover at the root
         if (event.auiContextMenuTaken) return; // an inner view's menu answers this hold
+        if (pressIsSwallowed()) return; // the touch closed an open panel, and does nothing else
         event.auiContextMenuTaken = true;
         pressTimer = setTimeout(() => { pressTimer = null; showHere(); }, LONG_PRESS_MS);
     }, { passive: true });

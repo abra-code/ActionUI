@@ -105,9 +105,69 @@ export function placeFloatingPanel(panel, anchor, side = "below") {
 // innermost menu (a Menu inside the toolbar overflow, a Menu inside a popover).
 const openPanels = [];
 
+// A press outside every open panel closes them and does nothing else, as on iOS and macOS: the control under it is not
+// pressed, focused or clicked. The press is stopped below the document, its mouse events are canceled (so focus and
+// text selection stay), and the click, context menu and release that follow it are stopped too; a touch hold in it
+// opens no context menu (pressIsSwallowed). A press in a menu that the panel opened from (the menu under a submenu,
+// the overflow menu under a Menu in it) is that menu's own and goes on as usual; a press in any other open panel (a
+// popover under a context menu) is stopped as well.
+const PRESS_FOLLOW_UPS = ["click", "auxclick", "contextmenu", "pointerup"];
+// How long after the release a press with no click (a right press, a scroll) keeps stopping its follow-ups. The click of
+// a touch tap is a separate task that can come after a zero timeout queued at pointerup (measured in Chromium).
+const PRESS_RELEASE_FALLBACK_MS = 1000;
+
+// The anchor of each open panel, to find the menus it opened from.
+const panelAnchors = new WeakMap();
+const MENU_PANEL_CLASSES = ["aui-menu-items", "aui-toolbar-overflow-items"];
+
+// True when `target` is in an open menu that `panel` opened from, directly or through other menus.
+function insideParentMenu(target, panel) {
+    let anchor = panelAnchors.get(panel);
+    while (anchor) {
+        const parent = openPanels.findLast((p) => p !== panel && p.isConnected !== false && p.contains(anchor));
+        if (!parent || !MENU_PANEL_CLASSES.some((cls) => parent.classList?.contains(cls))) return false;
+        if (parent.contains(target)) return true;
+        anchor = panelAnchors.get(parent);
+    }
+    return false;
+}
+
+// The press being stopped, or null. A late fallback timer of an earlier press does not end a later one.
+let swallowedPress = null;
+// True while a press outside the open panels is being stopped, for a touch hold (ContextMenuModifier) that starts its
+// own timer from touchstart, which is not a pointer event.
+export function pressIsSwallowed() {
+    return swallowedPress !== null;
+}
+
+function swallowPress(event) {
+    if (event.auiPressTaken) return;
+    event.auiPressTaken = true;
+    const thisPress = {};
+    swallowedPress = thisPress;
+    event.preventDefault?.();
+    event.stopPropagation?.();
+    const stop = (e) => {
+        // A click from the keyboard or from a script (detail 0) is not part of the press.
+        if (e.type === "click" && e.detail === 0) return;
+        e.preventDefault?.();
+        e.stopPropagation?.();
+        if (e.type === "click") release(); // the last event of the press
+        else if (e.type === "pointerup" || e.type === "pointercancel") setTimeout(release, PRESS_RELEASE_FALLBACK_MS);
+    };
+    function release() {
+        if (swallowedPress === thisPress) swallowedPress = null;
+        for (const type of [...PRESS_FOLLOW_UPS, "pointercancel"]) document.removeEventListener(type, stop, true);
+        document.removeEventListener("pointerdown", release, true);
+    }
+    for (const type of [...PRESS_FOLLOW_UPS, "pointercancel"]) document.addEventListener(type, stop, true);
+    // A press released outside the page sends no pointerup here; the next press then ends this one.
+    document.addEventListener("pointerdown", release, true);
+}
+
 // A floating-panel controller. Promotes `panel` to the top layer (or a fallback
 // class), anchors it to `anchor`, keeps it placed while open (scroll/resize), and
-// dismisses on an outside pointerdown or Escape. The caller wires the trigger(s)
+// dismisses on an outside pointerdown (which goes no further) or Escape. The caller wires the trigger(s)
 // and reads/sets visibility through the returned controller - positioning runs
 // synchronously right after show (not from the async `toggle` event, whose timing
 // differs in Safari). This is event-driven floating-element placement (what any
@@ -138,7 +198,11 @@ export function makeFloatingPanel(panel, anchor, options = {}) {
 
     const isInside = (target) => panel.contains(target)
         || containmentRoots.some((root) => root && root.contains(target));
-    const onPointerDown = (event) => { if (!isInside(event.target)) autoClose(); };
+    const onPointerDown = (event) => {
+        if (isInside(event.target)) return;
+        if (!insideParentMenu(event.target, panel)) swallowPress(event);
+        autoClose();
+    };
     // A panel taken out of the page while open (its view was rebuilt) no longer counts as the last one.
     const onKeyDown = (event) => {
         if (event.key !== "Escape" || event.auiEscapeTaken) return;
@@ -166,6 +230,7 @@ export function makeFloatingPanel(panel, anchor, options = {}) {
         if (open) return;
         open = true;
         openPanels.push(panel);
+        panelAnchors.set(panel, anchor);
         if (SUPPORTS_POPOVER) panel.showPopover();
         else panel.classList.add(fallbackOpenClass);
         place();
