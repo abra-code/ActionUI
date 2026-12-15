@@ -3,7 +3,7 @@
 // the button, or its right edge at the right of the button in the right half of the screen; its top at the top of the
 // button, or its bottom at the bottom of the button when it would run past the screen, its items then listed from the
 // bottom. The titles of the items without an icon line up with the others only when more than half of the items have
-// one. On a desktop the menu opens below its button, as before.
+// one. On a desktop the menu opens below its button, as before. The toolbar overflow ("...") menu opens the same way.
 
 import { test, before, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement, setSizeClass, placeFloatingPanel;
+let buildElementView, ActionUIModel, ActionUIElement, setSizeClass, placeFloatingPanel, wrapWithToolbar;
 
 before(async () => {
     installDom();
@@ -21,6 +21,7 @@ before(async () => {
     ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
     ({ setSizeClass } = await import("../src/Helpers/Modality.js"));
     ({ placeFloatingPanel } = await import("../src/Helpers/PopoverPlacement.js"));
+    ({ wrapWithToolbar } = await import("../src/Helpers/ToolbarHelper.js"));
 });
 
 // A 402 x 812 screen, and a layout box for every new node: the button of a Menu at x 20...80, y 20...40, its panel
@@ -117,8 +118,8 @@ test("the phone menu has the iOS metrics", () => {
     const rules = css.slice(start, css.indexOf("\n}\n", start));
     assert.match(rules, /min-width: 250px;/);
     assert.match(rules, /border-radius: 26px;/);
-    assert.match(rules, /\.aui-menu-items\.aui-menu-phone \.aui-menu-item \{[^}]*min-height: 42px;[^}]*padding-inline: 27px 20px;/);
-    assert.match(rules, /\.aui-menu-item:has\(> \.aui-symbol\),\n {4}\.aui-menu-items\.aui-menu-phone\.aui-menu-titles-aligned \.aui-menu-item \{\n {8}padding-inline-start: 63px;/);
+    assert.match(rules, /\.aui-menu-items\.aui-menu-phone :is\(\.aui-menu-item, \.aui-toolbar-overflow-item\) \{[^}]*min-height: 42px;[^}]*padding-inline: 27px 20px;/);
+    assert.match(rules, /\.aui-toolbar-overflow-item\):has\(> \.aui-symbol\),\n {4}\.aui-menu-items\.aui-menu-phone\.aui-menu-titles-aligned > \.aui-toolbar-overflow-item,\n {4}\.aui-menu-items\.aui-menu-phone\.aui-menu-titles-aligned:not\(\.aui-toolbar-overflow-items\) \.aui-menu-item \{\n {8}padding-inline-start: 63px;/);
     assert.match(rules, /\.aui-menu-items\.aui-menu-phone\.aui-panel-upward \{ flex-direction: column-reverse; \}/);
     assert.doesNotMatch(css, /aui-menu-sheet/, "no menu sheet is left");
 });
@@ -150,4 +151,45 @@ test("a menu section adds no box, except on a phone, where it has the iOS header
     assert.match(rules, /&\.aui-panel-upward \.aui-menu-section \{ flex-direction: column-reverse; \}/);
     assert.match(rules, /&\.aui-panel-upward \.aui-menu-section-header \{ order: 1; \}/);
     assert.match(rules, /&\.aui-panel-upward \.aui-menu-section::after \{ order: 2; \}/);
+});
+
+// Opens the overflow ("...") menu of a toolbar with these secondaryAction Buttons and returns its panel.
+function openOverflow(buttons) {
+    const logger = makeLogger();
+    const toolbar = buttons.map(([title, systemImage]) => ({
+        type: "ToolbarItem", properties: { placement: "secondaryAction" },
+        content: { type: "Button", properties: { title, actionID: "a", ...(systemImage ? { systemImage } : {}) } },
+    }));
+    const element = ActionUIElement.fromObject({ type: "VStack", toolbar }, logger);
+    const ctx = { logger, model: { dispatchAction() {} }, build: () => document.createElement("div") };
+    const host = wrapWithToolbar(document.createElement("div"), element, element.properties, ctx);
+    find(host, "aui-toolbar-overflow-trigger").fire("click");
+    return find(host, "aui-toolbar-overflow-items");
+}
+
+test("on a phone the toolbar overflow menu opens as the iOS menu, over its button", () => {
+    setSizeClass("compact");
+    const panel = openOverflow([["Duplicate", "plus.square.on.square"], ["Rename", "pencil"], ["Archive"]]);
+    assert.ok(panel.classList.contains("aui-menu-phone"));
+    assert.ok(panel.classList.contains("aui-menu-titles-aligned"), "2 of 3 rows have an icon");
+    assert.equal(panel.style.top, "20px", "over its button: at the top of the button");
+    assert.ok(!openOverflow([["Duplicate", "plus.square.on.square"], ["Rename"], ["Archive"]]).classList.contains("aui-menu-titles-aligned"),
+        "1 of 3");
+});
+
+test("on a desktop the toolbar overflow menu opens below its button, as before", () => {
+    setSizeClass("regular");
+    const panel = openOverflow([["Duplicate", "plus.square.on.square"], ["Archive"]]);
+    assert.ok(!panel.classList.contains("aui-menu-phone"));
+    assert.equal(panel.style.top, "44px", "below: 40 + 4");
+});
+
+test("the rows of a phone overflow menu take the metrics of the phone menu rows", () => {
+    for (const rule of [
+        ".aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item) {",
+        ".aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):has(> .aui-symbol),",
+        ".aui-menu-items.aui-menu-phone.aui-menu-titles-aligned > .aui-toolbar-overflow-item,",
+        ".aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item) > .aui-symbol {",
+        ".aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):hover {",
+    ]) assert.ok(css.includes(rule), rule);
 });

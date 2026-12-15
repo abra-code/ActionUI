@@ -29,6 +29,7 @@
 import { allows } from "../Common/TrustPolicy.js";
 import { selectLabelIcon, labelIcon, sfSymbolGlyph } from "./SymbolIcon.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
+import { markPhoneMenu, menuSide } from "./MenuItems.js";
 
 // The navigation containers own their own per-pane chrome (NavigationStack
 // renders chrome on each destination it builds; NavigationSplitView on its
@@ -281,8 +282,13 @@ function buildOverflowMenu(items, ctx) {
     panel.className = "aui-menu-items aui-toolbar-overflow-items";
     panel.setAttribute("role", "menu");
 
-    const floating = makeFloatingPanel(panel, trigger, { containmentRoots: [wrap] });
-    trigger.addEventListener("click", () => { if (floating.open) floating.close(); else floating.show(); });
+    // On a phone the menu opens over the trigger as an iOS menu, as a Menu does (MenuItems.js).
+    const floating = makeFloatingPanel(panel, trigger, { containmentRoots: [wrap], side: menuSide });
+    trigger.addEventListener("click", () => {
+        if (floating.open) { floating.close(); return; }
+        markPhoneMenu(panel, [...panel.children].filter((n) => !n.classList.contains("aui-chrome-hidden")));
+        floating.show();
+    });
 
     items.forEach((el) => {
         const itemNode = renderChromeItem(el, ctx);

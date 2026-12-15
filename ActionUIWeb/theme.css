@@ -1620,10 +1620,10 @@
         padding-bottom: env(safe-area-inset-bottom);
         animation: aui-sheet-up 0.24s ease-out;
     }
-    /* A Menu opens over its trigger as an iOS menu (Menu.js adds the class on compact and places the panel; iOS 27.2:
-       Nav.menuOpenProbe, Nav.menuContentProbe): 250 wide, rounded, white (in dark mode lighter than the black window), with
+    /* A Menu, and the toolbar overflow ("...") menu, opens over its trigger as an iOS menu (MenuItems.js adds the class
+       on compact and picks the side; iOS 27.2: Nav.menuOpenProbe, Nav.menuContentProbe, Nav.overflowProbe): 250 wide, rounded, white (in dark mode lighter than the black window), with
        a soft shadow and no scrim; rows 42 tall in 17 type; an icon centered 40 from the edge and its title 64 from it. A title without an icon
-       starts 28 from the edge, or 64 when more than half of the items have an icon (Menu.js adds the class). A menu that
+       starts 28 from the edge, or 64 when more than half of the items have an icon (MenuItems.js adds the class). A menu that
        opens upward lists its items from the bottom (PopoverPlacement.js adds the class). */
     .aui-menu-items.aui-menu-phone {
         box-sizing: border-box;
@@ -1638,7 +1638,7 @@
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
         font-size: 17px;
     }
-    .aui-menu-items.aui-menu-phone .aui-menu-item {
+    .aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item) {
         position: relative;
         min-height: 42px;
         padding-block: 0;
@@ -1646,10 +1646,15 @@
         border-radius: 0;
         font-size: 17px;
     }
-    .aui-menu-items.aui-menu-phone .aui-menu-item:has(> .aui-symbol),
-    .aui-menu-items.aui-menu-phone.aui-menu-titles-aligned .aui-menu-item {
+    /* A Menu in the overflow panel has its panel inside that panel in the DOM, so the alignment of the overflow panel
+       reaches only its own rows: the rows of the Menu follow the alignment of their own panel. */
+    .aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):has(> .aui-symbol),
+    .aui-menu-items.aui-menu-phone.aui-menu-titles-aligned > .aui-toolbar-overflow-item,
+    .aui-menu-items.aui-menu-phone.aui-menu-titles-aligned:not(.aui-toolbar-overflow-items) .aui-menu-item {
         padding-inline-start: 63px;
     }
+    /* An overflow row that is not a Button (a Menu, a Toggle, a Text) is centered in its row too. */
+    .aui-menu-items.aui-menu-phone > .aui-toolbar-overflow-item { display: flex; align-items: center; }
     .aui-menu-items.aui-menu-phone.aui-panel-upward { flex-direction: column-reverse; }
     /* Sections (iOS 27.2: Nav.menuSectProbe, Nav.menuSect2Probe): a header in 13 gray type, 28 from the edge, in a block
        29 tall; a line inset 24 on both sides, 10 from the rows above and below it, between a section and the items
@@ -1679,7 +1684,7 @@
         &.aui-panel-upward .aui-menu-section::after { order: 2; }
     }
     /* Centered in a 32-wide box from 23 to 55 inside the border, in either writing direction. */
-    .aui-menu-items.aui-menu-phone .aui-menu-item > .aui-symbol {
+    .aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item) > .aui-symbol {
         position: absolute;
         inset-inline-start: 23px;
         top: 50%;
@@ -1687,7 +1692,7 @@
         text-align: center;
         transform: translateY(-50%);
     }
-    .aui-menu-items.aui-menu-phone .aui-menu-item:hover { background: var(--aui-fill-tertiary); color: var(--aui-color-primary); }
+    .aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):hover { background: var(--aui-fill-tertiary); color: var(--aui-color-primary); }
     .aui-menu-items.aui-menu-phone .aui-menu-item-destructive:hover { color: var(--aui-color-red); }
 
     /* Dim scrim behind the bottom sheet. The .sheet is a <dialog> and already gets

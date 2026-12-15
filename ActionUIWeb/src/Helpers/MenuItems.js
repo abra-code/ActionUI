@@ -10,6 +10,7 @@
 // filled control it would render standalone.
 
 import { selectLabelIcon, labelIcon } from "./SymbolIcon.js";
+import { isCompactWidth } from "./Modality.js";
 
 // Classifies one child by type, mirroring Android's menuItemKind.
 function menuItemKind(child) {
@@ -19,6 +20,23 @@ function menuItemKind(child) {
         case "Section": return "section";
         default: return "other";
     }
+}
+
+// The side a menu opens on, read at each placement: over its button on a phone, as iOS opens a menu, below it on a
+// desktop. Used by Menu and by the toolbar overflow ("...") menu.
+export function menuSide() {
+    return isCompactWidth() ? "over" : "below";
+}
+
+// Marks a menu panel, before it opens, as a phone menu or not (theme.css, aui-menu-phone; iOS 27.2: Nav.menuOpenProbe,
+// Nav.overflowProbe). iOS lines the titles of the rows without an icon up with the others only when more than half of
+// the rows have one; counted at each opening, as rows may have been added or removed. `rows` are the row nodes.
+export function markPhoneMenu(panel, rows) {
+    const phone = isCompactWidth();
+    panel.classList.toggle("aui-menu-phone", phone);
+    if (!phone) return;
+    const withIcon = rows.filter((row) => [...row.children].some((c) => c.classList.contains("aui-symbol")));
+    panel.classList.toggle("aui-menu-titles-aligned", withIcon.length * 2 > rows.length);
 }
 
 // Interprets one child into its menu-item DOM node(s) (a Section becomes one group holding
