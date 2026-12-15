@@ -22,6 +22,7 @@ import { presentToast, dismissActiveToast } from "./Scenes/ToastHost.js";
 import { parseMenuBar, buildAppShell } from "./Scenes/MenuBar.js";
 import { installLifecycleHooks } from "./Helpers/LifecycleHooks.js";
 import { closePresentedSurfaces } from "./Helpers/PresentationSurfaces.js";
+import { pressIsSwallowed } from "./Helpers/PopoverPlacement.js";
 import { installWrapWidth } from "./Helpers/WrapWidth.js";
 import { markSizeClass, unmarkSizeClass, setSizeClass } from "./Helpers/Modality.js";
 import { HOST_ORIGIN, resolvedOrigin, setTrustPolicy, DefaultTrustPolicy, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy.js";
@@ -128,12 +129,48 @@ function markWindowIdealSize(node, frame) {
 
 // Mobile Safari applies :active to a touched element only when a touch listener runs in the page, so the press look of a
 // Button or Stepper (theme.css) shows on a phone. One passive listener on the document, added once, does nothing else.
+// The same document also passes on row clicks (below).
 const documentsListeningForTouches = new WeakSet();
 
 function listenForTouches(doc) {
     if (!doc?.addEventListener || documentsListeningForTouches.has(doc)) return;
     documentsListeningForTouches.add(doc);
     doc.addEventListener("touchstart", () => {}, { passive: true });
+    doc.addEventListener("click", passRowClickToControl, true);
+}
+
+// On a phone a List or Form row that is a NavigationLink, or a Button with no style or an automatic one, responds to a
+// tap anywhere in the row, as on iOS. An empty layer of the control spans the row (theme.css), so a touch there presses
+// it, but Mobile Safari sends the click after the tap to the element under the layer, the row or the Form: this passes
+// that click on to the control. The point resolves to the control (the layer is part of it). The control comes with the
+// List row or the Form it spans.
+function rowControlAt(node) {
+    const control = node?.closest?.("button");
+    if (!control || control.disabled) return null;
+    const classes = control.classList;
+    const plain = classes.contains("aui-nav-link")
+        || (classes.contains("aui-button") && (classes.contains("aui-button-default") || classes.contains("aui-button-automatic")));
+    if (!plain) return null;
+    const holder = control.parentNode?.classList?.contains("aui-list-row") ? control.parentNode
+        : classes.contains("aui-form-row") ? control.closest(".aui-form") : null;
+    return holder && control.closest(".aui-size-compact") !== null ? { control, holder } : null;
+}
+
+export function passRowClickToControl(event) {
+    const target = event.target;
+    // A click from the keyboard, from assistive technology or from element.click() has detail 0 and no tapped point
+    // (0, 0 for a script). A tap that closed an open menu or popover does nothing else: its click is stopped next.
+    if (event.detail === 0 || pressIsSwallowed()) return;
+    if (!target?.closest || target.closest("button, a, input, textarea, select") !== null) return;
+    const doc = target.ownerDocument ?? (typeof document === "undefined" ? undefined : document);
+    const hit = rowControlAt(doc?.elementFromPoint?.(event.clientX, event.clientY));
+    // The click is on what lies under the layer: the row or the Form around the control, not a view taken out of the
+    // page by the press (a closed panel) or the page around the row.
+    if (!hit || !hit.holder.contains(target) || !target.contains(hit.control)) return;
+    const control = hit.control;
+    event.stopPropagation();
+    event.preventDefault();
+    control.click();
 }
 
 // A UUID for the window/element key space. `crypto.randomUUID()` is the ideal source,

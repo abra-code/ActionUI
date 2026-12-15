@@ -894,6 +894,14 @@
         clip-path: inset(calc(-1 * var(--aui-form-row-pad, 15px)) -20px calc(-1 * var(--aui-form-row-pad, 15px)) calc(100% - 100cqw + 20px) round var(--aui-form-row-top-radius) var(--aui-form-row-top-radius) var(--aui-form-row-bottom-radius) var(--aui-form-row-bottom-radius));
     }
     .aui-form .aui-form-row:is(:is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled), :has(+ .aui-form-row:is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled)))::after { display: none; }
+    /* It responds to a touch anywhere in its part of the card, as a List row does: an empty layer over the card width
+       and the row margins. */
+    .aui-form .aui-form-row:is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link)::before {
+        content: "";
+        position: absolute;
+        inset-block: calc(-1 * var(--aui-form-row-pad, 15px));
+        inset-inline: -20px calc(100% - 100cqw + 20px);
+    }
     .aui-form .aui-form-contents.aui-form-contents { display: contents; }
     .aui-form .aui-form-row.aui-form-row {
         grid-column: content;
@@ -2265,6 +2273,14 @@
         --aui-swipe-fill: var(--aui-phone-row-selected);
     }
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:has(> :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled), > .aui-swipe-row:not(.aui-swipe-dragging) > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled)), :has(+ .aui-list-row > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled), + .aui-list-row > .aui-swipe-row:not(.aui-swipe-dragging) > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled)))::after { display: none; }
+    /* Such a row responds to a touch anywhere in it, as on iOS (Nav.rowPressProbe: the Button is the whole row, 370 by
+       52), not only on its title: an empty layer over the row, part of the Button or the link, takes the touch. Not yet
+       in a swipe row, which is as wide as its content here. */
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link)::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
     /* So are the separators beside a selected title or child of a DisclosureGroup, which may be the List row's. */
     .aui-list .aui-form-disclosure > .aui-disclosure-content > :is(.aui-list-subrow-selected, :has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected))::after,
     .aui-list .aui-form-disclosure:has(> .aui-disclosure-title.aui-list-subrow-selected, > .aui-disclosure-content > .aui-list-subrow-selected:first-child, > .aui-disclosure-content > .aui-form-disclosure:first-child > .aui-disclosure-title.aui-list-subrow-selected) > .aui-disclosure-title::before,
