@@ -511,7 +511,7 @@ test("the rule hiding a List group's bottom lines puts no :has() on the List row
 // List.dgSwipeSepProbe, 1 by 22 at 56 in a 52 row), not the horizontal line of a swipe row's Divider elsewhere.
 test("a Divider with swipe actions among a phone List DisclosureGroup's children is a vertical line too", () => {
     const g = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content`;
-    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-swipe-row > \.aui-swipe-content > \.aui-divider \{ flex: none; align-self: auto; width: 1px; height: 22px; margin-block: 0; \}`));
+    assert.match(css, new RegExp(String.raw`\n${g} > \.aui-swipe-row > \.aui-swipe-content > \.aui-divider(?:, [^{\n]*)? \{ flex: none; align-self: auto; width: 1px; height: 22px; margin-block: 0; \}`));
 });
 
 // Decorated, padded or framed, it is the line a group child without swipe actions draws (iOS 27.2: List.dgSwipeDecoProbe,
@@ -519,10 +519,26 @@ test("a Divider with swipe actions among a phone List DisclosureGroup's children
 // row), not a line of no width in the swipe row's flex row.
 test("a decorated, padded or framed Divider with swipe actions among a phone List DisclosureGroup's children is a vertical line too", () => {
     const s = String.raw`:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content > \.aui-swipe-row > \.aui-swipe-content`;
-    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-decorated > \.aui-divider \{ width: 1px; height: 22px; \}`));
-    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box:has\(> \.aui-divider\), ${s} > \.aui-decorated > \.aui-frame-box:has\(> \.aui-divider\) \{ box-sizing: border-box; min-height: 22px; \}`));
-    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box\[style\*="height"\]:has\(> \.aui-divider\), ${s} > \.aui-decorated > \.aui-frame-box\[style\*="height"\]:has\(> \.aui-divider\) \{ min-height: 0; \}`));
-    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box > \.aui-divider, ${s} > \.aui-decorated > \.aui-frame-box > \.aui-divider \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}`));
+    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-decorated > \.aui-divider(?:, [^{\n]*)? \{ width: 1px; height: 22px; \}`));
+    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box:has\(> \.aui-divider\), ${s} > \.aui-decorated > \.aui-frame-box:has\(> \.aui-divider\)(?:, [^{\n]*)? \{ box-sizing: border-box; min-height: 22px; \}`));
+    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box\[style\*="height"\]:has\(> \.aui-divider\), ${s} > \.aui-decorated > \.aui-frame-box\[style\*="height"\]:has\(> \.aui-divider\)(?:, [^{\n]*)? \{ min-height: 0; \}`));
+    assert.match(css, new RegExp(String.raw`\n${s} > \.aui-frame-box > \.aui-divider, ${s} > \.aui-decorated > \.aui-frame-box > \.aui-divider(?:, [^{\n]*)? \{ justify-self: var\(--aui-frame-inline\); align-self: stretch; width: 1px; height: auto; min-height: 10px; \}`));
+});
+
+// A phone Form row with swipe actions is as tall as a List group child's (iOS 27.2: Form.swProbe, 52 for a line of text, 56
+// with a padded Divider) and spans the row, its Divider a vertical line as without swipe actions: the group's swipe row
+// rules have a Form item, and the Form's grid stretches the swipe row across.
+test("a phone Form row with swipe actions takes the group's swipe row rules", () => {
+    const g = ":where(.aui-size-compact) .aui-list:not(.aui-list-style-sidebar) .aui-form-disclosure > .aui-disclosure-content > ";
+    const f = ":where(.aui-size-compact) :is(.aui-form, .aui-form .aui-form-contents) > ";
+    const rules = css.split("\n").filter((line) => line.startsWith(g + ".aui-swipe-row"));
+    assert.ok(rules.length >= 6, String(rules.length));
+    for (const rule of rules) {
+        const selectors = rule.split(" {")[0];
+        for (const item of selectors.split(", ").filter((s) => s.startsWith(g))) assert.ok(selectors.includes(f + item.slice(g.length)), `${item} has no Form item`);
+    }
+    assert.ok(css.includes(`, ${f}.aui-swipe-row > .aui-swipe-content { box-sizing: border-box; padding-block: 3px; }`));
+    assert.ok(css.includes(`\n${f}.aui-swipe-row { justify-self: stretch; }`));
 });
 
 // A Divider among a phone Form's own rows is drawn as one among a List DisclosureGroup's children (iOS 27.2: Form.divProbe,

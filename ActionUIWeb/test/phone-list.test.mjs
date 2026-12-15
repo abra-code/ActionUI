@@ -188,8 +188,8 @@ test("a phone swipe row is as tall as a plain row, and its Label lines up", () =
         assert.match(css, new RegExp(`:where\\(\\.aui-size-compact\\) :is\\(${holder}, ${holder} > \\.aui-swipe-row > \\.aui-swipe-content, \\.aui-nav-split[^{]*\\) > \\.aui-label\\.aui-label-has-icon${rule}`));
     }
     assert.match(css, /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row > \.aui-swipe-row \{ margin-block: -3px; \}/, "a List row's, inset or plain");
-    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content > \.aui-swipe-row \{ --aui-form-row-pad: 12px; align-self: stretch; overflow: clip visible; \}/, "a DisclosureGroup child's, through its row pad, clipped only across");
-    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${holder} > \\.aui-swipe-row > \\.aui-swipe-content \\{ box-sizing: border-box; padding-block: 3px; \\}`));
+    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-list:not\(\.aui-list-style-sidebar\) \.aui-form-disclosure > \.aui-disclosure-content > \.aui-swipe-row(?:, [^{\n]*)? \{ --aui-form-row-pad: 12px; align-self: stretch; overflow: clip visible; \}/, "a DisclosureGroup child's, through its row pad, clipped only across");
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${holder} > \\.aui-swipe-row > \\.aui-swipe-content(?:, [^{\\n]*)? \\{ box-sizing: border-box; padding-block: 3px; \\}`));
     assert.match(css, /\.aui-swipe-content \{[^}]*min-height: 28px;/, "the pill's floor is unchanged");
 });
 
