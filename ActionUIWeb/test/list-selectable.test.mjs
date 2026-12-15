@@ -434,3 +434,31 @@ test("the Right and Left arrows open and close a DisclosureGroup in a data row t
     row.fire("keydown", { key: "ArrowRight" });
     assert.equal(details.open, true);
 });
+
+// On a phone the row above a selected DisclosureGroup child, or above the group whose title is selected, is marked for
+// theme.css, which hides the lines between them by that class: a :has(+ ...) rule there made WebKit hide lines it keeps.
+test("on a phone the row above a selected group child or title is marked, and unmarked when the selection moves", () => {
+    setSizeClass("compact");
+    const { root } = build({ type: "List", id: 6, properties: { actionID: "pick" }, children: [
+        { type: "DisclosureGroup", id: 20, properties: { title: "Group", isExpanded: true }, children: [
+            { type: "Text", id: 21, properties: { text: "First" } },
+            { type: "DisclosureGroup", id: 30, properties: { title: "Inner", isExpanded: true }, children: [
+                { type: "Text", id: 31, properties: { text: "Deep" } },
+            ] },
+            { type: "Text", id: 22, properties: { text: "Last" } },
+        ] },
+    ] });
+    const content = rowsOf(root)[0].children[0].children.find((child) => child.classList.contains("aui-disclosure-content"));
+    const [first, inner, last] = content.children;
+    const innerTitle = inner.children.find((child) => child.tagName === "SUMMARY");
+    const marked = (node) => node.classList.contains("aui-list-subrow-before-selected");
+    last.fire("click");
+    assert.ok(marked(inner) && !marked(first), "the nested group above the selected child");
+    innerTitle.fire("click");
+    assert.ok(marked(first) && !marked(inner), "the row above the group whose title is selected");
+    first.fire("click");
+    assert.ok(!marked(first) && !marked(inner) && !marked(last), "nothing above the first child");
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    assert.ok(!css.includes(".aui-form-disclosure:has(+ .aui-list-subrow-selected"), "no :has(+ ...) on a nested group");
+    assert.equal(css.split(".aui-form-disclosure.aui-list-subrow-before-selected").length - 1, 4, "the hiding rule's nested group items");
+});

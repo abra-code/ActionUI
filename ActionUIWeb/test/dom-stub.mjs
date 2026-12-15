@@ -38,7 +38,7 @@ let focusedElement = null;
 // then pass in every state.
 const NODE_OWN_KEYS = new Set([
     "style", "children", "classList", "className", "parentNode", "dataset", "nodeType",
-    "textContent", "tagName", "__events",
+    "textContent", "tagName", "__events", "previousElementSibling",
 ]);
 
 function detachNode(node) {
@@ -86,6 +86,12 @@ export function makeElement(tag = "div") {
             contains: (c) => classes.has(c),
         },
         parentNode: null,
+        // The sibling before this node among its parent's children, as List.js reads it for a selected row's neighbor.
+        get previousElementSibling() {
+            const siblings = el.parentNode?.children ?? [];
+            const at = siblings.indexOf(el);
+            return at > 0 ? siblings[at - 1] : null;
+        },
         // Nearest ancestor-OR-SELF matching `selector`, which is the part of `closest` the
         // renderer depends on: ModifierResolver asks ".aui-disabled" ("is this node, or
         // anything above it, disabled?") and List.js asks a comma-separated tag list

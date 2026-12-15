@@ -372,6 +372,12 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         for (const old of row.auiSelectedSubrows ?? []) old.classList.remove("aui-list-subrow-selected");
         row.auiSelectedSubrows = sub ? [sub] : [];
         sub?.classList.add("aui-list-subrow-selected");
+        // The group's row above the selected one (a child row, or the group a selected title heads) is marked too, for
+        // theme.css to hide the lines between them: a :has(+ ...) there made WebKit hide lines it should keep.
+        for (const old of row.auiBeforeSelectedSubrows ?? []) old.classList.remove("aui-list-subrow-before-selected");
+        const above = (sub?.classList.contains("aui-disclosure-title") ? sub.parentNode : sub)?.previousElementSibling ?? null;
+        row.auiBeforeSelectedSubrows = above ? [above] : [];
+        above?.classList.add("aui-list-subrow-before-selected");
         row.classList.toggle("aui-list-row-subselected", sub !== null);
         const isSelected = selectable && row.dataset.auiRowId === selectedId && selectedId !== "" && sub === null;
         row.classList.toggle("aui-list-row-selected", isSelected);
