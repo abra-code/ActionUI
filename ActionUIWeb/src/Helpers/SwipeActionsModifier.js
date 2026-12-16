@@ -91,7 +91,11 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
     // are hidden until a swipe, so measuring lazily on the first drag is in time; a proactive
     // rAF pass sets it earlier when available. Guarded for the headless test DOM.
     const applyLayout = () => {
-        const h = content.offsetHeight || 0;
+        // The padding beyond 3 above and below is left out, so a phone List row, whose content holds the row padding
+        // (theme.css), stacks at the same content height as a Form row.
+        const style = typeof getComputedStyle === "function" ? getComputedStyle(content) : null;
+        const top = parseFloat(style?.paddingTop) || 0, bottom = parseFloat(style?.paddingBottom) || 0;
+        const h = (content.offsetHeight || 0) - top - bottom + Math.min(top, 3) + Math.min(bottom, 3);
         wrapper.classList.toggle("aui-swipe-stacked", swipeIsStacked(h));
     };
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(applyLayout);

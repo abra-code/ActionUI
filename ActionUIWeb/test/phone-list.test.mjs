@@ -195,6 +195,18 @@ test("a phone swipe row is as tall as a plain row, and its Label lines up", () =
     assert.match(css, /\.aui-swipe-content \{[^}]*min-height: 28px;/, "the pill's floor is unchanged");
 });
 
+// A List row with swipe actions on a phone is its swipe row (iOS 27.2: Nav.swipeOpenProbe): the row padding moves into
+// the swipe content, so a drag anywhere on the row moves it. A row with its own insets (listRowInsets, an inline padding)
+// keeps them, and does not take the padding into its content too.
+test("a phone List row with swipe actions takes its padding into the swipe content, unless it has its own insets or background", () => {
+    const row = /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row/.source;
+    const own = /:not\(\[style\*="padding"\], \[style\*="background"\]\):has\(> \.aui-swipe-row\)/.source;
+    assert.match(css, new RegExp(`${row}\\.aui-list-row${own} \\{ padding: 0; \\}`));
+    assert.match(css, new RegExp(`${row}${own} > \\.aui-swipe-row \\{ flex: 1 0 auto; margin-block: 0; border-radius: inherit; \\}`));
+    assert.match(css, new RegExp(`${row}${own} > \\.aui-swipe-row > \\.aui-swipe-content \\{ min-height: 52px; padding: 15px 20px; \\}`));
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(\\.aui-list-style-plain, [^{]*?\\) > \\.aui-list-row${own} > \\.aui-swipe-row > \\.aui-swipe-content\\.aui-swipe-content \\{ padding-inline: 16px; \\}`), "16 in a plain List");
+});
+
 // iOS 27.2 (List.plainLabelProbe, List.disclosureLabelProbe, List.hstackOverlayLabelProbe): the separator under a Label
 // (also one with an overlay, as a row's content or leading its HStack) starts at its title in a plain
 // List's row (16 + 40) and in a DisclosureGroup's child row (40 from the child's edge).

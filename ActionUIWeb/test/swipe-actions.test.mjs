@@ -283,6 +283,36 @@ test("a press on another swipe row closes the open one and goes on to that row, 
     assert.equal(b.open(), true);
 });
 
+test("the actions stack by the content height with at most 3 of its padding above and below", () => {
+    const saved = globalThis.getComputedStyle;
+    try {
+        const parts = wired({
+            properties: { text: "Row" },
+            swipeActions: [{ type: "Button", id: 4, properties: { title: "Delete", actionID: "row.delete" } }],
+        });
+        const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+        const stackedAt = (height, padding) => {
+            globalThis.getComputedStyle = () => ({ paddingTop: `${padding}px`, paddingBottom: `${padding}px` });
+            content.offsetHeight = height;
+            content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 100 });
+            content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 100 });
+            return parts.wrapped.classList.contains("aui-swipe-stacked");
+        };
+        // A phone List row: the row padding of 15 is in the content, a line of text (52) is inline, 44 of content stacks.
+        assert.equal(stackedAt(52, 15), false);
+        assert.equal(stackedAt(73, 15), false);
+        assert.equal(stackedAt(74, 15), true);
+        // A Form or DisclosureGroup child row, or a List row with its own insets: 3 of padding, as before.
+        assert.equal(stackedAt(49, 3), false);
+        assert.equal(stackedAt(50, 3), true);
+        // No padding (the desktop): the content height.
+        assert.equal(stackedAt(50, 0), true);
+    } finally {
+        if (saved === undefined) delete globalThis.getComputedStyle;
+        else globalThis.getComputedStyle = saved;
+    }
+});
+
 test("a gesture on a swipe row has its List row and the row above styled again in the next frame (Safari kept the press look)", () => {
     const frames = [];
     const saved = globalThis.requestAnimationFrame;
