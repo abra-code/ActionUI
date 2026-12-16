@@ -385,8 +385,8 @@
    around a Divider): the .aui-vstack > .aui-divider rules above do not reach it there. */
 .aui-vstack > .aui-frame-box:has(> .aui-divider), .aui-hstack > .aui-frame-box:has(> .aui-divider),
 .aui-vstack > .aui-group > .aui-frame-box:has(> .aui-divider), .aui-hstack > .aui-group > .aui-frame-box:has(> .aui-divider) { align-self: stretch; }
-.aui-vstack > .aui-frame-box > .aui-divider, .aui-vstack > .aui-group > .aui-frame-box > .aui-divider { height: 1px; justify-self: stretch; }
-.aui-hstack > .aui-frame-box > .aui-divider, .aui-hstack > .aui-group > .aui-frame-box > .aui-divider { width: 1px; align-self: stretch; }
+.aui-vstack > .aui-frame-box > .aui-divider, .aui-vstack > .aui-group > .aui-frame-box > .aui-divider { height: var(--aui-divider-thickness, 1px); justify-self: stretch; }
+.aui-hstack > .aui-frame-box > .aui-divider, .aui-hstack > .aui-group > .aui-frame-box > .aui-divider { width: var(--aui-divider-thickness, 1px); align-self: stretch; }
 /* The same through an overlay or background view's wrapper, around the Divider or its frame box (the wrapper stretches
    across, unless the frame sets its size across the stack): the view covers the line, as on macOS 27 (a background colors
    the 1-point line across a VStack, down an HStack; a frame height of 9 in a VStack colors a 9-tall band across it). */
@@ -395,9 +395,9 @@
 .aui-hstack > .aui-decorated:has(> .aui-divider, > .aui-frame-box:not([style^="height"], [style*=" height"]) > .aui-divider),
 .aui-hstack > .aui-group > .aui-decorated:has(> .aui-divider, > .aui-frame-box:not([style^="height"], [style*=" height"]) > .aui-divider) { align-self: stretch; }
 .aui-vstack > .aui-decorated > .aui-divider, .aui-vstack > .aui-decorated > .aui-frame-box > .aui-divider,
-.aui-vstack > .aui-group > .aui-decorated > .aui-divider, .aui-vstack > .aui-group > .aui-decorated > .aui-frame-box > .aui-divider { height: 1px; justify-self: stretch; }
+.aui-vstack > .aui-group > .aui-decorated > .aui-divider, .aui-vstack > .aui-group > .aui-decorated > .aui-frame-box > .aui-divider { height: var(--aui-divider-thickness, 1px); justify-self: stretch; }
 .aui-hstack > .aui-decorated > .aui-divider, .aui-hstack > .aui-decorated > .aui-frame-box > .aui-divider,
-.aui-hstack > .aui-group > .aui-decorated > .aui-divider, .aui-hstack > .aui-group > .aui-decorated > .aui-frame-box > .aui-divider { width: 1px; align-self: stretch; }
+.aui-hstack > .aui-group > .aui-decorated > .aui-divider, .aui-hstack > .aui-group > .aui-decorated > .aui-frame-box > .aui-divider { width: var(--aui-divider-thickness, 1px); align-self: stretch; }
 /* Expansion (ModifierResolver markExpansion, wrapWithFrameBox): a stack whose child fills an
    axis, or a frame box around such content, grows along its stack's axis and stretches across
    it, as a filling view does; in a frame box or a ZStack it fills that axis. The flex basis is
@@ -1119,8 +1119,15 @@
 .aui-disclosure-content { align-items: center; padding: 0; } /* 8 apart: aui-default-spacing */
 
 .aui-divider { background: var(--aui-control-border); align-self: stretch; }
-.aui-vstack > .aui-divider, .aui-vstack > .aui-group > .aui-divider { height: 1px; }
-.aui-hstack > .aui-divider, .aui-hstack > .aui-group > .aui-divider { width: 1px; }
+/* Phone: a Divider in a stack is a hairline, one device pixel, in the translucent separator color, as iOS 27.2 draws it
+   (the Divider demo: 198, 198, 200 over white, 10.33 apart in a stack spaced 10). The line is an image over the
+   background, so a background color shows through it as on iOS (198, 17, 19 over red). */
+:where(.aui-size-compact) .aui-divider { background: linear-gradient(var(--aui-separator), var(--aui-separator)); }
+:where(.aui-size-compact) { --aui-divider-thickness: 1px; }
+@media (min-resolution: 2dppx) { :where(.aui-size-compact) { --aui-divider-thickness: 0.5px; } }
+@media (min-resolution: 3dppx) { :where(.aui-size-compact) { --aui-divider-thickness: 0.34px; } }
+.aui-vstack > .aui-divider, .aui-vstack > .aui-group > .aui-divider { height: var(--aui-divider-thickness, 1px); }
+.aui-hstack > .aui-divider, .aui-hstack > .aui-group > .aui-divider { width: var(--aui-divider-thickness, 1px); }
 
 /* ---- shapes ---- */
 
