@@ -858,8 +858,21 @@ function computeRowStyle(properties, logger) {
 }
 
 function applyRowStyle(row, style) {
-    if (style.background) row.style.backgroundColor = style.background;
-    if (style.padding) row.style.padding = style.padding;
+    // The swipe content of a row (SwipeActionsModifier.js), opaque, takes the background of the row, and on a phone
+    // its padding too, where it takes over the padding of the row (theme.css). Each is read back from the row: a value
+    // the browser rejects (an inset of null, a 5-digit hex color) leaves the row as it was, where a custom property,
+    // which takes any text, would make the content transparent or take away its padding.
+    if (style.background) {
+        row.style.backgroundColor = style.background;
+        if (row.style.backgroundColor) {
+            row.style.setProperty("--aui-swipe-rest", row.style.backgroundColor);
+            row.classList.add("aui-list-row-own-background");
+        }
+    }
+    if (style.padding) {
+        row.style.padding = style.padding;
+        if (row.style.padding) row.style.setProperty("--aui-row-padding", row.style.padding);
+    }
     if (style.separatorHidden) row.classList.add("aui-list-row-no-separator");
     if (style.separatorColor) {
         row.style.borderBottomColor = style.separatorColor;

@@ -196,15 +196,15 @@ test("a phone swipe row is as tall as a plain row, and its Label lines up", () =
 });
 
 // A List row with swipe actions on a phone is its swipe row (iOS 27.2: Nav.swipeOpenProbe): the row padding moves into
-// the swipe content, so a drag anywhere on the row moves it. A row with its own insets (listRowInsets, an inline padding)
-// keeps them, and does not take the padding into its content too.
-test("a phone List row with swipe actions takes its padding into the swipe content, unless it has its own insets or background", () => {
+// the swipe content, so a drag anywhere on the row moves it. A row with its own insets (listRowInsets) moves those
+// (Nav.swipeBgProbe: the same card, the title at the inset).
+test("a phone List row with swipe actions takes its padding, or its own insets, into the swipe content", () => {
     const row = /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row/.source;
-    const own = /:not\(\[style\*="padding"\], \[style\*="background"\]\):has\(> \.aui-swipe-row\)/.source;
-    assert.match(css, new RegExp(`${row}\\.aui-list-row${own} \\{ padding: 0; \\}`));
+    const own = /\.aui-list-row:has\(> \.aui-swipe-row\)/.source;
+    assert.match(css, new RegExp(`${row}${own} \\{ padding: 0 !important; \\}`));
     assert.match(css, new RegExp(`${row}${own} > \\.aui-swipe-row \\{ flex: 1 0 auto; margin-block: 0; border-radius: inherit; \\}`));
-    assert.match(css, new RegExp(`${row}${own} > \\.aui-swipe-row > \\.aui-swipe-content \\{ min-height: 52px; padding: 15px 20px; \\}`));
-    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(\\.aui-list-style-plain, [^{]*?\\) > \\.aui-list-row${own} > \\.aui-swipe-row > \\.aui-swipe-content\\.aui-swipe-content \\{ padding-inline: 16px; \\}`), "16 in a plain List");
+    assert.match(css, new RegExp(`${row}${own} > \\.aui-swipe-row > \\.aui-swipe-content \\{ min-height: 52px; padding: var\\(--aui-row-padding, 15px 20px\\); \\}`));
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(\\.aui-list-style-plain, [^{]*?\\) > \\.aui-list-row${own} > \\.aui-swipe-row > \\.aui-swipe-content\\.aui-swipe-content \\{ padding: var\\(--aui-row-padding, 15px 16px\\); \\}`), "16 in a plain List");
 });
 
 // iOS 27.2 (List.plainLabelProbe, List.disclosureLabelProbe, List.hstackOverlayLabelProbe): the separator under a Label
@@ -273,9 +273,9 @@ test("a phone Form row's Label lines up as a List row's, its line from the title
 // iOS 27.2 (Nav.swipeOpenProbe): an open 52 row is a systemGray5 card with round corners beside a 44 square action with
 // corners of 16, 10 from the card and from the row edge; the row shows the List background there and has no separator.
 test("a swiped phone List row is a gray card of its own beside a 44 square action", () => {
-    const row = /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row:not\(\[style\*="padding"\], \[style\*="background"\]\)/.source;
+    const row = /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row\.aui-list-row/.source;
     const swiped = /:has\(> \.aui-swipe-row:is\(\.aui-swipe-open, \.aui-swipe-dragging, \.aui-swipe-closing\)\)/.source;
-    assert.match(css, new RegExp(`${row}${swiped} \\{ background: transparent; \\}`));
+    assert.match(css, new RegExp(`${row}${swiped} \\{ background: transparent !important; \\}`), "also over a row color, inline");
     assert.match(css, new RegExp(`${row}${swiped}::after \\{ display: none; \\}`));
     assert.match(css, new RegExp(`${row}${swiped} > \\.aui-swipe-row > \\.aui-swipe-content \\{ border-radius: 26px; --aui-swipe-fill: var\\(--aui-phone-swipe-open\\); \\}`));
     const inline = /:has\(> \.aui-swipe-row\) > \.aui-swipe-row:not\(\.aui-swipe-stacked\)/.source;
@@ -284,4 +284,24 @@ test("a swiped phone List row is a gray card of its own beside a 44 square actio
     assert.match(css, new RegExp(`${row}${inline} \\.aui-swipe-action-glyph:empty \\{ display: none; \\}`));
     assert.match(css, /\n {4}--aui-phone-swipe-open: #e5e5ea;/);
     assert.match(css, /\n {8}--aui-phone-swipe-open: #2c2c2e;/);
+});
+
+// iOS 27.2 (Nav.swipeBgProbe): a List with listRowBackground keeps its row color as a row opens, a card from 16 to 322
+// with a square end where it moved in. On the web the swipe content is opaque, so it takes the row color, at rest too.
+test("a List row with its own background or insets hands them to its swipe content", () => {
+    const list = build({ type: "List", id: 1, properties: { listRowBackground: "#FFE066", listRowInsets: { top: 4, leading: 40, bottom: 4, trailing: 8 } },
+        children: [{ type: "Text", id: 2, properties: { text: "A" } }] });
+    const row = [...list.querySelectorAll(".aui-list-row")][0];
+    assert.equal(row.style.getPropertyValue("--aui-swipe-rest"), "#FFE066");
+    assert.ok(row.classList.contains("aui-list-row-own-background"));
+    assert.equal(row.style.getPropertyValue("--aui-row-padding"), row.style.padding);
+    assert.ok(row.style.padding);
+    const own = /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row\.aui-list-row\.aui-list-row-own-background:has\(> \.aui-swipe-row:is\(\.aui-swipe-open, \.aui-swipe-dragging, \.aui-swipe-closing\)\) > \.aui-swipe-row > \.aui-swipe-content \{ border-radius: 0; --aui-swipe-fill: var\(--aui-swipe-rest\); \}/;
+    assert.match(css, own);
+    assert.ok(css.search(own) > css.indexOf("{ border-radius: 26px; --aui-swipe-fill: var(--aui-phone-swipe-open); }"), "after the gray card");
+    assert.match(css, /\n\.aui-list-row-own-background:not\(\.aui-list-row-selected\) > \.aui-swipe-row:not\(\.aui-swipe-open, \.aui-swipe-dragging, \.aui-swipe-closing\) > \.aui-swipe-content \{ --aui-swipe-fill: transparent; \}/, "clear at rest, so a translucent row color is laid on once");
+    // A clear or translucent row color makes the content so too: the actions are out of sight at rest on their own.
+    assert.match(css, /\n\.aui-swipe-row:not\(\.aui-swipe-open, \.aui-swipe-dragging, \.aui-swipe-closing\) > \.aui-swipe-actions \{ opacity: 0; \}\n/);
+    // A List inside the row does not take its insets for its own rows.
+    assert.match(css, /\n\.aui-list \{ --aui-row-padding: initial; \}\n/);
 });

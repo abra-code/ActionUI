@@ -2359,6 +2359,12 @@
    of a List inside the row keep their own selection, at any depth. */
 .aui-list-row-selected, .aui-list-subrow-selected { --aui-swipe-fill: var(--aui-color-accent); }
 .aui-list-row:not(.aui-list-row-selected) { --aui-swipe-fill: initial; }
+/* A row with its own color (listRowBackground, List.js) shows it through its swipe content at rest, so a translucent
+   color is not laid on twice; the actions are out of sight at rest (below). Moved, the content takes the color, opaque
+   over the actions as before. */
+.aui-list-row-own-background:not(.aui-list-row-selected) > .aui-swipe-row:not(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing) > .aui-swipe-content { --aui-swipe-fill: transparent; }
+/* The insets of a row (List.js) are its own: a List inside the row does not take them for its rows. */
+.aui-list { --aui-row-padding: initial; }
 /* iOS-style floating actions (not Android's edge-to-edge flat segments): centered in the row,
    inset from the edge with a gap between, painting on the list row behind them. The action
    color is published as --aui-swipe-color (set inline per Button). */
@@ -2373,6 +2379,10 @@
 }
 .aui-swipe-actions-leading { left: 0; }
 .aui-swipe-actions-trailing { right: 0; }
+/* Out of sight at rest, also under a swipe content that is not opaque: a row color that is clear or translucent
+   (listRowBackground, List.js) is the color of the content too. They stay in the tab order and to assistive
+   technology, as when the content covered them. */
+.aui-swipe-row:not(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing) > .aui-swipe-actions { opacity: 0; }
 
 /* INLINE (short rows): icon + label side by side in one colored capsule pill. Compact so a
    swipe row is no taller than a normal list row. */
@@ -2832,23 +2842,27 @@
 /* A List row with swipe actions is its swipe row, as on iOS (iOS 27.2: Nav.swipeOpenProbe): the row padding moves into
    the swipe content, so a drag anywhere on the row moves the whole row, a tap anywhere on it is on the content, and
    the actions are as tall as the row and reach its edge. The row keeps its size and the content its place. The swipe
-   row takes the corners of the row, so a card corner stays round. A row with its own insets or background (listRowInsets,
-   listRowBackground: inline styles, List.js) keeps the layout above. */
-:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) { padding: 0; }
-:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row { flex: 1 0 auto; margin-block: 0; border-radius: inherit; }
-:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-content { min-height: 52px; padding: 15px 20px; }
-:where(.aui-size-compact) :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-content.aui-swipe-content { padding-inline: 16px; }
+   row takes the corners of the row, so a card corner stays round. A row with its own insets (listRowInsets) gives them
+   to the content in place of the default padding (List.js sets --aui-row-padding; the inline padding of the row is
+   overridden), as on iOS (Nav.swipeBgProbe: the same card, the title at the inset). */
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) { padding: 0 !important; } /* also over the insets of the row, inline */
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row { flex: 1 0 auto; margin-block: 0; border-radius: inherit; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-content { min-height: 52px; padding: var(--aui-row-padding, 15px 20px); }
+:where(.aui-size-compact) :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-content.aui-swipe-content { padding: var(--aui-row-padding, 15px 16px); }
 /* Swiped (open, dragged, or sliding back as it closes), such a row is a card of its own, as on iOS (iOS 27.2:
    Nav.swipeOpenProbe, a 52 row): the content turns systemGray5 (229) with round corners (26), so the end that moved in
    is round and the other keeps the corners of the row; beside it the row shows what is under it (the List background),
    and its separator is gone. Each action is 8 shorter than the row and 44 wide at least (44 square in a 52 row), with
    corners of 16 and a 14-point title, 10 from the card and from the row edge, so the row opens by 64 for one action. */
-:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing)) { background: transparent; }
-:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing))::after { display: none; }
-:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing)) > .aui-swipe-row > .aui-swipe-content { border-radius: 26px; --aui-swipe-fill: var(--aui-phone-swipe-open); }
-:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row:not(.aui-swipe-stacked) > .aui-swipe-actions { align-items: stretch; padding: 4px 10px; gap: 10px; }
-:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row:not(.aui-swipe-stacked) .aui-swipe-action { min-width: 44px; padding: 0 10px; border-radius: 16px; font-size: 14px; }
-:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row:not(.aui-swipe-stacked) .aui-swipe-action-glyph:empty { display: none; } /* no gap for an action with no icon */
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing)) { background: transparent !important; } /* also over a row color, inline */
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing))::after { display: none; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing)) > .aui-swipe-row > .aui-swipe-content { border-radius: 26px; --aui-swipe-fill: var(--aui-phone-swipe-open); }
+/* A row with its own background (listRowBackground) stays that color as it opens, square at the end that moved in
+   (iOS 27.2: Nav.swipeBgProbe, a yellow card from 16 to 322 beside the action). */
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row.aui-list-row-own-background:has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing)) > .aui-swipe-row > .aui-swipe-content { border-radius: 0; --aui-swipe-fill: var(--aui-swipe-rest); }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row:not(.aui-swipe-stacked) > .aui-swipe-actions { align-items: stretch; padding: 4px 10px; gap: 10px; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row:not(.aui-swipe-stacked) .aui-swipe-action { min-width: 44px; padding: 0 10px; border-radius: 16px; font-size: 14px; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row:not(.aui-swipe-stacked) .aui-swipe-action-glyph:empty { display: none; } /* no gap for an action with no icon */
 :where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list:not(.aui-list-style-sidebar), .aui-form) .aui-form-disclosure > .aui-disclosure-content) > .aui-swipe-row > .aui-swipe-content, :where(.aui-size-compact) :is(.aui-form, .aui-form .aui-form-contents) > .aui-swipe-row > .aui-swipe-content { box-sizing: border-box; padding-block: 3px; }
 /* The separator under a Label starts at its title in a plain List's row too, 56 from the row's edge (its 16 of padding
    and 40), and in a DisclosureGroup's child row, 40 from the child's leading edge (iOS 27.2: List.plainLabelProbe,

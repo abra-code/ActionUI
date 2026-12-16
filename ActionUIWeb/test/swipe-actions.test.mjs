@@ -321,6 +321,13 @@ test("the actions stack by the content height with at most 3 of its padding abov
         assert.equal(stackedAt(50, 3), true);
         // No padding (the desktop): the content height.
         assert.equal(stackedAt(50, 0), true);
+        // A laid-out view in the content gives the height: a phone row with insets of 4 is 52 tall by its floor, its
+        // line of text 22 (iOS 27.2: Nav.swipeBgProbe, inline).
+        const view = content.children.find((child) => !child.className?.includes?.("aui-swipe"));
+        view.offsetHeight = 22;
+        assert.equal(stackedAt(52, 4), false);
+        view.offsetHeight = 66;
+        assert.equal(stackedAt(74, 4), true);
     } finally {
         if (saved === undefined) delete globalThis.getComputedStyle;
         else globalThis.getComputedStyle = saved;
