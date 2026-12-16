@@ -278,10 +278,10 @@ test("a swiped phone List row is a gray card of its own beside a 44 square actio
     assert.match(css, new RegExp(`${row}${swiped} \\{ background: transparent !important; \\}`), "also over a row color, inline");
     assert.match(css, new RegExp(`${row}${swiped}::after \\{ display: none; \\}`));
     assert.match(css, new RegExp(`${row}${swiped} > \\.aui-swipe-row > \\.aui-swipe-content \\{ border-radius: 26px; --aui-swipe-fill: var\\(--aui-phone-swipe-open\\); \\}`));
-    const inline = /:has\(> \.aui-swipe-row\) > \.aui-swipe-row:not\(\.aui-swipe-stacked\)/.source;
-    assert.match(css, new RegExp(`${row}${inline} > \\.aui-swipe-actions \\{ align-items: stretch; padding: 4px 10px; gap: 10px; \\}`));
-    assert.match(css, new RegExp(`${row}${inline} \\.aui-swipe-action \\{ min-width: 44px; padding: 0 10px; border-radius: 16px; font-size: 14px; \\}`));
-    assert.match(css, new RegExp(`${row}${inline} \\.aui-swipe-action-glyph:empty \\{ display: none; \\}`));
+    const inline = /:has\(> \.aui-swipe-row\) > \.aui-swipe-row > \.aui-swipe-actions:not\(\.aui-swipe-stacked\)/.source;
+    assert.match(css, new RegExp(`${row}${inline} \\{ align-items: stretch; padding: 4px 10px; gap: 10px; \\}`));
+    assert.match(css, new RegExp(`${row}${inline} > \\.aui-swipe-action \\{ min-width: 44px; padding: 0 10px; border-radius: 16px; font-size: 14px; \\}`));
+    assert.match(css, new RegExp(`${row}${inline} > \\.aui-swipe-action > \\.aui-swipe-action-glyph:empty \\{ display: none; \\}`));
     assert.match(css, /\n {4}--aui-phone-swipe-open: #e5e5ea;/);
     assert.match(css, /\n {8}--aui-phone-swipe-open: #2c2c2e;/);
 });

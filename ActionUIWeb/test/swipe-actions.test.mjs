@@ -380,7 +380,7 @@ test("the actions stack by the content height with at most 3 of its padding abov
             content.offsetHeight = height;
             content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 100 });
             content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 100 });
-            return parts.wrapped.classList.contains("aui-swipe-stacked");
+            return parts.trailingPanel.classList.contains("aui-swipe-stacked");
         };
         // A phone List row: the row padding of 15 is in the content, a line of text (52) is inline, 44 of content stacks.
         assert.equal(stackedAt(52, 15), false);
@@ -405,21 +405,35 @@ test("the actions stack by the content height with at most 3 of its padding abov
 });
 
 // iOS 27.2: a tall row stacks an icon over its title (Nav.swipeTallIconProbe), but an action with a title alone stays a
-// button as tall as the row allows (Nav.swipeMoreProbe: 63 x 80 in an 88 row).
-test("only actions with an icon stack in a tall row", () => {
+// button as tall as the row allows (Nav.swipeMoreProbe: 63 x 80 in an 88 row). Each side on its own, and only when all
+// its actions have an icon (Nav.swipeMixedProbe: an icon action beside a title-only one is a button too; an icon on the
+// leading side stacks while the title-only trailing side does not).
+test("a side of a tall row stacks only when all its actions have an icon", () => {
     const saved = globalThis.getComputedStyle;
     try {
         globalThis.getComputedStyle = () => ({ paddingTop: "0px", paddingBottom: "0px" });
-        for (const [properties, stacked] of [[{ title: "Delete" }, false], [{ title: "Delete", systemImage: "trash" }, true], [{ systemImage: "trash" }, true]]) {
+        const del = { title: "Delete", actionID: "row.delete" };
+        const icon = { systemImage: "trash" };
+        const pin = { title: "Pin", systemImage: "pin", edge: "leading", actionID: "row.pin" };
+        const cases = [
+            [[del], false, null],
+            [[{ ...del, ...icon }], true, null],
+            [[{ ...icon, actionID: "row.delete" }], true, null],
+            [[{ ...del, ...icon }, { title: "Flag", actionID: "row.flag" }], false, null],
+            [[del, pin], false, true],
+        ];
+        for (const [buttons, trailing, leading] of cases) {
             const parts = wired({
                 properties: { text: "Row" },
-                swipeActions: [{ type: "Button", id: 4, properties: { ...properties, actionID: "row.delete" } }],
+                swipeActions: buttons.map((properties, index) => ({ type: "Button", id: 4 + index, properties })),
             });
             const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
             content.offsetHeight = 88;
             content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 100 });
             content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 100 });
-            assert.equal(parts.wrapped.classList.contains("aui-swipe-stacked"), stacked, JSON.stringify(properties));
+            assert.equal(parts.trailingPanel.classList.contains("aui-swipe-stacked"), trailing, JSON.stringify(buttons));
+            if (leading !== null) assert.equal(parts.leadingPanel.classList.contains("aui-swipe-stacked"), leading, JSON.stringify(buttons));
+            assert.equal(parts.wrapped.classList.contains("aui-swipe-stacked"), false);
         }
     } finally {
         if (saved === undefined) delete globalThis.getComputedStyle;
