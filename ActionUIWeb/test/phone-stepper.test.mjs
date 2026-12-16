@@ -39,3 +39,10 @@ test("the phone Stepper rules follow the desktop rules and the colors are measur
     assert.match(css, /--aui-stepper-fill: #eeeeef; --aui-stepper-divider: #b9b9bc;/);
     assert.match(css, /--aui-stepper-fill: #121213; --aui-stepper-divider: #535356;/);
 });
+
+test("in forced colors each phone Stepper half has the button edge, and the plus half has no start edge", () => {
+    const block = css.match(/@media \(forced-colors: active\) \{\n {4}:where\(\.aui-size-compact\) \.aui-stepper-button \{[^}]*\}\n[^}]*\}\n\}/)?.[0];
+    assert.ok(block, "a forced-colors block for the phone Stepper");
+    assert.match(block, /\.aui-stepper-button \{ border: 1px solid ButtonBorder; \}/);
+    assert.match(block, /\.aui-stepper-increment \{ border-inline-start: none; \}/);
+});

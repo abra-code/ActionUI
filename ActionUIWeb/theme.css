@@ -3775,6 +3775,12 @@
     /* Pressed, a half turns darker: 218 on white, black in dark mode (iOS 27.2, measured: Nav.pressProbe). */
     .aui-stepper-button:active:not(:disabled) { background-color: var(--aui-stepper-pressed); filter: none; }
 }
+/* In forced colors the fill, the divider and the drawn glyphs are gone (the text glyphs show instead), so each half
+   gets the button edge, the plus half without its start edge: the minus half edge divides them. */
+@media (forced-colors: active) {
+    :where(.aui-size-compact) .aui-stepper-button { border: 1px solid ButtonBorder; }
+    :where(.aui-size-compact) .aui-stepper-increment { border-inline-start: none; }
+}
 
 /* ---- TextField ---- */
 
