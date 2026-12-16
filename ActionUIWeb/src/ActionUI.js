@@ -28,6 +28,7 @@ import { markSizeClass, unmarkSizeClass, setSizeClass } from "./Helpers/Modality
 import { HOST_ORIGIN, resolvedOrigin, setTrustPolicy, DefaultTrustPolicy, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy.js";
 import { configure, getConfiguration, ConfigurationError, fixConfiguration } from "./Common/Configuration.js";
 import { fetchWithTimeLimit, jsonRefusal, readJSONText } from "./Helpers/JSONLimits.js";
+import { parseLenientJSON } from "./Helpers/LenientJSON.js";
 
 // Register all built-in view types (side-effect imports).
 import "./Views/VStack.js";
@@ -361,7 +362,7 @@ export class Window {
                 throw new Error("ActionUI: failed to parse window JSON");
             }
             try {
-                raw = JSON.parse(json);
+                raw = parseLenientJSON(json);
             } catch (error) {
                 logger.log(`Invalid JSON: ${error.message}`, "error");
                 throw new Error("ActionUI: failed to parse window JSON");
@@ -646,7 +647,7 @@ export class Application {
                 return this;
             }
             try {
-                raw = JSON.parse(menu);
+                raw = parseLenientJSON(menu);
             } catch (error) {
                 logger.log(`Invalid menu bar JSON: ${error.message}`, "error");
                 return this;

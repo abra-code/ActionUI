@@ -36,6 +36,7 @@ import { getInsertableContainers } from "./ActionUIRegistry.js";
 import { applyElementProperty } from "./ModifierResolver.js";
 import { playEnterTransition } from "../Helpers/TransitionModifier.js";
 import { LoadBudget, jsonRefusal } from "../Helpers/JSONLimits.js";
+import { parseLenientJSON } from "../Helpers/LenientJSON.js";
 import { allows, LESS_TRUSTED } from "./TrustPolicy.js";
 
 // The origin an action is judged by when its element recorded none: less trusted, so a miss cannot
@@ -498,7 +499,7 @@ export class ActionUIModel {
         const refusal = jsonRefusal(raw);
         if (refusal !== null) throw InsertError.invalidJSON(refusal);
         try {
-            return JSON.parse(raw);
+            return parseLenientJSON(raw);
         } catch (error) {
             throw InsertError.invalidJSON(error.message);
         }

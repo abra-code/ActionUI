@@ -24,6 +24,7 @@
 //     LoadableView stance) - pass JSON.
 
 import { jsonRefusal } from "../Helpers/JSONLimits.js";
+import { parseLenientJSON } from "../Helpers/LenientJSON.js";
 import { ActionUIElement } from "../Common/ActionUIElement.js";
 import { PlatformFilter } from "../Common/PlatformFilter.js";
 import { collectElementIds } from "../Common/ActionUIInsertion.js";
@@ -55,7 +56,7 @@ export function presentModal(host, spec, model, logger) {
     }
     let raw;
     try {
-        raw = JSON.parse(data);
+        raw = parseLenientJSON(data);
     } catch (error) {
         logger.log(`presentModal: invalid JSON description: ${error.message}`, "error");
         return null;

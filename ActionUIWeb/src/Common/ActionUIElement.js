@@ -24,6 +24,8 @@
 // color); the subview form (an object) is the decoration view, and the two can
 // coexist (the color paints in front of the background view, per Apple).
 
+import { parseLenientJSON } from "../Helpers/LenientJSON.js";
+
 let negativeIDCounter = -1;
 // The positive ids met so far in the outermost fromObject call under way (one ActionUI JSON), to
 // log a duplicate; null between calls. Not counted inside a template, whose elements are a row's
@@ -179,7 +181,7 @@ export class ActionUIElement {
     static fromJSONString(jsonString, logger) {
         let raw;
         try {
-            raw = JSON.parse(jsonString);
+            raw = parseLenientJSON(jsonString);
         } catch (error) {
             logger.log(`Invalid JSON: ${error.message}`, "error");
             return null;

@@ -34,6 +34,7 @@
 import { register, buildElementView } from "../Common/ActionUIRegistry.js";
 import { HOST_ORIGIN, LESS_TRUSTED, TRUSTED, allows, loadSource, resolvedOrigin } from "../Common/TrustPolicy.js";
 import { fetchWithTimeLimit, jsonRefusal, readJSONText } from "../Helpers/JSONLimits.js";
+import { parseLenientJSON } from "../Helpers/LenientJSON.js";
 import { currentConfiguration } from "../Common/Configuration.js";
 import { ActionUIElement } from "../Common/ActionUIElement.js";
 import { collectElementIds } from "../Common/ActionUIInsertion.js";
@@ -190,7 +191,7 @@ register("LoadableView", {
                         return;
                     }
                     loadedAddressOf.set(node, address);
-                    const raw = JSON.parse(text);
+                    const raw = parseLenientJSON(text);
                     const normalized = PlatformFilter.WEB.withLogger(ctx.logger).filter(raw);
                     const loaded = ActionUIElement.fromObject(normalized, ctx.logger);
                     if (!loaded) {
