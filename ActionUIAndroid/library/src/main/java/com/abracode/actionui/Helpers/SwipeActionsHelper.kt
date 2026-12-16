@@ -161,7 +161,7 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
         }
         if (trailing.isNotEmpty()) {
             Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.End) {
-                trailing.forEach { SwipeActionButton(it, logger, ::fire, close, trailingCovered) }
+                swipeDisplayOrder(trailing, "trailing").forEach { SwipeActionButton(it, logger, ::fire, close, trailingCovered) }
             }
         }
         // The row content: opaque (so the buttons hide when closed) and translated by the drag.
@@ -288,6 +288,14 @@ private fun swipeActionName(button: ActionUIElement): String {
     return listOf("accessibilityLabel", "title", "systemImage")
         .firstNotNullOfOrNull { key -> props?.stringProperty(key)?.takeIf { it.isNotEmpty() } } ?: "Action"
 }
+
+/**
+ * The order in which an edge shows its buttons, from left to right. The first button sits at the edge on either side, as
+ * on iOS 27.2 (trailing "Delete" then "Flag" show Flag, Delete from left to right), so a trailing edge shows its buttons
+ * from the last. A full swipe fires the first button of the list.
+ */
+internal fun <T> swipeDisplayOrder(buttons: List<T>, edge: String): List<T> =
+    if (edge == "trailing") buttons.asReversed() else buttons
 
 /** The button's declared swipe edge, defaulting to trailing (SwiftUI's default). */
 private fun swipeEdge(button: ActionUIElement): String =

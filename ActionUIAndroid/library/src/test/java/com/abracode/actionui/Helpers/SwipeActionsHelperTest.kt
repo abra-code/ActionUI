@@ -65,4 +65,11 @@ class SwipeActionsHelperTest {
         val childIds = element.subElements().map { it.id }
         assertTrue("swipe action button id is traversed", childIds.contains(2))
     }
+
+    @Test
+    fun `the first button sits at the edge on either side`() {
+        // iOS 27.2: trailing "Delete" then "Flag" show Flag, Delete from left to right; leading ones keep their order.
+        assertEquals(listOf("Flag", "Delete"), swipeDisplayOrder(listOf("Delete", "Flag"), "trailing"))
+        assertEquals(listOf("Pin", "Mark"), swipeDisplayOrder(listOf("Pin", "Mark"), "leading"))
+    }
 }
