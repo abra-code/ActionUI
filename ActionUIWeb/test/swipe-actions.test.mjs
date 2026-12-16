@@ -217,6 +217,76 @@ test("a tap on an open row closes it and its click goes no further; a drag on it
     }
 });
 
+// iOS 27.2 (Nav.swipeMoreProbe): an open row hides the separator of the row above it too. The row above is marked
+// (theme.css hides its line), also when it is across the edge of a Group, where the two rows are not siblings.
+test("the List row above a swiped row is marked while it is dragged, open or closing, also across a Group edge", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const parts = wired({
+        properties: { text: "Row" },
+        swipeActions: [{ type: "Button", id: 4, properties: { title: "Delete", actionID: "row.delete" } }],
+    });
+    const list = makeElement("div");
+    list.className = "aui-list";
+    const above = makeElement("div");
+    above.className = "aui-list-row";
+    const group = makeElement("div");
+    group.className = "aui-list-group";
+    const row = makeElement("div");
+    row.className = "aui-list-row";
+    list.appendChild(above);
+    list.appendChild(group);
+    group.appendChild(row);
+    row.appendChild(parts.wrapped);
+    const marked = () => above.classList.contains("aui-list-row-before-swiped");
+    const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+    parts.trailingPanel.offsetWidth = 80;
+    parts.wrapped.offsetWidth = 370;
+    assert.equal(marked(), false);
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 300 });
+    content.fire("pointermove", { pointerType: "touch", pointerId: 1, clientX: 200 });
+    assert.equal(marked(), true, "while dragged");
+    content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 200 });
+    assert.equal(marked(), true, "while open");
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 100, target: content });
+    content.fire("pointerup", { pointerType: "touch", pointerId: 2, clientX: 100 });
+    assert.equal(marked(), true, "while it slides back");
+    t.mock.timers.tick(200);
+    assert.equal(marked(), false, "closed");
+});
+
+// A DisclosureGroup child with swipe actions is a line inside a List row: the line beside it is that of the child
+// above, so the List row above the DisclosureGroup keeps its separator.
+test("a swiped DisclosureGroup child marks no List row above", () => {
+    const parts = wired({
+        properties: { text: "Child" },
+        swipeActions: [{ type: "Button", id: 4, properties: { title: "Delete", actionID: "row.delete" } }],
+    });
+    const list = makeElement("div");
+    list.className = "aui-list";
+    const above = makeElement("div");
+    above.className = "aui-list-row";
+    const row = makeElement("div");
+    row.className = "aui-list-row";
+    const disclosure = makeElement("details");
+    disclosure.className = "aui-form-disclosure";
+    const childLines = makeElement("div");
+    childLines.className = "aui-disclosure-content";
+    list.appendChild(above);
+    list.appendChild(row);
+    row.appendChild(disclosure);
+    disclosure.appendChild(childLines);
+    childLines.appendChild(parts.wrapped);
+    const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+    parts.trailingPanel.offsetWidth = 80;
+    parts.wrapped.offsetWidth = 370;
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 300 });
+    content.fire("pointermove", { pointerType: "touch", pointerId: 1, clientX: 200 });
+    content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 200 });
+    assert.ok(parts.wrapped.classList.contains("aui-swipe-open"), "the child is open");
+    assert.equal(above.classList.contains("aui-list-row-before-swiped"), false);
+    assert.equal(row.classList.contains("aui-list-row-before-swiped"), false);
+});
+
 test("a row that closes is marked as closing until it has slid back, so it keeps the open look meanwhile", (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const { content, open, wrapped } = openRow();

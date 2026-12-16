@@ -113,7 +113,7 @@ test("on a phone a plain List's rows are drawn as on iOS 27", () => {
     assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row\.aui-list-row \{[^}]*min-height: 52px;\n\s+padding: 15px 16px;/);
     assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{[^}]*inset: auto 16px 0;\n\s+height: 1px;\n\s+background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
     // The last row of a card (List.js markListRows), or of a List of data rows; not in a plain List.
-    assert.match(phone, /:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:is\(:is\(\.aui-list > :last-child, \.aui-list-row-card-last\):not\(:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \*\), \.aui-list-row-no-separator, \.aui-list-row-before-selected[,)]/);
+    assert.match(phone, /:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:is\(:is\(\.aui-list > :last-child, \.aui-list-row-card-last\):not\(:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \*\), \.aui-list-row-no-separator, \.aui-list-row-before-swiped, \.aui-list-row-before-selected[,)]/);
 });
 
 test("on a phone an inset List's card has iOS 27's 26-point corners, so a one-row List is a capsule", () => {
@@ -324,7 +324,9 @@ test("a phone List row with its own insets has its separator start at the leadin
     assert.ok(css.lastIndexOf(":where(.aui-size-compact) {", css.indexOf(rule)) > css.lastIndexOf("\n}", css.indexOf(rule)), "phone only");
 });
 
-// iOS 27.2 (Nav.swipeMoreProbe): while a row is open, the separator of the row above it is gone too.
+// iOS 27.2 (Nav.swipeMoreProbe): while a row is open, the separator of the row above it is gone too. That row is marked
+// (SwipeActionsModifier.js), also across a Group edge, and its line hides as above a selected row.
 test("a swiped phone List row hides the separator of the row above it", () => {
-    assert.match(css, /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row\.aui-list-row:has\(\+ \.aui-list-row > \.aui-swipe-row:is\(\.aui-swipe-open, \.aui-swipe-dragging, \.aui-swipe-closing\)\)::after \{ display: none; \}/);
+    assert.match(css, /> \.aui-list-row:is\(\.aui-list-row-before-selected, \.aui-list-row-before-swiped, :has\([^\n]*\)\)::after,\n/);
+    assert.doesNotMatch(css, /:has\(\+ \.aui-list-row > \.aui-swipe-row:is\(\.aui-swipe-open/);
 });

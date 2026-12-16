@@ -117,6 +117,30 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
     // A press on another swipe row goes on to that row, marked: it can swipe that row in the same gesture, as on iOS
     // (Nav.swipeOpen2Probe), and a tap there runs nothing.
     const doc = wrapper.ownerDocument ?? document;
+    // The List row above this one: the row before it among the rows of its List, also across the edge of a Group, where
+    // the two are not siblings.
+    const rowAbove = (row) => {
+        const list = row?.closest?.(".aui-list");
+        if (!list?.querySelectorAll) return row?.previousElementSibling ?? null;
+        const rows = [...list.querySelectorAll(".aui-list-row")].filter((other) => other.closest?.(".aui-list") === list);
+        const index = rows.indexOf(row);
+        return index > 0 ? rows[index - 1] : (index < 0 ? row?.previousElementSibling ?? null : null);
+    };
+    // While the row is open, dragged or closing, the row above it is marked, so its separator hides too (theme.css), as
+    // on iOS (Nav.swipeMoreProbe). A class, not a CSS rule from this row: the row above may be across a Group edge.
+    // Only a swipe row that is the List row marks one: a swipe row deeper in a List row (a DisclosureGroup child) has
+    // the line of the child above it beside it, not that of the List row above.
+    let markedAbove = null;
+    const syncRowAbove = () => {
+        const shown = wrapper.classList.contains("aui-swipe-open") || wrapper.classList.contains("aui-swipe-dragging")
+            || wrapper.classList.contains("aui-swipe-closing");
+        const parent = wrapper.parentNode;
+        const row = parent?.classList?.contains("aui-list-row") ? parent : null;
+        const above = shown && row ? rowAbove(row) : null;
+        if (markedAbove && markedAbove !== above) markedAbove.classList.remove("aui-list-row-before-swiped");
+        above?.classList?.add("aui-list-row-before-swiped");
+        markedAbove = above ?? null;
+    };
     // Safari kept the pressed gray of a List row after a drag on it, with no rule matching it any more, until the next
     // touch elsewhere: the row is styled again in the frame after a gesture, and the row above it too, whose separator
     // the same press hides.
@@ -124,7 +148,7 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         const row = wrapper.closest?.(".aui-list-row") ?? wrapper.parentElement;
         if (!row?.style || typeof requestAnimationFrame !== "function") return;
         requestAnimationFrame(() => {
-            for (const node of [row, row.previousElementSibling]) {
+            for (const node of [row, rowAbove(row)]) {
                 if (!node?.style) continue;
                 node.style.setProperty("--aui-swipe-restyle", "1");
                 node.style.removeProperty("--aui-swipe-restyle");
@@ -147,8 +171,14 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         animateTo(x);
         clearTimeout(closingTimer);
         wrapper.classList.toggle("aui-swipe-closing", closing);
-        if (closing) closingTimer = setTimeout(() => wrapper.classList.remove("aui-swipe-closing"), 200);
+        if (closing) {
+            closingTimer = setTimeout(() => {
+                wrapper.classList.remove("aui-swipe-closing");
+                syncRowAbove();
+            }, 200);
+        }
         wrapper.classList.toggle("aui-swipe-open", open);
+        syncRowAbove();
         if (open) doc.addEventListener("pointerdown", onPressElsewhere, true);
         else doc.removeEventListener("pointerdown", onPressElsewhere, true);
     };
@@ -196,6 +226,7 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         pressedOpen = wrapper.classList.contains("aui-swipe-open");
         // A drag that ended without pointerup or pointercancel (the capture lost) must not keep the row unpressed.
         wrapper.classList.remove("aui-swipe-dragging", "aui-swipe-dragged");
+        syncRowAbove();
         // A press that closed another open row: its click runs nothing here, and the row does not turn gray.
         if (event.auiClosedSwipeRow) {
             draggedThisGesture = true;
@@ -219,7 +250,10 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         const dx = event.clientX - startX;
         if (!dragging && Math.abs(dx) < DRAG_SLOP) return;
         // A dragged row is not pressed: as on iOS it drops its pressed look once it moves (theme.css).
-        if (!dragging) wrapper.classList.add("aui-swipe-dragging");
+        if (!dragging) {
+            wrapper.classList.add("aui-swipe-dragging");
+            syncRowAbove();
+        }
         dragging = true;
         draggedThisGesture = true;
         content.style.transition = "none";
@@ -246,6 +280,7 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         }
         dragging = false;
         wrapper.classList.remove("aui-swipe-dragging");
+        syncRowAbove();
         // Until the next press: the click that may follow a drag runs no row control (ActionUI.js).
         wrapper.classList.add("aui-swipe-dragged");
         doc.addEventListener("pointerdown", endDrag, true);
