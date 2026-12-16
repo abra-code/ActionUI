@@ -15,6 +15,7 @@ import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { markHandlesAction } from "../Common/ModifierResolver.js";
 import { applyTextContentType } from "../Helpers/TextContentType.js";
+import { isCompactWidth } from "../Helpers/Modality.js";
 
 register("TextField", {
     valueType: "string",
@@ -86,18 +87,24 @@ register("TextField", {
         // The title is a leading label only inside a Form (at any depth), as on macOS. In a Form row the label is kept
         // when empty: it still makes the Form's label column (ModifierResolver.placeFormRows). Outside a Form the title
         // shows nowhere: it is the accessible name, and the placeholder when there is no prompt. In a Form, hidden labels
-        // (labelsHidden) leave the title as the accessible name only.
-        if (ctx.labelsHidden || !ctx.inForm) {
+        // (labelsHidden) leave the title as the accessible name only. On a phone a Form shows no title either, as on
+        // iOS 27.2 (the Form demo): the field fills the row and shows its prompt, or its title when there is none. It is
+        // chosen when the field is built; a later change of the size class leaves it as it is.
+        const phone = isCompactWidth();
+        const titleShown = ctx.inForm && !ctx.labelsHidden && !phone;
+        if (!titleShown) {
             if (properties.title) input.setAttribute("aria-label", properties.title);
-            if (!ctx.inForm && !properties.prompt && properties.title) input.placeholder = properties.title;
-            return input;
+            if ((!ctx.inForm || phone) && !properties.prompt && properties.title) input.placeholder = properties.title;
+            // A row of a phone Form draws its separator after itself, which an input cannot (it has no ::after), so a
+            // field that is such a row keeps its box, with an empty label (hidden).
+            if (!(phone && ctx.inForm && ctx.viewInFormRow)) return input;
         }
         if (properties.title || ctx.viewInFormRow) {
             const wrapper = document.createElement("label");
             wrapper.className = "aui-labeled-field";
             const label = document.createElement("span");
             label.className = "aui-field-label";
-            label.textContent = properties.title;
+            label.textContent = titleShown ? properties.title : "";
             wrapper.append(label, input);
             return wrapper;
         }
