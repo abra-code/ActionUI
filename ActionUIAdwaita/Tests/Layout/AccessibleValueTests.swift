@@ -101,9 +101,13 @@ final class AccessibleValueTests: XCTestCase {
         let shown = try XCTUnwrap(DatePicker.accessibleValue(node))
         XCTAssertFalse(shown.isEmpty)
         XCTAssertEqual(description(node), shown)
-        // The user's pick in the popover's calendar.
+        // The user's pick in the popover's calendar. GtkCalendar reports a pick only when the day number changes, so
+        // the day picked is never the day number of today, which the calendar shows first.
         let calendar = try XCTUnwrap(attached(on: node.widget, key: datePickerPartsKey)?.calendar)
-        let day = g_date_time_new_local(2024, 7, 16, 0, 0, 0)
+        let now = g_date_time_new_now_local()
+        let today = g_date_time_get_day_of_month(now)
+        g_date_time_unref(now)
+        let day = g_date_time_new_local(2024, 7, today == 16 ? 17 : 16, 0, 0, 0)
         gtk_calendar_select_day(OpaquePointer(calendar), day)
         g_date_time_unref(day)
         AdwaitaTestHost.drainMainLoop()
