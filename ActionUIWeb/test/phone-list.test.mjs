@@ -111,9 +111,9 @@ test("on a phone a plain List's rows are drawn as on iOS 27", () => {
     const start = css.indexOf("/* Phone: iOS's default List is the inset-grouped one");
     const phone = css.slice(start, css.indexOf("\n}\n", start));
     assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row\.aui-list-row \{[^}]*min-height: 52px;\n\s+padding: 15px var\(--aui-list-margin-right, 16px\) 15px var\(--aui-list-margin-left, 16px\);/);
-    assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{[^}]*inset: auto var\(--aui-list-margin-right, 16px\) 0 var\(--aui-list-margin-left, 16px\);\n\s+height: 1px;\n\s+background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
-    // The last row of a card (List.js markListRows), or of a List of data rows; not in a plain List.
-    assert.match(phone, /:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:is\(:is\(\.aui-list > :last-child, \.aui-list-row-card-last\):not\(:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \*\), \.aui-list-row-no-separator, \.aui-list-row-before-swiped, \.aui-list-row-before-selected:not\(\.aui-list-row-own-background\)[,)]/);
+    assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\), \.aui-list-style-inset, \.aui-list-style-inset > \.aui-list-rows, \.aui-list-style-inset > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{[^}]*inset: auto var\(--aui-list-margin-right, 16px\) 0 var\(--aui-list-margin-left, 16px\);\n\s+height: 1px;\n\s+background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
+    // The last row of a card (List.js markListRows), or of a List of data rows; not in a plain or an inset List.
+    assert.match(phone, /:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:is\(:is\(\.aui-list > :last-child, \.aui-list-row-card-last\):not\(:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\), \.aui-list-style-inset, \.aui-list-style-inset > \.aui-list-rows, \.aui-list-style-inset > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \*\), \.aui-list-row-no-separator, \.aui-list-row-before-swiped, \.aui-list-row-before-selected:not\(\.aui-list-row-own-background\)[,)]/);
 });
 
 test("on a phone an inset List's card has iOS 27's 26-point corners, so a one-row List is a capsule", () => {
@@ -352,4 +352,14 @@ test("a phone inset List has no card: full-width rows, content and separators at
     assert.match(block, /> \.aui-list-row\.aui-list-row\.aui-list-row\.aui-list-row\.aui-list-row \{\n        margin: 0;\n        padding-left: var\(--aui-list-margin-left, 16px\);\n        padding-right: var\(--aui-list-margin-right, 16px\);\n        border-radius: 0;\n    \}/);
     // It comes after the card rules it overrides, inside the phone block.
     assert.ok(start > css.indexOf("/* Phone: iOS's default List is the inset-grouped one"));
+});
+
+// An inset List lays out its Sections as a plain List does (iOS 27.2: List.insetSectionProbe): a separator under every
+// row, the last of a Section and of the List included, and each header 21 below the row before, its text at the margins.
+test("a phone inset List draws a separator under every row and the headers of a plain List", () => {
+    const start = css.indexOf("/* A Section header in an inset List is the header of a plain List");
+    assert.ok(start > 0);
+    const rule = css.slice(start, css.indexOf("\n    }\n", start));
+    assert.match(rule, /\.aui-section-header\.aui-section-header\.aui-section-header\.aui-section-header \{\n        margin: 21px 0 0;\n        padding: 10\.33px var\(--aui-list-margin-right, 16px\) 9px var\(--aui-list-margin-left, 16px\);$/);
+    assert.match(css, /\/\* A plain or an inset List draws a separator under every row, the last row of a Section and of the List included\n[^*]*\*\/\n    :is\(\.aui-list-style-plain, [^{]*\.aui-list-style-inset > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{/);
 });

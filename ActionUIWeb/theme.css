@@ -2260,6 +2260,13 @@
         padding-right: var(--aui-list-margin-right, 16px);
         border-radius: 0;
     }
+    /* A Section header in an inset List is the header of a plain List (iOS 27.2: List.insetSectionProbe): 21 below the row
+       before or the top, a line 41.33 tall with its text at the margins of the List, its baseline about 13 above the next
+       row, and no gap after the last row of a Section, as in a plain List. Over the card header rules, first and last too. */
+    :is(.aui-list-style-inset > .aui-list-rows, .aui-list-style-inset > .aui-list-rows > :where(.aui-list-rows)) > .aui-section-header.aui-section-header.aui-section-header.aui-section-header {
+        margin: 21px 0 0;
+        padding: 10.33px var(--aui-list-margin-right, 16px) 9px var(--aui-list-margin-left, 16px);
+    }
     /* A plain List (measured on iOS 27.2, iPhone 18 Pro: List.plainProbe): no box, full-width rows at least 52 tall, the
        content 16 in, and a separator under every row, the last one's included, 16 from both edges: the margins of a List
        at the screen edges (List.js; padded 16, both are 8 in, iOS 27.2: List.marginProbe3). */
@@ -2276,7 +2283,9 @@
         padding: 15px var(--aui-list-margin-right, 16px) 15px var(--aui-list-margin-left, 16px);
         border: none;
     }
-    :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-no-separator)::after {
+    /* A plain or an inset List draws a separator under every row, the last row of a Section and of the List included
+       (iOS 27.2: List.plainProbe, List.insetSectionProbe, List.marginProbe3). */
+    :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows), .aui-list-style-inset, .aui-list-style-inset > .aui-list-rows, .aui-list-style-inset > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-no-separator)::after {
         content: "";
         position: absolute;
         inset: auto var(--aui-list-margin-right, 16px) 0 var(--aui-list-margin-left, 16px);
@@ -2383,10 +2392,10 @@
        when it resolves the style afresh (first render, or the List shown again), hiding the line under a nested group's
        last child that rows follow. A nested group above a selected child or title is found by its class too (List.js
        marks it). */
-    :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:is(.aui-list > :last-child, .aui-list-row-card-last):not(:is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > *), .aui-list-row-no-separator, .aui-list-row-before-swiped, .aui-list-row-before-selected:not(.aui-list-row-own-background)) > .aui-form-disclosure :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
+    :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:is(.aui-list > :last-child, .aui-list-row-card-last):not(:is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows), .aui-list-style-inset, .aui-list-style-inset > .aui-list-rows, .aui-list-style-inset > .aui-list-rows > :where(.aui-list-rows)) > *), .aui-list-row-no-separator, .aui-list-row-before-swiped, .aui-list-row-before-selected:not(.aui-list-row-own-background)) > .aui-form-disclosure :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-form .aui-form-disclosure.aui-form-row-card-last :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-form .aui-form-disclosure.aui-form-row-card-last .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
-    :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:is(.aui-list > :last-child, .aui-list-row-card-last):not(:is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > *), .aui-list-row-no-separator, .aui-list-row-before-swiped, .aui-list-row-before-selected:not(.aui-list-row-own-background)) > .aui-form-disclosure .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
+    :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:is(.aui-list > :last-child, .aui-list-row-card-last):not(:is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows), .aui-list-style-inset, .aui-list-style-inset > .aui-list-rows, .aui-list-style-inset > .aui-list-rows > :where(.aui-list-rows)) > *), .aui-list-row-no-separator, .aui-list-row-before-swiped, .aui-list-row-before-selected:not(.aui-list-row-own-background)) > .aui-form-disclosure .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
     .aui-disclosure-content > .aui-form-disclosure.aui-list-subrow-before-selected :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > .aui-form-disclosure.aui-list-subrow-before-selected .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-disclosure-content > .aui-form-disclosure.aui-list-subrow-before-selected .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > .aui-form-disclosure.aui-list-subrow-before-selected .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
     .aui-disclosure-content > .aui-form-disclosure:not([open]:has(> .aui-disclosure-content > *)):has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) > .aui-disclosure-title::before { display: none; }
