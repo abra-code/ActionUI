@@ -3509,8 +3509,10 @@
 
 /* ---- Button ---- */
 
+/* The font reset has no weight of its own, so it still replaces the browser's button font while a font class
+   (.aui-font-headline and the others, earlier in this file) sets the font of a Button with a "font" property. */
+:where(.aui-button) { font: inherit; }
 .aui-button {
-    font: inherit;
     color: var(--aui-color-primary);
     background: var(--aui-control-background);
     border: 1px solid var(--aui-control-border);
@@ -3633,6 +3635,9 @@
     .aui-cap-content-w.aui-cap-content-w:has(.aui-button, .aui-menu):where(:not(.aui-hstack > *, .aui-hstack > .aui-group > *)) { min-width: fit-content; }
     /* A wrapped title is centered, except a plain Button's and, in a Form, a Button's with no style (iOS 27.2). */
     .aui-button > .aui-button-title { line-height: 22px; margin-block: -0.85px; text-align: center; }
+    /* A Button with a font property other than body keeps that font on its own line, as a Text does (above), so a
+       larger font makes the Button taller, as on iOS. */
+    .aui-button[class*=" aui-font-"]:not(.aui-font-body) > .aui-button-title { line-height: normal; margin-block: 0; }
     .aui-button-plain > .aui-button-title,
     .aui-form .aui-button:is(.aui-button-default, .aui-button-automatic) > .aui-button-title { text-align: start; }
 }
