@@ -282,3 +282,37 @@ test("a press on another swipe row closes the open one and goes on to that row, 
     b.content.fire("pointerup", { pointerType: "touch", pointerId: 3, clientX: 200 });
     assert.equal(b.open(), true);
 });
+
+test("a gesture on a swipe row has its List row and the row above styled again in the next frame (Safari kept the press look)", () => {
+    const frames = [];
+    const saved = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+    try {
+        const { wrapped, content } = openRow();
+        const list = makeElement("div");
+        const above = makeElement("div");
+        const row = makeElement("div");
+        above.classList.add("aui-list-row");
+        row.classList.add("aui-list-row");
+        list.appendChild(above);
+        list.appendChild(row);
+        row.appendChild(wrapped);
+        const touched = [];
+        for (const [node, name] of [[row, "row"], [above, "above"]]) {
+            const { setProperty, removeProperty } = node.style;
+            node.style.setProperty = function (prop, value) { touched.push(`${name} set ${prop}`); return setProperty.call(this, prop, value); };
+            node.style.removeProperty = function (prop) { touched.push(`${name} remove ${prop}`); return removeProperty.call(this, prop); };
+        }
+        frames.length = 0;
+        content.fire("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 200 });
+        content.fire("pointermove", { pointerType: "touch", pointerId: 2, clientX: 290 });
+        content.fire("pointerup", { pointerType: "touch", pointerId: 2, clientX: 290 });
+        assert.deepEqual(touched, [], "not before the next frame");
+        for (const fn of frames.splice(0)) fn();
+        assert.deepEqual(touched, ["row set --aui-swipe-restyle", "row remove --aui-swipe-restyle",
+            "above set --aui-swipe-restyle", "above remove --aui-swipe-restyle"]);
+        assert.equal(row.style["--aui-swipe-restyle"], undefined, "nothing is left on the row");
+    } finally {
+        globalThis.requestAnimationFrame = saved;
+    }
+});

@@ -106,6 +106,20 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
     // A press on another swipe row goes on to that row, marked: it can swipe that row in the same gesture, as on iOS
     // (Nav.swipeOpen2Probe), and a tap there runs nothing.
     const doc = wrapper.ownerDocument ?? document;
+    // Safari kept the pressed gray of a List row after a drag on it, with no rule matching it any more, until the next
+    // touch elsewhere: the row is styled again in the frame after a gesture, and the row above it too, whose separator
+    // the same press hides.
+    const restyleRow = () => {
+        const row = wrapper.closest?.(".aui-list-row") ?? wrapper.parentElement;
+        if (!row?.style || typeof requestAnimationFrame !== "function") return;
+        requestAnimationFrame(() => {
+            for (const node of [row, row.previousElementSibling]) {
+                if (!node?.style) continue;
+                node.style.setProperty("--aui-swipe-restyle", "1");
+                node.style.removeProperty("--aui-swipe-restyle");
+            }
+        });
+    };
     const onPressElsewhere = (event) => {
         if (wrapper.contains(event.target)) return;
         if (event.target?.closest?.(".aui-swipe-content")) event.auiClosedSwipeRow = true;
@@ -198,6 +212,7 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
 
     const onUp = (event) => {
         content.releasePointerCapture?.(event.pointerId);
+        restyleRow();
         const tappedOpen = pressing && pressedOpen;
         pressing = false;
         pressedOpen = false;
