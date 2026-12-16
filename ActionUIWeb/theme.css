@@ -3731,6 +3731,24 @@
    to the rest (223): the ink color at falling opacities. Its title is under it in the secondary color, centered. A value
    shows the bar and the title as usual; with no value the bar stays for assistive technology only. */
 .aui-progress-spinner { display: none; }
+/* A phone bar with a value is the iOS bar (iOS 27.2, the ProgressView demo): 4 tall with round ends, the value in the
+   accent color over a systemFill track (228, 228, 229 over white), its top 20.67 below the title cap top. The track is
+   the element background only: it is translucent, so the WebKit track part is left clear. With no value the browser
+   keeps its own animated bar. */
+:where(.aui-size-compact) .aui-progress-bar:not(:indeterminate) {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border: none;
+    border-radius: 2px;
+    background: var(--aui-fill);
+    color: var(--aui-color-accent);
+    overflow: hidden;
+    &::-webkit-progress-bar { background: transparent; border-radius: 2px; }
+    &::-webkit-progress-value { background: var(--aui-color-accent); border-radius: 2px; }
+    &::-moz-progress-bar { background: var(--aui-color-accent); border-radius: 2px; }
+    .aui-progress-title + & { margin-top: -1px; }
+}
 /* An untitled one given a value after it was built fills the width as a bare bar does; the column would hug the bar. */
 .aui-progress-spinning:not(.aui-progress-indeterminate, :has(> .aui-progress-title)) { width: 100%; }
 .aui-progress-spinning.aui-progress-indeterminate {

@@ -84,3 +84,16 @@ test("the spinner is 20 points of 8 spokes turning a spoke at a time", () => {
     assert.match(css, /--aui-spinner-ink: rgb\(60, 60, 67\);/);
     assert.match(css, /--aui-spinner-ink: rgb\(235, 235, 245\);/);
 });
+
+// A phone bar with a value is the iOS bar (iOS 27.2, the ProgressView demo): 4 tall, round ends, accent over systemFill.
+test("on a phone a bar with a value is 4 tall with round ends, accent over the systemFill track", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const at = css.indexOf(":where(.aui-size-compact) .aui-progress-bar:not(:indeterminate) {");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    assert.match(block, /appearance: none;\n\s+height: 4px;\n\s+border: none;\n\s+border-radius: 2px;\n\s+background: var\(--aui-fill\);/);
+    assert.match(block, /&::-webkit-progress-bar \{ background: transparent; border-radius: 2px; \}/);
+    assert.match(block, /&::-webkit-progress-value \{ background: var\(--aui-color-accent\); border-radius: 2px; \}/);
+    assert.match(block, /&::-moz-progress-bar \{ background: var\(--aui-color-accent\); border-radius: 2px; \}/);
+    assert.match(block, /\.aui-progress-title \+ & \{ margin-top: -1px; \}/);
+});
