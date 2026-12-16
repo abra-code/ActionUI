@@ -69,7 +69,7 @@ test("the phone rules: the inset-grouped look by default, insets as row margins,
     assert.match(phone, /flex-shrink: 0;\n        justify-content: center;\n        align-items: flex-start;\n        min-height: 52px;\n        margin-inline: 16px;\n        padding: 15px 20px;/);
     assert.match(phone, /> \.aui-list-row\.aui-list-row:first-child,\n[^{]*\.aui-list-row-card-first \{ margin-top: 35px;/);
     assert.match(phone, /> \.aui-list-row\.aui-list-row:last-child,\n[^{]*\.aui-list-row-end \{ margin-bottom: 35px;/);
-    assert.match(phone, /inset: auto 20px 0;\n        height: 1px;\n        background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
+    assert.match(phone, /inset: auto var\(--aui-list-separator-inset, 20px\) 0;\n        height: 1px;\n        background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
     // Not content-visibility auto (the desktop row's): WebKit left the content without a layout after a switch back.
     assert.equal((phone.match(/position: relative;\n        content-visibility: visible;\n        display: flex;/g) ?? []).length, 2);
     assert.match(phone, /padding: 15px 20px;\n        border: none;\n        border-radius: 0;/, "no inset-style corners on the middle rows");
@@ -338,4 +338,18 @@ test("a stacked side of a phone List row sizes its shape by the row height", () 
     assert.match(css, new RegExp(`${row} \\{ --aui-swipe-shape: min\\(50px, var\\(--aui-swipe-row-height, 78px\\) - 28px\\); padding-block: 4px; \\}`));
     assert.match(css, new RegExp(`${row} > \\.aui-swipe-action > \\.aui-swipe-action-glyph \\{ height: var\\(--aui-swipe-shape\\); min-width: clamp\\(50px, \\(50px - var\\(--aui-swipe-shape\\)\\) \\* 1000 \\+ 50px, 60px\\); border-radius: 999px; \\}`));
     assert.match(css, new RegExp(`${row} > \\.aui-swipe-action > \\.aui-swipe-action-title \\{ font-size: 13px; line-height: 16px; \\}`));
+});
+
+// An inset List on a phone is not a card (iOS 27.2, the List.styling demo): rows across the List on the window
+// background, the content and the separators 8 in from each side.
+test("a phone inset List has no card: full-width rows, content and separators 8 in", () => {
+    const start = css.indexOf("/* An inset List is not a card on a phone");
+    assert.ok(start > 0);
+    const block = css.slice(start, css.indexOf("\n    }\n", start) + 6);
+    assert.match(block, /\.aui-list\.aui-list\.aui-list-style-inset \{ background: var\(--aui-window-background\); --aui-grouped-card: var\(--aui-window-background\); --aui-swipe-rest: var\(--aui-window-background\); --aui-list-separator-inset: 8px; \}/);
+    // The rows take their color from the card color, so the selected-row rule still draws a selected row gray.
+    assert.doesNotMatch(block, /\n        background:/);
+    assert.match(block, /> \.aui-list-row\.aui-list-row\.aui-list-row\.aui-list-row\.aui-list-row \{\n        margin: 0;\n        padding-inline: 8px;\n        border-radius: 0;\n    \}/);
+    // It comes after the card rules it overrides, inside the phone block.
+    assert.ok(start > css.indexOf("/* Phone: iOS's default List is the inset-grouped one"));
 });

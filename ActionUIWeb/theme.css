@@ -2151,7 +2151,8 @@
    tall with its content 20 in, 15 from top and bottom and centered, 1-point separators from the content's leading edge
    to 20 before the card's trailing edge (the separators measured on iOS 27.2 on the iPhone 18 Pro, the reference:
    List.disclosureProbe; the iPhone 17 Pro puts the content and the separators' ends 16 in). The
-   insetGrouped, inset and grouped styles look so too; a plain List has full-width rows, and a sidebar keeps its own.
+   insetGrouped and grouped styles look so too; an inset List has no card (below), a plain List has full-width rows, and
+   a sidebar keeps its own.
    A row keeps its height and the List scrolls. A DisclosureGroup row draws its title and children as rows of their own,
    as in a Form (List.js marks it). A phone row draws its content even off screen (content-visibility visible, not the
    desktop's auto): in WebKit, after a switch to the desktop, a row that had skipped its content showed none. */
@@ -2217,7 +2218,7 @@
     :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-card-last, .aui-list-row-no-separator)::after {
         content: "";
         position: absolute;
-        inset: auto 20px 0;
+        inset: auto var(--aui-list-separator-inset, 20px) 0;
         height: 1px;
         background: var(--aui-list-separator, var(--aui-phone-row-separator));
     }
@@ -2245,6 +2246,16 @@
     }
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:has(> .aui-form-disclosure[open] > .aui-disclosure-content > *)::after,
     .aui-form .aui-form-disclosure.aui-form-row[open]:has(> .aui-disclosure-content > *)::after { display: none; }
+    /* An inset List is not a card on a phone (iOS 27.2, iPhone 18 Pro: the List.styling demo): no grouped background, the
+       rows from the top of the List across its whole width, 52 tall, the content and the separators 8 in from each side.
+       The rows take the window color through the card color, so a selected or pressed row is still drawn gray, and the
+       separators their inset through a variable, so a row with its own insets still starts its line at its inset. */
+    .aui-list.aui-list.aui-list-style-inset { background: var(--aui-window-background); --aui-grouped-card: var(--aui-window-background); --aui-swipe-rest: var(--aui-window-background); --aui-list-separator-inset: 8px; }
+    :is(.aui-list-style-inset, .aui-list-style-inset > .aui-list-rows, .aui-list-style-inset > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row.aui-list-row.aui-list-row.aui-list-row {
+        margin: 0;
+        padding-inline: 8px;
+        border-radius: 0;
+    }
     /* A plain List (measured on iOS 27.2, iPhone 18 Pro: List.plainProbe): no box, full-width rows at least 52 tall, the
        content 16 in, and a separator under every row, the last one's included, 16 from both edges. */
     .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; background: var(--aui-window-background); --aui-swipe-rest: var(--aui-window-background); }
