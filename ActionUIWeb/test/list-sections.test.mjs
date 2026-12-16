@@ -204,6 +204,23 @@ test("the row above a selected row is marked across a Group's edges, and after a
     assert.deepEqual(above(), ["20"]);
 });
 
+// iOS 27.2 (Nav.selectSectionProbe): a selected row right under a Section header leaves the line under the row above
+// the header, so that row is not marked; a Section with no header is no edge for this.
+test("the row above a Section header is not marked when the row under the header is selected", () => {
+    const { model, root } = build({ type: "List", id: 1, properties: { actionID: "pick", listStyle: "plain" }, children: [
+        { type: "Section", id: 3, properties: { header: "First" }, children: [txt(10, "Alpha"), txt(11, "Beta")] },
+        { type: "Section", id: 4, properties: { header: "Second" }, children: [txt(12, "Gamma"), txt(13, "Delta")] },
+        { type: "Section", id: 5, children: [txt(14, "NoHeader")] },
+    ] });
+    const above = () => all(root, "aui-list-row").filter((row) => row.classList.contains("aui-list-row-before-selected")).map((row) => row.dataset.auiRowId);
+    model.setElementValue(1, 0, "12");
+    assert.deepEqual(above(), []);
+    model.setElementValue(1, 0, "13");
+    assert.deepEqual(above(), ["12"]);
+    model.setElementValue(1, 0, "14");
+    assert.deepEqual(above(), ["13"]);
+});
+
 // A Group's padding or frame goes on each child, as in a stack; in a List the row holds the child's box.
 test("a framed Group's children are rows holding its boxes, which take its paint", () => {
     const { model, root } = build({ type: "List", id: 1, properties: { actionID: "pick" }, children: [

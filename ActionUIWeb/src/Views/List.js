@@ -386,6 +386,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
     // This List's own rows (its children), not those of a List inside one of them, which keeps its own selection.
     // The row above a selected row, or above a row whose DisclosureGroup title is selected, is marked too (theme.css
     // hides the separator between them), as rows in a Group have no sibling across its edges for a CSS rule to see.
+    // Not across a Section header: iOS 27.2 keeps the line under the last row of the Section above (Nav.selectSectionProbe).
     const applySelectionStyles = () => {
         const rows = rowsOf(node);
         for (const row of rows) styleRow(row);
@@ -393,7 +394,8 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
             const next = rows[i + 1];
             const title = next?.auiSelectedSubrows?.[0];
             const titleSelected = !!title && title.classList.contains("aui-disclosure-title") && title.parentNode?.parentNode === next;
-            row.classList.toggle("aui-list-row-before-selected", !!next && (next.classList.contains("aui-list-row-selected") || titleSelected));
+            const marked = !!next && !next.classList.contains("aui-list-row-headed") && (next.classList.contains("aui-list-row-selected") || titleSelected);
+            row.classList.toggle("aui-list-row-before-selected", marked);
         });
     };
     if (selectable) {
