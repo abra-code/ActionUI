@@ -3814,6 +3814,18 @@
 .aui-gauge-bar::-webkit-meter-bar { background: var(--aui-control-border); border: none; border-radius: 4px; height: 8px; }
 .aui-gauge-bar::-webkit-meter-optimum-value { background: var(--aui-color-accent); border-radius: 4px; }
 .aui-gauge-bar::-moz-meter-bar { background: var(--aui-color-accent); border-radius: 4px; }
+/* A phone Gauge of the default style is the iOS bar (iOS 27.2, the Gauge demo): a capsule 16 tall, the value in the
+   accent color over a tertiarySystemFill track (239, 239, 240 over white), its top 27 below the title cap top. The track
+   is the element background only: it is translucent, so the WebKit track part is left clear. */
+:where(.aui-size-compact) .aui-gauge-bar:not([data-aui-gauge-style]) {
+    height: 16px;
+    border-radius: 8px;
+    background: var(--aui-fill-tertiary);
+    &::-webkit-meter-bar { background: transparent; height: 16px; border-radius: 8px; }
+    &::-webkit-meter-optimum-value { border-radius: 8px; }
+    &::-moz-meter-bar { border-radius: 8px; }
+    .aui-gauge-title + & { margin-top: 5.33px; }
+}
 
 .aui-gauge-circular {
     display: grid;

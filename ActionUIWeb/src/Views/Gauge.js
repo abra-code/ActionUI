@@ -116,6 +116,8 @@ register("Gauge", {
             // own min/max fixups.
             const bar = document.createElement("meter");
             bar.className = "aui-gauge-bar";
+            // The style is recorded on the bar, so a stylesheet can tell the default bar from the accessory one.
+            if (style !== null) bar.dataset.auiGaugeStyle = style;
             bar.min = 0;
             bar.max = 1;
             render = () => { bar.value = gaugeFraction(min, max, current); };
