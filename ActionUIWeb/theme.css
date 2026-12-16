@@ -1459,6 +1459,15 @@
 .aui-menu-items:has(> .aui-menu-section > .aui-menu-item-check) > .aui-menu-section > .aui-menu-item {
     padding-inline-start: 24px;
 }
+/* textSelection passes down as an environment value does on Apple, so the nearest setting wins: the views below take it
+   from the nearest view that sets user-select, as Chrome and Safari pass it down. "disabled" turns selection off
+   with a mouse too, and "enabled" turns it back on inside a disabled view (a touch screen selects none unless "enabled",
+   in the touch rules). A field stays editable, and a contextMenu host keeps its own setting (below). */
+.aui-text-selection-disabled:not(input, textarea) { -webkit-user-select: none; user-select: none; }
+:where(.aui-text-selection-disabled .aui-text-selection-enabled:not(.aui-context-menu-host, .aui-context-menu-host *), :is(.aui-text-selection-disabled, .aui-text-selection-disabled *):is(input, textarea)) {
+    -webkit-user-select: text;
+    user-select: text;
+}
 /* A contextMenu host (Helpers/ContextMenuModifier.js): suppress the platform's own
    long-press behaviour so only our menu appears. -webkit-touch-callout:none kills iOS
    Safari's long-press callout (Save Image / Copy / link preview); user-select:none kills
@@ -4726,8 +4735,24 @@
        and let the frame / content height drive the size. */
     .aui-texteditor { resize: none; }
     .aui-window, .aui-window-overlays { -webkit-tap-highlight-color: transparent; }
+    /* On a touch screen a long press on text selects nothing and opens no callout (the copy menu), as on iOS, where a
+       Text is not selectable unless textSelection is enabled. Fields, a view with textSelection "enabled" and its
+       text (both inherited, so a "disabled" view inside it turns them off again), and a link keep theirs. A control
+       never does (below), nor a contextMenu host: its own menu opens instead. */
+    :is(.aui-window, .aui-window-overlays) {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+    :is(.aui-window, .aui-window-overlays) :where(input, textarea, .aui-text-selection-enabled:not(.aui-context-menu-host, .aui-context-menu-host *)) {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
+    }
+    :is(.aui-window, .aui-window-overlays) :where(.aui-text-selection-disabled:not(input, textarea)) { -webkit-touch-callout: none; }
+    :is(.aui-window, .aui-window-overlays) :where(a[href]) { -webkit-touch-callout: default; }
     /* A long press on a control selects no text and opens no callout (the copy menu), as on iOS; its press look
-       shows instead. Fields and Text keep theirs. */
+       shows instead. */
     :is(.aui-window, .aui-window-overlays) :is(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"]) {
         -webkit-user-select: none;
         user-select: none;

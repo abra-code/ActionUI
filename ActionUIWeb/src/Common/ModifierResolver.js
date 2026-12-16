@@ -353,7 +353,14 @@ export function setOwnDisabled(control, on) {
 // buildView (Text `text`, Button `title`, ...) are not here — those are the value
 // bridge's job. Each applier resets to the CSS default when the value is absent.
 const TEXT_ALIGN = { leading: "start", center: "center", trailing: "end" };
+// textSelection: "enabled" or "disabled" marks the view (theme.css); anything else clears the mark.
+function applyTextSelection(node, value) {
+    node.classList.toggle("aui-text-selection-enabled", value === "enabled");
+    node.classList.toggle("aui-text-selection-disabled", value === "disabled");
+}
+
 const PROPERTY_APPLIERS = {
+    textSelection: (node, value) => applyTextSelection(node, value),
     // Opacity, scale and rotation come after the background and the clip on Apple, so with a
     // frame box they apply to the box (its padding and background fade and turn with the element).
     opacity: (node, value) => {
@@ -1827,6 +1834,9 @@ export function applyViewModifiers(node, element, properties, ctx) {
     if (!boxed) applyBoxEffects(node, properties);
 
     if (properties.disabled === true) applyDisabled(node, true);
+    // textSelection: "enabled" lets the text of the view be selected on a touch screen too, where text is not
+    // selectable by default (as a SwiftUI Text); "disabled" turns it off everywhere (theme.css).
+    if (properties.textSelection !== undefined) applyTextSelection(node, properties.textSelection);
 
     // The interactions cover the frame box when there is one: its padding and background are
     // part of the view a tap, a hover, a drop or a help tag reaches, as on Apple. A Group with

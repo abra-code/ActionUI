@@ -147,6 +147,19 @@ test("disabled toggles the class and the disabled property", () => {
     assert.equal(node.disabled, true);
 });
 
+test("textSelection enabled or disabled marks the view, also when changed at run time; other values clear it", () => {
+    assert.ok(applied({ textSelection: "enabled" }).node.classList.contains("aui-text-selection-enabled"));
+    assert.ok(applied({ textSelection: "disabled" }).node.classList.contains("aui-text-selection-disabled"));
+    const other = applied({ textSelection: true }).node;
+    assert.ok(!other.classList.contains("aui-text-selection-enabled") && !other.classList.contains("aui-text-selection-disabled"));
+    // A host can change it at run time.
+    const node = applied({ textSelection: "enabled" }).node;
+    assert.equal(applyElementProperty(node, "textSelection", "disabled", makeLogger()), true);
+    assert.ok(node.classList.contains("aui-text-selection-disabled") && !node.classList.contains("aui-text-selection-enabled"));
+    applyElementProperty(node, "textSelection", null, makeLogger());
+    assert.ok(!node.classList.contains("aui-text-selection-disabled"));
+});
+
 test("scaleEffect / rotationEffect set the CSS scale / rotate", () => {
     assert.equal(applied({ scaleEffect: 1.25 }).node.style.scale, "1.25");
     assert.equal(applied({ rotationEffect: 45 }).node.style.rotate, "45deg");

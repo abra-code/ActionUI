@@ -110,3 +110,25 @@ test("a pressed item in a shared phone bar capsule grows the capsule and turns i
     assert.match(css, new RegExp(String.raw`\n    ${shared}:has\(> ${pressed}, > \.aui-toolbar-persistent-mount > \.aui-toolbar-persistent > ${pressed}\) \{\n        scale: 1\.12;\n        background: var\(--aui-bar-pressed-fill\);\n    \}`));
     assert.match(css, new RegExp(String.raw`\n    ${shared} \.aui-toolbar-button:active:not\(:disabled\),\n    \.aui-toolbar-host > \.aui-toolbar-bottom:has\([^{]*\) \.aui-toolbar-button:active:not\(:disabled\) \{ scale: none; \}`));
 });
+
+test("on a touch screen text is not selectable, as a SwiftUI Text, unless the view has textSelection enabled", () => {
+    const touch = block("/* On a touch screen a long press on text selects nothing");
+    assert.match(touch, /^[^}]*\*\/\n {4}:is\(\.aui-window, \.aui-window-overlays\) \{\n\s+-webkit-user-select: none;\n\s+user-select: none;\n\s+-webkit-touch-callout: none;\n\s+\}/);
+    // Fields and a view with textSelection "enabled" select and show the callout; the view passes both down, so the
+    // nearest setting wins (no "*" rule that would also reach a Button label or a "disabled" view inside). A contextMenu
+    // host keeps none: its own menu opens instead.
+    assert.match(touch, /:where\(input, textarea, \.aui-text-selection-enabled:not\(\.aui-context-menu-host, \.aui-context-menu-host \*\)\) \{\n\s+-webkit-user-select: text;\n\s+user-select: text;\n\s+-webkit-touch-callout: default;\n\s+\}/);
+    assert.match(touch, /:where\(\.aui-text-selection-disabled:not\(input, textarea\)\) \{ -webkit-touch-callout: none; \}/);
+    assert.match(touch, /:where\(a\[href\]\) \{ -webkit-touch-callout: default; \}/, "a link keeps its preview");
+    assert.doesNotMatch(css, /\.aui-text-selection-(enabled|disabled) \*\)?[,{ ]/);
+    const before = css.slice(0, css.indexOf("/* On a touch screen a long press on text selects nothing"));
+    assert.ok(before.lastIndexOf("@media (pointer: coarse) {") > before.lastIndexOf("\n}\n"));
+    // "disabled" turns selection off for a mouse too, and "enabled" back on inside it: outside the coarse-pointer block.
+    // A field stays editable either way.
+    const disabled = css.indexOf("\n.aui-text-selection-disabled:not(input, textarea) { -webkit-user-select: none; user-select: none; }\n"
+        + ":where(.aui-text-selection-disabled .aui-text-selection-enabled:not(.aui-context-menu-host, .aui-context-menu-host *), "
+        + ":is(.aui-text-selection-disabled, .aui-text-selection-disabled *):is(input, textarea)) {\n"
+        + "    -webkit-user-select: text;\n    user-select: text;\n}\n");
+    assert.ok(disabled > 0);
+    assert.ok(css.slice(0, disabled).lastIndexOf("@media (pointer: coarse) {") < css.slice(0, disabled).lastIndexOf("\n}\n"));
+});
