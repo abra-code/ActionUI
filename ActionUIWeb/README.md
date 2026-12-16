@@ -105,7 +105,28 @@ setSizeClass("compact");  // lay out as on an iPhone; "regular" as on a Mac; nul
 
 The windows already presented follow at once, as they do when the screen crosses the compact width.
 
-An ideal size on the window's root view (`"frame": { "idealWidth": 360, "idealHeight": 320 }`) is the window's size on a desktop, as a macOS window opens at it; where the window sits on the page is the host page's choice (the Examples center it). On a phone the screen is the window: the root view fills the container and its content is centered, as on iOS. Give the container a definite height (`height: 100dvh`, as the demo and the Examples do); in a container of auto height the root view is only as tall as its minimum or its content.
+An ideal size on the window's root view (`"frame": { "idealWidth": 360, "idealHeight": 320 }`) is the window's size on a desktop, as a macOS window opens at it; where the window sits on the page is the host page's choice (the Examples center it). On a phone the screen is the window: the root view fills the container and its content is centered, as on iOS.
+
+The container this works with is the one the Examples use: a definite height and a grid, and the window centered in it by its margins. The viewport line lets a phone lay the page out at its own width.
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<link rel="stylesheet" href="./theme.css" />
+<style>
+  html, body { margin: 0; }
+  #root { height: 100dvh; display: grid; }
+  #root > .aui-window { margin: auto; }
+</style>
+<div id="root"></div>
+<script type="module">
+  import { Application, Window } from "./src/ActionUI.js";
+  const app = new Application({ name: "My App" });
+  const win = await Window.fromURL("./app.json");
+  app.presentWindow(win, document.getElementById("root"));
+</script>
+```
+
+On a desktop the window opens at its ideal size in the middle of the container. On a phone the same page fills the screen and the theme centers the content. The theme does the alignment on a phone, so the container needs no alignment of its own beyond these lines. In a container of auto height the root view is only as tall as its minimum or its content.
 
 Text takes the platform's sizes: on a desktop width macOS's (body 13 points), on a phone iOS's standard Dynamic Type sizes (body 17, headline 17 semibold, title 28, large title 34, footnote 13, caption 12). The theme keeps them in `--aui-font-size-*` variables, which a host's stylesheet can change: the desktop sizes on `:root`, the phone sizes on `.aui-size-compact` (the window's container sets those, so a phone does not see a change made on `:root`).
 
