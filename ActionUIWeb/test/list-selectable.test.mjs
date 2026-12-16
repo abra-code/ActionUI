@@ -397,7 +397,7 @@ test("on a phone a selected List row is gray, keeps its text color and hides the
     // The rows of a Section in the List too (list-sections.test.mjs).
     assert.match(block, /:is\(\.aui-list:not\(\.aui-list-style-sidebar\), \.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-rows, \.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row\.aui-list-row-selected \{\n\s+color: inherit;\n\s+background: var\(--aui-phone-row-selected\);\n\s+--aui-swipe-fill: var\(--aui-phone-row-selected\);\n\s+\}/);
     // The row above a selected row in a Group, across its edge, is marked (List.js applySelectionStyles).
-    assert.match(block, /:is\(\.aui-list:not\(\.aui-list-style-sidebar\), \.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-rows, \.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:is\(\.aui-list-row-selected, \.aui-list-row-before-selected, :has\(\+ \.aui-list-row-selected\)\)::after \{ display: none; \}/);
+    assert.match(block, /:is\(\.aui-list:not\(\.aui-list-style-sidebar\), \.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-rows, \.aui-list:not\(\.aui-list-style-sidebar\) > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:not\(\.aui-list-row-own-background\):is\(\.aui-list-row-selected, \.aui-list-row-before-selected, :has\(\+ \.aui-list-row-selected\)\)::after \{ display: none; \}/);
     assert.match(block, /\.aui-list-subrow-selected\.aui-list-subrow-selected \{\n\s+background: var\(--aui-phone-row-selected\);\n\s+box-shadow: 0 0 0 100vmax var\(--aui-phone-row-selected\);/);
     assert.doesNotMatch(block, /background: var\(--aui-color-accent\)|#ffffff/, "no accent background or white text");
 });
@@ -461,4 +461,14 @@ test("on a phone the row above a selected group child or title is marked, and un
     const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
     assert.ok(!css.includes(".aui-form-disclosure:has(+ .aui-list-subrow-selected"), "no :has(+ ...) on a nested group");
     assert.equal(css.split(".aui-form-disclosure.aui-list-subrow-before-selected").length - 1, 4, "the hiding rule's nested group items");
+});
+
+// iOS 27.2 (Nav.selectBgProbe): in a List with a row color (listRowBackground), a selected row keeps its color and the
+// separators beside it, with or without swipe actions; without a row color it turns gray.
+test("on a phone a selected List row with its own color keeps the color and its separators", () => {
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    const start = css.indexOf(":where(.aui-size-compact) {\n    .aui-list.aui-list:not(");
+    const block = css.slice(start, css.indexOf("\n}\n", start));
+    assert.match(block, /> \.aui-list-row:not\(\.aui-list-row-own-background\):is\(\.aui-list-row-selected, \.aui-list-row-before-selected, :has\(\+ \.aui-list-row-selected\)\)::after \{ display: none; \}/);
+    assert.match(block, /\n {4}\.aui-list-row-own-background\.aui-list-row-selected > \.aui-swipe-row:not\(\.aui-swipe-open, \.aui-swipe-dragging, \.aui-swipe-closing\) > \.aui-swipe-content \{ --aui-swipe-fill: transparent; \}/);
 });

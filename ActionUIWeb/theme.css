@@ -2273,13 +2273,16 @@
     }
     .aui-disclosure-title.aui-list-subrow-selected.aui-list-subrow-selected { clip-path: inset(0 -100vmax); }
     /* A selected row is as on an iPhone (measured on iOS 27.2, as a Table's): gray across the full width, its text
-       keeps its color, and the separators beside it are gone. A sidebar's keeps the accent. */
+       keeps its color, and the separators beside it are gone. A sidebar's keeps the accent. In a List with a row color
+       (listRowBackground, List.js marks every row), a selected row keeps its color and its separators, as on iOS
+       (Nav.selectBgProbe): the row color is laid over the selection. */
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row-selected {
         color: inherit;
         background: var(--aui-phone-row-selected);
         --aui-swipe-fill: var(--aui-phone-row-selected);
     }
-    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(.aui-list-row-selected, .aui-list-row-before-selected, :has(+ .aui-list-row-selected))::after { display: none; }
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-own-background):is(.aui-list-row-selected, .aui-list-row-before-selected, :has(+ .aui-list-row-selected))::after { display: none; }
+    .aui-list-row-own-background.aui-list-row-selected > .aui-swipe-row:not(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing) > .aui-swipe-content { --aui-swipe-fill: transparent; }
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row-selected .aui-list-button { color: var(--aui-color-accent); }
     /* A pressed row is as a selected one (iOS 27.2: Nav.rowPressProbe, the row 209,209,214, dark 58,58,60, for 52 tall
        and the separators above and below it gone): a row that is a NavigationLink or a Button with no style or an
@@ -2320,10 +2323,10 @@
        when it resolves the style afresh (first render, or the List shown again), hiding the line under a nested group's
        last child that rows follow. A nested group above a selected child or title is found by its class too (List.js
        marks it). */
-    :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:is(.aui-list > :last-child, .aui-list-row-card-last):not(:is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > *), .aui-list-row-no-separator, .aui-list-row-before-swiped, .aui-list-row-before-selected) > .aui-form-disclosure :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
+    :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:is(.aui-list > :last-child, .aui-list-row-card-last):not(:is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > *), .aui-list-row-no-separator, .aui-list-row-before-swiped, .aui-list-row-before-selected:not(.aui-list-row-own-background)) > .aui-form-disclosure :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-form .aui-form-disclosure.aui-form-row-card-last :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-form .aui-form-disclosure.aui-form-row-card-last .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
-    :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:is(.aui-list > :last-child, .aui-list-row-card-last):not(:is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > *), .aui-list-row-no-separator, .aui-list-row-before-swiped, .aui-list-row-before-selected) > .aui-form-disclosure .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
+    :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:is(.aui-list > :last-child, .aui-list-row-card-last):not(:is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > *), .aui-list-row-no-separator, .aui-list-row-before-swiped, .aui-list-row-before-selected:not(.aui-list-row-own-background)) > .aui-form-disclosure .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
     .aui-disclosure-content > .aui-form-disclosure.aui-list-subrow-before-selected :is(.aui-form-disclosure > .aui-disclosure-content) > :last-child:not(.aui-form, .aui-disclosure-content > .aui-form-disclosure.aui-list-subrow-before-selected .aui-disclosure-content > :not(:last-child) *)::after,
     .aui-disclosure-content > .aui-form-disclosure.aui-list-subrow-before-selected .aui-form-disclosure:last-child:not([open]:has(> .aui-disclosure-content > *), .aui-disclosure-content > .aui-form-disclosure.aui-list-subrow-before-selected .aui-disclosure-content > :not(:last-child) *) > .aui-disclosure-title::before,
     .aui-disclosure-content > .aui-form-disclosure:not([open]:has(> .aui-disclosure-content > *)):has(+ .aui-list-subrow-selected, + .aui-form-disclosure > .aui-disclosure-title.aui-list-subrow-selected) > .aui-disclosure-title::before { display: none; }

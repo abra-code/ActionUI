@@ -500,7 +500,7 @@ test("the rule hiding a List group's bottom lines puts no :has() on the List row
     const rows = String.raw`:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row`;
     for (const tail of [String.raw` > \.aui-form-disclosure :is\(\.aui-form-disclosure > \.aui-disclosure-content\) > :last-child:not\(\.aui-form, \.aui-disclosure-content > :not\(:last-child\) \*\)::after,`,
         String.raw` > \.aui-form-disclosure \.aui-form-disclosure:last-child:not\(\[open\]:has\(> \.aui-disclosure-content > \*\), \.aui-disclosure-content > :not\(:last-child\) \*\) > \.aui-disclosure-title::before,`]) {
-        assert.match(rule, new RegExp(String.raw`\n *${rows}:is\([^\n]*\.aui-list-row-before-selected\)${tail}\n`));
+        assert.match(rule, new RegExp(String.raw`\n *${rows}:is\([^\n]*\.aui-list-row-before-selected:not\(\.aui-list-row-own-background\)\)${tail}\n`));
     }
     const rowLines = rule.split("\n").filter((l) => l.includes(" > .aui-list-row"));
     assert.equal(rowLines.length, 2);
