@@ -11,7 +11,9 @@
 // Action context carries the button title, matching the Swift implementation.
 // `buttonStyle` is a View-level modifier on Apple (applied via applyViewModifiers);
 // on web it is styled here pending a ModifierResolver home, so it is not part of
-// this element's schema validation.
+// this element's schema validation. `controlSize` (a View-level modifier too) is read here the same way: a size other
+// than regular gives the Button a class, and the theme sizes the Button by it (macOS metrics on a desktop, iOS on a
+// phone). Like buttonStyle, it is read from the Button itself, not from a container around it.
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
@@ -21,6 +23,9 @@ import { selectLabelIcon, labelIcon } from "../Helpers/SymbolIcon.js";
 export const BUTTON_STYLES = new Set([
     "automatic", "bordered", "borderedProminent", "borderless", "plain",
 ]);
+
+// The control sizes that change a Button; "regular" is the default look.
+const BUTTON_CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
 
 register("Button", {
     valueType: "none",
@@ -66,6 +71,7 @@ register("Button", {
         // automatic one is; the phone rules tell it from an explicitly bordered one by this class.
         if (!BUTTON_STYLES.has(properties.buttonStyle)) node.classList.add("aui-button-default");
         if (properties.role === "destructive") node.classList.add("aui-button-destructive");
+        if (BUTTON_CONTROL_SIZES.has(properties.controlSize)) node.classList.add(`aui-control-${properties.controlSize}`);
 
         // Leading icon (systemImage / materialName:web; assetImage warns-and-skips)
         // through the shared glyph seam — the same path as Image.

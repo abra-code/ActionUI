@@ -3655,6 +3655,33 @@
         }
     }
 }
+/* A Button with a controlSize other than regular. On a desktop, as macOS 27 draws a bordered one (measured with the
+   ActionUI preview: "Mini" 34.5 x 13, "Small" 49 x 20, "Regular" 70.5 x 24, "Large" 62.5 x 28, "XL" 52.5 x 36): the
+   title 9, 11, 13, 13 and 13 points, the corners 4 and 5 for mini and small and round for large and extraLarge. On a
+   phone, as iOS 27.2 draws one (the Button demo): mini and small are the same, a 15-point title in a capsule 28 tall,
+   and large is a capsule 50 tall with the 17-point title; extraLarge, not measured on iOS, is drawn as large. A Button
+   with a "font" property keeps that font. */
+:where(.aui-size-regular) {
+    /* The title size and its line; a font property sets its own size, on its own line height. */
+    .aui-button.aui-control-mini:not([class*=" aui-font-"]) { font-size: 9px; line-height: 11px; }
+    .aui-button.aui-control-small:not([class*=" aui-font-"]) { font-size: 11px; line-height: 14px; }
+    .aui-button:is(.aui-control-large, .aui-control-extraLarge):not([class*=" aui-font-"]) { line-height: 16px; }
+    .aui-button.aui-control-mini { padding: 0 7px; border-radius: 4px; }
+    .aui-button.aui-control-small { padding: 2px 9.25px; border-radius: 5px; }
+    .aui-button.aui-control-large { padding: 5px 13px; border-radius: 9999px; }
+    .aui-button.aui-control-extraLarge { padding: 9px 17px; border-radius: 9999px; }
+    /* A borderless or plain one stays its title alone (macOS 27, measured: "OK" mini 14 x 11, small 16 x 14, large
+       and extraLarge 19 x 16, as regular). */
+    .aui-button:is(.aui-button-borderless, .aui-button-plain):is(.aui-control-mini, .aui-control-small, .aui-control-large, .aui-control-extraLarge) { padding: 0; }
+}
+:where(.aui-size-compact) {
+    .aui-button:is(.aui-control-mini, .aui-control-small):not([class*=" aui-font-"]) { font-size: 15px; }
+    .aui-button:is(.aui-control-mini, .aui-control-small):not([class*=" aui-font-"]) > .aui-button-title { line-height: 20px; }
+    .aui-button:is(.aui-button-bordered, .aui-button-borderedProminent):not(.aui-button-default, .aui-sharelink-default) {
+        &:is(.aui-control-mini, .aui-control-small) { padding: 4.85px 10px; }
+        &:is(.aui-control-large, .aui-control-extraLarge) { padding: 15px 20px; }
+    }
+}
 .aui-button-destructive { color: var(--aui-color-red); }
 .aui-button-borderedProminent.aui-button-destructive {
     background: var(--aui-color-red);

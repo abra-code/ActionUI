@@ -156,8 +156,8 @@ test("a segmented Picker expands when the class turns compact and keeps its widt
 test("the theme's phone and desktop rules key on the class, not on the viewport", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     assert.doesNotMatch(css, /@media[^{]*(max-width: 480px|min-width: 481px)/);
-    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 22);
-    assert.equal((css.match(/^:where\(\.aui-size-regular\) \{$/gm) ?? []).length, 7);
+    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 23);
+    assert.equal((css.match(/^:where\(\.aui-size-regular\) \{$/gm) ?? []).length, 8);
 });
 
 // A phone navigation bar matches iOS 27.2 (iPhone 18 Pro): glass capsules 44 tall 16 from the edges, a
