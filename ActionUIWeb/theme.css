@@ -4035,6 +4035,31 @@
 }
 .aui-colorpicker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-colorpicker:disabled { opacity: 0.4; cursor: default; }
+/* Phone: the iOS color well (iOS 27.2, the ColorPicker demo): a circle 28 across, the color in a disc of radius 9, a
+   clear gap of 2, then a hue ring 3 wide, yellow at the top, red at the trailing side, blue at the bottom and green at
+   the leading side. The mask clears the gap; the swatch is the disc. A titled one is at the trailing edge of the row it
+   fills (ColorPicker.js). */
+:where(.aui-size-compact) {
+    .aui-colorpicker.aui-colorpicker {
+        -webkit-appearance: none;
+        appearance: none;
+        flex: none;
+        width: 28px;
+        height: 28px;
+        padding: 5px;
+        border: none;
+        border-radius: 50%;
+        background: conic-gradient(hsl(60 80% 60%), hsl(0 75% 63%) 90deg, hsl(255 75% 63%) 180deg, hsl(150 70% 55%) 270deg, hsl(60 80% 60%));
+        -webkit-mask: radial-gradient(circle closest-side, #000 9px, transparent 9px 11px, #000 11px);
+        mask: radial-gradient(circle closest-side, #000 9px, transparent 9px 11px, #000 11px);
+        &::-webkit-color-swatch-wrapper { padding: 0; }
+        &::-webkit-color-swatch { border: none; border-radius: 50%; }
+        &::-moz-color-swatch { border: none; border-radius: 50%; }
+    }
+    .aui-colorpicker-field > .aui-colorpicker { margin-inline-start: auto; }
+    /* A long title wraps and leaves the well its place, as a DatePicker title does. */
+    .aui-colorpicker-field > .aui-field-label { white-space: normal; }
+}
 
 /* Picker renders as the native dropdown; styles other than the default menu are
    deferred skin work. It reuses the shared control box. */

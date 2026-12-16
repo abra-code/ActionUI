@@ -129,3 +129,31 @@ test("a phone DatePicker is a 34-tall gray capsule at the trailing edge", () => 
     // A long title wraps, where on one line it pushed the date out of the row.
     assert.match(block, /\.aui-datepicker-field > \.aui-field-label \{ white-space: normal; \}/);
 });
+
+// The iOS color well (iOS 27.2, the ColorPicker demo): a titled ColorPicker fills the width on a phone, the well at the
+// trailing edge; on the desktop it hugs.
+test("a titled ColorPicker fills the width on a phone and hugs on the desktop, following the size class", () => {
+    const picker = build({ type: "ColorPicker", id: 1, properties: { title: "Pick a Color", selectedColor: "#FF0000" } });
+    assert.ok(picker.classList.contains("aui-colorpicker-field"));
+    assert.ok(!picker.classList.contains("aui-expands-w"));
+    dom.document.querySelectorAll = (selector) => (selector === ".aui-colorpicker-field" ? [picker] : []);
+    setSizeClass("compact");
+    assert.ok(picker.classList.contains("aui-expands-w"));
+    setSizeClass("regular");
+    assert.ok(!picker.classList.contains("aui-expands-w"));
+    setSizeClass("compact");
+    assert.ok(build({ type: "ColorPicker", id: 2, properties: { title: "Tint" } }).classList.contains("aui-expands-w"));
+    const untitled = build({ type: "ColorPicker", id: 3 });
+    assert.ok(!untitled.classList.contains("aui-expands-w"), "an untitled one hugs");
+});
+
+test("a phone ColorPicker is a 28-point well: a disc of radius 9, a gap of 2 and a hue ring 3 wide", () => {
+    const at = css.indexOf("/* Phone: the iOS color well");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    assert.match(block, /width: 28px;\n\s+height: 28px;\n\s+padding: 5px;/);
+    assert.match(block, /background: conic-gradient\(/);
+    assert.match(block, /\bmask: radial-gradient\(circle closest-side, #000 9px, transparent 9px 11px, #000 11px\);/);
+    assert.match(block, /\.aui-colorpicker-field > \.aui-colorpicker \{ margin-inline-start: auto; \}/);
+    assert.match(block, /\.aui-colorpicker-field > \.aui-field-label \{ white-space: normal; \}/);
+});

@@ -17,7 +17,30 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction } from "../Common/ModifierResolver.js";
+import { markHandlesAction, refreshExpansion } from "../Common/ModifierResolver.js";
+import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
+
+// A titled ColorPicker fills the width on a phone, its title at the leading edge and the round well at the trailing
+// edge, as iOS 27.2 draws it (the ColorPicker demo); on the desktop it hugs, as on macOS. It follows a change of the
+// size class, as a Stepper and a DatePicker do.
+function fillWidth(wrapper) {
+    const fills = isCompactWidth();
+    const changed = wrapper.classList.contains("aui-expands-w") !== fills;
+    wrapper.classList.toggle("aui-expands-w", fills);
+    return changed;
+}
+let watchingWidth = false;
+function watchWidth() {
+    if (watchingWidth) return;
+    watchingWidth = true;
+    onCompactWidthChange(() => {
+        const parents = new Set();
+        for (const wrapper of document.querySelectorAll?.(".aui-colorpicker-field") ?? []) {
+            if (fillWidth(wrapper) && wrapper.parentNode) parents.add(wrapper.parentNode);
+        }
+        for (const parent of parents) refreshExpansion(parent);
+    });
+}
 
 register("ColorPicker", {
     valueType: "string",
@@ -91,6 +114,11 @@ register("ColorPicker", {
             label.className = "aui-field-label";
             label.textContent = title;
             wrapper.append(label, input);
+            if (title) {
+                wrapper.classList.add("aui-colorpicker-field");
+                fillWidth(wrapper);
+                watchWidth();
+            }
             return wrapper;
         }
         return input;
