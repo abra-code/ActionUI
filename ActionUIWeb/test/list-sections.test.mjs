@@ -370,7 +370,7 @@ test("a titled control in a List row puts its control at the trailing edge", () 
     // A long title wraps beside the control (macOS 27: the control keeps its width), and a selected row's value stays white.
     assert.match(block, new RegExp(`\\n${field} > \\.aui-labeled-field:has\\(> ${controls}\\) > \\.aui-field-label \\{ flex: 1 1 0; white-space: normal; \\}`));
     assert.match(block, /\n\s+:is\(\.aui-list-row-selected, \.aui-list-row-selected > \.aui-swipe-row > \.aui-swipe-content\) > & \{\n\s+& > \.aui-text, [^\n]*\{ color: inherit; \}/);
-    assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${field} > \\.aui-labeled-field > select\\.aui-picker \\{[^}]*border: none;[^}]*color: var\\(--aui-foreground-secondary\\);`));
+    assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${field} > \\.aui-labeled-field > select\\.aui-picker \\{[^}]*border: none;[^}]*color: var\\(--aui-picker-value, var\\(--aui-foreground-secondary\\)\\);`));
     assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-regular\\) ${holder} > \\.aui-labeled-content \\{\\n\\s+& > \\.aui-labeled-content-title \\+ \\*, [^\\n]*\\{ margin-inline-start: auto; \\}\\n\\s+& > \\.aui-text, [^\\n]*\\{ color: var\\(--aui-foreground-secondary\\); \\}`));
     // A padded one's box spans a phone row; a phone segmented Picker drops its title and fills the row, in equal shares.
     assert.match(block, new RegExp(`\\n:where\\(\\.aui-size-compact\\) ${holder} > \\.aui-frame-box:has\\(> \\.aui-labeled-field > ${controls}\\) \\{ align-self: stretch; \\}`));

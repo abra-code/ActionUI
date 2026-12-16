@@ -56,7 +56,7 @@ test("the phone Picker rules: a menu Picker's row fills, its value at the traili
     assert.match(phone, /\.aui-form \.aui-labeled-field\.aui-form-row\.aui-form-row:has\(> select\.aui-picker\) \{ justify-self: stretch; \}/);
     assert.match(phone, /margin-inline-start: auto;/);
     assert.match(phone, /border: none;/);
-    assert.match(phone, /color: var\(--aui-foreground-secondary\);/);
+    assert.match(phone, /color: var\(--aui-picker-value, var\(--aui-foreground-secondary\)\);/);
 });
 
 test("the phone rules keep a Stepper's buttons and a Picker's value in the row: a long title wraps, an empty label leaves the buttons trailing", () => {
@@ -65,4 +65,26 @@ test("the phone rules keep a Stepper's buttons and a Picker's value in the row: 
     assert.match(stepper.slice(0, stepper.indexOf("\n}\n")), /\.aui-stepper\.aui-expands-w > \.aui-stepper-controls \{ flex-shrink: 0; margin-inline-start: auto; \}/);
     const picker = css.slice(css.indexOf("/* Phone: a menu Picker in a Form row fills the row"));
     assert.match(picker.slice(0, picker.indexOf("\n}\n")), /:has\(> select\.aui-picker\) > \.aui-field-label \{ white-space: normal; \}/);
+});
+
+// iOS 27.2 (VStack.pickerStyleProbe, VStack.pickerListProbe): a phone menu Picker is its value with up and down
+// chevrons in the value's color and no box; gray in a Form or List row unless the style is set to menu; elsewhere in
+// the accent color, its title hidden and as wide as its value. Safari draws its own chevrons black, so they are drawn
+// with the text color.
+test("a phone menu Picker is its value and chevrons in the value's color, as on iOS", () => {
+    const at = css.indexOf("/* Any menu Picker on a phone is drawn as on iOS 27.2");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    assert.match(block, /select\.aui-picker\.aui-picker \{[^}]*appearance: none;[^}]*padding: 6\.15px 16px 6\.15px 0;[^}]*line-height: 22px;[^}]*field-sizing: content;[^}]*border: none;[^}]*background-color: transparent;[^}]*color: var\(--aui-picker-value, var\(--aui-picker-default, var\(--aui-color-accent\)\)\);/);
+    assert.match(block, /:is\(\.aui-form, \.aui-list-row\) select\.aui-picker \{ --aui-picker-default: var\(--aui-foreground-secondary\); \}/);
+    assert.match(block, /--aui-chevron-a: linear-gradient\(to bottom right, transparent calc\(50% - 0\.75px\), currentColor 0 calc\(50% \+ 0\.75px\), transparent 0\);/);
+    assert.match(block, /background-size: 4\.2px 4\.6px;/);
+    assert.match(block, /select\.aui-picker\[data-aui-picker-style="menu"\] \{ --aui-picker-value: var\(--aui-color-accent\); \}/);
+    assert.match(block, /\.aui-labeled-field:not\(\.aui-form \*, \.aui-list-row \*\):has\(> select\.aui-picker\) > \.aui-field-label \{\n\s+position: absolute;[^}]*clip-path: inset\(50%\);/);
+    // Hidden from view, not with display: none, so the title still names the select for a screen reader.
+    assert.doesNotMatch(block, /\.aui-field-label \{ display: none; \}/);
+    // Right to left the chevrons sit on the value's left, after it.
+    assert.match(block, /&:dir\(rtl\) \{\n\s+padding: 6\.15px 0 6\.15px 16px;\n\s+background-position: left 2\.3px/);
+    // In a Form row the select takes no padding above or below, so the row is 52 tall as on iOS.
+    assert.match(css, /\.aui-form \.aui-labeled-field\.aui-form-row > select\.aui-picker\.aui-picker \{[^}]*padding-block: 0;/);
 });

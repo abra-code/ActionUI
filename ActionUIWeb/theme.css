@@ -3928,20 +3928,61 @@
 .aui-picker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-picker:disabled { opacity: 0.4; }
 /* Phone: a menu Picker in a Form row fills the row, its title at the leading edge and its value with the up and down
-   chevrons at the trailing edge, in the secondary color and with no box, as iOS draws one (not measured). */
+   chevrons at the trailing edge, in the secondary color (the accent color when the style is set to menu) and with no
+   box, as iOS draws one (measured below). */
 :where(.aui-size-compact) {
     .aui-form .aui-labeled-field.aui-form-row.aui-form-row:has(> select.aui-picker) { justify-self: stretch; }
     .aui-form .aui-labeled-field.aui-form-row > select.aui-picker.aui-picker {
         flex: 0 1 auto;
         margin-inline-start: auto;
-        padding-inline-end: 0;
+        padding-block: 0;
         border: none;
         background-color: transparent;
-        color: var(--aui-foreground-secondary);
+        color: var(--aui-picker-value, var(--aui-foreground-secondary));
         text-align: end;
     }
     /* A long title wraps and leaves the value room, where on one line it pushed the value out of the row. */
     .aui-form .aui-labeled-field.aui-form-row:has(> select.aui-picker) > .aui-field-label { white-space: normal; }
+    /* Any menu Picker on a phone is drawn as on iOS 27.2 (VStack.pickerStyleProbe, VStack.pickerListProbe): its value
+       with the up and down chevrons after it, in the value's color, and no box. Safari draws its own chevrons black
+       whatever the CSS, so the select drops its native look and the chevrons are four strokes of the text color, 8.4
+       by 12.3 and 7 after the value. Anywhere in a Form or a List row the value is gray (also with its labels hidden,
+       with no title, or in a stack in the row: VStack.pickerEdgeProbe), in the accent color when the style is set to
+       menu. Elsewhere it is in the accent color with its title hidden (the title still names the field for assistive
+       technology), and 34.3 tall. */
+    select.aui-picker.aui-picker {
+        appearance: none;
+        -webkit-appearance: none;
+        padding: 6.15px 16px 6.15px 0;
+        line-height: 22px;
+        field-sizing: content; /* as wide as the chosen value, not the longest option */
+        border: none;
+        background-color: transparent;
+        color: var(--aui-picker-value, var(--aui-picker-default, var(--aui-color-accent)));
+        --aui-chevron-a: linear-gradient(to bottom right, transparent calc(50% - 0.75px), currentColor 0 calc(50% + 0.75px), transparent 0);
+        --aui-chevron-b: linear-gradient(to top right, transparent calc(50% - 0.75px), currentColor 0 calc(50% + 0.75px), transparent 0);
+        background-image: var(--aui-chevron-a), var(--aui-chevron-b), var(--aui-chevron-b), var(--aui-chevron-a);
+        background-position: right 6.5px top calc(50% - 3.85px), right 2.3px top calc(50% - 3.85px),
+            right 6.5px top calc(50% + 3.85px), right 2.3px top calc(50% + 3.85px);
+        background-size: 4.2px 4.6px;
+        background-repeat: no-repeat;
+        /* Right to left, the chevrons come after the value on its left, as iOS mirrors them. */
+        &:dir(rtl) {
+            padding: 6.15px 0 6.15px 16px;
+            background-position: left 2.3px top calc(50% - 3.85px), left 6.5px top calc(50% - 3.85px),
+                left 2.3px top calc(50% + 3.85px), left 6.5px top calc(50% + 3.85px);
+        }
+    }
+    :is(.aui-form, .aui-list-row) select.aui-picker { --aui-picker-default: var(--aui-foreground-secondary); }
+    select.aui-picker[data-aui-picker-style="menu"] { --aui-picker-value: var(--aui-color-accent); }
+    .aui-labeled-field:not(.aui-form *, .aui-list-row *):has(> select.aui-picker) > .aui-field-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
 }
 
 /* A titled menu Picker, DatePicker or ColorPicker as a List row's content (iOS 27.2: List.controlRowsProbe; macOS 27
@@ -3955,10 +3996,10 @@
    row does; on one line it squeezed the control to nothing. */
 :is(:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content), :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box) > .aui-labeled-field:has(> :is(select.aui-picker, .aui-picker-segmented, .aui-datepicker, .aui-colorpicker)) > .aui-field-label { flex: 1 1 0; white-space: normal; }
 :where(.aui-size-compact) :is(:is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content), :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-frame-box) > .aui-labeled-field > select.aui-picker {
-    padding-inline-end: 0;
+    padding-block: 0;
     border: none;
     background-color: transparent;
-    color: var(--aui-foreground-secondary);
+    color: var(--aui-picker-value, var(--aui-foreground-secondary));
     text-align: end;
 }
 :where(.aui-size-regular) :is(:is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list, .aui-list > .aui-list-rows, .aui-list > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > .aui-swipe-row > .aui-swipe-content) > .aui-labeled-content {
