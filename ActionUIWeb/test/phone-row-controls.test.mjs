@@ -88,3 +88,16 @@ test("a phone menu Picker is its value and chevrons in the value's color, as on 
     // In a Form row the select takes no padding above or below, so the row is 52 tall as on iOS.
     assert.match(css, /\.aui-form \.aui-labeled-field\.aui-form-row > select\.aui-picker\.aui-picker \{[^}]*padding-block: 0;/);
 });
+
+// radioGroup is macOS only: on iOS 27.2 it is a menu Picker (VStack.pickerStyleProbe), so a phone builds the select.
+test("a radioGroup Picker is radio buttons on a desktop and a menu Picker on a phone", () => {
+    const raw = { type: "Picker", id: 1, properties: { title: "Size", pickerStyle: "radioGroup", options: ["Small", "Large"] } };
+    const desktop = build(raw);
+    assert.equal(desktop.tagName, "FIELDSET");
+    setSizeClass("compact");
+    const phone = build(raw);
+    const select = phone.tagName === "SELECT" ? phone : phone.children.find((child) => child.tagName === "SELECT");
+    assert.ok(select, "a select");
+    assert.equal(select.dataset.auiPickerStyle, "radioGroup");
+    assert.deepEqual(select.children.map((option) => option.textContent), ["Small", "Large"]);
+});

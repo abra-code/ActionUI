@@ -75,7 +75,10 @@ register("Picker", {
 
         // radioGroup is the one style that renders a distinct native control: a
         // <fieldset> of <input type="radio">. Every other style uses the <select>.
-        if (properties.pickerStyle === "radioGroup") {
+        // radioGroup is macOS only: on iOS 27.2 it is a menu Picker (VStack.pickerStyleProbe), so on a phone the
+        // web builds the <select> too, drawn as an automatic one (gray in a Form or List row). It is chosen when the
+        // Picker is built; a later change of the size class leaves it as it is.
+        if (properties.pickerStyle === "radioGroup" && !isCompactWidth()) {
             return buildRadioGroup(element, properties, ctx, sections, initial);
         }
 
