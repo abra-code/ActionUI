@@ -97,6 +97,7 @@
     --aui-tint: var(--aui-color-accent);             /* the accent/tint role */
     --aui-link: var(--aui-color-accent);             /* link == tint, the accent */
     --aui-placeholder: rgba(60, 60, 67, 0.30);       /* iOS placeholderText */
+    --aui-spinner-ink: rgb(60, 60, 67);              /* a phone ProgressView spinner, drawn at falling opacities */
     --aui-selection: color-mix(in srgb, var(--aui-color-accent) 25%, transparent);
 }
 
@@ -169,6 +170,7 @@
         --aui-phone-row-selected: #3a3a3c;
         --aui-phone-swipe-open: #2c2c2e; /* systemGray5, not measured in dark mode */
         --aui-placeholder: rgba(235, 235, 245, 0.30); /* iOS dark placeholderText */
+        --aui-spinner-ink: rgb(235, 235, 245);      /* not measured: the iOS dark label color */
     }
 }
 
@@ -3715,6 +3717,52 @@
     accent-color: var(--aui-color-accent);
     width: 100%;
 }
+/* A phone ProgressView with no value is the iOS activity indicator (ProgressView.js builds it there), as iOS 27.2 draws
+   it in the ProgressView demo: 20 points across, 8 spokes 2.4 wide from 3.4 to 10 from the center, turning clockwise a
+   spoke at a time. The spoke at the head is the darkest (156 over white) and the three behind it fade (172, 189, 206)
+   to the rest (223): the ink color at falling opacities. Its title is under it in the secondary color, centered. A value
+   shows the bar and the title as usual; with no value the bar stays for assistive technology only. */
+.aui-progress-spinner { display: none; }
+/* An untitled one given a value after it was built fills the width as a bare bar does; the column would hug the bar. */
+.aui-progress-spinning:not(.aui-progress-indeterminate, :has(> .aui-progress-title)) { width: 100%; }
+.aui-progress-spinning.aui-progress-indeterminate {
+    align-items: center;
+    gap: 5.67px;
+    & > .aui-progress-title { color: var(--aui-secondary); text-align: center; }
+    & > .aui-progress-bar {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    & > .aui-progress-spinner {
+        display: block;
+        position: relative;
+        flex: none;
+        width: 20px;
+        height: 20px;
+        color: var(--aui-spinner-ink);
+        animation: aui-progress-spin 1s steps(8) infinite;
+    }
+}
+.aui-progress-spinner > span {
+    position: absolute;
+    left: 8.8px;
+    top: 0;
+    width: 2.4px;
+    height: 6.6px;
+    border-radius: 1.2px;
+    background: currentColor;
+    opacity: 0.16;
+    transform-origin: 1.2px 10px;
+    transform: rotate(calc(var(--aui-spoke) * 45deg));
+}
+.aui-progress-spinner > span:nth-child(1) { --aui-spoke: 0; opacity: 0.51; }
+.aui-progress-spinner > span:nth-child(2) { --aui-spoke: 1; }
+.aui-progress-spinner > span:nth-child(3) { --aui-spoke: 2; }
+.aui-progress-spinner > span:nth-child(4) { --aui-spoke: 3; }
+.aui-progress-spinner > span:nth-child(5) { --aui-spoke: 4; }
+.aui-progress-spinner > span:nth-child(6) { --aui-spoke: 5; opacity: 0.25; }
+.aui-progress-spinner > span:nth-child(7) { --aui-spoke: 6; opacity: 0.34; }
+.aui-progress-spinner > span:nth-child(8) { --aui-spoke: 7; opacity: 0.43; }
+@keyframes aui-progress-spin { to { transform: rotate(360deg); } }
 
 /* ---- Gauge ---- */
 

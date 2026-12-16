@@ -4,7 +4,7 @@
 // A progress indicator, rendered as a native <progress>. It is **determinate**
 // (a filled bar) when a valid value is supplied and value <= total, otherwise
 // **indeterminate** (the browser's animated bar — the web counterpart of the
-// SwiftUI/Material spinner). valueType is "double": a host reads/writes the
+// SwiftUI/Material spinner; on a phone the iOS spinner, see buildView). valueType is "double": a host reads/writes the
 // progress with get/setDouble(id); setting the value to null reverts to
 // indeterminate, as a negative states["progress"] does on Apple.
 //
@@ -19,12 +19,15 @@
 //            renders what "linear" asks for and the property is accepted here
 //            for portability. "circular" has no native analog and is not ported:
 //            it warns and stays linear, the same warn-and-fall-back the Picker
-//            and Toggle ports use for a style a platform cannot honor.
+//            and Toggle ports use for a style a platform cannot honor. On a phone
+//            the automatic and circular styles with no value are the iOS spinner,
+//            so there it does not warn; with a value it is the bar.
 //   actionID dispatched on tap/click (like Button), with no context.
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { markHandlesAction } from "../Common/ModifierResolver.js";
+import { isCompactWidth } from "../Helpers/Modality.js";
 
 register("ProgressView", {
     valueType: "double",
@@ -85,7 +88,7 @@ register("ProgressView", {
         // did not ask for. The style is recorded on the element either way, as
         // Picker does with data-aui-picker-style, so a stylesheet can hook it.
         const style = properties.progressViewStyle;
-        if (style === "circular") {
+        if (style === "circular" && !isCompactWidth()) {
             ctx.logger.log("ProgressView progressViewStyle 'circular' is not ported on the web; using the linear indicator", "warning");
         }
 
@@ -105,23 +108,39 @@ register("ProgressView", {
                 bar.removeAttribute("value");
             }
         };
+
+        // On a phone an indeterminate ProgressView of the automatic or circular style is the iOS spinner, its title
+        // below it in the secondary color (iOS 27.2, the ProgressView demo). The spinner is built beside the bar and
+        // shown while the value is indeterminate, so a value set later shows the bar; the bar stays for assistive
+        // technology, hidden from view. It is chosen when the view is built; a later change of the size class leaves it.
+        const spinner = isCompactWidth() && style !== "linear" ? makeSpinner() : null;
+        let root = bar;
+        const markState = () => root.classList.toggle("aui-progress-indeterminate", !isDeterminate(current));
         renderValue();
 
         // A title wraps the bar in a column, matching ProgressView(title, …) and
         // the Android Column; otherwise the bare bar is the root. Hidden labels
         // (labelsHidden) leave the title as the bar's accessible name only, the bar the
-        // size of an untitled one, as in SwiftUI (measured on macOS 27 and iOS 27).
-        let root = bar;
+        // size of an untitled one, as in SwiftUI (measured on macOS 27 and iOS 27). A spinner wraps the bar too.
         if (properties.title && ctx.labelsHidden) {
             bar.setAttribute("aria-label", properties.title);
-        } else if (properties.title) {
+        }
+        if ((properties.title && !ctx.labelsHidden) || spinner) {
             root = document.createElement("div");
             root.className = "aui-progress";
-            const label = document.createElement("span");
-            label.className = "aui-progress-title";
-            label.textContent = properties.title;
-            root.append(label, bar);
+            if (spinner) {
+                root.classList.add("aui-progress-spinning");
+                root.append(spinner);
+            }
+            if (properties.title && !ctx.labelsHidden) {
+                const label = document.createElement("span");
+                label.className = "aui-progress-title";
+                label.textContent = properties.title;
+                root.append(label);
+            }
+            root.append(bar);
         }
+        if (spinner) markState();
 
         // actionID fires on tap/click, like Button (no context), on the root.
         if (typeof properties.actionID === "string") {
@@ -142,9 +161,19 @@ register("ProgressView", {
                     const n = Number(value);
                     current = (value !== null && value !== undefined && Number.isFinite(n)) ? n : null;
                     renderValue();
+                    if (spinner) markState();
                 },
             });
         }
         return root;
     },
 });
+
+// The iOS activity indicator: 8 rounded spokes around the center, each a span the stylesheet places and shades.
+function makeSpinner() {
+    const spinner = document.createElement("span");
+    spinner.className = "aui-progress-spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    for (let index = 0; index < 8; index++) spinner.append(document.createElement("span"));
+    return spinner;
+}
