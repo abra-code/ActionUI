@@ -35,7 +35,7 @@ test("a phone Table row has a separator 16 in from both edges, gone beside the s
 });
 
 test("the phone Table and List colors are iOS's in light and dark", () => {
-    assert.match(css, /--aui-phone-row-separator: #e7e7e8;/);
+    assert.match(css, /--aui-phone-row-separator: rgba\(60, 60, 67, 0\.122\);/);
     assert.match(css, /--aui-phone-row-selected: #d1d1d6;/);
     assert.match(css, /--aui-phone-row-separator: #2a2a2c;/);
     assert.match(css, /--aui-phone-row-selected: #3a3a3c;/);

@@ -89,7 +89,9 @@
 
     /* Discrete semantic roles. */
     --aui-separator: rgba(60, 60, 67, 0.29);         /* iOS separator (translucent) */
-    --aui-phone-row-separator: #e7e7e8;              /* an iPhone List, Form or Table row's separator (iOS 27.2) */
+    /* An iPhone List, Form or Table row separator (iOS 27.2): 231, 231, 232 over white, and translucent, so over a row
+       color it takes the color (232, 204, 98 over 255, 224, 102 in Nav.selectBgProbe). */
+    --aui-phone-row-separator: rgba(60, 60, 67, 0.122);
     --aui-phone-row-selected: #d1d1d6;               /* a selected List or Table row on an iPhone (iOS 27.2) */
     --aui-phone-swipe-open: #e5e5ea;                 /* a List row with its swipe actions showing (iOS 27.2) */
     --aui-tint: var(--aui-color-accent);             /* the accent/tint role */
