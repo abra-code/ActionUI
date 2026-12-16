@@ -17,9 +17,11 @@ import { buildElementView, register } from "../Common/ActionUIRegistry.js";
 import { StackAxis } from "../Common/StackAxis.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
+import { isCompactWidth } from "../Helpers/Modality.js";
 
 // The views that lay out a headerless Section's children as their own.
 const STACK_TYPES = new Set(["HStack", "VStack", "ZStack", "LazyHStack", "LazyVStack"]);
+const VERTICAL_STACK_TYPES = new Set(["VStack", "LazyVStack"]);
 
 register("Section", {
     valueType: "none",
@@ -39,9 +41,21 @@ register("Section", {
         // In a stack, a Section with no header lays out its children as the stack's own, as a Group does (measured
         // on macOS and iOS: section-hstack-children); Android's stackSlots reads it the same way. In a Form or a
         // List, or with a header, it is a column of rows.
-        if (typeof properties.header !== "string" && STACK_TYPES.has(ctx.viewParentType)) {
+        // On a phone a Section with a header in a vertical stack lays out the same way, its header a plain Text before
+        // its children, the stack spacing between them (iOS 27.2, the Section demo: the header, its Text and the Text
+        // before the Section evenly spaced in the stack, the header in the body style). It is chosen when the view is
+        // built; a later change of the size class leaves it.
+        const phoneHeader = typeof properties.header === "string" && VERTICAL_STACK_TYPES.has(ctx.viewParentType)
+            && isCompactWidth();
+        if ((typeof properties.header !== "string" && STACK_TYPES.has(ctx.viewParentType)) || phoneHeader) {
             const node = document.createElement("div");
             node.className = "aui-group";
+            if (phoneHeader) {
+                const header = document.createElement("span");
+                header.className = "aui-text aui-section-header-text";
+                header.textContent = properties.header;
+                node.appendChild(header);
+            }
             // Like a Group, it passes the stack on to its children, so a Section or a Group in it lays out as the
             // stack's own too (as Android's stackSlots flattens them).
             const groupCtx = { ...ctx, parentType: ctx.viewParentType };
