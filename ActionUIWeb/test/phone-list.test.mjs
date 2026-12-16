@@ -305,3 +305,21 @@ test("a List row with its own background or insets hands them to its swipe conte
     // A List inside the row does not take its insets for its own rows.
     assert.match(css, /\n\.aui-list \{ --aui-row-padding: initial; \}\n/);
 });
+
+// iOS 27.2 (Nav.swipeBgProbe, listRowInsets 4, 40, 4, 8): the separator under a row runs from its leading inset (56) to
+// where it ends in any row (366), in a row from 16 to 386.
+test("a phone List row with its own insets has its separator start at the leading inset", () => {
+    for (const [insets, start] of [[{ top: 4, leading: 40, bottom: 4, trailing: 8 }, "40px"], [12, "12px"]]) {
+        const list = build({ type: "List", id: 1, properties: { listRowInsets: insets },
+            children: [{ type: "Text", id: 2, properties: { text: "A" } }] });
+        const row = [...list.querySelectorAll(".aui-list-row")][0];
+        assert.ok(row.classList.contains("aui-list-row-insets"));
+        assert.equal(row.style.getPropertyValue("--aui-row-inset-start"), start);
+    }
+    const plain = build({ type: "List", id: 3, children: [{ type: "Text", id: 4, properties: { text: "A" } }] });
+    assert.ok(![...plain.querySelectorAll(".aui-list-row")][0].classList.contains("aui-list-row-insets"));
+    const rule = "\n    .aui-list:not(.aui-list-style-sidebar) .aui-list-row.aui-list-row-insets::after { inset-inline-start: var(--aui-row-inset-start); }";
+    assert.ok(css.includes(rule));
+    assert.ok(css.indexOf(rule) > css.indexOf("inset: auto 16px 0;"), "after the separators it moves");
+    assert.ok(css.lastIndexOf(":where(.aui-size-compact) {", css.indexOf(rule)) > css.lastIndexOf("\n}", css.indexOf(rule)), "phone only");
+});

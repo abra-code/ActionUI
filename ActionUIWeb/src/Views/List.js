@@ -850,9 +850,11 @@ function computeRowStyle(properties, logger) {
     const insets = properties.listRowInsets;
     if (typeof insets === "number") {
         style.padding = `${insets}px`;
+        style.insetStart = insets;
     } else if (typeof insets === "object" && insets !== null) {
         const { top = 0, leading = 0, bottom = 0, trailing = 0 } = insets;
         style.padding = `${top}px ${trailing}px ${bottom}px ${leading}px`;
+        style.insetStart = leading;
     }
     return style;
 }
@@ -871,7 +873,14 @@ function applyRowStyle(row, style) {
     }
     if (style.padding) {
         row.style.padding = style.padding;
-        if (row.style.padding) row.style.setProperty("--aui-row-padding", row.style.padding);
+        if (row.style.padding) {
+            row.style.setProperty("--aui-row-padding", row.style.padding);
+            // On a phone the separator under the row starts at its leading inset (theme.css).
+            if (Number.isFinite(style.insetStart)) {
+                row.style.setProperty("--aui-row-inset-start", `${style.insetStart}px`);
+                row.classList.add("aui-list-row-insets");
+            }
+        }
     }
     if (style.separatorHidden) row.classList.add("aui-list-row-no-separator");
     if (style.separatorColor) {

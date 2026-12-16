@@ -2223,6 +2223,9 @@
         height: 1px;
         background: var(--aui-list-separator, var(--aui-phone-row-separator));
     }
+    /* A row with its own insets (listRowInsets, List.js) has its separator start at its leading inset, and end where it
+       ends in any row (iOS 27.2: Nav.swipeBgProbe, insets 4, 40, 4, 8: the line from 56 to 366 in a row from 16 to 386). */
+    .aui-list:not(.aui-list-style-sidebar) .aui-list-row.aui-list-row-insets::after { inset-inline-start: var(--aui-row-inset-start); }
     .aui-list-row > :is(.aui-expands-w, .aui-fill-width, .aui-shape:not([style*="width"]), .aui-swipe-row) { align-self: stretch; }
     /* A Divider that is a List row's content is a vertical line one text line tall at the row's leading edge, in a swipe
        row too, as iOS draws it (the row lays out like an HStack; iOS 27.2: List.divSwipeProbe, 1 pixel at 36, 22 tall).
