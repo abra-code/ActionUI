@@ -31,12 +31,13 @@ function build(raw) {
 
 const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
 
-test("built on a phone a titled switch fills the width; hidden labels and a checkbox do not", () => {
+test("built on a phone a titled switch fills the width, a checkbox too (a switch there); hidden labels do not", () => {
     setSizeClass("compact");
     assert.ok(build({ type: "Toggle", id: 1, properties: { title: "Wi-Fi" } }).classList.contains("aui-expands-w"));
     assert.ok(build({ type: "Toggle", id: 2, properties: { title: "Wi-Fi", style: "switch" } }).classList.contains("aui-expands-w"));
     assert.ok(!build({ type: "Toggle", id: 3, properties: { title: "Wi-Fi", labelsHidden: true } }).classList.contains("aui-expands-w"));
-    assert.ok(!build({ type: "Toggle", id: 4, properties: { title: "Wi-Fi", style: "checkbox" } }).classList.contains("aui-expands-w"));
+    // iOS has no checkbox: ActionUI applies no style for it there, so it is a switch filling the width.
+    assert.ok(build({ type: "Toggle", id: 4, properties: { title: "Wi-Fi", style: "checkbox" } }).classList.contains("aui-expands-w"));
 });
 
 test("on a desktop it hugs, and a change of the size class follows", () => {

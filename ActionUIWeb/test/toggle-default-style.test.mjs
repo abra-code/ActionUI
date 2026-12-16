@@ -45,6 +45,18 @@ test("a Toggle with no style is a switch on a compact width, its title drawn fir
     assert.match(css, /\.aui-toggle-default\.aui-toggle-switch \.aui-toggle-title \{ order: -1; \}/);
 });
 
+// The checkbox style is macOS only: ActionUI applies no style for it elsewhere, so iOS draws a switch (Toggle.swift; the
+// Toggle demo on iOS 27.2). It follows the width as a Toggle with no style does.
+test("a checkbox Toggle is a checkbox on a desktop width and a switch on a compact width", () => {
+    installDom();
+    const desktop = build({ type: "Toggle", id: 1, properties: { title: "On", style: "checkbox" } });
+    assert.deepEqual(classesOf(desktop), ["aui-toggle-checkbox", "aui-toggle-default"]);
+    const dom = installDom();
+    dom.setViewportWidth(390);
+    const phone = build({ type: "Toggle", id: 1, properties: { title: "On", style: "checkbox" } });
+    assert.deepEqual(classesOf(phone), ["aui-toggle-switch", "aui-toggle-default"]);
+});
+
 test("a Toggle with a style keeps it at any width", () => {
     installDom();
     const toggle = build({ type: "Toggle", id: 1, properties: { title: "On", style: "switch" } });

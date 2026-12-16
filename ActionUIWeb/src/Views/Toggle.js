@@ -4,7 +4,9 @@
 // Properties: isOn (Boolean, defaults to false), title (String, defaults to
 // "Toggle"), style ("switch" | "checkbox"; "button" style is out of PoC scope). With no style a Toggle takes the
 // platform's default, as ActionUI's SwiftUI Toggle does: a checkbox on a desktop width, as on macOS (measured on
-// macOS 27: 39 x 16 for "On", as the web's checkbox), and a switch on a compact width, as on iOS.
+// macOS 27: 39 x 16 for "On", as the web's checkbox), and a switch on a compact width, as on iOS. The checkbox style
+// is macOS only: elsewhere ActionUI applies no style for it (Toggle.swift), so iOS draws a switch, and here it follows
+// the width as a Toggle with no style does.
 // actionID fires on user change; valueChangeActionID on any change.
 // Observable value: Boolean on/off state.
 //
@@ -84,8 +86,8 @@ register("Toggle", {
     initialValue: (element, properties) => properties.isOn ?? false,
 
     buildView: (element, properties, ctx) => {
-        const byDefault = properties.style === undefined;
-        let style = properties.style ?? defaultStyle();
+        const byDefault = properties.style === undefined || properties.style === "checkbox";
+        let style = byDefault ? defaultStyle() : properties.style;
         if (style === "button") {
             // Web has no button-style toggle yet; render as a switch.
             ctx.logger.log("Toggle style 'button' is not yet supported on web; using 'switch'", "warning");
