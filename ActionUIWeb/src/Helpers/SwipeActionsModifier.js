@@ -24,11 +24,11 @@ import { swallowPress } from "./PopoverPlacement.js";
 
 const FULL_SWIPE_FRACTION = 0.5;  // drag past this fraction of the row width fires the first button
 const DRAG_SLOP = 6;              // px before a press is treated as a swipe (not a click)
-const STACK_MIN_HEIGHT = 50;      // row >= this -> stacked (icon circle + label below), else inline pill
+const STACK_MIN_HEIGHT = 50;      // row >= this with an icon action -> stacked (icon circle + label below), else inline pill
 
 // Pure layout choice by row height, mirroring iOS: a tall row stacks the icon circle over the
-// label; a short row puts icon + label inline in a pill. Factored out so it is unit-testable
-// without layout (the pure/DOM test split).
+// label (applyLayout asks only when an action has an icon); a short row puts icon + label
+// inline in a pill. Factored out so it is unit-testable without layout (the pure/DOM test split).
 export function swipeIsStacked(rowHeightPx) {
     return rowHeightPx >= STACK_MIN_HEIGHT;
 }
@@ -99,7 +99,11 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         const views = Math.max(0, ...[...(content.children ?? [])].map((view) => view.offsetHeight || 0));
         const inner = views > 0 ? views : (content.offsetHeight || 0) - top - bottom;
         const h = inner + Math.min(top, 3) + Math.min(bottom, 3);
-        wrapper.classList.toggle("aui-swipe-stacked", swipeIsStacked(h));
+        // Only icons stack: an action with a title alone stays a button as tall as the row allows (iOS 27.2:
+        // Nav.swipeMoreProbe, 63 x 80 in an 88 row; Nav.swipeTallIconProbe, an icon in a circle over its title).
+        const icons = [...wrapper.children].some((panel) => panel.classList?.contains("aui-swipe-actions")
+            && [...panel.children].some((action) => action.classList?.contains("aui-swipe-action-has-icon")));
+        wrapper.classList.toggle("aui-swipe-stacked", icons && swipeIsStacked(h));
     };
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(applyLayout);
 
@@ -294,7 +298,10 @@ function buildSwipeButton(button, ctx, close) {
     const glyph = document.createElement("span");
     glyph.className = "aui-swipe-action-glyph";
     const icon = labelIcon(selectLabelIcon(props, "assetImage", "Swipe action", ctx.logger), props, "Swipe action", ctx.logger);
-    if (icon) glyph.appendChild(icon);
+    if (icon) {
+        glyph.appendChild(icon);
+        el.classList.add("aui-swipe-action-has-icon");
+    }
     el.appendChild(glyph);
 
     if (typeof props.title === "string" && props.title.length > 0) {

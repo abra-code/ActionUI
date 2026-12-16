@@ -2339,7 +2339,7 @@
     display: flex;
     align-items: center;       /* keep the row content centered as the row settles */
     /* Small floor for the inline pill so swipe rows stay as dense as normal list rows;
-       a row taller than STACK_MIN_HEIGHT switches to the stacked icon-circle + label
+       a row taller than STACK_MIN_HEIGHT with an icon action switches to the stacked icon-circle + label
        layout (SwipeActionsModifier.js toggles .aui-swipe-stacked). */
     min-height: 28px;
     /* Opaque, so the actions hide when closed: the surface the row is on (--aui-swipe-rest, which a phone List sets to
@@ -2409,7 +2409,7 @@
 .aui-swipe-action .aui-symbol { color: #ffffff; }
 .aui-swipe-action-title { line-height: 1; }
 
-/* STACKED (tall rows, iOS Mail): a colored icon pill with the label as plain text beneath;
+/* STACKED (tall rows with an icon action, iOS Mail): a colored icon pill with the label as plain text beneath;
    the button itself is transparent and the label takes the row's text color. align-items
    stretch makes the icon pill grow to the label's width - a stadium for a wide label, a
    circle for a short one (iOS sizes it to the label, no JS measurement needed). */
@@ -2859,6 +2859,7 @@
    corners of 16 and a 14-point title, 10 from the card and from the row edge, so the row opens by 64 for one action. */
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing)) { background: transparent !important; } /* also over a row color, inline */
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing))::after { display: none; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(+ .aui-list-row > .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing))::after { display: none; } /* and the separator of the row above (iOS 27.2: Nav.swipeMoreProbe) */
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing)) > .aui-swipe-row > .aui-swipe-content { border-radius: 26px; --aui-swipe-fill: var(--aui-phone-swipe-open); }
 /* A row with its own background (listRowBackground) stays that color as it opens, square at the end that moved in
    (iOS 27.2: Nav.swipeBgProbe, a yellow card from 16 to 322 beside the action). */

@@ -302,7 +302,7 @@ test("the actions stack by the content height with at most 3 of its padding abov
     try {
         const parts = wired({
             properties: { text: "Row" },
-            swipeActions: [{ type: "Button", id: 4, properties: { title: "Delete", actionID: "row.delete" } }],
+            swipeActions: [{ type: "Button", id: 4, properties: { title: "Delete", systemImage: "trash", actionID: "row.delete" } }],
         });
         const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
         const stackedAt = (height, padding) => {
@@ -328,6 +328,29 @@ test("the actions stack by the content height with at most 3 of its padding abov
         assert.equal(stackedAt(52, 4), false);
         view.offsetHeight = 66;
         assert.equal(stackedAt(74, 4), true);
+    } finally {
+        if (saved === undefined) delete globalThis.getComputedStyle;
+        else globalThis.getComputedStyle = saved;
+    }
+});
+
+// iOS 27.2: a tall row stacks an icon over its title (Nav.swipeTallIconProbe), but an action with a title alone stays a
+// button as tall as the row allows (Nav.swipeMoreProbe: 63 x 80 in an 88 row).
+test("only actions with an icon stack in a tall row", () => {
+    const saved = globalThis.getComputedStyle;
+    try {
+        globalThis.getComputedStyle = () => ({ paddingTop: "0px", paddingBottom: "0px" });
+        for (const [properties, stacked] of [[{ title: "Delete" }, false], [{ title: "Delete", systemImage: "trash" }, true], [{ systemImage: "trash" }, true]]) {
+            const parts = wired({
+                properties: { text: "Row" },
+                swipeActions: [{ type: "Button", id: 4, properties: { ...properties, actionID: "row.delete" } }],
+            });
+            const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+            content.offsetHeight = 88;
+            content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 100 });
+            content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 100 });
+            assert.equal(parts.wrapped.classList.contains("aui-swipe-stacked"), stacked, JSON.stringify(properties));
+        }
     } finally {
         if (saved === undefined) delete globalThis.getComputedStyle;
         else globalThis.getComputedStyle = saved;

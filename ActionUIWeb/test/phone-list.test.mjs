@@ -323,3 +323,8 @@ test("a phone List row with its own insets has its separator start at the leadin
     assert.ok(css.indexOf(rule) > css.indexOf("inset: auto 16px 0;"), "after the separators it moves");
     assert.ok(css.lastIndexOf(":where(.aui-size-compact) {", css.indexOf(rule)) > css.lastIndexOf("\n}", css.indexOf(rule)), "phone only");
 });
+
+// iOS 27.2 (Nav.swipeMoreProbe): while a row is open, the separator of the row above it is gone too.
+test("a swiped phone List row hides the separator of the row above it", () => {
+    assert.match(css, /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row\.aui-list-row:has\(\+ \.aui-list-row > \.aui-swipe-row:is\(\.aui-swipe-open, \.aui-swipe-dragging, \.aui-swipe-closing\)\)::after \{ display: none; \}/);
+});
