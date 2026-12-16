@@ -3627,6 +3627,11 @@
        stays as it is and only the title turns gray; a disabled borderedProminent one takes the same gray capsule and
        title (Nav.disabledProbe2). */
     .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default) { background: var(--aui-fill-secondary); }
+    /* Under a tint (the view or one around it), the capsule is the tint at 18% in place of the gray (iOS 27.2,
+       measured: View.tint, blue 0 136 255 drawn as 200 225 246 over 244). A destructive or a disabled one keeps the gray. */
+    :is(.aui-tinted, .aui-tinted *).aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default, :disabled) {
+        background: color-mix(in srgb, var(--aui-color-accent) 18%, transparent);
+    }
     .aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default) { color: var(--aui-color-accent); }
     .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):disabled { opacity: 1; color: var(--aui-bordered-disabled-title); }
     .aui-button.aui-button-borderedProminent:not(.aui-button-default, .aui-sharelink-default):disabled {
@@ -4528,7 +4533,9 @@
     /* Only in a row: a loose switch (a stack's) would draw over its neighbors and past its trailing edge. */
     :is(.aui-form, .aui-list-row) .aui-toggle-switch .aui-toggle-visual { margin-block: -3px; margin-inline-end: -2px; }
     .aui-toggle-switch .aui-toggle-visual::after { width: 37px; height: 24px; border-radius: 12px; }
+    /* On, a switch is green, or the tint when the view or one around it sets one (iOS 27.2). */
     .aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-green); }
+    :is(.aui-tinted, .aui-tinted *).aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-accent); }
     .aui-toggle-switch input:checked ~ .aui-toggle-visual::after { inset-inline-start: 24px; }
     :is(.aui-form, .aui-list-row) .aui-toggle-switch:is(.aui-disabled, .aui-disabled-inherited, :has(input:disabled)) { opacity: 1; }
     :is(.aui-form, .aui-list-row) .aui-toggle-switch:is(.aui-disabled, .aui-disabled-inherited, :has(input:disabled)) > .aui-toggle-visual { opacity: 0.5; }

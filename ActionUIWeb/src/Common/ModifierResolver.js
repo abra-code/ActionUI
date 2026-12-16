@@ -123,7 +123,8 @@ function nodeManagesOwnLayout(node) {
 
 export function resolveColor(value, logger) {
     if (typeof value !== "string") return null;
-    if (NAMED_COLORS[value]) return NAMED_COLORS[value];
+    // Own names only: "constructor" or "toString" would otherwise return a function (applyTint calls .includes on it).
+    if (Object.hasOwn(NAMED_COLORS, value)) return NAMED_COLORS[value];
     if (/^#[0-9a-fA-F]{3,8}$/.test(value)) return value;
     // SwiftUI's `<color>.opacity(<fraction>)` (e.g. "gray.opacity(0.15)") - fade the base
     // color toward transparent. Mirrors SwiftUI's Color.opacity(_:); CSS color-mix handles
@@ -359,6 +360,23 @@ function applyTextSelection(node, value) {
     node.classList.toggle("aui-text-selection-disabled", value === "disabled");
 }
 
+// tint: SwiftUI .tint(_:), an environment value: the accent of the view and of every view in it, so a Button title,
+// a prominent capsule, a Toggle when on, a Slider track, a Link and a ProgressView take the color. The theme draws
+// those from --aui-color-accent, --aui-tint and --aui-link, which the view sets for its subtree; aui-tinted marks it,
+// for the phone rules that draw a tinted control differently from one in the default accent (theme.css). A color
+// that refers to the tint itself ("tint", "accentColor") would make the variables refer to themselves; the view then
+// keeps the tint it inherits.
+const TINT_VARIABLES = ["--aui-color-accent", "--aui-tint", "--aui-link"];
+function applyTint(node, value, logger) {
+    let color = resolveColor(value, logger);
+    if (color && TINT_VARIABLES.some((name) => color.includes(name))) color = null;
+    for (const name of TINT_VARIABLES) {
+        if (color) node.style.setProperty(name, color);
+        else node.style.removeProperty(name);
+    }
+    node.classList.toggle("aui-tinted", color !== null);
+}
+
 const PROPERTY_APPLIERS = {
     textSelection: (node, value) => applyTextSelection(node, value),
     // Opacity, scale and rotation come after the background and the clip on Apple, so with a
@@ -407,6 +425,7 @@ const PROPERTY_APPLIERS = {
     },
     disabled: (node, value) => applyDisabled(node, value === true),
     foregroundStyle: (node, value, logger) => { node.style.color = resolveColor(value, logger) ?? ""; },
+    tint: (node, value, logger) => applyTint(node, value, logger),
     // How a view's wrapped lines align, down its whole subtree (SwiftUI's environment value; CSS text-align inherits the
     // same way): leading and trailing follow the writing direction.
     multilineTextAlignment: (node, value) => { node.style.textAlign = TEXT_ALIGN[value] ?? ""; },
@@ -1809,6 +1828,7 @@ export function applyViewModifiers(node, element, properties, ctx) {
 
     const foreground = resolveColor(properties.foregroundStyle, logger);
     if (foreground) node.style.color = foreground;
+    if (properties.tint !== undefined) applyTint(node, properties.tint, logger);
     // How the view's wrapped lines align, down its whole subtree: SwiftUI's environment value, which CSS text-align
     // inherits the same way; leading and trailing follow the writing direction.
     const textAlign = TEXT_ALIGN[properties.multilineTextAlignment];
