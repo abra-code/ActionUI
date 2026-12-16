@@ -1080,8 +1080,9 @@
 .aui-disclosure { align-self: stretch; }
 .aui-disclosure-title { cursor: pointer; user-select: none; min-height: 24px; line-height: 24px; }
 /* On a phone the title row is 28 tall, iOS's (measured: disclosure-vstack-children, its first child 28.5 down), with
-   iOS's chevron in the accent color at the trailing edge, pointing down when open, in place of the leading marker. In a
-   List or a Form the chevron is the label color (measured on iOS 27.2: List.disclosureProbe, Form.disclosureProbe). */
+   iOS's chevron at the trailing edge, pointing down when open, in place of the leading marker. Outside a List or a Form
+   the title is in the accent color and the chevron in the label color (iOS 27.2, the DisclosureGroup demo); in a List or
+   a Form both are the label color (measured on iOS 27.2: List.disclosureProbe, Form.disclosureProbe). */
 :where(.aui-size-compact) {
     .aui-disclosure-title.aui-disclosure-title {
         display: flex;
@@ -1099,12 +1100,19 @@
         width: 8px;
         height: 8px;
         margin-inline-end: 3px;
-        border-right: 2px solid var(--aui-color-accent);
-        border-bottom: 2px solid var(--aui-color-accent);
+        border-right: 2px solid var(--aui-color-primary);
+        border-bottom: 2px solid var(--aui-color-primary);
         transform: rotate(-45deg);
         transition: transform 0.2s;
     }
     .aui-disclosure[open] > .aui-disclosure-title::after { transform: rotate(45deg); }
+    /* Outside a List or a Form the chevron is 11.67 by 6.67 open (iOS 27.2, the DisclosureGroup demo), its tip 4 below
+       the title text top, its end 16 from the trailing edge. */
+    .aui-disclosure:not(.aui-form *, .aui-list *) > .aui-disclosure-title {
+        color: var(--aui-color-accent);
+        &::after { width: 6.5px; height: 6.5px; margin-inline-end: 2px; }
+    }
+    .aui-disclosure[open]:not(.aui-form *, .aui-list *) > .aui-disclosure-title::after { transform: translateY(-1.5px) rotate(45deg); }
     :is(.aui-form, .aui-list) .aui-form-disclosure > .aui-disclosure-title::after { border-color: currentColor; }
     @media (prefers-reduced-motion: reduce) { .aui-disclosure-title::after { transition: none; } }
 }

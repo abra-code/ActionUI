@@ -75,3 +75,14 @@ test("the phone rules: a 28-tall title row with a trailing chevron; in a Form, r
     assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-content\.aui-disclosure-content \{ gap: 0; align-items: flex-start; padding-inline-start: 20px; \}/);
     assert.match(css, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-content > \* \{ margin-block: var\(--aui-form-row-pad, 15px\); \}/);
 });
+
+// Outside a List or a Form iOS 27.2 draws the title in the accent color and a smaller chevron in the label color (the
+// DisclosureGroup demo); in a List or a Form both stay the label color.
+test("on a phone outside a List or a Form the title is accent and the chevron is the label color", () => {
+    const start = css.indexOf("/* On a phone the title row is 28 tall");
+    const title = css.slice(start, css.indexOf("\n}\n", start));
+    assert.match(title, /border-right: 2px solid var\(--aui-color-primary\);\n\s+border-bottom: 2px solid var\(--aui-color-primary\);/);
+    assert.match(title, /\.aui-disclosure:not\(\.aui-form \*, \.aui-list \*\) > \.aui-disclosure-title \{\n\s+color: var\(--aui-color-accent\);\n\s+&::after \{ width: 6\.5px; height: 6\.5px; margin-inline-end: 2px; \}\n\s+\}/);
+    assert.match(title, /\.aui-disclosure\[open\]:not\(\.aui-form \*, \.aui-list \*\) > \.aui-disclosure-title::after \{ transform: translateY\(-1\.5px\) rotate\(45deg\); \}/);
+    assert.match(title, /:is\(\.aui-form, \.aui-list\) \.aui-form-disclosure > \.aui-disclosure-title::after \{ border-color: currentColor; \}/);
+});
