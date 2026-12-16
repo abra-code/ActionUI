@@ -7,8 +7,13 @@
 // (fires on every value change, user or programmatic), textContentType (the Apple
 // UITextContentType raw value; on the web it drives the HTML autocomplete token and
 // the soft-keyboard inputmode through the shared TextContentType map).
-// Not yet implemented on web (validation deferred, not ported): axis/lineLimit
-// (multi-line), numeric format modes (format/fractionLength/currencyCode/value).
+// axis "vertical" makes a multi-line field (a <textarea>) that grows with its text, and lineLimit sets the lines
+// it shows: a whole number is the most lines, {min, max} the fewest it keeps and the most (a max below the min is
+// raised to it, as in TextField.swift). Bad values are ignored without a warning, as on Apple. On a desktop Return ends
+// the edit (the actionID), and Option-Return or Shift-Return starts a new line, as on macOS; on a phone Return starts a
+// new line, as on iOS, and the edit ends when the field loses focus.
+// Not yet implemented on web (validation deferred, not ported): numeric format modes
+// (format/fractionLength/currencyCode/value).
 // Observable value: the field string.
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
@@ -16,6 +21,19 @@ import { register } from "../Common/ActionUIRegistry.js";
 import { markHandlesAction } from "../Common/ModifierResolver.js";
 import { applyTextContentType } from "../Helpers/TextContentType.js";
 import { isCompactWidth } from "../Helpers/Modality.js";
+
+// The line counts of a vertical field from lineLimit, positive whole numbers only: a number is the most lines, an
+// object gives the fewest and the most. Returns {} when there is no usable limit.
+export function fieldLineLimit(lineLimit) {
+    const lines = (value) => (Number.isInteger(value) && value > 0 ? value : undefined);
+    if (lines(lineLimit) !== undefined) return { max: lineLimit };
+    if (lineLimit === null || typeof lineLimit !== "object" || Array.isArray(lineLimit)) return {};
+    const min = lines(lineLimit.min);
+    let max = lines(lineLimit.max);
+    if (min === undefined && max === undefined) return {}; // no bound, no limit, as in TextField.swift
+    if (min !== undefined && max !== undefined && max < min) max = min;
+    return { min, max };
+}
 
 register("TextField", {
     valueType: "string",
@@ -49,9 +67,18 @@ register("TextField", {
     initialValue: (element, properties) => properties.text ?? "",
 
     buildView: (element, properties, ctx) => {
-        const input = document.createElement("input");
-        input.type = "text";
-        input.className = "aui-textfield";
+        const vertical = properties.axis === "vertical";
+        const input = document.createElement(vertical ? "textarea" : "input");
+        if (vertical) {
+            input.rows = 1;
+            input.className = "aui-textfield aui-textfield-vertical";
+            const { min, max } = fieldLineLimit(properties.lineLimit);
+            if (min !== undefined) input.style.setProperty("--aui-field-min-lines", String(min));
+            if (max !== undefined) input.style.setProperty("--aui-field-max-lines", String(max));
+        } else {
+            input.type = "text";
+            input.className = "aui-textfield";
+        }
         input.value = properties.text ?? "";
         if (properties.prompt) input.placeholder = properties.prompt;
         applyTextContentType(input, properties.textContentType); // autofill + soft-keyboard hints
@@ -67,18 +94,52 @@ register("TextField", {
             }
         };
 
+        // A vertical field grows to its text here; the theme keeps it between its fewest and most lines. Not with CSS
+        // field-sizing, which sizes the width to the text too: where nothing stretches the field, a long line would
+        // widen it (and a window sized to its content), which a one-line field never does. The height is set only
+        // when the text needs more than the fewest lines, so the theme height stays exact.
+        const fitHeight = vertical
+            ? () => {
+                input.style.height = "";
+                if (input.scrollHeight > input.clientHeight) {
+                    input.style.height = `${input.scrollHeight + input.offsetHeight - input.clientHeight}px`;
+                }
+            }
+            : () => {};
+
         markHandlesAction(input);
-        input.addEventListener("input", dispatchValueChange);
+        input.addEventListener("input", () => {
+            fitHeight();
+            dispatchValueChange();
+        });
         input.addEventListener("change", dispatchCommit); // fires on blur after edit
         input.addEventListener("keydown", (event) => {
-            if (event.key === "Enter") dispatchCommit();
+            // Return that ends an input method composition is its own (Safari sends it after compositionend, as 229).
+            if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+            if (vertical) {
+                // A new line on a phone, and with Option or Shift on a desktop; Return alone ends the edit on a desktop.
+                if (isCompactWidth() || event.altKey || event.shiftKey) return;
+                event.preventDefault();
+            }
+            dispatchCommit();
         });
+        // The text wraps again when the width changes, and a field built hidden (an unselected tab) has no size yet:
+        // fit it whenever its width changes, the first layout included.
+        if (vertical && globalThis.ResizeObserver) {
+            let fittedWidth = -1;
+            new ResizeObserver(() => {
+                if (input.clientWidth === fittedWidth) return;
+                fittedWidth = input.clientWidth;
+                fitHeight();
+            }).observe(input);
+        }
 
         if (element.id > 0) {
             ctx.model.bind(element.id, {
                 getValue: () => input.value,
                 setValue: (value) => {
                     input.value = String(value);
+                    fitHeight();
                     dispatchValueChange(); // programmatic changes also notify
                 },
             });
