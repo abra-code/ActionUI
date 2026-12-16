@@ -66,10 +66,10 @@ test("the phone rules: the inset-grouped look by default, insets as row margins,
     assert.ok(start > 0);
     const phone = css.slice(start, css.indexOf("\n}\n", start));
     assert.match(phone, /\.aui-list\.aui-list:not\(\.aui-list-style-plain, \.aui-list-style-sidebar\) \{\n        gap: 0;\n        padding: 0;/);
-    assert.match(phone, /flex-shrink: 0;\n        justify-content: center;\n        align-items: flex-start;\n        min-height: 52px;\n        margin-inline: 16px;\n        padding: 15px 20px;/);
+    assert.match(phone, /flex-shrink: 0;\n        justify-content: center;\n        align-items: flex-start;\n        min-height: 52px;\n        margin-left: var\(--aui-list-margin-left, 16px\);\n        margin-right: var\(--aui-list-margin-right, 16px\);\n        padding: 15px 20px;/);
     assert.match(phone, /> \.aui-list-row\.aui-list-row:first-child,\n[^{]*\.aui-list-row-card-first \{ margin-top: 35px;/);
     assert.match(phone, /> \.aui-list-row\.aui-list-row:last-child,\n[^{]*\.aui-list-row-end \{ margin-bottom: 35px;/);
-    assert.match(phone, /inset: auto var\(--aui-list-separator-inset, 20px\) 0;\n        height: 1px;\n        background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
+    assert.match(phone, /inset: auto var\(--aui-list-separator-right, var\(--aui-list-separator-inset, 20px\)\) 0 var\(--aui-list-separator-left, var\(--aui-list-separator-inset, 20px\)\);\n        height: 1px;\n        background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
     // Not content-visibility auto (the desktop row's): WebKit left the content without a layout after a switch back.
     assert.equal((phone.match(/position: relative;\n        content-visibility: visible;\n        display: flex;/g) ?? []).length, 2);
     assert.match(phone, /padding: 15px 20px;\n        border: none;\n        border-radius: 0;/, "no inset-style corners on the middle rows");
@@ -110,8 +110,8 @@ test("on a phone a DisclosureGroup's rows in a List are separated as iOS 27 sepa
 test("on a phone a plain List's rows are drawn as on iOS 27", () => {
     const start = css.indexOf("/* Phone: iOS's default List is the inset-grouped one");
     const phone = css.slice(start, css.indexOf("\n}\n", start));
-    assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row\.aui-list-row \{[^}]*min-height: 52px;\n\s+padding: 15px 16px;/);
-    assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{[^}]*inset: auto 16px 0;\n\s+height: 1px;\n\s+background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
+    assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row\.aui-list-row \{[^}]*min-height: 52px;\n\s+padding: 15px var\(--aui-list-margin-right, 16px\) 15px var\(--aui-list-margin-left, 16px\);/);
+    assert.match(phone, /:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:not\(\.aui-list-row-no-separator\)::after \{[^}]*inset: auto var\(--aui-list-margin-right, 16px\) 0 var\(--aui-list-margin-left, 16px\);\n\s+height: 1px;\n\s+background: var\(--aui-list-separator, var\(--aui-phone-row-separator\)\);/);
     // The last row of a card (List.js markListRows), or of a List of data rows; not in a plain List.
     assert.match(phone, /:is\(\.aui-list, \.aui-list > \.aui-list-rows, \.aui-list > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \.aui-list-row:is\(:is\(\.aui-list > :last-child, \.aui-list-row-card-last\):not\(:is\(\.aui-list-style-plain, \.aui-list-style-plain > \.aui-list-rows, \.aui-list-style-plain > \.aui-list-rows > :where\(\.aui-list-rows\)\) > \*\), \.aui-list-row-no-separator, \.aui-list-row-before-swiped, \.aui-list-row-before-selected:not\(\.aui-list-row-own-background\)[,)]/);
 });
@@ -204,7 +204,7 @@ test("a phone List row with swipe actions takes its padding, or its own insets, 
     assert.match(css, new RegExp(`${row}${own} \\{ padding: 0 !important; \\}`));
     assert.match(css, new RegExp(`${row}${own} > \\.aui-swipe-row \\{ flex: 1 0 auto; margin-block: 0; border-radius: inherit; \\}`));
     assert.match(css, new RegExp(`${row}${own} > \\.aui-swipe-row > \\.aui-swipe-content \\{ min-height: 52px; padding: var\\(--aui-row-padding, 15px 20px\\); \\}`));
-    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(\\.aui-list-style-plain, [^{]*?\\) > \\.aui-list-row${own} > \\.aui-swipe-row > \\.aui-swipe-content\\.aui-swipe-content \\{ padding: var\\(--aui-row-padding, 15px 16px\\); \\}`), "16 in a plain List");
+    assert.match(css, new RegExp(`\\n:where\\(\\.aui-size-compact\\) :is\\(\\.aui-list-style-plain, [^{]*?\\) > \\.aui-list-row${own} > \\.aui-swipe-row > \\.aui-swipe-content\\.aui-swipe-content \\{ padding: var\\(--aui-row-padding, 15px var\\(--aui-list-margin-right, 16px\\) 15px var\\(--aui-list-margin-left, 16px\\)\\); \\}`), "at the margins in a plain or an inset List");
 });
 
 // iOS 27.2 (List.plainLabelProbe, List.disclosureLabelProbe, List.hstackOverlayLabelProbe): the separator under a Label
@@ -320,7 +320,7 @@ test("a phone List row with its own insets has its separator start at the leadin
     assert.ok(![...plain.querySelectorAll(".aui-list-row")][0].classList.contains("aui-list-row-insets"));
     const rule = "\n    .aui-list:not(.aui-list-style-sidebar) .aui-list-row.aui-list-row-insets::after { inset-inline-start: var(--aui-row-inset-start); }";
     assert.ok(css.includes(rule));
-    assert.ok(css.indexOf(rule) > css.indexOf("inset: auto 16px 0;"), "after the separators it moves");
+    assert.ok(css.indexOf(rule) > css.indexOf("inset: auto var(--aui-list-margin-right, 16px) 0 var(--aui-list-margin-left, 16px);"), "after the separators it moves");
     assert.ok(css.lastIndexOf(":where(.aui-size-compact) {", css.indexOf(rule)) > css.lastIndexOf("\n}", css.indexOf(rule)), "phone only");
 });
 
@@ -341,15 +341,15 @@ test("a stacked side of a phone List row sizes its shape by the row height", () 
 });
 
 // An inset List on a phone is not a card (iOS 27.2, the List.styling demo): rows across the List on the window
-// background, the content and the separators 8 in from each side.
-test("a phone inset List has no card: full-width rows, content and separators 8 in", () => {
+// background, the content and the separators at the margins of the List (8 in the demo, padded 16).
+test("a phone inset List has no card: full-width rows, content and separators at the margins of the List", () => {
     const start = css.indexOf("/* An inset List is not a card on a phone");
     assert.ok(start > 0);
     const block = css.slice(start, css.indexOf("\n    }\n", start) + 6);
-    assert.match(block, /\.aui-list\.aui-list\.aui-list-style-inset \{ background: var\(--aui-window-background\); --aui-grouped-card: var\(--aui-window-background\); --aui-swipe-rest: var\(--aui-window-background\); --aui-list-separator-inset: 8px; \}/);
+    assert.match(block, /\.aui-list\.aui-list\.aui-list-style-inset \{ background: var\(--aui-window-background\); --aui-grouped-card: var\(--aui-window-background\); --aui-swipe-rest: var\(--aui-window-background\); --aui-list-separator-left: var\(--aui-list-margin-left, 16px\); --aui-list-separator-right: var\(--aui-list-margin-right, 16px\); \}/);
     // The rows take their color from the card color, so the selected-row rule still draws a selected row gray.
     assert.doesNotMatch(block, /\n        background:/);
-    assert.match(block, /> \.aui-list-row\.aui-list-row\.aui-list-row\.aui-list-row\.aui-list-row \{\n        margin: 0;\n        padding-inline: 8px;\n        border-radius: 0;\n    \}/);
+    assert.match(block, /> \.aui-list-row\.aui-list-row\.aui-list-row\.aui-list-row\.aui-list-row \{\n        margin: 0;\n        padding-left: var\(--aui-list-margin-left, 16px\);\n        padding-right: var\(--aui-list-margin-right, 16px\);\n        border-radius: 0;\n    \}/);
     // It comes after the card rules it overrides, inside the phone block.
     assert.ok(start > css.indexOf("/* Phone: iOS's default List is the inset-grouped one"));
 });

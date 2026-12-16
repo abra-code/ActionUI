@@ -2175,7 +2175,8 @@
         justify-content: center;
         align-items: flex-start;
         min-height: 52px;
-        margin-inline: 16px;
+        margin-left: var(--aui-list-margin-left, 16px);
+        margin-right: var(--aui-list-margin-right, 16px);
         padding: 15px 20px;
         border: none;
         border-radius: 0; /* the inset style's rows are rounded on the desktop */
@@ -2183,7 +2184,8 @@
     }
     /* The rows are positioned and opaque, so the next row would paint over the bottom of a focused row's ring. */
     :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:focus-visible { z-index: 1; }
-    /* The insets are the rows' margins, not the List's padding, which would be a floor under its share of a stack. The
+    /* The insets are the rows' margins, not the List's padding, which would be a floor under its share of a stack. Each
+       side is 16 inside the screen, or 8 inside the List where that is more, as on iOS 27.2 (List.js sets them). The
        card's corners are 26 (iOS 27.2 draws a continuous corner that a 26-point arc follows to within a point), so a
        one-row List is a capsule, as on an iPhone. Each Section's rows are a card, and so is each run of the List's own
        rows between them, 35 apart, as in a Form (iOS 27.2: List.section_insetGrouped); a Section with nothing in it
@@ -2201,7 +2203,7 @@
         display: block;
         min-height: 0;
         flex-shrink: 0; /* in a List that scrolls, as a row: not squeezed to its padding */
-        margin: 27px 16px 0;
+        margin: 27px var(--aui-list-margin-right, 16px) 0 var(--aui-list-margin-left, 16px);
         padding: 0 20px 9px;
         border: none;
         color: var(--aui-foreground-style, var(--aui-secondary));
@@ -2218,7 +2220,7 @@
     :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-card-last, .aui-list-row-no-separator)::after {
         content: "";
         position: absolute;
-        inset: auto var(--aui-list-separator-inset, 20px) 0;
+        inset: auto var(--aui-list-separator-right, var(--aui-list-separator-inset, 20px)) 0 var(--aui-list-separator-left, var(--aui-list-separator-inset, 20px));
         height: 1px;
         background: var(--aui-list-separator, var(--aui-phone-row-separator));
     }
@@ -2247,17 +2249,20 @@
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:has(> .aui-form-disclosure[open] > .aui-disclosure-content > *)::after,
     .aui-form .aui-form-disclosure.aui-form-row[open]:has(> .aui-disclosure-content > *)::after { display: none; }
     /* An inset List is not a card on a phone (iOS 27.2, iPhone 18 Pro: the List.styling demo): no grouped background, the
-       rows from the top of the List across its whole width, 52 tall, the content and the separators 8 in from each side.
+       rows from the top of the List across its whole width, 52 tall, the content and the separators at the margins of the
+       List (List.js: 16 inside the screen, or 8 inside the List where that is more; 8 in the demo, padded 16).
        The rows take the window color through the card color, so a selected or pressed row is still drawn gray, and the
        separators their inset through a variable, so a row with its own insets still starts its line at its inset. */
-    .aui-list.aui-list.aui-list-style-inset { background: var(--aui-window-background); --aui-grouped-card: var(--aui-window-background); --aui-swipe-rest: var(--aui-window-background); --aui-list-separator-inset: 8px; }
+    .aui-list.aui-list.aui-list-style-inset { background: var(--aui-window-background); --aui-grouped-card: var(--aui-window-background); --aui-swipe-rest: var(--aui-window-background); --aui-list-separator-left: var(--aui-list-margin-left, 16px); --aui-list-separator-right: var(--aui-list-margin-right, 16px); }
     :is(.aui-list-style-inset, .aui-list-style-inset > .aui-list-rows, .aui-list-style-inset > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row.aui-list-row.aui-list-row.aui-list-row {
         margin: 0;
-        padding-inline: 8px;
+        padding-left: var(--aui-list-margin-left, 16px);
+        padding-right: var(--aui-list-margin-right, 16px);
         border-radius: 0;
     }
     /* A plain List (measured on iOS 27.2, iPhone 18 Pro: List.plainProbe): no box, full-width rows at least 52 tall, the
-       content 16 in, and a separator under every row, the last one's included, 16 from both edges. */
+       content 16 in, and a separator under every row, the last one's included, 16 from both edges: the margins of a List
+       at the screen edges (List.js; padded 16, both are 8 in, iOS 27.2: List.marginProbe3). */
     .aui-list.aui-list.aui-list-style-plain { border: none; border-radius: 0; overflow-y: auto; background: var(--aui-window-background); --aui-swipe-rest: var(--aui-window-background); }
     :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row {
         position: relative;
@@ -2268,13 +2273,13 @@
         justify-content: center;
         align-items: flex-start;
         min-height: 52px;
-        padding: 15px 16px;
+        padding: 15px var(--aui-list-margin-right, 16px) 15px var(--aui-list-margin-left, 16px);
         border: none;
     }
     :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not(.aui-list-row-no-separator)::after {
         content: "";
         position: absolute;
-        inset: auto 16px 0;
+        inset: auto var(--aui-list-margin-right, 16px) 0 var(--aui-list-margin-left, 16px);
         height: 1px;
         background: var(--aui-list-separator, var(--aui-phone-row-separator));
     }
@@ -2308,7 +2313,7 @@
         min-height: 0;
         flex-shrink: 0;
         margin: 21px 0 0;
-        padding: 10.33px 16px 9px; /* a 22-point line's baseline is about 5 above its bottom */
+        padding: 10.33px var(--aui-list-margin-right, 16px) 9px var(--aui-list-margin-left, 16px); /* a 22-point line's baseline is about 5 above its bottom */
         border: none;
         color: var(--aui-foreground-style, var(--aui-secondary));
         font-size: 17px;
@@ -2910,7 +2915,8 @@
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) { padding: 0 !important; } /* also over the insets of the row, inline */
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row { flex: 1 0 auto; margin-block: 0; border-radius: inherit; }
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-content { min-height: 52px; padding: var(--aui-row-padding, 15px 20px); }
-:where(.aui-size-compact) :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-content.aui-swipe-content { padding: var(--aui-row-padding, 15px 16px); }
+/* In a plain or an inset List the content of a swipe row is at the margins of the List, as the content of its other rows. */
+:where(.aui-size-compact) :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows), .aui-list-style-inset, .aui-list-style-inset > .aui-list-rows, .aui-list-style-inset > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-content.aui-swipe-content { padding: var(--aui-row-padding, 15px var(--aui-list-margin-right, 16px) 15px var(--aui-list-margin-left, 16px)); }
 /* Swiped (open, dragged, or sliding back as it closes), such a row is a card of its own, as on iOS (iOS 27.2:
    Nav.swipeOpenProbe, a 52 row): the content turns systemGray5 (229) with round corners (26), so the end that moved in
    is round and the other keeps the corners of the row; beside it the row shows what is under it (the List background),

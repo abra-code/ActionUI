@@ -226,6 +226,7 @@ register("List", {
                 node.classList.add(`aui-list-style-${properties.listStyle}`);
             }
         }
+        watchListMargins(node);
         // The list owns its actionID semantics (selection), so it opts out of the
         // generic click→dispatch handler in applyViewModifiers.
         markHandlesAction(node);
@@ -826,6 +827,65 @@ function phoneSubrowSelected(row, id, properties) {
         }
     }
     return null;
+}
+
+// On a phone iOS takes the side margins of a List from the screen edges, not from the List, in every style: each side is
+// the larger of 8 inside the List and 16 inside the screen (measured on iOS 27.2, List.marginProbe and List.marginProbe3:
+// a List at the screen edges has its margins 16, a List padded 4 has them 12, a List padded 10, 16 or 40 has them 8). The
+// screen is the window container that carries the size class, or the viewport. listMargins gives the two margins for the
+// List box and the screen box; never more than 16, so a List wider than the screen keeps the margins of a List at its
+// edges.
+const SCREEN_MARGIN = 16;
+const LIST_MARGIN = 8;
+export function listMargins(list, screen) {
+    const inset = (distance) => Math.min(SCREEN_MARGIN, Math.max(LIST_MARGIN, SCREEN_MARGIN - distance));
+    return { left: inset(list.left - screen.left), right: inset(screen.right - list.right) };
+}
+
+// Sets the margins as --aui-list-margin-left and --aui-list-margin-right on a phone, where theme.css uses them (the sides
+// of the card of the default style; the content, separators and Section headers of the plain and inset styles), and
+// takes them off on a desktop. A List measures itself again whenever its size changes; the variables do not change its
+// size.
+function applyListMargins(node) {
+    if (!isCompactWidth() || !node.isConnected) {
+        node.style.removeProperty("--aui-list-margin-left");
+        node.style.removeProperty("--aui-list-margin-right");
+        return;
+    }
+    // A List that is not shown (a pane not pushed, a tab not selected) has an empty box at the page origin: it keeps its
+    // insets, and measures itself again when it is shown, as its size changes then.
+    const box = node.getBoundingClientRect();
+    if (!(box.width > 0)) return;
+    // The box includes the transforms that move the List or a view above it, and a pushed view slides in (the push of a
+    // NavigationStack starts 24 to the right): while such an animation runs the List keeps its insets, and it measures
+    // itself when the animation ends, as its size does not change then.
+    let sliding = false;
+    for (const animation of document.getAnimations?.() ?? []) {
+        const target = animation.effect?.target;
+        if (animation.playState !== "running" || !target?.contains?.(node)) continue;
+        if (!Number.isFinite(animation.effect.getComputedTiming?.().endTime)) continue;
+        sliding = true;
+        const measure = () => applyListMargins(node);
+        animation.finished.then(measure, measure);
+    }
+    if (sliding) return;
+    const container = node.closest?.(".aui-size-compact");
+    const screen = container ? container.getBoundingClientRect()
+        : { left: 0, right: document.documentElement?.clientWidth ?? 0 };
+    const { left, right } = listMargins(box, screen);
+    node.style.setProperty("--aui-list-margin-left", `${left}px`);
+    node.style.setProperty("--aui-list-margin-right", `${right}px`);
+}
+let watchingMargins = false;
+function watchListMargins(node) {
+    if (typeof ResizeObserver !== "function") return;
+    new ResizeObserver(() => applyListMargins(node)).observe(node);
+    // A change of the size class need not change the size of a List.
+    if (watchingMargins) return;
+    watchingMargins = true;
+    onCompactWidthChange(() => {
+        for (const list of document.querySelectorAll?.(".aui-list") ?? []) applyListMargins(list);
+    });
 }
 
 // A sidebar List takes the look of a macOS sidebar on a desktop only. On a phone iOS 27.2 draws it in the default style
