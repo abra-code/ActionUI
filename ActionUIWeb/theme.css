@@ -3976,6 +3976,26 @@
 }
 .aui-datepicker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-datepicker:disabled { opacity: 0.4; }
+/* Phone: the iOS compact DatePicker (iOS 27.2, the DatePicker demo): the date in the label color in a gray capsule 34
+   tall (tertiarySystemFill, 239, 239, 240 over white), 12 in from each end and as wide as the date, at the trailing
+   edge of the row the titled picker fills (DatePicker.js). */
+:where(.aui-size-compact) {
+    .aui-datepicker.aui-datepicker {
+        -webkit-appearance: none;
+        appearance: none;
+        field-sizing: content;
+        height: 34px;
+        padding: 6px 12px;
+        line-height: 22px;
+        border: none;
+        border-radius: 17px;
+        background: var(--aui-fill-tertiary);
+        color: var(--aui-color-primary);
+    }
+    .aui-datepicker-field > .aui-datepicker { flex: none; margin-inline-start: auto; }
+    /* A long title wraps and leaves the date room, where on one line it pushed the date out of the row. */
+    .aui-datepicker-field > .aui-field-label { white-space: normal; }
+}
 
 /* ColorPicker: the native <input type="color"> as a compact color well. */
 .aui-colorpicker {

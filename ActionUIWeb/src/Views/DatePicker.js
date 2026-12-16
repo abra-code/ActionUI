@@ -30,7 +30,30 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction } from "../Common/ModifierResolver.js";
+import { markHandlesAction, refreshExpansion } from "../Common/ModifierResolver.js";
+import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
+
+// A titled DatePicker fills the width on a phone, its title at the leading edge and the date at the trailing edge, as
+// iOS 27.2 draws the compact style (the DatePicker demo); on the desktop it hugs, as on macOS. It follows a change of
+// the size class, as a Stepper does.
+function fillWidth(wrapper) {
+    const fills = isCompactWidth();
+    const changed = wrapper.classList.contains("aui-expands-w") !== fills;
+    wrapper.classList.toggle("aui-expands-w", fills);
+    return changed;
+}
+let watchingWidth = false;
+function watchWidth() {
+    if (watchingWidth) return;
+    watchingWidth = true;
+    onCompactWidthChange(() => {
+        const parents = new Set();
+        for (const wrapper of document.querySelectorAll?.(".aui-datepicker-field") ?? []) {
+            if (fillWidth(wrapper) && wrapper.parentNode) parents.add(wrapper.parentNode);
+        }
+        for (const parent of parents) refreshExpansion(parent);
+    });
+}
 
 // The macOS-valid display styles (the web's default skin is macOS-flavored).
 const VALID_STYLES = ["automatic", "compact", "graphical", "stepperField", "field"];
@@ -155,11 +178,13 @@ register("DatePicker", {
             return input;
         }
         const wrapper = document.createElement("label");
-        wrapper.className = "aui-labeled-field";
+        wrapper.className = "aui-labeled-field aui-datepicker-field";
         const label = document.createElement("span");
         label.className = "aui-field-label";
         label.textContent = title;
         wrapper.append(label, input);
+        fillWidth(wrapper);
+        watchWidth();
         return wrapper;
     },
 });

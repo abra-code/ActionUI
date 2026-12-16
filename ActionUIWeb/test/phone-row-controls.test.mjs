@@ -101,3 +101,31 @@ test("a radioGroup Picker is radio buttons on a desktop and a menu Picker on a p
     assert.equal(select.dataset.auiPickerStyle, "radioGroup");
     assert.deepEqual(select.children.map((option) => option.textContent), ["Small", "Large"]);
 });
+
+// A compact DatePicker as iOS 27.2 draws it (the DatePicker demo): a titled one fills the width on a phone, its date
+// in a gray capsule at the trailing edge; on the desktop it hugs.
+test("a titled DatePicker fills the width on a phone and hugs on the desktop, following the size class", () => {
+    const picker = build({ type: "DatePicker", id: 1, properties: { title: "Select Date" } });
+    assert.ok(picker.classList.contains("aui-datepicker-field"));
+    assert.ok(!picker.classList.contains("aui-expands-w"));
+    dom.document.querySelectorAll = (selector) => (selector === ".aui-datepicker-field" ? [picker] : []);
+    setSizeClass("compact");
+    assert.ok(picker.classList.contains("aui-expands-w"));
+    setSizeClass("regular");
+    assert.ok(!picker.classList.contains("aui-expands-w"));
+    setSizeClass("compact");
+    const phone = build({ type: "DatePicker", id: 2, properties: { title: "Birthday" } });
+    assert.ok(phone.classList.contains("aui-expands-w"));
+    const hidden = build({ type: "DatePicker", id: 3, properties: { title: "Birthday", labelsHidden: true } });
+    assert.ok(!hidden.classList.contains("aui-expands-w"), "hidden labels: the bare input hugs");
+});
+
+test("a phone DatePicker is a 34-tall gray capsule at the trailing edge", () => {
+    const at = css.indexOf("/* Phone: the iOS compact DatePicker");
+    assert.ok(at > 0);
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    assert.match(block, /\.aui-datepicker\.aui-datepicker \{[^}]*appearance: none;[^}]*field-sizing: content;[^}]*height: 34px;[^}]*padding: 6px 12px;[^}]*border-radius: 17px;[^}]*background: var\(--aui-fill-tertiary\);/);
+    assert.match(block, /\.aui-datepicker-field > \.aui-datepicker \{ flex: none; margin-inline-start: auto; \}/);
+    // A long title wraps, where on one line it pushed the date out of the row.
+    assert.match(block, /\.aui-datepicker-field > \.aui-field-label \{ white-space: normal; \}/);
+});
