@@ -309,3 +309,15 @@ test("on a phone a short window root view is centered and a filling one grows", 
     assert.match(css, /\n:where\(\.aui-size-compact\)\.aui-app-stage \{ justify-content: flex-start; align-items: center; \}\n/);
     assert.doesNotMatch(css, /:where\(\.aui-size-regular\)[^{]*> :where\(\.aui-window\) \{ margin-block: auto; \}/);
 });
+
+// A field placeholder on a phone is in the iOS placeholderText color (197, 197, 199 over white on iOS 27.2); the
+// desktop keeps the secondary text color.
+test("on a phone a field placeholder is in the iOS placeholder color", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /--aui-placeholder: rgba\(60, 60, 67, 0\.30\);/);
+    const at = css.indexOf("/* Phone: iOS's default field style is plain");
+    const block = css.slice(at, css.indexOf("/* searchable: an inline search field", at));
+    assert.match(block, /\n:where\(\.aui-size-compact\) \{/);
+    assert.match(block, /\n    :is\(\.aui-textfield, \.aui-securefield\)::placeholder \{ color: var\(--aui-placeholder\); \}\n/);
+    assert.match(css, /\n\.aui-textfield::placeholder, \.aui-securefield::placeholder \{ color: var\(--aui-color-secondary\); \}\n/);
+});

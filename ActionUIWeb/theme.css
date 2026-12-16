@@ -3873,6 +3873,9 @@
         background: transparent;
         line-height: 22px;
     }
+    /* Its placeholder is in the iOS placeholderText color, lighter than secondary text (iOS 27.2, the Form demo: 197,
+       197, 199 over white). */
+    :is(.aui-textfield, .aui-securefield)::placeholder { color: var(--aui-placeholder); }
 }
 
 /* searchable: an inline search field above the List / NavigationStack it modifies
