@@ -12,15 +12,21 @@
 // raised to it, as in TextField.swift). Bad values are ignored without a warning, as on Apple. On a desktop Return ends
 // the edit (the actionID), and Option-Return or Shift-Return starts a new line, as on macOS; on a phone Return starts a
 // new line, as on iOS, and the edit ends when the field loses focus.
-// Not yet implemented on web (validation deferred, not ported): numeric format modes
-// (format/fractionLength/currencyCode/value).
-// Observable value: the field string.
+// A field with a "format" (integer, decimal, percent, currency; with fractionLength and currencyCode) edits a number,
+// as SwiftUI value:format: does: it starts from "value", shows the number formatted in the user locale and reads what
+// was typed when the edit ends (Return or focus loss), going back to the last number when the text holds none. Its
+// value is the number as text, as on Apple ("9.99", "5.0"), and valueChangeActionID fires when the edit ends. It is
+// one line, whatever its axis, as in TextField+SwiftUI.swift.
+// Observable value: the field string; for a formatted field, the number as text.
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { markHandlesAction } from "../Common/ModifierResolver.js";
 import { applyTextContentType } from "../Helpers/TextContentType.js";
 import { isCompactWidth } from "../Helpers/Modality.js";
+import {
+    resolveNumberFormat, initialNumberValue, numberFromModelValue, modelValueForNumber, makeNumberFormatter,
+} from "../Helpers/NumberFormat.js";
 
 // The line counts of a vertical field from lineLimit, positive whole numbers only: a number is the most lines, an
 // object gives the fewest and the most. Returns {} when there is no usable limit.
@@ -39,8 +45,8 @@ register("TextField", {
     valueType: "string",
 
     // Mirrors the implemented subset of TextField.swift validateProperties
-    // (title/text/prompt; warning text included verbatim). Validation for the
-    // not-yet-implemented numeric/multi-line properties is deferred.
+    // (title/text/prompt; warning text included verbatim). The numeric and multi-line
+    // properties log no warnings, as TextField.swift logs none.
     validateProperties: (properties, logger) => {
         const validated = { ...properties };
         if (validated.title !== undefined && typeof validated.title !== "string") {
@@ -64,10 +70,12 @@ register("TextField", {
         return validated;
     },
 
-    initialValue: (element, properties) => properties.text ?? "",
+    initialValue: (element, properties) => (resolveNumberFormat(properties) ? initialNumberValue(properties) : properties.text ?? ""),
 
     buildView: (element, properties, ctx) => {
-        const vertical = properties.axis === "vertical";
+        // A formatted field keeps its value, the number as text, apart from the text it shows. It is one line.
+        const numberFormat = resolveNumberFormat(properties);
+        const vertical = properties.axis === "vertical" && !numberFormat;
         const input = document.createElement(vertical ? "textarea" : "input");
         if (vertical) {
             input.rows = 1;
@@ -83,12 +91,37 @@ register("TextField", {
         if (properties.prompt) input.placeholder = properties.prompt;
         applyTextContentType(input, properties.textContentType); // autofill + soft-keyboard hints
 
+        const formatter = numberFormat ? makeNumberFormatter(numberFormat) : null;
+        let numberValue = numberFormat ? initialNumberValue(properties) : null;
+        // The text last shown: an edit that leaves it as it is keeps the number, even where the text is rounded
+        // (3.14159265 shows as 3.141593).
+        let shownText = "";
+        const showNumber = () => {
+            shownText = formatter.format(numberFromModelValue(numberValue, numberFormat));
+            input.value = shownText;
+        };
+        if (formatter) showNumber();
+
         const dispatchValueChange = () => {
             if (typeof properties.valueChangeActionID === "string") {
                 ctx.model.dispatchAction(properties.valueChangeActionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
             }
         };
+        // The end of an edit of a formatted field: the number typed becomes its value, and the field shows it formatted.
+        const commitNumber = () => {
+            if (input.value === shownText) return;
+            const number = formatter.parse(input.value);
+            if (number !== null) {
+                const value = modelValueForNumber(number, numberFormat);
+                if (value !== numberValue) {
+                    numberValue = value;
+                    dispatchValueChange();
+                }
+            }
+            showNumber();
+        };
         const dispatchCommit = () => {
+            if (formatter) commitNumber();
             if (typeof properties.actionID === "string") {
                 ctx.model.dispatchAction(properties.actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
             }
@@ -108,9 +141,10 @@ register("TextField", {
             : () => {};
 
         markHandlesAction(input);
+        // A formatted field changes its value only when the edit ends.
         input.addEventListener("input", () => {
             fitHeight();
-            dispatchValueChange();
+            if (!formatter) dispatchValueChange();
         });
         input.addEventListener("change", dispatchCommit); // fires on blur after edit
         input.addEventListener("keydown", (event) => {
@@ -136,9 +170,14 @@ register("TextField", {
 
         if (element.id > 0) {
             ctx.model.bind(element.id, {
-                getValue: () => input.value,
+                getValue: () => (formatter ? numberValue : input.value),
                 setValue: (value) => {
-                    input.value = String(value);
+                    if (formatter) {
+                        numberValue = String(value);
+                        showNumber();
+                    } else {
+                        input.value = String(value);
+                    }
                     fitHeight();
                     dispatchValueChange(); // programmatic changes also notify
                 },
