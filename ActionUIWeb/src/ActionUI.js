@@ -244,16 +244,41 @@ export function noteClickAfterHeldTouch(event) {
 // it, but Mobile Safari sends the click after the tap to the element under the layer, the row or the Form: this passes
 // that click on to the control. The point resolves to the control (the layer is part of it). The control comes with the
 // List row or the Form it spans.
+// A List row with swipe actions has no such layer (its swipe row clips it to the content): a point on the row itself, on
+// its swipe row or on the swipe content beside the control resolves to the control when it is the only view of the
+// content. Not while the row is open (its actions showing) or right after a drag, whose click belongs to the swipe.
 function rowControlAt(node) {
-    const control = node?.closest?.("button");
+    const control = node?.closest?.("button") ?? swipeRowControlAt(node);
     if (!control || control.disabled) return null;
     const classes = control.classList;
     const plain = classes.contains("aui-nav-link")
         || (classes.contains("aui-button") && (classes.contains("aui-button-default") || classes.contains("aui-button-automatic")));
     if (!plain) return null;
-    const holder = control.parentNode?.classList?.contains("aui-list-row") ? control.parentNode
+    const parent = control.parentNode;
+    const holder = parent?.classList?.contains("aui-list-row") ? parent
+        : parent?.classList?.contains("aui-swipe-content") ? restingSwipeRow(parent)
         : classes.contains("aui-form-row") ? control.closest(".aui-form") : null;
     return holder && control.closest(".aui-size-compact") !== null ? { control, holder } : null;
+}
+
+function swipeRowControlAt(node) {
+    const row = node?.closest?.(".aui-list-row");
+    const wrapper = row ? [...row.children].find((child) => child.classList?.contains("aui-swipe-row")) : undefined;
+    const content = wrapper ? [...wrapper.children].find((child) => child.classList?.contains("aui-swipe-content")) : undefined;
+    if (!content || (node !== row && node !== wrapper && node !== content)) return null;
+    const only = content.children.length === 1 ? content.children[0] : null;
+    return only?.tagName === "BUTTON" ? only : null;
+}
+
+// The List row of a swipe content that holds its control alone and is at rest. Also checked when the point is on the
+// control itself: a mouse drag that started on it sends its click to the swipe content, with the control under the point.
+function restingSwipeRow(content) {
+    const wrapper = content.parentNode;
+    const row = wrapper?.parentNode;
+    if (!wrapper?.classList?.contains("aui-swipe-row") || !row?.classList?.contains("aui-list-row")) return null;
+    if (content.children.length !== 1 || wrapper.classList.contains("aui-swipe-dragged")) return null;
+    const offset = content.style?.transform ?? "";
+    return offset === "" || offset === "translateX(0px)" ? row : null;
 }
 
 export function passRowClickToControl(event) {

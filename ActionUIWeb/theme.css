@@ -2275,9 +2275,17 @@
         --aui-swipe-fill: var(--aui-phone-row-selected);
     }
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:is(:has(> :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled), > .aui-swipe-row:not(.aui-swipe-dragging) > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled)), :has(+ .aui-list-row > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled), + .aui-list-row > .aui-swipe-row:not(.aui-swipe-dragging) > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):active:not(:disabled)))::after { display: none; }
+    /* A row with swipe actions that holds such a control alone is pressed by a touch anywhere in it too: on its padding
+       or beside the control the touch lands on the row (ActionUI.js passes the click on), and the row turns gray. Not a
+       touch on an action of an open row. */
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:active:has(> .aui-swipe-row:not(.aui-swipe-dragging, .aui-swipe-dragged) > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):only-child:not(:disabled)):not(:has(.aui-swipe-actions:active)) {
+        background: var(--aui-phone-row-selected);
+        --aui-swipe-fill: var(--aui-phone-row-selected);
+    }
+    :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > :is(.aui-list-row:active:has(> .aui-swipe-row:not(.aui-swipe-dragging, .aui-swipe-dragged) > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):only-child:not(:disabled)):not(:has(.aui-swipe-actions:active)), .aui-list-row:has(+ .aui-list-row:active:has(> .aui-swipe-row:not(.aui-swipe-dragging, .aui-swipe-dragged) > .aui-swipe-content > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link):only-child:not(:disabled)):not(:has(.aui-swipe-actions:active))))::after { display: none; }
     /* Such a row responds to a touch anywhere in it, as on iOS (Nav.rowPressProbe: the Button is the whole row, 370 by
-       52), not only on its title: an empty layer over the row, part of the Button or the link, takes the touch. Not yet
-       in a swipe row, which is as wide as its content here. */
+       52), not only on its title: an empty layer over the row, part of the Button or the link, takes the touch. A swipe
+       row takes it as above. */
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row > :is(.aui-button:is(.aui-button-default, .aui-button-automatic), .aui-nav-link)::before {
         content: "";
         position: absolute;

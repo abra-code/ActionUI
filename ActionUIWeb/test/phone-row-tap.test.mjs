@@ -139,3 +139,93 @@ test("the touch layer spans a phone List row and the card part of a Form row", (
     const form = css.slice(css.indexOf("/* It responds to a touch anywhere in its part of the card"));
     assert.match(form, /\.aui-form \.aui-form-row:is\(\.aui-button:is\(\.aui-button-default, \.aui-button-automatic\), \.aui-nav-link\)::before \{\n\s+content: "";\n\s+position: absolute;\n\s+inset-block: calc\(-1 \* var\(--aui-form-row-pad, 15px\)\);\n\s+inset-inline: -20px calc\(100% - 100cqw \+ 20px\);\n\s+\}/);
 });
+
+// A phone List row with swipe actions: row > swipe row > swipe content > the control (and anything else in `extra`).
+function phoneSwipeRow(control, extra = []) {
+    installDom();
+    const root = makeElement("div");
+    root.classList.add("aui-size-compact");
+    const row = makeElement("div");
+    row.classList.add("aui-list-row");
+    const wrapper = makeElement("div");
+    wrapper.classList.add("aui-swipe-row");
+    const content = makeElement("div");
+    content.classList.add("aui-swipe-content");
+    root.appendChild(row);
+    row.appendChild(wrapper);
+    wrapper.appendChild(content);
+    content.appendChild(control);
+    for (const node of extra) content.appendChild(node);
+    let clicks = 0;
+    control.click = () => { clicks += 1; };
+    return { row, wrapper, content, clicks: () => clicks };
+}
+
+test("a click on the padding of a phone swipe row, or beside its Button, goes to the Button", () => {
+    for (const where of ["row", "wrapper", "content"]) {
+        const control = button("aui-button", "aui-button-bordered", "aui-button-default");
+        const parts = phoneSwipeRow(control);
+        const event = clickOn(parts[where], parts[where]);
+        assert.equal(parts.clicks(), 1, where);
+        assert.ok(event.stopped && event.prevented, where);
+    }
+});
+
+test("a click on a phone swipe row is left alone when the row is open or was just dragged, or holds more than the control", () => {
+    {
+        const parts = phoneSwipeRow(button("aui-nav-link"));
+        parts.content.style.transform = "translateX(-80px)";
+        clickOn(parts.row, parts.row);
+        assert.equal(parts.clicks(), 0, "open");
+        parts.content.style.transform = "translateX(0px)";
+        clickOn(parts.row, parts.row);
+        assert.equal(parts.clicks(), 1, "closed again");
+    }
+    {
+        const parts = phoneSwipeRow(button("aui-nav-link"));
+        parts.wrapper.classList.add("aui-swipe-dragged");
+        clickOn(parts.row, parts.row);
+        assert.equal(parts.clicks(), 0, "just dragged");
+    }
+    {
+        const parts = phoneSwipeRow(button("aui-nav-link"), [makeElement("span")]);
+        clickOn(parts.row, parts.row);
+        assert.equal(parts.clicks(), 0, "two views in the row");
+    }
+    {
+        const parts = phoneSwipeRow(button("aui-button", "aui-button-borderless"));
+        clickOn(parts.row, parts.row);
+        assert.equal(parts.clicks(), 0, "a styled Button");
+    }
+});
+
+test("a click on a phone swipe row with the point on its Button is left alone when the row is open or was just dragged", () => {
+    // A mouse drag that started on the Button sends its click to the swipe content, with the Button under the point.
+    {
+        const control = button("aui-nav-link");
+        const parts = phoneSwipeRow(control);
+        parts.wrapper.classList.add("aui-swipe-dragged");
+        clickOn(parts.content, control);
+        assert.equal(parts.clicks(), 0, "just dragged");
+        parts.wrapper.classList.remove("aui-swipe-dragged");
+        clickOn(parts.content, control);
+        assert.equal(parts.clicks(), 1, "at rest");
+    }
+    {
+        const control = button("aui-nav-link");
+        const parts = phoneSwipeRow(control);
+        parts.content.style.transform = "translateX(80px)";
+        clickOn(parts.row, control);
+        assert.equal(parts.clicks(), 0, "open");
+    }
+    {
+        const control = button("aui-nav-link");
+        const parts = phoneSwipeRow(control, [makeElement("span")]);
+        clickOn(parts.row, control);
+        assert.equal(parts.clicks(), 0, "two views in the row");
+    }
+});
+
+test("a touched phone swipe row with a lone row control turns gray, not while dragged or on an open action", () => {
+    assert.match(css, /> \.aui-list-row:active:has\(> \.aui-swipe-row:not\(\.aui-swipe-dragging, \.aui-swipe-dragged\) > \.aui-swipe-content > :is\(\.aui-button:is\(\.aui-button-default, \.aui-button-automatic\), \.aui-nav-link\):only-child:not\(:disabled\)\):not\(:has\(\.aui-swipe-actions:active\)\) \{\n        background: var\(--aui-phone-row-selected\);/);
+});

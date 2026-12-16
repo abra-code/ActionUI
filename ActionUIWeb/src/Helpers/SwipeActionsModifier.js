@@ -120,14 +120,24 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
     // while we own the horizontal axis.
     let startX = 0, baseOffset = 0, dragging = false, draggedThisGesture = false;
     let leadW = 0, trailW = 0, rowW = 0;
+    // The next press anywhere ends a drag. A press on the row outside the swipe content never reaches the content, and
+    // Mobile Safari sends no click after a swipe: left set, the row would ignore taps on its padding, and the content
+    // would swallow the next click, the one ActionUI.js passes to the row control included.
+    const doc = wrapper.ownerDocument ?? document;
+    const endDrag = () => {
+        doc.removeEventListener("pointerdown", endDrag, true);
+        wrapper.classList.remove("aui-swipe-dragged");
+        draggedThisGesture = false;
+    };
 
     content.addEventListener("pointerdown", (event) => {
         if (event.pointerType === "mouse" && event.button !== 0) return;
         startX = event.clientX;
         baseOffset = currentOffset;
         dragging = false;
+        draggedThisGesture = false;
         // A drag that ended without pointerup or pointercancel (the capture lost) must not keep the row unpressed.
-        wrapper.classList.remove("aui-swipe-dragging");
+        wrapper.classList.remove("aui-swipe-dragging", "aui-swipe-dragged");
         // Set inline/stacked from the row height first, then measure (the layout changes the
         // panel widths), all before the actions are revealed by the drag.
         applyLayout();
@@ -156,6 +166,9 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         if (!dragging) return; // a tap, not a swipe - leave the row as-is
         dragging = false;
         wrapper.classList.remove("aui-swipe-dragging");
+        // Until the next press: the click that may follow a drag runs no row control (ActionUI.js).
+        wrapper.classList.add("aui-swipe-dragged");
+        doc.addEventListener("pointerdown", endDrag, true);
         const { target, fire: which } = swipeSettleTarget(currentOffset, {
             leadingWidth: leadW, trailingWidth: trailW, rowWidth: rowW, leadingFull, trailingFull,
         });

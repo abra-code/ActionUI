@@ -23,7 +23,7 @@ before(async () => {
 // Parses an element so its swipeActions subviews are real ActionUIElement subtrees, then
 // wraps it with a dispatch spy. Returns the wrapper, its panels, and the dispatched calls.
 function wired(raw) {
-    installDom();
+    const dom = installDom();
     const logger = makeLogger();
     const element = ActionUIElement.fromObject({ type: "Text", id: 7, ...raw }, logger);
     const node = makeElement("div");
@@ -36,7 +36,7 @@ function wired(raw) {
     );
     const leadingPanel = panels.find((p) => p.className.includes("leading"));
     const trailingPanel = panels.find((p) => p.className.includes("trailing"));
-    return { wrapped, node, leadingPanel, trailingPanel, dispatched };
+    return { wrapped, node, leadingPanel, trailingPanel, dispatched, dom };
 }
 
 const GEOM = { leadingWidth: 80, trailingWidth: 160, rowWidth: 400, leadingFull: true, trailingFull: true };
@@ -131,12 +131,35 @@ test("a dragged swipe row is marked while it moves, so it drops the pressed row 
     assert.equal(dragging(), true);
     content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 150 });
     assert.equal(dragging(), false);
+    const dragged = () => wrapped.classList.contains("aui-swipe-dragged");
+    assert.equal(dragged(), true, "until the next press, so the click after the drag runs no row control");
     // A drag that never sees pointerup (the capture lost) is unmarked by the next press.
     content.fire("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 200 });
     content.fire("pointermove", { pointerType: "touch", pointerId: 2, clientX: 150 });
     assert.equal(dragging(), true);
     content.fire("pointerdown", { pointerType: "touch", pointerId: 3, clientX: 200 });
     assert.equal(dragging(), false, "a new press is a press, not a drag");
+    assert.equal(dragged(), false);
+    content.fire("pointerup", { pointerType: "touch", pointerId: 3, clientX: 200 });
+    assert.equal(dragged(), false, "a tap is not a drag");
+});
+
+test("a touch drag with no click after it is ended by the next press, also one outside the swipe content", () => {
+    const { wrapped, dom } = wired({
+        properties: { text: "Row" },
+        swipeActions: [{ type: "Button", id: 4, properties: { title: "Delete", actionID: "row.delete" } }],
+    });
+    const content = wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 200 });
+    content.fire("pointermove", { pointerType: "touch", pointerId: 1, clientX: 150 });
+    content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 150 });
+    assert.equal(wrapped.classList.contains("aui-swipe-dragged"), true);
+    // Mobile Safari sends no click after the swipe. The next touch lands on the row padding, which holds the content.
+    dom.fireDocument("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 200 });
+    assert.equal(wrapped.classList.contains("aui-swipe-dragged"), false, "a tap on the row padding reaches its control");
+    assert.equal(dom.documentListenerCount("pointerdown"), 0, "the document listens only until that press");
+    const click = content.fire("click", { detail: 1 });
+    assert.equal(click.defaultPrevented, false, "the click of that tap is not swallowed as the click of the drag");
 });
 
 test("a pressed phone List swipe row is gray only while it is not dragged", () => {
