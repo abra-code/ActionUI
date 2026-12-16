@@ -217,6 +217,20 @@ test("a tap on an open row closes it and its click goes no further; a drag on it
     }
 });
 
+test("a row that closes is marked as closing until it has slid back, so it keeps the open look meanwhile", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { content, open, wrapped } = openRow();
+    assert.equal(wrapped.classList.contains("aui-swipe-closing"), false, "not while it opens");
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 100, target: content });
+    content.fire("pointerup", { pointerType: "touch", pointerId: 2, clientX: 100 });
+    assert.equal(open(), false);
+    assert.equal(wrapped.classList.contains("aui-swipe-closing"), true);
+    t.mock.timers.tick(199);
+    assert.equal(wrapped.classList.contains("aui-swipe-closing"), true);
+    t.mock.timers.tick(1);
+    assert.equal(wrapped.classList.contains("aui-swipe-closing"), false, "gone once the 0.2 s slide is over");
+});
+
 test("an action of an open row runs and closes the row", () => {
     const { open, trailingPanel, dispatched, dom } = openRow();
     dom.fireDocument("pointerdown", { pointerType: "touch", pointerId: 2, target: trailingPanel.children[0] });

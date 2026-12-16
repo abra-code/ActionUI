@@ -91,6 +91,7 @@
     --aui-separator: rgba(60, 60, 67, 0.29);         /* iOS separator (translucent) */
     --aui-phone-row-separator: #e7e7e8;              /* an iPhone List, Form or Table row's separator (iOS 27.2) */
     --aui-phone-row-selected: #d1d1d6;               /* a selected List or Table row on an iPhone (iOS 27.2) */
+    --aui-phone-swipe-open: #e5e5ea;                 /* a List row with its swipe actions showing (iOS 27.2) */
     --aui-tint: var(--aui-color-accent);             /* the accent/tint role */
     --aui-link: var(--aui-color-accent);             /* link == tint, the accent */
     --aui-placeholder: rgba(60, 60, 67, 0.30);       /* iOS placeholderText */
@@ -164,6 +165,7 @@
         --aui-separator: rgba(84, 84, 88, 0.60);      /* iOS dark separator */
         --aui-phone-row-separator: #2a2a2c;
         --aui-phone-row-selected: #3a3a3c;
+        --aui-phone-swipe-open: #2c2c2e; /* systemGray5, not measured in dark mode */
         --aui-placeholder: rgba(235, 235, 245, 0.30); /* iOS dark placeholderText */
     }
 }
@@ -2836,6 +2838,17 @@
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row { flex: 1 0 auto; margin-block: 0; border-radius: inherit; }
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-content { min-height: 52px; padding: 15px 20px; }
 :where(.aui-size-compact) :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-content.aui-swipe-content { padding-inline: 16px; }
+/* Swiped (open, dragged, or sliding back as it closes), such a row is a card of its own, as on iOS (iOS 27.2:
+   Nav.swipeOpenProbe, a 52 row): the content turns systemGray5 (229) with round corners (26), so the end that moved in
+   is round and the other keeps the corners of the row; beside it the row shows what is under it (the List background),
+   and its separator is gone. Each action is 8 shorter than the row and 44 wide at least (44 square in a 52 row), with
+   corners of 16 and a 14-point title, 10 from the card and from the row edge, so the row opens by 64 for one action. */
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing)) { background: transparent; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing))::after { display: none; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row:is(.aui-swipe-open, .aui-swipe-dragging, .aui-swipe-closing)) > .aui-swipe-row > .aui-swipe-content { border-radius: 26px; --aui-swipe-fill: var(--aui-phone-swipe-open); }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row:not(.aui-swipe-stacked) > .aui-swipe-actions { align-items: stretch; padding: 4px 10px; gap: 10px; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row:not(.aui-swipe-stacked) .aui-swipe-action { min-width: 44px; padding: 0 10px; border-radius: 16px; font-size: 14px; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row:not([style*="padding"], [style*="background"]):has(> .aui-swipe-row) > .aui-swipe-row:not(.aui-swipe-stacked) .aui-swipe-action-glyph:empty { display: none; } /* no gap for an action with no icon */
 :where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list:not(.aui-list-style-sidebar), .aui-form) .aui-form-disclosure > .aui-disclosure-content) > .aui-swipe-row > .aui-swipe-content, :where(.aui-size-compact) :is(.aui-form, .aui-form .aui-form-contents) > .aui-swipe-row > .aui-swipe-content { box-sizing: border-box; padding-block: 3px; }
 /* The separator under a Label starts at its title in a plain List's row too, 56 from the row's edge (its 16 of padding
    and 40), and in a DisclosureGroup's child row, 40 from the child's leading edge (iOS 27.2: List.plainLabelProbe,

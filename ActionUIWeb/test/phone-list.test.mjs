@@ -269,3 +269,19 @@ test("a phone Form row's Label lines up as a List row's, its line from the title
     assert.ok(holders.some((line) => line.endsWith(") > .aui-label.aui-label-has-icon { gap: 16px; }")));
     assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-form \.aui-form-row\.aui-form-row:is\(\.aui-label\.aui-label-has-icon, [^{]*\)::after \{ inset-inline-start: 40px; width: calc\(100cqw - 80px\); \}\n/);
 });
+
+// iOS 27.2 (Nav.swipeOpenProbe): an open 52 row is a systemGray5 card with round corners beside a 44 square action with
+// corners of 16, 10 from the card and from the row edge; the row shows the List background there and has no separator.
+test("a swiped phone List row is a gray card of its own beside a 44 square action", () => {
+    const row = /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row:not\(\[style\*="padding"\], \[style\*="background"\]\)/.source;
+    const swiped = /:has\(> \.aui-swipe-row:is\(\.aui-swipe-open, \.aui-swipe-dragging, \.aui-swipe-closing\)\)/.source;
+    assert.match(css, new RegExp(`${row}${swiped} \\{ background: transparent; \\}`));
+    assert.match(css, new RegExp(`${row}${swiped}::after \\{ display: none; \\}`));
+    assert.match(css, new RegExp(`${row}${swiped} > \\.aui-swipe-row > \\.aui-swipe-content \\{ border-radius: 26px; --aui-swipe-fill: var\\(--aui-phone-swipe-open\\); \\}`));
+    const inline = /:has\(> \.aui-swipe-row\) > \.aui-swipe-row:not\(\.aui-swipe-stacked\)/.source;
+    assert.match(css, new RegExp(`${row}${inline} > \\.aui-swipe-actions \\{ align-items: stretch; padding: 4px 10px; gap: 10px; \\}`));
+    assert.match(css, new RegExp(`${row}${inline} \\.aui-swipe-action \\{ min-width: 44px; padding: 0 10px; border-radius: 16px; font-size: 14px; \\}`));
+    assert.match(css, new RegExp(`${row}${inline} \\.aui-swipe-action-glyph:empty \\{ display: none; \\}`));
+    assert.match(css, /\n {4}--aui-phone-swipe-open: #e5e5ea;/);
+    assert.match(css, /\n {8}--aui-phone-swipe-open: #2c2c2e;/);
+});

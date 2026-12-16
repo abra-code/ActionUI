@@ -131,9 +131,16 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         else if (wrapper.isConnected !== false) swallowPress(event);
         settle(0);
     };
+    // A row that closes is marked until it has slid back, so a phone List row keeps the look of an open row (a gray
+    // card, theme.css) while it slides and does not turn white with the actions still showing beside it.
+    let closingTimer = null;
     const settle = (x) => {
-        animateTo(x);
         const open = x !== 0;
+        const closing = !open && currentOffset !== 0;
+        animateTo(x);
+        clearTimeout(closingTimer);
+        wrapper.classList.toggle("aui-swipe-closing", closing);
+        if (closing) closingTimer = setTimeout(() => wrapper.classList.remove("aui-swipe-closing"), 200);
         wrapper.classList.toggle("aui-swipe-open", open);
         if (open) doc.addEventListener("pointerdown", onPressElsewhere, true);
         else doc.removeEventListener("pointerdown", onPressElsewhere, true);
