@@ -330,3 +330,12 @@ test("a swiped phone List row hides the separator of the row above it", () => {
     assert.match(css, /> \.aui-list-row:is\(\.aui-list-row-before-selected, \.aui-list-row-before-swiped, :has\([^\n]*\)\)::after,\n/);
     assert.doesNotMatch(css, /:has\(\+ \.aui-list-row > \.aui-swipe-row:is\(\.aui-swipe-open/);
 });
+
+// iOS 27.2 (Nav.swipeHeightProbe): a stacked side in a phone List row has a shape that fills the row less 28 (4 above and
+// below and the label line) up to a 50 circle, 60 wide while it is shorter, over a 13 label.
+test("a stacked side of a phone List row sizes its shape by the row height", () => {
+    const row = /\n:where\(\.aui-size-compact\) :is\(\.aui-list:not\(\.aui-list-style-sidebar\), [^{]*?\) > \.aui-list-row\.aui-list-row:has\(> \.aui-swipe-row\) > \.aui-swipe-row > \.aui-swipe-actions\.aui-swipe-stacked/.source;
+    assert.match(css, new RegExp(`${row} \\{ --aui-swipe-shape: min\\(50px, var\\(--aui-swipe-row-height, 78px\\) - 28px\\); padding-block: 4px; \\}`));
+    assert.match(css, new RegExp(`${row} > \\.aui-swipe-action > \\.aui-swipe-action-glyph \\{ height: var\\(--aui-swipe-shape\\); min-width: clamp\\(50px, \\(50px - var\\(--aui-swipe-shape\\)\\) \\* 1000 \\+ 50px, 60px\\); border-radius: 999px; \\}`));
+    assert.match(css, new RegExp(`${row} > \\.aui-swipe-action > \\.aui-swipe-action-title \\{ font-size: 13px; line-height: 16px; \\}`));
+});

@@ -2340,7 +2340,7 @@
     display: flex;
     align-items: center;       /* keep the row content centered as the row settles */
     /* Small floor for the inline pill so swipe rows stay as dense as normal list rows;
-       in a row taller than STACK_MIN_HEIGHT, a side whose actions all have an icon switches to the stacked
+       in a row whose content is at least the stacking height (SwipeActionsModifier.js), a side whose actions all have an icon switches to the stacked
        icon-circle + label layout (SwipeActionsModifier.js toggles .aui-swipe-stacked on that panel). */
     min-height: 28px;
     /* Opaque, so the actions hide when closed: the surface the row is on (--aui-swipe-rest, which a phone List sets to
@@ -2867,6 +2867,13 @@
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-actions:not(.aui-swipe-stacked) { align-items: stretch; padding: 4px 10px; gap: 10px; }
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-actions:not(.aui-swipe-stacked) > .aui-swipe-action { min-width: 44px; padding: 0 10px; border-radius: 16px; font-size: 14px; }
 :where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-actions:not(.aui-swipe-stacked) > .aui-swipe-action > .aui-swipe-action-glyph:empty { display: none; } /* no gap for an action with no icon */
+/* A stacked side (all its actions have an icon) in a phone List row: the shape fills the row less 4 above and below and
+   a 13 label line, up to a 50 circle, and is 60 wide while it is shorter; the shape and label are centered in the row
+   (iOS 27.2: Nav.swipeHeightProbe, rows 62 to 70 a 60 x (row - 28) capsule, rows from 80 a 50 circle). The row height
+   comes from SwipeActionsModifier.js. */
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-actions.aui-swipe-stacked { --aui-swipe-shape: min(50px, var(--aui-swipe-row-height, 78px) - 28px); padding-block: 4px; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-actions.aui-swipe-stacked > .aui-swipe-action > .aui-swipe-action-glyph { height: var(--aui-swipe-shape); min-width: clamp(50px, (50px - var(--aui-swipe-shape)) * 1000 + 50px, 60px); border-radius: 999px; }
+:where(.aui-size-compact) :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-swipe-row) > .aui-swipe-row > .aui-swipe-actions.aui-swipe-stacked > .aui-swipe-action > .aui-swipe-action-title { font-size: 13px; line-height: 16px; }
 :where(.aui-size-compact) :is(:is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row, :is(.aui-list:not(.aui-list-style-sidebar), .aui-form) .aui-form-disclosure > .aui-disclosure-content) > .aui-swipe-row > .aui-swipe-content, :where(.aui-size-compact) :is(.aui-form, .aui-form .aui-form-contents) > .aui-swipe-row > .aui-swipe-content { box-sizing: border-box; padding-block: 3px; }
 /* The separator under a Label starts at its title in a plain List's row too, 56 from the row's edge (its 16 of padding
    and 40), and in a DisclosureGroup's child row, 40 from the child's leading edge (iOS 27.2: List.plainLabelProbe,

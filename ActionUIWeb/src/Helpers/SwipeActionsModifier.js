@@ -24,13 +24,17 @@ import { swallowPress } from "./PopoverPlacement.js";
 
 const FULL_SWIPE_FRACTION = 0.5;  // drag past this fraction of the row width fires the first button
 const DRAG_SLOP = 6;              // px before a press is treated as a swipe (not a click)
-const STACK_MIN_HEIGHT = 50;      // row >= this -> a side whose actions all have an icon is stacked (icon circle + label below), else inline pill
+// Content height (with at most 3 of padding above and below) from which a side whose actions all have an icon stacks
+// (icon circle over the label), else inline pills. On a phone as on iOS 27.2 (Nav.swipeHeightProbe: content 28 tall is
+// inline, 32 stacks); the desktop keeps its own, not measured on macOS.
+const STACK_MIN_HEIGHT = 50;
+const STACK_MIN_HEIGHT_COMPACT = 36;
 
 // Pure layout choice by row height, mirroring iOS: a tall row stacks the icon circle over the
 // label (applyLayout stacks only a side whose actions all have an icon); a short row puts icon + label
 // inline in a pill. Factored out so it is unit-testable without layout (the pure/DOM test split).
-export function swipeIsStacked(rowHeightPx) {
-    return rowHeightPx >= STACK_MIN_HEIGHT;
+export function swipeIsStacked(rowHeightPx, compact = false) {
+    return rowHeightPx >= (compact ? STACK_MIN_HEIGHT_COMPACT : STACK_MIN_HEIGHT);
 }
 
 /** The button's declared swipe edge, defaulting to trailing (SwiftUI's default). */
@@ -103,13 +107,15 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         // keeps its buttons, as tall as the row allows, the icon beside the title (iOS 27.2: Nav.swipeMoreProbe, 63 x 80 in
         // an 88 row; Nav.swipeMixedProbe, an icon action beside a title-only one, and an icon on one side only;
         // Nav.swipeTallIconProbe, an icon in a circle over its title).
-        const stacked = swipeIsStacked(h);
+        const stacked = swipeIsStacked(h, wrapper.closest?.(".aui-size-compact") != null);
         for (const panel of wrapper.children) {
             if (!panel.classList?.contains("aui-swipe-actions")) continue;
             const actions = [...panel.children];
             const icons = actions.length > 0 && actions.every((action) => action.classList?.contains("aui-swipe-action-has-icon"));
             panel.classList.toggle("aui-swipe-stacked", stacked && icons);
         }
+        // The shape of a stacked action grows with the row (theme.css): handed over as the row height.
+        if (wrapper.offsetHeight > 0) wrapper.style.setProperty("--aui-swipe-row-height", `${wrapper.offsetHeight}px`);
     };
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(applyLayout);
 

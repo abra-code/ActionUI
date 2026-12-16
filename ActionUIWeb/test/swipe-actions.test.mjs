@@ -88,8 +88,12 @@ test("builds leading + trailing panels with one button each per edge", () => {
 });
 
 test("swipeIsStacked: a tall row stacks (icon over label); a short row goes inline", () => {
-    assert.equal(swipeIsStacked(64), true);
-    assert.equal(swipeIsStacked(40), false);
+    // A phone as iOS 27.2 (Nav.swipeHeightProbe): content 28 tall (34 with 3 above and below) is inline, 32 (38) stacks.
+    assert.equal(swipeIsStacked(38, true), true);
+    assert.equal(swipeIsStacked(34, true), false);
+    // The desktop keeps its own height, not measured on macOS.
+    assert.equal(swipeIsStacked(50), true);
+    assert.equal(swipeIsStacked(49), false);
 });
 
 test("a destructive action publishes red; an explicit tint publishes that color (--aui-swipe-color)", () => {
@@ -400,6 +404,10 @@ test("the actions stack by the content height with at most 3 of its padding abov
             swipeActions: [{ type: "Button", id: 4, properties: { title: "Delete", systemImage: "trash", actionID: "row.delete" } }],
         });
         const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+        // On a phone: the List or Form is inside the root that carries the size class.
+        const root = makeElement("div");
+        root.className = "aui-size-compact";
+        root.appendChild(parts.wrapped);
         const stackedAt = (height, padding) => {
             globalThis.getComputedStyle = () => ({ paddingTop: `${padding}px`, paddingBottom: `${padding}px` });
             content.offsetHeight = height;
@@ -407,26 +415,43 @@ test("the actions stack by the content height with at most 3 of its padding abov
             content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 100 });
             return parts.trailingPanel.classList.contains("aui-swipe-stacked");
         };
-        // A phone List row: the row padding of 15 is in the content, a line of text (52) is inline, 44 of content stacks.
+        // A phone List row: the row padding of 15 is in the content; a line of text (52) and 28 of content (58) are
+        // inline, 32 of content (62) stacks (iOS 27.2: Nav.swipeHeightProbe).
         assert.equal(stackedAt(52, 15), false);
-        assert.equal(stackedAt(73, 15), false);
-        assert.equal(stackedAt(74, 15), true);
+        assert.equal(stackedAt(58, 15), false);
+        assert.equal(stackedAt(62, 15), true);
         // A Form or DisclosureGroup child row, or a List row with its own insets: 3 of padding, as before.
-        assert.equal(stackedAt(49, 3), false);
-        assert.equal(stackedAt(50, 3), true);
-        // No padding (the desktop): the content height.
-        assert.equal(stackedAt(50, 0), true);
+        assert.equal(stackedAt(35, 3), false);
+        assert.equal(stackedAt(36, 3), true);
         // A laid-out view in the content gives the height: a phone row with insets of 4 is 52 tall by its floor, its
         // line of text 22 (iOS 27.2: Nav.swipeBgProbe, inline).
         const view = content.children.find((child) => !child.className?.includes?.("aui-swipe"));
         view.offsetHeight = 22;
         assert.equal(stackedAt(52, 4), false);
-        view.offsetHeight = 66;
-        assert.equal(stackedAt(74, 4), true);
+        view.offsetHeight = 32;
+        assert.equal(stackedAt(52, 4), true);
+        // The desktop (no size class above, no padding): from 50 of content, as before.
+        root.className = "aui-size-regular";
+        view.offsetHeight = 0;
+        assert.equal(stackedAt(49, 0), false);
+        assert.equal(stackedAt(50, 0), true);
     } finally {
         if (saved === undefined) delete globalThis.getComputedStyle;
         else globalThis.getComputedStyle = saved;
     }
+});
+
+// The shape of a stacked action grows with the row (theme.css), so the layout hands the row height to the CSS.
+test("the swipe row layout hands its row height to the CSS", () => {
+    const parts = wired({
+        properties: { text: "Row" },
+        swipeActions: [{ type: "Button", id: 4, properties: { title: "Pin", systemImage: "pin", actionID: "row.pin" } }],
+    });
+    const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+    parts.wrapped.offsetHeight = 70;
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 100 });
+    content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 100 });
+    assert.equal(parts.wrapped.style.getPropertyValue("--aui-swipe-row-height"), "70px");
 });
 
 // iOS 27.2: a tall row stacks an icon over its title (Nav.swipeTallIconProbe), but an action with a title alone stays a
