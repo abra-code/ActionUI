@@ -217,6 +217,28 @@
 .aui-window-ideal-h { height: var(--aui-window-ideal-h); }
 :where(.aui-size-compact) > .aui-window-ideal-w { width: 100%; }
 :where(.aui-size-compact) > .aui-window-ideal-h { height: 100%; }
+/* On a phone a window root view shorter than the screen sits in the middle of it, as iOS 27.2 places one (the demo
+   screens in the test app): the window's container is a column and the root view takes the free space above and below
+   it. Content taller than the container gets none (auto margins never go below zero), so it starts at the top and
+   scrolls. A root view that fills the screen on iOS (a NavigationStack or NavigationSplitView, a TabView, a List, a
+   Form, a ScrollView or a Table, and any view that expands in height, aui-expands-h: a stack that holds one or a Spacer,
+   or a padding or frame box around one) grows to the container's height instead, so its background reaches the bottom.
+   The views that scroll themselves (the named types: a List, a Form, a ScrollView or a Table scroll, a navigation or tab
+   view passes the height to its pane) take exactly the container's height and scroll inside it, as on iOS, so a
+   navigation bar stays in place; any other filling view grows, never below its content. No specificity, so a host
+   page rule on its container or a rule on the root view wins; a container with no height of its own (sized to the
+   content) changes nothing. The desktop is not changed: there the window sizes to its content. */
+:where(.aui-size-compact):where(:has(> .aui-window)) { display: flex; flex-direction: column; }
+:where(.aui-size-compact) > :where(.aui-window) { margin-block: auto; }
+:where(.aui-size-compact) > :where(.aui-window.aui-expands-h) {
+    flex: 1 0 auto;
+    margin-block: 0;
+}
+:where(.aui-size-compact) > :where(.aui-window:is(.aui-nav-stack, .aui-nav-split, .aui-tabview, .aui-list, .aui-form, .aui-scroll, .aui-table-scroll)) {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-block: 0;
+}
 /* The layer beside the window's root view that holds its sheets, popovers, context menus, alerts and toasts
    (Window.present): no box of its own (they are fixed or in the top layer), the window's text style. */
 .aui-window-overlays {
@@ -1560,6 +1582,9 @@
     overflow: auto;
     scrollbar-gutter: stable;
 }
+/* On a phone the stage is a column (the window host rules above): the window stays centered across, and one taller than
+   the stage starts at its top, where centering it would put its top out of reach of the scroll. */
+:where(.aui-size-compact).aui-app-stage { justify-content: flex-start; align-items: center; }
 /* When shelled, the window is no longer the standalone card. */
 .aui-app-shell .aui-window { box-shadow: none; border-radius: 0; }
 

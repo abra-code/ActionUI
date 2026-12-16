@@ -294,3 +294,18 @@ test("a Menu with a Label in a phone bar shows the icon alone", () => {
     assert.match(css, /\.aui-toolbar-bottom \.aui-menu\.aui-chrome-item > \.aui-menu-trigger:has\(> :is\(\.aui-image, \.aui-label-has-icon\)\) \{ width: 48px; \}/);
     assert.match(css, new RegExp(trigger + String.raw` > \.aui-label-has-icon > \.aui-label-title \{[^}]*position: absolute;[^}]*clip-path: inset\(50%\);`));
 });
+
+// On a phone a window root view shorter than the screen sits in the middle of it, as iOS 27.2 places one (owner
+// 2026-12-16: center it as iOS does); one taller starts at the top (auto margins never go below zero), and a root view
+// that fills the screen on iOS grows to the container. All with no specificity, so a host page rule wins.
+test("on a phone a short window root view is centered and a filling one grows", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n:where\(\.aui-size-compact\):where\(:has\(> \.aui-window\)\) \{ display: flex; flex-direction: column; \}\n/);
+    assert.match(css, /\n:where\(\.aui-size-compact\) > :where\(\.aui-window\) \{ margin-block: auto; \}\n/);
+    assert.match(css, /\n:where\(\.aui-size-compact\) > :where\(\.aui-window\.aui-expands-h\) \{\n\s+flex: 1 0 auto;\n\s+margin-block: 0;\n\}/);
+    // A view that scrolls itself takes exactly the container's height and scrolls inside it, as on iOS.
+    assert.match(css, /\n:where\(\.aui-size-compact\) > :where\(\.aui-window:is\(\.aui-nav-stack, \.aui-nav-split, \.aui-tabview, \.aui-list, \.aui-form, \.aui-scroll, \.aui-table-scroll\)\) \{\n\s+flex: 1 1 auto;\n\s+min-height: 0;\n\s+margin-block: 0;\n\}/);
+    // In the app shell the stage keeps a tall window reachable from its top and the window centered across.
+    assert.match(css, /\n:where\(\.aui-size-compact\)\.aui-app-stage \{ justify-content: flex-start; align-items: center; \}\n/);
+    assert.doesNotMatch(css, /:where\(\.aui-size-regular\)[^{]*> :where\(\.aui-window\) \{ margin-block: auto; \}/);
+});
