@@ -301,7 +301,7 @@ test("on a phone an inset List's Sections are cards under a Form's headers, and 
     assert.match(css, new RegExp(String.raw`${rows(inset)} > \.aui-list-row\.aui-list-row-card-first \{ margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; \}`));
     assert.match(css, new RegExp(String.raw`${rows(inset)} > \.aui-list-row\.aui-list-row-headed \{ margin-top: 0; \}`));
     const plain = String.raw`\.aui-list-style-plain`;
-    assert.match(css, new RegExp(String.raw`${held(plain)} > \.aui-section-header\.aui-section-header \{[^}]*margin: 21px 0 0;\n\s+padding: 10\.33px 16px 8px;`));
+    assert.match(css, new RegExp(String.raw`${held(plain)} > \.aui-section-header\.aui-section-header \{[^}]*margin: 21px 0 0;\n\s+padding: 10\.33px 16px 9px;`));
     assert.match(css, new RegExp(String.raw`${rows(plain)} > \.aui-list-row\.aui-list-row-section-gap \{ margin-top: 0; \}`));
 });
 

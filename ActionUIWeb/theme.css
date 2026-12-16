@@ -2244,16 +2244,16 @@
     :is(.aui-list-row, .aui-list-row > .aui-decorated, :where(.aui-list-row > .aui-swipe-row) > .aui-swipe-content) > .aui-frame-box > .aui-divider { justify-self: var(--aui-frame-inline); align-self: stretch; width: 1px; height: auto; min-height: 10px; }
     :where(.aui-list-row > .aui-swipe-row) > .aui-swipe-content > .aui-frame-box:not([style^="width"], [style*=" width"], .aui-fill-width, .aui-expands-w, .aui-cap-width):has(> .aui-divider) { flex: none; }
     :is(.aui-list:not(.aui-list-style-sidebar), .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row:has(> .aui-form-disclosure) { padding-block: 0; }
-    /* A plain List's Section header (iOS 27.2: List.section_plain): the same text as an inset List's, on the List's
-       background, in a line 40.33 tall 21 below the row before (or the top), its baseline 12.67 above the next row; no
-       line under it. A Section with no header adds nothing between the rows (none of the desktop's gap). */
+    /* A plain List's Section header (iOS 27.2: List.section_plain, measured again 2026-12-16): the same text as an inset
+       List's, on the List's background, in a line 41.33 tall 21 below the row before (or the top), its baseline 13.67
+       above the next row; no line under it. A Section with no header adds nothing between the rows (none of the desktop's gap). */
     :is(.aui-list-style-plain, .aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row-section-gap { margin-top: 0; }
     :is(.aui-list-style-plain > .aui-list-rows, .aui-list-style-plain > .aui-list-rows > :where(.aui-list-rows)) > .aui-section-header.aui-section-header {
         display: block;
         min-height: 0;
         flex-shrink: 0;
         margin: 21px 0 0;
-        padding: 10.33px 16px 8px; /* a 22-point line's baseline is about 5 above its bottom */
+        padding: 10.33px 16px 9px; /* a 22-point line's baseline is about 5 above its bottom */
         border: none;
         color: var(--aui-foreground-style, var(--aui-secondary));
         font-size: 17px;
