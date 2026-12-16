@@ -78,8 +78,8 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 test("a pressed phone List row is gray as a selected one, without the separators beside it", () => {
     const row = block("/* A pressed row is as a selected one (iOS 27.2: Nav.rowPressProbe");
     const p = escape(pressedRow);
-    assert.match(row, new RegExp(String.raw`> \.aui-list-row:has\(> ${p}, > \.aui-swipe-row:not\(\.aui-swipe-dragging\) > \.aui-swipe-content > ${p}\) \{\n\s+background: var\(--aui-phone-row-selected\);\n\s+--aui-swipe-fill: var\(--aui-phone-row-selected\);\n\s+\}`));
-    assert.match(row, new RegExp(String.raw`> \.aui-list-row:is\(:has\(> ${p}, > \.aui-swipe-row:not\(\.aui-swipe-dragging\) > \.aui-swipe-content > ${p}\), :has\(\+ \.aui-list-row > ${p}, \+ \.aui-list-row > \.aui-swipe-row:not\(\.aui-swipe-dragging\) > \.aui-swipe-content > ${p}\)\)::after \{ display: none; \}`));
+    assert.match(row, new RegExp(String.raw`> \.aui-list-row:has\(> ${p}, > \.aui-swipe-row:not\(\.aui-swipe-dragging, \.aui-swipe-open\) > \.aui-swipe-content > ${p}\) \{\n\s+background: var\(--aui-phone-row-selected\);\n\s+--aui-swipe-fill: var\(--aui-phone-row-selected\);\n\s+\}`));
+    assert.match(row, new RegExp(String.raw`> \.aui-list-row:is\(:has\(> ${p}, > \.aui-swipe-row:not\(\.aui-swipe-dragging, \.aui-swipe-open\) > \.aui-swipe-content > ${p}\), :has\(\+ \.aui-list-row > ${p}, \+ \.aui-list-row > \.aui-swipe-row:not\(\.aui-swipe-dragging, \.aui-swipe-open\) > \.aui-swipe-content > ${p}\)\)::after \{ display: none; \}`));
 });
 
 test("a pressed phone Form row is gray across its card, rounded to the card corners", () => {

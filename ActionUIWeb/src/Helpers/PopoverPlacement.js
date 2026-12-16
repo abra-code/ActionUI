@@ -140,7 +140,8 @@ export function pressIsSwallowed() {
     return swallowedPress !== null;
 }
 
-function swallowPress(event) {
+// Also for a press that closes an open swipe row (SwipeActionsModifier.js).
+export function swallowPress(event) {
     if (event.auiPressTaken) return;
     event.auiPressTaken = true;
     const thisPress = {};

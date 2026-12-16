@@ -165,6 +165,120 @@ test("a touch drag with no click after it is ended by the next press, also one o
 test("a pressed phone List swipe row is gray only while it is not dragged", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     const rule = css.slice(css.indexOf("/* A pressed row is as a selected one (iOS 27.2: Nav.rowPressProbe"));
-    assert.equal(rule.slice(0, 2000).match(/> \.aui-swipe-row:not\(\.aui-swipe-dragging\) > \.aui-swipe-content > /g)?.length, 3);
+    assert.equal(rule.slice(0, 2000).match(/> \.aui-swipe-row:not\(\.aui-swipe-dragging, \.aui-swipe-open\) > \.aui-swipe-content > /g)?.length, 3);
     assert.equal(rule.slice(0, 2000).match(/> \.aui-swipe-row > \.aui-swipe-content > /g), null);
+});
+
+// A row with one trailing action, swiped open by a touch drag (the panel 80 wide in a 370 row).
+function openRow() {
+    const parts = wired({
+        properties: { text: "Row" },
+        swipeActions: [{ type: "Button", id: 4, properties: { title: "Delete", actionID: "row.delete" } }],
+    });
+    const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+    parts.trailingPanel.offsetWidth = 80;
+    parts.wrapped.offsetWidth = 370;
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 300 });
+    content.fire("pointermove", { pointerType: "touch", pointerId: 1, clientX: 200 });
+    content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 200 });
+    return { ...parts, content, open: () => parts.wrapped.classList.contains("aui-swipe-open") };
+}
+
+test("a swiped open row is marked open, and a press anywhere else closes it and goes no further", () => {
+    const { content, open, dom } = openRow();
+    assert.equal(open(), true);
+    assert.equal(content.style.transform, "translateX(-80px)");
+    const press = { pointerType: "touch", pointerId: 2, clientX: 100, target: makeElement("div"), stopped: false, prevented: false,
+        stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; } };
+    dom.fireDocument("pointerdown", press);
+    assert.equal(open(), false);
+    assert.equal(content.style.transform, "translateX(0px)");
+    assert.ok(press.stopped && press.prevented, "the press does nothing else (another row does not open its link)");
+});
+
+test("a tap on an open row closes it and its click goes no further; a drag on it still moves it", () => {
+    {
+        const { content, open, wrapped } = openRow();
+        content.fire("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 100, target: content });
+        content.fire("pointerup", { pointerType: "touch", pointerId: 2, clientX: 100 });
+        assert.equal(open(), false);
+        assert.equal(wrapped.classList.contains("aui-swipe-dragged"), true, "its click runs no row control");
+        let prevented = false;
+        content.fire("click", { detail: 1, preventDefault() { prevented = true; } });
+        assert.equal(prevented, true);
+    }
+    {
+        const { content, open } = openRow();
+        content.fire("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 200 });
+        content.fire("pointermove", { pointerType: "touch", pointerId: 2, clientX: 290 });
+        content.fire("pointerup", { pointerType: "touch", pointerId: 2, clientX: 290 });
+        assert.equal(open(), false, "dragged back shut");
+        assert.equal(content.style.transform, "translateX(0px)");
+    }
+});
+
+test("an action of an open row runs and closes the row", () => {
+    const { open, trailingPanel, dispatched, dom } = openRow();
+    dom.fireDocument("pointerdown", { pointerType: "touch", pointerId: 2, target: trailingPanel.children[0] });
+    assert.equal(open(), true, "a press on the action is its own");
+    trailingPanel.children[0].fire("click", { stopPropagation() {} });
+    assert.deepEqual(dispatched.map((args) => args.slice(0, 2)), [["row.delete", 4]]);
+    assert.equal(open(), false);
+    assert.equal(dom.documentListenerCount("pointerdown"), 0, "the closed row no longer listens");
+});
+
+test("a press stopped before the content of a row (it closed an open menu or row) does not move that row", () => {
+    const { content, wrapped } = openRow();
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 200, target: content });
+    content.fire("pointerup", { pointerType: "touch", pointerId: 2, clientX: 200 });
+    // The swallowed press sends no pointerdown here, only its moves, far from where the last press started.
+    content.fire("pointermove", { pointerType: "touch", pointerId: 3, clientX: 60 });
+    assert.equal(content.style.transform, "translateX(0px)");
+    assert.equal(wrapped.classList.contains("aui-swipe-dragging"), false);
+});
+
+test("a right press on an open row closes it, so the context menu it opens takes the next press", () => {
+    const { content, open, dom } = openRow();
+    content.fire("pointerdown", { pointerType: "mouse", pointerId: 1, button: 2, clientX: 100 });
+    assert.equal(open(), false);
+    assert.equal(dom.documentListenerCount("pointerdown"), 1, "only the end of the opening drag listens");
+});
+
+test("an open row taken out of the page stops listening at the next press, and the press goes on", () => {
+    const { wrapped, open, dom } = openRow();
+    wrapped.isConnected = false;
+    const press = { pointerType: "touch", pointerId: 2, clientX: 100, target: makeElement("div"), stopped: false,
+        stopPropagation() { this.stopped = true; }, preventDefault() {} };
+    dom.fireDocument("pointerdown", press);
+    assert.equal(open(), false);
+    assert.equal(press.stopped, false);
+    assert.equal(dom.documentListenerCount("pointerdown"), 0);
+});
+
+test("a press on another swipe row closes the open one and goes on to that row, which can swipe but runs nothing on a tap", () => {
+    const a = openRow();
+    const b = openRow();
+    b.content.fire("pointerdown", { pointerType: "touch", pointerId: 9, clientX: 200, target: b.content });
+    b.content.fire("pointermove", { pointerType: "touch", pointerId: 9, clientX: 290 });
+    b.content.fire("pointerup", { pointerType: "touch", pointerId: 9, clientX: 290 });
+    assert.equal(b.open(), false, "b closed again by a drag back");
+    assert.equal(a.open(), true);
+    // A press on the content of b while a is open: the document sees it first.
+    const press = { pointerType: "touch", pointerId: 2, clientX: 300, target: b.content, stopped: false,
+        stopPropagation() { this.stopped = true; }, preventDefault() {} };
+    a.dom.fireDocument("pointerdown", press);
+    assert.equal(a.open(), false);
+    assert.equal(press.stopped, false, "the press goes on to b");
+    assert.equal(press.auiClosedSwipeRow, true);
+    b.content.fire("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 300, auiClosedSwipeRow: true });
+    assert.equal(b.wrapped.classList.contains("aui-swipe-dragged"), true, "no gray, and no row control runs");
+    b.content.fire("pointerup", { pointerType: "touch", pointerId: 2, clientX: 300 });
+    let prevented = false;
+    b.content.fire("click", { detail: 1, preventDefault() { prevented = true; } });
+    assert.equal(prevented, true, "a tap runs nothing");
+    // The same press can swipe b open.
+    b.content.fire("pointerdown", { pointerType: "touch", pointerId: 3, clientX: 300, auiClosedSwipeRow: true });
+    b.content.fire("pointermove", { pointerType: "touch", pointerId: 3, clientX: 200 });
+    b.content.fire("pointerup", { pointerType: "touch", pointerId: 3, clientX: 200 });
+    assert.equal(b.open(), true);
 });

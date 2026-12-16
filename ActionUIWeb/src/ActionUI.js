@@ -170,6 +170,8 @@ function heldTouchControl(node) {
     const control = node?.closest?.("button");
     if (!control || control.disabled || control.classList.contains("aui-stepper-button")) return null;
     if (control.closest(".aui-context-menu-host") !== null) return null;
+    // A touch on an open swipe row closes it and does nothing else (SwipeActionsModifier.js).
+    if (control.closest(".aui-swipe-open") !== null) return null;
     return control.closest(".aui-window, .aui-window-overlays") !== null ? control : null;
 }
 
@@ -200,6 +202,8 @@ export function followHeldTouch(event) {
     }
     heldTouch = null;
     if (event.type !== "touchend" || !touch || pressIsSwallowed()) return;
+    // A swipe row that this touch dragged, closed, or that it pressed to close another open row (SwipeActionsModifier.js).
+    if (held.control.closest?.(".aui-swipe-dragged")) return;
     if (Math.hypot(touch.clientX - held.x, touch.clientY - held.y) > HELD_TOUCH_SLOP) return;
     if (lastScrollTime >= held.time) return; // something scrolled under the touch
     const pending = { control: held.control };
@@ -276,9 +280,8 @@ function restingSwipeRow(content) {
     const wrapper = content.parentNode;
     const row = wrapper?.parentNode;
     if (!wrapper?.classList?.contains("aui-swipe-row") || !row?.classList?.contains("aui-list-row")) return null;
-    if (content.children.length !== 1 || wrapper.classList.contains("aui-swipe-dragged")) return null;
-    const offset = content.style?.transform ?? "";
-    return offset === "" || offset === "translateX(0px)" ? row : null;
+    if (content.children.length !== 1) return null;
+    return wrapper.classList.contains("aui-swipe-dragged") || wrapper.classList.contains("aui-swipe-open") ? null : row;
 }
 
 export function passRowClickToControl(event) {

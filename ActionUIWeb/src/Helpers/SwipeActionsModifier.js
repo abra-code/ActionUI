@@ -20,6 +20,7 @@
 
 import { selectLabelIcon, labelIcon } from "./SymbolIcon.js";
 import { resolveColor } from "../Common/ModifierResolver.js";
+import { swallowPress } from "./PopoverPlacement.js";
 
 const FULL_SWIPE_FRACTION = 0.5;  // drag past this fraction of the row width fires the first button
 const DRAG_SLOP = 6;              // px before a press is treated as a swipe (not a click)
@@ -99,7 +100,27 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
     let currentOffset = 0;
     const setOffset = (x) => { currentOffset = x; content.style.transform = `translateX(${x}px)`; };
     const animateTo = (x) => { content.style.transition = "transform 0.2s ease"; setOffset(x); };
-    const close = () => animateTo(0);
+    // An open row (its actions showing) is marked, and while it is open a press anywhere else closes it and does nothing
+    // else, as on iOS (Nav.swipeOpenProbe: a tap on another row closes the open one and does not open its link). A press
+    // on the row itself is its own: a drag moves it, a tap closes it (below). A press on an action runs the action.
+    // A press on another swipe row goes on to that row, marked: it can swipe that row in the same gesture, as on iOS
+    // (Nav.swipeOpen2Probe), and a tap there runs nothing.
+    const doc = wrapper.ownerDocument ?? document;
+    const onPressElsewhere = (event) => {
+        if (wrapper.contains(event.target)) return;
+        if (event.target?.closest?.(".aui-swipe-content")) event.auiClosedSwipeRow = true;
+        // A row taken out of the page while open (its list rebuilt) only stops listening: no open row is in sight.
+        else if (wrapper.isConnected !== false) swallowPress(event);
+        settle(0);
+    };
+    const settle = (x) => {
+        animateTo(x);
+        const open = x !== 0;
+        wrapper.classList.toggle("aui-swipe-open", open);
+        if (open) doc.addEventListener("pointerdown", onPressElsewhere, true);
+        else doc.removeEventListener("pointerdown", onPressElsewhere, true);
+    };
+    const close = () => settle(0);
 
     const leadingPanel = buildPanel(leading, "leading", ctx, close);
     const trailingPanel = buildPanel(trailing, "trailing", ctx, close);
@@ -118,12 +139,11 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
     // Pointer drag: translate the content layer, then settle on release. Pointer Events
     // cover mouse + touch; `touch-action: pan-y` (CSS) lets vertical list scroll through
     // while we own the horizontal axis.
-    let startX = 0, baseOffset = 0, dragging = false, draggedThisGesture = false;
+    let startX = 0, baseOffset = 0, pressing = false, dragging = false, draggedThisGesture = false, pressedOpen = false;
     let leadW = 0, trailW = 0, rowW = 0;
     // The next press anywhere ends a drag. A press on the row outside the swipe content never reaches the content, and
     // Mobile Safari sends no click after a swipe: left set, the row would ignore taps on its padding, and the content
     // would swallow the next click, the one ActionUI.js passes to the row control included.
-    const doc = wrapper.ownerDocument ?? document;
     const endDrag = () => {
         doc.removeEventListener("pointerdown", endDrag, true);
         wrapper.classList.remove("aui-swipe-dragged");
@@ -131,13 +151,25 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
     };
 
     content.addEventListener("pointerdown", (event) => {
-        if (event.pointerType === "mouse" && event.button !== 0) return;
+        if (event.pointerType === "mouse" && event.button !== 0) {
+            // A right press on an open row closes it too, so a context menu it opens takes the next press.
+            if (wrapper.classList.contains("aui-swipe-open")) close();
+            return;
+        }
+        pressing = true;
         startX = event.clientX;
         baseOffset = currentOffset;
         dragging = false;
         draggedThisGesture = false;
+        pressedOpen = wrapper.classList.contains("aui-swipe-open");
         // A drag that ended without pointerup or pointercancel (the capture lost) must not keep the row unpressed.
         wrapper.classList.remove("aui-swipe-dragging", "aui-swipe-dragged");
+        // A press that closed another open row: its click runs nothing here, and the row does not turn gray.
+        if (event.auiClosedSwipeRow) {
+            draggedThisGesture = true;
+            wrapper.classList.add("aui-swipe-dragged");
+            doc.addEventListener("pointerdown", endDrag, true);
+        }
         // Set inline/stacked from the row height first, then measure (the layout changes the
         // panel widths), all before the actions are revealed by the drag.
         applyLayout();
@@ -148,6 +180,9 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
     });
 
     content.addEventListener("pointermove", (event) => {
+        // Only a press that started here moves the row: one stopped before it got here (it closed another open row)
+        // still sends its moves to this content.
+        if (!pressing) return;
         if (event.pointerType === "mouse" && (event.buttons & 1) === 0) return;
         const dx = event.clientX - startX;
         if (!dragging && Math.abs(dx) < DRAG_SLOP) return;
@@ -163,7 +198,19 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
 
     const onUp = (event) => {
         content.releasePointerCapture?.(event.pointerId);
-        if (!dragging) return; // a tap, not a swipe - leave the row as-is
+        const tappedOpen = pressing && pressedOpen;
+        pressing = false;
+        pressedOpen = false;
+        if (!dragging) {
+            // A tap on an open row closes it and does nothing else, as on iOS: its click belongs to the swipe.
+            if (tappedOpen) {
+                close();
+                draggedThisGesture = true;
+                wrapper.classList.add("aui-swipe-dragged");
+                doc.addEventListener("pointerdown", endDrag, true);
+            }
+            return; // a tap on a closed row, not a swipe - leave the row as-is
+        }
         dragging = false;
         wrapper.classList.remove("aui-swipe-dragging");
         // Until the next press: the click that may follow a drag runs no row control (ActionUI.js).
@@ -174,7 +221,7 @@ export function wrapWithSwipeActions(node, element, properties, ctx) {
         });
         if (which === "leadingFirst") fire(leading[0]);
         else if (which === "trailingFirst") fire(trailing[0]);
-        animateTo(target);
+        settle(target);
     };
     content.addEventListener("pointerup", onUp);
     content.addEventListener("pointercancel", onUp);

@@ -174,10 +174,10 @@ test("a click on the padding of a phone swipe row, or beside its Button, goes to
 test("a click on a phone swipe row is left alone when the row is open or was just dragged, or holds more than the control", () => {
     {
         const parts = phoneSwipeRow(button("aui-nav-link"));
-        parts.content.style.transform = "translateX(-80px)";
+        parts.wrapper.classList.add("aui-swipe-open");
         clickOn(parts.row, parts.row);
         assert.equal(parts.clicks(), 0, "open");
-        parts.content.style.transform = "translateX(0px)";
+        parts.wrapper.classList.remove("aui-swipe-open");
         clickOn(parts.row, parts.row);
         assert.equal(parts.clicks(), 1, "closed again");
     }
@@ -214,7 +214,7 @@ test("a click on a phone swipe row with the point on its Button is left alone wh
     {
         const control = button("aui-nav-link");
         const parts = phoneSwipeRow(control);
-        parts.content.style.transform = "translateX(80px)";
+        parts.wrapper.classList.add("aui-swipe-open");
         clickOn(parts.row, control);
         assert.equal(parts.clicks(), 0, "open");
     }
@@ -227,5 +227,5 @@ test("a click on a phone swipe row with the point on its Button is left alone wh
 });
 
 test("a touched phone swipe row with a lone row control turns gray, not while dragged or on an open action", () => {
-    assert.match(css, /> \.aui-list-row:active:has\(> \.aui-swipe-row:not\(\.aui-swipe-dragging, \.aui-swipe-dragged\) > \.aui-swipe-content > :is\(\.aui-button:is\(\.aui-button-default, \.aui-button-automatic\), \.aui-nav-link\):only-child:not\(:disabled\)\):not\(:has\(\.aui-swipe-actions:active\)\) \{\n        background: var\(--aui-phone-row-selected\);/);
+    assert.match(css, /> \.aui-list-row:active:has\(> \.aui-swipe-row:not\(\.aui-swipe-dragging, \.aui-swipe-dragged, \.aui-swipe-open\) > \.aui-swipe-content > :is\(\.aui-button:is\(\.aui-button-default, \.aui-button-automatic\), \.aui-nav-link\):only-child:not\(:disabled\)\):not\(:has\(\.aui-swipe-actions:active\)\) \{\n        background: var\(--aui-phone-row-selected\);/);
 });

@@ -215,3 +215,23 @@ test("any click of the browser in the wait ends it, wherever it lands; a script 
         assert.equal(clicks(), 1);
     });
 });
+
+test("a touch on a swipe row that is open, or that its release closed or marked, clicks nothing", () => {
+    withTimers(() => {
+        const { row, control, clicks } = phoneButton();
+        row.classList.add("aui-swipe-open");
+        followHeldTouch(touch("touchstart", control));
+        followHeldTouch(touch("touchend", control));
+        mock.timers.tick(1000);
+        assert.equal(clicks(), 0, "open at the start of the touch");
+    });
+    withTimers(() => {
+        const { row, control, clicks } = phoneButton();
+        followHeldTouch(touch("touchstart", control));
+        // The release closed the row, or the press closed another open row (SwipeActionsModifier.js).
+        row.classList.add("aui-swipe-dragged");
+        followHeldTouch(touch("touchend", control));
+        mock.timers.tick(1000);
+        assert.equal(clicks(), 0, "marked by the end of the touch");
+    });
+});
