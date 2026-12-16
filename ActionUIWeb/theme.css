@@ -2151,8 +2151,8 @@
    tall with its content 20 in, 15 from top and bottom and centered, 1-point separators from the content's leading edge
    to 20 before the card's trailing edge (the separators measured on iOS 27.2 on the iPhone 18 Pro, the reference:
    List.disclosureProbe; the iPhone 17 Pro puts the content and the separators' ends 16 in). The
-   insetGrouped and grouped styles look so too; an inset List has no card (below), a plain List has full-width rows, and
-   a sidebar keeps its own.
+   insetGrouped and grouped styles look so too, and so does a sidebar List, as on iOS 27.2 (List.js takes its class off on
+   a phone); an inset List has no card (below), and a plain List has full-width rows.
    A row keeps its height and the List scrolls. A DisclosureGroup row draws its title and children as rows of their own,
    as in a Form (List.js marks it). A phone row draws its content even off screen (content-visibility visible, not the
    desktop's auto): in WebKit, after a switch to the desktop, a row that had skipped its content showed none. */

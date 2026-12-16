@@ -219,7 +219,12 @@ register("List", {
         node.className = "aui-list";
         if (typeof properties.listStyle === "string") {
             node.dataset.auiListStyle = properties.listStyle;
-            node.classList.add(`aui-list-style-${properties.listStyle}`);
+            if (properties.listStyle === "sidebar") {
+                applySidebarStyle(node);
+                watchSizeClassForSidebars();
+            } else {
+                node.classList.add(`aui-list-style-${properties.listStyle}`);
+            }
         }
         // The list owns its actionID semantics (selection), so it opts out of the
         // generic click→dispatch handler in applyViewModifiers.
@@ -821,6 +826,21 @@ function phoneSubrowSelected(row, id, properties) {
         }
     }
     return null;
+}
+
+// A sidebar List takes the look of a macOS sidebar on a desktop only. On a phone iOS 27.2 draws it in the default style
+// (the List.styling demo: a card on the grouped background, rows 52 tall, the icons in the accent color), so there it
+// has no style class and the phone List rules apply as to a List with no style. It follows a change of the size class.
+function applySidebarStyle(node) {
+    node.classList.toggle("aui-list-style-sidebar", !isCompactWidth());
+}
+let watchingSidebars = false;
+function watchSizeClassForSidebars() {
+    if (watchingSidebars) return;
+    watchingSidebars = true;
+    onCompactWidthChange(() => {
+        for (const list of document.querySelectorAll?.(".aui-list[data-aui-list-style=\"sidebar\"]") ?? []) applySidebarStyle(list);
+    });
 }
 
 // A change of the size class moves the highlight between a List's row and a row inside it.
