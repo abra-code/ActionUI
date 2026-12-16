@@ -228,9 +228,12 @@ extension View: ActionUISwiftUIRenderer {
             }
         }
 
-        // Use tint with resolveShapeStyle
+        // Use tint with resolveShapeStyle. A tint of "tint" is the tint itself: SwiftUI resolves .tint(.tint) through
+        // itself until the stack overflows (iOS 27.2), so the view keeps the tint it inherits, as on the web.
         if let tint = mods.tint {
-            if let style = ColorHelper.resolveShapeStyle(tint) {
+            if case .style(.tint)? = ShapeStyleSpec.parse(tint) {
+                // Nothing to apply.
+            } else if let style = ColorHelper.resolveShapeStyle(tint) {
                 modifiedView = modifiedView.tint(style)
             } else if !tint.isEmpty {
                 logger.log("Unknown color \"\(tint)\"", .warning)
