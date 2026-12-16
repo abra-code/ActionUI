@@ -58,6 +58,7 @@ import "./Views/Picker.js";
 import "./Views/ProgressView.js";
 import "./Views/DatePicker.js";
 import "./Views/ColorPicker.js";
+import "./Views/ControlGroup.js";
 import "./Views/ScrollView.js";
 import "./Views/ScrollViewReader.js";
 import "./Views/LazyVStack.js";

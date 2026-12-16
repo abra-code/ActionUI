@@ -3973,6 +3973,86 @@
     :where(.aui-size-compact) .aui-stepper-increment { border-inline-start: none; }
 }
 
+/* ---- ControlGroup ---- */
+
+/* The controls of a group side by side in one bezel, drawn plain (ControlGroup.js). Desktop, as macOS 27 draws it:
+   the group hugs its controls in the look of a bordered Button, 24 tall; each control is its title and 12 on each
+   side, with a line 14 tall between controls. */
+.aui-controlgroup {
+    display: inline-flex;
+    align-items: stretch;
+    flex: none;
+    min-height: 24px;
+    color: var(--aui-color-primary);
+    background: var(--aui-control-background);
+    border: 1px solid var(--aui-control-border);
+    border-radius: var(--aui-control-radius);
+    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.1);
+    --aui-controlgroup-line: color-mix(in srgb, currentColor 24%, transparent);
+}
+/* A padding on a control is not drawn inside a group, as on macOS (the frame box sets it inline). */
+.aui-controlgroup > .aui-frame-box { padding: 0 !important; }
+/* The color alone, not the background image: a Button right in the group carries the line before it (below). */
+.aui-controlgroup.aui-controlgroup :is(.aui-button, .aui-menu-trigger) {
+    color: inherit;
+    background-color: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0 12px;
+    min-height: 0;
+    height: 100%;
+}
+/* A Button right in the group stretches to its height (a height of 100% of the group, which sets only a minimum,
+   would leave it its title tall at the top), and a disabled one fades its title, not the line it carries. */
+.aui-controlgroup.aui-controlgroup > .aui-button { height: auto; }
+.aui-controlgroup.aui-controlgroup > .aui-button:disabled { opacity: 1; }
+.aui-controlgroup.aui-controlgroup > .aui-button:disabled > * { opacity: 0.4; }
+/* The plain look takes the shadow off, so a focused control draws its focus ring again. */
+.aui-controlgroup.aui-controlgroup :is(.aui-button, .aui-menu-trigger):focus-visible { box-shadow: var(--aui-focus-ring); }
+.aui-controlgroup > :is(.aui-menu, .aui-frame-box), .aui-controlgroup > .aui-frame-box > .aui-menu { display: flex; }
+/* A Menu behind a frame box takes the full height of its share too, so the whole share opens it. */
+.aui-controlgroup > .aui-frame-box > .aui-menu { align-self: stretch; }
+/* A Menu in a group ends in a down chevron 9 x 5 in the title color, 4.5 after its title, with 13.5 after it (macOS 27:
+   "Options" is 85 wide there, against 94 for a Menu alone with its caret 20 after the title). */
+.aui-controlgroup.aui-controlgroup .aui-menu-trigger { gap: 4.5px; padding-inline-end: 13.5px; }
+.aui-controlgroup .aui-menu-caret {
+    flex-shrink: 0;
+    width: 9px;
+    height: 5px;
+    font-size: 0;
+    opacity: 1;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 5'><path d='M0.75 0.75l3.75 3.5 3.75-3.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
+    mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 5'><path d='M0.75 0.75l3.75 3.5 3.75-3.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
+}
+.aui-controlgroup > :not(:first-child) {
+    background: linear-gradient(var(--aui-controlgroup-line), var(--aui-controlgroup-line)) 0 50% / 1px 14px no-repeat;
+}
+.aui-controlgroup:dir(rtl) > :not(:first-child) { background-position: 100% 50%; }
+/* Phone, as iOS 27.2 draws it (the ControlGroup demo): a capsule 32 tall in the tertiary fill that fills the width,
+   the controls sharing it evenly in the label color, with no lines and no menu chevron. */
+:where(.aui-size-compact) {
+    .aui-controlgroup.aui-controlgroup {
+        display: flex;
+        height: 32px;
+        min-height: 0;
+        border: 0;
+        border-radius: 16px;
+        box-shadow: none;
+        background: var(--aui-fill-tertiary);
+        > * { flex: 1 1 0; min-width: 0; background: none; }
+        > .aui-frame-box > .aui-menu { flex: 1 1 auto; }
+        /* Each share keeps 8 on either side of its title. The padding sits on the share itself (a Button right in the
+           group, or the Menu or frame box around a control), so every share starts from the same base and they stay
+           even: a padded Button beside a bare Menu took 16 more (104.5 and 88.5 in 402). */
+        :is(.aui-button, .aui-menu-trigger) { width: 100%; justify-content: center; padding: 0; }
+        > .aui-button { padding: 0 8px; }
+        > :is(.aui-menu, .aui-frame-box) { padding-inline: 8px !important; }
+        .aui-menu-caret { display: none; }
+    }
+}
+
 /* ---- TextField ---- */
 
 /* SecureField shares TextField's box; it differs only in type="password".
