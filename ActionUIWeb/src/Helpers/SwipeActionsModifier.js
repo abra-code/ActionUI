@@ -317,7 +317,11 @@ function buildPanel(buttons, edge, ctx, close) {
     if (buttons.length === 0) return null;
     const panel = document.createElement("div");
     panel.className = `aui-swipe-actions aui-swipe-actions-${edge}`;
-    for (const button of buttons) panel.appendChild(buildSwipeButton(button, ctx, close));
+    // The first action sits at the edge on either side (iOS 27.2: Nav.swipeMixedProbe, trailing "Delete" then "Flag"
+    // shows Flag, Delete from left to right), so a trailing panel lists its actions from the last. A full swipe fires
+    // the first action of the list, not of the panel.
+    const ordered = edge === "trailing" ? [...buttons].reverse() : buttons;
+    for (const button of ordered) panel.appendChild(buildSwipeButton(button, ctx, close));
     return panel;
 }
 

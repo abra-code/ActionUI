@@ -169,6 +169,31 @@ test("a pressed phone List swipe row is gray only while it is not dragged", () =
     assert.equal(rule.slice(0, 2000).match(/> \.aui-swipe-row > \.aui-swipe-content > /g), null);
 });
 
+// iOS 27.2 (Nav.swipeMixedProbe): the first action sits at the edge on either side, so trailing "Delete" then "Flag"
+// show Flag, Delete from left to right; a full swipe still fires the first one, Delete.
+test("the first swipe action sits at the edge on either side, and a full swipe fires it", () => {
+    const parts = wired({
+        properties: { text: "Row" },
+        swipeActions: [
+            { type: "Button", id: 4, properties: { title: "Delete", actionID: "row.delete" } },
+            { type: "Button", id: 5, properties: { title: "Flag", actionID: "row.flag" } },
+            { type: "Button", id: 6, properties: { title: "Pin", edge: "leading", actionID: "row.pin" } },
+            { type: "Button", id: 7, properties: { title: "Mark", edge: "leading", actionID: "row.mark" } },
+        ],
+    });
+    const titles = (panel) => panel.children.map((action) => action.children.find((c) => c.className === "aui-swipe-action-title")?.textContent);
+    assert.deepEqual(titles(parts.trailingPanel), ["Flag", "Delete"]);
+    assert.deepEqual(titles(parts.leadingPanel), ["Pin", "Mark"]);
+    const content = parts.wrapped.children.find((c) => c.className.includes("aui-swipe-content"));
+    parts.trailingPanel.offsetWidth = 160;
+    parts.leadingPanel.offsetWidth = 160;
+    parts.wrapped.offsetWidth = 370;
+    content.fire("pointerdown", { pointerType: "touch", pointerId: 1, clientX: 350 });
+    content.fire("pointermove", { pointerType: "touch", pointerId: 1, clientX: 50 });
+    content.fire("pointerup", { pointerType: "touch", pointerId: 1, clientX: 50 });
+    assert.equal(parts.dispatched[0]?.[0], "row.delete");
+});
+
 // A row with one trailing action, swiped open by a touch drag (the panel 80 wide in a 370 row).
 function openRow() {
     const parts = wired({
