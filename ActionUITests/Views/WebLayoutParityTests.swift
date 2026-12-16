@@ -158,7 +158,30 @@ final class WebLayoutParityTests: XCTestCase {
         window?.orderOut(nil)
         window = nil
         files = nil
+        Self.restoreScrollerStyle()
         try await super.tearDown()
+    }
+
+    /// Overlay scrollbars, which take no width, for the web views of these tests: as on iOS, and as on a Mac with a
+    /// trackpad. A Mac with no trackpad (the CI runner) shows classic scrollbars, and a Form that scrolls loses 17 points
+    /// of width to one (a full-width row 211 wide where iOS draws it 228). The setting goes in the argument domain of
+    /// this process only, which WebKit reads when a web view is made, and tearDown puts back what was there.
+    private static let scrollerKey = "AppleShowScrollBars"
+    private static var savedArguments: [String: Any]?
+
+    private static func useOverlayScrollers() {
+        let defaults = UserDefaults.standard
+        let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        if savedArguments == nil { savedArguments = arguments }
+        var overlay = arguments
+        overlay[scrollerKey] = "WhenScrolling"
+        defaults.setVolatileDomain(overlay, forName: UserDefaults.argumentDomain)
+    }
+
+    private static func restoreScrollerStyle() {
+        guard let saved = savedArguments else { return }
+        UserDefaults.standard.setVolatileDomain(saved, forName: UserDefaults.argumentDomain)
+        savedArguments = nil
     }
 
     /// A web view showing the harness page, ready to render.
@@ -167,6 +190,7 @@ final class WebLayoutParityTests: XCTestCase {
         self.files = files
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(files, forURLScheme: WebFiles.scheme)
+        Self.useOverlayScrollers()
         let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 1200, height: 800), configuration: configuration)
         let window = NSWindow(contentRect: webView.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = webView
