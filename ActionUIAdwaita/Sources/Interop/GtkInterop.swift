@@ -38,6 +38,8 @@ package typealias WidgetPointer = UnsafeMutablePointer<GtkWidget>
 
 /// G_FILE_TEST_IS_REGULAR
 package let fileTestIsRegular = GFileTest(rawValue: 1 << 0)
+/// G_FILE_TEST_IS_DIR
+package let fileTestIsDirectory = GFileTest(rawValue: 1 << 2)
 /// G_APPLICATION_NON_UNIQUE
 package let applicationNonUnique = GApplicationFlags(rawValue: 1 << 5)
 /// G_LOG_LEVEL_CRITICAL

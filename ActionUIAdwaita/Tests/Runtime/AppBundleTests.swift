@@ -1,8 +1,9 @@
 // Tests/Runtime/AppBundleTests.swift
 /*
  Tests for resource lookup on Linux (AppBundle): the running program's folder as the bundle,
- whatever its name; a LoadableView name found beside the window's ActionUI JSON, beside the file an
- enclosing LoadableView loaded, and in the bundle; Image resourceName found in the bundle and
+ whatever its name, or Contents/Resources for a program in Contents/Linux of the macOS layout; a
+ LoadableView name found beside the window's ActionUI JSON, beside the file an enclosing LoadableView
+ loaded, and in the bundle; Image resourceName found in the bundle and
  assetName in its Assets folder, not at its top level; the bundle's Info.plist read (flat, or in the macOS Contents layout), with its icon found in the resources,
  its version and its copyright line.
 */
@@ -65,6 +66,31 @@ final class AppBundleTests: XCTestCase {
     func testTheBundleIsTheRunningProgramsFolder() {
         let program = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent().path
         XCTAssertEqual(AppBundle.defaultFolder(), program, "whatever the folder is named")
+    }
+
+    func testAProgramInContentsLinuxTakesContentsResources() throws {
+        let contents = try folder() + "/Contents"
+        for sub in ["Linux", "Resources"] {
+            try FileManager.default.createDirectory(atPath: contents + "/" + sub, withIntermediateDirectories: true)
+        }
+        XCTAssertEqual(AppBundle.resourceFolder(forProgramIn: contents + "/Linux"), contents + "/Resources")
+        XCTAssertEqual(AppBundle.resourceFolder(forProgramIn: contents + "/Linux/"), contents + "/Resources", "a trailing slash")
+    }
+
+    func testAProgramInContentsLinuxWithNoResourcesFolderKeepsItsOwn() throws {
+        let contents = try folder() + "/Contents"
+        try FileManager.default.createDirectory(atPath: contents + "/Linux", withIntermediateDirectories: true)
+        XCTAssertEqual(AppBundle.resourceFolder(forProgramIn: contents + "/Linux"), contents + "/Linux", "no Contents/Resources")
+        try write("", "Resources", in: contents)
+        XCTAssertEqual(AppBundle.resourceFolder(forProgramIn: contents + "/Linux"), contents + "/Linux", "Resources is a file")
+    }
+
+    func testAFlatBundleOrALinuxFolderElsewhereKeepsTheProgramsFolder() throws {
+        let bundle = try folder()
+        try FileManager.default.createDirectory(atPath: bundle + "/Resources", withIntermediateDirectories: true)
+        XCTAssertEqual(AppBundle.resourceFolder(forProgramIn: bundle), bundle, "the flat layout")
+        try FileManager.default.createDirectory(atPath: bundle + "/Linux", withIntermediateDirectories: true)
+        XCTAssertEqual(AppBundle.resourceFolder(forProgramIn: bundle + "/Linux"), bundle + "/Linux", "a Linux folder not in Contents")
     }
 
     func testALoadableViewNameIsFoundBesideTheWindowsJSON() throws {

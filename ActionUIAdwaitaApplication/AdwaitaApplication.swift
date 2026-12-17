@@ -33,8 +33,9 @@
  - A WindowGroup in ActionUI JSON (a SwiftUI app's window scene on Apple): its content is the window's
    content, its title the window's, and its commands join the primary menu (windowGroup) when
    the JSON is the app's own: JSON the host passes, or a file in its resource folder (the folder
-   the host set, else the program's folder). If the host set a resource folder, a file opened from
-   the program's folder is not the app's own (WindowAddress). On
+   the host set, else the program's resource folder, AppBundle.defaultFolder). If the host set a
+   resource folder, a file opened from the program's resource folder is not the app's own
+   (WindowAddress). On
    Apple JSON cannot add menu commands at all (an app's scenes are compiled in), so the
    commands of JSON from an address or from a file elsewhere are dropped with a warning:
    they would add items and shortcuts to every window for the life of the process. A group's
@@ -168,7 +169,8 @@ public final class AdwaitaApplication {
         // The app's folders are named after it (ActionUIAppServices).
         didSet { AppPlaces.applicationID = applicationID }
     }
-    /// The folder of the app's resources (AppBundle): the running program's folder unless set (a
+    /// The folder of the app's resources (AppBundle): unless set, the running program's folder, or
+    /// `Contents/Resources` when the program is in `Contents/Linux` of the macOS layout (a
     /// host whose program is not in its bundle, such as python3, sets its own; nil: back to the
     /// program's, ActionUIResourceFolder). LoadableView names and Image resourceName and assetName
     /// are looked up there.

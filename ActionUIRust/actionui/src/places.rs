@@ -8,8 +8,9 @@ use crate::error::{Error, Result};
 use crate::ffi;
 
 /// The folder of the app's resources: the one [`crate::App::set_resource_folder`] set, else the app
-/// bundle's (on Linux the program's folder; on Windows its Resources folder when it has one, else its
-/// folder). A guest on a phone reads its bundled files from here.
+/// bundle's (on Linux the program's folder, or Contents/Resources for a program in Contents/Linux; on
+/// Windows its Resources folder when it has one, else its folder). A guest on a phone reads its bundled
+/// files from here.
 pub fn resource_folder() -> Result<PathBuf> {
     match unsafe { ffi::take_string(sys::actionUIAppGetResourceFolder()) } {
         Some(path) => Ok(PathBuf::from(path)),
@@ -30,7 +31,7 @@ pub fn data_folder() -> Result<PathBuf> {
 
 /// The bytes of a file among the app's resources, by its name with its extension ("stations.txt"): on Apple
 /// systems the resource folder, then the app bundle; on Linux the resource folder (the one the app set, else the
-/// program's folder); on Windows the one the app set alone, else the program's Resources folder, then its folder;
+/// program's folder, or Contents/Resources for a program in Contents/Linux); on Windows the one the app set alone, else the program's Resources folder, then its folder;
 /// on Android the resource folder when the app set one, then the app's assets/ folder, where Android keeps the
 /// files an app bundles. A name with "/" is refused (on Windows also one with "\" or ":", or a device's name). Any thread.
 pub fn read_resource(name: &str) -> Result<Vec<u8>> {

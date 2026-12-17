@@ -6,7 +6,11 @@
  required.
  The bundle is the folder of the running program, unless the host names another
  (ActionUIResourceFolder: a development build pointing at its sources, a Python host, whose
- program is python3).
+ program is python3). An app may instead have the macOS bundle layout, one folder for both
+ systems: the program in `Contents/Linux`, the resources in `Contents/Resources`. A program
+ running from `Contents/Linux` beside a `Contents/Resources` folder takes that folder as the
+ bundle, as Apple's main bundle gives its resources, so the resources are found and trusted
+ without the host naming them.
 
  - LoadableView `name`: a file of that name in the folder of the JSON holding the
    LoadableView (the file an enclosing LoadableView loaded, else the window's JSON), then in
@@ -36,7 +40,7 @@ import Glibc
 @MainActor
 package enum AppBundle {
     /// The folder resources are looked up in: the host's (ActionUIResourceFolder), else the running
-    /// program's folder; nil only when neither is known.
+    /// program's (defaultFolder); nil only when neither is known.
     package static var folder: String? { ActionUIResourceFolder.path ?? programFolder }
     private static let programFolder = defaultFolder()
 
@@ -48,15 +52,28 @@ package enum AppBundle {
     /// The name of the assets folder in the bundle's folder.
     static let assetsName = "Assets"
 
-    /// The running program's folder (nil only when it cannot be found). Any thread: the app layer's
-    /// actionUIAppGetResourceFolder reads it.
+    /// The running program's resource folder (resourceFolder(forProgramIn:)): its folder, or the
+    /// bundle's `Contents/Resources` in the macOS layout; nil only when the program's folder cannot be
+    /// found. Any thread: the app layer's actionUIAppGetResourceFolder reads it.
     package nonisolated static func defaultFolder() -> String? {
         var buffer = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
         let length = readlink("/proc/self/exe", &buffer, buffer.count - 1)
         guard length > 0 else { return nil }
         let path = String(decoding: buffer[0..<length].map { UInt8(bitPattern: $0) }, as: UTF8.self)
         let folder = URL(fileURLWithPath: path).deletingLastPathComponent()
-        return folder.path
+        return resourceFolder(forProgramIn: folder.path)
+    }
+
+    /// The resource folder of a program in `programFolder`: for a folder that is `Contents/Linux` of
+    /// the macOS layout, with a `Contents/Resources` folder beside it, that folder; else (the flat
+    /// layout, or a `Linux` folder that is not in such a bundle) the program's folder itself. Any
+    /// thread.
+    package nonisolated static func resourceFolder(forProgramIn programFolder: String) -> String {
+        let program = URL(fileURLWithPath: programFolder).standardizedFileURL
+        let contents = program.deletingLastPathComponent()
+        guard program.lastPathComponent == "Linux", contents.lastPathComponent == "Contents" else { return programFolder }
+        let resources = contents.appendingPathComponent("Resources").path
+        return g_file_test(resources, fileTestIsDirectory) != 0 ? resources : programFolder
     }
 
     /// The path of the file `name` in `folder`, when there is a regular file there. Any thread.

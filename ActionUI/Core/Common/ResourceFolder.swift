@@ -6,7 +6,8 @@
  names its script's folder. It is looked up before the platform's own place:
  - Apple: LoadableView names, Image resourceName and WebView userScript resourceName are found here
    first, then in Bundle.main; a name with "/" is found in neither.
- - Linux: the app's bundle is this folder when set, else the running program's folder (AppBundle).
+ - Linux: the app's bundle is this folder when set, else the running program's folder, or
+   Contents/Resources for a program in Contents/Linux of the macOS layout (AppBundle).
  nil (the default) leaves only the platform's own place.
 
  It is the configuration's resourceFolder (ActionUIConfiguration): setting it here is the same,

@@ -7,9 +7,9 @@
    else the html with its baseURL (about:blank without one).
  - Before the first page: customUserAgent, backForwardNavigationGestures (a two-finger swipe on a
    touchpad; on by default, as on Apple) and the userScripts, each from its source, its filePath, or
-   its resourceName in the app's bundle (the resource folder, else the program's folder, as for
-   images; with or without ".js"), injected at documentStart or documentEnd, into the main frame only
-   or all frames. A script that cannot be read is skipped and logged.
+   its resourceName in the app's bundle (the resource folder, else the program's resource folder,
+   AppBundle, as for images; with or without ".js"), injected at documentStart or documentEnd, into the
+   main frame only or all frames. A script that cannot be read is skipped and logged.
  - The back and forward gestures are on only while the web view is shown (mapped): with them on,
    WebKitGTK 2.54 snapshots the page at each navigation and crashes doing so in a view that is not
    shown (measured in the box: a URL value sent to a WebView in a window not presented).

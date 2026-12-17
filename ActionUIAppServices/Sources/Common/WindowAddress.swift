@@ -14,7 +14,8 @@
 //  name ("Root.json").
 //
 //  Only a JSON file in the app's resource folder can add WindowGroup commands to the menu. That folder
-//  is the one the host set, else the program's folder. If the host set a resource folder, a JSON file
+//  is the one the host set, else the program's folder (on Linux Contents/Resources for a program in
+//  Contents/Linux of the macOS layout, AppBundle). If the host set a resource folder, a JSON file
 //  opened by name from the program's folder still opens, but its commands are left out, with a
 //  warning. On Windows the same holds for the program's Resources folder. A Python or Node.js script
 //  runs in an interpreter, so its program's folder is the interpreter's: keep the script's JSON files

@@ -162,8 +162,9 @@ public func actionUIAppSetIcon(_ path: UnsafePointer<CChar>) {
 }
 
 /// The folder of the app's resources, where LoadableView names and image resources are found (by
-/// default the running program's folder, its bundle). An interpreted host, whose program is the
-/// interpreter, passes its script's folder; NULL: back to the program's folder.
+/// default the running program's folder, its bundle, or `Contents/Resources` when the program is in
+/// `Contents/Linux` of the macOS layout). An interpreted host, whose program is the interpreter,
+/// passes its script's folder; NULL: back to the program's.
 @c
 public func actionUIAppSetResourceFolder(_ path: UnsafePointer<CChar>?) {
     let swiftPath = path.map { String(cString: $0) }
@@ -216,7 +217,7 @@ public func actionUIAppSetPreference(_ key: UnsafePointer<CChar>?, _ value: Unsa
 
 @c
 public func actionUIAppGetResourceFolder() -> UnsafeMutablePointer<CChar>? {
-    // As AppBundle.folder, from any thread: the host's folder, else the program's.
+    // As AppBundle.folder, from any thread: the host's folder, else the program's resource folder.
     guard let folder = ActionUIResourceFolder.path ?? AppBundle.defaultFolder() else { return nil }
     return strdup(folder)
 }
@@ -293,7 +294,7 @@ public func actionUIAppLoadMenuBar(_ jsonString: UnsafePointer<CChar>?) {
 
 /// Loads the ActionUI JSON at `urlString` into a new window: a file URL, an http or https URL, an
 /// absolute path, or the name (or relative path) of a file among the app's resources ("Root.json"),
-/// looked up in the resource folder, then the program's folder (WindowAddress), as the Apple hosts
+/// looked up in the resource folder, then the program's resource folder (WindowAddress), as the Apple hosts
 /// look a name up. `title` NULL: the file's name.
 @c
 public func actionUIAppLoadAndPresentWindow(_ urlString: UnsafePointer<CChar>,
