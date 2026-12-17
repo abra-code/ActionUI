@@ -288,6 +288,8 @@ export function installDom() {
         get visibilityState() { return visibility; },
         get activeElement() { return focusedElement; },
         createElement(tag) { const el = makeElement(tag); created.push(el); return el; },
+        // SVG elements (Gauge): the namespace is not modeled.
+        createElementNS(_namespace, tag) { const el = makeElement(tag); created.push(el); return el; },
     };
     const windowShim = {
         ...winTarget.api,

@@ -3897,29 +3897,97 @@
     .aui-gauge-title + & { margin-top: 5.33px; }
 }
 
+/* The accessory styles (Gauge.js), as SwiftUI draws them on macOS 27 and iOS 27.2 (measured: Gauge.accessoryProbe).
+   Their color is the primary label color, or the tint of the view or one around it (foregroundStyle does not color
+   them). The knob is larger than the stroke with a dark outline on a desktop, and as wide as the stroke with a gap cut
+   around it on a phone. */
+.aui-gauge-accessory { --aui-gauge-color: var(--aui-color-primary); }
+:is(.aui-tinted, .aui-tinted *).aui-gauge-accessory { --aui-gauge-color: var(--aui-color-accent); }
 .aui-gauge-circular {
-    display: grid;
-    place-items: center;
     /* SwiftUI's accessory-circular gauge has a fixed intrinsic diameter, 58pt on
        macOS and iOS (measured: fixture gauge-circular-height), and `scaleEffect`
        scales that (the CSS `scale` ModifierResolver applies), so the ring is
        base * scaleEffect, as on Apple (BodyMetrics: scaleEffect 2.7 in a 192 ZStack,
        a 156pt ring). Overflow past a smaller frame is not clipped here (no clipShape
        on web), matching iOS. */
+    position: relative;
     width: 58px;
     height: 58px;
-    color: var(--aui-color-accent);
+    flex: none;
+    color: var(--aui-color-primary);
 }
-.aui-gauge-circular > * { grid-area: 1 / 1; }
-.aui-gauge-ring {
+.aui-gauge-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.aui-gauge-arc, .aui-gauge-track, .aui-gauge-fill { fill: none; stroke-width: 5.5px; }
+.aui-gauge-arc, .aui-gauge-fill { stroke: var(--aui-gauge-color); stroke-linecap: round; }
+.aui-gauge-track { stroke: color-mix(in srgb, var(--aui-gauge-color) 34%, transparent); }
+.aui-gauge-knob { fill: var(--aui-gauge-color); }
+.aui-gauge-knob-desktop { stroke: #000000; stroke-width: 1.5px; }
+.aui-gauge-knob-phone, .aui-gauge-knob-cut { display: none; }
+/* The title in the gap of the arc is the primary color whatever the foregroundStyle; the one in the capacity ring
+   takes the foregroundStyle. */
+.aui-gauge-ring-title { font-size: 11px; font-weight: 500; fill: var(--aui-color-primary); }
+.aui-gauge-capacity-title {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    > span { max-width: 38.5px; font-size: 24px; letter-spacing: -0.03em; line-height: 0.9; text-align: start; overflow-wrap: normal; }
+}
+/* accessoryLinear: an 8-tall capsule with the knob at the value, its center from 4 to the width less 4. */
+.aui-gauge-linear {
+    --aui-gauge-knob-x: calc(4px + var(--aui-gauge-fill, 0) * (100% - 8px));
+    position: relative;
     width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: conic-gradient(currentColor calc(var(--aui-gauge-fill, 0) * 1turn), var(--aui-control-border) 0);
-    -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
-    mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    height: 8px;
+    > .aui-gauge-linear-bar { position: absolute; inset: 0; border-radius: 4px; background: var(--aui-gauge-color); }
+    > .aui-gauge-linear-knob {
+        position: absolute;
+        top: -3.5px;
+        left: calc(var(--aui-gauge-knob-x) - 7.5px);
+        width: 15px;
+        height: 15px;
+        box-sizing: border-box;
+        border: 1.5px solid #000000;
+        border-radius: 50%;
+        background: var(--aui-gauge-color);
+    }
 }
-.aui-gauge-ring-title { font-size: 10px; color: var(--aui-color-primary); }
+/* accessoryLinearCapacity: the title at the leading edge over an 8-tall gray bar, which macOS draws whatever the tint. */
+.aui-gauge.aui-gauge-capacity-linear { align-items: stretch; gap: 6.5px; width: 100%; }
+.aui-gauge-capacity-linear > .aui-gauge-title { text-align: start; }
+.aui-gauge-capacity-bar {
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--aui-color-primary) 7%, transparent);
+    > .aui-gauge-capacity-fill {
+        width: calc(var(--aui-gauge-fill, 0) * 100%);
+        height: 100%;
+        border-radius: inherit;
+        background: color-mix(in srgb, var(--aui-color-primary) 38%, transparent);
+    }
+}
+:where(.aui-size-compact) {
+    .aui-gauge-track { stroke: color-mix(in srgb, var(--aui-gauge-color) 39%, transparent); }
+    .aui-gauge-knob-desktop { display: none; }
+    .aui-gauge-knob-phone, .aui-gauge-knob-cut { display: inline; }
+    .aui-gauge-linear {
+        > .aui-gauge-linear-bar {
+            -webkit-mask: radial-gradient(circle at var(--aui-gauge-knob-x) 50%, transparent 7.75px, #000000 8.25px);
+            mask: radial-gradient(circle at var(--aui-gauge-knob-x) 50%, transparent 7.75px, #000000 8.25px);
+        }
+        > .aui-gauge-linear-knob { top: 0; left: calc(var(--aui-gauge-knob-x) - 4px); width: 8px; height: 8px; border: 0; }
+    }
+    /* On a phone the capacity bar is 4 tall, in the accent or the tint over the system fill (iOS). */
+    .aui-gauge.aui-gauge-capacity-linear { gap: 4.33px; }
+    .aui-gauge-capacity-bar {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--aui-fill);
+        > .aui-gauge-capacity-fill { background: var(--aui-color-accent); }
+    }
+}
 
 /* ---- Stepper ---- */
 

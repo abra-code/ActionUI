@@ -26,12 +26,14 @@ function build(raw) {
     return buildElementView(element, ctx);
 }
 
-test("a Gauge bar records its style; the default one has none", () => {
+test("only the default Gauge is a meter bar; an accessory linear style draws its own bar", () => {
     const plain = build({ type: "Gauge", id: 1, properties: { value: 0.25, title: "Level" } });
     const bar = plain.children.find((child) => child.classList.contains("aui-gauge-bar"));
+    assert.equal(bar.tagName, "METER");
     assert.equal(bar.dataset.auiGaugeStyle, undefined);
     const accessory = build({ type: "Gauge", id: 2, properties: { value: 0.4, style: "accessoryLinear" } });
-    assert.equal(accessory.dataset.auiGaugeStyle, "accessoryLinear");
+    assert.notEqual(accessory.tagName, "METER");
+    assert.ok(accessory.classList.contains("aui-gauge-linear"));
 });
 
 test("on a phone the default Gauge bar is a 16-tall capsule over the tertiary fill, 27 below the title cap", () => {
