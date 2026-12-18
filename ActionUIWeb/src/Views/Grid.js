@@ -89,9 +89,9 @@ register("Grid", {
         // explicit grid coordinates reflow, and the pass rebuilds the templates.
         if (element.id > 0) {
             const binding = gridRowsBinding(node, cellRows);
-            // An inserted cell takes the buttonStyle and controlSize the authored cells take (the Grid's own, else the
-            // ones around it).
-            binding.environment = { buttonStyle: ctx.buttonStyle, controlSize: ctx.controlSize };
+            // An inserted cell takes what the authored cells take from the Grid and the views around it: buttonStyle,
+            // controlSize, labelsHidden, and whether it is in a Form.
+            binding.environment = { inForm: ctx.inForm, labelsHidden: ctx.labelsHidden, buttonStyle: ctx.buttonStyle, controlSize: ctx.controlSize };
             ctx.model.bindContainer(element.id, "rows", binding);
         }
         return node;

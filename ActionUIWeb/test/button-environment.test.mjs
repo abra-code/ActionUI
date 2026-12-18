@@ -128,3 +128,17 @@ test("with nothing around it an automatic Button and ShareLink keep their own lo
     const unknown = build({ type: "Button", id: 3, properties: { title: "U", buttonStyle: "fancy" } });
     assert.ok(unknown.classList.contains("aui-button-bordered") && unknown.classList.contains("aui-button-default"));
 });
+
+test("a titled control the host inserts in a stack, a List or a Grid with labelsHidden has its label hidden too", () => {
+    for (const type of ["VStack", "List", "Grid"]) {
+        const properties = { labelsHidden: true };
+        const raw = type === "Grid" ? { type, id: 1, properties, rows: [] } : { type, id: 1, properties, children: [{ type: "Text", id: 3, properties: { text: "Row" } }] };
+        const { model, root } = buildForInsertion(raw);
+        const picker = { type: "ColorPicker", id: 2, properties: { title: "Inserted" } };
+        if (type === "Grid") model.insertRow(1, [picker]);
+        else model.insertElement(1, picker);
+        const node = byId(root, 2);
+        assert.equal(node.tagName, "INPUT", `${type}: no label around the well`);
+        assert.equal(node.getAttribute("aria-label"), "Inserted", `${type}: the title is the accessible name`);
+    }
+});
