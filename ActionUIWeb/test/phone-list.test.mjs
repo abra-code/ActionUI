@@ -43,7 +43,7 @@ test("a DisclosureGroup row of a List is marked for the phone rows, its children
     assert.equal(content.children[0].style.getPropertyValue("--aui-form-row-pad"), "16px");
 });
 
-test("a template DisclosureGroup row is marked as one in children mode; a sidebar's is not", () => {
+test("a template DisclosureGroup row is marked as one in children mode, and so is a sidebar one", () => {
     const template = { type: "DisclosureGroup", properties: { title: "$1", isExpanded: true }, children: [
         { type: "Color", properties: { color: "red", frame: { width: 50, height: 20 } } }] };
     const list = build({ type: "List", id: 1, template }, [["A"], ["B"]]);
@@ -51,7 +51,8 @@ test("a template DisclosureGroup row is marked as one in children mode; a sideba
     for (const row of list.children) assert.ok(row.children[0].classList.contains("aui-form-disclosure"));
     const sidebar = build({ type: "List", id: 1, properties: { listStyle: "sidebar" }, children: [
         { type: "DisclosureGroup", id: 3, properties: { title: "Folders" }, children: [{ type: "Text", id: 4, properties: { text: "A" } }] }] });
-    assert.ok(!sidebar.children[0].children[0].classList.contains("aui-form-disclosure"));
+    // On a phone a sidebar is an inset grouped List, its group children rows of their own (measured on iOS 27.2).
+    assert.ok(sidebar.children[0].children[0].classList.contains("aui-form-disclosure"));
 });
 
 test("a row's separator color reaches the phone separator", () => {
