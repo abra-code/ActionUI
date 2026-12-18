@@ -35,6 +35,8 @@
 //                    contents during dragover).
 
 import { HOST_ORIGIN } from "./TrustPolicy.js";
+// A cycle (ActionUIRegistry.js imports this file); getConstruction is only called while views are built.
+import { getConstruction } from "./ActionUIRegistry.js";
 import { StackAxis } from "./StackAxis.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
@@ -336,6 +338,11 @@ function innerHandlerServed(event, node) {
 // `disabled`, \.isEnabled for an ancestor's) and Android gets both from LocalActionUIEnabled.
 function containerActionDisabled(node) {
     return node?.closest?.(".aui-disabled, .aui-disabled-inherited") != null;
+}
+
+// Whether a view is disabled, by its own disabled or by a view above it. For add-ons (ActionUIAddOn.js).
+export function isViewDisabled(node) {
+    return containerActionDisabled(node);
 }
 
 // SwiftUI's `disabled` reaches the view's whole subtree: every control in a disabled VStack or Form is disabled and
@@ -797,6 +804,19 @@ function greedyAxes(type, properties, node = null) {
         // content's size, so it fills that way only when the content does (markScrollContent).
         const axis = typeof properties.axis === "string" ? properties.axis : "vertical";
         return [axis !== "vertical", axis !== "horizontal"];
+    }
+    // A type registered by an add-on says itself whether it fills its proposal (ActionUIAddOn.js): the construction may
+    // have greedyAxes(properties, node), returning [fillsWidth, fillsHeight]. Only true counts, and a hook that throws
+    // counts as filling neither way, so one add-on cannot stop the layout pass of the views after it.
+    const own = getConstruction(type)?.greedyAxes;
+    if (typeof own === "function") {
+        let axes = null;
+        try {
+            axes = own(properties ?? {}, node);
+        } catch {
+            axes = null;
+        }
+        if (Array.isArray(axes)) return [axes[0] === true, axes[1] === true];
     }
     return [false, false];
 }
