@@ -5,7 +5,7 @@
 // Renders the system share affordance: a Button (the share glyph + "Share...", the
 // Button's classes and `buttonStyle`, bordered by default) as macOS draws it (measured on
 // macOS 27: the push button "Share..." with the square.and.arrow.up glyph, 92 wide where a
-// Button "Share" with the same glyph is 81). At compact width it is "Share" (iOS), and with
+// Button "Share" with the same glyph is 81). At compact width it is also "Share..." (iOS 27.2), and with
 // no buttonStyle an accent-colored borderless button. It invokes the Web Share API
 // (navigator.share) - the browser's own share sheet, the analog of Apple's share sheet /
 // Android's ACTION_SEND chooser.
@@ -98,7 +98,8 @@ register("ShareLink", {
         const label = document.createElement("span");
         label.className = "aui-button-title";
         label.textContent = "Share";
-        // macOS's title ends in an ellipsis (it opens the share menu); iOS's does not (theme.css hides it there).
+        // The title ends in an ellipsis on macOS and iOS 27.2 (it opens the share sheet); a toolbar item has none
+        // (theme.css hides it there).
         const ellipsis = document.createElement("span");
         ellipsis.className = "aui-sharelink-ellipsis";
         ellipsis.textContent = "\u2026";

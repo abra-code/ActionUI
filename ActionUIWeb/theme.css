@@ -4284,6 +4284,9 @@
         :is(.aui-button, .aui-menu-trigger) { width: 100%; justify-content: center; padding: 0; }
         > .aui-button { padding: 0 8px; }
         > :is(.aui-menu, .aui-frame-box) { padding-inline: 8px !important; }
+        /* Its titles are 13 points (iOS 27.2, the ControlGroup demo: "Forward" 47 wide with a 9.3 cap height, where
+           the 17 point body text is 59.5 wide and 12 tall). */
+        :is(.aui-button, .aui-menu-trigger):not([class^="aui-font-"], [class*=" aui-font-"]) { font-size: 13px; }
         .aui-menu-caret { display: none; }
     }
 }
@@ -5148,10 +5151,9 @@
    Text.markdownDisabledProbe). */
 .aui-link.aui-text-link.aui-link-disabled { opacity: 1; color: var(--aui-color-accent); }
 
-/* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS. At compact
-   width it is "Share", as on iOS, and with no buttonStyle it keeps an accent-colored borderless look. */
+/* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS and iOS 27.2 (the
+   ShareLink demo). At compact width, with no buttonStyle, it keeps an accent-colored borderless look, as on iOS. */
 :where(.aui-size-compact) {
-    .aui-sharelink-ellipsis { display: none; }
     .aui-sharelink-default {
         color: var(--aui-color-accent);
         background: transparent;
