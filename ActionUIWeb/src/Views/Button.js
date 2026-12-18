@@ -13,10 +13,10 @@
 // on web it is styled here pending a ModifierResolver home, so it is not part of
 // this element's schema validation. `controlSize` (a View-level modifier too) is read here the same way: a size other
 // than regular gives the Button a class, and the theme sizes the Button by it (macOS metrics on a desktop, iOS on a
-// phone). Like buttonStyle, it is read from the Button itself, not from a container around it.
+// phone). Both are environment values: one set on a view around the Button reaches it, unless it sets its own.
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
-import { register } from "../Common/ActionUIRegistry.js";
+import { ENVIRONMENT_BUTTON_STYLES, ENVIRONMENT_CONTROL_SIZES, register } from "../Common/ActionUIRegistry.js";
 import { markHandlesAction } from "../Common/ModifierResolver.js";
 import { selectLabelIcon, labelIcon } from "../Helpers/SymbolIcon.js";
 
@@ -63,15 +63,20 @@ register("Button", {
 
     buildView: (element, properties, ctx) => {
         const node = document.createElement("button");
-        // buttonStyle: View-level styling (see header); unknown values fall back
-        // to "bordered" silently rather than as a schema warning.
-        const style = BUTTON_STYLES.has(properties.buttonStyle) ? properties.buttonStyle : "bordered";
+        // buttonStyle: View-level styling (see header), its own or one set on a view around it (ctx.buttonStyle, the
+        // environment value); "automatic" or an unknown own value keeps the one around it, as on Apple. With neither,
+        // unknown values fall back to "bordered" silently rather than as a schema warning.
+        const ownStyle = properties.buttonStyle;
+        const chosen = ENVIRONMENT_BUTTON_STYLES.has(ownStyle) ? ownStyle : (ctx.buttonStyle ?? ownStyle);
+        const style = BUTTON_STYLES.has(chosen) ? chosen : "bordered";
         node.className = `aui-button aui-button-${style}`;
         // With no style (or an unknown one) a Button is bordered on macOS but drawn as its title alone on iOS, as an
         // automatic one is; the phone rules tell it from an explicitly bordered one by this class.
-        if (!BUTTON_STYLES.has(properties.buttonStyle)) node.classList.add("aui-button-default");
+        if (!BUTTON_STYLES.has(chosen)) node.classList.add("aui-button-default");
         if (properties.role === "destructive") node.classList.add("aui-button-destructive");
-        if (BUTTON_CONTROL_SIZES.has(properties.controlSize)) node.classList.add(`aui-control-${properties.controlSize}`);
+        // The control size, its own or one set on a view around it (ctx.controlSize); an unknown own one keeps that.
+        const size = ENVIRONMENT_CONTROL_SIZES.has(properties.controlSize) ? properties.controlSize : ctx.controlSize;
+        if (BUTTON_CONTROL_SIZES.has(size)) node.classList.add(`aui-control-${size}`);
 
         // Leading icon (systemImage / materialName:web; assetImage warns-and-skips)
         // through the shared glyph seam — the same path as Image.

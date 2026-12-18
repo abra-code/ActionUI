@@ -36,6 +36,11 @@ import { withValidFrame } from "./FrameValidity.js";
 
 const constructions = new Map();
 
+// The buttonStyle and controlSize values a view passes to the views in it. "automatic", an unknown value or a non-string
+// sets nothing on Apple (View+SwiftUI.swift applies no modifier), so the value from further out stays in effect.
+export const ENVIRONMENT_BUTTON_STYLES = new Set(["plain", "bordered", "borderless", "borderedProminent"]);
+export const ENVIRONMENT_CONTROL_SIZES = new Set(["mini", "small", "regular", "large", "extraLarge"]);
+
 export function register(type, construction) {
     constructions.set(type, construction);
 }
@@ -77,6 +82,10 @@ export function buildElementView(element, ctx) {
         viewInFormRow: ctx.formRows === true,
         // labelsHidden reaches the view's own label and every one inside it, as SwiftUI's environment value does.
         labelsHidden: ctx.labelsHidden === true || properties.labelsHidden === true,
+        // buttonStyle and controlSize reach the view and every Button and ShareLink inside it, as SwiftUI's environment
+        // values do; the nearest one that sets a value wins.
+        buttonStyle: ENVIRONMENT_BUTTON_STYLES.has(properties.buttonStyle) ? properties.buttonStyle : ctx.buttonStyle,
+        controlSize: ENVIRONMENT_CONTROL_SIZES.has(properties.controlSize) ? properties.controlSize : ctx.controlSize,
         // Inside a Form, at any depth, a TextField's title is a label (macOS); outside one it shows nowhere.
         inForm: ctx.inForm === true || element.type === "Form",
         formRows: element.type === "Form" || ((element.type === "Section" || element.type === "Group") && ctx.formRows === true),

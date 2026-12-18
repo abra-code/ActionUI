@@ -416,7 +416,8 @@ export class ActionUIModel {
         for (const cell of cells) collectElementIds(cell, ids);
         this.assertNoIdConflict(ids);
         const index = resolveRowIndex(binding.rowCount(), position, positionParam, name);
-        const cellNodes = cells.map((cell) => this.buildFn(cell));
+        // A cell learns what the authored cells learned from the views above them (binding.environment, Grid.js).
+        const cellNodes = cells.map((cell) => this.buildFn(cell, binding.parentType, binding.environment));
         binding.insertRow(cellNodes, index);
         this.logger.log(`insertRow: ${cells.length} cells into ${parentID}.${name} at row ${index}`, "info");
         return cells.map((cell) => cell.id);

@@ -25,10 +25,12 @@
 //     type validation stays verbatim Swift.
 
 import { allows } from "../Common/TrustPolicy.js";
-import { register } from "../Common/ActionUIRegistry.js";
+import { ENVIRONMENT_BUTTON_STYLES, ENVIRONMENT_CONTROL_SIZES, register } from "../Common/ActionUIRegistry.js";
 import { sfSymbolGlyph } from "../Helpers/SymbolIcon.js";
 import { BUTTON_STYLES } from "./Button.js";
 import { isOpenedURL } from "../Helpers/URLPolicy.js";
+
+const SHARE_CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
 
 register("ShareLink", {
     valueType: "none",
@@ -76,10 +78,17 @@ register("ShareLink", {
         const message = typeof properties.message === "string" ? properties.message : undefined;
 
         const node = document.createElement("button");
-        const style = BUTTON_STYLES.has(properties.buttonStyle) ? properties.buttonStyle : null;
+        // Its own buttonStyle, or one set on a view around it (ctx.buttonStyle, the environment value), which
+        // "automatic" or an unknown own value keeps, as on Apple.
+        const ownStyle = properties.buttonStyle;
+        const chosen = ENVIRONMENT_BUTTON_STYLES.has(ownStyle) ? ownStyle : (ctx.buttonStyle ?? ownStyle);
+        const style = BUTTON_STYLES.has(chosen) ? chosen : null;
         node.className = `aui-button aui-button-${style ?? "bordered"} aui-sharelink`;
         // "automatic" adds no modifier on Apple (View+SwiftUI.swift), so it is the default look, as no style is.
         if (!style || style === "automatic") node.classList.add("aui-sharelink-default");
+        // The control size, its own or one set on a view around it (ctx.controlSize), sizes it as it does a Button.
+        const size = ENVIRONMENT_CONTROL_SIZES.has(properties.controlSize) ? properties.controlSize : ctx.controlSize;
+        if (SHARE_CONTROL_SIZES.has(size)) node.classList.add(`aui-control-${size}`);
         const glyph = sfSymbolGlyph("square.and.arrow.up", {}, ctx.logger, (n) =>
             `ShareLink glyph '${n}' has no SF->Material mapping.`);
         if (glyph) {

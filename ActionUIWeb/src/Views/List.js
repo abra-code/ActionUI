@@ -519,9 +519,10 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         // by its element id (so before/after-sibling positions resolve).
         // An inserted row is styled for the selection too: it may be the selected child, or hold the row that is.
         const binding = flatContainerBinding(node, slots, { wrap: wrapSectionRow });
-        // An inserted Section is built as the authored ones are: its children are the List's rows.
+        // An inserted Section is built as the authored ones are: its children are the List's rows. An inserted row takes
+        // the buttonStyle and controlSize the authored rows take (the List's own, else the ones around it).
         binding.parentType = "List";
-        binding.environment = { listRows: wrapSectionRow };
+        binding.environment = { listRows: wrapSectionRow, buttonStyle: ctx.buttonStyle, controlSize: ctx.controlSize };
         ctx.model.bindContainer(element.id, "children", binding);
     }
 
