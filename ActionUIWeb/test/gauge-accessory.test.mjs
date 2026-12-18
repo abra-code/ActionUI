@@ -104,3 +104,13 @@ test("on a phone the knob is as wide as the stroke with a gap cut around it; on 
     assert.match(phone, /^:where\(\.aui-size-compact\) \{\n {4}\.aui-gauge-track \{ stroke: color-mix\(in srgb, var\(--aui-gauge-color\) 39%, transparent\); \}\n {4}\.aui-gauge-knob-desktop \{ display: none; \}\n {4}\.aui-gauge-knob-phone, \.aui-gauge-knob-cut \{ display: inline; \}/);
     assert.match(phone, /mask: radial-gradient\(circle at var\(--aui-gauge-knob-x\) 50%, transparent 7\.75px, #000000 8\.25px\);/);
 });
+
+test("the circular root sets no color, so the capacity title takes a foregroundStyle set on a view around the Gauge", () => {
+    const block = css.slice(css.indexOf("\n.aui-gauge-circular {"), css.indexOf("\n.aui-gauge-ring {"));
+    assert.ok(block.length > 0);
+    assert.doesNotMatch(block, /^\s*color:/m);
+});
+
+test("in a right-to-left layout the accessoryLinear knob runs from the right, as the capacity bar fills", () => {
+    assert.ok(css.includes("&:dir(rtl) { --aui-gauge-knob-x: calc(100% - 4px - var(--aui-gauge-fill, 0) * (100% - 8px)); }"));
+});

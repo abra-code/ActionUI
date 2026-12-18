@@ -3914,7 +3914,7 @@
     width: 58px;
     height: 58px;
     flex: none;
-    color: var(--aui-color-primary);
+    /* No color of its own: the capacity title inherits the foregroundStyle of the Gauge or of a view around it. */
 }
 .aui-gauge-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .aui-gauge-arc, .aui-gauge-track, .aui-gauge-fill { fill: none; stroke-width: 5.5px; }
@@ -3934,12 +3934,14 @@
     justify-content: center;
     > span { max-width: 38.5px; font-size: 24px; letter-spacing: -0.03em; line-height: 0.9; text-align: start; overflow-wrap: normal; }
 }
-/* accessoryLinear: an 8-tall capsule with the knob at the value, its center from 4 to the width less 4. */
+/* accessoryLinear: an 8-tall capsule with the knob at the value, its center from 4 to the width less 4; from the
+   right in a right-to-left layout, as the capacity bar fills. */
 .aui-gauge-linear {
     --aui-gauge-knob-x: calc(4px + var(--aui-gauge-fill, 0) * (100% - 8px));
     position: relative;
     width: 100%;
     height: 8px;
+    &:dir(rtl) { --aui-gauge-knob-x: calc(100% - 4px - var(--aui-gauge-fill, 0) * (100% - 8px)); }
     > .aui-gauge-linear-bar { position: absolute; inset: 0; border-radius: 4px; background: var(--aui-gauge-color); }
     > .aui-gauge-linear-knob {
         position: absolute;
