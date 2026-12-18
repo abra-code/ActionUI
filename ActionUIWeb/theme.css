@@ -697,9 +697,12 @@
    scrollview-vertical-expanding-content). The content never shrinks along the axis, so it scrolls; `safe` keeps
    wider content from being cut at both sides. No 0 basis in a stack inside a ScrollView along the same axis (or
    both), whose length is its content's: there it leaves the inner ScrollView 0 long, where SwiftUI gives it its
-   content's length (measured on macOS: a vertical ScrollView in a VStack in a vertical ScrollView). */
-.aui-vstack > .aui-scroll-vertical:not(.aui-scroll:not(.aui-scroll-horizontal) *),
-.aui-vstack > .aui-group > .aui-scroll-vertical:not(.aui-scroll:not(.aui-scroll-horizontal) *) { flex-basis: 0; }
+   content's length (measured on macOS: a vertical ScrollView in a VStack in a vertical ScrollView). Its frame box (a
+   frame or padding on it) and a ScrollViewReader around it too: from its content's length it pushed the stack and
+   the window past the screen (the ScrollView demo, 200 wide). Nor in a sheet, a full-screen cover or a popover, whose content takes its own height:
+   there 0 left the sheet empty. */
+.aui-vstack > :is(.aui-scroll-vertical, :is(.aui-frame-box, .aui-scroll-reader).aui-expands-h:where(:has(> .aui-scroll-vertical, > .aui-scroll-reader > .aui-scroll-vertical))):not(.aui-scroll:not(.aui-scroll-horizontal) *, :is(.aui-modal, .aui-popover-panel) *),
+.aui-vstack > .aui-group > :is(.aui-scroll-vertical, :is(.aui-frame-box, .aui-scroll-reader).aui-expands-h:where(:has(> .aui-scroll-vertical, > .aui-scroll-reader > .aui-scroll-vertical))):not(.aui-scroll:not(.aui-scroll-horizontal) *, :is(.aui-modal, .aui-popover-panel) *) { flex-basis: 0; }
 /* A List and a Table scroll their rows too, so in a VStack they share from 0 as well, not from their rows' (or
    header's) height: a List of 20 rows beside a Color took the whole height and left the Color 0 tall (measured on
    macOS: an empty Table beside a Color shares 280 as 140 and 140, table-empty-in-vstack, also with padding, whose
@@ -728,6 +731,11 @@
    child does). Flex column + min-height:0 so a filling child ScrollView
    (maxHeight ".infinity" → .aui-fill-height) can take the reader's height. */
 .aui-scroll-reader { display: flex; flex-direction: column; min-height: 0; }
+/* The reader takes the marks of the view it holds (syncDecoratedExtent), so that view fills the reader and shrinks
+   to it: a ScrollView, or a stack that expands or is capped (else 0 tall in the room the reader took). From its
+   content length (auto, not 0): where the reader is content-sized (in a Form row, or in a VStack in a vertical
+   ScrollView) a 0 basis left the reader and the ScrollView 0 tall. */
+.aui-scroll-reader > :is(.aui-scroll-vertical, .aui-expands-h, .aui-cap-height) { flex: 1 1 auto; min-height: 0; }
 .aui-scroll-reader > .aui-fill-height { flex: 1 1 0; min-height: 0; }
 
 /* Pull-to-refresh (List / ScrollView with onRefreshActionID). A flex column whose
