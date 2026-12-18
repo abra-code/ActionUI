@@ -16,13 +16,13 @@ test("on a phone a bordered Button is a gray capsule, a destructive one too", ()
 });
 
 test("on a phone a disabled bordered Button keeps its capsule and grays its title", () => {
-    assert.ok(css.includes("    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):disabled { opacity: 1; color: var(--aui-bordered-disabled-title); }"));
+    assert.ok(css.includes("    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):is(:disabled, .aui-link-disabled) { opacity: 1; color: var(--aui-bordered-disabled-title); }"));
     assert.match(css, /\n:where\(\.aui-size-compact\) \{ --aui-bordered-disabled-title: #c2c2c5;/);
     assert.match(css, /@media \(prefers-color-scheme: dark\) \{\n {4}:where\(\.aui-size-compact\) \{ --aui-bordered-disabled-title: #525257;/);
 });
 
 test("on a phone a disabled borderedProminent Button is drawn as a disabled bordered one", () => {
-    assert.match(css, /\.aui-button\.aui-button-borderedProminent:not\(\.aui-button-default, \.aui-sharelink-default\):disabled \{\n\s+opacity: 1;\n\s+border-color: transparent;\n\s+background: var\(--aui-fill-secondary\);\n\s+color: var\(--aui-bordered-disabled-title\);/);
+    assert.match(css, /\.aui-button\.aui-button-borderedProminent:not\(\.aui-button-default, \.aui-sharelink-default\):is\(:disabled, \.aui-link-disabled\) \{\n\s+opacity: 1;\n\s+border-color: transparent;\n\s+background: var\(--aui-fill-secondary\);\n\s+color: var\(--aui-bordered-disabled-title\);/);
 });
 
 test("the phone bordered rules are in the compact block", () => {

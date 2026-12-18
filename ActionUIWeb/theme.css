@@ -3652,12 +3652,12 @@
     .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default) { background: var(--aui-fill-secondary); }
     /* Under a tint (the view or one around it), the capsule is the tint at 18% in place of the gray (iOS 27.2,
        measured: View.tint, blue 0 136 255 drawn as 200 225 246 over 244). A destructive or a disabled one keeps the gray. */
-    :is(.aui-tinted, .aui-tinted *).aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default, :disabled) {
+    :is(.aui-tinted, .aui-tinted *).aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default, :disabled, .aui-link-disabled) {
         background: color-mix(in srgb, var(--aui-color-accent) 18%, transparent);
     }
     .aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default) { color: var(--aui-color-accent); }
-    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):disabled { opacity: 1; color: var(--aui-bordered-disabled-title); }
-    .aui-button.aui-button-borderedProminent:not(.aui-button-default, .aui-sharelink-default):disabled {
+    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):is(:disabled, .aui-link-disabled) { opacity: 1; color: var(--aui-bordered-disabled-title); }
+    .aui-button.aui-button-borderedProminent:not(.aui-button-default, .aui-sharelink-default):is(:disabled, .aui-link-disabled) {
         opacity: 1;
         border-color: transparent;
         background: var(--aui-fill-secondary);
@@ -3742,7 +3742,7 @@
     border-color: var(--aui-color-red);
     color: #ffffff;
 }
-.aui-button:disabled { opacity: 0.4; cursor: default; }
+.aui-button:is(:disabled, .aui-link-disabled) { opacity: 0.4; cursor: default; }
 
 /* ---- Slider ---- */
 
@@ -4119,8 +4119,8 @@
 /* A Button right in the group stretches to its height (a height of 100% of the group, which sets only a minimum,
    would leave it its title tall at the top), and a disabled one fades its title, not the line it carries. */
 .aui-controlgroup.aui-controlgroup > .aui-button { height: auto; }
-.aui-controlgroup.aui-controlgroup > .aui-button:disabled { opacity: 1; }
-.aui-controlgroup.aui-controlgroup > .aui-button:disabled > * { opacity: 0.4; }
+.aui-controlgroup.aui-controlgroup > .aui-button:is(:disabled, .aui-link-disabled) { opacity: 1; }
+.aui-controlgroup.aui-controlgroup > .aui-button:is(:disabled, .aui-link-disabled) > * { opacity: 0.4; }
 /* The plain look takes the shadow off, so a focused control draws its focus ring again. */
 .aui-controlgroup.aui-controlgroup :is(.aui-button, .aui-menu-trigger):focus-visible { box-shadow: var(--aui-focus-ring); }
 .aui-controlgroup > :is(.aui-menu, .aui-frame-box), .aui-controlgroup > .aui-frame-box > .aui-menu { display: flex; }
@@ -4823,6 +4823,11 @@
 .aui-link:where(:not(.aui-button)) { color: var(--aui-color-accent); }
 .aui-link:where(:not(.aui-button)):hover { text-decoration: underline; }
 .aui-link:where(:not(.aui-button)):focus-visible { outline: none; box-shadow: var(--aui-focus-ring); border-radius: 2px; }
+/* A disabled Link (aui-link-disabled, ModifierResolver.js): its accent title faded on a desktop (macOS 27), gray on a
+   phone as a disabled Button title (iOS 27.2, Button.disabledLinkProbe). One drawn as a Button takes the disabled
+   Button rules, which read the class as :disabled. */
+.aui-link.aui-link-disabled:where(:not(.aui-button)) { opacity: 0.5; cursor: default; text-decoration: none; }
+:where(.aui-size-compact) .aui-link.aui-link-disabled:where(:not(.aui-button)) { opacity: 1; color: var(--aui-bordered-disabled-title); }
 
 /* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS. At compact
    width it is "Share", as on iOS, and with no buttonStyle it keeps an accent-colored borderless look. */

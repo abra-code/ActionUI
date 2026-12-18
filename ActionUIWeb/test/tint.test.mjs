@@ -77,7 +77,7 @@ test("setElementProperty changes and clears the tint", () => {
 
 test("on a phone a tinted bordered capsule is the tint at 18%, a destructive or disabled one stays gray", () => {
     const start = css.indexOf("\n:where(.aui-size-compact) {\n    .aui-button:is(.aui-button-default, .aui-button-automatic, .aui-button-borderless, .aui-button-plain)");
-    const rule = css.indexOf("    :is(.aui-tinted, .aui-tinted *).aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default, :disabled) {\n        background: color-mix(in srgb, var(--aui-color-accent) 18%, transparent);\n    }");
+    const rule = css.indexOf("    :is(.aui-tinted, .aui-tinted *).aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default, :disabled, .aui-link-disabled) {\n        background: color-mix(in srgb, var(--aui-color-accent) 18%, transparent);\n    }");
     assert.ok(start > 0 && rule > start, "the rule is in the phone Button block");
     assert.ok(rule < css.indexOf("\n}\n", start), "and inside it");
 });

@@ -80,7 +80,7 @@ test("the desktop rules: a bezel 24 tall that hugs, plain controls 12 a side, a 
     // A Button right in the group keeps the line before it (the plain look clears the color alone), stretches to the
     // height of the group, fades its title and not that line when disabled, and a focused control shows its ring.
     assert.match(rules, /\.aui-controlgroup\.aui-controlgroup > \.aui-button \{ height: auto; \}/);
-    assert.match(rules, /\.aui-controlgroup\.aui-controlgroup > \.aui-button:disabled \{ opacity: 1; \}\n\.aui-controlgroup\.aui-controlgroup > \.aui-button:disabled > \* \{ opacity: 0\.4; \}/);
+    assert.match(rules, /\.aui-controlgroup\.aui-controlgroup > \.aui-button:is\(:disabled, \.aui-link-disabled\) \{ opacity: 1; \}\n\.aui-controlgroup\.aui-controlgroup > \.aui-button:is\(:disabled, \.aui-link-disabled\) > \* \{ opacity: 0\.4; \}/);
     assert.match(rules, /:is\(\.aui-button, \.aui-menu-trigger\):focus-visible \{ box-shadow: var\(--aui-focus-ring\); \}/);
     assert.match(rules, /\.aui-controlgroup > :not\(:first-child\) \{\n    background: linear-gradient\([^)]*\)[^;]* 0 50% \/ 1px 14px no-repeat;/);
     // A padding on a control is not drawn inside the group, as on macOS.

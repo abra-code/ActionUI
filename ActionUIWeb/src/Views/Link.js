@@ -72,6 +72,13 @@ register("Link", {
         } else {
             node.textContent = title;
         }
+        // Disabled (its own disabled or one around it, ModifierResolver.js), the link opens nothing: a key press on it, or a
+        // click that reaches it, is dropped.
+        node.addEventListener("click", (event) => {
+            if (node.getAttribute("aria-disabled") !== "true") return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
         // Less-trusted content opens only what the trust policy allows (web and mail by default).
         const permitted = allows({ capability: "openLink", url }, ctx.origin, ctx.logger);
         if (!permitted) ctx.logger.log(`Link not opening ${url}: the trust policy refuses it`, "warning");
