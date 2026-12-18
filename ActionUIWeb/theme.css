@@ -3690,14 +3690,28 @@
    size of the text around it, as Text in SwiftUI draws them; a link in the accent color, as a Link. */
 .aui-text b { font-weight: 700; }
 .aui-text code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: inherit; }
-/* Phone: iOS sets a wrapped Text's lines 22 apart at the body size, its first line 20.3 tall (measured on iOS 26: four
-   lines are 86.3; labeledcontent-long-title-shares-row, form-long-title-column). A 22 line height with 0.85 taken off
-   above and below gives 22n - 1.7 for n lines. Only text in the body size, by default or set (font: body): other sizes
-   are not measured. A font set on a view around the Text (a VStack with font: title) reaches it too, so text in or
-   under another font class keeps its spacing. The test is in :where, and the doubled classes keep the rule at two
-   classes, under the Form's row margins. */
+/* Phone: iOS sets the lines of a wrapped Text apart by the leading of its text style, the Dynamic Type table at the
+   standard size (body 22, footnote 18, caption 16, ...; measured on iOS 26 for body: four lines are 86.3,
+   labeledcontent-long-title-shares-row, form-long-title-column; on iOS 27.2 for footnote, Searchable, and caption,
+   View.contextMenu). Its first line keeps the natural height of the font, 1.1935 times its size (20.3 for body), so
+   half the difference is taken off above and below: n lines are leading * n - (leading - natural). The style is read
+   from the nearest font class, its own or one on a view around it, through two inherited variables; a font of
+   its own size or name has no style and keeps the normal line height. The doubled classes keep the rule at two
+   classes, under the Form row margins. */
+.aui-size-compact { --aui-text-leading: 22px; --aui-text-trim: -0.85px; }
 :where(.aui-size-compact) {
-    :is(.aui-text.aui-text, .aui-labeled-content-title.aui-labeled-content-title):where(:not([class*="aui-font-"]:not(.aui-font-body), [class*="aui-font-"]:not(.aui-font-body) *)) { line-height: 22px; margin-block: -0.85px; }
+    .aui-font-largeTitle { --aui-text-leading: 41px; --aui-text-trim: -0.21px; }
+    .aui-font-title { --aui-text-leading: 34px; --aui-text-trim: -0.29px; }
+    .aui-font-title2 { --aui-text-leading: 28px; --aui-text-trim: -0.87px; }
+    .aui-font-title3 { --aui-text-leading: 25px; --aui-text-trim: -0.56px; }
+    :is(.aui-font-headline, .aui-font-body) { --aui-text-leading: 22px; --aui-text-trim: -0.85px; }
+    .aui-font-subheadline { --aui-text-leading: 20px; --aui-text-trim: -1.05px; }
+    .aui-font-callout { --aui-text-leading: 21px; --aui-text-trim: -0.95px; }
+    .aui-font-footnote { --aui-text-leading: 18px; --aui-text-trim: -1.24px; }
+    .aui-font-caption { --aui-text-leading: 16px; --aui-text-trim: -0.84px; }
+    .aui-font-caption2 { --aui-text-leading: 13px; --aui-text-trim: 0px; }
+    .aui-font-sized { --aui-text-leading: normal; --aui-text-trim: 0px; }
+    :is(.aui-text.aui-text, .aui-labeled-content-title.aui-labeled-content-title) { line-height: var(--aui-text-leading); margin-block: var(--aui-text-trim); }
 }
 
 /* ---- Button ---- */
@@ -3839,8 +3853,8 @@
     .aui-cap-content-w.aui-cap-content-w:has(.aui-button, .aui-menu):where(:not(.aui-hstack > *, .aui-hstack > .aui-group > *)) { min-width: fit-content; }
     /* A wrapped title is centered, except a plain Button's and, in a Form, a Button's with no style (iOS 27.2). */
     .aui-button > .aui-button-title { line-height: 22px; margin-block: -0.85px; text-align: center; }
-    /* A Button with a font property other than body keeps that font on its own line, as a Text does (above), so a
-       larger font makes the Button taller, as on iOS. */
+    /* A Button with a font property other than body keeps the normal line height of that font, so a larger font
+       makes the Button taller, as on iOS (the leading of its text style, as a Text takes, is not measured on a Button). */
     .aui-button[class*=" aui-font-"]:not(.aui-font-body) > .aui-button-title { line-height: normal; margin-block: 0; }
     .aui-button-plain > .aui-button-title,
     .aui-form .aui-button:is(.aui-button-default, .aui-button-automatic) > .aui-button-title { text-align: start; }

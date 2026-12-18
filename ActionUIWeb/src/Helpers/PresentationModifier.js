@@ -44,6 +44,9 @@ import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces
 import { isCompactWidth } from "./Modality.js";
 import { syncDisabledControls, TINT_VARIABLES } from "../Common/ModifierResolver.js";
 
+// The line spacing of a Text on a phone, set by the nearest text style (theme.css).
+const TEXT_LEADING_VARIABLES = ["--aui-text-leading", "--aui-text-trim"];
+
 // SwiftUI's arrowEdge is the edge of the carrier the arrow is at, and the popover
 // opens on that side (measured on macOS 27): "top" above the carrier (the default),
 // "bottom" below, "leading" before it, "trailing" after it.
@@ -131,7 +134,15 @@ export function inheritPresenterEnvironment(surface, content, carrier, host) {
     const fontFrom = environmentSource(from, host, (el) =>
         /(^|\s)aui-font-/.test(typeof el.className === "string" ? el.className : "") || !!el.style?.font || !!el.style?.fontFamily);
     const colorFrom = environmentSource(from, host, (el) => !!el.style?.color);
-    surface.style.font = fontFrom && typeof getComputedStyle === "function" ? getComputedStyle(fontFrom).font : "";
+    const fontStyle = fontFrom && typeof getComputedStyle === "function" ? getComputedStyle(fontFrom) : null;
+    surface.style.font = fontStyle ? fontStyle.font : "";
+    // On a phone the lines of a Text are set apart by the leading of the text style it inherits (theme.css), which
+    // goes with the font.
+    for (const name of TEXT_LEADING_VARIABLES) {
+        const value = fontStyle?.getPropertyValue?.(name)?.trim();
+        if (value) surface.style.setProperty(name, value);
+        else surface.style.removeProperty(name);
+    }
     // The value as set (a theme variable for a named color), so it keeps following dark mode.
     surface.style.color = colorFrom ? colorFrom.style.color : "";
     const tintFrom = environmentSource(from, host, (el) => !!el.classList?.contains("aui-tinted"));
