@@ -66,6 +66,12 @@
 //                            through its UI Automation peer
 //   --delay MS               waits MS milliseconds before the next operation (or the rendering): a
 //                            LoadableView's remote description loading
+//   --wait-for-state ID KEY VALUE MS  waits until element ID's state KEY reads VALUE (as --expect-state),
+//                            checking every 100 ms, then goes on; fails when it does not within MS
+//                            milliseconds. Use it where the time varies, such as a WebView's title
+//                            after the browser's first start
+//   --wait-for-log TEXT MS   the same until a message ActionUI logged contains TEXT (as --expect-log)
+//   --wait-for-action ACTION MS  the same until the action ACTION has fired (as --expect-action)
 //   --wait                   lets the changes the operations before it made reach the screen before
 //                            the next operation on screen (a screen pushed by an invoke, then its
 //                            back button)
@@ -132,16 +138,28 @@ final class Preview {
     enum Operation {
         case invoke(Int), invokeRow(Int, Int), invokePart(Int, Int), selectPart(Int, Int), toggle(Int), setText(Int, String), scroll(Int, Double, Double), scrollRow(Int, Int), expectRowName(Int, Int, String), invokeMenuItem(Int, Int), toggleMenuItem(Int, Int),
              drag(Int, Double, Double, Double, Double), wheel(Int, Double, Double, Double, Double), mouseBack(Int, Double, Double), key(Int, Int32, UInt32), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), delay(Int), expectState(Int, String, String), expectBrush(Int, ActionUIWinUIBrushProperty, String), expectAutomation(Int, String, String),
-             setProperty(Int, String, String), setValue(Int, String), addRow(Int, String), addRows(Int, Int, String), setPath(Int, [Int]), setState(Int, String, String), wait, theme(ActionUIWinUITheme)
+             setProperty(Int, String, String), setValue(Int, String), addRow(Int, String), addRows(Int, Int, String), setPath(Int, [Int]), setState(Int, String, String), wait, theme(ActionUIWinUITheme),
+             waitForState(Int, String, String, Int), waitForLog(String, Int), waitForAction(String, Int)
 
         var viewID: Int {
             switch self {
             case .invoke(let id), .invokeRow(let id, _), .invokePart(let id, _), .selectPart(let id, _), .toggle(let id), .setText(let id, _), .scroll(let id, _, _), .scrollRow(let id, _), .expectRowName(let id, _, _), .invokeMenuItem(let id, _), .toggleMenuItem(let id, _), .setProperty(let id, _, _), .setValue(let id, _),
                  .drag(let id, _, _, _, _), .wheel(let id, _, _, _, _), .mouseBack(let id, _, _), .key(let id, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectState(let id, _, _), .expectBrush(let id, _, _), .expectAutomation(let id, _, _),
-                 .addRow(let id, _), .addRows(let id, _, _), .setPath(let id, _), .setState(let id, _, _):
+                 .addRow(let id, _), .addRows(let id, _, _), .setPath(let id, _), .setState(let id, _, _), .waitForState(let id, _, _, _):
                 return id
-            case .wait, .delay, .theme:
+            case .wait, .delay, .theme, .waitForLog, .waitForAction:
                 return 0
+            }
+        }
+
+        /// The most milliseconds it waits for its condition (--wait-for-state, --wait-for-log,
+        /// --wait-for-action); nil for any other operation.
+        var waitLimit: Int? {
+            switch self {
+            case .waitForState(_, _, _, let milliseconds), .waitForLog(_, let milliseconds), .waitForAction(_, let milliseconds):
+                return milliseconds
+            default:
+                return nil
             }
         }
 
@@ -149,7 +167,8 @@ final class Preview {
         /// input as the UI thread takes it), so an operation on screen after it waits.
         var showsLater: Bool {
             switch self {
-            case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .wheel, .mouseBack, .key, .delay, .theme: true
+            case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .wheel, .mouseBack, .key, .delay, .theme,
+                 .waitForState, .waitForLog, .waitForAction: true
             case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectState, .expectBrush, .expectAutomation: false
             }
         }
@@ -178,6 +197,8 @@ final class Preview {
     var maxInstances: [Int: Int] = [:]
     /// False once an element held more template instances than --max-instances allows.
     var instancesWithinLimit = true
+    /// ActionUI's logger while it keeps the messages (--expect-log, --forbid-log, --wait-for-log); nil: not kept.
+    var recordingLogger: RecordingLogger?
 
     func say(_ line: String) {
         print("preview: \(line)")
@@ -327,6 +348,12 @@ final class Preview {
                         }
                     }
                 }
+                return
+            }
+            if let limit = operation.waitLimit {
+                say("waiting up to \(limit) ms for \(waitedFor(operation))")
+                let started = DispatchTime.now()
+                waitForCondition(at: position, started: started, deadline: started + .milliseconds(limit))
                 return
             }
             let viewID = operation.viewID
@@ -531,7 +558,7 @@ final class Preview {
                 let value: Any = text == "true" ? true : text == "false" ? false : (Double(text).map { $0 as Any } ?? text)
                 worked = ActionUIModel.shared.setElementState(windowUUID: "preview", viewID: viewID, key: key, value: value)
                 what = "set the state \(key) to \(text) of"
-            case .wait, .delay, .theme:
+            case .wait, .delay, .theme, .waitForState, .waitForLog, .waitForAction:
                 continue
             case .addRow(_, let text):
                 let columns = text.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
@@ -557,6 +584,69 @@ final class Preview {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(500)) {
             MainActor.assumeIsolated { Preview.shared.reportAndRender() }
         }
+    }
+
+    /// What the wait at `operation` waits for, as the lines it prints name it.
+    func waitedFor(_ operation: Operation) -> String {
+        switch operation {
+        case .waitForState(let viewID, let key, let expected, _):
+            return "the state \(key) of element \(viewID) to read \"\(expected)\""
+        case .waitForLog(let text, _):
+            return "a logged message containing \"\(text)\""
+        case .waitForAction(let action, _):
+            return "the action \(action)"
+        default:
+            return "nothing"
+        }
+    }
+
+    /// Whether the condition the wait at `operation` waits for holds now, and what is shown when it does not
+    /// (a state's value).
+    func conditionHolds(_ operation: Operation) -> (holds: Bool, shown: String?) {
+        switch operation {
+        case .waitForState(let viewID, let key, let expected, _):
+            guard let node = tree?.root.flatMap({ find(viewID, in: $0) }) else {
+                return (false, "no such element")
+            }
+            let shown = node.model.states[key].map { "\($0)" } ?? "(none)"
+            return (shown == expected, "state \(key) is \"\(shown)\"")
+        case .waitForLog(let text, _):
+            return (recordingLogger?.messages.contains { $0.contains(text) } ?? false, nil)
+        case .waitForAction(let action, _):
+            return (firedActions.contains(action), nil)
+        default:
+            return (true, nil)
+        }
+    }
+
+    /// Checks the condition of the wait at `position` every 100 ms until it holds or `deadline` passes (then
+    /// it fails), and goes on with the operations after it (or the rendering).
+    func waitForCondition(at position: Int, started: DispatchTime, deadline: DispatchTime) {
+        let operation = invocations[position]
+        let (holds, shown) = conditionHolds(operation)
+        let now = DispatchTime.now()
+        if !holds, now < deadline {
+            DispatchQueue.main.asyncAfter(deadline: now + .milliseconds(100)) {
+                MainActor.assumeIsolated { Preview.shared.waitForCondition(at: position, started: started, deadline: deadline) }
+            }
+            return
+        }
+        let waited = (now.uptimeNanoseconds - started.uptimeNanoseconds) / 1_000_000
+        if holds {
+            say("waited \(waited) ms for \(waitedFor(operation))")
+        } else {
+            say("gave up after \(waited) ms waiting for \(waitedFor(operation))" + (shown.map { ": \($0)" } ?? ""))
+            invocationsWorked = false
+        }
+        let next = position + 1
+        guard next < invocations.count else {
+            // Last: the rendering after the usual settling time.
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(500)) {
+                MainActor.assumeIsolated { Preview.shared.reportAndRender() }
+            }
+            return
+        }
+        runOperations(from: next)
     }
 
     /// The node of element `viewID` in the tree under `node`.
@@ -760,7 +850,7 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
 
     let arguments = CommandLine.arguments
 
-    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --delay MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--close-key LETTER] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
+    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --delay MS | --wait-for-state ID KEY VALUE MS | --wait-for-log TEXT MS | --wait-for-action ACTION MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--close-key LETTER] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
     guard arguments.count >= 3 else {
         print(usage)
         exit(64)
@@ -774,6 +864,8 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
     var expectedLogs: [String] = []
     /// --forbid-log: the texts no logged message may contain.
     var forbiddenLogs: [String] = []
+    /// Whether a --wait-for-log reads the logged messages.
+    var waitsForLogs = false
     preview.jsonPath = arguments[1]
     // Absolute, since the program changes to the JSON file's folder once it has read it.
     preview.pngPath = absolutePath(arguments[2])
@@ -887,6 +979,17 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
         } else if option == "--delay", index + 1 < arguments.count, let milliseconds = Int(arguments[index + 1]), milliseconds >= 0 {
             preview.invocations.append(.delay(milliseconds))
             index += 2
+        } else if option == "--wait-for-state", index + 4 < arguments.count, let viewID = Int(arguments[index + 1]),
+                  let milliseconds = Int(arguments[index + 4]), milliseconds >= 0 {
+            preview.invocations.append(.waitForState(viewID, arguments[index + 2], arguments[index + 3], milliseconds))
+            index += 5
+        } else if option == "--wait-for-log", index + 2 < arguments.count, let milliseconds = Int(arguments[index + 2]), milliseconds >= 0 {
+            preview.invocations.append(.waitForLog(arguments[index + 1], milliseconds))
+            waitsForLogs = true
+            index += 3
+        } else if option == "--wait-for-action", index + 2 < arguments.count, let milliseconds = Int(arguments[index + 2]), milliseconds >= 0 {
+            preview.invocations.append(.waitForAction(arguments[index + 1], milliseconds))
+            index += 3
         } else if option == "--wait" {
             preview.invocations.append(.wait)
             index += 1
@@ -970,8 +1073,9 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
     }
     _ = preview.pngPath.withCString(encodedAs: UTF16.self) { _wremove($0) }
     let recordingLogger = RecordingLogger(forwardingTo: ActionUIModel.shared.logger)
-    if !expectedLogs.isEmpty || !forbiddenLogs.isEmpty {
+    if !expectedLogs.isEmpty || !forbiddenLogs.isEmpty || waitsForLogs {
         ActionUIModel.shared.logger = recordingLogger
+        preview.recordingLogger = recordingLogger
     }
 
     guard actionUIWinUIInitialize() else {

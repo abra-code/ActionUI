@@ -114,6 +114,11 @@ SMOKE_TIMEOUT_SECONDS = 180
 # expects this error.
 NAME_NOT_RESOLVED = "The server name or address could not be resolved"
 NAME_RETRY_SECONDS = 15
+# The longest a web check waits for the first sign of its page (--wait-for-state, --wait-for-log): the browser's first
+# start in a run has taken from 6 s to over 20 s on the x64 runner (about 2 s on Arm64), and a run's first web check
+# pays it. The waits end as soon as the page answers, and later waits in the same check are shorter, so a check stays
+# within SMOKE_TIMEOUT_SECONDS.
+WEB_WAIT_MS = "60000"
 # Options for ActionUIWinUIPreview by test file name (ActionUIWinUI/Apps/Preview/TestFiles), beside
 # the test file and the PNG: elements to operate with the actions they must fire, and a window size only
 # where a check needs one (real mouse input at points, scrolling, an expected width or height, how many
@@ -397,29 +402,37 @@ PREVIEW_OPTIONS = {
     # --allow-user-scripts: a host policy that lets it run user scripts, so only their files are refused. A script's
     # resourceName is looked for in the app's resource folders only (AppFolders), not the current folder:
     # LessTrustedWebViews.json is not there.
-    "LessTrustedWebViews": ["--allow-user-scripts", "--delay", "8000",
-                            "--set-value", "601", "file:///C:/Windows/system.ini", "--delay", "1000",
-                            "--expect-log", "WebView not showing file:///C:/Windows/system.ini: the trust policy refuses it",
-                            "--expect-log", "WebView not showing file:///C:/Windows/win.ini: the trust policy refuses it",
+    # Each wait ends as soon as its message is logged; the first refusal comes once the server's JSON has loaded and
+    # made element 601.
+    "LessTrustedWebViews": ["--allow-user-scripts",
+                            "--wait-for-log", "WebView not showing file:///C:/Windows/win.ini: the trust policy refuses it",
+                            WEB_WAIT_MS,
+                            "--set-value", "601", "file:///C:/Windows/system.ini",
+                            "--wait-for-log", "WebView not showing file:///C:/Windows/system.ini: the trust policy refuses it",
+                            "10000",
                             "--expect-log", "Not reading Loadable/Child.json for element 602: the trust policy refuses it",
                             "--expect-log", "WebView userScript: resource 'LessTrustedWebViews.json' not found"],
-    # JSON from a server: its WebView runs none of its user scripts (the page keeps its own title).
-    "LessTrustedWebScripts": ["--delay", "10000", "--expect-state", "901", "title", "page",
+    # JSON from a server: its WebView runs none of its user scripts (the page keeps its own title, still its own a
+    # second after it first showed it).
+    "LessTrustedWebScripts": ["--wait-for-state", "901", "title", "page", WEB_WAIT_MS,
+                              "--delay", "1000", "--expect-state", "901", "title", "page",
                               "--expect-log", "WebView not running its 1 user script(s): the trust policy refuses them"],
     # JSON from a server: its pages' own navigations open no other app's scheme and no window.
-    "LessTrustedWebPages": ["--delay", "12000",
-                            "--expect-log", "WebView not going to ms-settings:display: the trust policy refuses it",
-                            "--expect-log", "WebView 702 not opening a window for https://example.com/"],
+    "LessTrustedWebPages": ["--wait-for-log", "WebView not going to ms-settings:display: the trust policy refuses it",
+                            WEB_WAIT_MS,
+                            "--wait-for-log", "WebView 702 not opening a window for https://example.com/", "20000"],
     # JSON from a server: its page (html under a base on the JSON's own https origin, so a secure context
     # where the location is asked for, not refused unasked)
     # gets confirm() answered as dismissed, print() a no-op and the location denied (geolocation error 1),
     # with no dialog or question shown.
-    "LessTrustedWebLimits": ["--delay", "12000", "--expect-state", "801", "title", "secure:true confirm:false print:off geo:1"],
+    "LessTrustedWebLimits": ["--wait-for-state", "801", "title", "secure:true confirm:false print:off geo:1", WEB_WAIT_MS],
     # html under an https base: the page has the base's origin and its relative image loads from there.
-    "WebViewBase": ["--delay", "10000", "--expect-state", "3", "title", "loaded at https://raw.githubusercontent.com"],
-    "WebViews": ["--delay", "10000", "--expect-state", "2", "title", "Hello Windows (script ran)",
-                 "--expect-action", "web.loaded", "--expect-action", "web.url"],
-    "Maps": ["420", "330", "--drag", "2", "200", "110", "120", "70", "--delay", "6000", "--expect-log", "Map 2 tiles: "],
+    "WebViewBase": ["--wait-for-state", "3", "title", "loaded at https://raw.githubusercontent.com", WEB_WAIT_MS],
+    "WebViews": ["--wait-for-state", "2", "title", "Hello Windows (script ran)", WEB_WAIT_MS,
+                 "--wait-for-action", "web.loaded", "20000", "--wait-for-action", "web.url", "20000"],
+    # The tiles' report (5 s after the map's first layout) before the drag: the map is laid out and shown, and the
+    # window has its size, when the pointer goes down (REAL_INPUT_EXPECTATIONS waits for the drag's actions).
+    "Maps": ["420", "330", "--wait-for-log", "Map 2 tiles: ", "30000", "--drag", "2", "200", "110", "120", "70"],
     "SymbolMix": [],
     "UserLocations": ["--delay", "6000", "--expect-log", "; user location: "],
     # 20 s: Media Foundation's first open on a cold runner has taken more than 8 s (x64 twice, arm64 once).
@@ -857,7 +870,8 @@ REAL_INPUT_EXPECTATIONS = {
     "CloseKey": ["--key", "4", "87", "1", "--delay", "400", "--set-property", "3", "disabled", "true", "--delay", "400",
                  "--key", "4", "87", "1", "--delay", "400", "--expect-action", "closekey.button",
                  "--expect-log", "the window was asked to close (1)", "--forbid-log", "the window was asked to close (2)"],
-    "Maps": ["--expect-action", "map.moved", "--expect-action", "map.changed"],
+    # The delay lets the tiles the drag uncovered load before the rendering, which is compared by eye.
+    "Maps": ["--wait-for-action", "map.changed", "10000", "--expect-action", "map.moved", "--delay", "3000"],
     "Hovers": ["--expect-action", "hover.changed", "--expect-action", "hover.padding", "--expect-action", "canvas.direct",
                "--expect-action", "plain.behind.tapped", "--expect-action", "behind.tapped", "--forbid-action", "hover.clipped"],
     "ChartSelection": ["--expect-action", "chart.selection.changed"],
