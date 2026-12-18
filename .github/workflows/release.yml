@@ -146,8 +146,8 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         with:
-          swift-version: swift-6.4.2-release
-          swift-build: 6.4.2-RELEASE
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
           build_arch: ${{ matrix.swift_arch }}
           cache: true
 
@@ -208,7 +208,7 @@ jobs:
         # Without -e: every command's status is checked where it runs (|| exit 1).
         shell: bash --noprofile --norc {0}
     env:
-      ACTIONUI_CI_SWIFT: '6.4.2'
+      ACTIONUI_CI_SWIFT: '6.4.4'
     steps:
       # The image has no git; without it actions/checkout downloads an archive instead of cloning.
       - name: Install git

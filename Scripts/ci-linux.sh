@@ -19,7 +19,7 @@
 #                a virtual monitor, in a session bus of its own, with GNOME's default font
 #
 # Environment:
-#   ACTIONUI_CI_SWIFT         the Swift release to install (default 6.4.2; ActionUI needs 6.3 or later)
+#   ACTIONUI_CI_SWIFT         the Swift release to install (default 6.4.4; ActionUI needs 6.3 or later)
 #   ACTIONUI_CI_SWIFT_SHA256  optional SHA-256 of the toolchain download, to pin it
 #
 # Exit status: 0 the step passed, 1 it failed, 64 bad arguments.
@@ -34,7 +34,7 @@ repo="$(/usr/bin/dirname -- "$script_dir")"
 # The Swift 6.x Release Signing Key, as swift.org's install page lists it (the swift-gtk recipe's
 # default too).
 swift_key="52BB7E3DE28A71BE22EC05FFEF80A866B47A981F"
-swift_version="${ACTIONUI_CI_SWIFT:-6.4.2}"
+swift_version="${ACTIONUI_CI_SWIFT:-6.4.4}"
 swift_sha256="${ACTIONUI_CI_SWIFT_SHA256:-}"
 
 # What the Swift toolchain links against, gpg and curl for its download, and the GTK 4, libadwaita

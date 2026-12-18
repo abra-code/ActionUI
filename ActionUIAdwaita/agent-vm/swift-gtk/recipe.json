@@ -5,7 +5,7 @@
   "parameters": {
     "swift": {
       "description": "The Swift release, e.g. 6.4.2 (ActionUI needs 6.3 or later)",
-      "default": "6.4.2"
+      "default": "6.4.4"
     },
     "platform": {
       "description": "swift.org's build for this system, e.g. debian13-aarch64 or ubuntu26.04-aarch64; auto: the one named after this system",
