@@ -3296,10 +3296,14 @@
        Menu there). Four classes, over the bar capsule rule below. */
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal > .aui-toolbar-button { min-width: 0; padding: 0; border: none; background: none; }
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal > .aui-toolbar-button:where(:not(:focus-visible)) { box-shadow: none; }
+    /* The content under a large title starts 8.33 below its line, 106 from the top of the bar, where an inset List
+       starts its first card and a search field sits (iOS 27.2, the Searchable demo: the padded VStack under "Receivers"
+       at 105.67, its title2 Text ink at 127 where the web drew 119). The List and search field rules below set their
+       own. */
     .aui-toolbar-host > .aui-toolbar-largetitle {
         position: relative;
         z-index: 1;
-        margin: 2.33px 0 0;
+        margin: 2.33px 0 8.33px;
         padding: 0 16px;
         border: none;
         font-size: 34px;

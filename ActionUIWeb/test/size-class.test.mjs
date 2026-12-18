@@ -173,6 +173,7 @@ test("a phone navigation bar matches iOS 27", () => {
     assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-top > \.aui-toolbar-principal \{ justify-content: center; \}/);
     assert.match(block, /\.aui-toolbar-title \{[^}]*text-overflow: ellipsis;[^}]*font-size: 17px;[^}]*font-weight: 600;/);
     assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-largetitle \{[^}]*font-size: 34px;[^}]*font-weight: 700;/);
+    assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-largetitle \{[^}]*margin: 2\.33px 0 8\.33px;/, "content starts 8.33 under a large title, 106 from the top of the bar");
     assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-largetitle:first-child \{ margin-top: 56\.66px; \}/);
     assert.match(block, /\.aui-toolbar-host > \.aui-toolbar-bar \.aui-toolbar-button:where\(:not\(\.aui-toolbar-overflow-item\)\) \{[^}]*height: 44px;[^}]*border-radius: 999px;[^}]*color: var\(--aui-color-primary\);/);
     assert.match(block, /\.aui-toolbar-button-has-icon:where\(:not\(\.aui-toolbar-overflow-item\)\) > :not\(:first-child\) \{ display: none; \}/);
