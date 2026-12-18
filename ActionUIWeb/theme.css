@@ -3250,6 +3250,48 @@
     }
     /* With no bar items there is no bar row, but iOS keeps the bar height above the large title. */
     .aui-toolbar-host > .aui-toolbar-largetitle:first-child { margin-top: 56.66px; }
+    /* A pushed screen has its back button in the bar, at the leading edge: a round button 44 across with a chevron, in
+       the light capsule fill of the bar items, 16 from the edge and level with them (iOS 27.2: Nav.pushedAutomatic,
+       the circle 44 at x 16 beside the "Sync Info" capsule, the chevron 10 by 18 and near black). It sits over the bar
+       of the screen, whose leading items start after it; a screen with no bar or large title keeps the bar height free
+       for it. */
+    .aui-nav-stack-pane { position: relative; }
+    .aui-nav-stack-pane > .aui-nav-stack-bar { position: absolute; top: 0; inset-inline-start: 16px; z-index: 1; margin: 0; padding: 0; border: none; }
+    .aui-nav-stack-pane > .aui-nav-stack-bar > .aui-nav-stack-back {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border-radius: 999px;
+        background: var(--aui-background);
+        color: var(--aui-color-primary);
+    }
+    .aui-nav-stack-pane > .aui-nav-stack-bar > .aui-nav-stack-back:where(:not(:focus-visible)) { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08); }
+    .aui-nav-stack-back > .aui-nav-stack-back-chevron {
+        width: 11px;
+        height: 19px;
+        margin-inline-start: -3px;
+        font-size: 0;
+        background-color: currentColor;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 19'%3E%3Cpath d='M9.5 1.5 1.5 9.5l8 8' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 19'%3E%3Cpath d='M9.5 1.5 1.5 9.5l8 8' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .aui-nav-stack-back > .aui-nav-stack-back-chevron:dir(rtl) { transform: scaleX(-1); }
+    .aui-nav-stack-back > .aui-nav-stack-back-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    /* Only a pane with a back row: the root pane has none and keeps its items at the edge and its content at the top. */
+    .aui-nav-stack-pane > .aui-nav-stack-bar + .aui-nav-stack-body > .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-leading { margin-inline-start: 52px; }
+    .aui-nav-stack-pane > .aui-nav-stack-bar + .aui-nav-stack-body:not(:has(> .aui-toolbar-host > :is(.aui-toolbar-top, .aui-toolbar-largetitle:first-child))) { padding-top: 54px; }
     /* An inset List or Form keeps its top inset above its first card; under a large title iOS starts the card 16 below
        the title baseline, so the top inset of the List runs up under the title. */
     .aui-toolbar-host:has(> .aui-toolbar-body > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form)) > .aui-toolbar-largetitle { margin-bottom: -26.33px; }

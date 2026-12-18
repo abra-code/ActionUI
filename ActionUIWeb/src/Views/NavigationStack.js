@@ -230,7 +230,16 @@ register("NavigationStack", {
             const back = document.createElement("button");
             back.type = "button";
             back.className = "aui-nav-stack-back";
-            back.textContent = "‹ Back";
+            // A chevron and a title: the desktop shows both, a phone a round button with the chevron alone, as on
+            // iOS (theme.css), where the title stays for screen readers.
+            const chevron = document.createElement("span");
+            chevron.className = "aui-nav-stack-back-chevron";
+            chevron.setAttribute("aria-hidden", "true");
+            chevron.textContent = "\u2039 ";
+            const backTitle = document.createElement("span");
+            backTitle.className = "aui-nav-stack-back-title";
+            backTitle.textContent = "Back";
+            back.append(chevron, backTitle);
             back.addEventListener("click", () => {
                 if (historyEnabled) window.history.back();
                 else pop();
