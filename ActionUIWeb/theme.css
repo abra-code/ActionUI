@@ -239,6 +239,19 @@
     flex: 1 0 auto;
     margin-block: 0;
 }
+/* A root view with a maxHeight frame takes the height offered up to its cap whatever its content, as a SwiftUI frame
+   with a maxHeight does: an infinite one fills the screen as an expanding root does (iOS 27.2: LazyVStack.insertElement,
+   a VStack framed maxHeight infinity around a ScrollView and a message field, fills it with the field at the bottom); a
+   number grows to it and sits in the middle of the free space, which the auto margins take once the cap stops the
+   growth (the List demo, a VStack framed maxHeight 500 around an empty List, is 500 tall in the middle). */
+:where(.aui-size-compact) > :where(.aui-window.aui-fill-height) {
+    flex: 1 0 auto;
+    margin-block: 0;
+}
+:where(.aui-size-compact) > :where(.aui-window.aui-cap-height) {
+    flex: 1 1 auto;
+    margin-block: auto;
+}
 :where(.aui-size-compact) > :where(.aui-window:is(.aui-nav-stack, .aui-nav-split, .aui-tabview, .aui-list, .aui-form, .aui-scroll, .aui-table-scroll)) {
     flex: 1 1 auto;
     min-height: 0;
@@ -2190,6 +2203,9 @@
         overflow-y: auto;
         --aui-swipe-rest: var(--aui-grouped-card); /* a closed swipe row is the card's color, also in dark mode */
     }
+    /* An empty List draws the plain background, not the grouped gray, until it has rows (iOS 27.2: List.toggleRows and
+       List.template before Load, white; the List demo, an empty List with a shadow, a white card). */
+    .aui-list.aui-list.aui-list-empty:not(.aui-list-style-plain, .aui-list-style-sidebar) { background: var(--aui-window-background); }
     :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row {
         position: relative;
         content-visibility: visible;
