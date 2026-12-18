@@ -1426,6 +1426,17 @@
 :where(.aui-size-regular) .aui-menu-trigger.aui-button:is(.aui-button-bordered, .aui-button-borderedProminent) { padding-inline: 12px 10px; gap: 20px; }
 :where(.aui-size-regular) .aui-menu-trigger.aui-button.aui-button-borderless { gap: 4px; }
 .aui-menu-trigger.aui-button-plain:where(:not(.aui-controlgroup *)) > .aui-menu-caret { display: none; }
+/* A Menu with a controlSize other than regular (Menu.js). On a desktop macOS 27 sizes it, styled or not, as a pull-down
+   (Button.disabledLinkProbe, the ActionUI preview: "Mini" 50 x 16, "Small" 68.5 x 20, "Large" 89.5 x 28, "XL" 86 x 36):
+   the title 9, 11, 13 and 13 points as on a Button, the corners 4 and 5 for mini and small and round for large and
+   extraLarge. On a phone iOS 27.2 draws a Menu with no style the same at every size, and a styled one as a Button of
+   that size (the Button rules). */
+:where(.aui-size-regular) {
+    .aui-menu-trigger.aui-control-mini.aui-control-mini { font-size: 9px; line-height: 11px; height: 16px; padding-block: 0; padding-inline: 8px 7px; gap: 11.5px; border-radius: 4px; }
+    .aui-menu-trigger.aui-control-small.aui-control-small { font-size: 11px; line-height: 14px; height: 20px; padding-block: 0; padding-inline: 9.5px 8.5px; gap: 16px; border-radius: 5px; }
+    .aui-menu-trigger.aui-control-large.aui-control-large { line-height: 16px; height: 28px; padding-block: 0; padding-inline: 14px 11px; gap: 23.75px; border-radius: 9999px; }
+    .aui-menu-trigger.aui-control-extraLarge.aui-control-extraLarge { line-height: 16px; height: 36px; padding-block: 0; padding-inline: 18px 14px; gap: 31.5px; border-radius: 9999px; }
+}
 
 /* The dropdown panel: shared visual styling (positioning differs by mode). */
 .aui-menu-items {

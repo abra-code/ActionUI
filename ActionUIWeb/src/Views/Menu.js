@@ -39,6 +39,9 @@ import { ContainerShape } from "../Common/ActionUIInsertion.js";
 // backs the element-level `.popover` modifier — this is where that machinery was
 // first written.
 
+// The control sizes that change a Menu ("regular" is its look).
+const MENU_CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
+
 register("Menu", {
     valueType: "none",
 
@@ -87,6 +90,9 @@ register("Menu", {
             trigger.classList.add("aui-button", `aui-button-${ctx.buttonStyle}`);
             titleSpan?.classList.add("aui-button-title");
         }
+        // A control size other than regular sizes the trigger as macOS 27 does, styled or not; on a phone only a styled
+        // one changes, as a Button (iOS 27.2, Button.disabledLinkProbe; theme.css). Not in a toolbar.
+        if (MENU_CONTROL_SIZES.has(ctx.controlSize) && ctx.toolbarItem !== element) trigger.classList.add(`aui-control-${ctx.controlSize}`);
         menu.appendChild(trigger);
 
         const items = document.createElement("div");
