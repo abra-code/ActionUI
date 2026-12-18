@@ -3050,12 +3050,15 @@
 }
 .aui-nav-stack-back:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 
-/* A link row: full-width tap target, leading icon + title + trailing chevron. */
-.aui-nav-link {
+/* A link row: full-width tap target, leading icon + title + trailing chevron. A link outside a List row (and outside a
+   phone Form row) is drawn as a Button instead (NavigationLink.js), by the Button rules, with no chevron. The font reset
+   has no weight of its own, so a font class (.aui-font-title and the others, later in this file) still sets the font of
+   a link with a "font" property, as for a Button. */
+:where(.aui-nav-link) { font: inherit; }
+.aui-nav-link:not(.aui-button) {
     appearance: none;
     border: none;
     background: none;
-    font: inherit;
     color: inherit;
     /* The title at the leading edge, the right one right to left (iOS 27.2, List.rtlProbe: as a Text row's; the chevron
        is mirrored to the left below). */
@@ -3068,9 +3071,10 @@
     padding: 10px 4px;
     border-bottom: 1px solid var(--aui-control-border);
 }
-.aui-nav-link:last-child { border-bottom: none; }
-.aui-nav-link:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
-.aui-nav-link-title { flex: 1; }
+.aui-nav-link:not(.aui-button):last-child { border-bottom: none; }
+.aui-nav-link:not(.aui-button):focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
+.aui-nav-link:not(.aui-button) > .aui-nav-link-title { flex: 1; }
+.aui-nav-link.aui-button > .aui-nav-link-chevron { display: none; }
 .aui-nav-link-chevron { color: var(--aui-color-secondary); }
 /* A NavigationLink that is the content of a phone List row, or a phone Form row (iOS 27.2, iPhone 18 Pro: NavigationStack,
    Form.rowPressProbe: 52 tall with its margins, as any Form row): the row padding or margins are its only inset, so its title starts at the row's content edge, and its chevron is iOS's chevron, 7 by 12 in the
@@ -3090,7 +3094,7 @@
 :where(.aui-size-compact) :is(.aui-list-row > .aui-nav-link, .aui-form .aui-nav-link.aui-form-row) > .aui-nav-link-chevron:dir(rtl) { transform: scaleX(-1); }
 /* A disabled link on a phone is drawn at half opacity, its title and chevron alike (iOS 27.2: List.disabledRowsProbe, the
    title 127 gray, the chevron 226). */
-:where(.aui-size-compact) .aui-nav-link:is(.aui-disabled, .aui-disabled-inherited) { opacity: 0.5; }
+:where(.aui-size-compact) .aui-nav-link:not(.aui-button):is(.aui-disabled, .aui-disabled-inherited) { opacity: 0.5; }
 
 /* ---- Toolbar (ToolbarHelper screen chrome) ---- */
 
@@ -5165,7 +5169,7 @@
         /* Row-like controls: comfortable tap height via padding, so the row
            separator / selection background still spans the full row. */
         .aui-list-row,
-        .aui-nav-link,
+        .aui-nav-link:not(.aui-button),
         .aui-nav-split-row {
             min-height: var(--aui-touch-target);
             padding-top: 10px;

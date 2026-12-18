@@ -163,7 +163,7 @@ test("a NavigationLink in a phone List row or a phone Form row has no inset of i
 });
 
 test("a disabled NavigationLink on a phone is drawn at half opacity", () => {
-    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-nav-link:is\(\.aui-disabled, \.aui-disabled-inherited\) \{ opacity: 0\.5; \}/);
+    assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-nav-link:not\(\.aui-button\):is\(\.aui-disabled, \.aui-disabled-inherited\) \{ opacity: 0\.5; \}/);
 });
 
 // A phone List's rows are positioned and opaque, so a focused row sits above its neighbors, or the next row would cover

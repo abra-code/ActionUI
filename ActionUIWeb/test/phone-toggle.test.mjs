@@ -83,5 +83,5 @@ test("right to left a switch is mirrored and a NavigationLink's title is at the 
     assert.match(css, /\n\.aui-toggle-switch \.aui-toggle-visual::after \{[^}]*top: 2px; inset-inline-start: 2px;[^}]*transition: inset-inline-start 0\.15s ease;/);
     assert.match(css, /\n\.aui-toggle-switch input:checked ~ \.aui-toggle-visual::after \{ inset-inline-start: 20px; \}/, "the desktop knob travels 18");
     assert.doesNotMatch(css, /\.aui-toggle-switch[^{]*toggle-visual::after \{[^}]*(\bleft:|translateX)/, "no physical side or transform left on the switch knob");
-    assert.match(css, /\n\.aui-nav-link \{[^}]*text-align: start;/);
+    assert.match(css, /\n\.aui-nav-link:not\(\.aui-button\) \{[^}]*text-align: start;/);
 });
