@@ -3663,6 +3663,12 @@
         background: var(--aui-fill-secondary);
         color: var(--aui-bordered-disabled-title);
     }
+    /* A disabled Button drawn as its title (no style, automatic, borderless, a destructive one too) has its title gray,
+       not faded, in a stack and as a List or Form row alike, and a plain one is its title at half (iOS 27.2:
+       Button.disabledDefaultProbe, the title 197 197 199 in a stack and 191 in a row, which this gray is within 6 of;
+       plain 127). The row it is in keeps its background. */
+    .aui-button:is(.aui-button-default, .aui-button-automatic, .aui-button-borderless):is(:disabled, .aui-link-disabled) { opacity: 1; color: var(--aui-bordered-disabled-title); }
+    .aui-button.aui-button-plain:is(:disabled, .aui-link-disabled) { opacity: 0.5; }
     /* Pressed (iOS 27.2, measured: Nav.pressProbe, each Button held down): a Button drawn as its title fades it to 20%,
        40% in dark mode; a plain one, and a bordered or borderedProminent capsule, fade to 75%. In dark mode a capsule
        lightens instead (below). None changes size. A List or Form row that is a Button with no style or an automatic
