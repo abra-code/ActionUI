@@ -3565,6 +3565,12 @@
    has no line box). The zero-width space makes a line box with no visible glyph;
    it disappears the moment real content is set (`:empty` no longer matches). */
 .aui-text:empty::before { content: "\200b"; }
+/* A Text keeps its new lines, as SwiftUI draws them (macOS 27: "line one\nline two\n\nafter" is three lines with a blank
+   one between). Repeated spaces still collapse, where SwiftUI keeps them ("A    B"): preserving them made WebKit count the
+   space at each wrap in the width of wrapped text, 2 points wider than SwiftUI (grid-long-text-beside-flexible), and
+   repeated spaces are rare in a Text. Only the collapsing is set, with no specificity: wrapping stays as the Text or a
+   view around it sets it, and a rule that sets white-space on a Text wins. */
+:where(.aui-text) { white-space-collapse: preserve-breaks; }
 /* Markdown in a Text (MarkdownText.js): bold, italic and struck-through runs, code in the monospaced system font at the
    size of the text around it, as Text in SwiftUI draws them; a link in the accent color, as a Link. */
 .aui-text b { font-weight: 700; }
