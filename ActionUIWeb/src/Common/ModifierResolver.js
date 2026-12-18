@@ -1743,14 +1743,78 @@ function verticalPadding(padding) {
     return 0;
 }
 
-// Background and corner radius, on the frame box when there is one, else on the element.
+// Background, corner radius, clip shape and border, on the frame box when there is one, else on the element.
 function applyBoxPaint(target, properties, logger) {
     if (typeof properties.cornerRadius === "number") {
         target.style.borderRadius = `${properties.cornerRadius}px`;
-        target.style.overflow = "hidden";
+        clipToCorners(target);
     }
+    applyClipShape(target, properties.clipShape);
     const background = resolveColor(properties.background, logger);
     if (background) target.style.backgroundColor = background;
+    applyBorder(target, properties.border, logger);
+}
+
+// clipShape (ModifierParsing.clipShape): a shape name, or a roundedRectangle with cornerRadius or both cornerRadiusX
+// and cornerRadiusY; anything else is ignored, as on Apple. A rounded clip (border-radius with overflow hidden, like
+// cornerRadius) keeps the border and the shadow outside it, as SwiftUI applies them after the clip; only a circle,
+// which a border-radius cannot draw in a box that is not square, takes a clip-path, which clips a shadow too.
+// A rectangle clips to the bounds only: it keeps a corner radius (cornerRadius, or the rounded corners of a control),
+// as the SwiftUI clip of a rounded view to its rectangle leaves it rounded.
+function applyClipShape(target, shape) {
+    let radius = null;
+    if (shape === "rectangle") {
+        clipToCorners(target);
+        return;
+    } else if (shape === "capsule") radius = "9999px";
+    else if (shape === "ellipse") radius = "50%";
+    else if (shape === "circle") {
+        target.style.clipPath = "circle(closest-side)";
+        return;
+    } else if (typeof shape === "object" && shape !== null && shape.type === "roundedRectangle") {
+        if (typeof shape.cornerRadius === "number") radius = `${shape.cornerRadius}px`;
+        else if (typeof shape.cornerRadiusX === "number" && typeof shape.cornerRadiusY === "number") {
+            radius = `${shape.cornerRadiusX}px / ${shape.cornerRadiusY}px`;
+        }
+    }
+    if (radius === null) return;
+    target.style.borderRadius = radius;
+    clipToCorners(target);
+}
+
+// Clips the content of the target to its edge and corners. A view that scrolls (a ScrollView sets its overflow on each
+// axis) clips to them already, and overflow hidden would stop it scrolling.
+function clipToCorners(target) {
+    if (!target.style.overflowX && !target.style.overflowY) target.style.overflow = "hidden";
+}
+
+// border (ModifierParsing.border): a line of the color (black when none is named) and width (1 when none is given),
+// drawn inside the edge of the view over its content, taking no space, as SwiftUI .border draws it. An outline with
+// a negative offset draws that; it follows a corner radius, where SwiftUI draws a square border over rounded content.
+function applyBorder(target, border, logger) {
+    if (typeof border !== "object" || border === null) return;
+    if ((border.width !== undefined && typeof border.width !== "number") || (border.color !== undefined && typeof border.color !== "string")) return;
+    const width = border.width ?? 1;
+    // A color that does not resolve is black, as on Apple (View+SwiftUI.swift).
+    const color = (border.color === undefined ? null : resolveColor(border.color, logger)) ?? "#000";
+    if (!(width > 0)) return;
+    target.style.outline = `${width}px solid ${color}`;
+    target.style.outlineOffset = `${-width}px`;
+}
+
+// shadow (ModifierParsing.shadow): a drop shadow of what the view draws, with its color (black at a third opacity
+// when none is named, as SwiftUI), blur radius and offset. Applied to the outermost decoration of the view, as
+// SwiftUI applies it after the overlay and the safe-area inset; a drop-shadow filter follows the drawn shape, as a
+// SwiftUI shadow does, where a box-shadow would shade the whole box.
+export function applyShadow(target, shadow, logger) {
+    if (typeof shadow !== "object" || shadow === null) return;
+    const fields = ["radius", "x", "y"];
+    if (fields.some((key) => shadow[key] !== undefined && typeof shadow[key] !== "number")) return;
+    if (shadow.color !== undefined && typeof shadow.color !== "string") return;
+    if (shadow.color === undefined && fields.every((key) => shadow[key] === undefined)) return;
+    // A color that does not resolve is the default one, as on Apple (View+SwiftUI.swift).
+    const color = (shadow.color === undefined ? null : resolveColor(shadow.color, logger)) ?? "rgba(0, 0, 0, 0.33)";
+    target.style.filter = `drop-shadow(${shadow.x ?? 0}px ${shadow.y ?? 0}px ${Math.max(0, shadow.radius ?? 0)}px ${color})`;
 }
 
 // Opacity, scale and rotation, on the frame box when there is one, else on the element (they

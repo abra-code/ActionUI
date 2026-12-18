@@ -314,6 +314,8 @@
 .aui-hstack[style*="baseline"] > .aui-group > :is(.aui-expands-h, .aui-fill-height):is(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty):not(:has(:not(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty, img, svg, svg *))) { align-self: baseline; height: 100%; }
 
 .aui-zstack { display: grid; place-items: center; }
+/* A child with a zIndex is ordered among its siblings only (ActionUIRegistry.js): the parent isolates the order. */
+:has(> .aui-zindexed) { isolation: isolate; }
 /* A ZStack holding only a Spacer takes the Spacer's minimum length (its minLength, else 8) where nothing makes it
    fill, as in a ScrollView along the scroll axis (measured on macOS: zstack-spacer-in-scrollview). */
 .aui-zstack > .aui-spacer:only-child { min-width: var(--aui-spacer-min, 8px); min-height: var(--aui-spacer-min, 8px); }

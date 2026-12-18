@@ -22,7 +22,7 @@
 // Unknown types degrade gracefully: a warning is logged and a placeholder
 // element is rendered, mirroring the fail-gracefully design principle.
 
-import { applyViewModifiers, finishFrameBox, makeFrameBox, markExpansion, markGreedy, needsFrameBox } from "./ModifierResolver.js";
+import { applyShadow, applyViewModifiers, finishFrameBox, makeFrameBox, markExpansion, markGreedy, needsFrameBox } from "./ModifierResolver.js";
 import { wrapWithToolbar } from "../Helpers/ToolbarHelper.js";
 import { applyPresentationModifiers } from "../Helpers/PresentationModifier.js";
 import { applyDecorations } from "../Helpers/DecorationModifier.js";
@@ -186,6 +186,8 @@ export function buildElementView(element, ctx) {
     // The outermost of those wrappers takes `visibility: hidden` (which its descendants
     // inherit); the search field and toolbar chrome outside it stay, as they do on Apple. The
     // node remembers that wrapper so a runtime setElementProperty("hidden") reaches it.
+    // The shadow, after the overlay and the safe-area inset, as SwiftUI applies it.
+    applyShadow(safeAreaInset, properties.shadow, ctx.logger);
     if (safeAreaInset !== node) {
         node.auiHiddenRoot = safeAreaInset;
         if (properties.hidden === true) safeAreaInset.style.visibility = "hidden";
@@ -207,5 +209,11 @@ export function buildElementView(element, ctx) {
     // The outermost wrapper carries the id too: its first child may be another element's view (a background layer)
     // or none (the swipe panels), so a List reads the id of a row it holds here (List.js firstElementID).
     outer.auiElementID = element.id;
+    // zIndex orders the view among its siblings, over the views after it in the stack when it is higher, as SwiftUI
+    // .zIndex does; the parent isolates the order (theme.css), so a negative one stays above the parent background.
+    if (typeof properties.zIndex === "number" && Number.isFinite(properties.zIndex)) {
+        outer.style.zIndex = String(properties.zIndex);
+        outer.classList.add("aui-zindexed");
+    }
     return outer;
 }
