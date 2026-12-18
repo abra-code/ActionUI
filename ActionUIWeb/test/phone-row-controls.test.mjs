@@ -157,3 +157,25 @@ test("a phone ColorPicker is a 28-point well: a disc of radius 9, a gap of 2 and
     assert.match(block, /\.aui-colorpicker-field > \.aui-colorpicker \{ margin-inline-start: auto; \}/);
     assert.match(block, /\.aui-colorpicker-field > \.aui-field-label \{ white-space: normal; \}/);
 });
+
+test("a ColorPicker with no color draws clear until a color is picked or set", () => {
+    const well = (view) => view.tagName === "INPUT" ? view : (view.children ?? []).map(well).find(Boolean);
+    const model = new ActionUIModel("", makeLogger());
+    model.dispatchAction = () => {};
+    const logger = makeLogger();
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const make = (properties) => well(buildElementView(ActionUIElement.fromObject({ type: "ColorPicker", id: 1, properties }, logger), ctx));
+    assert.ok(!make({ title: "Red", selectedColor: "#FF0000" }).classList.contains("aui-colorpicker-clear"));
+    const empty = make({ title: "No color" });
+    assert.ok(empty.classList.contains("aui-colorpicker-clear"));
+    model.setElementValue(1, 0, "not a color");
+    assert.ok(empty.classList.contains("aui-colorpicker-clear"), "an unreadable color keeps it clear");
+    model.setElementValue(1, 0, "#00ff00");
+    assert.ok(!empty.classList.contains("aui-colorpicker-clear"), "a set color shows");
+    const picked = make({ title: "No color" });
+    picked.fire("input");
+    assert.ok(!picked.classList.contains("aui-colorpicker-clear"), "a picked color shows");
+    // The desktop well draws clear as macOS does; the phone mask clears the disc as well as the gap.
+    assert.match(css, /\.aui-colorpicker\.aui-colorpicker-clear \{\n\s+&::-webkit-color-swatch \{ background: linear-gradient\(to bottom right, #000 50%, #fff 50%\) !important; \}/);
+    assert.match(css, /\.aui-colorpicker\.aui-colorpicker\.aui-colorpicker-clear \{\n\s+-webkit-mask: radial-gradient\(circle closest-side, transparent 11px, #000 11px\);/);
+});

@@ -9,8 +9,9 @@
 // Properties (mirroring ColorPicker.swift):
 //   title          leading label; defaults to empty.
 //   selectedColor  initial color (hex "#rgb"/"#rrggbb", or a CSS/named color
-//                  resolved to hex via a canvas when available); defaults to the
-//                  native control's #000000 (the web has no Color.clear).
+//                  resolved to hex via a canvas when available); defaults to clear:
+//                  the well draws clear, while the value is the native control's
+//                  #000000 (the web input has no clear color).
 //   actionID       dispatched on user color change (the native `input`);
 //                  programmatic setString is silent (the Apple binding setter only
 //                  fires on UI interaction).
@@ -78,8 +79,11 @@ register("ColorPicker", {
         input.type = "color";
         input.className = "aui-colorpicker";
         if (initial) input.value = initial;
+        // With no color the well draws clear, as SwiftUI does (theme.css), until a color is picked or set.
+        else input.classList.add("aui-colorpicker-clear");
 
         const dispatchChange = () => {
+            input.classList.remove("aui-colorpicker-clear");
             if (typeof properties.actionID === "string") {
                 ctx.model.dispatchAction(properties.actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
             }
@@ -94,7 +98,10 @@ register("ColorPicker", {
                 getValue: () => input.value,
                 setValue: (value) => { // programmatic: silent
                     const hex = toHexColor(value);
-                    if (hex) input.value = hex;
+                    if (hex) {
+                        input.value = hex;
+                        input.classList.remove("aui-colorpicker-clear");
+                    }
                 },
             });
         }
