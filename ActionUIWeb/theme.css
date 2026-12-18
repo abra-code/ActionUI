@@ -4759,6 +4759,19 @@
         }
     }
     :is(.aui-form, .aui-list-row) select.aui-picker { --aui-picker-default: var(--aui-foreground-secondary); }
+    /* Outside a Form, a List row or a bar the menu is a button with 12 of room on each side of its label: two Pickers
+       in an HStack with spacing 16 start 102.67 apart, their labels about 59 wide (iOS 27.2: Picker, the sections and
+       dividers row; the web had them 78.5 apart). */
+    select.aui-picker.aui-picker:not(.aui-form *, .aui-list-row *, .aui-toolbar-bar *) {
+        padding-inline: 12px 28px;
+        background-position: right 18.5px top calc(50% - 3.85px), right 14.3px top calc(50% - 3.85px),
+            right 18.5px top calc(50% + 3.85px), right 14.3px top calc(50% + 3.85px);
+        &:dir(rtl) {
+            padding-inline: 12px 28px;
+            background-position: left 14.3px top calc(50% - 3.85px), left 18.5px top calc(50% - 3.85px),
+                left 14.3px top calc(50% + 3.85px), left 18.5px top calc(50% + 3.85px);
+        }
+    }
     select.aui-picker[data-aui-picker-style="menu"] { --aui-picker-value: var(--aui-color-accent); }
     .aui-labeled-field:not(.aui-form *, .aui-list-row *):has(> select.aui-picker) > .aui-field-label {
         position: absolute;
