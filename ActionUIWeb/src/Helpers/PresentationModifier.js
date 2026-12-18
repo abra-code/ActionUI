@@ -145,6 +145,9 @@ export function inheritPresenterEnvironment(surface, content, carrier, host) {
     const disabled = from?.closest?.(".aui-disabled, .aui-disabled-inherited") != null;
     content.classList.toggle("aui-disabled-inherited", disabled);
     syncDisabledControls(content, disabled);
+    // A NavigationLink in it is outside the navigation container of its presenter, as on Apple; it was not in the page
+    // when it was built, so it is checked now that it is (NavigationLink.js).
+    for (const link of [content, ...(content.querySelectorAll?.(".aui-nav-link") ?? [])]) link.auiCheckNavigation?.();
 }
 
 // The nearest of `from` and its ancestors, inside the window, that `sets` accepts.

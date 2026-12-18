@@ -27,8 +27,9 @@
 // (macOS 27: bordered; iOS 27.2: the accent title), and takes buttonStyle, its own or one set around it, as a Button does
 // (macOS 27 and iOS 27.2, Button.linkStyleProbe).
 //
-// Degrades vs. Apple: outside a NavigationStack the bubbling event reaches no
-// handler (a no-op); a link with no resolvable target warns on tap.
+// Outside a NavigationStack or NavigationSplitView it is disabled, as macOS 27 and iOS 27.2 draw it (the NavigationLink
+// demo: a gray "Go to Detail"); a sheet or popover is outside the stack that presents it, as on Apple. A link with no
+// resolvable target warns on tap.
 
 import { ENVIRONMENT_BUTTON_STYLES, register } from "../Common/ActionUIRegistry.js";
 import { selectLabelIcon, labelIcon } from "../Helpers/SymbolIcon.js";
@@ -47,6 +48,27 @@ const LINK_CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
 function inListRow(ctx) {
     if (ctx.viewParentType === "List") return true;
     return ctx.viewParentType === "Section" && typeof ctx.listRows === "function";
+}
+
+// Disables a link that no navigation container holds, once it is in the page: a window, a modal the host presents and
+// content the host inserts are built and then placed in the same task, so a microtask sees where it is; a link not yet
+// placed then is checked once more after the task. The content of a sheet or a popover is built with its presenter
+// and placed when it opens, later: the surface calls auiCheckNavigation then (PresentationModifier.js
+// inheritPresenterEnvironment). It is checked once: a link does not move between containers.
+const NAVIGATION_CONTAINERS = ".aui-nav-stack, .aui-nav-split";
+function disableOutsideNavigation(node) {
+    if (typeof queueMicrotask !== "function") return;
+    node.auiCheckNavigation = () => {
+        if (!node.isConnected) return;
+        delete node.auiCheckNavigation;
+        if (node.closest?.(NAVIGATION_CONTAINERS)) return;
+        node.disabled = true;
+        node.auiDisabledOutsideNavigation = true;
+    };
+    queueMicrotask(() => {
+        if (node.isConnected) node.auiCheckNavigation?.();
+        else setTimeout(() => node.auiCheckNavigation?.(), 0);
+    });
 }
 
 // Draws the link as a row or as a Button of its style (null: the default look) and control size. A Form row is a row on a phone
@@ -128,6 +150,7 @@ register("NavigationLink", {
         // click handler (a NavigationLink's tap navigates, it does not fire an
         // action) — the same markHandlesAction stance the inputs take.
         markHandlesAction(node);
+        disableOutsideNavigation(node);
         node.addEventListener("click", () => {
             if (target === null) {
                 ctx.logger.log(`NavigationLink '${title}' has no destinationViewId or id-bearing inline destination`, "warning");

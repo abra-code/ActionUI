@@ -365,7 +365,8 @@ export function syncDisabledControls(node, on) {
                 setControlDisabled(control, true);
                 control.auiDisabledByView = true;
             }
-        } else if (control.auiDisabledByView && !containerActionDisabled(control)) {
+        } else if (control.auiDisabledByView && !containerActionDisabled(control) && !control.auiDisabledOutsideNavigation) {
+            // (A NavigationLink outside any navigation container stays disabled, NavigationLink.js.)
             setControlDisabled(control, false);
             delete control.auiDisabledByView;
         }
