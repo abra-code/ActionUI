@@ -121,6 +121,40 @@ function nodeManagesOwnLayout(node) {
     return SELF_LAYOUT_CLASSES.some((c) => node.classList.contains(c));
 }
 
+// A font of a fixed size, the object form of `font` (FontSpec.swift): { "name": "Menlo", "size": 12, "weight": "bold",
+// "design": "monospaced" }, size required. A named font falls back to the system font in the design when the browser
+// lacks it, as ActionUI falls back on macOS (FontHelper.swift). The size goes through the aui-font-sized class, which
+// records it as a text style does, so the field rule of a touch screen still keeps a field at 16 or more.
+const FONT_WEIGHTS = { ultraLight: 100, thin: 200, light: 300, regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800, black: 900 };
+const FONT_DESIGN_FAMILIES = {
+    monospaced: 'ui-monospace, "SF Mono", Menlo, monospace',
+    rounded: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+};
+function applySizedFont(node, font, logger) {
+    if (typeof font.size !== "number" || !(font.size > 0)) {
+        logger.log("Font dictionary requires 'size'; defaulting to body", "warning");
+        return;
+    }
+    node.classList.add("aui-font-sized");
+    node.style.setProperty("--aui-font-size-fixed", `${font.size}px`);
+    // A weight or a design counts only as a String, as FontSpec.swift reads it, and only by its own names in the tables:
+    // "constructor" or "toString" would otherwise return a function.
+    if (typeof font.weight === "string") {
+        const weight = Object.hasOwn(FONT_WEIGHTS, font.weight) ? FONT_WEIGHTS[font.weight] : null;
+        if (weight) node.style.fontWeight = String(weight);
+        else logger.log(`Unknown font weight '${font.weight}'; ignoring`, "warning");
+    }
+    let designFamily = null;
+    if (typeof font.design === "string" && font.design !== "default") {
+        designFamily = Object.hasOwn(FONT_DESIGN_FAMILIES, font.design) ? FONT_DESIGN_FAMILIES[font.design] : null;
+        if (!designFamily) logger.log(`Unknown font design '${font.design}'; using default`, "warning");
+    }
+    const name = typeof font.name === "string" && font.name ? `"${font.name.replace(/["\\\x00-\x1f\x7f]/g, "")}"` : null;
+    const family = [name, designFamily].filter(Boolean).join(", ");
+    if (family) node.style.fontFamily = name && !designFamily ? `${name}, system-ui, sans-serif` : family;
+}
+
 export function resolveColor(value, logger) {
     if (typeof value !== "string") return null;
     // Own names only: "constructor" or "toString" would otherwise return a function (applyTint calls .includes on it).
@@ -1933,6 +1967,8 @@ export function applyViewModifiers(node, element, properties, ctx) {
         } else {
             node.style.fontFamily = properties.font;
         }
+    } else if (typeof properties.font === "object" && properties.font !== null) {
+        applySizedFont(node, properties.font, logger);
     }
 
     if (typeof properties.frame === "object" && properties.frame !== null && !boxed) {

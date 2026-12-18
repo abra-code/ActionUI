@@ -3642,6 +3642,9 @@
 .aui-font-footnote    { font-size: var(--aui-font-size-footnote); --aui-styled-font-size: var(--aui-font-size-footnote); font-weight: 400; }
 .aui-font-caption     { font-size: var(--aui-font-size-caption); --aui-styled-font-size: var(--aui-font-size-caption); font-weight: 400; }
 .aui-font-caption2    { font-size: var(--aui-font-size-caption2); --aui-styled-font-size: var(--aui-font-size-caption2); font-weight: var(--aui-font-weight-caption2); }
+/* A font of a fixed size (the font object, ModifierResolver.js applySizedFont): its size, recorded as a style records it,
+   in the regular weight unless the object names one (an inline weight), as Font.system(size:) and Font.custom are. */
+.aui-font-sized       { font-size: var(--aui-font-size-fixed); --aui-styled-font-size: var(--aui-font-size-fixed); font-weight: 400; }
 
 /* A Text reserves one line's height even when empty, like SwiftUI's Text(""),
    so a styled/sized text box does not collapse before its content arrives and
@@ -4323,7 +4326,7 @@
 /* Phone: iOS's default field style is plain, a 17-point line 22 tall with no border, background or padding (measured on
    iOS 26: textfield-own-background-height, a field with padding 14 is 50 tall). Its placeholder shows where it is.
    A larger font (its own or inherited, font: title) grows the line so the text is not clipped. TextEditor shares the
-   field's class but keeps its box and height. */
+   field's class but keeps its background, padding and height. */
 :where(.aui-size-compact) {
     .aui-textfield.aui-textfield:not(.aui-texteditor), .aui-securefield.aui-securefield {
         height: max(22px, 1.2em);
@@ -4379,7 +4382,16 @@
     height: 140px;
     resize: vertical;
 }
+/* No border or rounded corners of its own, as macOS 27 and iOS 27.2 draw a TextEditor (TextEditor demo: square, with only
+   the line its border modifier draws); the field box gave it a rounded border. Its background and focus ring stay. */
+.aui-textfield.aui-texteditor { border: none; border-radius: 0; }
 .aui-texteditor.aui-texteditor-framed { height: 100%; }
+/* In a frame box that takes the height of its stack (a frame with a minHeight around an editor that expands), the editor
+   fills the box, as SwiftUI gives the editor all the height it is offered (macOS 27 and iOS 27.2: TextEditor.native, an
+   editor framed minHeight 240 above two buttons, reaches down to the buttons); the default height left it 140 tall.
+   The default height stays its least: a box that gets no height of its own (padding or a maxWidth only, in a
+   ScrollView or a phone Form) is as tall as the editor, which would otherwise shrink to two lines. */
+.aui-frame-box.aui-expands-h > .aui-texteditor.aui-expands-h { height: auto; min-height: 140px; }
 
 .aui-labeled-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .aui-labeled-field > .aui-textfield, .aui-labeled-field > .aui-securefield,
