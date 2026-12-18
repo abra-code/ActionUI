@@ -18,10 +18,16 @@
 //     navigate the whole ActionUI host page away.
 //   * javascript:, vbscript: and data: urls open nothing either: Apple has no
 //     app for them, and in a page they would run script or replace the page.
+//
+// With a buttonStyle, its own or one set on a view around it, the link is drawn as a Button of that style, as macOS 27
+// and iOS 27.2 draw it (Button.linkStyleProbe); with none (or "automatic") it is the accent title.
 
 import { allows } from "../Common/TrustPolicy.js";
-import { register } from "../Common/ActionUIRegistry.js";
+import { ENVIRONMENT_BUTTON_STYLES, register } from "../Common/ActionUIRegistry.js";
 import { isOpenedURL } from "../Helpers/URLPolicy.js";
+
+// The control sizes that change a Link drawn as a Button, as they change a Button ("regular" is its look).
+const LINK_CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
 
 register("Link", {
     valueType: "none",
@@ -53,27 +59,53 @@ register("Link", {
 
         const node = document.createElement("a");
         node.className = "aui-link";
-        node.textContent = typeof properties.title === "string" ? properties.title : "Link";
-        // Less-trusted content opens only what the trust policy allows (web and mail by default).
-        const permitted = allows({ capability: "openLink", url }, ctx.origin, ctx.logger);
-        if (!permitted) ctx.logger.log(`Link not opening ${url}: the trust policy refuses it`, "warning");
-        if (destination === "absolute" && isOpenedURL(url) && permitted) {
-            node.href = url;
-            node.target = "_blank";
-            node.rel = "noopener noreferrer";
+        const title = typeof properties.title === "string" ? properties.title : "Link";
+        // ctx.buttonStyle is its own style, else one set around it (the registry resolves it). A Link in a toolbar keeps
+        // the bar look, as a Menu does.
+        if (ENVIRONMENT_BUTTON_STYLES.has(ctx.buttonStyle) && ctx.toolbarItem !== element) {
+            node.classList.add("aui-button", `aui-button-${ctx.buttonStyle}`);
+            if (LINK_CONTROL_SIZES.has(ctx.controlSize)) node.classList.add(`aui-control-${ctx.controlSize}`);
+            const label = document.createElement("span");
+            label.className = "aui-button-title";
+            label.textContent = title;
+            node.appendChild(label);
         } else {
-            // Shown and focusable, as Apple's link is; without an href it opens nothing.
-            node.setAttribute("role", "link");
-            node.tabIndex = 0;
-            node.addEventListener("click", () => {
-                if (reportedUnopenedURLs.has(url)) return;
-                reportedUnopenedURLs.add(url);
-                ctx.logger.log(`Link URL "${url}" opens nothing`, "warning");
-            });
+            node.textContent = title;
         }
+        wireLink(node, url, destination, ctx);
         return node;
     },
 });
+
+// Makes the anchor `node` open `url` (whose linkDestination is `destination`, not "none") as a Link opens it: in a new
+// tab when the url is absolute, a scheme that opens, and the trust policy allows it; otherwise shown and focusable,
+// opening nothing. A link in the markdown of a Text (Text.js) opens the same way.
+export function wireLink(node, url, destination, ctx) {
+    // Disabled (its own disabled or one around it, ModifierResolver.js), the link opens nothing: a key press on it, or a
+    // click that reaches it, is dropped.
+    node.addEventListener("click", (event) => {
+        if (node.getAttribute("aria-disabled") !== "true") return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }, true);
+    // Less-trusted content opens only what the trust policy allows (web and mail by default).
+    const permitted = allows({ capability: "openLink", url }, ctx.origin, ctx.logger);
+    if (!permitted) ctx.logger.log(`Link not opening ${url}: the trust policy refuses it`, "warning");
+    if (destination === "absolute" && isOpenedURL(url) && permitted) {
+        node.href = url;
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+    } else {
+        // Shown and focusable, as Apple's link is; without an href it opens nothing.
+        node.setAttribute("role", "link");
+        node.tabIndex = 0;
+        node.addEventListener("click", () => {
+            if (reportedUnopenedURLs.has(url)) return;
+            reportedUnopenedURLs.add(url);
+            ctx.logger.log(`Link URL "${url}" opens nothing`, "warning");
+        });
+    }
+}
 
 // URLs tapped that open nothing, each logged once.
 const reportedUnopenedURLs = new Set();

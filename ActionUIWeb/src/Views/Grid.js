@@ -88,7 +88,11 @@ register("Grid", {
         // The rows container for insertRow: a new row's cells are placed, the
         // explicit grid coordinates reflow, and the pass rebuilds the templates.
         if (element.id > 0) {
-            ctx.model.bindContainer(element.id, "rows", gridRowsBinding(node, cellRows));
+            const binding = gridRowsBinding(node, cellRows);
+            // An inserted cell takes what the authored cells take from the Grid and the views around it: buttonStyle,
+            // controlSize, labelsHidden, and whether it is in a Form.
+            binding.environment = { inForm: ctx.inForm, labelsHidden: ctx.labelsHidden, buttonStyle: ctx.buttonStyle, controlSize: ctx.controlSize };
+            ctx.model.bindContainer(element.id, "rows", binding);
         }
         return node;
     },

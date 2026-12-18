@@ -70,6 +70,21 @@ class MarkdownTextTest {
     }
 
     @Test
+    fun theTextOfALinkHasNoStylesOfItsOwn() {
+        // AttributedString(markdown:) on macOS 27 drops the styles inside a link, also for a URL it refuses; a style
+        // around the link stays.
+        for (source in listOf("[x **b** y](https://example.com)", "[x _b_ y](https://example.com)",
+                              "[x `b` y](https://example.com)", "[x ~~b~~ y](https://example.com)")) {
+            assertEquals(source, listOf(Run("x b y", link = "https://example.com")), runs(source))
+        }
+        assertEquals(listOf(
+            Run("A "), Run("x ", MarkdownStyle(bold = true)),
+            Run("bold link", MarkdownStyle(bold = true), "https://example.com"),
+            Run(" y", MarkdownStyle(bold = true)), Run(" B"),
+        ), runs("A **x [bold link](https://example.com) y** B"))
+    }
+
+    @Test
     fun aBareURLLinks() {
         assertEquals(listOf(
             Run("a < b & \"c\" 'd' "),
@@ -80,7 +95,7 @@ class MarkdownTextTest {
 
     /**
      * The text that goes to one URL is one link, as it is one link run in Apple's AttributedString: one link to
-     * tap and for TalkBack to read, even with a bold word in it.
+     * tap and for TalkBack to read. The bold word in it is drawn plain, as Apple draws it (measured on macOS 27).
      */
     @Test
     fun aLinkWithStyledWordsIsOneLink() {
@@ -88,8 +103,7 @@ class MarkdownTextTest {
         assertEquals(listOf("NOAA CO-OPS" to "https://example.com", "ab" to "https://x.org"),
                      text.getLinkAnnotations(0, text.length).map { text.text.substring(it.start, it.end) to (it.item as LinkAnnotation.Url).url })
         assertEquals(listOf(
-            Run("NOAA", MarkdownStyle(bold = true), "https://example.com"), Run(" CO-OPS", link = "https://example.com"),
-            Run(" and "), Run("ab", link = "https://x.org"),
+            Run("NOAA CO-OPS", link = "https://example.com"), Run(" and "), Run("ab", link = "https://x.org"),
         ), runs("[**NOAA** CO-OPS](https://example.com) and [a](https://x.org)[b](https://x.org)"))
     }
 

@@ -73,7 +73,7 @@ export function buildFlatChildren(mount, element, ctx, options = {}) {
         // And what its siblings learn from the views above them: whether they are in a Form (a TextField's title is a
         // label there), are its rows, and have their labels hidden; and, in a Section or Group that gives a List its
         // rows, the List's row wrapper, so a Section or Group inserted there gives the List rows too (Group.js).
-        binding.environment = { inForm: ctx.inForm, formRows: ctx.formRows, labelsHidden: ctx.labelsHidden, listRows: ctx.listRows };
+        binding.environment = { inForm: ctx.inForm, formRows: ctx.formRows, labelsHidden: ctx.labelsHidden, listRows: ctx.listRows, buttonStyle: ctx.buttonStyle, controlSize: ctx.controlSize };
         ctx.model.bindContainer(element.id, options.container ?? "children", binding);
     }
 }

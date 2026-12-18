@@ -5,11 +5,13 @@
 # (github.com/abra-code/RichText): its document model, its parser and its URL autolinker, which use
 # the Swift standard library only (ActionUIRendererShared/Sources/Markdown/RichText, built into each
 # renderer). The Android library uses RichText's Kotlin port of the same parser, which uses the
-# Kotlin standard library only (ActionUIAndroid/library/.../Helpers/Markdown/RichText). They are
-# copied rather than depended on, so those builds have no package dependency and build offline.
+# Kotlin standard library only (ActionUIAndroid/library/.../Helpers/Markdown/RichText), and the web
+# renderer its JavaScript port (ActionUIWeb/src/Helpers/Markdown/RichText). They are copied rather
+# than depended on, so those builds have no package dependency and build offline.
 # The copies differ from RichText's files only in a first line naming this script and in keeping
 # the types internal to ActionUI: no `public` in Swift; in Kotlin, ActionUI's package, no imports of
-# RichText's other packages, and `internal` on each top-level declaration.
+# RichText's other packages, and `internal` on each top-level declaration; in JavaScript, imports
+# of the files beside it, as the copies sit in one folder.
 #
 # Usage: Scripts/sync-richtext-markdown.sh [--check] [RICHTEXT_DIR]
 #   RICHTEXT_DIR  the RichText checkout; default: RichText beside this repository
@@ -21,6 +23,7 @@ repo="$(/usr/bin/dirname "$script_dir")"
 swift_destination="$repo/ActionUIRendererShared/Sources/Markdown/RichText"
 kotlin_package="com.abracode.actionui.Helpers.Markdown.RichText"
 kotlin_destination="$repo/ActionUIAndroid/library/src/main/java/com/abracode/actionui/Helpers/Markdown/RichText"
+web_destination="$repo/ActionUIWeb/src/Helpers/Markdown/RichText"
 header='// Copied from the RichText package by Scripts/sync-richtext-markdown.sh: edit it there.'
 
 check=0
@@ -29,7 +32,7 @@ for argument in "$@"; do
     case "$argument" in
         --check) check=1 ;;
         -h|--help)
-            /usr/bin/sed -n '2,17p' "$0"
+            /usr/bin/sed -n '2,19p' "$0"
             exit 0
             ;;
         *) richtext="$argument" ;;
@@ -40,13 +43,15 @@ if [ -z "$richtext" ]; then
 fi
 swift_source="$richtext/Sources/RichText"
 kotlin_source="$richtext/android/richtext/src/main/kotlin/com/abracode/richtext"
-if [ ! -d "$swift_source" ] || [ ! -d "$kotlin_source" ]; then
+web_source="$richtext/web/richtext/src"
+if [ ! -d "$swift_source" ] || [ ! -d "$kotlin_source" ] || [ ! -d "$web_source" ]; then
     printf 'error: no RichText checkout at %s; pass its path as an argument\n' "$richtext" >&2
     exit 2
 fi
 
 swift_files="Markdown/RichTextMarkdownParser.swift Markdown/RichTextAutolinker.swift Model/RichTextModel.swift"
 kotlin_files="markdown/RichTextMarkdownParser.kt markdown/RichTextAutolinker.kt model/RichTextModel.kt RichTextHelpers.kt"
+web_files="markdown/RichTextMarkdownParser.js markdown/RichTextAutolinker.js model/RichTextModel.js RichTextHelpers.js"
 
 work="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/sync-richtext-markdown.XXXXXX")"
 status=$?
@@ -55,7 +60,7 @@ if [ "$status" -ne 0 ] || [ -z "$work" ]; then
     exit 2
 fi
 
-# Writes the converted copy of $1 (swift or kotlin) source $2 to $3.
+# Writes the converted copy of $1 (swift, kotlin or web) source $2 to $3.
 convert() {
     local language="$1"
     local source="$2"
@@ -64,6 +69,13 @@ convert() {
         {
             printf '%s\n' "$header"
             /usr/bin/sed -E 's/^([[:space:]]*)public /\1/' "$source"
+        } > "$output"
+        return $?
+    fi
+    if [ "$language" = "web" ]; then
+        {
+            printf '%s\n' "$header"
+            /usr/bin/sed -E 's#from "\.\.?/([a-z]+/)?([A-Za-z]+\.js)";$#from "./\2";#' "$source"
         } > "$output"
         return $?
     fi
@@ -80,7 +92,7 @@ convert() {
 }
 
 stale=0
-# Brings the copy of each of the $1 (swift or kotlin) files $4 (relative to the folder $2) up to date in
+# Brings the copy of each of the $1 (swift, kotlin or web) files $4 (relative to the folder $2) up to date in
 # the folder $3, or names the stale ones when checking. Exits on an error.
 sync_files() {
     local language="$1"
@@ -132,6 +144,7 @@ sync_files() {
 
 sync_files swift "$swift_source" "$swift_destination" "$swift_files"
 sync_files kotlin "$kotlin_source" "$kotlin_destination" "$kotlin_files"
+sync_files web "$web_source" "$web_destination" "$web_files"
 /bin/rm -rf "$work"
 
 if [ "$stale" -eq 1 ]; then

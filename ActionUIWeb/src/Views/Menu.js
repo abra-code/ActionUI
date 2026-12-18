@@ -21,8 +21,12 @@
 //
 // Divergence from Apple: the trigger defaults to "Menu" when the title is empty and there is no
 // label (so the control is visible), the Android stance.
+//
+// With a buttonStyle, its own or one set on a view around it, the trigger is drawn as a Button of that style, as macOS 27
+// and iOS 27.2 draw it (Button.linkStyleProbe): on macOS a bordered one keeps the pull-down look, a borderless one is
+// its title and chevron, a plain one its title alone. A Menu in a toolbar keeps the bar look.
 
-import { register } from "../Common/ActionUIRegistry.js";
+import { ENVIRONMENT_BUTTON_STYLES, register } from "../Common/ActionUIRegistry.js";
 import { buildMenuChildNodes, markPhoneMenu, menuRows, menuSide } from "../Helpers/MenuItems.js";
 import { makeFloatingPanel } from "../Helpers/PopoverPlacement.js";
 import { interpretiveFlatBinding } from "../Helpers/InsertionHelper.js";
@@ -34,6 +38,9 @@ import { ContainerShape } from "../Common/ActionUIInsertion.js";
 // class-toggled fixed panel when the Popover API is absent. The same controller
 // backs the element-level `.popover` modifier — this is where that machinery was
 // first written.
+
+// The control sizes that change a Menu ("regular" is its look).
+const MENU_CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
 
 register("Menu", {
     valueType: "none",
@@ -65,18 +72,27 @@ register("Menu", {
         // A custom `label` view replaces the title (the SF-Symbol-trigger Menu);
         // otherwise the title text, defaulting to "Menu" so the trigger shows.
         const labelElement = element.subviews?.label;
+        let titleSpan = null;
         if (labelElement) {
             trigger.appendChild(ctx.build(labelElement));
         } else {
-            const text = document.createElement("span");
-            text.className = "aui-menu-title";
-            text.textContent = properties.title || "Menu";
-            trigger.appendChild(text);
+            titleSpan = document.createElement("span");
+            titleSpan.className = "aui-menu-title";
+            titleSpan.textContent = properties.title || "Menu";
+            trigger.appendChild(titleSpan);
         }
         const caret = document.createElement("span");
         caret.className = "aui-menu-caret";
         caret.textContent = "▾"; // a downward caret
         trigger.appendChild(caret);
+        // ctx.buttonStyle is its own style, else one set around it (the registry resolves it); see the header.
+        if (ENVIRONMENT_BUTTON_STYLES.has(ctx.buttonStyle) && ctx.toolbarItem !== element) {
+            trigger.classList.add("aui-button", `aui-button-${ctx.buttonStyle}`);
+            titleSpan?.classList.add("aui-button-title");
+        }
+        // A control size other than regular sizes the trigger as macOS 27 does, styled or not; on a phone only a styled
+        // one changes, as a Button (iOS 27.2, Button.disabledLinkProbe; theme.css). Not in a toolbar.
+        if (MENU_CONTROL_SIZES.has(ctx.controlSize) && ctx.toolbarItem !== element) trigger.classList.add(`aui-control-${ctx.controlSize}`);
         menu.appendChild(trigger);
 
         const items = document.createElement("div");

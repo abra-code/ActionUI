@@ -42,6 +42,19 @@ final class MarkdownTextTests: XCTestCase {
         ])
     }
 
+    func testTheTextOfALinkHasNoStylesOfItsOwn() {
+        // AttributedString(markdown:) on macOS 27 drops the styles inside a link, also for a URL it refuses; a style
+        // around the link stays.
+        for source in ["[x **b** y](https://example.com)", "[x _b_ y](https://example.com)",
+                       "[x `b` y](https://example.com)", "[x ~~b~~ y](https://example.com)"] {
+            XCTAssertEqual(runs(source), [Run(text: "x b y", link: "https://example.com")], source)
+        }
+        XCTAssertEqual(runs("A **x [bold link](https://example.com) y** B"), [
+            Run(text: "A "), Run(text: "x ", style: .bold), Run(text: "bold link", style: .bold, link: "https://example.com"),
+            Run(text: " y", style: .bold), Run(text: " B"),
+        ])
+    }
+
     func testABareURLLinks() {
         XCTAssertEqual(runs("a < b & \"c\" 'd' https://example.com/x?a=1&b=2."), [
             Run(text: "a < b & \"c\" 'd' "),

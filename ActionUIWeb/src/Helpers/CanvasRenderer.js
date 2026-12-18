@@ -54,8 +54,8 @@ const NAMED_COLORS = {
 export function resolveCanvasColor(value) {
     if (typeof value !== "string") return null;
     if (/^#[0-9a-fA-F]{3,8}$/.test(value)) return value;        // hex (Canvas takes #RRGGBBAA)
-    const named = NAMED_COLORS[value];
-    if (named) return named;
+    // Own names only: "constructor" or "toString" is no color.
+    if (Object.hasOwn(NAMED_COLORS, value)) return NAMED_COLORS[value];
     return value; // a CSS color name (red, etc.); an invalid one is a no-op on assign
 }
 

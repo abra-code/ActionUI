@@ -24,6 +24,8 @@ import com.abracode.actionui.Views.linkDestination
    links, autolinks included. Blocks run together with no separator, as in Apple's
    AttributedString(markdown:): a soft line break is a space, a hard one a new line, a code block
    keeps its text and ends in a new line, a thematic break is U+2E3B, an image shows its alt text.
+ - The text of a link has no styles of its own (a bold word in a link is drawn plain), as in
+   AttributedString(markdown:) on Apple; a style around the link stays.
  - A link is a LinkAnnotation made by the caller from its URL (the Text opens it through
    LocalUriHandler), or, where the caller makes none, only a style.
 */
@@ -98,20 +100,25 @@ internal object MarkdownText {
         }
     }
 
-    private fun append(inlines: List<RichTextInline>, style: MarkdownStyle, url: String?, runs: MutableList<Run>) {
+    private fun append(inlines: List<RichTextInline>, style: MarkdownStyle, url: String?, runs: MutableList<Run>,
+                       inLink: Boolean = false) {
         fun run(text: String, style: MarkdownStyle) {
             if (text.isNotEmpty()) runs += Run(text, style, url)
         }
+        // Inside a link, the Apple parser drops the styles of the link text (a bold word in a link is drawn plain); a
+        // style around the link stays. (Measured: AttributedString(markdown:) and Text on macOS 27 and iOS 27.2, also
+        // for a URL it refuses.)
+        fun adding(added: MarkdownStyle): MarkdownStyle = if (inLink) style else added
         for (inline in inlines) {
             when (inline) {
                 is RichTextInline.Text -> run(inline.value, style)
-                is RichTextInline.Emphasis -> append(inline.children, style.copy(italic = true), url, runs)
-                is RichTextInline.Strong -> append(inline.children, style.copy(bold = true), url, runs)
-                is RichTextInline.Strikethrough -> append(inline.children, style.copy(strikethrough = true), url, runs)
-                is RichTextInline.Code -> run(inline.value, style.copy(code = true))
+                is RichTextInline.Emphasis -> append(inline.children, adding(style.copy(italic = true)), url, runs, inLink)
+                is RichTextInline.Strong -> append(inline.children, adding(style.copy(bold = true)), url, runs, inLink)
+                is RichTextInline.Strikethrough -> append(inline.children, adding(style.copy(strikethrough = true)), url, runs, inLink)
+                is RichTextInline.Code -> run(inline.value, adding(style.copy(code = true)))
                 // A URL that Apple's URL(string:) refuses leaves the text in the link around it, if any.
                 is RichTextInline.Link -> append(inline.text, style,
-                                                 if (linkDestination(inline.url) != LinkDestination.NONE) inline.url else url, runs)
+                                                 if (linkDestination(inline.url) != LinkDestination.NONE) inline.url else url, runs, true)
                 is RichTextInline.Image -> run(inline.alt, style)
                 RichTextInline.LineBreak -> run("\n", style)
             }

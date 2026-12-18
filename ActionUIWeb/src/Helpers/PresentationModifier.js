@@ -42,7 +42,7 @@ import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces
 // At phone width Apple presents a popover as a sheet (and the bottom-sheet theme
 // rules for .sheet apply at the same 480px breakpoint).
 import { isCompactWidth } from "./Modality.js";
-import { syncDisabledControls } from "../Common/ModifierResolver.js";
+import { syncDisabledControls, TINT_VARIABLES } from "../Common/ModifierResolver.js";
 
 // SwiftUI's arrowEdge is the edge of the carrier the arrow is at, and the popover
 // opens on that side (measured on macOS 27): "top" above the carrier (the default),
@@ -114,12 +114,13 @@ function presentationActionTarget(element, ctx) {
 }
 
 // SwiftUI hands a sheet or a popover the environment of the place it is attached: what the presenter's ancestors set
-// (font, foregroundStyle, disabled) reaches it, and the presenter's own modifiers do not, since ActionUI applies
+// (font, foregroundStyle, disabled, tint) reaches it, and the presenter's own modifiers do not, since ActionUI applies
 // .sheet and .popover outside them (measured on macOS 27: under a VStack with .font(.title).disabled(true), a sheet's
 // and a popover's content get the title font and isEnabled false; a sheet whose presenter itself has those modifiers
 // gets neither). The surface lives in the window's overlay layer, outside those ancestors, so when it opens it takes
 // the font and color the nearest of them set (a font class or an inline font, an inline color), and its content is
-// disabled under a disabled ancestor. That mark is a class of its own (aui-disabled-inherited), so it and the
+// disabled under a disabled ancestor. A tint is an environment value as the font is (not measured in a sheet): the
+// surface takes the tint variables of the nearest tinted ancestor (ModifierResolver applyTint). That mark is a class of its own (aui-disabled-inherited), so it and the
 // content's own `disabled`, which a host may change while the surface is open, never undo each other.
 // What the theme gives a container is no environment and stays behind: a selected List row's white text, a Section
 // header's small secondary style (measured on macOS 27: a sheet or popover from a selected row or a Section header gets
@@ -133,6 +134,13 @@ export function inheritPresenterEnvironment(surface, content, carrier, host) {
     surface.style.font = fontFrom && typeof getComputedStyle === "function" ? getComputedStyle(fontFrom).font : "";
     // The value as set (a theme variable for a named color), so it keeps following dark mode.
     surface.style.color = colorFrom ? colorFrom.style.color : "";
+    const tintFrom = environmentSource(from, host, (el) => !!el.classList?.contains("aui-tinted"));
+    for (const name of TINT_VARIABLES) {
+        const value = tintFrom?.style.getPropertyValue(name);
+        if (value) surface.style.setProperty(name, value);
+        else surface.style.removeProperty(name);
+    }
+    surface.classList.toggle("aui-tinted", tintFrom != null);
     // Also under a sheet whose content itself inherited it (a popover opened inside it).
     const disabled = from?.closest?.(".aui-disabled, .aui-disabled-inherited") != null;
     content.classList.toggle("aui-disabled-inherited", disabled);

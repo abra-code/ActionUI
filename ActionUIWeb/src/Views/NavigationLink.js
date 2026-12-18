@@ -22,16 +22,59 @@
 // glyph seam (`systemImage` / `materialName:web`), the `title` (default "Link"),
 // and a trailing chevron tap affordance.
 //
+// Where it is drawn as a row: as the content of a List row, and of a Form row on a phone (iOS 27.2 draws those with a
+// chevron; macOS 27 draws a List row as plain text). Anywhere else, in a stack or a desktop Form, it is drawn as a Button
+// (macOS 27: bordered; iOS 27.2: the accent title), and takes buttonStyle, its own or one set around it, as a Button does
+// (macOS 27 and iOS 27.2, Button.linkStyleProbe).
+//
 // Degrades vs. Apple: outside a NavigationStack the bubbling event reaches no
 // handler (a no-op); a link with no resolvable target warns on tap.
 
-import { register } from "../Common/ActionUIRegistry.js";
+import { ENVIRONMENT_BUTTON_STYLES, register } from "../Common/ActionUIRegistry.js";
 import { selectLabelIcon, labelIcon } from "../Helpers/SymbolIcon.js";
-import { markHandlesAction } from "../Common/ModifierResolver.js";
+import { markHandlesAction, refreshExpansion } from "../Common/ModifierResolver.js";
+import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 
 // Must match NavigationStack.js. A bubbling CustomEvent whose detail is the
 // target destination id.
 export const NAV_PUSH_EVENT = "aui-nav-push";
+
+// The control sizes that change a NavigationLink drawn as a Button, as they change a Button ("regular" is its look).
+const LINK_CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
+
+// Whether the link is the content of a List row: a child of the List, or of a Section or Group that gives the List its
+// rows (List.js sets ctx.listRows for those). A link nested deeper, in a stack in a row, is laid out by that stack.
+function inListRow(ctx) {
+    if (ctx.viewParentType === "List") return true;
+    return ctx.viewParentType === "Section" && typeof ctx.listRows === "function";
+}
+
+// Draws the link as a row or as a Button of its style (null: the default look) and control size. A Form row is a row on a phone
+// only; it follows a change of the size class.
+function drawLink(node) {
+    const asButton = !node.auiLinkInListRow && !(node.auiLinkInFormRow && isCompactWidth());
+    const changed = node.classList.contains("aui-button") !== asButton;
+    const style = node.auiLinkButtonStyle;
+    node.classList.toggle("aui-button", asButton);
+    node.classList.toggle(`aui-button-${style ?? "bordered"}`, asButton);
+    node.classList.toggle("aui-button-default", asButton && style === null);
+    node.classList.toggle("aui-button-has-icon", asButton && node.classList.contains("aui-nav-link-has-icon"));
+    if (node.auiLinkControlSize) node.classList.toggle(`aui-control-${node.auiLinkControlSize}`, asButton);
+    node.auiLinkTitle.classList.toggle("aui-button-title", asButton);
+    return changed;
+}
+let watchingWidth = false;
+function watchWidth() {
+    if (watchingWidth) return;
+    watchingWidth = true;
+    onCompactWidthChange(() => {
+        const parents = new Set();
+        for (const node of document.querySelectorAll?.(".aui-nav-link") ?? []) {
+            if (node.auiLinkInFormRow && drawLink(node) && node.parentNode) parents.add(node.parentNode);
+        }
+        for (const parent of parents) refreshExpansion(parent);
+    });
+}
 
 register("NavigationLink", {
     valueType: "none",
@@ -92,6 +135,17 @@ register("NavigationLink", {
             }
             node.dispatchEvent(new CustomEvent(NAV_PUSH_EVENT, { detail: target, bubbles: true }));
         });
+
+        // A row in a List or a phone Form, a Button anywhere else (see the header). Its own buttonStyle, or one set on a
+        // view around it (ctx.buttonStyle), which "automatic" or an unknown own value keeps, as for a Button; the same for
+        // controlSize.
+        node.auiLinkTitle = titleSpan;
+        node.auiLinkInListRow = inListRow(ctx);
+        node.auiLinkInFormRow = ctx.viewInFormRow === true;
+        node.auiLinkButtonStyle = ENVIRONMENT_BUTTON_STYLES.has(ctx.buttonStyle) ? ctx.buttonStyle : null;
+        node.auiLinkControlSize = LINK_CONTROL_SIZES.has(ctx.controlSize) ? ctx.controlSize : null;
+        drawLink(node);
+        if (node.auiLinkInFormRow) watchWidth();
 
         return node;
     },

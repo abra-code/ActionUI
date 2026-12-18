@@ -101,8 +101,8 @@ test("with an actionID a child row selection fires it with viewPartID 0 and the 
 // On a phone, as measured on the iOS 27 simulator: in a selectable List, a DisclosureGroup child's title row selects the
 // group by its id without expanding or collapsing it, its chevron alone does that and selects nothing, and each row it
 // shows selects by its own id. Only that row is highlighted.
-function disclosureList() {
-    const built = build({ type: "List", id: 6, properties: { actionID: "pick" }, children: [
+function disclosureList(properties = {}) {
+    const built = build({ type: "List", id: 6, properties: { actionID: "pick", ...properties }, children: [
         { type: "Text", id: 10, properties: { text: "Alpha" } },
         { type: "DisclosureGroup", id: 20, properties: { title: "Group", isExpanded: true }, children: [
             { type: "Text", id: 21, properties: { text: "InnerA" } },
@@ -131,6 +131,19 @@ test("on a phone a DisclosureGroup child's rows select by their own ids, and onl
     const generated = Number(model.getElementValue(6));
     assert.ok(generated < 0, `a child without an id selects by its generated one: ${generated}`);
     assert.deepEqual(fired, [["pick", 6, 0, 21], ["pick", 6, 0, 20], ["pick", 6, 0, generated]]);
+});
+
+test("a phone sidebar selects the rows of a DisclosureGroup child as a List does; the desktop selects the group", () => {
+    setSizeClass("compact");
+    let list = disclosureList({ listStyle: "sidebar" });
+    list.content.children[0].fire("click");
+    assert.equal(list.model.getElementValue(6), "21");
+    assert.ok(subSelected(list.content.children[0]) && !selected(list.row));
+    setSizeClass("regular");
+    list = disclosureList({ listStyle: "sidebar" });
+    list.content.children[0].fire("click");
+    assert.equal(list.model.getElementValue(6), "20", "the List row selects, by the group id");
+    assert.ok(!subSelected(list.content.children[0]) && selected(list.row));
 });
 
 test("on a phone a DisclosureGroup child's chevron toggles it and selects nothing", () => {

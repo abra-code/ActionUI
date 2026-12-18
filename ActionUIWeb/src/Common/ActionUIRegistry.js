@@ -36,6 +36,11 @@ import { withValidFrame } from "./FrameValidity.js";
 
 const constructions = new Map();
 
+// The buttonStyle and controlSize values a view passes to the views in it. "automatic", an unknown value or a non-string
+// sets nothing on Apple (View+SwiftUI.swift applies no modifier), so the value from further out stays in effect.
+export const ENVIRONMENT_BUTTON_STYLES = new Set(["plain", "bordered", "borderless", "borderedProminent"]);
+export const ENVIRONMENT_CONTROL_SIZES = new Set(["mini", "small", "regular", "large", "extraLarge"]);
+
 export function register(type, construction) {
     constructions.set(type, construction);
 }
@@ -77,6 +82,10 @@ export function buildElementView(element, ctx) {
         viewInFormRow: ctx.formRows === true,
         // labelsHidden reaches the view's own label and every one inside it, as SwiftUI's environment value does.
         labelsHidden: ctx.labelsHidden === true || properties.labelsHidden === true,
+        // buttonStyle and controlSize reach the view and every Button and ShareLink inside it, as SwiftUI's environment
+        // values do; the nearest one that sets a value wins.
+        buttonStyle: ENVIRONMENT_BUTTON_STYLES.has(properties.buttonStyle) ? properties.buttonStyle : ctx.buttonStyle,
+        controlSize: ENVIRONMENT_CONTROL_SIZES.has(properties.controlSize) ? properties.controlSize : ctx.controlSize,
         // Inside a Form, at any depth, a TextField's title is a label (macOS); outside one it shows nowhere.
         inForm: ctx.inForm === true || element.type === "Form",
         formRows: element.type === "Form" || ((element.type === "Section" || element.type === "Group") && ctx.formRows === true),
@@ -118,6 +127,14 @@ export function buildElementView(element, ctx) {
         modifierCtx.build = (child) => buildElementView(child, modifierCtx);
         ctx = modifierCtx;
     }
+    // The overlay, background and safe-area inset bar take the labelsHidden, buttonStyle and controlSize the view sets
+    // itself: SwiftUI applies those three after them, so around them (View+SwiftUI.swift). The context menu, swipe
+    // actions, sheets and toolbar come after, around those three, and take what is set around the view.
+    let decorationCtx = ctx;
+    if (element.subviews && (childCtx.labelsHidden !== ctx.labelsHidden || childCtx.buttonStyle !== ctx.buttonStyle || childCtx.controlSize !== ctx.controlSize)) {
+        decorationCtx = { ...ctx, labelsHidden: childCtx.labelsHidden, buttonStyle: childCtx.buttonStyle, controlSize: childCtx.controlSize };
+        decorationCtx.build = (child) => buildElementView(child, decorationCtx);
+    }
     // The frame box first (padding, frame, background), so the interactions applyViewModifiers
     // wires cover it; it takes the element once the element's own wrappers are made.
     // A Group's padding and frame go on each of its children instead (Group.js).
@@ -154,7 +171,7 @@ export function buildElementView(element, ctx) {
     // box (the element + absolute decoration layers behind/above it). A no-op
     // unless an overlay/background subview is declared; the data-aui-id stays on
     // the inner node, so host addressing is unaffected (like the toolbar wrap).
-    const decorated = applyDecorations(framed, element, properties, ctx);
+    const decorated = applyDecorations(framed, element, properties, decorationCtx);
     // swipeActions (List rows): wraps the node in a swipe-to-reveal container - the edge
     // action panels behind an opaque, translating content layer. A no-op unless a
     // swipeActions subview is declared; the data-aui-id stays on the inner node, so host
@@ -163,7 +180,7 @@ export function buildElementView(element, ctx) {
     // safeAreaInset: wraps the node so the inset subview sits at an edge (with that edge's safe-area
     // padding) and the content takes the rest. A no-op unless a safeAreaInset subview is declared;
     // data-aui-id stays on the inner node, like the other wraps.
-    const safeAreaInset = wrapWithSafeAreaInset(swiped, element, properties, ctx);
+    const safeAreaInset = wrapWithSafeAreaInset(swiped, element, properties, decorationCtx);
     // `hidden` hides the whole element, as on Apple, Android and Linux: the view-valued
     // background/overlay and the safe-area inset bar around the node too, not only the node.
     // The outermost of those wrappers takes `visibility: hidden` (which its descendants

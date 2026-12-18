@@ -16,7 +16,14 @@ function fakeNode({ className = "", style = {}, font = "13px system-ui", parent 
     const node = {
         get className() { return [...classes].join(" "); },
         computed: { font },
-        style: { font: "", fontFamily: "", color: "", ...style },
+        style: {
+            font: "", fontFamily: "", color: "", ...style,
+            // Custom properties (the tint variables).
+            props: { ...(style.props ?? {}) },
+            getPropertyValue(name) { return this.props[name] ?? ""; },
+            setProperty(name, value) { this.props[name] = value; },
+            removeProperty(name) { delete this.props[name]; },
+        },
         parentElement: parent,
         classList: {
             contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c),
@@ -148,4 +155,22 @@ test("a popover opened inside a disabled sheet is disabled too", () => {
     const { host, carrier, surface, content } = setup((root) => fakeNode({ className: "aui-disabled-inherited", parent: root }));
     inheritPresenterEnvironment(surface, content, carrier, host);
     assert.ok(content.classList.contains("aui-disabled-inherited"));
+});
+
+test("a surface takes the tint of the nearest tinted ancestor, and loses it under an untinted one", () => {
+    const tint = { "--aui-color-accent": "var(--aui-color-red)", "--aui-tint": "var(--aui-color-red)", "--aui-link": "var(--aui-color-red)" };
+    const { host, carrier, surface, content } = setup((root) => {
+        const outer = fakeNode({ className: "aui-stack aui-tinted", style: { props: { ...tint, "--aui-color-accent": "green" } }, parent: root });
+        const inner = fakeNode({ className: "aui-stack aui-tinted", style: { props: tint }, parent: outer });
+        return fakeNode({ className: "aui-frame-box", parent: inner });
+    });
+    inheritPresenterEnvironment(surface, content, carrier, host);
+    assert.ok(surface.classList.contains("aui-tinted"));
+    assert.deepEqual(surface.style.props, tint, "the nearest tint, as set");
+    const plain = setup((root) => fakeNode({ className: "aui-stack", parent: root }));
+    plain.surface.classList.add("aui-tinted");
+    plain.surface.style.setProperty("--aui-tint", "red");
+    inheritPresenterEnvironment(plain.surface, plain.content, plain.carrier, plain.host);
+    assert.ok(!plain.surface.classList.contains("aui-tinted"));
+    assert.deepEqual(plain.surface.style.props, {});
 });

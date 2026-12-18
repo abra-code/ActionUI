@@ -22,7 +22,7 @@ test("the controls grow to the touch target only at the regular size", () => {
     const block = coarseBlock("    .aui-stepper-button,\n");
     assert.match(block, /^@media \(pointer: coarse\) \{\n {4}:where\(\.aui-size-regular\) \{\n {8}\.aui-button,/);
     assert.ok(block.includes("        .aui-picker-segmented .aui-segment {\n            min-height: var(--aui-touch-target);"));
-    assert.ok(block.includes("        .aui-list-row,\n        .aui-nav-link,\n        .aui-nav-split-row {"), "rows too");
+    assert.ok(block.includes("        .aui-list-row,\n        .aui-nav-link:not(.aui-button),\n        .aui-nav-split-row {"), "rows too");
 });
 
 test("the back buttons keep the touch target on every size", () => {

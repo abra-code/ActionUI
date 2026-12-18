@@ -33,6 +33,8 @@ import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 // iOS/visionOS-only, so it warns here as it does on macOS.
 const VALID_STYLES = ["menu", "segmented", "radioGroup"];
 
+const CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
+
 register("Picker", {
     valueType: "string",
 
@@ -79,7 +81,18 @@ register("Picker", {
         // web builds the <select> too, drawn as an automatic one (gray in a Form or List row). It is chosen when the
         // Picker is built; a later change of the size class leaves it as it is.
         if (properties.pickerStyle === "radioGroup" && !isCompactWidth()) {
-            return buildRadioGroup(element, properties, ctx, sections, initial);
+            const group = buildRadioGroup(element, properties, ctx, sections, initial);
+            // As macOS 27 draws it, its title is a label beside the buttons, on the first one, as the title of a menu Picker
+            // is (in a Form, in the label column), not a box around them. A div, not a label: a label would pass a click on
+            // the title to the first button.
+            if (ctx.labelsHidden || !(properties.title || ctx.viewInFormRow)) return group;
+            const wrapper = document.createElement("div");
+            wrapper.className = "aui-labeled-field";
+            const label = document.createElement("span");
+            label.className = "aui-field-label";
+            label.textContent = properties.title ?? "";
+            wrapper.append(label, group);
+            return wrapper;
         }
 
         // segmented is the same radio mechanism styled as a joined button bar —
@@ -92,6 +105,9 @@ register("Picker", {
 
         const select = document.createElement("select");
         select.className = "aui-picker";
+        // A control size other than regular sizes the popup as macOS does (theme.css). It is the size set on the Picker, else
+        // one set on a view around it (ctx.controlSize, resolved by the registry); an unknown own size keeps that.
+        if (CONTROL_SIZES.has(ctx.controlSize)) select.classList.add(`aui-control-${ctx.controlSize}`);
         if (typeof properties.pickerStyle === "string") {
             select.dataset.auiPickerStyle = properties.pickerStyle;
         }
@@ -190,8 +206,8 @@ function makeOption({ title, tag }) {
 // radioGroup Pickers on a page don't become one mutually-exclusive set.
 let radioGroupCounter = 0;
 
-// Builds the radioGroup pickerStyle: a native <fieldset> whose <legend> is the
-// Picker title and whose options are <input type="radio"> sharing one `name`.
+// Builds the radioGroup pickerStyle: a native <fieldset> named by the Picker title
+// (shown beside it by the caller) whose options are <input type="radio"> sharing one `name`.
 // Radios have no native <optgroup>; a titled section becomes a sub-heading and a
 // divider/untitled break becomes an <hr>. The value is still the selected tag, so
 // the binding and actionID wiring match the <select> path.
@@ -201,14 +217,8 @@ function buildRadioGroup(element, properties, ctx, sections, initial) {
     if (properties.horizontalRadioGroupLayout === true) {
         fieldset.classList.add("aui-picker-radio-horizontal");
     }
-    // Hidden labels (labelsHidden) leave the title as the accessible name only.
-    if (properties.title && ctx.labelsHidden) fieldset.setAttribute("aria-label", properties.title);
-    if (properties.title && !ctx.labelsHidden) {
-        const legend = document.createElement("legend");
-        legend.className = "aui-picker-legend";
-        legend.textContent = properties.title;
-        fieldset.appendChild(legend);
-    }
+    // The title is the accessible name of the group, shown or not.
+    if (properties.title) fieldset.setAttribute("aria-label", properties.title);
 
     const groupName = `aui-picker-radio-${++radioGroupCounter}`;
     const inputs = [];

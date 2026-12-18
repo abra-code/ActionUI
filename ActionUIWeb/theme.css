@@ -10,6 +10,8 @@
     --aui-color-accent: #0088ff;
     --aui-color-primary: #1d1d1f;
     --aui-color-secondary: #6e6e73;
+    /* The up and down chevrons of a desktop menu Picker, in the primary color (a background image cannot take it). */
+    --aui-popup-chevrons: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 21'><path d='M1.2 7.5L7.5 1.2l6.3 6.3M1.2 13.5l6.3 6.3 6.3-6.3' fill='none' stroke='%231d1d1f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     --aui-color-red: #ff383c;
     --aui-color-orange: #ff8d28;
     --aui-color-yellow: #ffcc00;
@@ -122,6 +124,7 @@
 @media (prefers-color-scheme: dark) {
     :root {
         --aui-color-primary: #f5f5f7;
+        --aui-popup-chevrons: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 21'><path d='M1.2 7.5L7.5 1.2l6.3 6.3M1.2 13.5l6.3 6.3 6.3-6.3' fill='none' stroke='%23f5f5f7' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
         --aui-color-secondary: #98989d;
         --aui-color-accent: #0091ff;
         --aui-color-red: #ff4245;
@@ -1417,6 +1420,25 @@
     }
     .aui-menu-caret { display: none; }
     .aui-menu-trigger > .aui-menu-title { line-height: 22px; margin-block: -0.85px; text-align: center; }
+}
+/* A Menu with a buttonStyle has its trigger drawn as a Button of that style (Menu.js, the Button rules), as macOS 27 and
+   iOS 27.2 draw it (Button.linkStyleProbe). On macOS a bordered or prominent one keeps the pull-down spacing, a
+   borderless one is its title with the chevron after it, and a plain one has no chevron; a phone has none anyway. In a
+   ControlGroup the group draws its controls whatever their style (its rules below), so a plain Menu keeps its chevron
+   there. */
+:where(.aui-size-regular) .aui-menu-trigger.aui-button:is(.aui-button-bordered, .aui-button-borderedProminent) { padding-inline: 12px 10px; gap: 20px; }
+:where(.aui-size-regular) .aui-menu-trigger.aui-button.aui-button-borderless { gap: 4px; }
+.aui-menu-trigger.aui-button-plain:where(:not(.aui-controlgroup *)) > .aui-menu-caret { display: none; }
+/* A Menu with a controlSize other than regular (Menu.js). On a desktop macOS 27 sizes it, styled or not, as a pull-down
+   (Button.disabledLinkProbe, the ActionUI preview: "Mini" 50 x 16, "Small" 68.5 x 20, "Large" 89.5 x 28, "XL" 86 x 36):
+   the title 9, 11, 13 and 13 points as on a Button, the corners 4 and 5 for mini and small and round for large and
+   extraLarge. On a phone iOS 27.2 draws a Menu with no style the same at every size, and a styled one as a Button of
+   that size (the Button rules). */
+:where(.aui-size-regular) {
+    .aui-menu-trigger.aui-control-mini.aui-control-mini { font-size: 9px; line-height: 11px; height: 16px; padding-block: 0; padding-inline: 8px 7px; gap: 11.5px; border-radius: 4px; }
+    .aui-menu-trigger.aui-control-small.aui-control-small { font-size: 11px; line-height: 14px; height: 20px; padding-block: 0; padding-inline: 9.5px 8.5px; gap: 16px; border-radius: 5px; }
+    .aui-menu-trigger.aui-control-large.aui-control-large { line-height: 16px; height: 28px; padding-block: 0; padding-inline: 14px 11px; gap: 23.75px; border-radius: 9999px; }
+    .aui-menu-trigger.aui-control-extraLarge.aui-control-extraLarge { line-height: 16px; height: 36px; padding-block: 0; padding-inline: 18px 14px; gap: 31.5px; border-radius: 9999px; }
 }
 
 /* The dropdown panel: shared visual styling (positioning differs by mode). */
@@ -3050,12 +3072,15 @@
 }
 .aui-nav-stack-back:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 
-/* A link row: full-width tap target, leading icon + title + trailing chevron. */
-.aui-nav-link {
+/* A link row: full-width tap target, leading icon + title + trailing chevron. A link outside a List row (and outside a
+   phone Form row) is drawn as a Button instead (NavigationLink.js), by the Button rules, with no chevron. The font reset
+   has no weight of its own, so a font class (.aui-font-title and the others, later in this file) still sets the font of
+   a link with a "font" property, as for a Button. */
+:where(.aui-nav-link) { font: inherit; }
+.aui-nav-link:not(.aui-button) {
     appearance: none;
     border: none;
     background: none;
-    font: inherit;
     color: inherit;
     /* The title at the leading edge, the right one right to left (iOS 27.2, List.rtlProbe: as a Text row's; the chevron
        is mirrored to the left below). */
@@ -3068,9 +3093,10 @@
     padding: 10px 4px;
     border-bottom: 1px solid var(--aui-control-border);
 }
-.aui-nav-link:last-child { border-bottom: none; }
-.aui-nav-link:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
-.aui-nav-link-title { flex: 1; }
+.aui-nav-link:not(.aui-button):last-child { border-bottom: none; }
+.aui-nav-link:not(.aui-button):focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
+.aui-nav-link:not(.aui-button) > .aui-nav-link-title { flex: 1; }
+.aui-nav-link.aui-button > .aui-nav-link-chevron { display: none; }
 .aui-nav-link-chevron { color: var(--aui-color-secondary); }
 /* A NavigationLink that is the content of a phone List row, or a phone Form row (iOS 27.2, iPhone 18 Pro: NavigationStack,
    Form.rowPressProbe: 52 tall with its margins, as any Form row): the row padding or margins are its only inset, so its title starts at the row's content edge, and its chevron is iOS's chevron, 7 by 12 in the
@@ -3090,7 +3116,7 @@
 :where(.aui-size-compact) :is(.aui-list-row > .aui-nav-link, .aui-form .aui-nav-link.aui-form-row) > .aui-nav-link-chevron:dir(rtl) { transform: scaleX(-1); }
 /* A disabled link on a phone is drawn at half opacity, its title and chevron alike (iOS 27.2: List.disabledRowsProbe, the
    title 127 gray, the chevron 226). */
-:where(.aui-size-compact) .aui-nav-link:is(.aui-disabled, .aui-disabled-inherited) { opacity: 0.5; }
+:where(.aui-size-compact) .aui-nav-link:not(.aui-button):is(.aui-disabled, .aui-disabled-inherited) { opacity: 0.5; }
 
 /* ---- Toolbar (ToolbarHelper screen chrome) ---- */
 
@@ -3292,6 +3318,22 @@
     /* A disabled bar Button keeps its glass capsule whole and grays its label (iOS 27.2: Nav.disabledProbe, the label 168
        on a 243 capsule, about a third of the label color over the background). */
     .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:disabled { opacity: 1; color: color-mix(in srgb, var(--aui-color-primary) 34%, var(--aui-background)); }
+    /* A Button with its own borderedProminent style is an accent capsule with a white title, and a side or a bottom bar
+       that holds one shares no capsule: each item there stands alone (iOS 27.2: Nav.styledProbe, Nav.styledMixedProbe,
+       "Done" 74.67 by 44, the fill 0 133 250; "One", "Two" and "Three" in the bottom bar each in its own capsule). A
+       disabled one is a plain bar item, in the shared capsule with a gray title (Nav.styledDisabledProbe), and a hidden
+       one does not count. */
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button.aui-toolbar-button-prominent:where(:not(.aui-toolbar-overflow-item, :disabled)) {
+        border-color: var(--aui-color-accent);
+        background: var(--aui-color-accent);
+        color: #ffffff;
+        font-weight: 600;
+    }
+    /* Items standing alone there are 11 apart, and a text item in the bottom bar has 15.5 on either side as in the top
+       bar ("One" 65, "Two" 66.33, "Three" 78 wide). */
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled)),
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled)) { gap: 11px; }
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled)) .aui-toolbar-button:where(:not(.aui-toolbar-button-has-icon, .aui-toolbar-overflow-item)) { padding: 0 15.5px; }
     /* A pressed bar Button grows, turns white (a light gray in dark mode) and fades its label, the title far more than an
        icon (iOS 27.2: Nav.rowPressProbe, Edit and Add held: the Edit capsule 64 by 45 grows to 80 by 54 with its title,
        the Add circle 45 to 61; light fill 255, Edit 0 to 226, plus 13 to 111; dark fill 31 to 110, Edit 255 to 181, plus
@@ -3389,7 +3431,7 @@
        not restyle the side for "A ~ B" or :nth-child when a child is inserted or removed at the front (where the
        mount of a persistent toolbar goes, after the bar is shown in a split view sidebar), nor for :nth-last-child
        when one is removed at the end; the pair covers both. */
-    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) {
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) {
         box-sizing: border-box;
         height: 44px;
         gap: 0;
@@ -3436,17 +3478,17 @@
     /* A pressed item in a shared capsule grows the whole capsule and turns it white; the item fades its own label alone
        (iOS 27.2: Nav.rvManyProbe, Edit held: the capsule of Edit and Sort grows 8 on each side and 6 in height, Sort
        unchanged). The item itself does not grow. In the bottom bar (not measured) the item fades its label alone. */
-    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) { transition: scale 0.15s ease-out, background-color 0.15s ease-out; }
-    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):has(> .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger)) {
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) { transition: scale 0.15s ease-out, background-color 0.15s ease-out; }
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))):has(> .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger)) {
         scale: 1.12;
         background: var(--aui-bar-pressed-fill);
     }
-    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) .aui-toolbar-button:active:not(:disabled),
-    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) .aui-toolbar-button:active:not(:disabled) { scale: none; }
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) .aui-toolbar-button:active:not(:disabled),
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) .aui-toolbar-button:active:not(:disabled) { scale: none; }
     /* Two or more items in the bottom bar share one capsule too, 48 tall and as wide as its items, centered (iOS 27.2:
        Nav.botTextProbe, "Edit", "Share" and a gear 105 to 297; Nav.barIconsProbe, four icons 89.33 to 313). A text item
        has 15 on either side, an icon 11. Counted as for the top bar (above). */
-    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) {
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) {
         box-sizing: border-box;
         align-self: center;
         max-width: calc(100% - 32px); /* many items: kept on screen, 16 from each edge */
@@ -3523,6 +3565,10 @@
    has no line box). The zero-width space makes a line box with no visible glyph;
    it disappears the moment real content is set (`:empty` no longer matches). */
 .aui-text:empty::before { content: "\200b"; }
+/* Markdown in a Text (MarkdownText.js): bold, italic and struck-through runs, code in the monospaced system font at the
+   size of the text around it, as Text in SwiftUI draws them; a link in the accent color, as a Link. */
+.aui-text b { font-weight: 700; }
+.aui-text code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: inherit; }
 /* Phone: iOS sets a wrapped Text's lines 22 apart at the body size, its first line 20.3 tall (measured on iOS 26: four
    lines are 86.3; labeledcontent-long-title-shares-row, form-long-title-column). A 22 line height with 0.85 taken off
    above and below gives 22n - 1.7 for n lines. Only text in the body size, by default or set (font: body): other sizes
@@ -3629,17 +3675,23 @@
     .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default) { background: var(--aui-fill-secondary); }
     /* Under a tint (the view or one around it), the capsule is the tint at 18% in place of the gray (iOS 27.2,
        measured: View.tint, blue 0 136 255 drawn as 200 225 246 over 244). A destructive or a disabled one keeps the gray. */
-    :is(.aui-tinted, .aui-tinted *).aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default, :disabled) {
+    :is(.aui-tinted, .aui-tinted *).aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default, :disabled, .aui-link-disabled) {
         background: color-mix(in srgb, var(--aui-color-accent) 18%, transparent);
     }
     .aui-button.aui-button-bordered:not(.aui-button-default, .aui-button-destructive, .aui-sharelink-default) { color: var(--aui-color-accent); }
-    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):disabled { opacity: 1; color: var(--aui-bordered-disabled-title); }
-    .aui-button.aui-button-borderedProminent:not(.aui-button-default, .aui-sharelink-default):disabled {
+    .aui-button.aui-button-bordered:not(.aui-button-default, .aui-sharelink-default):is(:disabled, .aui-link-disabled) { opacity: 1; color: var(--aui-bordered-disabled-title); }
+    .aui-button.aui-button-borderedProminent:not(.aui-button-default, .aui-sharelink-default):is(:disabled, .aui-link-disabled) {
         opacity: 1;
         border-color: transparent;
         background: var(--aui-fill-secondary);
         color: var(--aui-bordered-disabled-title);
     }
+    /* A disabled Button drawn as its title (no style, automatic, borderless, a destructive one too) has its title gray,
+       not faded, in a stack and as a List or Form row alike, and a plain one is its title at half (iOS 27.2:
+       Button.disabledDefaultProbe, the title 197 197 199 in a stack and 191 in a row, which this gray is within 6 of;
+       plain 127). The row it is in keeps its background. */
+    .aui-button:is(.aui-button-default, .aui-button-automatic, .aui-button-borderless):is(:disabled, .aui-link-disabled) { opacity: 1; color: var(--aui-bordered-disabled-title); }
+    .aui-button.aui-button-plain:is(:disabled, .aui-link-disabled) { opacity: 0.5; }
     /* Pressed (iOS 27.2, measured: Nav.pressProbe, each Button held down): a Button drawn as its title fades it to 20%,
        40% in dark mode; a plain one, and a bordered or borderedProminent capsule, fade to 75%. In dark mode a capsule
        lightens instead (below). None changes size. A List or Form row that is a Button with no style or an automatic
@@ -3719,7 +3771,7 @@
     border-color: var(--aui-color-red);
     color: #ffffff;
 }
-.aui-button:disabled { opacity: 0.4; cursor: default; }
+.aui-button:is(:disabled, .aui-link-disabled) { opacity: 0.4; cursor: default; }
 
 /* ---- Slider ---- */
 
@@ -3914,7 +3966,7 @@
     width: 58px;
     height: 58px;
     flex: none;
-    color: var(--aui-color-primary);
+    /* No color of its own: the capacity title inherits the foregroundStyle of the Gauge or of a view around it. */
 }
 .aui-gauge-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .aui-gauge-arc, .aui-gauge-track, .aui-gauge-fill { fill: none; stroke-width: 5.5px; }
@@ -3934,12 +3986,14 @@
     justify-content: center;
     > span { max-width: 38.5px; font-size: 24px; letter-spacing: -0.03em; line-height: 0.9; text-align: start; overflow-wrap: normal; }
 }
-/* accessoryLinear: an 8-tall capsule with the knob at the value, its center from 4 to the width less 4. */
+/* accessoryLinear: an 8-tall capsule with the knob at the value, its center from 4 to the width less 4; from the
+   right in a right-to-left layout, as the capacity bar fills. */
 .aui-gauge-linear {
     --aui-gauge-knob-x: calc(4px + var(--aui-gauge-fill, 0) * (100% - 8px));
     position: relative;
     width: 100%;
     height: 8px;
+    &:dir(rtl) { --aui-gauge-knob-x: calc(100% - 4px - var(--aui-gauge-fill, 0) * (100% - 8px)); }
     > .aui-gauge-linear-bar { position: absolute; inset: 0; border-radius: 4px; background: var(--aui-gauge-color); }
     > .aui-gauge-linear-knob {
         position: absolute;
@@ -4094,8 +4148,8 @@
 /* A Button right in the group stretches to its height (a height of 100% of the group, which sets only a minimum,
    would leave it its title tall at the top), and a disabled one fades its title, not the line it carries. */
 .aui-controlgroup.aui-controlgroup > .aui-button { height: auto; }
-.aui-controlgroup.aui-controlgroup > .aui-button:disabled { opacity: 1; }
-.aui-controlgroup.aui-controlgroup > .aui-button:disabled > * { opacity: 0.4; }
+.aui-controlgroup.aui-controlgroup > .aui-button:is(:disabled, .aui-link-disabled) { opacity: 1; }
+.aui-controlgroup.aui-controlgroup > .aui-button:is(:disabled, .aui-link-disabled) > * { opacity: 0.4; }
 /* The plain look takes the shadow off, so a focused control draws its focus ring again. */
 .aui-controlgroup.aui-controlgroup :is(.aui-button, .aui-menu-trigger):focus-visible { box-shadow: var(--aui-focus-ring); }
 .aui-controlgroup > :is(.aui-menu, .aui-frame-box), .aui-controlgroup > .aui-frame-box > .aui-menu { display: flex; }
@@ -4253,6 +4307,73 @@
 }
 .aui-datepicker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-datepicker:disabled { opacity: 0.4; }
+/* The graphical DatePicker, a month calendar (Helpers/Calendar.js), as macOS 27 draws it (the ActionUI preview, the
+   DatePicker demo, "Birthday"): a box 137.5 x 147.5 with a hairline edge, beside the title; "Jan 2000" in 13 bold in a
+   header 20 tall, with back, today and forward buttons (a triangle 5 x 7, a dot 6.5 across, a triangle) in the
+   secondary color 14.25 apart at the trailing edge; two-letter weekday names in 10 bold secondary over a separator;
+   six rows 18 tall of columns 18.5 wide, the days in 11 regular at the trailing edge of each, the days of the months
+   around it in the tertiary color, the selected day in a gray box 18.5 x 16. Phone rules are in the block below. */
+.aui-datepicker-graphical { display: flex; flex-direction: column; gap: 8px; }
+.aui-calendar {
+    position: relative;
+    box-sizing: border-box;
+    flex: none;
+    width: 137.5px;
+    height: 147.5px;
+    padding: 0 4.25px 0 3.75px;
+    border: 0.5px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 0.5px 0.5px rgba(0, 0, 0, 0.18);
+    background: var(--aui-control-background);
+    color: var(--aui-color-primary);
+    font-size: 11px;
+    user-select: none;
+    -webkit-user-select: none;
+    /* No specificity of its own, so the rules of the days and buttons below win over it. */
+    & :where(button) { font: inherit; color: inherit; background: none; border: none; padding: 0; margin: 0; cursor: default; }
+    & :where(button):focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
+}
+.aui-calendar-header { display: flex; align-items: center; height: 20px; }
+.aui-calendar-title { margin-inline-start: -0.75px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.aui-calendar-title-long { display: none; }
+.aui-calendar-navigation { position: absolute; inset-inline-end: 1.4px; top: 0; display: flex; align-items: center; height: 20px; }
+:is(.aui-calendar-previous, .aui-calendar-today, .aui-calendar-next) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 14.25px;
+    height: 20px;
+    &::before { content: ""; display: block; background: var(--aui-foreground-secondary); }
+    &:disabled::before { background: var(--aui-foreground-tertiary); }
+}
+.aui-calendar-previous::before { width: 5px; height: 7px; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.aui-calendar-next::before { width: 5px; height: 7px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.aui-calendar-today::before { width: 6.5px; height: 6.5px; border-radius: 50%; }
+.aui-calendar-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    height: 16.5px;
+    line-height: 16.5px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--aui-foreground-secondary);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    > span { text-align: end; padding-inline-end: 3.75px; }
+}
+.aui-calendar-weekday-long { display: none; }
+.aui-calendar-days { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 18px; }
+.aui-calendar-day {
+    height: 16px;
+    margin: 1px 0;
+    line-height: 16px;
+    text-align: end;
+    padding-inline-end: 3.75px;
+    border-radius: 4px;
+    &.aui-calendar-outside { color: var(--aui-foreground-tertiary); }
+    &.aui-calendar-selected { background: color-mix(in srgb, var(--aui-color-primary) 14%, transparent); }
+    &:disabled { color: var(--aui-foreground-tertiary); }
+}
+:dir(rtl) .aui-calendar-previous::before, :dir(rtl) .aui-calendar-next::before { transform: scaleX(-1); }
+
 /* Phone: the iOS compact DatePicker (iOS 27.2, the DatePicker demo): the date in the label color in a gray capsule 34
    tall (tertiarySystemFill, 239, 239, 240 over white), 12 in from each end and as wide as the date, at the trailing
    edge of the row the titled picker fills (DatePicker.js). */
@@ -4272,6 +4393,97 @@
     .aui-datepicker-field > .aui-datepicker { flex: none; margin-inline-start: auto; }
     /* A long title wraps and leaves the date room, where on one line it pushed the date out of the row. */
     .aui-datepicker-field > .aui-field-label { white-space: normal; }
+    /* The graphical style on a phone, as iOS 27.2 draws it (the DatePicker demo, "Birthday"): no title (it stays the
+       accessible name); the calendar fills the width, its columns start 8 in; "January 2000" in 17 semibold 12 further
+       in, with an accent chevron after it, and back and forward chevrons in the accent color 45.7 apart at the
+       trailing edge, in a header 44 tall; uppercase weekday names in 13 semibold secondary; rows 46.33 tall with the
+       days in 20 regular, the selected day in a 44 circle of the label color with the day in the background color,
+       today in the accent color; the days of the months around it are not shown. */
+    .aui-datepicker-graphical-field {
+        > .aui-field-label { display: none; }
+        > .aui-datepicker-graphical { flex: 1 1 auto; }
+    }
+    .aui-calendar {
+        width: auto;
+        height: auto;
+        padding: 0;
+        padding-inline-start: 8px;
+        border: none;
+        box-shadow: none;
+        background: none;
+        font-size: 20px;
+    }
+    .aui-calendar-header { height: 44px; }
+    .aui-calendar-title {
+        margin-inline-start: 12px;
+        font-size: 17px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 7.5px;
+        &::after {
+            content: "";
+            width: 7px;
+            height: 7px;
+            margin-inline-end: 2px;
+            border: solid var(--aui-color-accent);
+            border-width: 2.5px 2.5px 0 0;
+            transform: rotate(45deg);
+        }
+    }
+    .aui-calendar-title-long { display: inline; }
+    .aui-calendar-title-short { display: none; }
+    .aui-calendar-navigation { position: static; margin-inline-start: auto; gap: 17.7px; height: 44px; }
+    .aui-calendar-today { display: none; }
+    :is(.aui-calendar-previous, .aui-calendar-next) {
+        width: 28px;
+        height: 44px;
+        &::before {
+            width: 11px;
+            height: 11px;
+            clip-path: none;
+            background: none;
+            border: solid var(--aui-color-accent);
+            border-width: 0 0 2.75px 2.75px;
+            border-radius: 1px;
+            transform: translateX(2px) rotate(45deg);
+        }
+    }
+    .aui-calendar-next::before { transform: translateX(-2px) rotate(-135deg); }
+    /* Right to left the arrows swap; with the specificity of the desktop mirror (:dir(rtl) ...) and later, they replace it. */
+    .aui-calendar-previous:dir(rtl)::before { transform: translateX(-2px) rotate(-135deg); }
+    .aui-calendar-next:dir(rtl)::before { transform: translateX(2px) rotate(45deg); }
+    :is(.aui-calendar-previous, .aui-calendar-next):disabled::before { border-color: var(--aui-tertiary); }
+    .aui-calendar-weekdays {
+        height: 32px;
+        padding-top: 14px;
+        border: none;
+        line-height: 18px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--aui-secondary);
+        text-transform: uppercase;
+        > span { text-align: center; padding: 0; }
+    }
+    .aui-calendar-weekday-long { display: inline; }
+    .aui-calendar-weekday-short { display: none; }
+    .aui-calendar-days { grid-auto-rows: 46.33px; }
+    .aui-calendar-day {
+        justify-self: center;
+        align-self: center;
+        width: 44px;
+        height: 44px;
+        margin: 0;
+        padding: 0;
+        border-radius: 50%;
+        text-align: center;
+        line-height: 44px;
+        &.aui-calendar-outside { visibility: hidden; }
+        &.aui-calendar-today { color: var(--aui-color-accent); }
+        &.aui-calendar-selected { background: var(--aui-color-primary); color: var(--aui-background); font-weight: 600; }
+    }
+    .aui-calendar-time { margin-inline-start: 8px; }
+    .aui-calendar-time > .aui-datepicker { margin-inline-start: auto; }
 }
 
 /* ColorPicker: the native <input type="color"> as a compact color well. */
@@ -4286,6 +4498,12 @@
 }
 .aui-colorpicker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-colorpicker:disabled { opacity: 0.4; cursor: default; }
+/* No color: macOS 27 draws clear in the well as a black and a white triangle, split from the bottom-left corner to the
+   top-right one (the ActionUI preview). The phone draws the disc empty (below). */
+.aui-colorpicker.aui-colorpicker-clear {
+    &::-webkit-color-swatch { background: linear-gradient(to bottom right, #000 50%, #fff 50%) !important; }
+    &::-moz-color-swatch { background: linear-gradient(to bottom right, #000 50%, #fff 50%) !important; }
+}
 /* Phone: the iOS color well (iOS 27.2, the ColorPicker demo): a circle 28 across, the color in a disc of radius 9, a
    clear gap of 2, then a hue ring 3 wide, yellow at the top, red at the trailing side, blue at the bottom and green at
    the leading side. The mask clears the gap; the swatch is the disc. A titled one is at the trailing edge of the row it
@@ -4310,6 +4528,11 @@
     .aui-colorpicker-field > .aui-colorpicker { margin-inline-start: auto; }
     /* A long title wraps and leaves the well its place, as a DatePicker title does. */
     .aui-colorpicker-field > .aui-field-label { white-space: normal; }
+    /* No color: iOS 27.2 draws the hue ring with nothing inside it, so the mask clears the disc as well as the gap. */
+    .aui-colorpicker.aui-colorpicker.aui-colorpicker-clear {
+        -webkit-mask: radial-gradient(circle closest-side, transparent 11px, #000 11px);
+        mask: radial-gradient(circle closest-side, transparent 11px, #000 11px);
+    }
 }
 
 /* Picker renders as the native dropdown; styles other than the default menu are
@@ -4325,6 +4548,35 @@
 }
 .aui-picker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-picker:disabled { opacity: 0.4; }
+/* On a desktop a menu Picker is a macOS 27 popup of our own drawing: the shared control box (as the Menu pull-down)
+   with the widest option, the up and down chevrons at the trailing end, and the size of the macOS popup at each
+   control size (measured with the ActionUI preview, "Apple" and "Banana": 64 x 16 mini, 78.5 x 20 small, 92.5 x 24
+   regular, 100.5 x 28 large and 114.5 x 36 extraLarge; the title 9, 11 and 13 points, 8.5, 10.5, 12.5, 14.5 and 18.5
+   from the leading edge; the chevrons 6 x 9 for mini and small, 7.5 x 10.5 regular and 9 x 13 large and extraLarge,
+   7, 9, 10, 11.5 and 14.5 from the trailing edge; the corners 4, 5 and 6, round for large and extraLarge). The popup
+   WebKit draws itself took the font size and the height but not the corners or the insets: 21 tall at regular, square
+   corners for large and extraLarge. */
+:where(.aui-size-regular) {
+    select.aui-picker {
+        -webkit-appearance: none;
+        appearance: none;
+        box-sizing: border-box;
+        height: 24px;
+        padding-block: 0;
+        padding-inline: 11px 34.5px;
+        border-radius: 6px;
+        background-image: var(--aui-popup-chevrons);
+        background-repeat: no-repeat;
+        background-position: right 8.5px center;
+        background-size: 7.5px 10.5px;
+        line-height: 16px;
+        cursor: default;
+    }
+    select.aui-picker.aui-control-mini { font-size: 9px; line-height: 11px; height: 16px; padding-inline: 7px 22px; border-radius: 4px; background-position: right 6px center; background-size: 6px 9px; }
+    select.aui-picker.aui-control-small { font-size: 11px; line-height: 14px; height: 20px; padding-inline: 9px 28.5px; border-radius: 5px; background-position: right 8px center; background-size: 6px 9px; }
+    select.aui-picker.aui-control-large { height: 28px; padding-inline: 13px 40.5px; border-radius: 9999px; background-position: right 10.5px center; background-size: 9px 13px; }
+    select.aui-picker.aui-control-extraLarge { height: 36px; padding-inline: 17px 50.5px; border-radius: 9999px; background-position: right 13.5px center; background-size: 9px 13px; }
+}
 /* Phone: a menu Picker in a Form row fills the row, its title at the leading edge and its value with the up and down
    chevrons at the trailing edge, in the secondary color (the accent color when the style is set to menu) and with no
    box, as iOS draws one (measured below). */
@@ -4458,21 +4710,29 @@
     .aui-swipe-content > &:not([style^="width"], [style*=" width"]) { flex: 1 1 auto; min-width: 0; }
     & > .aui-picker-segmented { justify-self: end; max-width: 100%; }
 }
-/* radioGroup pickerStyle: a native <fieldset> of <input type="radio">. The
-   options stack in a column, or a row with horizontalRadioGroupLayout. */
+/* radioGroup pickerStyle: a native <fieldset> of <input type="radio">, with no box, as macOS 27 draws it (measured with
+   the ActionUI preview, the Picker demo): the options stack in a column 6.5 apart, or a row with
+   horizontalRadioGroupLayout, and the title is a label beside them on the first one (Picker.js). */
 .aui-picker-radio {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    border: 1px solid var(--aui-control-border);
-    border-radius: var(--aui-control-radius);
-    padding: 8px 12px;
+    gap: 6.5px;
     min-width: 0;
+    margin: 0;
+    border: none;
+    padding: 0;
 }
-.aui-picker-radio.aui-picker-radio-horizontal { flex-flow: row wrap; align-items: center; gap: 16px; }
-.aui-picker-legend { padding: 0 4px; color: var(--aui-color-primary); }
+.aui-picker-radio.aui-picker-radio-horizontal { flex-flow: row wrap; align-items: center; gap: 8.5px; }
+.aui-labeled-field:has(> .aui-picker-radio) { align-items: first baseline; }
 .aui-radio { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .aui-radio > input { accent-color: var(--aui-color-accent); }
+/* The button 16 across with no margin, its title 5.5 after it, 22.5 from one row to the next (macOS 27, the same
+   measure; WebKit draws it 12 across with a margin of its own). */
+.aui-picker-radio > .aui-radio { gap: 5.5px; }
+/* A row has the baseline of its title, not of the button (WebKit puts that at its bottom edge), so the title of the
+   Picker beside it, in a Form too, is on the first one. */
+.aui-picker-radio > .aui-radio > span { align-self: baseline; }
+.aui-picker-radio > .aui-radio > input { width: 16px; height: 16px; margin: 0; }
 .aui-radio-section-title { color: var(--aui-color-secondary); font-size: 0.9em; margin-top: 4px; }
 .aui-radio-divider { width: 100%; border: none; border-top: 1px solid var(--aui-control-border); margin: 2px 0; }
 
@@ -4769,14 +5029,20 @@
    children participate in the parent's layout directly (see Group.js). */
 .aui-group { display: contents; }
 
-/* Link is the platform's own <a> (opens in a new tab). */
-.aui-link {
-    color: var(--aui-color-accent);
-    text-decoration: none;
-    cursor: pointer;
-}
-.aui-link:hover { text-decoration: underline; }
-.aui-link:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); border-radius: 2px; }
+/* Link is the platform's own <a> (opens in a new tab). With a buttonStyle it is drawn as a Button by the Button rules
+   (Link.js), with no underline. */
+.aui-link { text-decoration: none; cursor: pointer; }
+.aui-link:where(:not(.aui-button)) { color: var(--aui-color-accent); }
+.aui-link:where(:not(.aui-button)):hover { text-decoration: underline; }
+.aui-link:where(:not(.aui-button)):focus-visible { outline: none; box-shadow: var(--aui-focus-ring); border-radius: 2px; }
+/* A disabled Link (aui-link-disabled, ModifierResolver.js): its accent title faded on a desktop (macOS 27), gray on a
+   phone as a disabled Button title (iOS 27.2, Button.disabledLinkProbe). One drawn as a Button takes the disabled
+   Button rules, which read the class as :disabled. */
+.aui-link.aui-link-disabled:where(:not(.aui-button)) { opacity: 0.5; cursor: default; text-decoration: none; }
+:where(.aui-size-compact) .aui-link.aui-link-disabled:where(:not(.aui-button)) { opacity: 1; color: var(--aui-bordered-disabled-title); }
+/* A link in the markdown of a Text keeps its accent color in a disabled view, and opens nothing (macOS 27 and iOS 27.2,
+   Text.markdownDisabledProbe). */
+.aui-link.aui-text-link.aui-link-disabled { opacity: 1; color: var(--aui-color-accent); }
 
 /* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS. At compact
    width it is "Share", as on iOS, and with no buttonStyle it keeps an accent-colored borderless look. */
@@ -5140,7 +5406,7 @@
         /* Row-like controls: comfortable tap height via padding, so the row
            separator / selection background still spans the full row. */
         .aui-list-row,
-        .aui-nav-link,
+        .aui-nav-link:not(.aui-button),
         .aui-nav-split-row {
             min-height: var(--aui-touch-target);
             padding-top: 10px;

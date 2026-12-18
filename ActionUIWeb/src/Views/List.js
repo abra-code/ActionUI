@@ -436,7 +436,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         row.className = "aui-list-row";
         applyRowStyle(row, rowStyle);
         row.appendChild(childNode);
-        placeDisclosureRow(childNode, properties);
+        placeDisclosureRow(childNode);
         if (selectable) {
             row.dataset.auiRowId = String(childId);
             row.setAttribute("role", "option");
@@ -519,9 +519,11 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         // by its element id (so before/after-sibling positions resolve).
         // An inserted row is styled for the selection too: it may be the selected child, or hold the row that is.
         const binding = flatContainerBinding(node, slots, { wrap: wrapSectionRow });
-        // An inserted Section is built as the authored ones are: its children are the List's rows.
+        // An inserted Section is built as the authored ones are: its children are the List's rows. An inserted row takes
+        // what the authored rows take from the List and the views around it: buttonStyle, controlSize, labelsHidden, and
+        // whether it is in a Form.
         binding.parentType = "List";
-        binding.environment = { listRows: wrapSectionRow };
+        binding.environment = { listRows: wrapSectionRow, inForm: ctx.inForm, labelsHidden: ctx.labelsHidden, buttonStyle: ctx.buttonStyle, controlSize: ctx.controlSize };
         ctx.model.bindContainer(element.id, "children", binding);
     }
 
@@ -568,7 +570,7 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
         applyRowStyle(rowNode, rowStyle);
         const cell = renderCell(row, index);
         rowNode.appendChild(cell);
-        placeDisclosureRow(cell, properties);
+        placeDisclosureRow(cell);
         if (selectable) {
             rowNode.setAttribute("role", "option");
             rowNode.setAttribute("aria-selected", "false");
@@ -703,14 +705,14 @@ function renderHomogeneousCell(itemType, value, index, element, ctx) {
 
 // The rows inside a DisclosureGroup child of a selectable List on a phone, as iOS selects them (measured on the iOS 27
 // simulator): the title row selects the group by its id and does not expand or collapse it, the chevron alone does that
-// and selects nothing, and each child row shown selects by the child's id. A sidebar, and the desktop, keep one row per
-// child of the List. The groups among a child's rows are the ones placePhoneDisclosureRows marked (aui-form-disclosure).
+// and selects nothing, and each child row shown selects by the child's id. A sidebar on a phone does the same (it is an
+// inset grouped List there; its taps are not measured); the desktop keeps one row per child of the List. The groups among a child's rows are the ones placePhoneDisclosureRows marked (aui-form-disclosure).
 
 // The width at the trailing end of a title row that counts as its chevron: a touch target's.
 const CHEVRON_TARGET = 44;
 
-function phoneSubrows(properties) {
-    return properties.listStyle !== "sidebar" && isCompactWidth();
+function phoneSubrows() {
+    return isCompactWidth();
 }
 
 function hasClass(node, cls) {
@@ -724,7 +726,7 @@ function idOf(node) {
 
 // A click in [row]: null where it is no row inside a group (the List's row selects), else what it hit.
 function phoneSubrowClicked(row, event, properties) {
-    if (!phoneSubrows(properties)) return null;
+    if (!phoneSubrows()) return null;
     // The innermost group's title or content row under the click: walk up from the target.
     for (let node = event.target; node && node !== row; node = node.parentNode) {
         const parent = node.parentNode;
@@ -811,7 +813,7 @@ function firstElementID(node) {
 // The node to highlight in [row] for the selection [id] on a phone: a group's title row or one of its content rows;
 // null where the List's row itself is the selection's, or the desktop.
 function phoneSubrowSelected(row, id, properties) {
-    if (!phoneSubrows(properties)) return null;
+    if (!phoneSubrows()) return null;
     const groups = [];
     (function collect(node) {
         for (const child of node?.children ?? []) {
@@ -914,9 +916,10 @@ function watchSizeClassForSubrows() {
 }
 
 // On a phone a DisclosureGroup row's children are rows of their own, as in a Form (theme.css), also in a template
-// row; a sidebar keeps its desktop rows.
-function placeDisclosureRow(cell, properties) {
-    if (properties.listStyle !== "sidebar" && cell.classList?.contains("aui-disclosure")) placePhoneDisclosureRows(cell);
+// row and in a sidebar, which a phone draws as an inset grouped List (measured on iOS 27.2: a sidebar List of Labels
+// and DisclosureGroups, its group children rows 52 tall, 20 further in, each with its separator).
+function placeDisclosureRow(cell) {
+    if (cell.classList?.contains("aui-disclosure")) placePhoneDisclosureRows(cell);
 }
 
 // Resolves the row-styling properties once; the result is applied to every row.

@@ -308,12 +308,13 @@ function containerActionDisabled(node) {
 // drawn dimmed (seen on macOS 27: Buttons and a Toggle under a disabled VStack), and a view inside a
 // disabled one stays disabled whatever its own `disabled` says. The web disabled only the first control it found,
 // which for a container was its first child's: the rest stayed live to the keyboard and looked enabled.
-// Every control at or under the node is disabled natively (which also gives it its own :disabled look), and marked,
+// Every control at or under the node is disabled natively (which also gives it its own :disabled look; a Link, an anchor
+// with no disabled state, is marked instead, below), and marked,
 // so turning it off again releases only the controls this disabled, and only once no disabled view is above them: a
 // control disabled on its own, or one its view keeps disabled (a Stepper's button at its bound), keeps its state.
 // Content added under a disabled view later (new List rows) is not reached; the mouse is still kept out of it by
 // `.aui-disabled { pointer-events: none }`.
-const DISABLE_CONTROLS = "button, input, textarea, select";
+const DISABLE_CONTROLS = "button, input, textarea, select, a.aui-link";
 function applyDisabled(node, on) {
     node.classList.toggle("aui-disabled", on);
     syncDisabledControls(node, on);
@@ -322,17 +323,45 @@ function applyDisabled(node, on) {
 // The controls at or under `node` follow a disabled state set on it (its own, or an inherited one: a sheet's or a
 // popover's content under a disabled presenter, PresentationModifier.js).
 export function syncDisabledControls(node, on) {
-    const controls = [...("disabled" in node ? [node] : []), ...(node.querySelectorAll?.(DISABLE_CONTROLS) ?? [])];
+    const own = "disabled" in node || isLinkControl(node) ? [node] : [];
+    const controls = [...own, ...(node.querySelectorAll?.(DISABLE_CONTROLS) ?? [])];
     for (const control of controls) {
         if (on) {
-            if (!control.disabled) {
-                control.disabled = true;
+            if (!isControlDisabled(control)) {
+                setControlDisabled(control, true);
                 control.auiDisabledByView = true;
             }
         } else if (control.auiDisabledByView && !containerActionDisabled(control)) {
-            control.disabled = false;
+            setControlDisabled(control, false);
             delete control.auiDisabledByView;
         }
+    }
+}
+
+// A Link is an anchor, which has no disabled state: disabled, it is marked (aria-disabled and a class, which theme.css
+// draws as macOS 27 and iOS 27.2 draw a disabled Link, Button.disabledLinkProbe), taken out of the tab order, and
+// ignores a click (Link.js); enabled again, it gets its tab index back.
+function isLinkControl(node) {
+    return node?.tagName === "A" && node.classList?.contains("aui-link") === true;
+}
+function isControlDisabled(control) {
+    return isLinkControl(control) ? control.getAttribute("aria-disabled") === "true" : control.disabled;
+}
+function setControlDisabled(control, on) {
+    if (!isLinkControl(control)) {
+        control.disabled = on;
+        return;
+    }
+    control.classList.toggle("aui-link-disabled", on);
+    if (on) {
+        control.setAttribute("aria-disabled", "true");
+        control.auiLinkTabIndex = control.getAttribute("tabindex");
+        control.setAttribute("tabindex", "-1");
+    } else {
+        control.removeAttribute("aria-disabled");
+        if (control.auiLinkTabIndex == null) control.removeAttribute("tabindex");
+        else control.setAttribute("tabindex", control.auiLinkTabIndex);
+        delete control.auiLinkTabIndex;
     }
 }
 
@@ -366,7 +395,7 @@ function applyTextSelection(node, value) {
 // for the phone rules that draw a tinted control differently from one in the default accent (theme.css). A color
 // that refers to the tint itself ("tint", "accentColor") would make the variables refer to themselves; the view then
 // keeps the tint it inherits.
-const TINT_VARIABLES = ["--aui-color-accent", "--aui-tint", "--aui-link"];
+export const TINT_VARIABLES = ["--aui-color-accent", "--aui-tint", "--aui-link"];
 function applyTint(node, value, logger) {
     let color = resolveColor(value, logger);
     if (color && TINT_VARIABLES.some((name) => color.includes(name))) color = null;
