@@ -19,6 +19,10 @@ import ucrt
 final class Smoke {
     static let shared = Smoke()
     static let spacing = 8.0
+    /// How often waitForLayout checks.
+    static let pollMilliseconds = 200
+    /// The most waitForLayout waits before it checks and renders anyway.
+    static let layoutLimitMilliseconds = 15000
 
     var pngPath = ""
     var window: WinUIObject?
@@ -61,10 +65,33 @@ final class Smoke {
         Task { @MainActor in
             Smoke.shared.ran("Task on the main actor")
         }
-        // Then check the layout and render, whatever ran, after the window's layout.
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(800)) {
-            MainActor.assumeIsolated { Smoke.shared.checkAndRender() }
+        // Then check the layout and render, whatever ran, once the window's layout has settled (waitForLayout).
+        let started = DispatchTime.now()
+        DispatchQueue.main.asyncAfter(deadline: started + .milliseconds(Smoke.pollMilliseconds)) {
+            MainActor.assumeIsolated {
+                Smoke.shared.waitForLayout(started: started, deadline: started + .milliseconds(Smoke.layoutLimitMilliseconds),
+                                           passesBefore: -1)
+            }
         }
+    }
+
+    /// Checks every pollMilliseconds until WinUI has laid the panel out, the three main-actor jobs have run, and no
+    /// layout pass came since the check before (most likely including the layout after the first text's change),
+    /// then checks and renders. A fixed wait was too short on a slow machine: in one run WinUI had not yet laid the
+    /// window out after 800 ms. At the deadline it checks and renders anyway, and the check reports what was missing.
+    func waitForLayout(started: DispatchTime, deadline: DispatchTime, passesBefore: Int) {
+        let now = DispatchTime.now()
+        let settled = layoutPasses > 0 && mainActorJobs.count == 3 && layoutPasses == passesBefore
+        if !settled, now < deadline {
+            let passes = layoutPasses
+            DispatchQueue.main.asyncAfter(deadline: now + .milliseconds(Smoke.pollMilliseconds)) {
+                MainActor.assumeIsolated { Smoke.shared.waitForLayout(started: started, deadline: deadline, passesBefore: passes) }
+            }
+            return
+        }
+        let waited = (now.uptimeNanoseconds - started.uptimeNanoseconds) / 1_000_000
+        say(settled ? "layout settled after \(waited) ms" : "layout not settled after \(waited) ms")
+        checkAndRender()
     }
 
     func build() throws(WinUIError) {
