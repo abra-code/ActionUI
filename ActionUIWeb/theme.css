@@ -3360,6 +3360,26 @@
         font-size: 17px;
     }
     .aui-searchable > .aui-search-bar > .aui-search-icon { color: var(--aui-color-primary); }
+    /* The field of a view inside a screen (SearchableModifier.js) is a glass capsule at the bottom of the screen, as iOS
+       27.2 draws it in the Searchable demo: 48 tall, 27.33 in from each side, its bottom 28.67 above the screen bottom
+       (as a bottom bar item), the prompt at 69. The screen keeps 86 free under its content for it (the List ends at 772
+       of 874, above its stack padding of 16). It is fixed in the pane, which contains its layout and so is the box it
+       is placed in: a positioned wrapper between them (an overlay or background) does not take it. A pane holding the
+       stack the field is in keeps no room for it. */
+    .aui-nav-stack-pane:has(.aui-searchable-bottom) { contain: layout; }
+    .aui-nav-stack-pane:has(.aui-searchable-bottom):not(:has(.aui-nav-stack-pane .aui-searchable-bottom)) { padding-bottom: 86px; }
+    .aui-searchable.aui-searchable-bottom > .aui-search-bar {
+        position: fixed;
+        z-index: 2;
+        inset-inline: 27.33px;
+        bottom: 28.67px;
+        height: 48px;
+        margin: 0;
+        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        background: var(--aui-background);
+    }
+    /* Not while focused: the focus ring is a box-shadow too. */
+    .aui-searchable.aui-searchable-bottom > .aui-search-bar:where(:not(:focus-within)) { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08); }
     .aui-searchable > .aui-search-bar > .aui-search-field::placeholder { color: var(--aui-secondary); }
     .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child,
     .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-row:first-child,

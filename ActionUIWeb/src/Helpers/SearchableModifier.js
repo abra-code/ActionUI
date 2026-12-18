@@ -58,6 +58,10 @@ export function wrapWithSearchable(bodyNode, element, properties, ctx) {
 
     const host = document.createElement("div");
     host.className = "aui-searchable";
+    // On a phone the field of a view inside a screen of a navigation stack is a capsule at the bottom of the screen
+    // (iOS 27.2: Searchable, a List below two Texts in a VStack), while the field of the screen root stays under the bar
+    // (Nav.searchProbe, a searchable List as the root). theme.css places it; the desktop keeps it above the view.
+    if (ctx.screenChrome && ctx.screenChrome.root !== element) host.classList.add("aui-searchable-bottom");
 
     // <label> so a click on the magnifier focuses the field.
     const bar = document.createElement("label");
