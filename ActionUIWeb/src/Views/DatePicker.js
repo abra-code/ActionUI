@@ -22,8 +22,9 @@
 //                 are present and start <= end (else ignored, per Apple). Only
 //                 meaningful for the date-bearing modes.
 //   displayStyle  "automatic" | "compact" | "graphical" | "stepperField" |
-//                 "field" (the macOS set); validated and stashed, but the web has
-//                 one native control per type, so the style is appearance-only.
+//                 "field" (the macOS set). "graphical" with a date is a month
+//                 calendar (Helpers/Calendar.js), with a time field under it for
+//                 dateAndTime; the others are the native control of the type.
 //   valueChangeActionID  dispatched on user selection (the native `change`);
 //                 programmatic setString is silent (the Apple binding setter only
 //                 fires on UI interaction).
@@ -32,6 +33,7 @@ import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { markHandlesAction, refreshExpansion } from "../Common/ModifierResolver.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
+import { buildCalendar } from "../Helpers/Calendar.js";
 
 // A titled DatePicker fills the width on a phone, its title at the leading edge and the date at the trailing edge, as
 // iOS 27.2 draws the compact style (the DatePicker demo); on the desktop it hugs, as on macOS. It follows a change of
@@ -130,6 +132,9 @@ register("DatePicker", {
         const title = properties.title ?? "Date";
         const mode = resolveComponents(properties.displayedComponents);
         const initialWire = toWireValue(properties.selectedDate, mode) || nowWireValue(mode);
+        if (properties.displayStyle === "graphical" && mode !== "hourAndMinute") {
+            return buildGraphical(element, properties, ctx, title, mode, initialWire);
+        }
 
         const input = document.createElement("input");
         input.type = inputTypeFor(mode);
@@ -188,6 +193,88 @@ register("DatePicker", {
         return wrapper;
     },
 });
+
+// The graphical style: a month calendar, as macOS and iOS draw it (Helpers/Calendar.js, theme.css), with a time field
+// under it for dateAndTime (macOS draws a clock face there and iOS a time row; the web uses its time field for both).
+// On a desktop the title is at the leading side, centered on the calendar; iOS shows no title (theme.css hides it on a
+// phone and it stays the accessible name).
+function buildGraphical(element, properties, ctx, title, mode, initialWire) {
+    let parts = parseParts(initialWire);
+    let min = null;
+    let max = null;
+    if (isStringDict(properties.range)) {
+        const start = parseParts(toWireValue(properties.range.start, "date"));
+        const end = parseParts(toWireValue(properties.range.end, "date"));
+        if (start && end && partsToWire(start, "date") <= partsToWire(end, "date")) {
+            min = start;
+            max = end;
+        }
+    }
+    const dispatchValueChange = () => {
+        if (typeof properties.valueChangeActionID === "string") {
+            ctx.model.dispatchAction(properties.valueChangeActionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
+        }
+    };
+    const calendar = buildCalendar({
+        selected: parts, min, max, title,
+        onPick: ({ y, mo, d }) => {
+            parts = { ...parts, y, mo, d };
+            dispatchValueChange();
+        },
+    });
+
+    const body = document.createElement("div");
+    body.className = "aui-datepicker-graphical";
+    body.appendChild(calendar.root);
+    let time = null;
+    if (mode === "dateAndTime") {
+        const row = document.createElement("label");
+        row.className = "aui-labeled-field aui-calendar-time";
+        const label = document.createElement("span");
+        label.className = "aui-field-label";
+        label.textContent = "Time";
+        time = document.createElement("input");
+        time.type = "time";
+        time.className = "aui-datepicker";
+        time.value = wireToInput(initialWire, "hourAndMinute");
+        time.addEventListener("change", () => {
+            const m = /^(\d{2}):(\d{2})$/.exec(time.value);
+            if (!m) { // cleared: a DatePicker always has a value, so the field shows it again
+                time.value = wireToInput(partsToWire(parts, mode), "hourAndMinute");
+                return;
+            }
+            parts = { ...parts, h: +m[1], mi: +m[2], s: 0 };
+            dispatchValueChange();
+        });
+        row.append(label, time);
+        body.appendChild(row);
+    }
+    markHandlesAction(body);
+
+    if (element.id > 0) {
+        ctx.model.bind(element.id, {
+            getValue: () => partsToWire(parts, mode),
+            setValue: (value) => { // programmatic: silent
+                const next = parseParts(toWireValue(value, mode));
+                if (!next) return;
+                parts = next;
+                calendar.show(parts);
+                if (time) time.value = wireToInput(partsToWire(parts, mode), "hourAndMinute");
+            },
+        });
+    }
+
+    if (ctx.labelsHidden) return body;
+    const wrapper = document.createElement("div");
+    wrapper.className = "aui-labeled-field aui-datepicker-field aui-datepicker-graphical-field";
+    const label = document.createElement("span");
+    label.className = "aui-field-label";
+    label.textContent = title;
+    wrapper.append(label, body);
+    fillWidth(wrapper);
+    watchWidth();
+    return wrapper;
+}
 
 function isStringDict(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value)
