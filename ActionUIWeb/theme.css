@@ -3318,6 +3318,22 @@
     /* A disabled bar Button keeps its glass capsule whole and grays its label (iOS 27.2: Nav.disabledProbe, the label 168
        on a 243 capsule, about a third of the label color over the background). */
     .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button:disabled { opacity: 1; color: color-mix(in srgb, var(--aui-color-primary) 34%, var(--aui-background)); }
+    /* A Button with its own borderedProminent style is an accent capsule with a white title, and a side or a bottom bar
+       that holds one shares no capsule: each item there stands alone (iOS 27.2: Nav.styledProbe, Nav.styledMixedProbe,
+       "Done" 74.67 by 44, the fill 0 133 250; "One", "Two" and "Three" in the bottom bar each in its own capsule). A
+       disabled one is a plain bar item, in the shared capsule with a gray title (Nav.styledDisabledProbe), and a hidden
+       one does not count. */
+    .aui-toolbar-host > .aui-toolbar-bar .aui-toolbar-button.aui-toolbar-button-prominent:where(:not(.aui-toolbar-overflow-item, :disabled)) {
+        border-color: var(--aui-color-accent);
+        background: var(--aui-color-accent);
+        color: #ffffff;
+        font-weight: 600;
+    }
+    /* Items standing alone there are 11 apart, and a text item in the bottom bar has 15.5 on either side as in the top
+       bar ("One" 65, "Two" 66.33, "Three" 78 wide). */
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled)),
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled)) { gap: 11px; }
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled)) .aui-toolbar-button:where(:not(.aui-toolbar-button-has-icon, .aui-toolbar-overflow-item)) { padding: 0 15.5px; }
     /* A pressed bar Button grows, turns white (a light gray in dark mode) and fades its label, the title far more than an
        icon (iOS 27.2: Nav.rowPressProbe, Edit and Add held: the Edit capsule 64 by 45 grows to 80 by 54 with its title,
        the Add circle 45 to 61; light fill 255, Edit 0 to 226, plus 13 to 111; dark fill 31 to 110, Edit 255 to 181, plus
@@ -3415,7 +3431,7 @@
        not restyle the side for "A ~ B" or :nth-child when a child is inserted or removed at the front (where the
        mount of a persistent toolbar goes, after the bar is shown in a split view sidebar), nor for :nth-last-child
        when one is removed at the end; the pair covers both. */
-    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) {
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) {
         box-sizing: border-box;
         height: 44px;
         gap: 0;
@@ -3462,17 +3478,17 @@
     /* A pressed item in a shared capsule grows the whole capsule and turns it white; the item fades its own label alone
        (iOS 27.2: Nav.rvManyProbe, Edit held: the capsule of Edit and Sort grows 8 on each side and 6 in height, Sort
        unchanged). The item itself does not grow. In the bottom bar (not measured) the item fades its label alone. */
-    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) { transition: scale 0.15s ease-out, background-color 0.15s ease-out; }
-    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):has(> .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger)) {
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) { transition: scale 0.15s ease-out, background-color 0.15s ease-out; }
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))):has(> .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button:active:not(:disabled, .aui-toolbar-overflow-trigger)) {
         scale: 1.12;
         background: var(--aui-bar-pressed-fill);
     }
-    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) .aui-toolbar-button:active:not(:disabled),
-    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) .aui-toolbar-button:active:not(:disabled) { scale: none; }
+    .aui-toolbar-host > .aui-toolbar-top > :is(.aui-toolbar-leading, .aui-toolbar-trailing):has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) .aui-toolbar-button:active:not(:disabled),
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) .aui-toolbar-button:active:not(:disabled) { scale: none; }
     /* Two or more items in the bottom bar share one capsule too, 48 tall and as wide as its items, centered (iOS 27.2:
        Nav.botTextProbe, "Edit", "Share" and a gear 105 to 297; Nav.barIconsProbe, four icons 89.33 to 313). A text item
        has 15 on either side, an icon 11. Counted as for the top bar (above). */
-    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) {
+    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) {
         box-sizing: border-box;
         align-self: center;
         max-width: calc(100% - 32px); /* many items: kept on screen, 16 from each edge */

@@ -215,6 +215,9 @@ function buildChromeNode(element, ctx) {
         const node = document.createElement("button");
         node.type = "button";
         node.className = "aui-toolbar-button";
+        // A Button with its own borderedProminent style is an accent capsule standing apart on a phone (theme.css). A style
+        // set on the view that owns the toolbar does not reach it, as on iOS 27.2 (Nav.styledInheritProbe).
+        if (props.buttonStyle === "borderedProminent") node.classList.add("aui-toolbar-button-prominent");
         const icon = labelIcon(selectLabelIcon(props, "assetImage", "ToolbarItem", ctx.logger), props, "ToolbarItem", ctx.logger);
         const title = typeof props.title === "string" ? props.title : "";
         if (icon) {

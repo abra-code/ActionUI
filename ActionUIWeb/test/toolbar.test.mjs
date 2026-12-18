@@ -278,7 +278,7 @@ test("two or more phone bottom bar items share one capsule", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     const at = css.indexOf("/* Phone navigation bars, measured on iOS 27.2");
     const block = css.slice(at, css.indexOf("\n}\n", at));
-    const start = block.indexOf("    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))) {\n");
+    const start = block.indexOf("    .aui-toolbar-host > .aui-toolbar-bottom:has(> :nth-child(2 of :not(.aui-chrome-hidden)), > :nth-last-child(2 of :not(.aui-chrome-hidden)), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden))):not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), > .aui-toolbar-persistent-mount > .aui-toolbar-persistent > .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled))) {\n");
     assert.ok(start > 0, "the bottom capsule rule is in the phone block");
     const rule = block.slice(start, block.indexOf("\n    }\n", start));
     assert.match(rule, /\n {8}height: 48px;\n {8}margin: 0 auto 28\.67px;\n {8}padding: 0;/);
@@ -294,4 +294,31 @@ test("two or more phone bottom bar items share one capsule", () => {
 test("the spans that hold persistent toolbar items add no box", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     assert.match(css, /\n\.aui-toolbar-persistent-mount, \.aui-toolbar-persistent \{ display: contents; \}\n/);
+});
+
+test("a toolbar Button with its own borderedProminent style is marked prominent, one with a style around it is not", () => {
+    const logger = makeLogger();
+    const el = withToolbar([
+        { type: "ToolbarItem", properties: { placement: "primaryAction" }, content: { type: "Button", properties: { title: "Done", buttonStyle: "borderedProminent" } } },
+        { type: "ToolbarItem", properties: { placement: "navigation" }, content: { type: "Button", properties: { title: "Edit", buttonStyle: "bordered" } } },
+        item("bottomBar", "Compose"),
+    ], { buttonStyle: "borderedProminent" });
+    const host = wrapWithToolbar(makeElement("div"), el, el.properties, makeCtx(logger));
+    const buttons = [];
+    const walk = (node) => { if (hasClass(node, "aui-toolbar-button")) buttons.push(node); for (const child of node?.children ?? []) walk(child); };
+    walk(host);
+    const prominent = buttons.filter((node) => hasClass(node, "aui-toolbar-button-prominent")).map((node) => node.children[0]?.textContent);
+    assert.deepEqual(prominent, ["Done"]);
+});
+
+test("on a phone a prominent bar Button is an accent capsule, and a bar that holds one shares no capsule", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    const at = css.indexOf("/* Phone navigation bars, measured on iOS 27.2");
+    const block = css.slice(at, css.indexOf("\n}\n", at));
+    assert.match(block, /\n {4}\.aui-toolbar-host > \.aui-toolbar-bar \.aui-toolbar-button\.aui-toolbar-button-prominent:where\(:not\(\.aui-toolbar-overflow-item, :disabled\)\) \{\n {8}border-color: var\(--aui-color-accent\);\n {8}background: var\(--aui-color-accent\);\n {8}color: #ffffff;\n {8}font-weight: 600;\n {4}\}/);
+    assert.ok(block.includes("    .aui-toolbar-host > .aui-toolbar-bottom:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled)) { gap: 11px; }"));
+    const shared = "> .aui-toolbar-persistent-mount > .aui-toolbar-persistent > :nth-last-child(2 of :not(.aui-chrome-hidden)))";
+    const count = (text) => block.split(text).length - 1;
+    assert.equal(count(shared), 6, "the shared capsule selectors");
+    assert.equal(count(shared + ":not(:has(> .aui-toolbar-button-prominent:not(.aui-chrome-hidden, :disabled), "), 6, "each leaves out a bar with a prominent item");
 });

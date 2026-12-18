@@ -230,7 +230,8 @@ test("phone bar items on the same side share one capsule", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     const visible = String.raw`\(2 of :not\(\.aui-chrome-hidden\)\)`;
     const group = String.raw`\.aui-toolbar-host > \.aui-toolbar-top > :is\(\.aui-toolbar-leading, \.aui-toolbar-trailing\)`
-        + String.raw`:has\(> :nth-child${visible}, > :nth-last-child${visible}, > \.aui-toolbar-persistent-mount > \.aui-toolbar-persistent > :nth-last-child${visible}\)`;
+        + String.raw`:has\(> :nth-child${visible}, > :nth-last-child${visible}, > \.aui-toolbar-persistent-mount > \.aui-toolbar-persistent > :nth-last-child${visible}\)`
+        + String.raw`:not\(:has\(> \.aui-toolbar-button-prominent:not\(\.aui-chrome-hidden, :disabled\), > \.aui-toolbar-persistent-mount > \.aui-toolbar-persistent > \.aui-toolbar-button-prominent:not\(\.aui-chrome-hidden, :disabled\)\)\)`;
     const at = css.search(new RegExp(`\\n {4}${group} \\{\\n`));
     assert.ok(at > 0, "the shared capsule rule");
     const rule = css.slice(at, css.indexOf("\n    }\n", at));
