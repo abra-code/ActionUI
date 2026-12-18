@@ -94,8 +94,9 @@ register("Picker", {
 
         const select = document.createElement("select");
         select.className = "aui-picker";
-        // A control size other than regular sizes the popup as macOS does (theme.css).
-        if (CONTROL_SIZES.has(properties.controlSize)) select.classList.add(`aui-control-${properties.controlSize}`);
+        // A control size other than regular sizes the popup as macOS does (theme.css). It is the size set on the Picker, else
+        // one set on a view around it (ctx.controlSize, resolved by the registry); an unknown own size keeps that.
+        if (CONTROL_SIZES.has(ctx.controlSize)) select.classList.add(`aui-control-${ctx.controlSize}`);
         if (typeof properties.pickerStyle === "string") {
             select.dataset.auiPickerStyle = properties.pickerStyle;
         }

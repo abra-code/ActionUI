@@ -49,3 +49,26 @@ test("on a desktop the popup takes the macOS font size and height of each contro
     assert.ok(block.includes("select.aui-picker.aui-control-extraLarge { height: 36px; }"));
     assert.ok(!/:where\(\.aui-size-compact\)[^{]*\{[^}]*aui-picker\.aui-control-/.test(css), "no phone rule");
 });
+
+// A Picker in a VStack with the given control size: the select of the Picker.
+function pickerInStack(stackSize, properties) {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const element = ActionUIElement.fromObject({
+        type: "VStack", id: 1, properties: { controlSize: stackSize },
+        children: [{ type: "Picker", id: 2, properties: { options: ["One", "Two"], ...properties } }],
+    }, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    const view = buildElementView(element, ctx);
+    const find = (node) => node.tagName === "SELECT" ? node : (node.children ?? []).map(find).find(Boolean);
+    return find(view);
+}
+
+test("a menu Picker takes the control size set on a view around it, and its own size wins", () => {
+    assert.ok(pickerInStack("large", {}).classList.contains("aui-control-large"), "inherited");
+    const own = pickerInStack("large", { controlSize: "small" });
+    assert.ok(own.classList.contains("aui-control-small") && !own.classList.contains("aui-control-large"), "own size wins");
+    assert.ok(!pickerInStack("large", { controlSize: "regular" }).className.includes("aui-control-"), "own regular wins");
+    assert.ok(pickerInStack("large", { controlSize: "huge" }).classList.contains("aui-control-large"), "an unknown own size keeps the inherited one");
+});
