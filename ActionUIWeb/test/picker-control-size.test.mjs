@@ -40,14 +40,18 @@ test("a menu Picker with a control size other than regular carries it as a class
     assert.ok(!picker({ controlSize: "huge" }).className.includes("aui-control-"), "an unknown size is ignored");
 });
 
-test("on a desktop the popup takes the macOS font size and height of each control size", () => {
-    const start = css.indexOf("/* A menu Picker with a control size other than regular");
+test("on a desktop the popup is drawn as a macOS popup at each control size", () => {
+    const start = css.indexOf("/* On a desktop a menu Picker is a macOS 27 popup of our own drawing");
+    assert.ok(start > 0);
     const block = css.slice(css.indexOf(":where(.aui-size-regular) {", start), css.indexOf("\n}\n", start));
-    assert.ok(block.includes("select.aui-picker.aui-control-mini { font-size: 9px; height: 16px; }"));
-    assert.ok(block.includes("select.aui-picker.aui-control-small { font-size: 11px; height: 20px; }"));
-    assert.ok(block.includes("select.aui-picker.aui-control-large { height: 28px; }"));
-    assert.ok(block.includes("select.aui-picker.aui-control-extraLarge { height: 36px; }"));
+    assert.match(block, /\n {4}select\.aui-picker \{\n {8}-webkit-appearance: none;\n {8}appearance: none;\n {8}box-sizing: border-box;\n {8}height: 24px;\n {8}padding-block: 0;\n {8}padding-inline: 11px 34\.5px;\n {8}border-radius: 6px;\n {8}background-image: var\(--aui-popup-chevrons\);/);
+    assert.ok(block.includes("select.aui-picker.aui-control-mini { font-size: 9px; line-height: 11px; height: 16px; padding-inline: 7px 22px; border-radius: 4px;"));
+    assert.ok(block.includes("select.aui-picker.aui-control-small { font-size: 11px; line-height: 14px; height: 20px; padding-inline: 9px 28.5px; border-radius: 5px;"));
+    assert.ok(block.includes("select.aui-picker.aui-control-large { height: 28px; padding-inline: 13px 40.5px; border-radius: 9999px;"));
+    assert.ok(block.includes("select.aui-picker.aui-control-extraLarge { height: 36px; padding-inline: 17px 50.5px; border-radius: 9999px;"));
     assert.ok(!/:where\(\.aui-size-compact\)[^{]*\{[^}]*aui-picker\.aui-control-/.test(css), "no phone rule");
+    const chevrons = css.match(/--aui-popup-chevrons: url\(/g) ?? [];
+    assert.equal(chevrons.length, 2, "a light and a dark chevron image");
 });
 
 // A Picker in a VStack with the given control size: the select of the Picker.

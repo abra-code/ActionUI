@@ -10,6 +10,8 @@
     --aui-color-accent: #0088ff;
     --aui-color-primary: #1d1d1f;
     --aui-color-secondary: #6e6e73;
+    /* The up and down chevrons of a desktop menu Picker, in the primary color (a background image cannot take it). */
+    --aui-popup-chevrons: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 21'><path d='M1.2 7.5L7.5 1.2l6.3 6.3M1.2 13.5l6.3 6.3 6.3-6.3' fill='none' stroke='%231d1d1f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     --aui-color-red: #ff383c;
     --aui-color-orange: #ff8d28;
     --aui-color-yellow: #ffcc00;
@@ -122,6 +124,7 @@
 @media (prefers-color-scheme: dark) {
     :root {
         --aui-color-primary: #f5f5f7;
+        --aui-popup-chevrons: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 21'><path d='M1.2 7.5L7.5 1.2l6.3 6.3M1.2 13.5l6.3 6.3 6.3-6.3' fill='none' stroke='%23f5f5f7' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
         --aui-color-secondary: #98989d;
         --aui-color-accent: #0091ff;
         --aui-color-red: #ff4245;
@@ -4525,17 +4528,34 @@
 }
 .aui-picker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-picker:disabled { opacity: 0.4; }
-/* A menu Picker with a control size other than regular, sized as macOS 27 draws its popup (measured with the ActionUI
-   preview, the Picker demo: "One" in a popup 57 x 16 mini, 70 x 20 small, 83 x 24 regular, 91 x 28 large and 105 x 36
-   extraLarge; the title 9 and 11 points for mini and small, 13 otherwise). The popup is the one WebKit draws itself:
-   it takes the font size and the height (it draws its own mini and small popups, 18 and 20 tall, from the font size)
-   but not the corners or the insets, so large and extraLarge are the right size with square corners where macOS
-   draws a capsule. Regular keeps the shared control box. */
+/* On a desktop a menu Picker is a macOS 27 popup of our own drawing: the shared control box (as the Menu pull-down)
+   with the widest option, the up and down chevrons at the trailing end, and the size of the macOS popup at each
+   control size (measured with the ActionUI preview, "Apple" and "Banana": 64 x 16 mini, 78.5 x 20 small, 92.5 x 24
+   regular, 100.5 x 28 large and 114.5 x 36 extraLarge; the title 9, 11 and 13 points, 8.5, 10.5, 12.5, 14.5 and 18.5
+   from the leading edge; the chevrons 6 x 9 for mini and small, 7.5 x 10.5 regular and 9 x 13 large and extraLarge,
+   7, 9, 10, 11.5 and 14.5 from the trailing edge; the corners 4, 5 and 6, round for large and extraLarge). The popup
+   WebKit draws itself took the font size and the height but not the corners or the insets: 21 tall at regular, square
+   corners for large and extraLarge. */
 :where(.aui-size-regular) {
-    select.aui-picker.aui-control-mini { font-size: 9px; height: 16px; }
-    select.aui-picker.aui-control-small { font-size: 11px; height: 20px; }
-    select.aui-picker.aui-control-large { height: 28px; }
-    select.aui-picker.aui-control-extraLarge { height: 36px; }
+    select.aui-picker {
+        -webkit-appearance: none;
+        appearance: none;
+        box-sizing: border-box;
+        height: 24px;
+        padding-block: 0;
+        padding-inline: 11px 34.5px;
+        border-radius: 6px;
+        background-image: var(--aui-popup-chevrons);
+        background-repeat: no-repeat;
+        background-position: right 8.5px center;
+        background-size: 7.5px 10.5px;
+        line-height: 16px;
+        cursor: default;
+    }
+    select.aui-picker.aui-control-mini { font-size: 9px; line-height: 11px; height: 16px; padding-inline: 7px 22px; border-radius: 4px; background-position: right 6px center; background-size: 6px 9px; }
+    select.aui-picker.aui-control-small { font-size: 11px; line-height: 14px; height: 20px; padding-inline: 9px 28.5px; border-radius: 5px; background-position: right 8px center; background-size: 6px 9px; }
+    select.aui-picker.aui-control-large { height: 28px; padding-inline: 13px 40.5px; border-radius: 9999px; background-position: right 10.5px center; background-size: 9px 13px; }
+    select.aui-picker.aui-control-extraLarge { height: 36px; padding-inline: 17px 50.5px; border-radius: 9999px; background-position: right 13.5px center; background-size: 9px 13px; }
 }
 /* Phone: a menu Picker in a Form row fills the row, its title at the leading edge and its value with the up and down
    chevrons at the trailing edge, in the secondary color (the accent color when the style is set to menu) and with no
