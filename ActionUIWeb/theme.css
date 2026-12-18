@@ -4342,6 +4342,8 @@
    <input type="search"> — the browser's own clear affordance + search semantics —
    fronted by a leading Material Symbols magnifier. */
 .aui-searchable { display: flex; flex-direction: column; min-height: 0; align-self: stretch; gap: 8px; }
+/* The view under the field takes the height the wrapper has when it expands (a List fills to the bottom). */
+.aui-searchable > .aui-expands-h { flex: 1 1 auto; min-height: 0; }
 .aui-search-bar {
     display: flex; align-items: center; gap: 6px;
     background: var(--aui-control-background);

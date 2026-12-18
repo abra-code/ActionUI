@@ -24,6 +24,7 @@
 
 import { applyShadow, applyViewModifiers, finishFrameBox, makeFrameBox, markExpansion, markGreedy, needsFrameBox } from "./ModifierResolver.js";
 import { wrapWithToolbar } from "../Helpers/ToolbarHelper.js";
+import { isNavigationContainer } from "./ActionUIElement.js";
 import { applyPresentationModifiers } from "../Helpers/PresentationModifier.js";
 import { applyDecorations } from "../Helpers/DecorationModifier.js";
 import { wrapWithSearchable } from "../Helpers/SearchableModifier.js";
@@ -89,6 +90,10 @@ export function buildElementView(element, ctx) {
         // Inside a Form, at any depth, a TextField's title is a label (macOS); outside one it shows nowhere.
         inForm: ctx.inForm === true || element.type === "Form",
         formRows: element.type === "Form" || ((element.type === "Section" || element.type === "Group") && ctx.formRows === true),
+        // The screen whose bar takes the title and toolbar of a view inside it (ToolbarHelper.js wrapWithToolbar): a
+        // navigation container gives each of its panes its own. A TabView keeps each tab apart: the bar of the screen
+        // would show the toolbar items of every tab, and the title of the first, whichever tab is selected.
+        screenChrome: isNavigationContainer(element.type) || element.type === "TabView" ? undefined : ctx.screenChrome,
     };
     childCtx.build = (child) => buildElementView(child, childCtx);
     const node = construction.buildView(element, properties, childCtx);
@@ -149,7 +154,8 @@ export function buildElementView(element, ctx) {
     // attaches the presented surface + its visibility state binding to the carrier
     // node. A no-op unless one of those subviews is declared.
     // A sheet, cover or popover is its own window: its content is in no Form, even when the carrier is.
-    const presentedCtx = ctx.inForm || ctx.formRows ? { ...ctx, inForm: false, formRows: false } : ctx;
+    // A sheet, cover or popover is its own screen too: its title and toolbar stay with it.
+    const presentedCtx = ctx.inForm || ctx.formRows || ctx.screenChrome ? { ...ctx, inForm: false, formRows: false, screenChrome: undefined } : ctx;
     if (presentedCtx !== ctx) presentedCtx.build = (child) => buildElementView(child, presentedCtx);
     applyPresentationModifiers(node, element, properties, presentedCtx);
     // Pull-to-refresh (List / ScrollView, which opt in via `construction.refreshable`):

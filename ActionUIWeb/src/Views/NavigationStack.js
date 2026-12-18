@@ -46,7 +46,7 @@
 // than adding a Back target (see the helper's header for the rule).
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
-import { register } from "../Common/ActionUIRegistry.js";
+import { buildElementView, register } from "../Common/ActionUIRegistry.js";
 import { markGreedy } from "../Common/ModifierResolver.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { NAV_PUSH_EVENT } from "./NavigationLink.js";
@@ -149,6 +149,13 @@ register("NavigationStack", {
             if (!fromHistory) commitHistory("replace");
         };
 
+        // A screen of the stack, its root or a destination: a view inside it with a navigationTitle or a toolbar gives
+        // them to the bar of the screen (ToolbarHelper.js wrapWithToolbar), as SwiftUI does.
+        const buildScreen = (screenElement) => {
+            const screenCtx = { ...ctx, screenChrome: { root: screenElement, lifted: [] } };
+            return buildElementView(screenElement, screenCtx);
+        };
+
         const selectableChildren = selectableListChildren(content);
         if (selectableChildren) {
             const listActionID = content.properties?.actionID;
@@ -206,7 +213,7 @@ register("NavigationStack", {
             // stack adds no title of its own here.
             const body = document.createElement("div");
             body.className = "aui-nav-stack-body";
-            const mountedRoot = attachPersistentToolbarMounts(ctx.build(content), persistentSlots);
+            const mountedRoot = attachPersistentToolbarMounts(buildScreen(content), persistentSlots);
             rootMounts = mountedRoot.mounts;
             body.appendChild(mountedRoot.node);
             rootPane.appendChild(body);
@@ -255,7 +262,7 @@ register("NavigationStack", {
         };
 
         for (const [id, destEl] of destMap) {
-            const { pane, mounts } = makeDestPane(ctx.build(destEl));
+            const { pane, mounts } = makeDestPane(buildScreen(destEl));
             destPanes.set(id, pane);
             destMounts.set(id, mounts);
             destOrder.push(id);
