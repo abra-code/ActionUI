@@ -142,3 +142,26 @@ test("a titled control the host inserts in a stack, a List or a Grid with labels
         assert.equal(node.getAttribute("aria-label"), "Inserted", `${type}: the title is the accessible name`);
     }
 });
+
+test("the overlay, background and safe-area inset of a view take the buttonStyle, controlSize and labelsHidden it sets", () => {
+    const root = build({ type: "VStack", id: 10, properties: { spacing: 0 }, children: [
+        { type: "VStack", id: 11, properties: { buttonStyle: "borderedProminent", controlSize: "large", labelsHidden: true },
+          children: [{ type: "Text", id: 12, properties: { text: "Content" } }],
+          overlay: { type: "Button", id: 1, properties: { title: "Over" } },
+          background: { type: "Button", id: 2, properties: { title: "Under" } },
+          safeAreaInset: { type: "ColorPicker", id: 3, properties: { title: "Bar", safeAreaEdge: "bottom" } } },
+    ] });
+    for (const id of [1, 2]) {
+        const button = byId(root, id);
+        assert.ok(button.classList.contains("aui-button-borderedProminent"), `${id}: the style`);
+        assert.ok(button.classList.contains("aui-control-large"), `${id}: the size`);
+    }
+    assert.equal(byId(root, 3).tagName, "INPUT", "the inset ColorPicker has no label");
+});
+
+test("a view with no environment of its own passes the one around it to its overlay", () => {
+    const root = build({ type: "VStack", id: 10, properties: { buttonStyle: "bordered" }, children: [
+        { type: "Text", id: 11, properties: { text: "Content" }, overlay: { type: "Button", id: 1, properties: { title: "Over" } } },
+    ] });
+    assert.ok(byId(root, 1).classList.contains("aui-button-bordered"));
+});

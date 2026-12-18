@@ -127,6 +127,14 @@ export function buildElementView(element, ctx) {
         modifierCtx.build = (child) => buildElementView(child, modifierCtx);
         ctx = modifierCtx;
     }
+    // The overlay, background and safe-area inset bar take the labelsHidden, buttonStyle and controlSize the view sets
+    // itself: SwiftUI applies those three after them, so around them (View+SwiftUI.swift). The context menu, swipe
+    // actions, sheets and toolbar come after, around those three, and take what is set around the view.
+    let decorationCtx = ctx;
+    if (element.subviews && (childCtx.labelsHidden !== ctx.labelsHidden || childCtx.buttonStyle !== ctx.buttonStyle || childCtx.controlSize !== ctx.controlSize)) {
+        decorationCtx = { ...ctx, labelsHidden: childCtx.labelsHidden, buttonStyle: childCtx.buttonStyle, controlSize: childCtx.controlSize };
+        decorationCtx.build = (child) => buildElementView(child, decorationCtx);
+    }
     // The frame box first (padding, frame, background), so the interactions applyViewModifiers
     // wires cover it; it takes the element once the element's own wrappers are made.
     // A Group's padding and frame go on each of its children instead (Group.js).
@@ -163,7 +171,7 @@ export function buildElementView(element, ctx) {
     // box (the element + absolute decoration layers behind/above it). A no-op
     // unless an overlay/background subview is declared; the data-aui-id stays on
     // the inner node, so host addressing is unaffected (like the toolbar wrap).
-    const decorated = applyDecorations(framed, element, properties, ctx);
+    const decorated = applyDecorations(framed, element, properties, decorationCtx);
     // swipeActions (List rows): wraps the node in a swipe-to-reveal container - the edge
     // action panels behind an opaque, translating content layer. A no-op unless a
     // swipeActions subview is declared; the data-aui-id stays on the inner node, so host
@@ -172,7 +180,7 @@ export function buildElementView(element, ctx) {
     // safeAreaInset: wraps the node so the inset subview sits at an edge (with that edge's safe-area
     // padding) and the content takes the rest. A no-op unless a safeAreaInset subview is declared;
     // data-aui-id stays on the inner node, like the other wraps.
-    const safeAreaInset = wrapWithSafeAreaInset(swiped, element, properties, ctx);
+    const safeAreaInset = wrapWithSafeAreaInset(swiped, element, properties, decorationCtx);
     // `hidden` hides the whole element, as on Apple, Android and Linux: the view-valued
     // background/overlay and the safe-area inset bar around the node too, not only the node.
     // The outermost of those wrappers takes `visibility: hidden` (which its descendants
