@@ -114,8 +114,12 @@ register("ProgressView", {
         // shown while the value is indeterminate, so a value set later shows the bar; the bar stays for assistive
         // technology, hidden from view. It is chosen when the view is built; a later change of the size class leaves it.
         const spinner = isCompactWidth() && style !== "linear" ? makeSpinner() : null;
+        // The circular style is the spinner on a phone whatever its value, as iOS 27.2 draws it (the
+        // ProgressView.progressViewStyle demo: "circular, determinate" spins); the bar keeps the value for assistive
+        // technology.
+        const alwaysSpins = spinner !== null && style === "circular";
         let root = bar;
-        const markState = () => root.classList.toggle("aui-progress-indeterminate", !isDeterminate(current));
+        const markState = () => root.classList.toggle("aui-progress-indeterminate", alwaysSpins || !isDeterminate(current));
         renderValue();
 
         // A title wraps the bar in a column, matching ProgressView(title, …) and
