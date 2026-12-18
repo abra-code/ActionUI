@@ -4327,6 +4327,18 @@
 }
 .aui-picker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-picker:disabled { opacity: 0.4; }
+/* A menu Picker with a control size other than regular, sized as macOS 27 draws its popup (measured with the ActionUI
+   preview, the Picker demo: "One" in a popup 57 x 16 mini, 70 x 20 small, 83 x 24 regular, 91 x 28 large and 105 x 36
+   extraLarge; the title 9 and 11 points for mini and small, 13 otherwise). The popup is the one WebKit draws itself:
+   it takes the font size and the height (it draws its own mini and small popups, 18 and 20 tall, from the font size)
+   but not the corners or the insets, so large and extraLarge are the right size with square corners where macOS
+   draws a capsule. Regular keeps the shared control box. */
+:where(.aui-size-regular) {
+    select.aui-picker.aui-control-mini { font-size: 9px; height: 16px; }
+    select.aui-picker.aui-control-small { font-size: 11px; height: 20px; }
+    select.aui-picker.aui-control-large { height: 28px; }
+    select.aui-picker.aui-control-extraLarge { height: 36px; }
+}
 /* Phone: a menu Picker in a Form row fills the row, its title at the leading edge and its value with the up and down
    chevrons at the trailing edge, in the secondary color (the accent color when the style is set to menu) and with no
    box, as iOS draws one (measured below). */

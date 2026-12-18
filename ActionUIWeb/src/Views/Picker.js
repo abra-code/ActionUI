@@ -33,6 +33,8 @@ import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 // iOS/visionOS-only, so it warns here as it does on macOS.
 const VALID_STYLES = ["menu", "segmented", "radioGroup"];
 
+const CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
+
 register("Picker", {
     valueType: "string",
 
@@ -92,6 +94,8 @@ register("Picker", {
 
         const select = document.createElement("select");
         select.className = "aui-picker";
+        // A control size other than regular sizes the popup as macOS does (theme.css).
+        if (CONTROL_SIZES.has(properties.controlSize)) select.classList.add(`aui-control-${properties.controlSize}`);
         if (typeof properties.pickerStyle === "string") {
             select.dataset.auiPickerStyle = properties.pickerStyle;
         }
