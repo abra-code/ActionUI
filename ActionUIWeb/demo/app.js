@@ -8,6 +8,8 @@
 import { Application, Window, InsertPosition, ModalStyle } from "../src/ActionUI.js";
 import { ConsoleLogger } from "../src/Common/ConsoleLogger.js";
 import { setDebugMode } from "../src/Common/Debug.js";
+// The RichText element is an add-on: one import registers it (demo/sections/richtext.json).
+import "../add-ons/ActionUIRichText/ActionUIRichText.js";
 
 // ---- Diagnostics: debug mode + a log panel under the demo ----
 // Debug mode (`?debug` / the panel checkbox) must be set before building so it
@@ -129,7 +131,7 @@ const SECTION_NAMES = {
     1104: "Controls", 1105: "Pickers", 1120: "DatePicker", 1106: "Forms", 1107: "Lists", 1108: "Table",
     1101: "Shapes & Layout", 1109: "Insertion", 1110: "Navigation", 1119: "Toolbar",
     1111: "Media & Web", 1112: "Presentation", 1121: "Popovers in Rows", 1113: "Properties", 1114: "Animation",
-    1115: "Upload", 1116: "Windows", 1118: "Unavailable Views",
+    1115: "Upload", 1116: "Windows", 1118: "Unavailable Views", 1122: "Rich Text",
 };
 app.action("sectionSelect", () => {
     const dest = win.getState(1000, "selectedDestination");

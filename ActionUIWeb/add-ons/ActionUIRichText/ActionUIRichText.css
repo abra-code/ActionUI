@@ -1,0 +1,45 @@
+/* The RichText element (ActionUIRichText.js): the RichText stylesheet, with its --rt-* variables set from the ActionUI
+   theme, so a document follows the page fonts, the size class and dark mode. The values are the starting ones of the
+   plan; each is to be checked against macOS and iOS. */
+
+@import url("../../src/Helpers/Markdown/RichText/richtext.css");
+
+.aui-richtext {
+    --rt-link: var(--aui-link);
+    --rt-secondary: var(--aui-foreground-secondary);
+    --rt-separator: var(--aui-separator);
+    --rt-code-fill: var(--aui-fill-tertiary);
+    /* Headings keep their text style sizes whatever baseFontSize is, as on Apple. */
+    --rt-h1-size: var(--aui-font-size-title);
+    --rt-h2-size: var(--aui-font-size-title2);
+    --rt-h3-size: var(--aui-font-size-title3);
+    --rt-h4-size: var(--aui-font-size-headline);
+    --rt-h5-size: var(--aui-font-size-subheadline);
+    --rt-h6-size: var(--aui-font-size-subheadline);
+    display: block;
+    min-width: 0;
+    font-family: var(--aui-font);
+    font-size: var(--rt-body-size, var(--aui-font-size-body));
+    color: var(--aui-foreground);
+    text-align: start;
+    /* The document is selectable as one block, inside chrome that is not. */
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: auto;
+}
+
+/* hug: as wide as its text, wrapping only at the width it is offered (the message bubble idiom). */
+.aui-richtext.aui-richtext-hug {
+    width: fit-content;
+    max-width: 100%;
+}
+
+/* Links are underlined in the link color, and look the same in a disabled view, where they open nothing (Link.js), as
+   on Apple. */
+.aui-richtext .rt-link.aui-link,
+.aui-richtext .rt-link.aui-link.aui-link-disabled {
+    opacity: 1;
+    color: var(--rt-link);
+    text-decoration: underline;
+}
+.aui-richtext .rt-link.aui-link.aui-link-disabled { cursor: default; }
