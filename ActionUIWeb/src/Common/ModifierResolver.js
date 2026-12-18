@@ -395,7 +395,7 @@ function applyTextSelection(node, value) {
 // for the phone rules that draw a tinted control differently from one in the default accent (theme.css). A color
 // that refers to the tint itself ("tint", "accentColor") would make the variables refer to themselves; the view then
 // keeps the tint it inherits.
-const TINT_VARIABLES = ["--aui-color-accent", "--aui-tint", "--aui-link"];
+export const TINT_VARIABLES = ["--aui-color-accent", "--aui-tint", "--aui-link"];
 function applyTint(node, value, logger) {
     let color = resolveColor(value, logger);
     if (color && TINT_VARIABLES.some((name) => color.includes(name))) color = null;
