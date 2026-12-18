@@ -156,7 +156,7 @@ test("a segmented Picker expands when the class turns compact and keeps its widt
 test("the theme's phone and desktop rules key on the class, not on the viewport", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     assert.doesNotMatch(css, /@media[^{]*(max-width: 480px|min-width: 481px)/);
-    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 25);
+    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 26);
     assert.equal((css.match(/^:where\(\.aui-size-regular\) \{$/gm) ?? []).length, 10);
 });
 
@@ -340,4 +340,13 @@ test("on a phone a split view is collapsed whatever its frame, and it expands ag
     assert.equal(node.dataset.compact, undefined, "a desktop split this wide has two columns");
     setSizeClass("compact");
     assert.equal(node.dataset.compact, "true");
+});
+
+// On a phone the primary and secondary colors are the iOS label and secondaryLabel (iOS 27.2, measured in
+// List.insertElement: a headline (0, 0, 0), a secondary subheadline (138, 138, 142)); the desktop keeps the macOS ones.
+test("on a phone the primary and secondary colors are the iOS label colors", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n:where\(\.aui-size-compact\) \{\n    --aui-color-primary: #000000;\n    --aui-primary: #000000;\n    --aui-color-secondary: var\(--aui-secondary\);\n\}/);
+    assert.match(css, /\n    :where\(\.aui-size-compact\) \{\n        --aui-color-primary: #ffffff;\n        --aui-primary: #ffffff;\n    \}/, "white in dark mode");
+    assert.match(css, /\n    --aui-color-primary: #1d1d1f;\n    --aui-color-secondary: #6e6e73;/, "the desktop keeps its colors");
 });

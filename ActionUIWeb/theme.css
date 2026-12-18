@@ -183,6 +183,21 @@
 @media (prefers-color-scheme: dark) {
     :where(.aui-size-compact) { --aui-window-background: #000000; }
 }
+/* Phone: the primary and secondary colors are the iOS label and secondaryLabel, where the desktop keeps the macOS ones
+   (iOS 27.2, measured in List.insertElement: a headline (0, 0, 0) where the web drew (29, 29, 31), a secondary
+   subheadline (138, 138, 142), secondaryLabel over white, where the web drew (110, 110, 115)). The colors mixed from the
+   primary one follow it. */
+:where(.aui-size-compact) {
+    --aui-color-primary: #000000;
+    --aui-primary: #000000;
+    --aui-color-secondary: var(--aui-secondary);
+}
+@media (prefers-color-scheme: dark) {
+    :where(.aui-size-compact) {
+        --aui-color-primary: #ffffff;
+        --aui-primary: #ffffff;
+    }
+}
 /* In dark mode the selected segment of a phone segmented control is a darker gray than on macOS (iOS 27.2, measured:
    Nav.borderProbe). */
 @media (prefers-color-scheme: dark) {
