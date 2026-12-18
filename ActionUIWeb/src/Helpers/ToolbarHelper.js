@@ -38,6 +38,7 @@ import { markPhoneMenu, menuSide } from "./MenuItems.js";
 // because the parser needs it too, and the model is the layer neither side can
 // avoid importing - one definition rather than two that can drift.
 import { isNavigationContainer } from "../Common/ActionUIElement.js";
+import { isCompactWidth, onCompactWidthChange } from "./Modality.js";
 import { buildElementView } from "../Common/ActionUIRegistry.js";
 
 // Maps a SwiftUI toolbar placement to a web chrome slot. The web is a
@@ -418,6 +419,29 @@ export function wrapWithToolbar(bodyNode, element, properties, ctx) {
     body.appendChild(bodyNode);
     host.appendChild(body);
 
+    // "automatic" is a large title on a phone, as on iOS 27.2 (a root screen and a pushed one alike,
+    // NavigationStack.persistentToolbar), and the inline title on a desktop, as on macOS. The inline layout is built
+    // above; placeAutomaticTitle moves the title between the two, now and when the size class changes.
+    if (mode === "automatic" && title !== null) {
+        const big = document.createElement("div");
+        big.className = "aui-toolbar-largetitle";
+        big.textContent = title;
+        const bar = findChildByClass(host, "aui-toolbar-top");
+        const principal = bar ? findChildByClass(bar, "aui-toolbar-principal") : null;
+        host.auiAutomaticTitle = {
+            big,
+            body,
+            bar,
+            principal,
+            // The bar was built only to hold the title: on a phone it goes, as for a large title with no items.
+            barForTitleOnly: !buckets.leading.length && !buckets.principal.length && !buckets.trailing.length && !hasOverflow,
+            inline: principal ? findChildByClass(principal, "aui-toolbar-title") : null,
+        };
+        host.classList.add("aui-toolbar-title-automatic");
+        placeAutomaticTitle(host);
+        watchAutomaticTitles();
+    }
+
     if (buckets.bottom.length) {
         const bar = document.createElement("div");
         bar.className = "aui-toolbar-bar aui-toolbar-bottom";
@@ -426,6 +450,36 @@ export function wrapWithToolbar(bodyNode, element, properties, ctx) {
     }
 
     return host;
+}
+
+// Places the title of a toolbar host built with the "automatic" title mode: large on a phone (the large title row,
+// and the mode the CSS reads is "large"), inline in the bar on a desktop.
+function placeAutomaticTitle(host) {
+    const parts = host.auiAutomaticTitle;
+    if (!parts) return;
+    const compact = isCompactWidth();
+    host.dataset.auiTitleMode = compact ? "large" : "automatic";
+    if (compact) {
+        if (parts.barForTitleOnly) parts.bar?.remove();
+        else parts.inline?.remove();
+        if (parts.big.parentNode !== host) host.insertBefore(parts.big, parts.body);
+        return;
+    }
+    parts.big.remove();
+    if (parts.barForTitleOnly) {
+        if (parts.bar && parts.bar.parentNode !== host) host.insertBefore(parts.bar, host.firstChild);
+    } else if (parts.inline && !parts.inline.parentNode) {
+        parts.principal?.appendChild(parts.inline);
+    }
+}
+
+let watchingAutomaticTitles = false;
+function watchAutomaticTitles() {
+    if (watchingAutomaticTitles) return;
+    watchingAutomaticTitles = true;
+    onCompactWidthChange(() => {
+        for (const host of document.querySelectorAll?.(".aui-toolbar-title-automatic") ?? []) placeAutomaticTitle(host);
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -491,6 +545,17 @@ export function buildPersistentToolbar(items, ctx) {
 
 function ensureTopMount(host, slot) {
     let bar = findChildByClass(host, "aui-toolbar-top");
+    // An automatic title whose bar held only the title: on a phone that bar is out of the host (placeAutomaticTitle).
+    // It now holds persistent items, so it stays in the host on both sizes, and the phone keeps the large title.
+    const automatic = host.auiAutomaticTitle;
+    if (automatic?.barForTitleOnly) {
+        automatic.barForTitleOnly = false;
+        if (bar === null && automatic.bar) {
+            bar = automatic.bar;
+            host.insertBefore(bar, host.children[0] ?? null);
+        }
+        placeAutomaticTitle(host);
+    }
     if (bar === null) {
         // The pane declared no toolbar and no navigationTitle, so it has no action bar to
         // merge into. It needs one now: a screen inside a container with persistent items

@@ -192,9 +192,11 @@ register("NavigationSplitView", {
             if (sidebarMountsBuilt) return;
             sidebarMountsBuilt = true;
             const view = staticSidebarView;
+            // An automatic title on a phone has taken its title-only bar out of the view (ToolbarHelper.js
+            // placeAutomaticTitle); the mount puts that bar back, so it counts as the view having one.
             const viewHasTopBar = typeof view?.className === "string" && view.className.split(/\s+/).includes("aui-toolbar-host")
-                && Array.from(view.children ?? []).some((child) => typeof child.className === "string"
-                    && child.className.split(/\s+/).includes("aui-toolbar-top"));
+                && (Array.from(view.children ?? []).some((child) => typeof child.className === "string"
+                    && child.className.split(/\s+/).includes("aui-toolbar-top")) || Boolean(view.auiAutomaticTitle?.bar));
             if (viewHasTopBar && !persistentSlots.includes("bottom")) {
                 sidebarMounts = attachPersistentToolbarMounts(view, persistentSlots).mounts;
                 return;

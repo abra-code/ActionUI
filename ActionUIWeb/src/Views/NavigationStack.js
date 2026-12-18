@@ -36,7 +36,7 @@
 // `toolbar` on the content/destination render as chrome (ToolbarHelper) since
 // each is built through the registry; the stack adds only a `‹ Back` affordance
 // above a destination (the selectable-List root, whose rows are built directly,
-// still gets a navTitleHeader here).
+// gets its chrome from wrapWithToolbar here).
 //
 // Browser back/forward (opt-in, web-only): `browserHistory:web: true` makes a
 // user push add a browser-history entry, routes the in-app Back through
@@ -46,7 +46,6 @@
 // than adding a Back target (see the helper's header for the rule).
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
-import { allows } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { markGreedy } from "../Common/ModifierResolver.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
@@ -59,6 +58,7 @@ import {
     buildPersistentToolbar,
     attachPersistentToolbarMounts,
     movePersistentToolbar,
+    wrapWithToolbar,
 } from "../Helpers/ToolbarHelper.js";
 
 const NAV_PATH_KEY = "navigationPath";
@@ -153,8 +153,6 @@ register("NavigationStack", {
         if (selectableChildren) {
             const listActionID = content.properties?.actionID;
             const listID = content.id;
-            const header = navTitleHeader(content, ctx);
-            if (header) rootPane.appendChild(header);
             const listBox = document.createElement("div");
             listBox.className = "aui-list";
             // It fills the pane as a List built through the registry does (macOS and iOS: the List fills the stack's
@@ -190,9 +188,13 @@ register("NavigationStack", {
                 listBox.appendChild(row);
             }
             // The selectable-List form builds its rows directly rather than through the
-            // registry, so it has no chrome host of its own; the mount call makes one when
-            // there are persistent items, and is a pass-through when there are none.
-            const mountedList = attachPersistentToolbarMounts(listBox, persistentSlots);
+            // registry, so its `navigationTitle` and `toolbar` get their chrome here, as a
+            // List built through the registry does (a large title and the items of the List
+            // on a phone, as on iOS 27.2: NavigationStack.persistentToolbarList). The mount
+            // call then adds the persistent items to that host, or makes one when there is
+            // none, and is a pass-through when there are no persistent items.
+            const listChrome = wrapWithToolbar(listBox, content, content.properties ?? {}, ctx);
+            const mountedList = attachPersistentToolbarMounts(listChrome, persistentSlots);
             rootMounts = mountedList.mounts;
             const listBody = document.createElement("div");
             listBody.className = "aui-nav-stack-body";
@@ -395,26 +397,3 @@ function selectableListChildren(content) {
     return hasDestination ? children : null;
 }
 
-function navTitleOf(element) {
-    const title = element.properties?.navigationTitle;
-    return typeof title === "string" ? title : null;
-}
-
-// A simple title header for the root pane (no back button). Destination panes
-// get their title inline in the back bar.
-function navTitleHeader(element, ctx) {
-    const title = navTitleOf(element);
-    if (!title) return null;
-    // Less-trusted content does not title the screen (as ToolbarHelper refuses it).
-    if (!allows({ capability: "windowTitle" }, ctx.origin, ctx.logger)) {
-        ctx.logger.log(`Not setting the title for element ${element.id}: the trust policy refuses it`, "warning");
-        return null;
-    }
-    const bar = document.createElement("div");
-    bar.className = "aui-nav-stack-bar";
-    const t = document.createElement("span");
-    t.className = "aui-nav-stack-title";
-    t.textContent = title;
-    bar.appendChild(t);
-    return bar;
-}
