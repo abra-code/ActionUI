@@ -91,6 +91,8 @@
 
     /* Discrete semantic roles. */
     --aui-separator: rgba(60, 60, 67, 0.29);         /* iOS separator (translucent) */
+    /* The divider of a split view on macOS 27: (229, 229, 229) over white, black at 10%. */
+    --aui-split-divider: rgba(0, 0, 0, 0.1);
     /* An iPhone List, Form or Table row separator (iOS 27.2): 231, 231, 232 over white, and translucent, so over a row
        color it takes the color (232, 204, 98 over 255, 224, 102 in Nav.selectBgProbe). */
     --aui-phone-row-separator: rgba(60, 60, 67, 0.122);
@@ -169,6 +171,8 @@
         --aui-fill-quaternary: rgba(118, 118, 128, 0.18);
 
         --aui-separator: rgba(84, 84, 88, 0.60);      /* iOS dark separator */
+        /* The light value turned over (not measured on macOS). */
+        --aui-split-divider: rgba(255, 255, 255, 0.1);
         --aui-phone-row-separator: #2a2a2c;
         --aui-phone-row-selected: #3a3a3c;
         --aui-phone-swipe-open: #2c2c2e; /* systemGray5, not measured in dark mode */
@@ -298,6 +302,12 @@
    margins cancel the gap on each side it has one: none before a first child, after a last child
    (an EmptyView, display: none, does not count), or between two Spacers. */
 .aui-hstack.aui-default-spacing { gap: 8px; }
+/* A split view (SplitView.js) is a stack with a 1 pixel gap between its panes for the divider, which the view paints,
+   and the first pane at its ideal size until a drag sizes the panes; on a phone it is the stack alone, with no spacing,
+   as iOS draws it. */
+.aui-split { gap: 1px; }
+:where(.aui-size-compact) .aui-split { gap: 0; }
+.aui-split:not(.aui-size-compact *) > .aui-split-ideal { flex: 0 1 var(--aui-split-ideal); }
 /* The same in a vertical stack given no spacing where SwiftUI's default applies (a GroupBox's
    card, a DisclosureGroup's content; a VStack's own default is 0 in ActionUI). */
 .aui-vstack.aui-default-spacing { gap: 8px; }

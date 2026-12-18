@@ -170,7 +170,9 @@ On a touch screen at the regular size (a tablet, or a laptop with a touch screen
   NavigationStack + NavigationLink (a push/pop destination stack) and
   NavigationSplitView (a sidebar | (content) | detail layout - static panes, or a
   sidebar List whose `destinationViewId` rows switch the detail pane; both
-  collapse responsively on narrow viewports), and
+  collapse responsively on narrow viewports),
+  HSplitView and VSplitView (panes beside or above each other with a 1 pixel divider the user drags, as macOS draws
+  them; on a phone the stack of panes alone, as on iOS), and
   LoadableView (a dynamic include - fetches JSON for a sub-view by `url` /
   `filePath` / `name` and renders it inline, so a UI can be split across files),
   WebView (the web's own native `<iframe>`; `url` or inline `html`; a `url` page from
