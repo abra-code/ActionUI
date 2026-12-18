@@ -4847,6 +4847,10 @@
    shows no title, as iOS draws it (iOS 27.2, measured: List.segBareProbe); its group keeps the title as its label. */
 :where(.aui-size-compact) .aui-labeled-field:has(> .aui-picker-segmented) > .aui-field-label { display: none; }
 :where(.aui-size-compact) .aui-labeled-field > .aui-picker-segmented { flex: 1 1 auto; }
+/* A placeholder too long for its field ends in an ellipsis on a phone, as iOS 27.2 draws it ("labelsHidden=false on
+   LabeledCo..." in the TextField demo); the web clipped it. Only a shown placeholder: typed text and the desktop, where
+   macOS clips, are not changed. */
+:where(.aui-size-compact) :is(input.aui-textfield, input.aui-securefield):placeholder-shown { text-overflow: ellipsis; }
 :where(.aui-size-compact) :is(.aui-picker-segmented.aui-expands-w, .aui-labeled-field.aui-expands-w > .aui-picker-segmented) {
     /* Equal columns: where the bar is not stretched (a toolbar, a LazyHStack, a horizontal ScrollView) each is as wide
        as the widest title, so none is cut; equal flex shares of the bar's own width cut its widest title. */

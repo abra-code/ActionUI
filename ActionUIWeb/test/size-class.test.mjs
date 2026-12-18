@@ -350,3 +350,8 @@ test("on a phone the primary and secondary colors are the iOS label colors", () 
     assert.match(css, /\n    :where\(\.aui-size-compact\) \{\n        --aui-color-primary: #ffffff;\n        --aui-primary: #ffffff;\n    \}/, "white in dark mode");
     assert.match(css, /\n    --aui-color-primary: #1d1d1f;\n    --aui-color-secondary: #6e6e73;/, "the desktop keeps its colors");
 });
+
+test("on a phone a shown placeholder too long for its field ends in an ellipsis, as on iOS", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n:where\(\.aui-size-compact\) :is\(input\.aui-textfield, input\.aui-securefield\):placeholder-shown \{ text-overflow: ellipsis; \}/);
+});
