@@ -322,3 +322,22 @@ test("on a phone a field placeholder is in the iOS placeholder color", () => {
     assert.match(block, /\n    :is\(\.aui-textfield, \.aui-securefield\)::placeholder \{ color: var\(--aui-placeholder\); \}\n/);
     assert.match(css, /\n\.aui-textfield::placeholder, \.aui-securefield::placeholder \{ color: var\(--aui-color-secondary\); \}\n/);
 });
+
+// iOS collapses a NavigationSplitView in the compact size class whatever its width (iOS 27.2:
+// NavigationSplitView.template, framed 760 wide, shows one column); the web collapsed one only below 640.
+test("on a phone a split view is collapsed whatever its frame, and it expands again on a wide screen", () => {
+    const split = { type: "NavigationSplitView", id: 1, properties: { frame: { minWidth: 800 } },
+        sidebar: { type: "Text", id: 2, properties: { text: "Side" } },
+        detail: { type: "Text", id: 3, properties: { text: "Detail" } } };
+    const find = (node) => node.className?.split?.(/\s+/).includes("aui-nav-split") ? node : [...(node.children ?? [])].map(find).find(Boolean);
+    setSizeClass("compact");
+    const container = makeElement("div");
+    const win = Window.fromJSON(split, undefined, makeLogger());
+    win.present(container);
+    const node = find(container);
+    assert.equal(node.dataset.compact, "true");
+    setSizeClass("regular");
+    assert.equal(node.dataset.compact, undefined, "a desktop split this wide has two columns");
+    setSizeClass("compact");
+    assert.equal(node.dataset.compact, "true");
+});
