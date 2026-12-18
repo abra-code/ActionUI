@@ -93,7 +93,8 @@ test("a phone menu Picker is its value and chevrons in the value's color, as on 
 test("a radioGroup Picker is radio buttons on a desktop and a menu Picker on a phone", () => {
     const raw = { type: "Picker", id: 1, properties: { title: "Size", pickerStyle: "radioGroup", options: ["Small", "Large"] } };
     const desktop = build(raw);
-    assert.equal(desktop.tagName, "FIELDSET");
+    const fieldset = desktop.children.find((child) => child.tagName === "FIELDSET");
+    assert.ok(fieldset, "a fieldset of radio buttons");
     setSizeClass("compact");
     const phone = build(raw);
     const select = phone.tagName === "SELECT" ? phone : phone.children.find((child) => child.tagName === "SELECT");

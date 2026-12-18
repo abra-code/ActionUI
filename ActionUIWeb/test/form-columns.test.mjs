@@ -321,3 +321,23 @@ test("a padded view that loses its title (a default Toggle drawn as a checkbox) 
     assert.ok(!box.classList.contains("aui-form-row-boxed") && !box.classList.contains("aui-form-row-titled"));
     assert.ok(!toggle.classList.contains("aui-form-boxed-titled") && !toggle.classList.contains("aui-form-row-titled"));
 });
+
+test("a radio-group Picker has its title beside the buttons, as a menu Picker does, and no box", () => {
+    const stack = build({ type: "VStack", id: 1, children: [
+        { type: "Picker", id: 2, properties: { title: "Color", pickerStyle: "radioGroup", options: ["Red", "Green"] } },
+    ] });
+    const field = stack.children[0];
+    assert.equal(field.tagName, "DIV", "a div, so a click on the title selects nothing");
+    assert.ok(field.classList.contains("aui-labeled-field"));
+    const [label, group] = field.children;
+    assert.ok(label.classList.contains("aui-field-label"));
+    assert.equal(label.textContent, "Color");
+    assert.equal(group.tagName, "FIELDSET");
+    assert.equal(group.getAttribute("aria-label"), "Color");
+    assert.ok(![...group.children].some((child) => child.tagName === "LEGEND"), "no legend");
+    const start = css.indexOf("/* radioGroup pickerStyle:");
+    const rule = css.slice(css.indexOf(".aui-picker-radio {", start), css.indexOf("}", css.indexOf(".aui-picker-radio {", start)));
+    assert.match(rule, /gap: 6\.5px;[^}]*border: none;[^}]*padding: 0;/);
+    assert.ok(css.includes(".aui-picker-radio > .aui-radio > input { width: 16px; height: 16px; margin: 0; }"));
+    assert.ok(css.includes(".aui-picker-radio > .aui-radio > span { align-self: baseline; }"));
+});

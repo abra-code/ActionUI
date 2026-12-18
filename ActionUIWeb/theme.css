@@ -4706,21 +4706,29 @@
     .aui-swipe-content > &:not([style^="width"], [style*=" width"]) { flex: 1 1 auto; min-width: 0; }
     & > .aui-picker-segmented { justify-self: end; max-width: 100%; }
 }
-/* radioGroup pickerStyle: a native <fieldset> of <input type="radio">. The
-   options stack in a column, or a row with horizontalRadioGroupLayout. */
+/* radioGroup pickerStyle: a native <fieldset> of <input type="radio">, with no box, as macOS 27 draws it (measured with
+   the ActionUI preview, the Picker demo): the options stack in a column 6.5 apart, or a row with
+   horizontalRadioGroupLayout, and the title is a label beside them on the first one (Picker.js). */
 .aui-picker-radio {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    border: 1px solid var(--aui-control-border);
-    border-radius: var(--aui-control-radius);
-    padding: 8px 12px;
+    gap: 6.5px;
     min-width: 0;
+    margin: 0;
+    border: none;
+    padding: 0;
 }
-.aui-picker-radio.aui-picker-radio-horizontal { flex-flow: row wrap; align-items: center; gap: 16px; }
-.aui-picker-legend { padding: 0 4px; color: var(--aui-color-primary); }
+.aui-picker-radio.aui-picker-radio-horizontal { flex-flow: row wrap; align-items: center; gap: 8.5px; }
+.aui-labeled-field:has(> .aui-picker-radio) { align-items: first baseline; }
 .aui-radio { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .aui-radio > input { accent-color: var(--aui-color-accent); }
+/* The button 16 across with no margin, its title 5.5 after it, 22.5 from one row to the next (macOS 27, the same
+   measure; WebKit draws it 12 across with a margin of its own). */
+.aui-picker-radio > .aui-radio { gap: 5.5px; }
+/* A row has the baseline of its title, not of the button (WebKit puts that at its bottom edge), so the title of the
+   Picker beside it, in a Form too, is on the first one. */
+.aui-picker-radio > .aui-radio > span { align-self: baseline; }
+.aui-picker-radio > .aui-radio > input { width: 16px; height: 16px; margin: 0; }
 .aui-radio-section-title { color: var(--aui-color-secondary); font-size: 0.9em; margin-top: 4px; }
 .aui-radio-divider { width: 100%; border: none; border-top: 1px solid var(--aui-control-border); margin: 2px 0; }
 
