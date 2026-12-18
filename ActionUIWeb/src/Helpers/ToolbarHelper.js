@@ -240,9 +240,10 @@ function buildChromeNode(element, ctx) {
         return node;
     }
     // A Toggle is built knowing it is a bar item: iOS draws a Toggle there as a button with its title, even with its
-    // labels hidden (Toggle.js). The context is the one ctx.build uses, with that flag added. The flag names this
-    // element, so a Toggle built under it (in an overlay or a popover of the bar Toggle) does not take it as its own.
-    if (element.type === "Toggle") {
+    // labels hidden (Toggle.js). A Menu or Link too: it keeps the bar look, whatever buttonStyle is set around it (Menu.js,
+    // Link.js). The context is the one ctx.build uses, with that flag added. The flag names this element, so a view of
+    // that type built under it (in an overlay or a popover of the bar item) does not take it as its own.
+    if (element.type === "Toggle" || element.type === "Menu" || element.type === "Link") {
         const itemCtx = { ...ctx, toolbarItem: element };
         itemCtx.build = (child) => buildElementView(child, itemCtx);
         return buildElementView(element, itemCtx);

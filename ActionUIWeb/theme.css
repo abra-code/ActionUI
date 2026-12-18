@@ -1418,6 +1418,14 @@
     .aui-menu-caret { display: none; }
     .aui-menu-trigger > .aui-menu-title { line-height: 22px; margin-block: -0.85px; text-align: center; }
 }
+/* A Menu with a buttonStyle has its trigger drawn as a Button of that style (Menu.js, the Button rules), as macOS 27 and
+   iOS 27.2 draw it (Button.linkStyleProbe). On macOS a bordered or prominent one keeps the pull-down spacing, a
+   borderless one is its title with the chevron after it, and a plain one has no chevron; a phone has none anyway. In a
+   ControlGroup the group draws its controls whatever their style (its rules below), so a plain Menu keeps its chevron
+   there. */
+:where(.aui-size-regular) .aui-menu-trigger.aui-button:is(.aui-button-bordered, .aui-button-borderedProminent) { padding-inline: 12px 10px; gap: 20px; }
+:where(.aui-size-regular) .aui-menu-trigger.aui-button.aui-button-borderless { gap: 4px; }
+.aui-menu-trigger.aui-button-plain:where(:not(.aui-controlgroup *)) > .aui-menu-caret { display: none; }
 
 /* The dropdown panel: shared visual styling (positioning differs by mode). */
 .aui-menu-items {
@@ -4798,14 +4806,12 @@
    children participate in the parent's layout directly (see Group.js). */
 .aui-group { display: contents; }
 
-/* Link is the platform's own <a> (opens in a new tab). */
-.aui-link {
-    color: var(--aui-color-accent);
-    text-decoration: none;
-    cursor: pointer;
-}
-.aui-link:hover { text-decoration: underline; }
-.aui-link:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); border-radius: 2px; }
+/* Link is the platform's own <a> (opens in a new tab). With a buttonStyle it is drawn as a Button by the Button rules
+   (Link.js), with no underline. */
+.aui-link { text-decoration: none; cursor: pointer; }
+.aui-link:where(:not(.aui-button)) { color: var(--aui-color-accent); }
+.aui-link:where(:not(.aui-button)):hover { text-decoration: underline; }
+.aui-link:where(:not(.aui-button)):focus-visible { outline: none; box-shadow: var(--aui-focus-ring); border-radius: 2px; }
 
 /* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS. At compact
    width it is "Share", as on iOS, and with no buttonStyle it keeps an accent-colored borderless look. */

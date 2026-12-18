@@ -18,10 +18,16 @@
 //     navigate the whole ActionUI host page away.
 //   * javascript:, vbscript: and data: urls open nothing either: Apple has no
 //     app for them, and in a page they would run script or replace the page.
+//
+// With a buttonStyle, its own or one set on a view around it, the link is drawn as a Button of that style, as macOS 27
+// and iOS 27.2 draw it (Button.linkStyleProbe); with none (or "automatic") it is the accent title.
 
 import { allows } from "../Common/TrustPolicy.js";
-import { register } from "../Common/ActionUIRegistry.js";
+import { ENVIRONMENT_BUTTON_STYLES, register } from "../Common/ActionUIRegistry.js";
 import { isOpenedURL } from "../Helpers/URLPolicy.js";
+
+// The control sizes that change a Link drawn as a Button, as they change a Button ("regular" is its look).
+const LINK_CONTROL_SIZES = new Set(["mini", "small", "large", "extraLarge"]);
 
 register("Link", {
     valueType: "none",
@@ -53,7 +59,19 @@ register("Link", {
 
         const node = document.createElement("a");
         node.className = "aui-link";
-        node.textContent = typeof properties.title === "string" ? properties.title : "Link";
+        const title = typeof properties.title === "string" ? properties.title : "Link";
+        // ctx.buttonStyle is its own style, else one set around it (the registry resolves it). A Link in a toolbar keeps
+        // the bar look, as a Menu does.
+        if (ENVIRONMENT_BUTTON_STYLES.has(ctx.buttonStyle) && ctx.toolbarItem !== element) {
+            node.classList.add("aui-button", `aui-button-${ctx.buttonStyle}`);
+            if (LINK_CONTROL_SIZES.has(ctx.controlSize)) node.classList.add(`aui-control-${ctx.controlSize}`);
+            const label = document.createElement("span");
+            label.className = "aui-button-title";
+            label.textContent = title;
+            node.appendChild(label);
+        } else {
+            node.textContent = title;
+        }
         // Less-trusted content opens only what the trust policy allows (web and mail by default).
         const permitted = allows({ capability: "openLink", url }, ctx.origin, ctx.logger);
         if (!permitted) ctx.logger.log(`Link not opening ${url}: the trust policy refuses it`, "warning");

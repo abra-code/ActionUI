@@ -108,7 +108,8 @@ test("an all-hidden overflow still builds its trigger, its items and the bar", (
 
 test("a chrome item marks its wrapper and flags its addressable node separately", () => {
     const logger = makeLogger();
-    // A registry-built item whose buildElementView returns a WRAPPER around the element
+    // A registry-built item (a Picker: a Toggle or Menu is built with a flagged context instead of ctx.build) whose
+    // buildElementView returns a WRAPPER around the element
     // node - what a decoration subview produces. The collapse class must land on the
     // wrapper (it is what takes up room in the bar) and the data-aui-chrome flag on the
     // inner node (it is what the property bridge resolves the id to).
@@ -126,7 +127,7 @@ test("a chrome item marks its wrapper and flags its addressable node separately"
     const el = withToolbar([{
         type: "ToolbarItem",
         properties: { placement: "primaryAction" },
-        content: { type: "Menu", id: 900, properties: { hidden: true } },
+        content: { type: "Picker", id: 900, properties: { hidden: true } },
     }]);
     const host = wrapWithToolbar(makeElement("div"), el, el.properties, ctx);
     const trailing = findByClass(host, "aui-toolbar-trailing");
