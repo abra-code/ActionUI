@@ -2,17 +2,26 @@
 // Web analog of ActionUI/Views/Text.swift (PoC subset).
 //
 // Properties: text (String, defaults to ""), markdown (String, takes precedence
-// over text). Web degrade: markdown is shown as its plain source string — no
-// markdown formatting yet (needs a renderer decision).
-// Observable value: the displayed string (get/setElementValue round-trips).
+// over text). Markdown is drawn as Text in SwiftUI draws it (Helpers/Markdown/MarkdownText.js):
+// inline styles and links, the blocks run together.
+// Observable value: the displayed string (get/setElementValue round-trips); for markdown the
+// text it shows, as the characters of the AttributedString of Apple. A string set later is plain text,
+// as on Apple (Text.swift: a String value is shown verbatim).
 
 import { register } from "../Common/ActionUIRegistry.js";
+import { appendMarkdown, markdownRuns } from "../Helpers/Markdown/MarkdownText.js";
+import { linkDestination, wireLink } from "./Link.js";
 
-// Markdown wins over text (matching Text.swift); web shows the source as plain text.
+// Markdown wins over text (matching Text.swift).
 function displayString(properties) {
     return (typeof properties.markdown === "string")
-        ? properties.markdown
+        ? markdownRuns(properties.markdown, isLink).map((run) => run.text).join("")
         : (properties.text ?? "");
+}
+
+// A link URL makes a link where URL(string:) on Apple reads it, as for a Link.
+function isLink(url) {
+    return linkDestination(url) !== "none";
 }
 
 register("Text", {
@@ -36,7 +45,17 @@ register("Text", {
     buildView: (element, properties, ctx) => {
         const node = document.createElement("span");
         node.className = "aui-text";
-        node.textContent = displayString(properties);
+        if (typeof properties.markdown === "string") {
+            // Each link opens as a Link opens (Link.js wireLink): the trust policy, a disabled view around it.
+            appendMarkdown(node, properties.markdown, isLink, (url) => {
+                const link = document.createElement("a");
+                link.className = "aui-link aui-text-link";
+                wireLink(link, url, linkDestination(url), ctx);
+                return link;
+            });
+        } else {
+            node.textContent = displayString(properties);
+        }
         if (element.id > 0) {
             ctx.model.bind(element.id, {
                 getValue: () => node.textContent,

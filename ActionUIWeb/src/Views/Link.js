@@ -72,33 +72,40 @@ register("Link", {
         } else {
             node.textContent = title;
         }
-        // Disabled (its own disabled or one around it, ModifierResolver.js), the link opens nothing: a key press on it, or a
-        // click that reaches it, is dropped.
-        node.addEventListener("click", (event) => {
-            if (node.getAttribute("aria-disabled") !== "true") return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-        }, true);
-        // Less-trusted content opens only what the trust policy allows (web and mail by default).
-        const permitted = allows({ capability: "openLink", url }, ctx.origin, ctx.logger);
-        if (!permitted) ctx.logger.log(`Link not opening ${url}: the trust policy refuses it`, "warning");
-        if (destination === "absolute" && isOpenedURL(url) && permitted) {
-            node.href = url;
-            node.target = "_blank";
-            node.rel = "noopener noreferrer";
-        } else {
-            // Shown and focusable, as Apple's link is; without an href it opens nothing.
-            node.setAttribute("role", "link");
-            node.tabIndex = 0;
-            node.addEventListener("click", () => {
-                if (reportedUnopenedURLs.has(url)) return;
-                reportedUnopenedURLs.add(url);
-                ctx.logger.log(`Link URL "${url}" opens nothing`, "warning");
-            });
-        }
+        wireLink(node, url, destination, ctx);
         return node;
     },
 });
+
+// Makes the anchor `node` open `url` (whose linkDestination is `destination`, not "none") as a Link opens it: in a new
+// tab when the url is absolute, a scheme that opens, and the trust policy allows it; otherwise shown and focusable,
+// opening nothing. A link in the markdown of a Text (Text.js) opens the same way.
+export function wireLink(node, url, destination, ctx) {
+    // Disabled (its own disabled or one around it, ModifierResolver.js), the link opens nothing: a key press on it, or a
+    // click that reaches it, is dropped.
+    node.addEventListener("click", (event) => {
+        if (node.getAttribute("aria-disabled") !== "true") return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }, true);
+    // Less-trusted content opens only what the trust policy allows (web and mail by default).
+    const permitted = allows({ capability: "openLink", url }, ctx.origin, ctx.logger);
+    if (!permitted) ctx.logger.log(`Link not opening ${url}: the trust policy refuses it`, "warning");
+    if (destination === "absolute" && isOpenedURL(url) && permitted) {
+        node.href = url;
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+    } else {
+        // Shown and focusable, as Apple's link is; without an href it opens nothing.
+        node.setAttribute("role", "link");
+        node.tabIndex = 0;
+        node.addEventListener("click", () => {
+            if (reportedUnopenedURLs.has(url)) return;
+            reportedUnopenedURLs.add(url);
+            ctx.logger.log(`Link URL "${url}" opens nothing`, "warning");
+        });
+    }
+}
 
 // URLs tapped that open nothing, each logged once.
 const reportedUnopenedURLs = new Set();

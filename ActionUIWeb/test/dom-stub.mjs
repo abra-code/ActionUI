@@ -182,6 +182,12 @@ export function makeElement(tag = "div") {
             const matches = (n) => parts.some((part) => {
                 if (part.startsWith(".")) return typeof n.className === "string" && n.className.split(/\s+/).includes(part.slice(1));
                 if (part.startsWith("[data-") && part.endsWith("]")) return n.dataset?.[datasetKey(part)] !== undefined;
+                // A tag with one class ("a.aui-link").
+                const dot = part.indexOf(".");
+                if (dot > 0) {
+                    return n.tagName === part.slice(0, dot).toUpperCase()
+                        && typeof n.className === "string" && n.className.split(/\s+/).includes(part.slice(dot + 1));
+                }
                 return n.tagName === part.toUpperCase();
             });
             const out = [];
@@ -290,6 +296,8 @@ export function installDom() {
         createElement(tag) { const el = makeElement(tag); created.push(el); return el; },
         // SVG elements (Gauge): the namespace is not modeled.
         createElementNS(_namespace, tag) { const el = makeElement(tag); created.push(el); return el; },
+        // A text node (markdown in a Text): an element named "#text" that holds its text.
+        createTextNode(text) { const el = makeElement("#text"); el.textContent = String(text); return el; },
     };
     const windowShim = {
         ...winTarget.api,

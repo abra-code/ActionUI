@@ -3565,6 +3565,10 @@
    has no line box). The zero-width space makes a line box with no visible glyph;
    it disappears the moment real content is set (`:empty` no longer matches). */
 .aui-text:empty::before { content: "\200b"; }
+/* Markdown in a Text (MarkdownText.js): bold, italic and struck-through runs, code in the monospaced system font at the
+   size of the text around it, as Text in SwiftUI draws them; a link in the accent color, as a Link. */
+.aui-text b { font-weight: 700; }
+.aui-text code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: inherit; }
 /* Phone: iOS sets a wrapped Text's lines 22 apart at the body size, its first line 20.3 tall (measured on iOS 26: four
    lines are 86.3; labeledcontent-long-title-shares-row, form-long-title-column). A 22 line height with 0.85 taken off
    above and below gives 22n - 1.7 for n lines. Only text in the body size, by default or set (font: body): other sizes
@@ -5036,6 +5040,9 @@
    Button rules, which read the class as :disabled. */
 .aui-link.aui-link-disabled:where(:not(.aui-button)) { opacity: 0.5; cursor: default; text-decoration: none; }
 :where(.aui-size-compact) .aui-link.aui-link-disabled:where(:not(.aui-button)) { opacity: 1; color: var(--aui-bordered-disabled-title); }
+/* A link in the markdown of a Text keeps its accent color in a disabled view, and opens nothing (macOS 27 and iOS 27.2,
+   Text.markdownDisabledProbe). */
+.aui-link.aui-text-link.aui-link-disabled { opacity: 1; color: var(--aui-color-accent); }
 
 /* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS. At compact
    width it is "Share", as on iOS, and with no buttonStyle it keeps an accent-colored borderless look. */
