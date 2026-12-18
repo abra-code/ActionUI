@@ -5178,6 +5178,11 @@
     color: inherit;
 }
 .aui-content-unavailable-description { font-size: 0.95em; }
+/* Phone: a title3 title in the primary color, bold, over a title3 description (iOS 27.2: ContentUnavailableView, both
+   lines 24.5 apart with capitals 14.5 tall, the title black and the description secondary); macOS draws both smaller
+   and the title gray. */
+:where(.aui-size-compact) .aui-content-unavailable-title { color: var(--aui-color-primary); font-size: 20px; font-weight: 700; line-height: 25px; }
+:where(.aui-size-compact) .aui-content-unavailable-description { font-size: 20px; line-height: 25px; }
 /* Phone: no cap, so it shares an HStack evenly, and so does a stack, ZStack or frame box (padding) it fills, from 0
    rather than from its text's width (measured on iOS: contentunavailable-in-vstack, -padding, -zstack, 500 of 1000
    beside a Color). The view or its decoration wrapper (an overlay or background view) is the child it fills by. */
