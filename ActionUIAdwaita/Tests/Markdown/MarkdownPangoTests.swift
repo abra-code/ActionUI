@@ -16,8 +16,8 @@ final class MarkdownPangoTests: XCTestCase {
         XCTAssertEqual(MarkdownText.pangoMarkup(MarkdownText.attributedString(markdown: "**a** *b* ~~c~~ `d` <e>")),
                        "<b>a</b> <i>b</i> <s>c</s> <tt>d</tt> &lt;e&gt;")
         XCTAssertEqual(MarkdownText.pangoMarkup(MarkdownText.attributedString(markdown: "[go **now**](https://e.com/?a=1&b='2') x")),
-                       "<a href=\"https://e.com/?a=1&amp;b=&#39;2&#39;\">go <b>now</b></a> x",
-                       "one <a> around the runs of a link, its URL escaped")
+                       "<a href=\"https://e.com/?a=1&amp;b=&#39;2&#39;\">go now</a> x",
+                       "one <a> around the text of a link, its URL escaped; the bold word in it is drawn plain, as on Apple")
     }
 
     func testEscapingFollowsGMarkup() {

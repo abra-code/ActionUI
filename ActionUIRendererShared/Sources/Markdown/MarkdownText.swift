@@ -11,6 +11,8 @@
    links, autolinks included. Blocks run together with no separator, as in Apple's
    AttributedString(markdown:): a soft line break is a space, a hard one a new line, a code block
    keeps its text and ends in a new line, a thematic break is U+2E3B, an image shows its alt text.
+ - The text of a link has no styles of its own (a bold word in a link is drawn plain), as in
+   AttributedString(markdown:) on Apple; a style around the link stays.
  - FoundationEssentials has the link attribute but not Apple's inlinePresentationIntent, so the
    styles are an attribute of ActionUI's own (MarkdownStyleAttribute).
 */
@@ -79,8 +81,12 @@ enum MarkdownText {
         }
     }
 
-    private static func append(_ inlines: [RichTextInline], style: MarkdownStyle, link: URL?,
+    private static func append(_ inlines: [RichTextInline], style: MarkdownStyle, link: URL?, inLink: Bool = false,
                                to result: inout AttributedString) {
+        // Inside a link, the Apple parser drops the styles of the link text (a bold word in a link is drawn plain); a
+        // style around the link stays. (Measured: AttributedString(markdown:) and Text on macOS 27 and iOS 27.2, also
+        // for a URL it refuses.)
+        func adding(_ added: MarkdownStyle) -> MarkdownStyle { inLink ? style : style.union(added) }
         func run(_ text: String, _ style: MarkdownStyle) {
             var piece = AttributedString(text)
             if !style.isEmpty {
@@ -94,15 +100,15 @@ enum MarkdownText {
             case .text(let text):
                 run(text, style)
             case .emphasis(let children):
-                append(children, style: style.union(.italic), link: link, to: &result)
+                append(children, style: adding(.italic), link: link, inLink: inLink, to: &result)
             case .strong(let children):
-                append(children, style: style.union(.bold), link: link, to: &result)
+                append(children, style: adding(.bold), link: link, inLink: inLink, to: &result)
             case .strikethrough(let children):
-                append(children, style: style.union(.strikethrough), link: link, to: &result)
+                append(children, style: adding(.strikethrough), link: link, inLink: inLink, to: &result)
             case .code(let code):
-                run(code, style.union(.code))
+                run(code, adding(.code))
             case .link(let text, let url):
-                append(text, style: style, link: URL(string: url) ?? link, to: &result)
+                append(text, style: style, link: URL(string: url) ?? link, inLink: true, to: &result)
             case .image(let alt, _):
                 run(alt, style)
             case .lineBreak:
