@@ -156,7 +156,7 @@ test("a segmented Picker expands when the class turns compact and keeps its widt
 test("the theme's phone and desktop rules key on the class, not on the viewport", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     assert.doesNotMatch(css, /@media[^{]*(max-width: 480px|min-width: 481px)/);
-    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 26);
+    assert.equal((css.match(/^:where\(\.aui-size-compact\) \{$/gm) ?? []).length, 27);
     assert.equal((css.match(/^:where\(\.aui-size-regular\) \{$/gm) ?? []).length, 10);
 });
 
@@ -235,7 +235,7 @@ test("phone bar items on the same side share one capsule", () => {
     const at = css.search(new RegExp(`\\n {4}${group} \\{\\n`));
     assert.ok(at > 0, "the shared capsule rule");
     const rule = css.slice(at, css.indexOf("\n    }\n", at));
-    assert.match(rule, /\{\n {8}box-sizing: border-box;\n {8}height: 44px;\n {8}gap: 0;\n[^}]*border-radius: 999px;[^}]*box-shadow: 0 4px 16px/);
+    assert.match(rule, /\{\n {8}box-sizing: border-box;\n {8}height: 44px;\n {8}gap: 0;\n[^}]*border-radius: 999px;[^}]*box-shadow: var\(--aui-glass-shadow\)/);
     assert.match(rule, /\n {8}& \.aui-toolbar-button:where\(:not\(\.aui-toolbar-overflow-item\)\) \{[^}]*width: auto;[^}]*padding: 0 14px;[^}]*border: none;[^}]*background: none;/);
     assert.match(rule, /\n {8}& \.aui-toolbar-button:where\(:not\(\.aui-toolbar-overflow-item, :focus-visible\)\) \{ box-shadow: none; \}/);
     assert.match(rule, /\n {8}& > :not\(\.aui-toolbar-button, \.aui-toolbar-overflow, \.aui-toolbar-persistent-mount\) \{ margin-inline: 14px; \}/);
@@ -354,4 +354,14 @@ test("on a phone the primary and secondary colors are the iOS label colors", () 
 test("on a phone a shown placeholder too long for its field ends in an ellipsis, as on iOS", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
     assert.match(css, /\n:where\(\.aui-size-compact\) :is\(input\.aui-textfield, input\.aui-securefield\):placeholder-shown \{ text-overflow: ellipsis; \}/);
+});
+
+// Phone chrome glass (bar items, the back button, the tab bar, a phone menu, the bottom search field) has the iOS rim and
+// faint shadow (iOS 27.2, the Toolbar demo over the grouped gray: the rim 200 to 215 at the top and bottom, the shadow 1 to 3 darker).
+test("on a phone chrome glass has a darker rim and a faint shadow, as on iOS", () => {
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n:where\(\.aui-size-compact\) \{\n    --aui-glass-rim: color-mix\(in srgb, var\(--aui-color-primary\) 14%, var\(--aui-background\)\);\n    --aui-glass-shadow: 0 2px 12px rgba\(0, 0, 0, 0\.03\);\n\}/);
+    assert.equal((css.match(/border: 1px solid var\(--aui-glass-rim\);/g) ?? []).length, 9, "every glass surface takes the rim");
+    assert.equal((css.match(/box-shadow: var\(--aui-glass-shadow\);/g) ?? []).length, 8, "and the shadow");
+    assert.doesNotMatch(css, /0 4px 16px rgba\(0, 0, 0, 0\.08\)/, "no glass keeps the old heavy shadow");
 });

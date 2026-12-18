@@ -221,6 +221,13 @@
     :where(.aui-size-compact) { --aui-pressed-title-opacity: 0.4; --aui-stepper-pressed: #000000; }
     :where(.aui-size-compact) { --aui-bar-pressed-fill: #6e6e6e; --aui-bar-pressed-title: 53%; --aui-bar-pressed-icon: 100%; }
 }
+/* The glass of phone chrome (bar items, the back button, the tab bar, a menu): a rim darker than the background and a
+   faint shadow (iOS 27.2, measured in the Toolbar demo over the grouped gray (242): the rim about 0.67 points and
+   200 to 215 at the top and bottom, the shadow 1 to 3 darker for about 8 points under the capsule). */
+:where(.aui-size-compact) {
+    --aui-glass-rim: color-mix(in srgb, var(--aui-color-primary) 14%, var(--aui-background));
+    --aui-glass-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+}
 
 /* ---- window host ---- */
 
@@ -1372,10 +1379,10 @@
         margin: 15.67px 0 20.33px;
         padding: 3.67px; /* with the border, the selected capsule 4.67 inside the bar */
         gap: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
     }
     .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) > .aui-tabbar > .aui-tab {
         position: relative;
@@ -1847,7 +1854,7 @@
         max-height: calc(100dvh - 32px);
         overflow: auto;
         padding: 9px 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 26px;
         background: var(--aui-background);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
@@ -3316,12 +3323,12 @@
         width: 44px;
         height: 44px;
         padding: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
         color: var(--aui-color-primary);
     }
-    .aui-nav-stack-pane > .aui-nav-stack-bar > .aui-nav-stack-back:where(:not(:focus-visible)) { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08); }
+    .aui-nav-stack-pane > .aui-nav-stack-bar > .aui-nav-stack-back:where(:not(:focus-visible)) { box-shadow: var(--aui-glass-shadow); }
     .aui-nav-stack-back > .aui-nav-stack-back-chevron {
         width: 11px;
         height: 19px;
@@ -3383,11 +3390,11 @@
         bottom: 28.67px;
         height: 48px;
         margin: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         background: var(--aui-background);
     }
     /* Not while focused: the focus ring is a box-shadow too. */
-    .aui-searchable.aui-searchable-bottom > .aui-search-bar:where(:not(:focus-within)) { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08); }
+    .aui-searchable.aui-searchable-bottom > .aui-search-bar:where(:not(:focus-within)) { box-shadow: var(--aui-glass-shadow); }
     .aui-searchable > .aui-search-bar > .aui-search-field::placeholder { color: var(--aui-secondary); }
     .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child,
     .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-row:first-child,
@@ -3415,10 +3422,10 @@
         height: 44px;
         min-width: 44px;
         padding: 0 15.5px;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         color: var(--aui-color-primary);
         font-weight: 500;
     }
@@ -3468,10 +3475,10 @@
         height: 44px;
         min-width: 44px;
         padding: 0 15.5px;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         color: var(--aui-color-primary);
         font-weight: 500;
     }
@@ -3511,10 +3518,10 @@
         min-width: 44px;
         padding: 0 5px;
         gap: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         color: var(--aui-color-primary);
         font-weight: 500;
     }
@@ -3547,10 +3554,10 @@
         box-sizing: border-box;
         height: 44px;
         gap: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         /* A Toggle in a shared capsule drops its own capsule, 4 outside its pill, and its pill is narrower, 7 each side of
            the title (iOS 27.2: Nav.toggleRvProbe, "Star" after "Edit", the pill 46.33 wide and 4.33 from the end of the
            capsule). */
@@ -3608,10 +3615,10 @@
         margin: 0 auto 28.67px;
         padding: 0;
         gap: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         & .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item)) {
             width: auto;
             min-width: 0;
