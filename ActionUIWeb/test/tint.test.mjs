@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { installDom, makeElement, makeLogger } from "./dom-stub.mjs";
 
 before(() => installDom());
-import { applyViewModifiers, applyElementProperty } from "../src/Common/ModifierResolver.js";
+import { applyViewModifiers, applyElementProperty, TINT_VARIABLES } from "../src/Common/ModifierResolver.js";
 
 const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
 const VARIABLES = ["--aui-color-accent", "--aui-tint", "--aui-link"];
@@ -84,4 +84,14 @@ test("on a phone a tinted bordered capsule is the tint at 18%, a destructive or 
 
 test("on a phone a switch is green when on, or the tint under one", () => {
     assert.ok(css.includes("    .aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-green); }\n    :is(.aui-tinted, .aui-tinted *).aui-toggle-switch input:checked ~ .aui-toggle-visual { background: var(--aui-color-accent); }"));
+});
+
+test("a selected List or Table row on a desktop keeps the page accent under a tint, as macOS selects in the system accent", () => {
+    const theme = css;
+    // Taken at the root, so a tint that sets --aui-color-accent on a view around the List does not reach it.
+    assert.match(theme, /:root \{[^}]*--aui-selection-accent: var\(--aui-color-accent\);/);
+    assert.match(theme, /\.aui-list-row-selected \{ background: var\(--aui-selection-accent\);/);
+    assert.match(theme, /\.aui-table-row-selected td \{ background: var\(--aui-selection-accent\);/);
+    assert.match(theme, /\.aui-table-stackable \.aui-table-row-selected \{ background: var\(--aui-selection-accent\); \}/);
+    assert.ok(!TINT_VARIABLES.includes("--aui-selection-accent"), "a tint does not set it");
 });

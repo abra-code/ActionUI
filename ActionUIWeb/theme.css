@@ -8,6 +8,11 @@
     --aui-view-grow: 1000000;
     /* SwiftUI's accent and named hues (the same values as the Android and WinUI renderers'; dark values below). */
     --aui-color-accent: #0088ff;
+    /* The accent of a selected List or Table row on a desktop: the page accent, taken here at the root, so a tint on a
+       view around the List does not reach it. macOS 27 selects in the system accent under any tint (measured with
+       SwiftUI: a focused List in a red-tinted view selects in blue), where a segmented Picker, a Slider or a switch take
+       the tint. A page that sets --aui-color-accent on the root changes both, as the app accent does on macOS. */
+    --aui-selection-accent: var(--aui-color-accent);
     --aui-color-primary: #1d1d1f;
     --aui-color-secondary: #6e6e73;
     /* The up and down chevrons of a desktop menu Picker, in the primary color (a background image cannot take it). */
@@ -2126,7 +2131,7 @@
 }
 .aui-list-row.aui-list-row-section-gap { margin-top: 20px; }
 .aui-list-row-no-separator { border-bottom: none; }
-.aui-list-row-selected { background: var(--aui-color-accent); color: #ffffff; }
+.aui-list-row-selected { background: var(--aui-selection-accent); color: #ffffff; }
 .aui-list[role="listbox"] .aui-list-row { cursor: default; }
 .aui-list-row:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-list-style-inset, .aui-list-style-sidebar { padding: 4px; }
@@ -2711,7 +2716,7 @@
 }
 .aui-table tbody tr:last-child td { border-bottom: none; }
 .aui-table tbody tr { cursor: default; }
-.aui-table-row-selected td { background: var(--aui-color-accent); color: #ffffff; }
+.aui-table-row-selected td { background: var(--aui-selection-accent); color: #ffffff; }
 .aui-table-button {
     font: inherit;
     color: var(--aui-color-accent);
@@ -2770,7 +2775,7 @@
         text-align: start;
     }
     /* Selected card: color the whole card, not each cell (which would patch-fill). */
-    .aui-table-stackable .aui-table-row-selected { background: var(--aui-color-accent); }
+    .aui-table-stackable .aui-table-row-selected { background: var(--aui-selection-accent); }
     .aui-table-stackable .aui-table-row-selected td { background: transparent; color: #ffffff; border-bottom-color: rgba(255, 255, 255, 0.3); }
     .aui-table-stackable .aui-table-row-selected td::before { color: #ffffff; }
     /* Any other Table is SwiftUI's on an iPhone (iOS 27.2): its first column as a plain list with no header and no
