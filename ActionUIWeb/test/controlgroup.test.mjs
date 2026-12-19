@@ -105,3 +105,9 @@ test("the phone rules: a capsule 32 tall in the tertiary fill, even shares, no l
     assert.match(phone, /:is\(\.aui-button, \.aui-menu-trigger\) \{ width: 100%; justify-content: center; padding: 0; \}\n\s*> \.aui-button \{ padding: 0 8px; \}\n\s*> :is\(\.aui-menu, \.aui-frame-box\) \{ padding-inline: 8px !important; \}/);
     assert.match(phone, /\.aui-menu-caret \{ display: none; \}/);
 });
+
+test("on a phone the titles are 13 points, as on iOS 27.2, unless a control sets its own font", () => {
+    const rules = section();
+    const phone = rules.slice(rules.indexOf(":where(.aui-size-compact) {"));
+    assert.match(phone, /:is\(\.aui-button, \.aui-menu-trigger\):not\(\[class\^="aui-font-"\], \[class\*=" aui-font-"\]\) \{ font-size: 13px; \}/);
+});

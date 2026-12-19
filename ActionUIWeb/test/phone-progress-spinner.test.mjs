@@ -54,6 +54,20 @@ test("on a phone a value set later shows the bar, and no value the spinner again
     assert.ok(view.classList.contains("aui-progress-indeterminate"));
 });
 
+test("on a phone the circular style spins with a value too, as on iOS 27.2, and the bar keeps the value", () => {
+    setSizeClass("compact");
+    const { view, model } = build({ type: "ProgressView", id: 1, properties: { value: 0.5, progressViewStyle: "circular" } });
+    assert.ok(spinnerOf(view));
+    assert.ok(view.classList.contains("aui-progress-indeterminate"));
+    model.setElementValue(1, 0, 0.8);
+    assert.ok(view.classList.contains("aui-progress-indeterminate"), "a later value keeps it spinning");
+    const bar = view.children.find((child) => child.tagName === "PROGRESS");
+    assert.equal(bar.value, 0.8);
+    // The automatic style still shows the bar for a value.
+    const automatic = build({ type: "ProgressView", id: 2, properties: { value: 0.5 } }).view;
+    assert.ok(!automatic.classList.contains("aui-progress-indeterminate"));
+});
+
 test("on a phone a hidden title names the bar under a spinner", () => {
     setSizeClass("compact");
     const { view } = build({ type: "ProgressView", id: 1, properties: { title: "Loading", labelsHidden: true } });

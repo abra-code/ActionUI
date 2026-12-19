@@ -1,0 +1,30 @@
+{
+  "type": "VStack",
+  "properties": { "alignment": "leading", "spacing": 12 },
+  "children": [
+    { "type": "Text", "properties": { "text": "Rich Text", "font": "title2" } },
+    { "type": "Text", "properties": { "text": "A whole Markdown document in one selectable view (the ActionUIRichText add-on): headings, lists, quotes, code, tables and links. Click in it and press Command-F (Control-F off a Mac) to find. The page turns it on with one import.", "foregroundStyle": "secondary", "font": "callout" } },
+    {
+      "type": "RichText",
+      "id": 1501,
+      "properties": {
+        "markdown": "# Release notes\n\nVersion **2.4** brings *faster* sync and a new `--dry-run` flag. See [the project page](https://github.com/abra-code/ActionUI) for details.\n\n## What changed\n\n1. Sync starts at once.\n2. Conflicts show both versions:\n   - the local one\n   - the remote one\n3. ~~Old flags~~ are gone.\n\n> A quote keeps its bar and its own color,\n> across lines.\n\n```swift\nlet notes = try await sync(dryRun: true)\nprint(notes.count)\n```\n\n| Platform | Status | Since |\n|:---|:---:|---:|\n| macOS | done | 1.0 |\n| Web | new | 2.4 |\n\n---\n\nImages wait for a click here (remoteImages on-click), and a relative path is found through baseURL:\n\n![the Abracadabra icon](abracadabra.png)",
+        "remoteImages": "on-click",
+        "baseURL": "./",
+        "showFindBar": true
+      }
+    },
+    { "type": "Text", "properties": { "text": "Disabled: the links look the same and open nothing.", "foregroundStyle": "secondary", "font": "callout" } },
+    {
+      "type": "RichText",
+      "id": 1502,
+      "properties": { "disabled": true, "markdown": "A [link](https://example.com) in a disabled document." }
+    },
+    { "type": "Text", "properties": { "text": "widthBehavior hug sizes to its text, as a message bubble:", "foregroundStyle": "secondary", "font": "callout" } },
+    {
+      "type": "RichText",
+      "id": 1503,
+      "properties": { "widthBehavior": "hug", "markdown": "Short **reply**.", "padding": 8, "background": "gray.opacity(0.15)", "cornerRadius": 12 }
+    }
+  ]
+}

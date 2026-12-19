@@ -91,6 +91,8 @@
 
     /* Discrete semantic roles. */
     --aui-separator: rgba(60, 60, 67, 0.29);         /* iOS separator (translucent) */
+    /* The divider of a split view on macOS 27: (229, 229, 229) over white, black at 10%. */
+    --aui-split-divider: rgba(0, 0, 0, 0.1);
     /* An iPhone List, Form or Table row separator (iOS 27.2): 231, 231, 232 over white, and translucent, so over a row
        color it takes the color (232, 204, 98 over 255, 224, 102 in Nav.selectBgProbe). */
     --aui-phone-row-separator: rgba(60, 60, 67, 0.122);
@@ -169,6 +171,8 @@
         --aui-fill-quaternary: rgba(118, 118, 128, 0.18);
 
         --aui-separator: rgba(84, 84, 88, 0.60);      /* iOS dark separator */
+        /* The light value turned over (not measured on macOS). */
+        --aui-split-divider: rgba(255, 255, 255, 0.1);
         --aui-phone-row-separator: #2a2a2c;
         --aui-phone-row-selected: #3a3a3c;
         --aui-phone-swipe-open: #2c2c2e; /* systemGray5, not measured in dark mode */
@@ -182,6 +186,21 @@
 :where(.aui-size-compact) { --aui-window-background: #ffffff; }
 @media (prefers-color-scheme: dark) {
     :where(.aui-size-compact) { --aui-window-background: #000000; }
+}
+/* Phone: the primary and secondary colors are the iOS label and secondaryLabel, where the desktop keeps the macOS ones
+   (iOS 27.2, measured in List.insertElement: a headline (0, 0, 0) where the web drew (29, 29, 31), a secondary
+   subheadline (138, 138, 142), secondaryLabel over white, where the web drew (110, 110, 115)). The colors mixed from the
+   primary one follow it. */
+:where(.aui-size-compact) {
+    --aui-color-primary: #000000;
+    --aui-primary: #000000;
+    --aui-color-secondary: var(--aui-secondary);
+}
+@media (prefers-color-scheme: dark) {
+    :where(.aui-size-compact) {
+        --aui-color-primary: #ffffff;
+        --aui-primary: #ffffff;
+    }
 }
 /* In dark mode the selected segment of a phone segmented control is a darker gray than on macOS (iOS 27.2, measured:
    Nav.borderProbe). */
@@ -201,6 +220,13 @@
 @media (prefers-color-scheme: dark) {
     :where(.aui-size-compact) { --aui-pressed-title-opacity: 0.4; --aui-stepper-pressed: #000000; }
     :where(.aui-size-compact) { --aui-bar-pressed-fill: #6e6e6e; --aui-bar-pressed-title: 53%; --aui-bar-pressed-icon: 100%; }
+}
+/* The glass of phone chrome (bar items, the back button, the tab bar, a menu): a rim darker than the background and a
+   faint shadow (iOS 27.2, measured in the Toolbar demo over the grouped gray (242): the rim about 0.67 points and
+   200 to 215 at the top and bottom, the shadow 1 to 3 darker for about 8 points under the capsule). */
+:where(.aui-size-compact) {
+    --aui-glass-rim: color-mix(in srgb, var(--aui-color-primary) 14%, var(--aui-background));
+    --aui-glass-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
 }
 
 /* ---- window host ---- */
@@ -239,6 +265,19 @@
     flex: 1 0 auto;
     margin-block: 0;
 }
+/* A root view with a maxHeight frame takes the height offered up to its cap whatever its content, as a SwiftUI frame
+   with a maxHeight does: an infinite one fills the screen as an expanding root does (iOS 27.2: LazyVStack.insertElement,
+   a VStack framed maxHeight infinity around a ScrollView and a message field, fills it with the field at the bottom); a
+   number grows to it and sits in the middle of the free space, which the auto margins take once the cap stops the
+   growth (the List demo, a VStack framed maxHeight 500 around an empty List, is 500 tall in the middle). */
+:where(.aui-size-compact) > :where(.aui-window.aui-fill-height) {
+    flex: 1 0 auto;
+    margin-block: 0;
+}
+:where(.aui-size-compact) > :where(.aui-window.aui-cap-height) {
+    flex: 1 1 auto;
+    margin-block: auto;
+}
 :where(.aui-size-compact) > :where(.aui-window:is(.aui-nav-stack, .aui-nav-split, .aui-tabview, .aui-list, .aui-form, .aui-scroll, .aui-table-scroll)) {
     flex: 1 1 auto;
     min-height: 0;
@@ -270,6 +309,12 @@
    margins cancel the gap on each side it has one: none before a first child, after a last child
    (an EmptyView, display: none, does not count), or between two Spacers. */
 .aui-hstack.aui-default-spacing { gap: 8px; }
+/* A split view (SplitView.js) is a stack with a 1 pixel gap between its panes for the divider, which the view paints,
+   and the first pane at its ideal size until a drag sizes the panes; on a phone it is the stack alone, with no spacing,
+   as iOS draws it. */
+.aui-split { gap: 1px; }
+:where(.aui-size-compact) .aui-split { gap: 0; }
+.aui-split:not(.aui-size-compact *) > .aui-split-ideal { flex: 0 1 var(--aui-split-ideal); }
 /* The same in a vertical stack given no spacing where SwiftUI's default applies (a GroupBox's
    card, a DisclosureGroup's content; a VStack's own default is 0 in ActionUI). */
 .aui-vstack.aui-default-spacing { gap: 8px; }
@@ -314,6 +359,8 @@
 .aui-hstack[style*="baseline"] > .aui-group > :is(.aui-expands-h, .aui-fill-height):is(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty):not(:has(:not(.aui-shape, .aui-circle-disc, .aui-image, .aui-spacer, .aui-divider, .aui-stack, .aui-zstack, .aui-frame-box, .aui-decorated, .aui-deco, .aui-group, .aui-empty, img, svg, svg *))) { align-self: baseline; height: 100%; }
 
 .aui-zstack { display: grid; place-items: center; }
+/* A child with a zIndex is ordered among its siblings only (ActionUIRegistry.js): the parent isolates the order. */
+:has(> .aui-zindexed) { isolation: isolate; }
 /* A ZStack holding only a Spacer takes the Spacer's minimum length (its minLength, else 8) where nothing makes it
    fill, as in a ScrollView along the scroll axis (measured on macOS: zstack-spacer-in-scrollview). */
 .aui-zstack > .aui-spacer:only-child { min-width: var(--aui-spacer-min, 8px); min-height: var(--aui-spacer-min, 8px); }
@@ -494,6 +541,12 @@
 .aui-hstack > .aui-fill-width, .aui-hstack > .aui-group > .aui-fill-width { flex: var(--aui-view-grow, 1000000) 1 0; min-width: 0; }
 .aui-vstack > .aui-fill-height, .aui-vstack > .aui-group > .aui-fill-height { flex: var(--aui-view-grow, 1000000) 1 0; min-height: 0; }
 .aui-hstack > .aui-fill-height, .aui-hstack > .aui-group > .aui-fill-height { align-self: stretch; }
+/* Filling views beside a padded one start from the largest padding, so they share the width evenly with the padding
+   inside each share, as SwiftUI does (ModifierResolver.sharePaddedFill). After the fill rule, so a view framed to
+   maxWidth infinity starts there too. Not inside a ScrollView along its width, where SwiftUI gives each view its
+   ideal width (a basis would shrink a padded Color's content to 0 and grow a plain one past its ideal). */
+.aui-hstack > [style*="--aui-pad-basis"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)),
+.aui-hstack > .aui-group > [style*="--aui-pad-basis"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) { flex-basis: var(--aui-pad-basis); }
 
 /* A FINITE frame.maxWidth/maxHeight GROWS to its cap (the inline max-*) while
    RESPECTING the parent stack's alignment - unlike .aui-fill-* (the .infinity
@@ -523,6 +576,9 @@
    (ModifierResolver.shareTextBesideFill). */
 .aui-hstack:is(.aui-text-share-w, .aui-fill-share-w):not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) > [style*="--aui-fill-share"],
 .aui-hstack:is(.aui-text-share-w, .aui-fill-share-w):not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) > .aui-group > [style*="--aui-fill-share"] { flex: 1 1 0; min-width: 0; }
+/* With a padded filling view among them, each starts from the largest padding (ModifierResolver.shareTextBesideFill). */
+.aui-hstack.aui-fill-share-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) > [style*="--aui-pad-basis"],
+.aui-hstack.aui-fill-share-w:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) > .aui-group > [style*="--aui-pad-basis"] { flex-basis: var(--aui-pad-basis); }
 .aui-vstack > .aui-text-share-w.aui-text-share-w, .aui-vstack > .aui-group > .aui-text-share-w.aui-text-share-w { align-self: auto; max-width: 100%; }
 /* A stack of capped views beside a Text, in a VStack: the largest cap is its flex basis and its content (the Text,
    once wrapped) its floor, so it is as tall as the larger of the two, as in SwiftUI (ModifierResolver.markExpansion).
@@ -657,9 +713,12 @@
    scrollview-vertical-expanding-content). The content never shrinks along the axis, so it scrolls; `safe` keeps
    wider content from being cut at both sides. No 0 basis in a stack inside a ScrollView along the same axis (or
    both), whose length is its content's: there it leaves the inner ScrollView 0 long, where SwiftUI gives it its
-   content's length (measured on macOS: a vertical ScrollView in a VStack in a vertical ScrollView). */
-.aui-vstack > .aui-scroll-vertical:not(.aui-scroll:not(.aui-scroll-horizontal) *),
-.aui-vstack > .aui-group > .aui-scroll-vertical:not(.aui-scroll:not(.aui-scroll-horizontal) *) { flex-basis: 0; }
+   content's length (measured on macOS: a vertical ScrollView in a VStack in a vertical ScrollView). Its frame box (a
+   frame or padding on it) and a ScrollViewReader around it too: from its content's length it pushed the stack and
+   the window past the screen (the ScrollView demo, 200 wide). Nor in a sheet, a full-screen cover or a popover, whose content takes its own height:
+   there 0 left the sheet empty. */
+.aui-vstack > :is(.aui-scroll-vertical, :is(.aui-frame-box, .aui-scroll-reader).aui-expands-h:where(:has(> .aui-scroll-vertical, > .aui-scroll-reader > .aui-scroll-vertical))):not(.aui-scroll:not(.aui-scroll-horizontal) *, :is(.aui-modal, .aui-popover-panel) *),
+.aui-vstack > .aui-group > :is(.aui-scroll-vertical, :is(.aui-frame-box, .aui-scroll-reader).aui-expands-h:where(:has(> .aui-scroll-vertical, > .aui-scroll-reader > .aui-scroll-vertical))):not(.aui-scroll:not(.aui-scroll-horizontal) *, :is(.aui-modal, .aui-popover-panel) *) { flex-basis: 0; }
 /* A List and a Table scroll their rows too, so in a VStack they share from 0 as well, not from their rows' (or
    header's) height: a List of 20 rows beside a Color took the whole height and left the Color 0 tall (measured on
    macOS: an empty Table beside a Color shares 280 as 140 and 140, table-empty-in-vstack, also with padding, whose
@@ -688,6 +747,11 @@
    child does). Flex column + min-height:0 so a filling child ScrollView
    (maxHeight ".infinity" → .aui-fill-height) can take the reader's height. */
 .aui-scroll-reader { display: flex; flex-direction: column; min-height: 0; }
+/* The reader takes the marks of the view it holds (syncDecoratedExtent), so that view fills the reader and shrinks
+   to it: a ScrollView, or a stack that expands or is capped (else 0 tall in the room the reader took). From its
+   content length (auto, not 0): where the reader is content-sized (in a Form row, or in a VStack in a vertical
+   ScrollView) a 0 basis left the reader and the ScrollView 0 tall. */
+.aui-scroll-reader > :is(.aui-scroll-vertical, .aui-expands-h, .aui-cap-height) { flex: 1 1 auto; min-height: 0; }
 .aui-scroll-reader > .aui-fill-height { flex: 1 1 0; min-height: 0; }
 
 /* Pull-to-refresh (List / ScrollView with onRefreshActionID). A flex column whose
@@ -1324,10 +1388,10 @@
         margin: 15.67px 0 20.33px;
         padding: 3.67px; /* with the border, the selected capsule 4.67 inside the bar */
         gap: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
     }
     .aui-tabview.aui-tabview:not([data-aui-tab-style="page"], [data-aui-tab-style="verticalPage"]) > .aui-tabbar > .aui-tab {
         position: relative;
@@ -1799,7 +1863,7 @@
         max-height: calc(100dvh - 32px);
         overflow: auto;
         padding: 9px 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 26px;
         background: var(--aui-background);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
@@ -2188,6 +2252,9 @@
         overflow-y: auto;
         --aui-swipe-rest: var(--aui-grouped-card); /* a closed swipe row is the card's color, also in dark mode */
     }
+    /* An empty List draws the plain background, not the grouped gray, until it has rows (iOS 27.2: List.toggleRows and
+       List.template before Load, white; the List demo, an empty List with a shadow, a white card). */
+    .aui-list.aui-list.aui-list-empty:not(.aui-list-style-plain, .aui-list-style-sidebar) { background: var(--aui-window-background); }
     :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows, .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows > :where(.aui-list-rows)) > .aui-list-row.aui-list-row {
         position: relative;
         content-visibility: visible;
@@ -3056,7 +3123,6 @@
     margin-bottom: 8px;
     border-bottom: 1px solid var(--aui-control-border);
 }
-.aui-nav-stack-title { font-weight: 600; }
 .aui-nav-stack-back {
     appearance: none;
     border: none;
@@ -3239,10 +3305,14 @@
        Menu there). Four classes, over the bar capsule rule below. */
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal > .aui-toolbar-button { min-width: 0; padding: 0; border: none; background: none; }
     .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-principal > .aui-toolbar-button:where(:not(:focus-visible)) { box-shadow: none; }
+    /* The content under a large title starts 8.33 below its line, 106 from the top of the bar, where an inset List
+       starts its first card and a search field sits (iOS 27.2, the Searchable demo: the padded VStack under "Receivers"
+       at 105.67, its title2 Text ink at 127 where the web drew 119). The List and search field rules below set their
+       own. */
     .aui-toolbar-host > .aui-toolbar-largetitle {
         position: relative;
         z-index: 1;
-        margin: 2.33px 0 0;
+        margin: 2.33px 0 8.33px;
         padding: 0 16px;
         border: none;
         font-size: 34px;
@@ -3251,6 +3321,48 @@
     }
     /* With no bar items there is no bar row, but iOS keeps the bar height above the large title. */
     .aui-toolbar-host > .aui-toolbar-largetitle:first-child { margin-top: 56.66px; }
+    /* A pushed screen has its back button in the bar, at the leading edge: a round button 44 across with a chevron, in
+       the light capsule fill of the bar items, 16 from the edge and level with them (iOS 27.2: Nav.pushedAutomatic,
+       the circle 44 at x 16 beside the "Sync Info" capsule, the chevron 10 by 18 and near black). It sits over the bar
+       of the screen, whose leading items start after it; a screen with no bar or large title keeps the bar height free
+       for it. */
+    .aui-nav-stack-pane { position: relative; }
+    .aui-nav-stack-pane > .aui-nav-stack-bar { position: absolute; top: 0; inset-inline-start: 16px; z-index: 1; margin: 0; padding: 0; border: none; }
+    .aui-nav-stack-pane > .aui-nav-stack-bar > .aui-nav-stack-back {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 1px solid var(--aui-glass-rim);
+        border-radius: 999px;
+        background: var(--aui-background);
+        color: var(--aui-color-primary);
+    }
+    .aui-nav-stack-pane > .aui-nav-stack-bar > .aui-nav-stack-back:where(:not(:focus-visible)) { box-shadow: var(--aui-glass-shadow); }
+    .aui-nav-stack-back > .aui-nav-stack-back-chevron {
+        width: 11px;
+        height: 19px;
+        margin-inline-start: -3px;
+        font-size: 0;
+        background-color: currentColor;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 19'%3E%3Cpath d='M9.5 1.5 1.5 9.5l8 8' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 19'%3E%3Cpath d='M9.5 1.5 1.5 9.5l8 8' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .aui-nav-stack-back > .aui-nav-stack-back-chevron:dir(rtl) { transform: scaleX(-1); }
+    .aui-nav-stack-back > .aui-nav-stack-back-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    /* Only a pane with a back row: the root pane has none and keeps its items at the edge and its content at the top. */
+    .aui-nav-stack-pane > .aui-nav-stack-bar + .aui-nav-stack-body > .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-leading { margin-inline-start: 52px; }
+    .aui-nav-stack-pane > .aui-nav-stack-bar + .aui-nav-stack-body:not(:has(> .aui-toolbar-host > :is(.aui-toolbar-top, .aui-toolbar-largetitle:first-child))) { padding-top: 54px; }
     /* An inset List or Form keeps its top inset above its first card; under a large title iOS starts the card 16 below
        the title baseline, so the top inset of the List runs up under the title. */
     .aui-toolbar-host:has(> .aui-toolbar-body > :is(.aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar), .aui-form)) > .aui-toolbar-largetitle { margin-bottom: -26.33px; }
@@ -3276,6 +3388,26 @@
         font-size: 17px;
     }
     .aui-searchable > .aui-search-bar > .aui-search-icon { color: var(--aui-color-primary); }
+    /* The field of a view inside a screen (SearchableModifier.js) is a glass capsule at the bottom of the screen, as iOS
+       27.2 draws it in the Searchable demo: 48 tall, 27.33 in from each side, its bottom 28.67 above the screen bottom
+       (as a bottom bar item), the prompt at 69. The screen keeps 86 free under its content for it (the List ends at 772
+       of 874, above its stack padding of 16). It is fixed in the pane, which contains its layout and so is the box it
+       is placed in: a positioned wrapper between them (an overlay or background) does not take it. A pane holding the
+       stack the field is in keeps no room for it. */
+    .aui-nav-stack-pane:has(.aui-searchable-bottom) { contain: layout; }
+    .aui-nav-stack-pane:has(.aui-searchable-bottom):not(:has(.aui-nav-stack-pane .aui-searchable-bottom)) { padding-bottom: 86px; }
+    .aui-searchable.aui-searchable-bottom > .aui-search-bar {
+        position: fixed;
+        z-index: 2;
+        inset-inline: 27.33px;
+        bottom: 28.67px;
+        height: 48px;
+        margin: 0;
+        border: 1px solid var(--aui-glass-rim);
+        background: var(--aui-background);
+    }
+    /* Not while focused: the focus ring is a box-shadow too. */
+    .aui-searchable.aui-searchable-bottom > .aui-search-bar:where(:not(:focus-within)) { box-shadow: var(--aui-glass-shadow); }
     .aui-searchable > .aui-search-bar > .aui-search-field::placeholder { color: var(--aui-secondary); }
     .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-row:first-child,
     .aui-searchable > .aui-search-bar + .aui-list:not(.aui-list-style-plain, .aui-list-style-sidebar) > .aui-list-rows:first-child > .aui-list-row:first-child,
@@ -3303,10 +3435,10 @@
         height: 44px;
         min-width: 44px;
         padding: 0 15.5px;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         color: var(--aui-color-primary);
         font-weight: 500;
     }
@@ -3356,10 +3488,10 @@
         height: 44px;
         min-width: 44px;
         padding: 0 15.5px;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         color: var(--aui-color-primary);
         font-weight: 500;
     }
@@ -3399,10 +3531,10 @@
         min-width: 44px;
         padding: 0 5px;
         gap: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         color: var(--aui-color-primary);
         font-weight: 500;
     }
@@ -3435,10 +3567,10 @@
         box-sizing: border-box;
         height: 44px;
         gap: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         /* A Toggle in a shared capsule drops its own capsule, 4 outside its pill, and its pill is narrower, 7 each side of
            the title (iOS 27.2: Nav.toggleRvProbe, "Star" after "Edit", the pill 46.33 wide and 4.33 from the end of the
            capsule). */
@@ -3496,10 +3628,10 @@
         margin: 0 auto 28.67px;
         padding: 0;
         gap: 0;
-        border: 1px solid color-mix(in srgb, var(--aui-color-primary) 10%, var(--aui-background));
+        border: 1px solid var(--aui-glass-rim);
         border-radius: 999px;
         background: var(--aui-background);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: var(--aui-glass-shadow);
         & .aui-toolbar-button:where(:not(.aui-toolbar-overflow-item)) {
             width: auto;
             min-width: 0;
@@ -3558,6 +3690,9 @@
 .aui-font-footnote    { font-size: var(--aui-font-size-footnote); --aui-styled-font-size: var(--aui-font-size-footnote); font-weight: 400; }
 .aui-font-caption     { font-size: var(--aui-font-size-caption); --aui-styled-font-size: var(--aui-font-size-caption); font-weight: 400; }
 .aui-font-caption2    { font-size: var(--aui-font-size-caption2); --aui-styled-font-size: var(--aui-font-size-caption2); font-weight: var(--aui-font-weight-caption2); }
+/* A font of a fixed size (the font object, ModifierResolver.js applySizedFont): its size, recorded as a style records it,
+   in the regular weight unless the object names one (an inline weight), as Font.system(size:) and Font.custom are. */
+.aui-font-sized       { font-size: var(--aui-font-size-fixed); --aui-styled-font-size: var(--aui-font-size-fixed); font-weight: 400; }
 
 /* A Text reserves one line's height even when empty, like SwiftUI's Text(""),
    so a styled/sized text box does not collapse before its content arrives and
@@ -3565,18 +3700,38 @@
    has no line box). The zero-width space makes a line box with no visible glyph;
    it disappears the moment real content is set (`:empty` no longer matches). */
 .aui-text:empty::before { content: "\200b"; }
+/* A Text keeps its new lines, as SwiftUI draws them (macOS 27: "line one\nline two\n\nafter" is three lines with a blank
+   one between). Repeated spaces still collapse, where SwiftUI keeps them ("A    B"): preserving them made WebKit count the
+   space at each wrap in the width of wrapped text, 2 points wider than SwiftUI (grid-long-text-beside-flexible), and
+   repeated spaces are rare in a Text. Only the collapsing is set, with no specificity: wrapping stays as the Text or a
+   view around it sets it, and a rule that sets white-space on a Text wins. */
+:where(.aui-text) { white-space-collapse: preserve-breaks; }
 /* Markdown in a Text (MarkdownText.js): bold, italic and struck-through runs, code in the monospaced system font at the
    size of the text around it, as Text in SwiftUI draws them; a link in the accent color, as a Link. */
 .aui-text b { font-weight: 700; }
 .aui-text code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: inherit; }
-/* Phone: iOS sets a wrapped Text's lines 22 apart at the body size, its first line 20.3 tall (measured on iOS 26: four
-   lines are 86.3; labeledcontent-long-title-shares-row, form-long-title-column). A 22 line height with 0.85 taken off
-   above and below gives 22n - 1.7 for n lines. Only text in the body size, by default or set (font: body): other sizes
-   are not measured. A font set on a view around the Text (a VStack with font: title) reaches it too, so text in or
-   under another font class keeps its spacing. The test is in :where, and the doubled classes keep the rule at two
-   classes, under the Form's row margins. */
+/* Phone: iOS sets the lines of a wrapped Text apart by the leading of its text style, the Dynamic Type table at the
+   standard size (body 22, footnote 18, caption 16, ...; measured on iOS 26 for body: four lines are 86.3,
+   labeledcontent-long-title-shares-row, form-long-title-column; on iOS 27.2 for footnote, Searchable, and caption,
+   View.contextMenu). Its first line keeps the natural height of the font, 1.1935 times its size (20.3 for body), so
+   half the difference is taken off above and below: n lines are leading * n - (leading - natural). The style is read
+   from the nearest font class, its own or one on a view around it, through two inherited variables; a font of
+   its own size or name has no style and keeps the normal line height. The doubled classes keep the rule at two
+   classes, under the Form row margins. */
+.aui-size-compact { --aui-text-leading: 22px; --aui-text-trim: -0.85px; }
 :where(.aui-size-compact) {
-    :is(.aui-text.aui-text, .aui-labeled-content-title.aui-labeled-content-title):where(:not([class*="aui-font-"]:not(.aui-font-body), [class*="aui-font-"]:not(.aui-font-body) *)) { line-height: 22px; margin-block: -0.85px; }
+    .aui-font-largeTitle { --aui-text-leading: 41px; --aui-text-trim: -0.21px; }
+    .aui-font-title { --aui-text-leading: 34px; --aui-text-trim: -0.29px; }
+    .aui-font-title2 { --aui-text-leading: 28px; --aui-text-trim: -0.87px; }
+    .aui-font-title3 { --aui-text-leading: 25px; --aui-text-trim: -0.56px; }
+    :is(.aui-font-headline, .aui-font-body) { --aui-text-leading: 22px; --aui-text-trim: -0.85px; }
+    .aui-font-subheadline { --aui-text-leading: 20px; --aui-text-trim: -1.05px; }
+    .aui-font-callout { --aui-text-leading: 21px; --aui-text-trim: -0.95px; }
+    .aui-font-footnote { --aui-text-leading: 18px; --aui-text-trim: -1.24px; }
+    .aui-font-caption { --aui-text-leading: 16px; --aui-text-trim: -0.84px; }
+    .aui-font-caption2 { --aui-text-leading: 13px; --aui-text-trim: 0px; }
+    .aui-font-sized { --aui-text-leading: normal; --aui-text-trim: 0px; }
+    :is(.aui-text.aui-text, .aui-labeled-content-title.aui-labeled-content-title) { line-height: var(--aui-text-leading); margin-block: var(--aui-text-trim); }
 }
 
 /* ---- Button ---- */
@@ -3718,8 +3873,8 @@
     .aui-cap-content-w.aui-cap-content-w:has(.aui-button, .aui-menu):where(:not(.aui-hstack > *, .aui-hstack > .aui-group > *)) { min-width: fit-content; }
     /* A wrapped title is centered, except a plain Button's and, in a Form, a Button's with no style (iOS 27.2). */
     .aui-button > .aui-button-title { line-height: 22px; margin-block: -0.85px; text-align: center; }
-    /* A Button with a font property other than body keeps that font on its own line, as a Text does (above), so a
-       larger font makes the Button taller, as on iOS. */
+    /* A Button with a font property other than body keeps the normal line height of that font, so a larger font
+       makes the Button taller, as on iOS (the leading of its text style, as a Text takes, is not measured on a Button). */
     .aui-button[class*=" aui-font-"]:not(.aui-font-body) > .aui-button-title { line-height: normal; margin-block: 0; }
     .aui-button-plain > .aui-button-title,
     .aui-form .aui-button:is(.aui-button-default, .aui-button-automatic) > .aui-button-title { text-align: start; }
@@ -4191,6 +4346,9 @@
         :is(.aui-button, .aui-menu-trigger) { width: 100%; justify-content: center; padding: 0; }
         > .aui-button { padding: 0 8px; }
         > :is(.aui-menu, .aui-frame-box) { padding-inline: 8px !important; }
+        /* Its titles are 13 points (iOS 27.2, the ControlGroup demo: "Forward" 47 wide with a 9.3 cap height, where
+           the 17 point body text is 59.5 wide and 12 tall). */
+        :is(.aui-button, .aui-menu-trigger):not([class^="aui-font-"], [class*=" aui-font-"]) { font-size: 13px; }
         .aui-menu-caret { display: none; }
     }
 }
@@ -4233,7 +4391,7 @@
 /* Phone: iOS's default field style is plain, a 17-point line 22 tall with no border, background or padding (measured on
    iOS 26: textfield-own-background-height, a field with padding 14 is 50 tall). Its placeholder shows where it is.
    A larger font (its own or inherited, font: title) grows the line so the text is not clipped. TextEditor shares the
-   field's class but keeps its box and height. */
+   field's class but keeps its background, padding and height. */
 :where(.aui-size-compact) {
     .aui-textfield.aui-textfield:not(.aui-texteditor), .aui-securefield.aui-securefield {
         height: max(22px, 1.2em);
@@ -4262,6 +4420,8 @@
    <input type="search"> — the browser's own clear affordance + search semantics —
    fronted by a leading Material Symbols magnifier. */
 .aui-searchable { display: flex; flex-direction: column; min-height: 0; align-self: stretch; gap: 8px; }
+/* The view under the field takes the height the wrapper has when it expands (a List fills to the bottom). */
+.aui-searchable > .aui-expands-h { flex: 1 1 auto; min-height: 0; }
 .aui-search-bar {
     display: flex; align-items: center; gap: 6px;
     background: var(--aui-control-background);
@@ -4287,7 +4447,16 @@
     height: 140px;
     resize: vertical;
 }
+/* No border or rounded corners of its own, as macOS 27 and iOS 27.2 draw a TextEditor (TextEditor demo: square, with only
+   the line its border modifier draws); the field box gave it a rounded border. Its background and focus ring stay. */
+.aui-textfield.aui-texteditor { border: none; border-radius: 0; }
 .aui-texteditor.aui-texteditor-framed { height: 100%; }
+/* In a frame box that takes the height of its stack (a frame with a minHeight around an editor that expands), the editor
+   fills the box, as SwiftUI gives the editor all the height it is offered (macOS 27 and iOS 27.2: TextEditor.native, an
+   editor framed minHeight 240 above two buttons, reaches down to the buttons); the default height left it 140 tall.
+   The default height stays its least: a box that gets no height of its own (padding or a maxWidth only, in a
+   ScrollView or a phone Form) is as tall as the editor, which would otherwise shrink to two lines. */
+.aui-frame-box.aui-expands-h > .aui-texteditor.aui-expands-h { height: auto; min-height: 140px; }
 
 .aui-labeled-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .aui-labeled-field > .aui-textfield, .aui-labeled-field > .aui-securefield,
@@ -4624,6 +4793,19 @@
         }
     }
     :is(.aui-form, .aui-list-row) select.aui-picker { --aui-picker-default: var(--aui-foreground-secondary); }
+    /* Outside a Form, a List row or a bar the menu is a button with 12 of room on each side of its label: two Pickers
+       in an HStack with spacing 16 start 102.67 apart, their labels about 59 wide (iOS 27.2: Picker, the sections and
+       dividers row; the web had them 78.5 apart). */
+    select.aui-picker.aui-picker:not(.aui-form *, .aui-list-row *, .aui-toolbar-bar *) {
+        padding-inline: 12px 28px;
+        background-position: right 18.5px top calc(50% - 3.85px), right 14.3px top calc(50% - 3.85px),
+            right 18.5px top calc(50% + 3.85px), right 14.3px top calc(50% + 3.85px);
+        &:dir(rtl) {
+            padding-inline: 12px 28px;
+            background-position: left 14.3px top calc(50% - 3.85px), left 18.5px top calc(50% - 3.85px),
+                left 14.3px top calc(50% + 3.85px), left 18.5px top calc(50% + 3.85px);
+        }
+    }
     select.aui-picker[data-aui-picker-style="menu"] { --aui-picker-value: var(--aui-color-accent); }
     .aui-labeled-field:not(.aui-form *, .aui-list-row *):has(> select.aui-picker) > .aui-field-label {
         position: absolute;
@@ -4740,6 +4922,10 @@
    shows no title, as iOS draws it (iOS 27.2, measured: List.segBareProbe); its group keeps the title as its label. */
 :where(.aui-size-compact) .aui-labeled-field:has(> .aui-picker-segmented) > .aui-field-label { display: none; }
 :where(.aui-size-compact) .aui-labeled-field > .aui-picker-segmented { flex: 1 1 auto; }
+/* A placeholder too long for its field ends in an ellipsis on a phone, as iOS 27.2 draws it ("labelsHidden=false on
+   LabeledCo..." in the TextField demo); the web clipped it. Only a shown placeholder: typed text and the desktop, where
+   macOS clips, are not changed. */
+:where(.aui-size-compact) :is(input.aui-textfield, input.aui-securefield):placeholder-shown { text-overflow: ellipsis; }
 :where(.aui-size-compact) :is(.aui-picker-segmented.aui-expands-w, .aui-labeled-field.aui-expands-w > .aui-picker-segmented) {
     /* Equal columns: where the bar is not stretched (a toolbar, a LazyHStack, a horizontal ScrollView) each is as wide
        as the widest title, so none is cut; equal flex shares of the bar's own width cut its widest title. */
@@ -5044,10 +5230,9 @@
    Text.markdownDisabledProbe). */
 .aui-link.aui-text-link.aui-link-disabled { opacity: 1; color: var(--aui-color-accent); }
 
-/* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS. At compact
-   width it is "Share", as on iOS, and with no buttonStyle it keeps an accent-colored borderless look. */
+/* A ShareLink is a Button (the Button's rules apply), titled "Share..." with the share glyph as on macOS and iOS 27.2 (the
+   ShareLink demo). At compact width, with no buttonStyle, it keeps an accent-colored borderless look, as on iOS. */
 :where(.aui-size-compact) {
-    .aui-sharelink-ellipsis { display: none; }
     .aui-sharelink-default {
         color: var(--aui-color-accent);
         background: transparent;
@@ -5098,6 +5283,11 @@
     color: inherit;
 }
 .aui-content-unavailable-description { font-size: 0.95em; }
+/* Phone: a title3 title in the primary color, bold, over a title3 description (iOS 27.2: ContentUnavailableView, both
+   lines 24.5 apart with capitals 14.5 tall, the title black and the description secondary); macOS draws both smaller
+   and the title gray. */
+:where(.aui-size-compact) .aui-content-unavailable-title { color: var(--aui-color-primary); font-size: 20px; font-weight: 700; line-height: 25px; }
+:where(.aui-size-compact) .aui-content-unavailable-description { font-size: 20px; line-height: 25px; }
 /* Phone: no cap, so it shares an HStack evenly, and so does a stack, ZStack or frame box (padding) it fills, from 0
    rather than from its text's width (measured on iOS: contentunavailable-in-vstack, -padding, -zstack, 500 of 1000
    beside a Color). The view or its decoration wrapper (an overlay or background view) is the child it fills by. */

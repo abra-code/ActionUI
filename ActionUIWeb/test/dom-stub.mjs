@@ -133,6 +133,8 @@ export function makeElement(tag = "div") {
         // not what any caller means and would quietly pass a wrong assertion.
         getAttribute(key) {
             if (NODE_OWN_KEYS.has(key)) return null;
+            // A boolean attribute: present ("") when on, absent (null) when off, as in a browser.
+            if (key === "disabled") return el.disabled === true ? "" : null;
             const v = el[key];
             return v === undefined || typeof v === "function" ? null : v;
         },
@@ -166,6 +168,13 @@ export function makeElement(tag = "div") {
         remove() {
             const parent = el.parentNode;
             if (parent) { parent.children = parent.children.filter((n) => n !== el); el.parentNode = null; }
+        },
+        // Text nodes are children here too, so childNodes is the children list (the RichText image view).
+        get childNodes() { return el.children; },
+        removeChild(node) {
+            if (!el.children.includes(node)) throw new Error("removeChild: not a child");
+            detachNode(node);
+            return node;
         },
         addEventListener(name, fn) { (events[name] ||= new Set()).add(fn); },
         removeEventListener(name, fn) { events[name]?.delete(fn); },
@@ -296,8 +305,15 @@ export function installDom() {
         createElement(tag) { const el = makeElement(tag); created.push(el); return el; },
         // SVG elements (Gauge): the namespace is not modeled.
         createElementNS(_namespace, tag) { const el = makeElement(tag); created.push(el); return el; },
-        // A text node (markdown in a Text): an element named "#text" that holds its text.
-        createTextNode(text) { const el = makeElement("#text"); el.textContent = String(text); return el; },
+        // A text node (markdown in a Text, RichText): an element named "#text" with nodeType 3 and its characters in
+        // data, as the RichText find code reads them.
+        createTextNode(text) {
+            const el = makeElement("#text");
+            el.textContent = String(text);
+            el.nodeType = 3;
+            Object.defineProperty(el, "data", { get: () => el.textContent, set: (value) => { el.textContent = String(value); } });
+            return el;
+        },
     };
     const windowShim = {
         ...winTarget.api,

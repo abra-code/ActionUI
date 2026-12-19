@@ -38,6 +38,7 @@ import { markPhoneMenu, menuSide } from "./MenuItems.js";
 // because the parser needs it too, and the model is the layer neither side can
 // avoid importing - one definition rather than two that can drift.
 import { isNavigationContainer } from "../Common/ActionUIElement.js";
+import { isCompactWidth, onCompactWidthChange } from "./Modality.js";
 import { buildElementView } from "../Common/ActionUIRegistry.js";
 
 // Maps a SwiftUI toolbar placement to a web chrome slot. The web is a
@@ -321,17 +322,41 @@ function buildOverflowMenu(items, ctx) {
 export function wrapWithToolbar(bodyNode, element, properties, ctx) {
     if (isNavigationContainer(element.type)) return bodyNode;
 
-    const hasToolbar = element.toolbar().length > 0;
+    let hasToolbar = element.toolbar().length > 0;
     let title = typeof properties.navigationTitle === "string" ? properties.navigationTitle : null;
     // Less-trusted content does not title the screen: it could pass itself off as the app.
     if (title !== null && !allows({ capability: "windowTitle" }, ctx.origin, ctx.logger)) {
         ctx.logger.log(`Not setting the title for element ${element.id}: the trust policy refuses it`, "warning");
         title = null;
     }
+    // A view inside a screen of a navigation stack gives its title and toolbar to the bar of the screen, as SwiftUI
+    // applies them to the nearest navigation bar (iOS 27.2: Searchable, a List titled "Receivers" below two Texts,
+    // shows "Receivers" as the large title of the screen). The screen root, built after the views inside it, takes
+    // them below: its own title first, else the first given up, and every toolbar item. A view built once the root is
+    // (the content a LoadableView loads, a template row the host sets) keeps its own bar: nothing would take its chrome.
+    const screen = ctx.screenChrome;
+    if (screen && screen.root !== element && !screen.closed) {
+        if (hasToolbar || title !== null) screen.lifted.push({ element, properties, title, node: bodyNode });
+        return bodyNode;
+    }
+    if (screen?.root === element) screen.closed = true;
+    const lifted = screen?.root === element ? screen.lifted : [];
+    let modeProperties = properties;
+    if (title === null) {
+        // The outermost title wins, as a navigationTitle nearer the root overrides the ones inside it in SwiftUI; the
+        // views inside are built first, so a title is skipped when a titled view around it was lifted too.
+        const titled = lifted.filter((entry) => entry.title !== null);
+        const source = titled.find((entry) => !titled.some((other) => other !== entry && other.node.contains?.(entry.node)));
+        if (source) {
+            title = source.title;
+            if (properties.toolbarTitleDisplayMode === undefined) modeProperties = source.properties;
+        }
+    }
+    if (lifted.some((entry) => entry.element.toolbar().length > 0)) hasToolbar = true;
     if (!hasToolbar && title === null) return bodyNode;
 
     const buckets = hasToolbar
-        ? resolveToolbar(element, ctx.logger)
+        ? bucketItems([...screenToolbarItems(element), ...lifted.flatMap((entry) => screenToolbarItems(entry.element))], ctx.logger)
         : { leading: [], principal: [], trailing: [], overflow: [], bottom: [] };
 
     const host = document.createElement("div");
@@ -341,7 +366,7 @@ export function wrapWithToolbar(bodyNode, element, properties, ctx) {
     // action bar and onto its own large row beneath it (the iOS large-title idiom);
     // "automatic"/"inline" keep it compact, inline in the bar. The CSS reads the
     // mode off the host.
-    const mode = titleDisplayMode(properties, ctx.logger);
+    const mode = titleDisplayMode(modeProperties, ctx.logger);
     host.dataset.auiTitleMode = mode;
     const largeTitle = mode === "large" || mode === "inlineLarge";
     const inlineTitle = largeTitle ? null : title; // title shown inside the action bar
@@ -418,6 +443,29 @@ export function wrapWithToolbar(bodyNode, element, properties, ctx) {
     body.appendChild(bodyNode);
     host.appendChild(body);
 
+    // "automatic" is a large title on a phone, as on iOS 27.2 (a root screen and a pushed one alike,
+    // NavigationStack.persistentToolbar), and the inline title on a desktop, as on macOS. The inline layout is built
+    // above; placeAutomaticTitle moves the title between the two, now and when the size class changes.
+    if (mode === "automatic" && title !== null) {
+        const big = document.createElement("div");
+        big.className = "aui-toolbar-largetitle";
+        big.textContent = title;
+        const bar = findChildByClass(host, "aui-toolbar-top");
+        const principal = bar ? findChildByClass(bar, "aui-toolbar-principal") : null;
+        host.auiAutomaticTitle = {
+            big,
+            body,
+            bar,
+            principal,
+            // The bar was built only to hold the title: on a phone it goes, as for a large title with no items.
+            barForTitleOnly: !buckets.leading.length && !buckets.principal.length && !buckets.trailing.length && !hasOverflow,
+            inline: principal ? findChildByClass(principal, "aui-toolbar-title") : null,
+        };
+        host.classList.add("aui-toolbar-title-automatic");
+        placeAutomaticTitle(host);
+        watchAutomaticTitles();
+    }
+
     if (buckets.bottom.length) {
         const bar = document.createElement("div");
         bar.className = "aui-toolbar-bar aui-toolbar-bottom";
@@ -426,6 +474,36 @@ export function wrapWithToolbar(bodyNode, element, properties, ctx) {
     }
 
     return host;
+}
+
+// Places the title of a toolbar host built with the "automatic" title mode: large on a phone (the large title row,
+// and the mode the CSS reads is "large"), inline in the bar on a desktop.
+function placeAutomaticTitle(host) {
+    const parts = host.auiAutomaticTitle;
+    if (!parts) return;
+    const compact = isCompactWidth();
+    host.dataset.auiTitleMode = compact ? "large" : "automatic";
+    if (compact) {
+        if (parts.barForTitleOnly) parts.bar?.remove();
+        else parts.inline?.remove();
+        if (parts.big.parentNode !== host) host.insertBefore(parts.big, parts.body);
+        return;
+    }
+    parts.big.remove();
+    if (parts.barForTitleOnly) {
+        if (parts.bar && parts.bar.parentNode !== host) host.insertBefore(parts.bar, host.firstChild);
+    } else if (parts.inline && !parts.inline.parentNode) {
+        parts.principal?.appendChild(parts.inline);
+    }
+}
+
+let watchingAutomaticTitles = false;
+function watchAutomaticTitles() {
+    if (watchingAutomaticTitles) return;
+    watchingAutomaticTitles = true;
+    onCompactWidthChange(() => {
+        for (const host of document.querySelectorAll?.(".aui-toolbar-title-automatic") ?? []) placeAutomaticTitle(host);
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -491,6 +569,17 @@ export function buildPersistentToolbar(items, ctx) {
 
 function ensureTopMount(host, slot) {
     let bar = findChildByClass(host, "aui-toolbar-top");
+    // An automatic title whose bar held only the title: on a phone that bar is out of the host (placeAutomaticTitle).
+    // It now holds persistent items, so it stays in the host on both sizes, and the phone keeps the large title.
+    const automatic = host.auiAutomaticTitle;
+    if (automatic?.barForTitleOnly) {
+        automatic.barForTitleOnly = false;
+        if (bar === null && automatic.bar) {
+            bar = automatic.bar;
+            host.insertBefore(bar, host.children[0] ?? null);
+        }
+        placeAutomaticTitle(host);
+    }
     if (bar === null) {
         // The pane declared no toolbar and no navigationTitle, so it has no action bar to
         // merge into. It needs one now: a screen inside a container with persistent items

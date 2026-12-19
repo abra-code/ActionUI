@@ -104,3 +104,68 @@ test("a font class still sets the font of a NavigationLink drawn as a row", () =
     assert.match(css, /\n:where\(\.aui-nav-link\) \{ font: inherit; \}\n/);
     assert.doesNotMatch(css, /\n\.aui-nav-link:not\(\.aui-button\) \{[^}]*\bfont:/);
 });
+
+// Outside a NavigationStack or NavigationSplitView a link is disabled, as macOS 27 and iOS 27.2 draw it (the
+// NavigationLink demo). The check runs once the link is in the page; the stub has no isConnected, so it is set here.
+function findLink(node) {
+    if (node.classList?.contains("aui-nav-link")) return node;
+    for (const child of node.children ?? []) {
+        const hit = findLink(child);
+        if (hit) return hit;
+    }
+    return null;
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+test("a link outside any navigation container is disabled once it is in the page", async () => {
+    const root = build({ type: "VStack", id: 1, children: [{ type: "NavigationLink", id: 2, properties: { title: "Go", destinationViewId: 9 } }] });
+    const link = findLink(root);
+    link.isConnected = true;
+    await settle();
+    assert.equal(link.disabled, true);
+});
+
+test("a link in a NavigationStack stays enabled", async () => {
+    const root = build({ type: "NavigationStack", id: 1, content: { type: "VStack", id: 2, children: [
+        { type: "NavigationLink", id: 3, properties: { title: "Go", destinationViewId: 9 } } ] },
+        destinations: [{ type: "Text", id: 9, properties: { text: "Detail" } }] });
+    const link = findLink(root);
+    link.isConnected = true;
+    await settle();
+    assert.notEqual(link.disabled, true);
+});
+
+// The content of a sheet is built with its presenter and placed when the sheet opens, after both checks above: the
+// sheet checks it then. It is outside the stack that presents it, as on Apple, so its link is disabled.
+test("a link in a sheet presented from a NavigationStack is disabled once the sheet opens", async () => {
+    // A page the nodes are connected to (the stub has no isConnected), and a dialog that opens.
+    const page = document.createElement("div");
+    const create = document.createElement;
+    document.createElement = (tag) => {
+        const el = create(tag);
+        Object.defineProperty(el, "isConnected", { get() { for (let n = el; n; n = n.parentNode) if (n === page) return true; return false; } });
+        if (tag === "dialog") el.showModal = () => { el.open = true; };
+        return el;
+    };
+    try {
+        const logger = makeLogger();
+        const model = new ActionUIModel("", logger);
+        model.dispatchAction = () => {};
+        model.overlayNode = document.createElement("div"); // the overlay layer beside the root view of the window
+        page.appendChild(model.overlayNode);
+        const element = ActionUIElement.fromObject({ type: "NavigationStack", id: 1, content: { type: "VStack", id: 2, children: [
+            { type: "Button", id: 3, properties: { title: "Open" }, sheet: { type: "VStack", id: 4, children: [
+                { type: "NavigationLink", id: 5, properties: { title: "Go", destinationViewId: 9 } } ] } } ] },
+            destinations: [{ type: "Text", id: 9, properties: { text: "Detail" } }] }, logger);
+        const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+        const root = buildElementView(element, ctx);
+        page.appendChild(root);
+        await settle();
+        byId(root, 3).fire("click");
+        const sheetLink = findLink(model.overlayNode);
+        assert.ok(sheetLink, "the sheet opened in the overlay layer");
+        assert.equal(sheetLink.disabled, true);
+    } finally {
+        document.createElement = create;
+    }
+});

@@ -180,3 +180,14 @@ test("a ColorPicker with no color draws clear until a color is picked or set", (
     assert.match(css, /\.aui-colorpicker\.aui-colorpicker-clear \{\n\s+&::-webkit-color-swatch \{ background: linear-gradient\(to bottom right, #000 50%, #fff 50%\) !important; \}/);
     assert.match(css, /\.aui-colorpicker\.aui-colorpicker\.aui-colorpicker-clear \{\n\s+-webkit-mask: radial-gradient\(circle closest-side, transparent 11px, #000 11px\);/);
 });
+
+// Outside a Form, a List row or a bar, iOS 27.2 gives a menu Picker 12 of room on each side of its label (Picker: two
+// Pickers in an HStack with spacing 16 start 102.67 apart, where the web had 78.5). The chevrons move in by the same 12.
+test("on a phone a menu Picker outside a Form, a List row or a bar has 12 of room on each side", () => {
+    const at = css.indexOf("select.aui-picker.aui-picker:not(.aui-form *, .aui-list-row *, .aui-toolbar-bar *) {");
+    assert.ok(at > css.indexOf(":where(.aui-size-compact)"), "in the phone rules");
+    const rule = css.slice(at, css.indexOf("\n    }\n", at));
+    assert.match(rule, /\n        padding-inline: 12px 28px;/);
+    assert.match(rule, /background-position: right 18\.5px top calc\(50% - 3\.85px\), right 14\.3px top/);
+    assert.match(rule, /&:dir\(rtl\) \{\n            padding-inline: 12px 28px;\n            background-position: left 14\.3px top/);
+});

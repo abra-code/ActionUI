@@ -32,7 +32,8 @@
           { "type": "Label", "id": 1024, "properties": { "title": "Animation", "systemImage": "wand.and.rays", "destinationViewId": 1114 } },
           { "type": "Label", "id": 1025, "properties": { "title": "Upload", "systemImage": "arrow.up.document", "destinationViewId": 1115 } },
           { "type": "Label", "id": 1026, "properties": { "title": "Windows", "systemImage": "rectangle.on.rectangle", "destinationViewId": 1116 } },
-          { "type": "Label", "id": 1028, "properties": { "title": "Unavailable Views", "systemImage": "tray", "destinationViewId": 1118 } }
+          { "type": "Label", "id": 1028, "properties": { "title": "Unavailable Views", "systemImage": "tray", "destinationViewId": 1118 } },
+          { "type": "Label", "id": 1032, "properties": { "title": "Rich Text", "systemImage": "doc.richtext", "destinationViewId": 1122 } }
         ]
       },
       "detail": { "type": "Text", "properties": { "text": "Pick a section from the sidebar.", "foregroundStyle": "secondary" } },
@@ -58,7 +59,8 @@
         { "type": "LoadableView", "id": 1114, "properties": { "name": "sections/animation.json" } },
         { "type": "LoadableView", "id": 1115, "properties": { "name": "sections/files.json", "viewDidLoadActionID": "filesLoaded" } },
         { "type": "LoadableView", "id": 1116, "properties": { "name": "sections/windows.json" } },
-        { "type": "LoadableView", "id": 1118, "properties": { "name": "sections/unavailable.json" } }
+        { "type": "LoadableView", "id": 1118, "properties": { "name": "sections/unavailable.json" } },
+        { "type": "LoadableView", "id": 1122, "properties": { "name": "sections/richtext.json" } }
       ]
     },
     { "type": "Divider" },

@@ -505,3 +505,88 @@ test("a NavigationStack's List of destinations fills its page, in the stack's bo
         assert.ok(hasClass(body, "aui-nav-stack-body"), "in the stack's body");
     }
 });
+
+// The automatic title mode (the default): large on a phone, as on iOS 27.2, inline in the bar on a desktop, as on macOS.
+// NavigationStack.persistentToolbar and NavigationStack.persistentToolbarList in the test app.
+const sync = { type: "ToolbarItem", id: 60, properties: { placement: "topBarTrailing" }, content: { type: "Button", id: 61, properties: { title: "Sync" } } };
+const sort = { type: "ToolbarItem", id: 20, properties: { placement: "topBarTrailing" }, content: { type: "Button", id: 21, properties: { title: "Sort" } } };
+
+test("on a phone an automatic title is large, and a bar that held only the title is gone", async () => {
+    const { setSizeClass } = await import("../src/Helpers/Modality.js");
+    setSizeClass("compact");
+    try {
+        const { root } = build({ type: "NavigationStack", id: 1, content: { type: "VStack", id: 2, properties: { navigationTitle: "Library" }, children: [{ type: "Text", id: 3, properties: { text: "Root" } }] } });
+        const host = findByClass(root, "aui-toolbar-host");
+        assert.equal(host.dataset.auiTitleMode, "large");
+        assert.equal(findByClass(host, "aui-toolbar-largetitle")?.textContent, "Library");
+        assert.equal(findByClass(host, "aui-toolbar-top"), null, "no bar for the title alone");
+        assert.equal(findByClass(host, "aui-toolbar-title"), null, "no inline title");
+    } finally {
+        setSizeClass(null);
+    }
+});
+
+test("on a desktop an automatic title stays inline in the bar", () => {
+    const { root } = build({ type: "NavigationStack", id: 1, content: { type: "VStack", id: 2, properties: { navigationTitle: "Library" }, children: [{ type: "Text", id: 3, properties: { text: "Root" } }] } });
+    const host = findByClass(root, "aui-toolbar-host");
+    assert.equal(host.dataset.auiTitleMode, "automatic");
+    assert.equal(findByClass(host, "aui-toolbar-title")?.textContent, "Library");
+    assert.equal(findByClass(host, "aui-toolbar-largetitle"), null);
+});
+
+test("on a phone persistent items land in the bar of an automatic title, once", async () => {
+    const { setSizeClass } = await import("../src/Helpers/Modality.js");
+    setSizeClass("compact");
+    try {
+        const { root } = build({ type: "NavigationStack", id: 1, persistentToolbar: [sync],
+            content: { type: "VStack", id: 2, properties: { navigationTitle: "Library" }, children: [{ type: "Text", id: 3, properties: { text: "Root" } }] } });
+        const host = findByClass(root, "aui-toolbar-host");
+        assert.equal(findAllByClass(host, "aui-toolbar-top").length, 1, "one bar");
+        assert.equal(textsUnder(root).filter((t) => t === "Sync").length, 1, "Sync once");
+        assert.equal(findByClass(host, "aui-toolbar-largetitle")?.textContent, "Library");
+        assert.equal(findByClass(host, "aui-toolbar-title"), null, "no inline title");
+    } finally {
+        setSizeClass(null);
+    }
+});
+
+test("a root List that pushes destinations has the chrome of its own title and toolbar", async () => {
+    const { setSizeClass } = await import("../src/Helpers/Modality.js");
+    setSizeClass("compact");
+    try {
+        const { root } = build({ type: "NavigationStack", id: 1, persistentToolbar: [sync],
+            content: { type: "List", id: 2, properties: { navigationTitle: "Playlists", actionID: "list.select" }, toolbar: [sort],
+                children: [{ type: "Label", id: 100, properties: { title: "Road Trip", destinationViewId: 500 } }] },
+            destinations: [{ type: "VStack", id: 500, children: [{ type: "Text", id: 501, properties: { text: "Road Trip" } }] }] });
+        assert.equal(findAllByClass(root, "aui-nav-stack-title").length, 0, "no plain title header");
+        const host = findByClass(root, "aui-toolbar-host");
+        assert.equal(findByClass(host, "aui-toolbar-largetitle")?.textContent, "Playlists");
+        assert.equal(textsUnder(host).filter((t) => t === "Sort").length, 1, "the Sort item of the List");
+        assert.equal(textsUnder(host).filter((t) => t === "Sync").length, 1, "the persistent Sync item");
+        assert.equal(findAllByClass(host, "aui-toolbar-top").length, 1, "one bar holds both");
+    } finally {
+        setSizeClass(null);
+    }
+});
+
+test("on a phone a static split view puts the items in the bar of an automatic sidebar title", async () => {
+    // The title-only bar is out of the sidebar view on a phone; the items go back into it rather than into a second
+    // bar stacked above the large title.
+    const { setSizeClass } = await import("../src/Helpers/Modality.js");
+    setSizeClass("compact");
+    try {
+        const { root } = build({ type: "NavigationSplitView", id: 80, persistentToolbar: [sync],
+            sidebar: { type: "VStack", id: 81, properties: { navigationTitle: "Side" }, children: [{ type: "Text", id: 83, properties: { text: "side" } }] },
+            detail: { type: "Text", id: 82, properties: { text: "detail" } } });
+        dom.fireResize(findByClass(root, "aui-nav-split"), 400);
+        const sidebar = findByClass(root, "aui-nav-split-sidebar");
+        assert.equal(findAllByClass(sidebar, "aui-nav-split-sidebar-bar").length, 0, "no second bar");
+        const host = findByClass(sidebar, "aui-toolbar-title-automatic");
+        assert.equal(findAllByClass(host, "aui-toolbar-top").length, 1, "the bar of the view");
+        assert.equal(textsUnder(findByClass(host, "aui-toolbar-top")).filter((t) => t === "Sync").length, 1, "holds Sync");
+        assert.equal(findByClass(host, "aui-toolbar-largetitle")?.textContent, "Side");
+        assert.equal(findByClass(host, "aui-toolbar-title"), null, "no inline title");
+    } finally {
+        setSizeClass(null);
+    }
+});

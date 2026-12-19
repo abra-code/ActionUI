@@ -33,6 +33,7 @@
 //             Apple `as? String` fall-through, silently).
 
 import { register } from "../Common/ActionUIRegistry.js";
+import { syncDecoratedExtent } from "../Common/ModifierResolver.js";
 
 // Maps the JSON anchor to the CSS scrollIntoView `block` placement. Anything
 // that is not "top"/"bottom" (including a non-string) centers — the Apple
@@ -79,7 +80,12 @@ register("ScrollViewReader", {
 
         const content = element.subviews?.content;
         if (content) {
-            node.appendChild(ctx.build(content));
+            const built = ctx.build(content);
+            node.appendChild(built);
+            // The reader takes the room the view it holds takes, so a ScrollView in it still fills its stack and
+            // scrolls, not grows to its content (as the decoration wrapper does, DecorationModifier.js).
+            node.auiCarrier = built;
+            syncDecoratedExtent(node);
         }
 
         const block = anchorToBlock(properties.anchor);

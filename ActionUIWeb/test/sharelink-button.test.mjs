@@ -1,6 +1,6 @@
 // A ShareLink is a Button on desktop, as macOS draws it (measured on macOS 27: the push button "Share..." with the
 // square.and.arrow.up glyph, 92 wide where a Button "Share" with the same glyph is 81), honoring buttonStyle. At
-// compact width it keeps the iOS look: "Share" without the ellipsis, accent-colored and borderless with no style.
+// compact width it keeps the iOS look: "Share..." (iOS 27.2), accent-colored and borderless with no style.
 
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
@@ -45,9 +45,10 @@ test("a ShareLink takes its buttonStyle; an unknown one leaves the default", () 
     assert.ok(classes(automatic).includes("aui-sharelink-default"));
 });
 
-test("at compact width the ellipsis is hidden and a ShareLink with no style is borderless in the accent color", () => {
+test("at compact width the ellipsis stays, as on iOS 27.2, and a ShareLink with no style is borderless in the accent color", () => {
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
-    const compact = css.match(/:where\(\.aui-size-compact\) \{\n    \.aui-sharelink-ellipsis \{ display: none; \}\n    \.aui-sharelink-default \{([^}]*)\}/);
+    assert.doesNotMatch(css, /\.aui-size-compact\) \{\n    \.aui-sharelink-ellipsis \{ display: none; \}/);
+    const compact = css.match(/:where\(\.aui-size-compact\) \{\n    \.aui-sharelink-default \{([^}]*)\}/);
     assert.ok(compact, "the compact ShareLink rules");
     assert.match(compact[1], /color: var\(--aui-color-accent\);/);
     assert.match(compact[1], /border-width: 0;/);

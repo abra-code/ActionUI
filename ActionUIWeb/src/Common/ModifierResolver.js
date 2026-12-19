@@ -35,6 +35,8 @@
 //                    contents during dragover).
 
 import { HOST_ORIGIN } from "./TrustPolicy.js";
+// A cycle (ActionUIRegistry.js imports this file); getConstruction is only called while views are built.
+import { getConstruction } from "./ActionUIRegistry.js";
 import { StackAxis } from "./StackAxis.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
@@ -119,6 +121,40 @@ const SELF_LAYOUT_CLASSES = ["aui-stack", "aui-zstack", "aui-grid", "aui-geometr
 
 function nodeManagesOwnLayout(node) {
     return SELF_LAYOUT_CLASSES.some((c) => node.classList.contains(c));
+}
+
+// A font of a fixed size, the object form of `font` (FontSpec.swift): { "name": "Menlo", "size": 12, "weight": "bold",
+// "design": "monospaced" }, size required. A named font falls back to the system font in the design when the browser
+// lacks it, as ActionUI falls back on macOS (FontHelper.swift). The size goes through the aui-font-sized class, which
+// records it as a text style does, so the field rule of a touch screen still keeps a field at 16 or more.
+const FONT_WEIGHTS = { ultraLight: 100, thin: 200, light: 300, regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800, black: 900 };
+const FONT_DESIGN_FAMILIES = {
+    monospaced: 'ui-monospace, "SF Mono", Menlo, monospace',
+    rounded: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+};
+function applySizedFont(node, font, logger) {
+    if (typeof font.size !== "number" || !(font.size > 0)) {
+        logger.log("Font dictionary requires 'size'; defaulting to body", "warning");
+        return;
+    }
+    node.classList.add("aui-font-sized");
+    node.style.setProperty("--aui-font-size-fixed", `${font.size}px`);
+    // A weight or a design counts only as a String, as FontSpec.swift reads it, and only by its own names in the tables:
+    // "constructor" or "toString" would otherwise return a function.
+    if (typeof font.weight === "string") {
+        const weight = Object.hasOwn(FONT_WEIGHTS, font.weight) ? FONT_WEIGHTS[font.weight] : null;
+        if (weight) node.style.fontWeight = String(weight);
+        else logger.log(`Unknown font weight '${font.weight}'; ignoring`, "warning");
+    }
+    let designFamily = null;
+    if (typeof font.design === "string" && font.design !== "default") {
+        designFamily = Object.hasOwn(FONT_DESIGN_FAMILIES, font.design) ? FONT_DESIGN_FAMILIES[font.design] : null;
+        if (!designFamily) logger.log(`Unknown font design '${font.design}'; using default`, "warning");
+    }
+    const name = typeof font.name === "string" && font.name ? `"${font.name.replace(/["\\\x00-\x1f\x7f]/g, "")}"` : null;
+    const family = [name, designFamily].filter(Boolean).join(", ");
+    if (family) node.style.fontFamily = name && !designFamily ? `${name}, system-ui, sans-serif` : family;
 }
 
 export function resolveColor(value, logger) {
@@ -304,6 +340,11 @@ function containerActionDisabled(node) {
     return node?.closest?.(".aui-disabled, .aui-disabled-inherited") != null;
 }
 
+// Whether a view is disabled, by its own disabled or by a view above it. For add-ons (ActionUIAddOn.js).
+export function isViewDisabled(node) {
+    return containerActionDisabled(node);
+}
+
 // SwiftUI's `disabled` reaches the view's whole subtree: every control in a disabled VStack or Form is disabled and
 // drawn dimmed (seen on macOS 27: Buttons and a Toggle under a disabled VStack), and a view inside a
 // disabled one stays disabled whatever its own `disabled` says. The web disabled only the first control it found,
@@ -331,11 +372,27 @@ export function syncDisabledControls(node, on) {
                 setControlDisabled(control, true);
                 control.auiDisabledByView = true;
             }
-        } else if (control.auiDisabledByView && !containerActionDisabled(control)) {
+        } else if (control.auiDisabledByView && !containerActionDisabled(control) && !control.auiDisabledOutsideNavigation) {
+            // (A NavigationLink outside any navigation container stays disabled, NavigationLink.js.)
             setControlDisabled(control, false);
             delete control.auiDisabledByView;
         }
     }
+    // A view that keeps its own controls disabled by its own rules (an add-on: the RichText find bar disables Next
+    // with no match) is told, once the controls under it are settled, so it can apply those rules again.
+    const self = node.classList?.contains(DISABLED_OBSERVER) ? [node] : [];
+    for (const observer of [...self, ...(node.querySelectorAll?.(`.${DISABLED_OBSERVER}`) ?? [])]) {
+        for (const callback of observer._auiDisabledObservers ?? []) callback(isViewDisabled(observer));
+    }
+}
+
+const DISABLED_OBSERVER = "aui-disabled-observer";
+
+// Calls callback(disabled) each time a disabled state is applied to the node or a view above it, after the
+// controls under it were disabled or released. For add-ons (ActionUIAddOn.js).
+export function observeViewDisabled(node, callback) {
+    node.classList.add(DISABLED_OBSERVER);
+    (node._auiDisabledObservers ??= []).push(callback);
 }
 
 // A Link is an anchor, which has no disabled state: disabled, it is marked (aria-disabled and a class, which theme.css
@@ -763,6 +820,19 @@ function greedyAxes(type, properties, node = null) {
         const axis = typeof properties.axis === "string" ? properties.axis : "vertical";
         return [axis !== "vertical", axis !== "horizontal"];
     }
+    // A type registered by an add-on says itself whether it fills its proposal (ActionUIAddOn.js): the construction may
+    // have greedyAxes(properties, node), returning [fillsWidth, fillsHeight]. Only true counts, and a hook that throws
+    // counts as filling neither way, so one add-on cannot stop the layout pass of the views after it.
+    const own = getConstruction(type)?.greedyAxes;
+    if (typeof own === "function") {
+        let axes = null;
+        try {
+            axes = own(properties ?? {}, node);
+        } catch {
+            axes = null;
+        }
+        if (Array.isArray(axes)) return [axes[0] === true, axes[1] === true];
+    }
     return [false, false];
 }
 
@@ -908,6 +978,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
                 child.style?.setProperty("--aui-cap-basis", "");
                 child.style?.setProperty("--aui-text-share", "");
                 child.style?.setProperty("--aui-fill-share", "");
+                child.style?.setProperty("--aui-pad-basis", "");
             }
         }
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
@@ -932,6 +1003,12 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             shareTextBesideFill(node, extents, children);
             continue;
         }
+        // Views that fill the width share it evenly with their padding inside the share, as SwiftUI offers each the
+        // same width (measured on iOS 27.2: a Color padded by 20 beside a Color in 402 is 201 with its padding, 161
+        // without). Flexbox adds the padding on top of an even share instead, so each filling view starts from the
+        // largest padding among them, which the even share then follows.
+        if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
+            && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node)) sharePaddedFill(node, extents, children);
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
             // A container that fills by type keeps the class markGreedy gave it: a pass that marked it for a filling
             // child takes it off first (beginPass), so a later pass with no such child marks it again.
@@ -1008,6 +1085,34 @@ function shareTextBesideFill(node, extents, children) {
     });
     markClass(node, "aui-expands-w");
     markClass(node, "aui-fill-share-w");
+    // A padded filling view: the Text and the filling views all start from the largest padding, so each is offered
+    // the same even share (measured on iOS 27.2: a padded Text, a Color padded by 30 and a Color in 402 give the two
+    // Colors 171 and 170).
+    const sharing = children.filter((child, i) => extents[i].kind === "unbounded"
+        || (extents[i].kind === "unknown" && child.style?.getPropertyValue("--aui-text-share")));
+    const most = children.reduce((largest, child, i) => (extents[i].kind === "unbounded"
+        ? Math.max(largest, framedHorizontalPadding(child)) : largest), 0);
+    if (most > 0) for (const child of sharing) child.style?.setProperty("--aui-pad-basis", `${most}px`);
+}
+
+// The horizontal padding a filling view holds in its frame boxes (its padding, and frames around it).
+function framedHorizontalPadding(view) {
+    let total = 0;
+    for (let box = view; box?.classList?.contains("aui-frame-box"); box = box.auiBoxPass?.content) {
+        total += horizontalPadding(box.auiBoxPass?.properties?.padding);
+    }
+    return total;
+}
+
+// An HStack whose views all fill the width or have a fixed one, some filling views padded (markExpansion): each
+// filling view gets the largest padding as its flex basis (--aui-pad-basis, theme.css), so the even share flexbox adds
+// to it comes out the same width for each, padding included.
+function sharePaddedFill(node, extents, children) {
+    if (!extents.every((e, i) => e.kind === "fixed" || (e.kind === "unbounded" && fillsWidth(children[i])))) return;
+    const fills = children.filter((child, i) => extents[i].kind === "unbounded");
+    const most = fills.reduce((largest, child) => Math.max(largest, framedHorizontalPadding(child)), 0);
+    if (fills.length < 2 || most === 0) return;
+    for (const child of fills) child.style?.setProperty("--aui-pad-basis", `${most}px`);
 }
 
 function capByContent(node, a, extents, inset) {
@@ -1743,14 +1848,78 @@ function verticalPadding(padding) {
     return 0;
 }
 
-// Background and corner radius, on the frame box when there is one, else on the element.
+// Background, corner radius, clip shape and border, on the frame box when there is one, else on the element.
 function applyBoxPaint(target, properties, logger) {
     if (typeof properties.cornerRadius === "number") {
         target.style.borderRadius = `${properties.cornerRadius}px`;
-        target.style.overflow = "hidden";
+        clipToCorners(target);
     }
+    applyClipShape(target, properties.clipShape);
     const background = resolveColor(properties.background, logger);
     if (background) target.style.backgroundColor = background;
+    applyBorder(target, properties.border, logger);
+}
+
+// clipShape (ModifierParsing.clipShape): a shape name, or a roundedRectangle with cornerRadius or both cornerRadiusX
+// and cornerRadiusY; anything else is ignored, as on Apple. A rounded clip (border-radius with overflow hidden, like
+// cornerRadius) keeps the border and the shadow outside it, as SwiftUI applies them after the clip; only a circle,
+// which a border-radius cannot draw in a box that is not square, takes a clip-path, which clips a shadow too.
+// A rectangle clips to the bounds only: it keeps a corner radius (cornerRadius, or the rounded corners of a control),
+// as the SwiftUI clip of a rounded view to its rectangle leaves it rounded.
+function applyClipShape(target, shape) {
+    let radius = null;
+    if (shape === "rectangle") {
+        clipToCorners(target);
+        return;
+    } else if (shape === "capsule") radius = "9999px";
+    else if (shape === "ellipse") radius = "50%";
+    else if (shape === "circle") {
+        target.style.clipPath = "circle(closest-side)";
+        return;
+    } else if (typeof shape === "object" && shape !== null && shape.type === "roundedRectangle") {
+        if (typeof shape.cornerRadius === "number") radius = `${shape.cornerRadius}px`;
+        else if (typeof shape.cornerRadiusX === "number" && typeof shape.cornerRadiusY === "number") {
+            radius = `${shape.cornerRadiusX}px / ${shape.cornerRadiusY}px`;
+        }
+    }
+    if (radius === null) return;
+    target.style.borderRadius = radius;
+    clipToCorners(target);
+}
+
+// Clips the content of the target to its edge and corners. A view that scrolls (a ScrollView sets its overflow on each
+// axis) clips to them already, and overflow hidden would stop it scrolling.
+function clipToCorners(target) {
+    if (!target.style.overflowX && !target.style.overflowY) target.style.overflow = "hidden";
+}
+
+// border (ModifierParsing.border): a line of the color (black when none is named) and width (1 when none is given),
+// drawn inside the edge of the view over its content, taking no space, as SwiftUI .border draws it. An outline with
+// a negative offset draws that; it follows a corner radius, where SwiftUI draws a square border over rounded content.
+function applyBorder(target, border, logger) {
+    if (typeof border !== "object" || border === null) return;
+    if ((border.width !== undefined && typeof border.width !== "number") || (border.color !== undefined && typeof border.color !== "string")) return;
+    const width = border.width ?? 1;
+    // A color that does not resolve is black, as on Apple (View+SwiftUI.swift).
+    const color = (border.color === undefined ? null : resolveColor(border.color, logger)) ?? "#000";
+    if (!(width > 0)) return;
+    target.style.outline = `${width}px solid ${color}`;
+    target.style.outlineOffset = `${-width}px`;
+}
+
+// shadow (ModifierParsing.shadow): a drop shadow of what the view draws, with its color (black at a third opacity
+// when none is named, as SwiftUI), blur radius and offset. Applied to the outermost decoration of the view, as
+// SwiftUI applies it after the overlay and the safe-area inset; a drop-shadow filter follows the drawn shape, as a
+// SwiftUI shadow does, where a box-shadow would shade the whole box.
+export function applyShadow(target, shadow, logger) {
+    if (typeof shadow !== "object" || shadow === null) return;
+    const fields = ["radius", "x", "y"];
+    if (fields.some((key) => shadow[key] !== undefined && typeof shadow[key] !== "number")) return;
+    if (shadow.color !== undefined && typeof shadow.color !== "string") return;
+    if (shadow.color === undefined && fields.every((key) => shadow[key] === undefined)) return;
+    // A color that does not resolve is the default one, as on Apple (View+SwiftUI.swift).
+    const color = (shadow.color === undefined ? null : resolveColor(shadow.color, logger)) ?? "rgba(0, 0, 0, 0.33)";
+    target.style.filter = `drop-shadow(${shadow.x ?? 0}px ${shadow.y ?? 0}px ${Math.max(0, shadow.radius ?? 0)}px ${color})`;
 }
 
 // Opacity, scale and rotation, on the frame box when there is one, else on the element (they
@@ -1869,6 +2038,8 @@ export function applyViewModifiers(node, element, properties, ctx) {
         } else {
             node.style.fontFamily = properties.font;
         }
+    } else if (typeof properties.font === "object" && properties.font !== null) {
+        applySizedFont(node, properties.font, logger);
     }
 
     if (typeof properties.frame === "object" && properties.frame !== null && !boxed) {

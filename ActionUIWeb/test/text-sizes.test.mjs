@@ -46,13 +46,24 @@ test("on a touch screen a field is at least 16px, the text's size where larger, 
     assert.match(touch, /:is\(\.aui-textfield, \.aui-securefield, \.aui-search-field, \.aui-texteditor, \.aui-picker, \.aui-datepicker\):is\(\[class\^="aui-font-"\], \[class\*=" aui-font-"\]\) \{\n        font-size: max\(16px, var\(--aui-styled-font-size, 1em\)\);/);
 });
 
-test("on a phone body-size text has its lines 22 apart, the first 20.3 tall (22n - 1.7 for n lines)", () => {
-    const start = css.indexOf("/* Phone: iOS sets a wrapped Text's lines 22 apart");
+// The leading of each text style comes from the Dynamic Type table at the standard size (measured on iOS: body 22,
+// footnote 18, caption 16); the first line keeps the natural height of the font (1.1935 of its size), so half the
+// difference is taken off above and below. A font of its own size keeps the normal line height.
+test("on a phone a Text has its lines apart by the leading of its text style, the first line at the natural height", () => {
+    const start = css.indexOf("/* Phone: iOS sets the lines of a wrapped Text apart by the leading of its text style");
     assert.ok(start > 0);
     const phone = css.slice(start, css.indexOf("\n}\n", start));
-    assert.match(phone, /:where\(\.aui-size-compact\) \{/);
-    // Default or explicit body text; not text in or under another font class (a font is inherited).
-    assert.ok(phone.includes(':is(.aui-text.aui-text, .aui-labeled-content-title.aui-labeled-content-title):where(:not([class*="aui-font-"]:not(.aui-font-body), [class*="aui-font-"]:not(.aui-font-body) *)) { line-height: 22px; margin-block: -0.85px; }'));
+    assert.ok(phone.includes(".aui-size-compact { --aui-text-leading: 22px; --aui-text-trim: -0.85px; }"), "body by default");
+    const leading = { largeTitle: [41, 34], title: [34, 28], title2: [28, 22], title3: [25, 20], subheadline: [20, 15], callout: [21, 16], footnote: [18, 13], caption: [16, 12] };
+    for (const [style, [lead, size]] of Object.entries(leading)) {
+        const rule = phone.match(new RegExp(String.raw`\.aui-font-${style} \{ --aui-text-leading: (\d+)px; --aui-text-trim: (-?[\d.]+)px; \}`));
+        assert.ok(rule, style);
+        assert.equal(Number(rule[1]), lead, style);
+        assert.ok(Math.abs(Number(rule[2]) - (1.1935 * size - lead) / 2) < 0.01, style + " trim");
+    }
+    assert.ok(phone.includes(":is(.aui-font-headline, .aui-font-body) { --aui-text-leading: 22px; --aui-text-trim: -0.85px; }"));
+    assert.ok(phone.includes(".aui-font-sized { --aui-text-leading: normal; --aui-text-trim: 0px; }"));
+    assert.ok(phone.includes(":is(.aui-text.aui-text, .aui-labeled-content-title.aui-labeled-content-title) { line-height: var(--aui-text-leading); margin-block: var(--aui-text-trim); }"));
 });
 
 test("on a phone a TextField or SecureField is plain: 22 tall, no border, background or padding", () => {

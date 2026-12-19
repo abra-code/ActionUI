@@ -109,6 +109,22 @@ test("the nearest setting wins: an inner font and color over an outer one", () =
     assert.equal(surface.style.color, "#0000ff");
 });
 
+test("on a phone a surface takes the line spacing of the text style with the font, and drops it without one", () => {
+    let stack = null;
+    const { host, carrier, surface, content } = setup((root) => {
+        stack = fakeNode({ className: "aui-font-title", font: "28px system-ui", parent: root });
+        const leading = { "--aui-text-leading": " 34px", "--aui-text-trim": " -0.29px" };
+        stack.computed.getPropertyValue = (name) => leading[name] ?? "";
+        return stack;
+    });
+    inheritPresenterEnvironment(surface, content, carrier, host);
+    assert.equal(surface.style.getPropertyValue("--aui-text-leading"), "34px");
+    assert.equal(surface.style.getPropertyValue("--aui-text-trim"), "-0.29px");
+    stack.classList.remove("aui-font-title");
+    inheritPresenterEnvironment(surface, content, carrier, host);
+    assert.equal(surface.style.getPropertyValue("--aui-text-leading"), "", "the window default again");
+});
+
 test("a popover opened from inside a sheet takes what the sheet inherited", () => {
     globalThis.getComputedStyle = (node) => node.computed;
     const container = fakeNode();

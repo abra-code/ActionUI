@@ -103,10 +103,9 @@ register("ContentUnavailableView", {
 
             if (isSearch) {
                 const query = String(value ?? "");
-                title.textContent = "No Results";
-                description.textContent = query.length > 0
-                    ? `No results for "${query}". Check the spelling or try a new search.`
-                    : "Check the spelling or try a new search.";
+                // The query goes in the title in curly quotes, as SwiftUI .search(text:) writes it on macOS 27 and iOS 27.2.
+                title.textContent = query.length > 0 ? `No Results for \u201c${query}\u201d` : "No Results";
+                description.textContent = "Check the spelling or try a new search.";
             } else {
                 title.textContent = String(value ?? "") || "No Content";
                 if (typeof properties.description === "string") {

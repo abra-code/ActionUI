@@ -93,6 +93,23 @@ The configuration has the same keys as on the other platforms: `limits` (`maximu
 
 ActionUI JSON from the page's own origin is trusted, and so is JSON from a trusted origin (an https scheme, host and port, nothing more), but only where the content around it is trusted, and only by the address it finally came from (the fetch Response's `url`, after redirects): a redirect to another origin gives less-trusted content. The server must still allow the page to read it (CORS). `setTrustPolicy({ trust, allows })` lets the host decide otherwise; its `byDefault` trust already counts the trusted origins. Rows are judged as the content they are shown in: row text a template places into an address (`"url": "$1"` on a Link, an AsyncImage, a VideoPlayer, a WebView or a LoadableView, or a Table's link and image cells) opens or loads with that content's trust, so a host that sets rows from text it got elsewhere (search results, file names, a server's data) checks the addresses in it first.
 
+## Add-ons
+
+An add-on adds element types that are not part of the core, as the add-ons do on the other platforms. It is an ES module in `add-ons/<Name>/` that registers its types when it is imported, so a page turns it on with one import after `ActionUI.js`:
+
+```js
+import { Application, Window } from "./actionui/src/ActionUI.js";
+import "./actionui/add-ons/ActionUIRichText/ActionUIRichText.js";
+```
+
+Without the import, an element of that type draws a placeholder and logs a warning. Load ActionUI and its add-ons from one folder: an add-on imports `src/ActionUIAddOn.js` by a relative path, and a second copy of ActionUI at another address would have its own registry, which no window reads.
+
+`src/ActionUIAddOn.js` is all an add-on uses of ActionUI: `registerElement(type, construction)`; `addOnSettings(name)`, the `addOns` section the host gave in `configure` (read while a view is built, as the host configures after its imports run); the trust policy (`allows`, `HOST_ORIGIN`, `TRUSTED`, `LESS_TRUSTED`); links (`wireLink`, `linkDestination`, `isOpenedURL`, `pageBaseURL`); disabled views (`syncDisabledControls`, `isViewDisabled`); and `isCompactWidth`. A construction is the one the core views use (`valueType`, `validateProperties`, `buildView`, `initialValue`, `initialStates`), with one more optional field: `greedyAxes(properties, node)`, `[fillsWidth, fillsHeight]`, for a view that fills its proposal in SwiftUI. It is called when the view is built, with the properties (the node is null then); a container is asked again on its stack layout passes, with its node and no properties. A hook that throws counts as filling neither way.
+
+The add-ons that ship here:
+
+- `add-ons/ActionUIRichText`: the `RichText` element (`Add-ons/ActionUIRichText/Schemas/RichText.json`), a whole Markdown document drawn as one selectable block with the RichText parser and DOM renderer (copies in `src/Helpers/Markdown/RichText`, written by `Scripts/sync-richtext-markdown.sh`). It links its own stylesheet on first use. Its value is the Markdown source; links follow the trust policy and a disabled view. Images load as `remoteImages` says (a same-origin image counts as remote), relative paths are found against `baseURL` (read against the page), and a disabled view takes no click on a held image. Fenced code is colored by its language (the theme system purple, red, blue and green), unless `syntaxHighlighting` is false. `states.search` paints the matches of a query and scrolls to the current one; with `showFindBar` a find bar sits above the document (pinned to the top of its scroller), and Command-F (Control-F off a Mac), Command-G, Shift-Command-G and Escape act while the focus is in the element.
+
 ## Size classes: a Mac or an iPhone
 
 On a desktop width the renderer lays out as macOS does, and on a phone as iOS does. The phone layout (the compact size class) is used when the page is at most 480 px wide, or on a touch screen at most 480 px tall (a phone on its side, which iOS also lays out as compact). Each presented window's container carries the class, `aui-size-compact` or `aui-size-regular`, and the theme's phone and desktop rules key on it. A host can choose the class for every window instead, for example to show a phone-sized preview on a desktop page:
@@ -170,7 +187,9 @@ On a touch screen at the regular size (a tablet, or a laptop with a touch screen
   NavigationStack + NavigationLink (a push/pop destination stack) and
   NavigationSplitView (a sidebar | (content) | detail layout - static panes, or a
   sidebar List whose `destinationViewId` rows switch the detail pane; both
-  collapse responsively on narrow viewports), and
+  collapse responsively on narrow viewports),
+  HSplitView and VSplitView (panes beside or above each other with a 1 pixel divider the user drags, as macOS draws
+  them; on a phone the stack of panes alone, as on iOS), and
   LoadableView (a dynamic include - fetches JSON for a sub-view by `url` /
   `filePath` / `name` and renders it inline, so a UI can be split across files),
   WebView (the web's own native `<iframe>`; `url` or inline `html`; a `url` page from

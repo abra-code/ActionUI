@@ -6,12 +6,15 @@
 # the Swift standard library only (ActionUIRendererShared/Sources/Markdown/RichText, built into each
 # renderer). The Android library uses RichText's Kotlin port of the same parser, which uses the
 # Kotlin standard library only (ActionUIAndroid/library/.../Helpers/Markdown/RichText), and the web
-# renderer its JavaScript port (ActionUIWeb/src/Helpers/Markdown/RichText). They are copied rather
-# than depended on, so those builds have no package dependency and build offline.
+# renderer its JavaScript port (ActionUIWeb/src/Helpers/Markdown/RichText). The web copies also
+# hold the RichText renderer for the web RichText add-on: its URL policy, its DOM renderer and its
+# stylesheet. They are copied rather than depended on, so those builds have no package dependency
+# and build offline.
 # The copies differ from RichText's files only in a first line naming this script and in keeping
 # the types internal to ActionUI: no `public` in Swift; in Kotlin, ActionUI's package, no imports of
 # RichText's other packages, and `internal` on each top-level declaration; in JavaScript, imports
-# of the files beside it, as the copies sit in one folder.
+# of the files beside it, as the copies sit in one folder (so no two may share a file name); in
+# CSS, the first line is a comment.
 #
 # Usage: Scripts/sync-richtext-markdown.sh [--check] [RICHTEXT_DIR]
 #   RICHTEXT_DIR  the RichText checkout; default: RichText beside this repository
@@ -32,7 +35,7 @@ for argument in "$@"; do
     case "$argument" in
         --check) check=1 ;;
         -h|--help)
-            /usr/bin/sed -n '2,19p' "$0"
+            /usr/bin/sed -n '2,22p' "$0"
             exit 0
             ;;
         *) richtext="$argument" ;;
@@ -51,7 +54,21 @@ fi
 
 swift_files="Markdown/RichTextMarkdownParser.swift Markdown/RichTextAutolinker.swift Model/RichTextModel.swift"
 kotlin_files="markdown/RichTextMarkdownParser.kt markdown/RichTextAutolinker.kt model/RichTextModel.kt RichTextHelpers.kt"
-web_files="markdown/RichTextMarkdownParser.js markdown/RichTextAutolinker.js model/RichTextModel.js RichTextHelpers.js"
+web_files="markdown/RichTextMarkdownParser.js markdown/RichTextAutolinker.js model/RichTextModel.js RichTextHelpers.js RichTextURLPolicy.js rendering/RichTextDOMRenderer.js rendering/RichTextSyntaxTokenizer.js rendering/RichTextImages.js rendering/RichTextImagePlaceholder.js model/RichTextDocumentBaseURL.js find/RichTextFindController.js find/RichTextFindHighlighter.js find/RichTextFindBar.js search/RichTextSearch.js search/RichTextPlainText.js"
+css_files="richtext.css"
+
+# The web and CSS copies share one folder, so their file names must differ.
+seen=" "
+for file in $web_files $css_files; do
+    name="$(/usr/bin/basename "$file")"
+    case "$seen" in
+        *" $name "*)
+            printf 'error: two web files are named %s, and the copies share one folder\n' "$name" >&2
+            exit 2
+            ;;
+    esac
+    seen="$seen$name "
+done
 
 work="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/sync-richtext-markdown.XXXXXX")"
 status=$?
@@ -60,7 +77,7 @@ if [ "$status" -ne 0 ] || [ -z "$work" ]; then
     exit 2
 fi
 
-# Writes the converted copy of $1 (swift, kotlin or web) source $2 to $3.
+# Writes the converted copy of $1 (swift, kotlin, web or css) source $2 to $3.
 convert() {
     local language="$1"
     local source="$2"
@@ -69,6 +86,13 @@ convert() {
         {
             printf '%s\n' "$header"
             /usr/bin/sed -E 's/^([[:space:]]*)public /\1/' "$source"
+        } > "$output"
+        return $?
+    fi
+    if [ "$language" = "css" ]; then
+        {
+            printf '/* %s */\n' "${header#// }"
+            /bin/cat "$source"
         } > "$output"
         return $?
     fi
@@ -92,7 +116,7 @@ convert() {
 }
 
 stale=0
-# Brings the copy of each of the $1 (swift, kotlin or web) files $4 (relative to the folder $2) up to date in
+# Brings the copy of each of the $1 (swift, kotlin, web or css) files $4 (relative to the folder $2) up to date in
 # the folder $3, or names the stale ones when checking. Exits on an error.
 sync_files() {
     local language="$1"
@@ -145,6 +169,7 @@ sync_files() {
 sync_files swift "$swift_source" "$swift_destination" "$swift_files"
 sync_files kotlin "$kotlin_source" "$kotlin_destination" "$kotlin_files"
 sync_files web "$web_source" "$web_destination" "$web_files"
+sync_files css "$web_source" "$web_destination" "$css_files"
 /bin/rm -rf "$work"
 
 if [ "$stale" -eq 1 ]; then

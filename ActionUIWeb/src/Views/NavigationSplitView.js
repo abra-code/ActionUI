@@ -192,9 +192,11 @@ register("NavigationSplitView", {
             if (sidebarMountsBuilt) return;
             sidebarMountsBuilt = true;
             const view = staticSidebarView;
+            // An automatic title on a phone has taken its title-only bar out of the view (ToolbarHelper.js
+            // placeAutomaticTitle); the mount puts that bar back, so it counts as the view having one.
             const viewHasTopBar = typeof view?.className === "string" && view.className.split(/\s+/).includes("aui-toolbar-host")
-                && Array.from(view.children ?? []).some((child) => typeof child.className === "string"
-                    && child.className.split(/\s+/).includes("aui-toolbar-top"));
+                && (Array.from(view.children ?? []).some((child) => typeof child.className === "string"
+                    && child.className.split(/\s+/).includes("aui-toolbar-top")) || Boolean(view.auiAutomaticTitle?.bar));
             if (viewHasTopBar && !persistentSlots.includes("bottom")) {
                 sidebarMounts = attachPersistentToolbarMounts(view, persistentSlots).mounts;
                 return;
@@ -537,14 +539,33 @@ register("NavigationSplitView", {
         // crosses COMPACT_WIDTH. Guarded so the headless test DOM (which lacks
         // ResizeObserver) stays expanded; composed with any existing teardown
         // (history release). contentRect.width is the content-box width.
+        // On a phone the split is always collapsed, as iOS collapses one in the compact size class whatever its width
+        // (iOS 27.2: NavigationSplitView.template, framed 760 wide, shows one column); elsewhere it collapses when
+        // narrow.
+        let splitWidth = null;
+        const updateCompact = () => setCompact(isCompactWidth() || (splitWidth !== null && splitWidth < COMPACT_WIDTH));
         if (typeof ResizeObserver !== "undefined") {
             const observer = new ResizeObserver((entries) => {
                 const width = entries[0]?.contentRect?.width;
-                if (typeof width === "number") setCompact(width < COMPACT_WIDTH);
+                if (typeof width === "number") {
+                    splitWidth = width;
+                    updateCompact();
+                }
             });
             observer.observe(node);
             const prevDestroy = node._auiDestroy;
             node._auiDestroy = () => { observer.disconnect(); if (prevDestroy) prevDestroy(); };
+        }
+        updateCompact();
+        {
+            // Nothing calls _auiDestroy today, so the listener drops itself once the split has left the document (once
+            // it was in it), as the one below does.
+            let wasConnected = false;
+            const stop = onCompactWidthChange(() => {
+                if (node.isConnected === false && wasConnected) { stop(); return; }
+                if (node.isConnected === true) wasConnected = true;
+                updateCompact();
+            });
         }
         // A static split's items follow the size class too: on a phone its sidebar is the pane on screen.
         if (!selectionDriven && persistentGroups !== null) {
