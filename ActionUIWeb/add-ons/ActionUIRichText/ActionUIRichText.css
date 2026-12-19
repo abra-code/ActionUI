@@ -1,14 +1,12 @@
 /* The RichText element (ActionUIRichText.js): the RichText stylesheet, with its --rt-* variables set from the ActionUI
-   theme, so a document follows the page fonts, the size class and dark mode. The values are the starting ones of the
-   plan; each is to be checked against macOS and iOS. */
+   theme, so a document follows the page fonts, the size class and dark mode. On the desktop the link, secondary,
+   separator and code fill colors are the RichText defaults, which are the macOS 27 colors the Apple element draws with
+   (linkColor, secondaryLabelColor, separatorColor, quaternaryLabelColor); the theme gives the iOS ones, used on a
+   phone below. */
 
 @import url("../../src/Helpers/Markdown/RichText/richtext.css");
 
 .aui-richtext {
-    --rt-link: var(--aui-link);
-    --rt-secondary: var(--aui-foreground-secondary);
-    --rt-separator: var(--aui-separator);
-    --rt-code-fill: var(--aui-fill-tertiary);
     /* Code is colored with the theme system purple, red, blue and green, as Apple colors it. */
     --rt-syntax-keyword: var(--aui-color-purple);
     --rt-syntax-string: var(--aui-color-red);
@@ -33,6 +31,25 @@
     cursor: auto;
 }
 
+/* A phone: the iOS colors of the theme (checked against iOS in the phone pass). */
+:where(.aui-size-compact) .aui-richtext {
+    --rt-link: var(--aui-link);
+    --rt-secondary: var(--aui-foreground-secondary);
+    --rt-separator: var(--aui-separator);
+    --rt-code-fill: var(--aui-fill-tertiary);
+}
+
+/* A phone: a table sized to its content with the block spacing after it, as the iOS element draws it (the tab-stop
+   table of TextKit 2); the desktop keeps the full-width macOS table of richtext.css. */
+:where(.aui-size-compact) .aui-richtext .rt-table {
+    align-self: flex-start;
+    width: auto;
+    table-layout: auto;
+    margin-bottom: var(--rt-i-block-spacing);
+}
+/* The fixed image cap of a content-sized table (richtext.css): with the percentage the column takes the natural width. */
+:where(.aui-size-compact) .aui-richtext .rt-image-in-cell { max-width: 320px; }
+
 /* hug: as wide as its text, wrapping only at the width it is offered (the message bubble idiom). */
 .aui-richtext.aui-richtext-hug {
     width: fit-content;
@@ -44,7 +61,7 @@
 .aui-richtext .rt-link.aui-link,
 .aui-richtext .rt-link.aui-link.aui-link-disabled {
     opacity: 1;
-    color: var(--rt-link);
+    color: var(--rt-i-link);
     text-decoration: underline;
 }
 .aui-richtext .rt-link.aui-link.aui-link-disabled { cursor: default; }
