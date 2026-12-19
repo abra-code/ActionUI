@@ -53,3 +53,13 @@ test("on a desktop the theme sizes a Menu as macOS does, and a phone has no Menu
     assert.ok(block.includes(".aui-menu-trigger.aui-control-extraLarge.aui-control-extraLarge { line-height: 16px; height: 36px;"));
     assert.ok(!/:where\(\.aui-size-compact\)[^{]*\{[^}]*aui-menu-trigger\.aui-control-/.test(css), "no phone rule");
 });
+
+test("an empty title draws no text, and no title draws none either: no stand-in such as \"Menu\"", () => {
+    for (const properties of [{ title: "" }, { title: undefined }]) {
+        const trigger = triggerOf({ type: "Menu", id: 1, properties, children: [{ type: "Button", id: 2, properties: { title: "A" } }] });
+        const title = (trigger.children ?? []).find((n) => n.classList?.contains("aui-menu-title"));
+        assert.equal(title.textContent, "", JSON.stringify(properties));
+        const caret = (trigger.children ?? []).find((n) => n.classList?.contains("aui-menu-caret"));
+        assert.equal(caret.getAttribute("aria-hidden"), "true", "the caret is not read out");
+    }
+});

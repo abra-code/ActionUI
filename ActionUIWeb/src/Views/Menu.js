@@ -19,8 +19,8 @@
 //     has no menu analog.
 // A Menu child is a submenu (Helpers/MenuItems.js).
 //
-// Divergence from Apple: the trigger defaults to "Menu" when the title is empty and there is no
-// label (so the control is visible), the Android stance.
+// An empty title draws no text, as on macOS 27 and iOS 27.2: a bordered trigger keeps its box and caret, and a
+// plain one keeps the height of its line.
 //
 // With a buttonStyle, its own or one set on a view around it, the trigger is drawn as a Button of that style, as macOS 27
 // and iOS 27.2 draw it (Button.linkStyleProbe): on macOS a bordered one keeps the pull-down look, a borderless one is
@@ -70,7 +70,7 @@ register("Menu", {
         trigger.className = "aui-menu-trigger";
 
         // A custom `label` view replaces the title (the SF-Symbol-trigger Menu);
-        // otherwise the title text, defaulting to "Menu" so the trigger shows.
+        // otherwise the title text, empty when there is none.
         const labelElement = element.subviews?.label;
         let titleSpan = null;
         if (labelElement) {
@@ -78,11 +78,13 @@ register("Menu", {
         } else {
             titleSpan = document.createElement("span");
             titleSpan.className = "aui-menu-title";
-            titleSpan.textContent = properties.title || "Menu";
+            titleSpan.textContent = properties.title ?? "";
             trigger.appendChild(titleSpan);
         }
         const caret = document.createElement("span");
         caret.className = "aui-menu-caret";
+        // Drawing only: a screen reader would read the glyph out, which is all it would say for an empty title.
+        caret.setAttribute("aria-hidden", "true");
         caret.textContent = "▾"; // a downward caret
         trigger.appendChild(caret);
         // ctx.buttonStyle is its own style, else one set around it (the registry resolves it); see the header.
