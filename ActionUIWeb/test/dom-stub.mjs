@@ -305,8 +305,15 @@ export function installDom() {
         createElement(tag) { const el = makeElement(tag); created.push(el); return el; },
         // SVG elements (Gauge): the namespace is not modeled.
         createElementNS(_namespace, tag) { const el = makeElement(tag); created.push(el); return el; },
-        // A text node (markdown in a Text): an element named "#text" that holds its text.
-        createTextNode(text) { const el = makeElement("#text"); el.textContent = String(text); return el; },
+        // A text node (markdown in a Text, RichText): an element named "#text" with nodeType 3 and its characters in
+        // data, as the RichText find code reads them.
+        createTextNode(text) {
+            const el = makeElement("#text");
+            el.textContent = String(text);
+            el.nodeType = 3;
+            Object.defineProperty(el, "data", { get: () => el.textContent, set: (value) => { el.textContent = String(value); } });
+            return el;
+        },
     };
     const windowShim = {
         ...winTarget.api,

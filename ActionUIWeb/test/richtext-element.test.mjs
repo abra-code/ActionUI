@@ -6,7 +6,7 @@ import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement, RichTextConstruction, documentBaseURL, pageBaseURL;
+let buildElementView, ActionUIModel, ActionUIElement, RichTextConstruction, documentBaseURL, pageBaseURL, applyElementProperty;
 
 before(async () => {
     installDom();
@@ -16,6 +16,7 @@ before(async () => {
     ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
     ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
     ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
+    ({ applyElementProperty } = await import("../src/Common/ModifierResolver.js"));
 });
 beforeEach(() => installDom());
 
@@ -204,6 +205,15 @@ function requestedImages(run) {
 
 const isHeld = (n) => typeof n.className === "string" && n.className.includes("rt-image-held");
 
+test("without remoteImages a remote image loads at once: on-click is never the default", () => {
+    const markdown = "![a napping cat](https://example.com/cat.png)";
+    const absent = requestedImages(() => root(build(richText({ markdown })).view));
+    assert.deepEqual(absent.sources, ["https://example.com/cat.png"]);
+    assert.equal(find(absent.result, isTag("BUTTON")), null, "no click placeholder");
+    assert.equal(RichTextConstruction.validateProperties({ markdown }, makeLogger()).remoteImages, undefined,
+        "validation adds no value when none is given");
+});
+
 test("remoteImages never holds a remote image off and says why; automatic loads it", () => {
     const markdown = "![a napping cat](https://example.com/cat.png)";
     const never = requestedImages(() => root(build(richText({ markdown, remoteImages: "never" })).view));
@@ -249,6 +259,108 @@ test("relative image paths resolve against baseURL, itself read against the page
     assert.equal(documentBaseURL("file:///docs/")?.href, "file:///docs/");
     const viaData = requestedImages(() => build(richText({ markdown: "![x](#x)", baseURL: "data:image/png;base64,AAAA" })));
     assert.deepEqual(viaData.sources, []);
+});
+
+// The find bar of a RichText view, or null without one.
+const findBar = (node) => find(node, (n) => typeof n.className === "string" && n.className.split(/\s+/).includes("rt-find-bar"));
+const findField = (node) => find(node, (n) => typeof n.className === "string" && n.className.split(/\s+/).includes("rt-find-field"));
+const findSummary = (node) => find(node, (n) => typeof n.className === "string" && n.className.includes("rt-find-summary"));
+// The key that stands for Command on this platform, as attachFindKeys decides it.
+const commandKey = /mac|iphone|ipad|ipod/i.test(String(globalThis.navigator?.userAgentData?.platform ?? globalThis.navigator?.platform ?? ""))
+    ? { metaKey: true } : { ctrlKey: true };
+const fox = "The fox runs. A fox sleeps.";
+
+test("states search paints the matches and opens the bar without the focus; a blank one closes it", () => {
+    const { view, model } = build(richText({ markdown: fox, showFindBar: true }));
+    const node = root(view);
+    const bar = findBar(node);
+    assert.ok(bar, "the bar is there");
+    assert.equal(bar.hidden, true, "closed at first");
+    assert.equal(model.getElementState(5, "search"), "", "seeded empty");
+    model.setElementState(5, "search", "fox");
+    assert.equal(bar.hidden, false);
+    assert.equal(findField(node).value, "fox");
+    assert.equal(textOf(findSummary(node)), "1 of 2");
+    assert.equal(model.getElementState(5, "search"), "fox");
+    model.setElementState(5, "search", "  ");
+    assert.equal(bar.hidden, true);
+    assert.equal(findField(node).value, "");
+});
+
+test("the same search value again does not reopen a bar the reader closed", () => {
+    const { view, model } = build(richText({ markdown: fox, showFindBar: true }));
+    const node = root(view);
+    model.setElementState(5, "search", "fox");
+    node.fire("keydown", { key: "Escape" });
+    assert.equal(findBar(node).hidden, true, "Escape closes the bar");
+    model.setElementState(5, "search", "fox");
+    assert.equal(findBar(node).hidden, true);
+    model.setElementState(5, "search", "runs");
+    assert.equal(findBar(node).hidden, false, "a new query opens it");
+});
+
+test("an Escape that closes the bar is taken, so a popover around the document stays open; with the bar closed it is not", () => {
+    const { view, model } = build(richText({ markdown: fox, showFindBar: true }));
+    const node = root(view);
+    model.setElementState(5, "search", "fox");
+    assert.equal(node.fire("keydown", { key: "Escape" }).auiEscapeTaken, true);
+    assert.equal(findBar(node).hidden, true);
+    assert.notEqual(node.fire("keydown", { key: "Escape" }).auiEscapeTaken, true);
+});
+
+test("without showFindBar there is no bar and no find key, but states search still finds", () => {
+    const { view, model } = build(richText({ markdown: fox }));
+    const node = root(view);
+    assert.equal(findBar(node), null);
+    const event = node.fire("keydown", { key: "f", ...commandKey });
+    assert.equal(event.defaultPrevented, false, "Command-F is left to the page");
+    model.setElementState(5, "search", "fox");
+    assert.equal(model.getElementState(5, "search"), "fox");
+});
+
+test("the find keys open the bar, step through the matches and close it, but not in a disabled view", () => {
+    const { view, model } = build(richText({ markdown: fox, showFindBar: true }));
+    const node = root(view);
+    assert.equal(node.fire("keydown", { key: "f", ...commandKey }).defaultPrevented, true);
+    assert.equal(findBar(node).hidden, false);
+    model.setElementState(5, "search", "fox");
+    node.fire("keydown", { key: "g", ...commandKey });
+    assert.equal(textOf(findSummary(node)), "2 of 2");
+    node.fire("keydown", { key: "g", shiftKey: true, ...commandKey });
+    assert.equal(textOf(findSummary(node)), "1 of 2");
+
+    const disabled = build({ type: "VStack", id: 1, properties: { disabled: true },
+        children: [richText({ markdown: fox, showFindBar: true })] });
+    const inert = root(disabled.view);
+    assert.equal(inert.fire("keydown", { key: "f", ...commandKey }).defaultPrevented, false);
+    assert.equal(findBar(inert).hidden, true);
+    assert.ok(findField(inert).disabled === true || findField(inert).getAttribute("disabled") !== null, "the field is disabled");
+});
+
+test("a view enabled again gives the bar back its Next and Previous", () => {
+    const nextButton = (node) => find(node, (n) => n.tagName === "BUTTON" && /next/i.test(n.getAttribute?.("aria-label") ?? ""));
+    // Disabled at build, searched while disabled.
+    const first = build({ type: "VStack", id: 1, properties: { disabled: true },
+        children: [richText({ markdown: fox, showFindBar: true })] });
+    first.model.setElementState(5, "search", "fox");
+    assert.equal(nextButton(root(first.view)).disabled, true);
+    applyElementProperty(first.view, "disabled", false, makeLogger());
+    assert.equal(nextButton(root(first.view)).disabled, false);
+    // Enabled at build, disabled later, searched, enabled again.
+    const second = build({ type: "VStack", id: 1, children: [richText({ markdown: fox, showFindBar: true })] });
+    applyElementProperty(second.view, "disabled", true, makeLogger());
+    second.model.setElementState(5, "search", "fox");
+    assert.equal(nextButton(root(second.view)).disabled, true);
+    applyElementProperty(second.view, "disabled", false, makeLogger());
+    assert.equal(nextButton(root(second.view)).disabled, false);
+});
+
+test("a search state that is not a String is ignored with one warning", () => {
+    const { view, model, logger } = build(richText({ markdown: fox, showFindBar: true }));
+    model.setElementState(5, "search", 3);
+    model.setElementState(5, "search", 3);
+    assert.equal(logger.messages.filter((m) => m.message.includes("search state must be a String")).length, 1);
+    assert.equal(findBar(root(view)).hidden, true);
 });
 
 test("an image draws its alt text in a placeholder", () => {

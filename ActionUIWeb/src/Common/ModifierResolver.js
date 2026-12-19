@@ -378,6 +378,21 @@ export function syncDisabledControls(node, on) {
             delete control.auiDisabledByView;
         }
     }
+    // A view that keeps its own controls disabled by its own rules (an add-on: the RichText find bar disables Next
+    // with no match) is told, once the controls under it are settled, so it can apply those rules again.
+    const self = node.classList?.contains(DISABLED_OBSERVER) ? [node] : [];
+    for (const observer of [...self, ...(node.querySelectorAll?.(`.${DISABLED_OBSERVER}`) ?? [])]) {
+        for (const callback of observer._auiDisabledObservers ?? []) callback(isViewDisabled(observer));
+    }
+}
+
+const DISABLED_OBSERVER = "aui-disabled-observer";
+
+// Calls callback(disabled) each time a disabled state is applied to the node or a view above it, after the
+// controls under it were disabled or released. For add-ons (ActionUIAddOn.js).
+export function observeViewDisabled(node, callback) {
+    node.classList.add(DISABLED_OBSERVER);
+    (node._auiDisabledObservers ??= []).push(callback);
 }
 
 // A Link is an anchor, which has no disabled state: disabled, it is marked (aria-disabled and a class, which theme.css

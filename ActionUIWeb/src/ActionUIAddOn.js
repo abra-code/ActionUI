@@ -44,8 +44,10 @@ export { isOpenedURL, pageBaseURL } from "./Helpers/URLPolicy.js";
 /**
  * Disabled views. A view that builds new content after a disabled state was applied calls
  * syncDisabledControls(node, isViewDisabled(node)) on it, as content added later is not reached otherwise.
+ * A view that disables some of its controls by its own rules calls observeViewDisabled(node, (disabled) => ...)
+ * to apply them again after a disabled state above it changes: releasing a view releases only what it disabled.
  */
-export { syncDisabledControls, isViewDisabled } from "./Common/ModifierResolver.js";
+export { syncDisabledControls, isViewDisabled, observeViewDisabled } from "./Common/ModifierResolver.js";
 
 /** Whether the page draws the phone layout (the compact size class). */
 export { isCompactWidth } from "./Helpers/Modality.js";

@@ -48,3 +48,15 @@
     text-decoration: underline;
 }
 .aui-richtext .rt-link.aui-link.aui-link-disabled { cursor: default; }
+
+/* The find bar stays at the top of the scroller the document is in, so its field stays in view while the matches
+   scroll past: a focused field that scrolls away is brought back by the browser, which would undo the scroll to
+   the current match. */
+.aui-richtext > .rt-find-bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    /* The text that scrolls under it is blurred, as under the bar material on Apple. */
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+}
