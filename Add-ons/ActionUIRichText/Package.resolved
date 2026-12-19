@@ -1,13 +1,13 @@
 {
-  "originHash" : "a6899f21eb7e6885129344ec3a1dc1655dc2eb1c6d8e57670c7b617f309e5e25",
+  "originHash" : "b6c13811dfb5ebc6d48d302588702e7cf7e518f1851c9d7a237797c7f7b0d70f",
   "pins" : [
     {
       "identity" : "asyncimagecache",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/AsyncImageCache",
       "state" : {
-        "revision" : "407070573762ebfe615179b77066ce850fa2052b",
-        "version" : "0.2.6"
+        "revision" : "c170df2f8705ffff3d4aa1d4c6edaa56a3a195c3",
+        "version" : "0.2.8"
       }
     },
     {

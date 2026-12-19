@@ -34,7 +34,8 @@ let package = Package(
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
         // 0.2.0 is its first version with the GTK view.
-        .package(url: "https://github.com/abra-code/DiffView", from: "0.2.0"),
+        // 0.3.2 is the latest tag, the version every ActionUI package pins.
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.3.2"),
     ],
     targets: [
         .target(
@@ -104,7 +105,8 @@ let package = Package(
         .package(path: "../.."),   // the ActionUI package at the repo root
         // The standalone diff-viewer component in its own repo (github.com/abra-code),
         // consumed as a versioned release.
-        .package(url: "https://github.com/abra-code/DiffView", from: "0.2.0"),
+        // 0.3.2 is the latest tag, the version every ActionUI package pins.
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.3.2"),
     ],
     targets: [
         .target(

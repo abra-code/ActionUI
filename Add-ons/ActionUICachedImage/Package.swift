@@ -40,7 +40,8 @@ let package = Package(
         // 0.2.0 is its first version with the Linux port; 0.2.1 keeps local images out of the disk cache;
         // 0.2.3 refuses an image that declares too large a size; 0.2.6 caps each download (32 MB by
         // default, ImageStore.downloadByteLimit).
-        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.6"),
+        // 0.2.8 is the latest tag, the version every ActionUI package pins.
+        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
     ],
     targets: [
         .target(
@@ -77,7 +78,8 @@ let package = Package(
         // 0.2.7 is its first version with the Windows engine (WIC, WinHTTP, and a WinUI image source shared by every
         // element that shows the image). 0.2.8 changes Windows only (WinUI decodes an image without corners itself,
         // keeping one copy of its pixels instead of two); the Windows build pins it in its Package.resolved.
-        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.7"),
+        // 0.2.8 is the latest tag, the version every ActionUI package pins.
+        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
     ],
     targets: [
         .target(
@@ -112,7 +114,8 @@ let package = Package(
         // AsyncImageCache is consumed as a versioned release.
         // 0.2.3 refuses an image that declares too large a size; 0.2.6 caps each download (32 MB by
         // default, ImageStore.downloadByteLimit).
-        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.6"),
+        // 0.2.8 is the latest tag, the version every ActionUI package pins.
+        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
     ],
     targets: [
         .target(
