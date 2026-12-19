@@ -117,7 +117,9 @@ let package = Package(
         //
         // 0.6.5 requires AsyncImageCache 0.2.3, which refuses an image that declares too large a size, and
         // RichText 0.4.0.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.6.5"),
+        //
+        // 0.6.9 requires RichText 0.6.2, the version the RichText add-on requires, so both resolve one RichText.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.6.9"),
         // DO NOT COMMIT: local path dependency so an unreleased ChatView can be built
         // .package(path: "../../../ChatView"),
     ],

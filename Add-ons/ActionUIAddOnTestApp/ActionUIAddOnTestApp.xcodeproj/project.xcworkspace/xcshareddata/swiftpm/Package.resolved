@@ -1,5 +1,5 @@
 {
-  "originHash" : "2867020ed55d8355d2a2d89b96a14e831f3759f6858f8768ea1ee4bafb622960",
+  "originHash" : "05b9e5074a97c67155756908b5a41db6f3f1454765797eedc34f0d57ac063fe8",
   "pins" : [
     {
       "identity" : "asyncimagecache",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/ChatView",
       "state" : {
-        "revision" : "f3973c55ae65b03f6c345a9d81e5b892598c02da",
-        "version" : "0.6.8"
+        "revision" : "605429a28133ad100b72619541a8efae4beaca14",
+        "version" : "0.6.9"
       }
     },
     {
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/RichText",
       "state" : {
-        "revision" : "0238fb316074d973793400a24c7b2ec18c9b000d",
-        "version" : "0.6.0"
+        "revision" : "f73c815aa1c04b83684a38ac70b4b16185f6bc7a",
+        "version" : "0.6.2"
       }
     }
   ],

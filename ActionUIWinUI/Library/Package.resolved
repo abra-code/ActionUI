@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/RichText",
       "state" : {
-        "revision" : "0238fb316074d973793400a24c7b2ec18c9b000d",
-        "version" : "0.6.0"
+        "revision" : "f73c815aa1c04b83684a38ac70b4b16185f6bc7a",
+        "version" : "0.6.2"
       }
     }
   ],
