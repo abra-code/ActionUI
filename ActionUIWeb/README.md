@@ -274,9 +274,7 @@ space differently from SwiftUI's stacks:
   child of the VStack fills its height with content of its own); these still differ:
   - A List or a Table in a VStack of set height shares from 0 as SwiftUI's does; in a column
     whose height comes from its content (a NavigationStack or a tab's content, a Form Section) it
-    keeps its rows' height, where SwiftUI fills the rest of the pane. With padding the padding
-    comes on top of its share: an empty Table with the default padding beside a Color in 280 gets
-    156 and the Color 124, where SwiftUI gives 140 and 140 (`table-empty-padded-in-vstack`).
+    keeps its rows' height, where SwiftUI fills the rest of the pane.
 - **A stack shares as SwiftUI's only in a frame of fixed length.** SwiftUI offers a stack's
   children, least flexible first, an even share of what is left, each held between its smallest
   and largest size; flexbox starts from each child's own size. Where a child has a minimum and a

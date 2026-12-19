@@ -60,3 +60,27 @@ test("beside a Text, the Text and the filling views all start from the largest p
     for (const child of stack.children) assert.equal(child.style.getPropertyValue("--aui-pad-basis"), "60px");
     assert.match(css(), /\.aui-hstack\.aui-fill-share-w:not\(:where\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\) > \.aui-group > \[style\*="--aui-pad-basis"\] \{ flex-basis: var\(--aui-pad-basis\); \}/);
 });
+
+// Down a VStack (ModifierResolver.sharePaddedFillDown): measured on macOS 27 and iOS 27.2, an empty Table with the
+// default padding beside a Color in 280 gets 140 with its padding, the Color 140 (table-empty-padded-in-vstack); on
+// macOS 27 a Text, a Color padded by 20, a Color and a Color padded by 4 in 400 give each Color 128 after the Text's 16.
+test("filling views down a VStack beside a padded one all start from the largest padding", () => {
+    const column = build({ type: "VStack", id: 1, children: [{ type: "Text", id: 5, properties: { text: "Title" } },
+        color(2, { padding: 20 }), color(3), color(4, { padding: { top: 4 } })] });
+    assert.equal(column.children[0].style.getPropertyValue("--aui-pad-basis-h"), "", "a Text keeps its own height");
+    for (const child of [...column.children].slice(1)) assert.equal(child.style.getPropertyValue("--aui-pad-basis-h"), "40px");
+    // After the List rule and above it, with a percentage so a VStack with no set height keeps its content basis.
+    const sheet = css();
+    assert.ok(sheet.indexOf('.aui-vstack.aui-vstack > [style*="--aui-pad-basis-h"]') > sheet.indexOf(".aui-vstack > .aui-group > :is(.aui-list, .aui-table-scroll,"));
+    assert.match(sheet, /\.aui-vstack\.aui-vstack > \.aui-group > \[style\*="--aui-pad-basis-h"\]:not\(\.aui-scroll:not\(\.aui-scroll-horizontal\) \*\) \{ flex-basis: calc\(0% \+ var\(--aui-pad-basis-h\)\); \}/);
+    // A vertical ScrollView starts from the padding alone, with no content fallback that would grow the window.
+    assert.match(sheet, /\.aui-vstack\.aui-vstack > \.aui-group > :is\(\.aui-scroll-vertical, [^{]*\)\[style\*="--aui-pad-basis-h"\]:not\([^{]*\) \{ flex-basis: var\(--aui-pad-basis-h\); \}/);
+});
+
+test("down a VStack: without padding, beside a Spacer or a capped view, or across an HStack nothing changes", () => {
+    const none = (stack) => { for (const child of stack.children) assert.equal(child.style.getPropertyValue("--aui-pad-basis-h"), ""); };
+    none(build({ type: "VStack", id: 1, children: [color(2), color(3)] }));
+    none(build({ type: "VStack", id: 1, children: [color(2, { padding: 20 }), { type: "Spacer", id: 3 }, color(4)] }));
+    none(build({ type: "VStack", id: 1, children: [color(2, { padding: 20 }), color(3, { frame: { maxHeight: 50 } }), color(4)] }));
+    none(build({ type: "HStack", id: 1, children: [color(2, { padding: 20 }), color(3)] }));
+});

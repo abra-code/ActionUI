@@ -732,6 +732,18 @@
    basis falls back to the rows' height, where 0 left the List 2 points tall (its border; SwiftUI fills there). */
 .aui-vstack > :is(.aui-list, .aui-table-scroll, .aui-frame-box:where(:has(> :is(.aui-list, .aui-table-scroll)))).aui-expands-h:not(.aui-scroll:not(.aui-scroll-horizontal) *),
 .aui-vstack > .aui-group > :is(.aui-list, .aui-table-scroll, .aui-frame-box:where(:has(> :is(.aui-list, .aui-table-scroll)))).aui-expands-h:not(.aui-scroll:not(.aui-scroll-horizontal) *) { flex-basis: 0%; }
+/* Filling views beside a padded one start from the largest padding, so they share the height evenly with the padding
+   inside each share, as SwiftUI does (ModifierResolver.sharePaddedFillDown); the HStack rule above, down a VStack.
+   After the List and ScrollView rules and above them (the doubled class), so a padded List starts there too. A
+   percentage in the basis keeps the fallback of the List rule: in a VStack with no definite height the basis is the
+   content's height, not the padding. Not inside a vertical ScrollView, as above. */
+.aui-vstack.aui-vstack > [style*="--aui-pad-basis-h"]:not(.aui-scroll:not(.aui-scroll-horizontal) *),
+.aui-vstack.aui-vstack > .aui-group > [style*="--aui-pad-basis-h"]:not(.aui-scroll:not(.aui-scroll-horizontal) *) { flex-basis: calc(0% + var(--aui-pad-basis-h)); }
+/* A vertical ScrollView starts from the padding alone, as it starts from 0 above: with the percentage, a VStack with no
+   definite height gave it its content's length, and a long one pushed the stack and the window past the screen (150 rows
+   beside a padded Color made the page 2440 tall, where it was 874). */
+.aui-vstack.aui-vstack > :is(.aui-scroll-vertical, :is(.aui-frame-box, .aui-scroll-reader).aui-expands-h:where(:has(> .aui-scroll-vertical, > .aui-scroll-reader > .aui-scroll-vertical)))[style*="--aui-pad-basis-h"]:not(.aui-scroll:not(.aui-scroll-horizontal) *, :is(.aui-modal, .aui-popover-panel) *),
+.aui-vstack.aui-vstack > .aui-group > :is(.aui-scroll-vertical, :is(.aui-frame-box, .aui-scroll-reader).aui-expands-h:where(:has(> .aui-scroll-vertical, > .aui-scroll-reader > .aui-scroll-vertical)))[style*="--aui-pad-basis-h"]:not(.aui-scroll:not(.aui-scroll-horizontal) *, :is(.aui-modal, .aui-popover-panel) *) { flex-basis: var(--aui-pad-basis-h); }
 .aui-hstack > .aui-scroll-horizontal:not(.aui-scroll:not(.aui-scroll-vertical) *),
 .aui-hstack > .aui-group > .aui-scroll-horizontal:not(.aui-scroll:not(.aui-scroll-vertical) *) { flex-basis: 0; }
 .aui-scroll-vertical { display: flex; flex-direction: column; align-items: safe center; }

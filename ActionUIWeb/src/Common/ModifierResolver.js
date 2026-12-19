@@ -1011,6 +1011,12 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         // largest padding among them, which the even share then follows.
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
             && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node)) sharePaddedFill(node, extents, children);
+        // The same down a VStack (measured on macOS 27 and iOS 27.2: an empty Table with the default padding beside a
+        // Color in 280 gets 140 with its padding, the Color 140, table-empty-padded-in-vstack).
+        if (a === "h" && axis === StackAxis.Vertical) {
+            for (const child of children) child.style?.setProperty("--aui-pad-basis-h", "");
+            if (expands && !greedy) sharePaddedFillDown(children, extents);
+        }
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
             // A container that fills by type keeps the class markGreedy gave it: a pass that marked it for a filling
             // child takes it off first (beginPass), so a later pass with no such child marks it again.
@@ -1115,6 +1121,35 @@ function sharePaddedFill(node, extents, children) {
     const most = fills.reduce((largest, child) => Math.max(largest, framedHorizontalPadding(child)), 0);
     if (fills.length < 2 || most === 0) return;
     for (const child of fills) child.style?.setProperty("--aui-pad-basis", `${most}px`);
+}
+
+// The vertical padding a filling view holds in its frame boxes.
+function framedVerticalPadding(view) {
+    let total = 0;
+    for (let box = view; box?.classList?.contains("aui-frame-box"); box = box.auiBoxPass?.content) {
+        total += verticalPadding(box.auiBoxPass?.properties?.padding);
+    }
+    return total;
+}
+
+// A VStack child that fills the height as a view does, not as a Spacer (a Spacer, or a frame box or Group of Spacers).
+function fillsHeight(child) {
+    if (child.classList?.contains("aui-spacer") || child.classList?.contains("aui-spacer-leading")
+        || child.classList?.contains("aui-spacer-trailing")) return false;
+    const content = child.classList?.contains("aui-frame-box") ? child.auiBoxPass?.content : null;
+    return !(content && holdsSpacer(content));
+}
+
+// A VStack whose views fill the height (not a Spacer), have a fixed one or take their content's (a Text, sized first, as
+// SwiftUI sizes the least flexible view first), some filling views padded (markExpansion): each filling view gets the largest
+// padding as its flex basis (--aui-pad-basis-h, theme.css), so the even share of the rest comes out the same height for
+// each, padding included. Not with a capped view, which SwiftUI sizes between the two.
+function sharePaddedFillDown(children, extents) {
+    if (!extents.every((e, i) => e.kind === "fixed" || e.kind === "unknown" || (e.kind === "unbounded" && fillsHeight(children[i])))) return;
+    const fills = children.filter((child, i) => extents[i].kind === "unbounded");
+    const most = fills.reduce((largest, child) => Math.max(largest, framedVerticalPadding(child)), 0);
+    if (fills.length < 2 || most === 0) return;
+    for (const child of fills) child.style?.setProperty("--aui-pad-basis-h", `${most}px`);
 }
 
 function capByContent(node, a, extents, inset) {
