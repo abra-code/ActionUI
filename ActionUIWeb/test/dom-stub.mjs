@@ -133,6 +133,8 @@ export function makeElement(tag = "div") {
         // not what any caller means and would quietly pass a wrong assertion.
         getAttribute(key) {
             if (NODE_OWN_KEYS.has(key)) return null;
+            // A boolean attribute: present ("") when on, absent (null) when off, as in a browser.
+            if (key === "disabled") return el.disabled === true ? "" : null;
             const v = el[key];
             return v === undefined || typeof v === "function" ? null : v;
         },
@@ -166,6 +168,13 @@ export function makeElement(tag = "div") {
         remove() {
             const parent = el.parentNode;
             if (parent) { parent.children = parent.children.filter((n) => n !== el); el.parentNode = null; }
+        },
+        // Text nodes are children here too, so childNodes is the children list (the RichText image view).
+        get childNodes() { return el.children; },
+        removeChild(node) {
+            if (!el.children.includes(node)) throw new Error("removeChild: not a child");
+            detachNode(node);
+            return node;
         },
         addEventListener(name, fn) { (events[name] ||= new Set()).add(fn); },
         removeEventListener(name, fn) { events[name]?.delete(fn); },

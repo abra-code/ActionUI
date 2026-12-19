@@ -6,12 +6,13 @@ import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement, RichTextConstruction;
+let buildElementView, ActionUIModel, ActionUIElement, RichTextConstruction, documentBaseURL, pageBaseURL;
 
 before(async () => {
     installDom();
     await import("../src/ActionUI.js"); // registers every core view
-    ({ RichTextConstruction } = await import("../add-ons/ActionUIRichText/ActionUIRichText.js"));
+    ({ RichTextConstruction, documentBaseURL } = await import("../add-ons/ActionUIRichText/ActionUIRichText.js"));
+    ({ pageBaseURL } = await import("../src/ActionUIAddOn.js"));
     ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
     ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
     ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
@@ -175,6 +176,79 @@ test("hostile Markdown is drawn as text, never as markup", () => {
     assert.equal(find(node, isTag("SCRIPT")), null);
     assert.equal(find(node, isTag("IMG")), null);
     assert.match(textOf(node), /<script>alert\(1\)<\/script>/);
+});
+
+// The src of every <img> the document creates while `run` runs: an image is attached only once it has loaded,
+// which never happens here, so the request is seen where it starts.
+function requestedImages(run) {
+    const doc = globalThis.document;
+    const create = doc.createElement;
+    const sources = [];
+    doc.createElement = function (tag, ...rest) {
+        const node = create.call(this, tag, ...rest);
+        if (String(tag).toLowerCase() === "img") {
+            const set = node.setAttribute.bind(node);
+            node.setAttribute = (name, value) => {
+                if (name === "src") sources.push(value);
+                return set(name, value);
+            };
+        }
+        return node;
+    };
+    try {
+        return { result: run(), sources };
+    } finally {
+        doc.createElement = create;
+    }
+}
+
+const isHeld = (n) => typeof n.className === "string" && n.className.includes("rt-image-held");
+
+test("remoteImages never holds a remote image off and says why; automatic loads it", () => {
+    const markdown = "![a napping cat](https://example.com/cat.png)";
+    const never = requestedImages(() => root(build(richText({ markdown, remoteImages: "never" })).view));
+    assert.deepEqual(never.sources, [], "no request");
+    assert.match(textOf(find(never.result, isHeld)), /Not loaded from example\.com/);
+    const automatic = requestedImages(() => build(richText({ markdown })));
+    assert.deepEqual(automatic.sources, ["https://example.com/cat.png"]);
+});
+
+test("remoteImages on-click holds a remote image behind a button, and a click loads it, also after a redraw", () => {
+    const markdown = "![a napping cat](https://example.com/cat.png)";
+    const built = requestedImages(() => build(richText({ markdown, remoteImages: "on-click" })));
+    assert.deepEqual(built.sources, []);
+    const { view, model } = built.result;
+    const node = root(view);
+    const button = find(node, isTag("BUTTON"));
+    assert.ok(button, "the held image is a button");
+    assert.deepEqual(requestedImages(() => button.fire("click")).sources, ["https://example.com/cat.png"]);
+    const redraw = requestedImages(() => model.setElementValue(5, 0, markdown + "\n\nAgain."));
+    assert.deepEqual(redraw.sources, ["https://example.com/cat.png"], "released for the life of the view");
+    assert.equal(find(node, isTag("BUTTON")), null);
+});
+
+test("a held image takes no click in a disabled view", () => {
+    const { view } = build({ type: "VStack", id: 1, properties: { disabled: true },
+        children: [richText({ markdown: "![cat](https://example.com/cat.png)", remoteImages: "on-click" })] });
+    const button = find(root(view), isTag("BUTTON"));
+    assert.ok(button.disabled === true || button.getAttribute("disabled") !== null, "disabled");
+    assert.deepEqual(requestedImages(() => button.fire("click")).sources, []);
+});
+
+test("relative image paths resolve against baseURL, itself read against the page; without it they do not load", () => {
+    const markdown = "![logo](img/logo.png)";
+    const based = requestedImages(() => build(richText({ markdown, baseURL: "https://docs.example/guide/readme.md" })));
+    assert.deepEqual(based.sources, ["https://docs.example/guide/img/logo.png"]);
+    assert.deepEqual(requestedImages(() => build(richText({ markdown }))).sources, [], "no base: not loaded, as on Apple");
+    assert.equal(documentBaseURL("docs/readme.md")?.href, new URL("docs/readme.md", pageBaseURL()).href);
+    assert.equal(documentBaseURL(""), null);
+    // Only file:, http: and https: bases count, as on Apple: a data: base would make "#x" an image of its own bytes.
+    for (const odd of ["data:image/png;base64,AAAA", "javascript:alert(1)", "about:blank", "ftp://f.example/d/"]) {
+        assert.equal(documentBaseURL(odd), null, odd);
+    }
+    assert.equal(documentBaseURL("file:///docs/")?.href, "file:///docs/");
+    const viaData = requestedImages(() => build(richText({ markdown: "![x](#x)", baseURL: "data:image/png;base64,AAAA" })));
+    assert.deepEqual(viaData.sources, []);
 });
 
 test("an image draws its alt text in a placeholder", () => {

@@ -108,7 +108,7 @@ Without the import, an element of that type draws a placeholder and logs a warni
 
 The add-ons that ship here:
 
-- `add-ons/ActionUIRichText`: the `RichText` element (`Add-ons/ActionUIRichText/Schemas/RichText.json`), a whole Markdown document drawn as one selectable block with the RichText parser and DOM renderer (copies in `src/Helpers/Markdown/RichText`, written by `Scripts/sync-richtext-markdown.sh`). It links its own stylesheet on first use. Its value is the Markdown source; links follow the trust policy and a disabled view, and images draw their alt text in a placeholder for now. Fenced code is colored by its language (the theme system purple, red, blue and green), unless `syntaxHighlighting` is false. The find bar, `states.search` and image loading are not drawn yet.
+- `add-ons/ActionUIRichText`: the `RichText` element (`Add-ons/ActionUIRichText/Schemas/RichText.json`), a whole Markdown document drawn as one selectable block with the RichText parser and DOM renderer (copies in `src/Helpers/Markdown/RichText`, written by `Scripts/sync-richtext-markdown.sh`). It links its own stylesheet on first use. Its value is the Markdown source; links follow the trust policy and a disabled view. Images load as `remoteImages` says (a same-origin image counts as remote), relative paths are found against `baseURL` (read against the page), and a disabled view takes no click on a held image. Fenced code is colored by its language (the theme system purple, red, blue and green), unless `syntaxHighlighting` is false. The find bar and `states.search` are not drawn yet.
 
 ## Size classes: a Mac or an iPhone
 
