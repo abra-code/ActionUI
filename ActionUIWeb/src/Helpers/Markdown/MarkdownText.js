@@ -23,10 +23,9 @@ export function markdownRuns(markdown, isLink) {
     return runs;
 }
 
-// Fills `node` with the markdown: text, its styles as b, i, s and code elements, and each link as the
+// Fills `node` with the runs of markdownRuns: text, its styles as b, i, s and code elements, and each link as the
 // element `makeLink(url)` returns (null: the link text with no link).
-export function appendMarkdown(node, markdown, isLink, makeLink) {
-    const runs = markdownRuns(markdown, isLink);
+export function appendMarkdownRuns(node, runs, makeLink) {
     let start = 0;
     while (start < runs.length) {
         const url = runs[start].url;
