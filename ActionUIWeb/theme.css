@@ -424,6 +424,11 @@
     place-items: center; min-width: 0; min-height: 0;
 }
 .aui-frame-box > .aui-shape { place-self: stretch; }
+/* A corner radius or a clip shape clips the content of the view to its edge and corners (ModifierResolver clipToCorners).
+   Zero specificity, so a view that scrolls keeps scrolling: its own overflow (a class, as a phone List has, or inline, as
+   a ScrollView sets each axis) wins, and a scroll box clips to its corners already. Two classes, so clearing the
+   cornerRadius at run time leaves the clip of a clipShape. */
+:where(.aui-clip-corners, .aui-clip-shape) { overflow: hidden; }
 /* A view with a width cap of its own (ContentUnavailableView) takes the box's width up to it,
    centered. */
 .aui-frame-box > .aui-cap-width, .aui-zstack > .aui-cap-width, .aui-zstack > .aui-group > .aui-cap-width { width: 100%; }

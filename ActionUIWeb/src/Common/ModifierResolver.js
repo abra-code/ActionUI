@@ -494,14 +494,16 @@ const PROPERTY_APPLIERS = {
             node.closest?.(".aui-chrome-item")?.classList.toggle("aui-chrome-hidden", on);
         }
     },
+    // A box with a rounded clipShape keeps its radius, as it does when the view is built (applyBoxPaint applies the
+    // clipShape last); clearing the cornerRadius leaves the clip of the clipShape.
     cornerRadius: (node, value) => {
         for (const target of paintTargets(node)) {
             if (typeof value === "number") {
-                target.style.borderRadius = `${value}px`;
-                target.style.overflow = "hidden";
+                if (target.auiClipShapeRadius === undefined) target.style.borderRadius = `${value}px`;
+                clipToCorners(target, "aui-clip-corners");
             } else {
-                target.style.borderRadius = "";
-                target.style.overflow = "";
+                target.style.borderRadius = target.auiClipShapeRadius ?? "";
+                target.classList.remove("aui-clip-corners");
             }
         }
     },
@@ -1852,7 +1854,7 @@ function verticalPadding(padding) {
 function applyBoxPaint(target, properties, logger) {
     if (typeof properties.cornerRadius === "number") {
         target.style.borderRadius = `${properties.cornerRadius}px`;
-        clipToCorners(target);
+        clipToCorners(target, "aui-clip-corners");
     }
     applyClipShape(target, properties.clipShape);
     const background = resolveColor(properties.background, logger);
@@ -1869,7 +1871,7 @@ function applyBoxPaint(target, properties, logger) {
 function applyClipShape(target, shape) {
     let radius = null;
     if (shape === "rectangle") {
-        clipToCorners(target);
+        clipToCorners(target, "aui-clip-shape");
         return;
     } else if (shape === "capsule") radius = "9999px";
     else if (shape === "ellipse") radius = "50%";
@@ -1884,13 +1886,15 @@ function applyClipShape(target, shape) {
     }
     if (radius === null) return;
     target.style.borderRadius = radius;
-    clipToCorners(target);
+    target.auiClipShapeRadius = radius;
+    clipToCorners(target, "aui-clip-shape");
 }
 
-// Clips the content of the target to its edge and corners. A view that scrolls (a ScrollView sets its overflow on each
-// axis) clips to them already, and overflow hidden would stop it scrolling.
-function clipToCorners(target) {
-    if (!target.style.overflowX && !target.style.overflowY) target.style.overflow = "hidden";
+// Clips the content of the target to its edge and corners, with a class (theme.css) whose overflow hidden yields to
+// any overflow of the view: a view that scrolls (a ScrollView sets its overflow on each axis inline, a phone List by
+// its class) clips to them already, and an inline overflow hidden would stop it scrolling.
+function clipToCorners(target, className) {
+    target.classList.add(className);
 }
 
 // border (ModifierParsing.border): a line of the color (black when none is named) and width (1 when none is given),

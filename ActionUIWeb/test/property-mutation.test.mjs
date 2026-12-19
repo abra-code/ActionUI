@@ -26,7 +26,8 @@ test("opacity / hidden / cornerRadius / help set the right styles, hidden bidire
 
     applyElementProperty(n, "cornerRadius", 8, logger);
     assert.equal(n.style.borderRadius, "8px");
-    assert.equal(n.style.overflow, "hidden");
+    assert.ok(n.classList.contains("aui-clip-corners"), "clipped by the theme class, not an inline overflow");
+    assert.ok(!n.style.overflow);
 
     applyElementProperty(n, "help", "hi", logger);
     assert.equal(n.title, "hi");
