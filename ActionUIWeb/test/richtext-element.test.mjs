@@ -127,6 +127,24 @@ test("baseFontSize sets the body size of the document", () => {
     assert.equal(node.style["--rt-body-size"], "15px");
 });
 
+test("fenced code is colored by its language unless syntaxHighlighting is false", () => {
+    const markdown = "```swift\nlet x = 1 // one\n```";
+    const kinds = (properties) => {
+        const found = [];
+        const walk = (node) => {
+            for (const name of node.className?.split(/\s+/) ?? []) {
+                if (name.startsWith("rt-syntax-")) found.push(name);
+            }
+            for (const child of node.children ?? []) walk(child);
+        };
+        walk(root(build(richText(properties)).view));
+        return found;
+    };
+    assert.deepEqual(kinds({ markdown }), ["rt-syntax-keyword", "rt-syntax-number", "rt-syntax-comment"]);
+    assert.deepEqual(kinds({ markdown, syntaxHighlighting: true }), ["rt-syntax-keyword", "rt-syntax-number", "rt-syntax-comment"]);
+    assert.deepEqual(kinds({ markdown, syntaxHighlighting: false }), []);
+});
+
 test("a link opens through the trust policy, as a Link does", () => {
     const node = root(build(richText({ markdown: "[site](https://example.com/a) and [mail](mailto:a@b.c)" })).view);
     const link = find(node, isTag("A"));

@@ -9,6 +9,11 @@
     --rt-secondary: var(--aui-foreground-secondary);
     --rt-separator: var(--aui-separator);
     --rt-code-fill: var(--aui-fill-tertiary);
+    /* Code is colored with the theme system purple, red, blue and green, as Apple colors it. */
+    --rt-syntax-keyword: var(--aui-color-purple);
+    --rt-syntax-string: var(--aui-color-red);
+    --rt-syntax-number: var(--aui-color-blue);
+    --rt-syntax-comment: var(--aui-color-green);
     /* Headings keep their text style sizes whatever baseFontSize is, as on Apple. */
     --rt-h1-size: var(--aui-font-size-title);
     --rt-h2-size: var(--aui-font-size-title2);

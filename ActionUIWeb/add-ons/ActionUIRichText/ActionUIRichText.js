@@ -7,6 +7,7 @@
 // The document is parsed by the RichText parser and drawn by the RichText DOM renderer (copies in
 // src/Helpers/Markdown/RichText, written by Scripts/sync-richtext-markdown.sh), with createElement and textContent
 // only. Links open as a Link opens: the trust policy decides, and a disabled view around the document stops them.
+// Fenced code is colored by its language unless syntaxHighlighting is false, as on Apple.
 // Images draw their alt text in a placeholder. On first use the element links its stylesheet
 // (ActionUIRichText.css beside this file), so the page needs no stylesheet of its own.
 //
@@ -76,7 +77,8 @@ function buildView(element, properties, ctx) {
         return link;
     };
     const render = (source) => {
-        node.replaceChildren(renderDocument(parseMarkdown(source.length > 0 ? source : seed), { document: doc, makeLink }));
+        node.replaceChildren(renderDocument(parseMarkdown(source.length > 0 ? source : seed),
+            { document: doc, makeLink, syntaxHighlighting: properties.syntaxHighlighting !== false }));
         // Links drawn after a disabled state was applied are not reached by it otherwise.
         syncDisabledControls(node, isViewDisabled(node));
     };
