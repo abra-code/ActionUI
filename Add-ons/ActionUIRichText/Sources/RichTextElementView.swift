@@ -44,7 +44,7 @@ struct RichTextElementView: View {
         let document = cache.view(markdown: markdown, baseURL: baseURL, theme: theme, model: model) { path in
             ActionUIModel.shared.readsLocalFile(path, windowUUID: windowUUID, viewID: viewID, model: model)
         }.widthBehavior(behavior)
-            .remoteImages(remoteImages).find(find)
+            .remoteImages(remoteImages).scrollsToCurrentMatch().find(find)
         Group {
             if showsFindBar {
                 document.richTextFindBar(find)
