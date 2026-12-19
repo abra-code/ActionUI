@@ -118,7 +118,7 @@
        "y": 2.0            // Optional: Double for y-offset
      },
      "border": {           // Optional: Dictionary for border styling
-       "color": "blue",   // Optional: SwiftUI color or hex, defaults to black
+       "color": "blue",   // Optional: SwiftUI color, hex or semantic style ("separator"), defaults to black
        "width": 1.0       // Optional: Double for border width, defaults to 1.0
      },
      "buttonStyle": "plain", // Optional: button style, applicable to different view types

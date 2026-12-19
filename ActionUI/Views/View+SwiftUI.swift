@@ -360,9 +360,11 @@ extension View: ActionUISwiftUIRenderer {
             modifiedView = modifiedView.zIndex(zIndex)
         }
 
+        // A border takes a shape style, as SwiftUI's .border does: "separator" is the separator line, a plain color
+        // reads as before. No color, or one that resolves to nothing, is black.
         if let border = mods.border {
-            let color = ColorHelper.resolveColor(border.color) ?? .black
-            modifiedView = modifiedView.border(color, width: border.width)
+            let style: any ShapeStyle = border.color.flatMap(ColorHelper.resolveShapeStyle) ?? SwiftUI.Color.black
+            modifiedView = modifiedView.border(style, width: border.width)
         }
 
         // Apply overlay modifier
