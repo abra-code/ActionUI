@@ -27,9 +27,9 @@ const text = (properties) => build({ type: "Text", id: 1, properties: { text: "A
 
 test("a clip shape rounds the view as SwiftUI clips it", () => {
     assert.equal(text({ clipShape: "capsule" }).node.style.borderRadius, "9999px");
-    assert.equal(text({ clipShape: "capsule" }).node.style.overflow, "hidden");
+    assert.ok(text({ clipShape: "capsule" }).node.classList.contains("aui-clip-shape"));
     assert.equal(text({ clipShape: "ellipse" }).node.style.borderRadius, "50%");
-    assert.equal(text({ clipShape: "rectangle" }).node.style.overflow, "hidden");
+    assert.ok(text({ clipShape: "rectangle" }).node.classList.contains("aui-clip-shape"));
     assert.equal(text({ clipShape: { type: "roundedRectangle", cornerRadius: 20 } }).node.style.borderRadius, "20px");
     assert.equal(text({ clipShape: { type: "roundedRectangle", cornerRadiusX: 24, cornerRadiusY: 8 } }).node.style.borderRadius, "24px / 8px");
     assert.equal(text({ clipShape: "circle" }).node.style.clipPath, "circle(closest-side)");
@@ -38,7 +38,7 @@ test("a clip shape rounds the view as SwiftUI clips it", () => {
 test("a rectangle clip keeps the corner radius, as SwiftUI clips a rounded view to its rectangle", () => {
     const { node } = text({ cornerRadius: 12, clipShape: "rectangle" });
     assert.equal(node.style.borderRadius, "12px");
-    assert.equal(node.style.overflow, "hidden");
+    assert.ok(node.classList.contains("aui-clip-shape"));
 });
 
 test("a clip shape on a ScrollView keeps it scrolling", () => {
@@ -47,6 +47,35 @@ test("a clip shape on a ScrollView keeps it scrolling", () => {
     assert.equal(node.style.borderRadius, "9999px");
     assert.equal(node.style.overflowY, "auto");
     assert.ok(!node.style.overflow, "no overflow hidden over the scrolling axis");
+});
+
+test("a corner radius set at run time on a ScrollView keeps it scrolling", async () => {
+    const { applyElementProperty } = await import("../src/Common/ModifierResolver.js");
+    const { node, logger } = build({ type: "ScrollView", id: 1, children: [{ type: "Text", id: 2, properties: { text: "A" } }] });
+    applyElementProperty(node, "cornerRadius", 8, logger);
+    assert.equal(node.style.borderRadius, "8px");
+    assert.equal(node.style.overflowY, "auto");
+    assert.ok(!node.style.overflow, "the overflow shorthand would reset both axes and stop the scrolling");
+    applyElementProperty(node, "cornerRadius", null, logger);
+    assert.equal(node.style.overflowY, "auto", "clearing it keeps the scrolling too");
+    assert.ok(!node.classList.contains("aui-clip-corners"));
+});
+
+test("a run-time corner radius leaves a rounded clip shape as it is", async () => {
+    const { applyElementProperty } = await import("../src/Common/ModifierResolver.js");
+    const { node, logger } = text({ clipShape: "capsule" });
+    applyElementProperty(node, "cornerRadius", 4, logger);
+    assert.equal(node.style.borderRadius, "9999px", "the clip shape keeps its radius, as when the view is built");
+    applyElementProperty(node, "cornerRadius", null, logger);
+    assert.equal(node.style.borderRadius, "9999px", "the capsule radius comes back");
+    assert.ok(node.classList.contains("aui-clip-shape"), "and its clip stays");
+});
+
+test("the clip class yields to the overflow of a view that scrolls", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    assert.match(css, /\n:where\(\.aui-clip-corners, \.aui-clip-shape\)\s*\{\s*overflow:\s*hidden;?\s*\}/,
+        "zero specificity: a phone List keeps its overflow-y auto under a corner radius");
 });
 
 test("an unknown clip shape clips nothing", () => {

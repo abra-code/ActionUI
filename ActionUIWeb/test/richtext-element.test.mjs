@@ -369,3 +369,20 @@ test("an image draws its alt text in a placeholder", () => {
     assert.ok(placeholder);
     assert.equal(placeholder.getAttribute("aria-label"), "a napping cat");
 });
+
+test("Command-A in the element selects within it, not the page; the element can take the focus", () => {
+    const { view } = build(richText({ markdown: fox }));
+    const node = root(view);
+    assert.equal(node.tabIndex, -1);
+    const selected = [];
+    const saved = globalThis.getSelection;
+    globalThis.getSelection = () => ({ selectAllChildren: (n) => selected.push(n) });
+    try {
+        const event = node.fire("keydown", { key: "a", ...commandKey });
+        assert.equal(event.defaultPrevented, true);
+        assert.equal(selected.length, 1);
+        assert.ok(selected[0] === node || find(node, (n) => n === selected[0]), "the selection stays inside the element");
+    } finally {
+        globalThis.getSelection = saved;
+    }
+});

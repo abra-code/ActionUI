@@ -12,8 +12,11 @@
 // with relative paths found against baseURL, itself resolved against the page. Find: states["search"] paints every
 // match of a query and scrolls to the current one; with showFindBar a find bar sits above the document, and
 // Command-F (Control-F off a Mac), Command-G, Shift-Command-G and Escape act while the focus is in the element, as
-// on Apple, Linux and Windows. On first use the element links its stylesheet
-// (ActionUIRichText.css beside this file), so the page needs no stylesheet of its own.
+// on Apple, Linux and Windows. Command-A (Control-A off a Mac) while the focus is in the element selects the
+// document alone, as in a text view, and a copy of the whole document puts its HTML with inline styles on the
+// clipboard (a table keeps its borders in Notes, Mail or Word), every image with its URL, also one the view holds
+// back, as on the other platforms. A copy of part of the document is the browser's own. On first use the element
+// links its stylesheet (ActionUIRichText.css beside this file), so the page needs no stylesheet of its own.
 //
 // Value: the Markdown source. setElementValue draws the document again; an empty value draws the markdown property,
 // as on Apple. Before any set, getElementValue returns the markdown property, as on Android (Apple returns "", as its
@@ -32,6 +35,8 @@ import { resolvingImageURLs } from "../../src/Helpers/Markdown/RichText/RichText
 import { RichTextFindController } from "../../src/Helpers/Markdown/RichText/RichTextFindController.js";
 import { RichTextFindHighlighter } from "../../src/Helpers/Markdown/RichText/RichTextFindHighlighter.js";
 import { RichTextFindBar, attachFindKeys } from "../../src/Helpers/Markdown/RichText/RichTextFindBar.js";
+import { attachSelectAllKey } from "../../src/Helpers/Markdown/RichText/RichTextSelectAll.js";
+import { attachDocumentCopy } from "../../src/Helpers/Markdown/RichText/RichTextDocumentCopy.js";
 
 const WIDTH_BEHAVIORS = new Set(["fill", "hug"]);
 // The remoteImages values of the schema, and the RichText modes they name.
@@ -121,9 +126,11 @@ function buildView(element, properties, ctx) {
         onChange: () => highlighter?.documentChanged(),
     });
     const base = documentBaseURL(properties.baseURL);
+    let drawnBlocks = [];
     const render = (source) => {
         const blocks = parseMarkdown(source.length > 0 ? source : seed);
-        body.replaceChildren(renderDocument(base ? resolvingImageURLs(blocks, base) : blocks,
+        drawnBlocks = base ? resolvingImageURLs(blocks, base) : blocks;
+        body.replaceChildren(renderDocument(drawnBlocks,
             { document: doc, makeLink, makeImage, syntaxHighlighting: properties.syntaxHighlighting !== false }));
         highlighter?.documentChanged();
         // Links drawn after a disabled state was applied are not reached by it otherwise.
@@ -131,6 +138,9 @@ function buildView(element, properties, ctx) {
     };
     let value = seed;
     render(value);
+    // Select all and the whole-document copy, as a text view on Apple.
+    attachSelectAllKey(node, { target: () => body.firstElementChild });
+    attachDocumentCopy(node, { blocks: () => drawnBlocks, target: () => body.firstElementChild });
     const showsFindBar = properties.showFindBar === true;
     let barElement = null;
     // The bar is pinned to the top of the scroller (ActionUIRichText.css): a match is scrolled below it, not under it.

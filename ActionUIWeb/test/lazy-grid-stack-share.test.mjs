@@ -83,3 +83,50 @@ test("the share is the grid's flex basis, not in a ScrollView along the stack", 
     assert.match(css, /\.aui-hstack > \.aui-lazyvgrid\[style\*="--aui-lazygrid-share"\]:not\(:where\(\.aui-scroll:not\(\.aui-scroll-vertical\) \*\)\),/);
     assert.match(css, /\{ flex: 0 1 var\(--aui-lazygrid-share\); \}/);
 });
+
+// An HStack holding a grid, nested in an HStack in a frame of fixed width, takes only what its views take
+// (ModifierResolver.placeNestedLazyGridStacks; measured on macOS and iOS: hstack-nested-leaves-room-to-sibling,
+// hstack-nested-takes-less-than-share).
+const filling = (id) => ({ type: "Color", id, properties: { color: "red", frame: { height: 20 } } });
+const nestedIn = (box) => {
+    const outer = [...box.children].find((child) => child.classList.contains("aui-hstack"));
+    const inner = [...outer.children].find((child) => child.classList.contains("aui-hstack"));
+    return { outer, inner, grid: gridIn(inner) };
+};
+
+test("a nested stack holding a grid takes its views' length, computed from the frame, beside a filling view", () => {
+    const box = build({ type: "HStack", id: 1, properties: { frame: { width: 400, height: 100 } }, children: [
+        { type: "HStack", id: 2, children: [capped(3), grid(4)] }, filling(5)] });
+    assert.ok(box.classList.contains("aui-box-fixed-w"));
+    const { inner, grid: g } = nestedIn(box);
+    // Offered (400 - 8) / 2; the grid's share of that (196 - 8) / 2 = 94; the capped Color min(50, 94); 152 in all.
+    const offered = "((100cqw - 8px) / 2)";
+    const gridShare = `((${offered} - 8px) / 2)`;
+    assert.equal(g.style.getPropertyValue("--aui-nested-grid-share"), `calc${gridShare}`);
+    assert.equal(inner.style.getPropertyValue("--aui-nested-grid-stack"), `calc(8px + min(50px, ${gridShare}) + ${gridShare})`);
+});
+
+test("a nested stack holding a grid beside a fixed view is offered what the fixed view leaves", () => {
+    const box = build({ type: "HStack", id: 1, properties: { frame: { width: 400, height: 100 } }, children: [
+        { type: "HStack", id: 2, children: [capped(3), grid(4), capped(5)] }, fixed(6)] });
+    const { grid: g } = nestedIn(box);
+    // Offered 400 - 8 - 50 = 342; the grid's share (342 - 16) / 3.
+    assert.equal(g.style.getPropertyValue("--aui-nested-grid-share"), "calc((((100cqw - 58px) / 1) - 16px) / 3)");
+});
+
+test("a nested stack holding a grid is not sized beside a Spacer or a Text", () => {
+    for (const sibling of [{ type: "Spacer", id: 5 }, { type: "Text", id: 5, properties: { text: "Hello" } }]) {
+        const box = build({ type: "HStack", id: 1, properties: { frame: { width: 400, height: 100 } }, children: [
+            { type: "HStack", id: 2, children: [capped(3), grid(4)] }, sibling] });
+        const { inner, grid: g } = nestedIn(box);
+        assert.equal(inner.style.getPropertyValue("--aui-nested-grid-stack"), "", sibling.type);
+        assert.equal(g.style.getPropertyValue("--aui-nested-grid-share"), "", sibling.type);
+    }
+});
+
+test("the theme sizes a nested grid stack only in a frame of fixed width, the outer stack its container", () => {
+    const css = readFileSync(fileURLToPath(new URL("../theme.css", import.meta.url)), "utf8");
+    assert.match(css, /\.aui-frame-box\.aui-box-fixed-w > \.aui-hstack:has\(> \[style\*="--aui-nested-grid-stack"\]\) \{ container-type: inline-size; \}/);
+    assert.match(css, /\.aui-box-fixed-w > \.aui-hstack > \.aui-hstack\[style\*="--aui-nested-grid-stack"\] \{ flex: 0 0 var\(--aui-nested-grid-stack\); \}/);
+    assert.match(css, /> \.aui-lazyvgrid\[style\*="--aui-nested-grid-share"\] \{ flex: 0 1 var\(--aui-nested-grid-share\); \}/);
+});

@@ -274,9 +274,7 @@ space differently from SwiftUI's stacks:
   child of the VStack fills its height with content of its own); these still differ:
   - A List or a Table in a VStack of set height shares from 0 as SwiftUI's does; in a column
     whose height comes from its content (a NavigationStack or a tab's content, a Form Section) it
-    keeps its rows' height, where SwiftUI fills the rest of the pane. With padding the padding
-    comes on top of its share: an empty Table with the default padding beside a Color in 280 gets
-    156 and the Color 124, where SwiftUI gives 140 and 140 (`table-empty-padded-in-vstack`).
+    keeps its rows' height, where SwiftUI fills the rest of the pane.
 - **A stack shares as SwiftUI's only in a frame of fixed length.** SwiftUI offers a stack's
   children, least flexible first, an even share of what is left, each held between its smallest
   and largest size; flexbox starts from each child's own size. Where a child has a minimum and a
@@ -312,8 +310,10 @@ space differently from SwiftUI's stacks:
 - **A Button or a Menu fills the width it is offered.** A bordered Button or a Menu whose title
   does not fit truncates it on one line, as on macOS, but fills all the width it is offered, where
   macOS insets its bezel by a few points (150 of 150, macOS 145; 200 of a Form's 200, macOS 195).
-  Squeezed side by side, they share the row by their titles' length, where SwiftUI shares it
-  evenly (two long Menus in an HStack 300 wide: 150 and 114, macOS 146 and 146, `menu-in-content-capped-stack`). A stack holding
+  Squeezed side by side, they share the row evenly, as in SwiftUI, but a truncated Button keeps
+  its whole share where macOS narrows it to its cut title (two long Buttons in 200: 96 and 96,
+  macOS 103 and 88), and in a stack held to its content's width the row is that width (two long
+  Menus in an HStack in 300: 132 and 132, macOS 146 and 146, `menu-in-content-capped-stack`). A stack holding
   one is held to the room it is offered, so a rigid sibling wider than the room no longer pushes
   it out as in SwiftUI (`button-beside-rigid-frame-wider-than-room`).
 - **A header-less Section's modifiers apply to it as a whole.** A Group's padding and frame

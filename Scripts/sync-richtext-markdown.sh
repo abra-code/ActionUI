@@ -54,7 +54,7 @@ fi
 
 swift_files="Markdown/RichTextMarkdownParser.swift Markdown/RichTextAutolinker.swift Model/RichTextModel.swift"
 kotlin_files="markdown/RichTextMarkdownParser.kt markdown/RichTextAutolinker.kt model/RichTextModel.kt RichTextHelpers.kt"
-web_files="markdown/RichTextMarkdownParser.js markdown/RichTextAutolinker.js model/RichTextModel.js RichTextHelpers.js RichTextURLPolicy.js rendering/RichTextDOMRenderer.js rendering/RichTextSyntaxTokenizer.js rendering/RichTextImages.js rendering/RichTextImagePlaceholder.js model/RichTextDocumentBaseURL.js find/RichTextFindController.js find/RichTextFindHighlighter.js find/RichTextFindBar.js search/RichTextSearch.js search/RichTextPlainText.js"
+web_files="markdown/RichTextMarkdownParser.js markdown/RichTextAutolinker.js model/RichTextModel.js RichTextHelpers.js RichTextURLPolicy.js rendering/RichTextDOMRenderer.js rendering/RichTextSyntaxTokenizer.js rendering/RichTextImages.js rendering/RichTextImagePlaceholder.js model/RichTextDocumentBaseURL.js find/RichTextFindController.js find/RichTextFindHighlighter.js find/RichTextFindBar.js search/RichTextSearch.js search/RichTextPlainText.js serialization/RichTextHTMLSerializer.js RichTextSelectAll.js RichTextDocumentCopy.js"
 css_files="richtext.css"
 
 # The web and CSS copies share one folder, so their file names must differ.

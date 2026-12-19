@@ -108,7 +108,7 @@ test("opacity / hidden / cornerRadius / colors / help", () => {
     assert.ok(!hid.style.display, "hidden never collapses the box - the space is reserved (Apple parity)");
     const cr = applied({ cornerRadius: 6 }).node;
     assert.equal(cr.style.borderRadius, "6px");
-    assert.equal(cr.style.overflow, "hidden");
+    assert.ok(cr.classList.contains("aui-clip-corners"));
     assert.match(applied({ foregroundStyle: "blue" }).node.style.color, /var\(--aui-color-blue\)/);
     assert.match(applied({ background: "green" }).node.style.backgroundColor, /var\(--aui-color-green\)/);
     assert.equal(applied({ help: "tip" }).node.title, "tip");

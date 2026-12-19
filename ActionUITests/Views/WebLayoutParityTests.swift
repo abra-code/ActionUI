@@ -106,11 +106,10 @@ final class WebLayoutParityTests: XCTestCase {
     /// match fails the test until it is removed here. ActionUIWeb/README.md describes them for
     /// users ("Known layout differences from SwiftUI"). The causes, found with this test:
     /// - capped: a padded Button in a stack held to its content's width keeps its padded box at the stack's cap, the Button spilling out of it, where SwiftUI widens the box to the Button
-    /// - controls: a bordered Button or a Menu fills the width it is offered where macOS insets its bezel (145 of 150, 195 of a Form's 200), and squeezed side by side they share by their titles' length (flexbox shrink) where SwiftUI shares evenly
+    /// - controls: a bordered Button or a Menu fills the width it is offered where macOS insets its bezel (145 of 150, 195 of a Form's 200), and squeezed side by side they share evenly as in SwiftUI, but a truncated Button keeps its whole share where macOS narrows it to its cut title, and a row of them in a stack held to its content's width is that width, where macOS gives it the whole room
     /// - form: a Form's label column holds only its rows' own titles, where macOS also lines up a titled control nested in a row (averaged over a VStack), and macOS gives the titles more beside a wider content minimum
-    /// - lazygrid: a lazy grid keeps its even share of a stack, as SwiftUI's does, only directly in the stack; nested in a stack sized by its share it takes what is left, and beside a rigid view that overflows SwiftUI lays its columns out for different lengths
+    /// - lazygrid: beside a rigid view that overflows the stack, SwiftUI lays a lazy grid's columns out for different lengths and squeezes the rigid view; the web keeps both columns even and the rigid view whole
     /// - overflow: a stack holding a Button or a Menu is held to its room, so a rigid sibling wider than the room no longer pushes it out as SwiftUI's does (a 520-wide Color in 400)
-    /// - minimum: an expanding child's minimum is added to its share of the remainder (CSS flex-basis auto) instead of being sized first; basis 0 would do that but collapses a greedy child (a List with padding) to nothing in a stack sized by its content
     /// - recording: not a web difference: the macOS recording has no frames for Colors inside a List (its capture does not draw a List's rows), so the web's rows have nothing to match; such a fixture is for iOS (Android checks it)
     private static let knownDifferences: [String: String] = [
         "button-beside-rigid-frame-wider-than-room": "overflow",
@@ -122,17 +121,13 @@ final class WebLayoutParityTests: XCTestCase {
         "form-long-title-wider-content-row": "form",
         "form-nested-title-in-hstack": "form",
         "form-nested-titles-average": "form",
-        "hstack-nested-leaves-room-to-sibling": "lazygrid",
-        "hstack-nested-takes-less-than-share": "lazygrid",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "menu-and-button-in-narrow-form": "controls",
         "menu-in-content-capped-stack": "controls",
-        "table-empty-padded-in-vstack": "minimum",
     ]
 
     /// Fixtures the phone layout (the compact size class) does not match yet, against the iOS recordings, with the causes.
     /// A fixture that starts to match fails the test until it is removed here. The causes, found with this test:
-    /// - minimum: a padded view that fills shares a row from its padding, so it gets the padding on top of an even share (a padded empty Table 156 of 280 in a VStack, where iOS gives 140; across an HStack the padding is now inside the share), as an expanding child's minimum on the desktop
     /// - form: a Form 250 wide gives a filling row 186 on iOS (8 more than its 36-point insets leave), the web 178
     /// - lazygrid: as on desktop (knownDifferences)
     /// - squeeze: six long Button titles in a column 400 tall need more than it has; SwiftUI shortens two of them (to two lines with an ellipsis) to fit, the web lets the column overflow
@@ -140,11 +135,8 @@ final class WebLayoutParityTests: XCTestCase {
     private static let compactKnownDifferences: [String: String] = [
         "button-long-titles-in-narrow-column": "squeeze",
         "form-filling-row": "form",
-        "hstack-nested-leaves-room-to-sibling": "lazygrid",
-        "hstack-nested-takes-less-than-share": "lazygrid",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "menu-and-button-in-narrow-form": "decorated",
-        "table-empty-padded-in-vstack": "minimum",
     ]
 
     /// The LayoutParity folder: this file is ActionUITests/Views/WebLayoutParityTests.swift.

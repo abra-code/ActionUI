@@ -100,3 +100,17 @@ test("a markdown link to a script URL gets no href", () => {
     }
     assert.equal(anchors, 3);
 });
+
+test("a built markdown Text seeds the string it shows, parsed once for both; initialValue alone parses it too", async () => {
+    const logger = makeLogger();
+    const model = new ActionUIModel("", logger);
+    model.dispatchAction = () => {};
+    const raw = { type: "Text", id: 3, properties: { markdown: "A **bold** [link](https://example.com)\n\nnext" } };
+    const element = ActionUIElement.fromObject(raw, logger);
+    const ctx = { model, windowUUID: "", logger, build: (child) => buildElementView(child, ctx) };
+    buildElementView(element, ctx);
+    assert.equal(model.values.get(3), "A bold linknext", "the seeded value");
+    const { getConstruction } = await import("../src/Common/ActionUIRegistry.js");
+    // Without a build there is nothing left behind, so it parses.
+    assert.equal(getConstruction("Text").initialValue(ActionUIElement.fromObject(raw, logger), raw.properties), "A bold linknext");
+});

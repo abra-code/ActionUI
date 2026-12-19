@@ -494,14 +494,16 @@ const PROPERTY_APPLIERS = {
             node.closest?.(".aui-chrome-item")?.classList.toggle("aui-chrome-hidden", on);
         }
     },
+    // A box with a rounded clipShape keeps its radius, as it does when the view is built (applyBoxPaint applies the
+    // clipShape last); clearing the cornerRadius leaves the clip of the clipShape.
     cornerRadius: (node, value) => {
         for (const target of paintTargets(node)) {
             if (typeof value === "number") {
-                target.style.borderRadius = `${value}px`;
-                target.style.overflow = "hidden";
+                if (target.auiClipShapeRadius === undefined) target.style.borderRadius = `${value}px`;
+                clipToCorners(target, "aui-clip-corners");
             } else {
-                target.style.borderRadius = "";
-                target.style.overflow = "";
+                target.style.borderRadius = target.auiClipShapeRadius ?? "";
+                target.classList.remove("aui-clip-corners");
             }
         }
     },
@@ -909,6 +911,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     // 50-wide trailing inset is 342 of 400).
     if (!zstack && !node.classList.contains("aui-safe-area-inset")) placeLazyGridShares(node, axis, children);
     if (!zstack && !node.classList.contains("aui-safe-area-inset")) placeStackShares(node, axis, children);
+    if (!zstack && !node.classList.contains("aui-safe-area-inset")) placeNestedLazyGridStacks(node, axis, children);
     let width = false;
     let height = false;
     for (const child of children) {
@@ -981,6 +984,9 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
                 child.style?.setProperty("--aui-pad-basis", "");
             }
         }
+        // A row of Buttons and Menus that keep their titles on one line, with nothing else but Spacers: theme.css shares
+        // it evenly on a desktop, as SwiftUI offers each the same width (aui-control-row).
+        if (a === "w" && axis === StackAxis.Horizontal && rowOfOneLineControls(children)) markClass(node, "aui-control-row");
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
             && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node)
             && extents.some((e) => e.kind === "cap")
@@ -1009,6 +1015,12 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
         // largest padding among them, which the even share then follows.
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
             && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node)) sharePaddedFill(node, extents, children);
+        // The same down a VStack (measured on macOS 27 and iOS 27.2: an empty Table with the default padding beside a
+        // Color in 280 gets 140 with its padding, the Color 140, table-empty-padded-in-vstack).
+        if (a === "h" && axis === StackAxis.Vertical) {
+            for (const child of children) child.style?.setProperty("--aui-pad-basis-h", "");
+            if (expands && !greedy) sharePaddedFillDown(children, extents);
+        }
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
             // A container that fills by type keeps the class markGreedy gave it: a pass that marked it for a filling
             // child takes it off first (beginPass), so a later pass with no such child marks it again.
@@ -1113,6 +1125,35 @@ function sharePaddedFill(node, extents, children) {
     const most = fills.reduce((largest, child) => Math.max(largest, framedHorizontalPadding(child)), 0);
     if (fills.length < 2 || most === 0) return;
     for (const child of fills) child.style?.setProperty("--aui-pad-basis", `${most}px`);
+}
+
+// The vertical padding a filling view holds in its frame boxes.
+function framedVerticalPadding(view) {
+    let total = 0;
+    for (let box = view; box?.classList?.contains("aui-frame-box"); box = box.auiBoxPass?.content) {
+        total += verticalPadding(box.auiBoxPass?.properties?.padding);
+    }
+    return total;
+}
+
+// A VStack child that fills the height as a view does, not as a Spacer (a Spacer, or a frame box or Group of Spacers).
+function fillsHeight(child) {
+    if (child.classList?.contains("aui-spacer") || child.classList?.contains("aui-spacer-leading")
+        || child.classList?.contains("aui-spacer-trailing")) return false;
+    const content = child.classList?.contains("aui-frame-box") ? child.auiBoxPass?.content : null;
+    return !(content && holdsSpacer(content));
+}
+
+// A VStack whose views fill the height (not a Spacer), have a fixed one or take their content's (a Text, sized first, as
+// SwiftUI sizes the least flexible view first), some filling views padded (markExpansion): each filling view gets the largest
+// padding as its flex basis (--aui-pad-basis-h, theme.css), so the even share of the rest comes out the same height for
+// each, padding included. Not with a capped view, which SwiftUI sizes between the two.
+function sharePaddedFillDown(children, extents) {
+    if (!extents.every((e, i) => e.kind === "fixed" || e.kind === "unknown" || (e.kind === "unbounded" && fillsHeight(children[i])))) return;
+    const fills = children.filter((child, i) => extents[i].kind === "unbounded");
+    const most = fills.reduce((largest, child) => Math.max(largest, framedVerticalPadding(child)), 0);
+    if (fills.length < 2 || most === 0) return;
+    for (const child of fills) child.style?.setProperty("--aui-pad-basis-h", `${most}px`);
 }
 
 function capByContent(node, a, extents, inset) {
@@ -1611,6 +1652,63 @@ function placeLazyGridShares(node, axis, children) {
     }
 }
 
+// An HStack that holds a LazyVGrid, nested in an HStack, takes only what its views take, the grid laid out for its
+// share of what the outer stack offers the inner one, and the outer stack's other views share the rest (measured on
+// macOS and iOS: hstack-nested-leaves-room-to-sibling, a Color capped at 50 and a grid in an HStack beside a filling
+// Color in 400: the grid is laid out for (196 - 8) / 2 = 94, the inner stack is 152 and the Color 240;
+// hstack-nested-takes-less-than-share, between two Colors capped at 50 and before a 50-wide Color: the inner stack is
+// offered 342 and takes 224, and the row is centered). In flexbox the inner stack grows to its share, so its sizes are
+// computed here as calc() of the length of the frame the outer stack is directly in (100cqw of the outer stack, which
+// fills that frame, theme.css): the inner stack is offered an even share of what the outer stack's fixed views and its
+// spacing leave, its grid gets its share of that as placeLazyGridShares computes it, each view capped in width the
+// smaller of its cap and that share. Only where that frame has a fixed width, the outer stack has no Spacer, its other
+// views are fixed or fill, the inner stack's other views are fixed or capped, and none of them is in a Group.
+function placeNestedLazyGridStacks(node, axis, children) {
+    for (const child of children) {
+        child.style?.setProperty("--aui-nested-grid-stack", "");
+        for (const inner of child.children ?? []) inner.style?.setProperty("--aui-nested-grid-share", "");
+    }
+    if (axis !== StackAxis.Horizontal || !node.classList.contains("aui-hstack")) return;
+    const shown = children.filter((child) => !isEmptyView(child));
+    if (shown.some((child) => child.classList?.contains("aui-spacer") || child.parentNode !== node)) return;
+    const nested = shown.filter((child) => child.classList?.contains("aui-hstack") && nestedGridOf(child) !== null);
+    if (nested.length !== 1) return;
+    const stack = nested[0];
+    let fixed = 0;
+    let open = 0;
+    for (const child of shown) {
+        if (child === stack) { open += 1; continue; }
+        const extent = extentOf(child, "w", axis);
+        if (extent.kind === "fixed") fixed += extent.value;
+        else if (extent.kind === "unbounded") open += 1;
+        else return;
+    }
+    const offered = `((100cqw - ${spacingTotal(node, axis, children) + fixed}px) / ${open})`;
+    const { grid, views } = nestedGridOf(stack);
+    const gridIndex = views.find((view) => view.node === grid).index;
+    const fixedBefore = views.filter((view) => view.index < gridIndex && view.extent.kind === "fixed");
+    const share = `((${offered} - ${spacingTotal(stack, axis, layoutChildren(stack)) + fixedBefore.reduce((sum, view) => sum + view.extent.value, 0)}px) / ${views.length - fixedBefore.length})`;
+    const parts = views.map((view) => (view.node === grid ? share : view.extent.kind === "fixed" ? `${view.extent.value}px` : `min(${view.extent.value}px, ${share})`));
+    stack.style.setProperty("--aui-nested-grid-stack", `calc(${spacingTotal(stack, axis, layoutChildren(stack))}px + ${parts.join(" + ")})`);
+    grid.style.setProperty("--aui-nested-grid-share", `calc${share}`);
+}
+
+// The LazyVGrid that fills along an HStack, with the stack's other views, each fixed or capped in width, and its
+// place, or null: one such grid, no Spacer, nothing in a Group (placeNestedLazyGridStacks).
+function nestedGridOf(stack) {
+    const shown = layoutChildren(stack).filter((child) => !isEmptyView(child));
+    if (shown.some((child) => child.classList?.contains("aui-spacer") || child.parentNode !== stack)) return null;
+    const grids = shown.filter((child) => child.classList?.contains("aui-lazyvgrid") && expansionOf(child, StackAxis.Horizontal)[0]);
+    if (grids.length !== 1) return null;
+    const views = [];
+    for (const [index, child] of shown.entries()) {
+        const extent = child === grids[0] ? null : extentOf(child, "w", StackAxis.Horizontal);
+        if (extent !== null && extent.kind !== "fixed" && extent.kind !== "cap") return null;
+        views.push({ node: child, extent, index });
+    }
+    return { grid: grids[0], views };
+}
+
 // SwiftUI's stack offers its children, least flexible first (the narrowest range between the smallest and largest size
 // each takes, in order where they tie), an even share of the length still left, and each takes that share held
 // between its smallest and largest size. Flexbox shares out from each child's own size instead, so where a child that
@@ -1746,6 +1844,34 @@ function beginPass(node) {
     node.auiExtent = undefined;
 }
 
+// Whether every child is a Button or a Menu that keeps its title on one line on a desktop (a bordered style, with its
+// decorations and frame boxes), or a Spacer, with at least two such controls. Not one in a frame that sets a width: a
+// frame's fixed width or its fill (maxWidth infinity, the usual way to make Buttons the same width) decides its share.
+function rowOfOneLineControls(children) {
+    let controls = 0;
+    for (const child of children) {
+        if (child.classList?.contains("aui-spacer")) continue;
+        let view = child;
+        while (view?.auiCarrier || view?.classList?.contains("aui-frame-box")) {
+            if (view.auiCarrier) {
+                view = view.auiCarrier;
+                continue;
+            }
+            const frame = view.auiBoxPass?.properties?.frame;
+            if (typeof frame === "object" && frame !== null
+                && FRAME_WIDTH_KEYS.some((key) => frame[key] !== undefined)) return false;
+            view = view.auiBoxPass?.content;
+        }
+        const c = view?.classList;
+        if (!c?.contains("aui-menu") && !(c?.contains("aui-button")
+            && ONE_LINE_BUTTON_STYLES.some((name) => c.contains(name)))) return false;
+        controls += 1;
+    }
+    return controls >= 2;
+}
+const ONE_LINE_BUTTON_STYLES = ["aui-button-automatic", "aui-button-bordered", "aui-button-borderedProminent"];
+const FRAME_WIDTH_KEYS = ["width", "minWidth", "idealWidth", "maxWidth"];
+
 // Adds a class an extent pass decided, so the next pass can take it off.
 function markClass(node, name) {
     node.classList.add(name);
@@ -1852,7 +1978,7 @@ function verticalPadding(padding) {
 function applyBoxPaint(target, properties, logger) {
     if (typeof properties.cornerRadius === "number") {
         target.style.borderRadius = `${properties.cornerRadius}px`;
-        clipToCorners(target);
+        clipToCorners(target, "aui-clip-corners");
     }
     applyClipShape(target, properties.clipShape);
     const background = resolveColor(properties.background, logger);
@@ -1869,7 +1995,7 @@ function applyBoxPaint(target, properties, logger) {
 function applyClipShape(target, shape) {
     let radius = null;
     if (shape === "rectangle") {
-        clipToCorners(target);
+        clipToCorners(target, "aui-clip-shape");
         return;
     } else if (shape === "capsule") radius = "9999px";
     else if (shape === "ellipse") radius = "50%";
@@ -1884,13 +2010,15 @@ function applyClipShape(target, shape) {
     }
     if (radius === null) return;
     target.style.borderRadius = radius;
-    clipToCorners(target);
+    target.auiClipShapeRadius = radius;
+    clipToCorners(target, "aui-clip-shape");
 }
 
-// Clips the content of the target to its edge and corners. A view that scrolls (a ScrollView sets its overflow on each
-// axis) clips to them already, and overflow hidden would stop it scrolling.
-function clipToCorners(target) {
-    if (!target.style.overflowX && !target.style.overflowY) target.style.overflow = "hidden";
+// Clips the content of the target to its edge and corners, with a class (theme.css) whose overflow hidden yields to
+// any overflow of the view: a view that scrolls (a ScrollView sets its overflow on each axis inline, a phone List by
+// its class) clips to them already, and an inline overflow hidden would stop it scrolling.
+function clipToCorners(target, className) {
+    target.classList.add(className);
 }
 
 // border (ModifierParsing.border): a line of the color (black when none is named) and width (1 when none is given),

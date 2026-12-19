@@ -8,6 +8,11 @@
     --aui-view-grow: 1000000;
     /* SwiftUI's accent and named hues (the same values as the Android and WinUI renderers'; dark values below). */
     --aui-color-accent: #0088ff;
+    /* The accent of a selected List or Table row on a desktop: the page accent, taken here at the root, so a tint on a
+       view around the List does not reach it. macOS 27 selects in the system accent under any tint (measured with
+       SwiftUI: a focused List in a red-tinted view selects in blue), where a segmented Picker, a Slider or a switch take
+       the tint. A page that sets --aui-color-accent on the root changes both, as the app accent does on macOS. */
+    --aui-selection-accent: var(--aui-color-accent);
     --aui-color-primary: #1d1d1f;
     --aui-color-secondary: #6e6e73;
     /* The up and down chevrons of a desktop menu Picker, in the primary color (a background image cannot take it). */
@@ -424,6 +429,11 @@
     place-items: center; min-width: 0; min-height: 0;
 }
 .aui-frame-box > .aui-shape { place-self: stretch; }
+/* A corner radius or a clip shape clips the content of the view to its edge and corners (ModifierResolver clipToCorners).
+   Zero specificity, so a view that scrolls keeps scrolling: its own overflow (a class, as a phone List has, or inline, as
+   a ScrollView sets each axis) wins, and a scroll box clips to its corners already. Two classes, so clearing the
+   cornerRadius at run time leaves the clip of a clipShape. */
+:where(.aui-clip-corners, .aui-clip-shape) { overflow: hidden; }
 /* A view with a width cap of its own (ContentUnavailableView) takes the box's width up to it,
    centered. */
 .aui-frame-box > .aui-cap-width, .aui-zstack > .aui-cap-width, .aui-zstack > .aui-group > .aui-cap-width { width: 100%; }
@@ -695,6 +705,14 @@
 .aui-hstack > .aui-group > .aui-lazyvgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) { flex: 0 1 var(--aui-lazygrid-share); }
 .aui-vstack > .aui-lazyhgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)),
 .aui-vstack > .aui-group > .aui-lazyhgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)) { flex: 0 1 var(--aui-lazygrid-share); }
+/* An HStack holding such a grid, nested in an HStack directly in a frame of fixed width, takes only what its views
+   take, computed from the frame's width (ModifierResolver.placeNestedLazyGridStacks): the outer stack is the
+   container its 100cqw refers to, and fills the frame (it holds the grid, which fills), so containing it changes
+   nothing. Not the frame itself: its own pseudo-elements would then measure against it, so as a phone Form row its
+   separator (100cqw - 40px) was 260 under a 300-wide frame, not the content column's 328 (WebKit). */
+.aui-frame-box.aui-box-fixed-w > .aui-hstack:has(> [style*="--aui-nested-grid-stack"]) { container-type: inline-size; }
+.aui-box-fixed-w > .aui-hstack > .aui-hstack[style*="--aui-nested-grid-stack"] { flex: 0 0 var(--aui-nested-grid-stack); }
+.aui-box-fixed-w > .aui-hstack > .aui-hstack[style*="--aui-nested-grid-stack"] > .aui-lazyvgrid[style*="--aui-nested-grid-share"] { flex: 0 1 var(--aui-nested-grid-share); }
 /* The room such a grid leaves is split either side of the stack's views, as SwiftUI centers them, even in a VStack
    aligned leading (measured on macOS: a nested HStack of a Color capped at 50 and a grid puts the Color at 73 of
    400). No specificity, so a frame box's alignment (above) still places a stack directly in it. */
@@ -727,6 +745,18 @@
    basis falls back to the rows' height, where 0 left the List 2 points tall (its border; SwiftUI fills there). */
 .aui-vstack > :is(.aui-list, .aui-table-scroll, .aui-frame-box:where(:has(> :is(.aui-list, .aui-table-scroll)))).aui-expands-h:not(.aui-scroll:not(.aui-scroll-horizontal) *),
 .aui-vstack > .aui-group > :is(.aui-list, .aui-table-scroll, .aui-frame-box:where(:has(> :is(.aui-list, .aui-table-scroll)))).aui-expands-h:not(.aui-scroll:not(.aui-scroll-horizontal) *) { flex-basis: 0%; }
+/* Filling views beside a padded one start from the largest padding, so they share the height evenly with the padding
+   inside each share, as SwiftUI does (ModifierResolver.sharePaddedFillDown); the HStack rule above, down a VStack.
+   After the List and ScrollView rules and above them (the doubled class), so a padded List starts there too. A
+   percentage in the basis keeps the fallback of the List rule: in a VStack with no definite height the basis is the
+   content's height, not the padding. Not inside a vertical ScrollView, as above. */
+.aui-vstack.aui-vstack > [style*="--aui-pad-basis-h"]:not(.aui-scroll:not(.aui-scroll-horizontal) *),
+.aui-vstack.aui-vstack > .aui-group > [style*="--aui-pad-basis-h"]:not(.aui-scroll:not(.aui-scroll-horizontal) *) { flex-basis: calc(0% + var(--aui-pad-basis-h)); }
+/* A vertical ScrollView starts from the padding alone, as it starts from 0 above: with the percentage, a VStack with no
+   definite height gave it its content's length, and a long one pushed the stack and the window past the screen (150 rows
+   beside a padded Color made the page 2440 tall, where it was 874). */
+.aui-vstack.aui-vstack > :is(.aui-scroll-vertical, :is(.aui-frame-box, .aui-scroll-reader).aui-expands-h:where(:has(> .aui-scroll-vertical, > .aui-scroll-reader > .aui-scroll-vertical)))[style*="--aui-pad-basis-h"]:not(.aui-scroll:not(.aui-scroll-horizontal) *, :is(.aui-modal, .aui-popover-panel) *),
+.aui-vstack.aui-vstack > .aui-group > :is(.aui-scroll-vertical, :is(.aui-frame-box, .aui-scroll-reader).aui-expands-h:where(:has(> .aui-scroll-vertical, > .aui-scroll-reader > .aui-scroll-vertical)))[style*="--aui-pad-basis-h"]:not(.aui-scroll:not(.aui-scroll-horizontal) *, :is(.aui-modal, .aui-popover-panel) *) { flex-basis: var(--aui-pad-basis-h); }
 .aui-hstack > .aui-scroll-horizontal:not(.aui-scroll:not(.aui-scroll-vertical) *),
 .aui-hstack > .aui-group > .aui-scroll-horizontal:not(.aui-scroll:not(.aui-scroll-vertical) *) { flex-basis: 0; }
 .aui-scroll-vertical { display: flex; flex-direction: column; align-items: safe center; }
@@ -2109,7 +2139,7 @@
 }
 .aui-list-row.aui-list-row-section-gap { margin-top: 20px; }
 .aui-list-row-no-separator { border-bottom: none; }
-.aui-list-row-selected { background: var(--aui-color-accent); color: #ffffff; }
+.aui-list-row-selected { background: var(--aui-selection-accent); color: #ffffff; }
 .aui-list[role="listbox"] .aui-list-row { cursor: default; }
 .aui-list-row:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-list-style-inset, .aui-list-style-sidebar { padding: 4px; }
@@ -2694,7 +2724,7 @@
 }
 .aui-table tbody tr:last-child td { border-bottom: none; }
 .aui-table tbody tr { cursor: default; }
-.aui-table-row-selected td { background: var(--aui-color-accent); color: #ffffff; }
+.aui-table-row-selected td { background: var(--aui-selection-accent); color: #ffffff; }
 .aui-table-button {
     font: inherit;
     color: var(--aui-color-accent);
@@ -2753,7 +2783,7 @@
         text-align: start;
     }
     /* Selected card: color the whole card, not each cell (which would patch-fill). */
-    .aui-table-stackable .aui-table-row-selected { background: var(--aui-color-accent); }
+    .aui-table-stackable .aui-table-row-selected { background: var(--aui-selection-accent); }
     .aui-table-stackable .aui-table-row-selected td { background: transparent; color: #ffffff; border-bottom-color: rgba(255, 255, 255, 0.3); }
     .aui-table-stackable .aui-table-row-selected td::before { color: #ffffff; }
     /* Any other Table is SwiftUI's on an iPhone (iOS 27.2): its first column as a plain list with no header and no
@@ -3792,6 +3822,18 @@
        capped view) still wins (macOS 27: a VStack of a Text and a Button "OK" beside a Color capped at 200, in 300,
        leaves the Color 200). */
     :where(.aui-stack:has(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)):not(.aui-scroll:not(.aui-scroll-vertical) *)) { max-width: 100%; }
+    /* Side by side in a row too narrow for their titles, such Buttons and Menus share it evenly, as SwiftUI offers each
+       the same width: one whose title fits in its share keeps its own width and the others share the rest (macOS 27: two
+       Buttons in 200 are 103 and 88, two Menus in 300 are 146 and 146), where flexbox shrinks them by the length of their
+       titles (111 and 81). Only a row of nothing else but Spacers (ModifierResolver.rowOfOneLineControls): beside a
+       Text, a basis of 0 would leave a Button nothing. Not in a horizontal ScrollView, which offers each its whole title.
+       A Spacer is sized last, as in SwiftUI: the controls grow first, and a Spacer takes only what they leave. */
+    .aui-hstack.aui-control-row:not(.aui-scroll:not(.aui-scroll-vertical) *) > :not(.aui-spacer, .aui-group, .aui-overlay),
+    .aui-hstack.aui-control-row:not(.aui-scroll:not(.aui-scroll-vertical) *) > .aui-group > :not(.aui-spacer, .aui-group, .aui-overlay) {
+        flex: var(--aui-view-grow, 1000000) 1 0;
+        min-width: 0;
+        max-width: max-content;
+    }
     /* A stack that is at least its content's width (aui-cap-content-w) keeps a whole title: SwiftUI's VStack of a
        Button and a Color capped at 20 is the Button's 43 wide (248 for a long title; padded by 5, 53 and 258). A
        Button directly in it floors the stack at its title, but a decoration's or frame's grid takes a Button's
@@ -3988,6 +4030,11 @@
         background: #ffffff;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.1);
     }
+    /* Focused from a keyboard, the ring goes around the knob, the control a person moves, not around the whole row the
+       Slider fills (370 x 31 on a phone). */
+    .aui-slider:focus-visible { box-shadow: none; }
+    .aui-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.1), var(--aui-focus-ring); }
+    .aui-slider:focus-visible::-moz-range-thumb { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.1), var(--aui-focus-ring); }
 }
 
 /* ---- ProgressView ---- */
@@ -4476,6 +4523,10 @@
 }
 .aui-datepicker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-datepicker:disabled { opacity: 0.4; }
+/* The date and time inputs of a phone dateAndTime DatePicker (DatePicker.js buildSplit): the desktop shows the one
+   datetime-local field, as macOS draws one field for both. With labelsHidden the inputs are in one box. */
+.aui-datepicker-split { display: none; }
+.aui-datepicker-both { display: inline-flex; min-width: 0; }
 /* The graphical DatePicker, a month calendar (Helpers/Calendar.js), as macOS 27 draws it (the ActionUI preview, the
    DatePicker demo, "Birthday"): a box 137.5 x 147.5 with a hairline edge, beside the title; "Jan 2000" in 13 bold in a
    header 20 tall, with back, today and forward buttons (a triangle 5 x 7, a dot 6.5 across, a triangle) in the
@@ -4560,6 +4611,11 @@
         color: var(--aui-color-primary);
     }
     .aui-datepicker-field > .aui-datepicker { flex: none; margin-inline-start: auto; }
+    /* dateAndTime is a date capsule and a time capsule 6.67 apart (iOS 27.2, the DatePicker demo: 120 and 83.7 wide
+       for "Jun 27, 2026" and "2:15 PM"), in place of the one field. */
+    .aui-datepicker.aui-datepicker-joined { display: none; }
+    .aui-datepicker-split { display: flex; gap: 6.67px; flex: none; }
+    .aui-datepicker-field > .aui-datepicker-split { margin-inline-start: auto; }
     /* A long title wraps and leaves the date room, where on one line it pushed the date out of the row. */
     .aui-datepicker-field > .aui-field-label { white-space: normal; }
     /* The graphical style on a phone, as iOS 27.2 draws it (the DatePicker demo, "Birthday"): no title (it stays the
