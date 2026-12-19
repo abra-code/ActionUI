@@ -131,13 +131,18 @@ function buildView(element, properties, ctx) {
     };
     let value = seed;
     render(value);
-    highlighter = new RichTextFindHighlighter(find, body);
     const showsFindBar = properties.showFindBar === true;
+    let barElement = null;
+    // The bar is pinned to the top of the scroller (ActionUIRichText.css): a match is scrolled below it, not under it.
+    highlighter = new RichTextFindHighlighter(find, body, {
+        obscuredTop: () => (barElement && !barElement.hidden ? barElement.offsetHeight ?? 0 : 0),
+    });
     if (showsFindBar) {
         // A disabled view takes no find keys and no input in its bar.
         const disabled = () => isViewDisabled(node);
         const bar = new RichTextFindBar(find, { document: doc, returnFocus: () => node.focus?.(), isDisabled: disabled });
         node.insertBefore(bar.element, body);
+        barElement = bar.element;
         attachFindKeys(node, find, { isDisabled: disabled });
         // An Escape the find keys took (it closed the bar) closes nothing else: a popover around the document
         // stays open (PopoverPlacement.js), as one Escape closes one thing on macOS.
