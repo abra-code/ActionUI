@@ -911,6 +911,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
     // 50-wide trailing inset is 342 of 400).
     if (!zstack && !node.classList.contains("aui-safe-area-inset")) placeLazyGridShares(node, axis, children);
     if (!zstack && !node.classList.contains("aui-safe-area-inset")) placeStackShares(node, axis, children);
+    if (!zstack && !node.classList.contains("aui-safe-area-inset")) placeNestedLazyGridStacks(node, axis, children);
     let width = false;
     let height = false;
     for (const child of children) {
@@ -1649,6 +1650,63 @@ function placeLazyGridShares(node, axis, children) {
         }
         grid.style.setProperty("--aui-lazygrid-share", `calc((100% - ${spacing + fixed}px) / ${views.length - sized})`);
     }
+}
+
+// An HStack that holds a LazyVGrid, nested in an HStack, takes only what its views take, the grid laid out for its
+// share of what the outer stack offers the inner one, and the outer stack's other views share the rest (measured on
+// macOS and iOS: hstack-nested-leaves-room-to-sibling, a Color capped at 50 and a grid in an HStack beside a filling
+// Color in 400: the grid is laid out for (196 - 8) / 2 = 94, the inner stack is 152 and the Color 240;
+// hstack-nested-takes-less-than-share, between two Colors capped at 50 and before a 50-wide Color: the inner stack is
+// offered 342 and takes 224, and the row is centered). In flexbox the inner stack grows to its share, so its sizes are
+// computed here as calc() of the length of the frame the outer stack is directly in (100cqw of the outer stack, which
+// fills that frame, theme.css): the inner stack is offered an even share of what the outer stack's fixed views and its
+// spacing leave, its grid gets its share of that as placeLazyGridShares computes it, each view capped in width the
+// smaller of its cap and that share. Only where that frame has a fixed width, the outer stack has no Spacer, its other
+// views are fixed or fill, the inner stack's other views are fixed or capped, and none of them is in a Group.
+function placeNestedLazyGridStacks(node, axis, children) {
+    for (const child of children) {
+        child.style?.setProperty("--aui-nested-grid-stack", "");
+        for (const inner of child.children ?? []) inner.style?.setProperty("--aui-nested-grid-share", "");
+    }
+    if (axis !== StackAxis.Horizontal || !node.classList.contains("aui-hstack")) return;
+    const shown = children.filter((child) => !isEmptyView(child));
+    if (shown.some((child) => child.classList?.contains("aui-spacer") || child.parentNode !== node)) return;
+    const nested = shown.filter((child) => child.classList?.contains("aui-hstack") && nestedGridOf(child) !== null);
+    if (nested.length !== 1) return;
+    const stack = nested[0];
+    let fixed = 0;
+    let open = 0;
+    for (const child of shown) {
+        if (child === stack) { open += 1; continue; }
+        const extent = extentOf(child, "w", axis);
+        if (extent.kind === "fixed") fixed += extent.value;
+        else if (extent.kind === "unbounded") open += 1;
+        else return;
+    }
+    const offered = `((100cqw - ${spacingTotal(node, axis, children) + fixed}px) / ${open})`;
+    const { grid, views } = nestedGridOf(stack);
+    const gridIndex = views.find((view) => view.node === grid).index;
+    const fixedBefore = views.filter((view) => view.index < gridIndex && view.extent.kind === "fixed");
+    const share = `((${offered} - ${spacingTotal(stack, axis, layoutChildren(stack)) + fixedBefore.reduce((sum, view) => sum + view.extent.value, 0)}px) / ${views.length - fixedBefore.length})`;
+    const parts = views.map((view) => (view.node === grid ? share : view.extent.kind === "fixed" ? `${view.extent.value}px` : `min(${view.extent.value}px, ${share})`));
+    stack.style.setProperty("--aui-nested-grid-stack", `calc(${spacingTotal(stack, axis, layoutChildren(stack))}px + ${parts.join(" + ")})`);
+    grid.style.setProperty("--aui-nested-grid-share", `calc${share}`);
+}
+
+// The LazyVGrid that fills along an HStack, with the stack's other views, each fixed or capped in width, and its
+// place, or null: one such grid, no Spacer, nothing in a Group (placeNestedLazyGridStacks).
+function nestedGridOf(stack) {
+    const shown = layoutChildren(stack).filter((child) => !isEmptyView(child));
+    if (shown.some((child) => child.classList?.contains("aui-spacer") || child.parentNode !== stack)) return null;
+    const grids = shown.filter((child) => child.classList?.contains("aui-lazyvgrid") && expansionOf(child, StackAxis.Horizontal)[0]);
+    if (grids.length !== 1) return null;
+    const views = [];
+    for (const [index, child] of shown.entries()) {
+        const extent = child === grids[0] ? null : extentOf(child, "w", StackAxis.Horizontal);
+        if (extent !== null && extent.kind !== "fixed" && extent.kind !== "cap") return null;
+        views.push({ node: child, extent, index });
+    }
+    return { grid: grids[0], views };
 }
 
 // SwiftUI's stack offers its children, least flexible first (the narrowest range between the smallest and largest size

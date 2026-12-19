@@ -705,6 +705,14 @@
 .aui-hstack > .aui-group > .aui-lazyvgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-vertical) *)) { flex: 0 1 var(--aui-lazygrid-share); }
 .aui-vstack > .aui-lazyhgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)),
 .aui-vstack > .aui-group > .aui-lazyhgrid[style*="--aui-lazygrid-share"]:not(:where(.aui-scroll:not(.aui-scroll-horizontal) *)) { flex: 0 1 var(--aui-lazygrid-share); }
+/* An HStack holding such a grid, nested in an HStack directly in a frame of fixed width, takes only what its views
+   take, computed from the frame's width (ModifierResolver.placeNestedLazyGridStacks): the outer stack is the
+   container its 100cqw refers to, and fills the frame (it holds the grid, which fills), so containing it changes
+   nothing. Not the frame itself: its own pseudo-elements would then measure against it, so as a phone Form row its
+   separator (100cqw - 40px) was 260 under a 300-wide frame, not the content column's 328 (WebKit). */
+.aui-frame-box.aui-box-fixed-w > .aui-hstack:has(> [style*="--aui-nested-grid-stack"]) { container-type: inline-size; }
+.aui-box-fixed-w > .aui-hstack > .aui-hstack[style*="--aui-nested-grid-stack"] { flex: 0 0 var(--aui-nested-grid-stack); }
+.aui-box-fixed-w > .aui-hstack > .aui-hstack[style*="--aui-nested-grid-stack"] > .aui-lazyvgrid[style*="--aui-nested-grid-share"] { flex: 0 1 var(--aui-nested-grid-share); }
 /* The room such a grid leaves is split either side of the stack's views, as SwiftUI centers them, even in a VStack
    aligned leading (measured on macOS: a nested HStack of a Color capped at 50 and a grid puts the Color at 73 of
    400). No specificity, so a frame box's alignment (above) still places a stack directly in it. */
