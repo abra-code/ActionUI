@@ -55,3 +55,12 @@ test("on a phone a Slider is 31 tall with a 6-point track and a 37 x 24 capsule 
     assert.match(css, /:where\(\.aui-size-compact\) \{ --aui-slider-track: #e6e6e6; \}/);
     assert.match(css, /:where\(\.aui-size-compact\) \{ --aui-slider-track: #191919; \}/);
 });
+
+test("on a phone the keyboard focus ring goes around the knob, not the whole row", () => {
+    const start = css.indexOf(":where(.aui-size-compact) {\n    .aui-slider {");
+    const block = css.slice(start, css.indexOf("\n}\n", start));
+    assert.match(block, /\.aui-slider:focus-visible \{ box-shadow: none; \}/);
+    assert.match(block, /\.aui-slider:focus-visible::-webkit-slider-thumb \{ box-shadow: [^}]*var\(--aui-focus-ring\); \}/);
+    assert.match(block, /\.aui-slider:focus-visible::-moz-range-thumb \{ box-shadow: [^}]*var\(--aui-focus-ring\); \}/);
+    assert.match(css, /\n\.aui-slider:focus-visible \{ outline: none; box-shadow: var\(--aui-focus-ring\); border-radius: 4px; \}/, "the desktop ring stays");
+});
