@@ -1,8 +1,9 @@
 /* The RichText element (ActionUIRichText.js): the RichText stylesheet, with its --rt-* variables set from the ActionUI
    theme, so a document follows the page fonts, the size class and dark mode. On the desktop the link, secondary,
    separator and code fill colors are the RichText defaults, which are the macOS 27 colors the Apple element draws with
-   (linkColor, secondaryLabelColor, separatorColor, quaternaryLabelColor); the theme gives the iOS ones, used on a
-   phone below. */
+   (linkColor, secondaryLabelColor, separatorColor, quaternaryLabelColor). On a phone they are the iOS 27.2 colors the
+   element draws with (UIColor link, secondaryLabel, separator, quaternarySystemFill, read on the iPhone 18 Pro
+   simulator): the link is not the accent, and the separator is fainter than the theme one. */
 
 @import url("../../src/Helpers/Markdown/RichText/richtext.css");
 
@@ -31,13 +32,36 @@
     cursor: auto;
 }
 
-/* A phone: the iOS colors of the theme (checked against iOS in the phone pass). */
+/* A phone: the iOS colors and lines. */
 :where(.aui-size-compact) .aui-richtext {
-    --rt-link: var(--aui-link);
-    --rt-secondary: var(--aui-foreground-secondary);
-    --rt-separator: var(--aui-separator);
-    --rt-code-fill: var(--aui-fill-tertiary);
+    --rt-link: rgb(0, 122, 255);
+    --rt-secondary: rgba(60, 60, 67, 0.6);
+    --rt-separator: rgba(60, 60, 67, 0.12);
+    --rt-code-fill: rgba(116, 116, 128, 0.08);
+    /* The iOS 27.2 lines (TextKit 1 lays out a line at the font height plus its leading, measured on the iPhone 18
+       Pro simulator): body 17 in a 22 line; headings 28, 22, 20, 17 and 15 in lines of 34, 28, 25, 22 and 20; the
+       bold trait leaves the headline Semibold, so H4 is not Heavy as on macOS. */
+    --rt-line-height: 1.2941;
+    --rt-h1-line: 1.2143;
+    --rt-h2-line: 1.2727;
+    --rt-h3-line: 1.25;
+    --rt-h4-line: 1.2941;
+    --rt-h5-line: 1.3333;
+    --rt-h6-line: 1.3333;
+    --rt-h4-weight: 600;
 }
+
+@media (prefers-color-scheme: dark) {
+    :where(.aui-size-compact) .aui-richtext {
+        --rt-link: rgb(9, 132, 255);
+        --rt-secondary: rgba(235, 235, 245, 0.6);
+        --rt-separator: rgba(84, 84, 88, 0.5);
+        --rt-code-fill: rgba(118, 118, 128, 0.18);
+    }
+}
+
+/* A phone: code lines 19 apart, as iOS lays out its 16 monospaced code font (0.94 of the 17 body). */
+:where(.aui-size-compact) .aui-richtext .rt-code-block { line-height: 1.189; }
 
 /* A phone: a table sized to its content with the block spacing after it, as the iOS element draws it (the tab-stop
    table of TextKit 2); the desktop keeps the full-width macOS table of richtext.css. */
@@ -47,6 +71,16 @@
     table-layout: auto;
     margin-bottom: var(--rt-i-block-spacing);
 }
+/* iOS rows are one line of text with 6 points each side (cellPadding) and the grid drawn on the line edges, so a
+   row is a line tall; here the 1 pixel border is taken from the line. The height (a minimum in a table) keeps a row
+   of blank cells a line tall, as iOS draws it, where it would shrink to the border. */
+:where(.aui-size-compact) .aui-richtext .rt-table :is(th, td) {
+    padding: 0 6px;
+    line-height: calc(var(--rt-line-height) * 1em - 1px);
+    height: calc(var(--rt-line-height) * 1em - 1px);
+}
+/* Only the last column wraps, as the tab stops place every other cell on one line. */
+:where(.aui-size-compact) .aui-richtext .rt-table :is(th, td):not(:last-child) { white-space: nowrap; }
 /* The fixed image cap of a content-sized table (richtext.css): with the percentage the column takes the natural width. */
 :where(.aui-size-compact) .aui-richtext .rt-image-in-cell { max-width: 320px; }
 
