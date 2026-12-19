@@ -106,7 +106,7 @@ final class WebLayoutParityTests: XCTestCase {
     /// match fails the test until it is removed here. ActionUIWeb/README.md describes them for
     /// users ("Known layout differences from SwiftUI"). The causes, found with this test:
     /// - capped: a padded Button in a stack held to its content's width keeps its padded box at the stack's cap, the Button spilling out of it, where SwiftUI widens the box to the Button
-    /// - controls: a bordered Button or a Menu fills the width it is offered where macOS insets its bezel (145 of 150, 195 of a Form's 200), and squeezed side by side they share by their titles' length (flexbox shrink) where SwiftUI shares evenly
+    /// - controls: a bordered Button or a Menu fills the width it is offered where macOS insets its bezel (145 of 150, 195 of a Form's 200), and squeezed side by side they share evenly as in SwiftUI, but a truncated Button keeps its whole share where macOS narrows it to its cut title, and a row of them in a stack held to its content's width is that width, where macOS gives it the whole room
     /// - form: a Form's label column holds only its rows' own titles, where macOS also lines up a titled control nested in a row (averaged over a VStack), and macOS gives the titles more beside a wider content minimum
     /// - lazygrid: a lazy grid keeps its even share of a stack, as SwiftUI's does, only directly in the stack; nested in a stack sized by its share it takes what is left, and beside a rigid view that overflows SwiftUI lays its columns out for different lengths
     /// - overflow: a stack holding a Button or a Menu is held to its room, so a rigid sibling wider than the room no longer pushes it out as SwiftUI's does (a 520-wide Color in 400)

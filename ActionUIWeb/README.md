@@ -310,8 +310,10 @@ space differently from SwiftUI's stacks:
 - **A Button or a Menu fills the width it is offered.** A bordered Button or a Menu whose title
   does not fit truncates it on one line, as on macOS, but fills all the width it is offered, where
   macOS insets its bezel by a few points (150 of 150, macOS 145; 200 of a Form's 200, macOS 195).
-  Squeezed side by side, they share the row by their titles' length, where SwiftUI shares it
-  evenly (two long Menus in an HStack 300 wide: 150 and 114, macOS 146 and 146, `menu-in-content-capped-stack`). A stack holding
+  Squeezed side by side, they share the row evenly, as in SwiftUI, but a truncated Button keeps
+  its whole share where macOS narrows it to its cut title (two long Buttons in 200: 96 and 96,
+  macOS 103 and 88), and in a stack held to its content's width the row is that width (two long
+  Menus in an HStack in 300: 132 and 132, macOS 146 and 146, `menu-in-content-capped-stack`). A stack holding
   one is held to the room it is offered, so a rigid sibling wider than the room no longer pushes
   it out as in SwiftUI (`button-beside-rigid-frame-wider-than-room`).
 - **A header-less Section's modifiers apply to it as a whole.** A Group's padding and frame

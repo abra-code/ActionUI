@@ -983,6 +983,9 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
                 child.style?.setProperty("--aui-pad-basis", "");
             }
         }
+        // A row of Buttons and Menus that keep their titles on one line, with nothing else but Spacers: theme.css shares
+        // it evenly on a desktop, as SwiftUI offers each the same width (aui-control-row).
+        if (a === "w" && axis === StackAxis.Horizontal && rowOfOneLineControls(children)) markClass(node, "aui-control-row");
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
             && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node)
             && extents.some((e) => e.kind === "cap")
@@ -1782,6 +1785,34 @@ function beginPass(node) {
     node.auiMarks = { classes: [], maxWidth: false, maxHeight: false };
     node.auiExtent = undefined;
 }
+
+// Whether every child is a Button or a Menu that keeps its title on one line on a desktop (a bordered style, with its
+// decorations and frame boxes), or a Spacer, with at least two such controls. Not one in a frame that sets a width: a
+// frame's fixed width or its fill (maxWidth infinity, the usual way to make Buttons the same width) decides its share.
+function rowOfOneLineControls(children) {
+    let controls = 0;
+    for (const child of children) {
+        if (child.classList?.contains("aui-spacer")) continue;
+        let view = child;
+        while (view?.auiCarrier || view?.classList?.contains("aui-frame-box")) {
+            if (view.auiCarrier) {
+                view = view.auiCarrier;
+                continue;
+            }
+            const frame = view.auiBoxPass?.properties?.frame;
+            if (typeof frame === "object" && frame !== null
+                && FRAME_WIDTH_KEYS.some((key) => frame[key] !== undefined)) return false;
+            view = view.auiBoxPass?.content;
+        }
+        const c = view?.classList;
+        if (!c?.contains("aui-menu") && !(c?.contains("aui-button")
+            && ONE_LINE_BUTTON_STYLES.some((name) => c.contains(name)))) return false;
+        controls += 1;
+    }
+    return controls >= 2;
+}
+const ONE_LINE_BUTTON_STYLES = ["aui-button-automatic", "aui-button-bordered", "aui-button-borderedProminent"];
+const FRAME_WIDTH_KEYS = ["width", "minWidth", "idealWidth", "maxWidth"];
 
 // Adds a class an extent pass decided, so the next pass can take it off.
 function markClass(node, name) {

@@ -3809,6 +3809,18 @@
        capped view) still wins (macOS 27: a VStack of a Text and a Button "OK" beside a Color capped at 200, in 300,
        leaves the Color 200). */
     :where(.aui-stack:has(.aui-menu, .aui-button:is(.aui-button-automatic, .aui-button-bordered, .aui-button-borderedProminent)):not(.aui-scroll:not(.aui-scroll-vertical) *)) { max-width: 100%; }
+    /* Side by side in a row too narrow for their titles, such Buttons and Menus share it evenly, as SwiftUI offers each
+       the same width: one whose title fits in its share keeps its own width and the others share the rest (macOS 27: two
+       Buttons in 200 are 103 and 88, two Menus in 300 are 146 and 146), where flexbox shrinks them by the length of their
+       titles (111 and 81). Only a row of nothing else but Spacers (ModifierResolver.rowOfOneLineControls): beside a
+       Text, a basis of 0 would leave a Button nothing. Not in a horizontal ScrollView, which offers each its whole title.
+       A Spacer is sized last, as in SwiftUI: the controls grow first, and a Spacer takes only what they leave. */
+    .aui-hstack.aui-control-row:not(.aui-scroll:not(.aui-scroll-vertical) *) > :not(.aui-spacer, .aui-group, .aui-overlay),
+    .aui-hstack.aui-control-row:not(.aui-scroll:not(.aui-scroll-vertical) *) > .aui-group > :not(.aui-spacer, .aui-group, .aui-overlay) {
+        flex: var(--aui-view-grow, 1000000) 1 0;
+        min-width: 0;
+        max-width: max-content;
+    }
     /* A stack that is at least its content's width (aui-cap-content-w) keeps a whole title: SwiftUI's VStack of a
        Button and a Color capped at 20 is the Button's 43 wide (248 for a long title; padded by 5, 53 and 258). A
        Button directly in it floors the stack at its title, but a decoration's or frame's grid takes a Button's
