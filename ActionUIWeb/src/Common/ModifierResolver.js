@@ -978,6 +978,7 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
                 child.style?.setProperty("--aui-cap-basis", "");
                 child.style?.setProperty("--aui-text-share", "");
                 child.style?.setProperty("--aui-fill-share", "");
+                child.style?.setProperty("--aui-pad-basis", "");
             }
         }
         if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
@@ -1002,6 +1003,12 @@ export function markExpansion(node, inset = { w: 0, h: 0 }) {
             shareTextBesideFill(node, extents, children);
             continue;
         }
+        // Views that fill the width share it evenly with their padding inside the share, as SwiftUI offers each the
+        // same width (measured on iOS 27.2: a Color padded by 20 beside a Color in 402 is 201 with its padding, 161
+        // without). Flexbox adds the padding on top of an even share instead, so each filling view starts from the
+        // largest padding among them, which the even share then follows.
+        if (expands && a === "w" && axis === StackAxis.Horizontal && !greedy
+            && !node.classList.contains("aui-labeled-content") && !OWN_LABELED_BODY(node)) sharePaddedFill(node, extents, children);
         if (greedy || extents.some((e) => e.kind === "unknown" || e.kind === "unbounded")) {
             // A container that fills by type keeps the class markGreedy gave it: a pass that marked it for a filling
             // child takes it off first (beginPass), so a later pass with no such child marks it again.
@@ -1078,6 +1085,34 @@ function shareTextBesideFill(node, extents, children) {
     });
     markClass(node, "aui-expands-w");
     markClass(node, "aui-fill-share-w");
+    // A padded filling view: the Text and the filling views all start from the largest padding, so each is offered
+    // the same even share (measured on iOS 27.2: a padded Text, a Color padded by 30 and a Color in 402 give the two
+    // Colors 171 and 170).
+    const sharing = children.filter((child, i) => extents[i].kind === "unbounded"
+        || (extents[i].kind === "unknown" && child.style?.getPropertyValue("--aui-text-share")));
+    const most = children.reduce((largest, child, i) => (extents[i].kind === "unbounded"
+        ? Math.max(largest, framedHorizontalPadding(child)) : largest), 0);
+    if (most > 0) for (const child of sharing) child.style?.setProperty("--aui-pad-basis", `${most}px`);
+}
+
+// The horizontal padding a filling view holds in its frame boxes (its padding, and frames around it).
+function framedHorizontalPadding(view) {
+    let total = 0;
+    for (let box = view; box?.classList?.contains("aui-frame-box"); box = box.auiBoxPass?.content) {
+        total += horizontalPadding(box.auiBoxPass?.properties?.padding);
+    }
+    return total;
+}
+
+// An HStack whose views all fill the width or have a fixed one, some filling views padded (markExpansion): each
+// filling view gets the largest padding as its flex basis (--aui-pad-basis, theme.css), so the even share flexbox adds
+// to it comes out the same width for each, padding included.
+function sharePaddedFill(node, extents, children) {
+    if (!extents.every((e, i) => e.kind === "fixed" || (e.kind === "unbounded" && fillsWidth(children[i])))) return;
+    const fills = children.filter((child, i) => extents[i].kind === "unbounded");
+    const most = fills.reduce((largest, child) => Math.max(largest, framedHorizontalPadding(child)), 0);
+    if (fills.length < 2 || most === 0) return;
+    for (const child of fills) child.style?.setProperty("--aui-pad-basis", `${most}px`);
 }
 
 function capByContent(node, a, extents, inset) {
