@@ -8,7 +8,10 @@
 //   "hourAndMinute"  -> <input type="time">; value is a full ISO datetime
 //                       "YYYY-MM-DDTHH:mm:ss" (today's date + the chosen time).
 //   "dateAndTime"    -> <input type="datetime-local">; value is a full ISO
-//                       datetime "YYYY-MM-DDTHH:mm:ss".
+//                       datetime "YYYY-MM-DDTHH:mm:ss". On a phone a date and a
+//                       time input beside it in its place, as iOS draws a date
+//                       capsule and a time capsule (theme.css shows one or the
+//                       other by the size class; the three stay in step).
 // A host reads/writes the wire value with get/setString(id). The native input's
 // own value formats differ (date "YYYY-MM-DD", time "HH:mm",
 // datetime-local "YYYY-MM-DDTHH:mm"), so we convert in both directions.
@@ -166,13 +169,17 @@ register("DatePicker", {
         markHandlesAction(input);
         // `change` fires when the user commits a value (the Apple binding setter).
         input.addEventListener("change", dispatchValueChange);
+        const split = mode === "dateAndTime" ? buildSplit(input, title, dispatchValueChange) : null;
 
         if (element.id > 0) {
             ctx.model.bind(element.id, {
                 // Read: convert the native input value to the wire format.
                 getValue: () => inputToWire(input.value, mode),
                 // Write: normalize the incoming wire value to the native format. Silent.
-                setValue: (value) => { input.value = wireToInput(toWireValue(value, mode), mode); },
+                setValue: (value) => {
+                    input.value = wireToInput(toWireValue(value, mode), mode);
+                    split?.show();
+                },
             });
         }
 
@@ -180,7 +187,11 @@ register("DatePicker", {
         // labeled-field layout; hidden labels (labelsHidden) leave it as the accessible name only.
         if (ctx.labelsHidden) {
             input.setAttribute("aria-label", title);
-            return input;
+            if (!split) return input;
+            const both = document.createElement("span");
+            both.className = "aui-datepicker-both";
+            both.append(input, split.root);
+            return both;
         }
         const wrapper = document.createElement("label");
         wrapper.className = "aui-labeled-field aui-datepicker-field";
@@ -188,11 +199,60 @@ register("DatePicker", {
         label.className = "aui-field-label";
         label.textContent = title;
         wrapper.append(label, input);
+        if (split) wrapper.append(split.root);
         fillWidth(wrapper);
         watchWidth();
         return wrapper;
     },
 });
+
+// The phone form of dateAndTime: a date input and a time input, as iOS 27.2 draws a date capsule and a time capsule
+// (the DatePicker demo). The datetime-local input stays the value; a change in either part writes it and dispatches,
+// and show() puts its value in the parts. A part cleared (the date field has a clear button in some browsers) shows
+// the value again, as a DatePicker always has one.
+function buildSplit(joined, title, dispatchValueChange) {
+    joined.classList.add("aui-datepicker-joined");
+    const root = document.createElement("span");
+    root.className = "aui-datepicker-split";
+    const date = document.createElement("input");
+    date.type = "date";
+    date.className = "aui-datepicker aui-datepicker-part";
+    const time = document.createElement("input");
+    time.type = "time";
+    time.className = "aui-datepicker aui-datepicker-part";
+    date.setAttribute("aria-label", title);
+    time.setAttribute("aria-label", title);
+    if (joined.min && joined.max) {
+        date.min = joined.min.slice(0, 10);
+        date.max = joined.max.slice(0, 10);
+    }
+    const show = () => {
+        date.value = joined.value.slice(0, 10);
+        time.value = joined.value.slice(11, 16);
+    };
+    const commit = () => {
+        // With no value (a host set one that does not parse) the other part starts at now, or the parts could never
+        // take one.
+        if (!joined.value) {
+            const now = nowWireValue("dateAndTime");
+            if (!date.value) date.value = now.slice(0, 10);
+            if (!time.value) time.value = now.slice(11, 16);
+        }
+        if (!date.value || !time.value) {
+            show();
+            return;
+        }
+        joined.value = `${date.value}T${time.value}`;
+        dispatchValueChange();
+    };
+    date.addEventListener("change", commit);
+    time.addEventListener("change", commit);
+    joined.addEventListener("change", show);
+    markHandlesAction(root);
+    root.append(date, time);
+    show();
+    return { root, show };
+}
 
 // The graphical style: a month calendar, as macOS and iOS draw it (Helpers/Calendar.js, theme.css), with a time field
 // under it for dateAndTime (macOS draws a clock face there and iOS a time row; the web uses its time field for both).

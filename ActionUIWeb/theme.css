@@ -4493,6 +4493,10 @@
 }
 .aui-datepicker:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
 .aui-datepicker:disabled { opacity: 0.4; }
+/* The date and time inputs of a phone dateAndTime DatePicker (DatePicker.js buildSplit): the desktop shows the one
+   datetime-local field, as macOS draws one field for both. With labelsHidden the inputs are in one box. */
+.aui-datepicker-split { display: none; }
+.aui-datepicker-both { display: inline-flex; min-width: 0; }
 /* The graphical DatePicker, a month calendar (Helpers/Calendar.js), as macOS 27 draws it (the ActionUI preview, the
    DatePicker demo, "Birthday"): a box 137.5 x 147.5 with a hairline edge, beside the title; "Jan 2000" in 13 bold in a
    header 20 tall, with back, today and forward buttons (a triangle 5 x 7, a dot 6.5 across, a triangle) in the
@@ -4577,6 +4581,11 @@
         color: var(--aui-color-primary);
     }
     .aui-datepicker-field > .aui-datepicker { flex: none; margin-inline-start: auto; }
+    /* dateAndTime is a date capsule and a time capsule 6.67 apart (iOS 27.2, the DatePicker demo: 120 and 83.7 wide
+       for "Jun 27, 2026" and "2:15 PM"), in place of the one field. */
+    .aui-datepicker.aui-datepicker-joined { display: none; }
+    .aui-datepicker-split { display: flex; gap: 6.67px; flex: none; }
+    .aui-datepicker-field > .aui-datepicker-split { margin-inline-start: auto; }
     /* A long title wraps and leaves the date room, where on one line it pushed the date out of the row. */
     .aui-datepicker-field > .aui-field-label { white-space: normal; }
     /* The graphical style on a phone, as iOS 27.2 draws it (the DatePicker demo, "Birthday"): no title (it stays the
