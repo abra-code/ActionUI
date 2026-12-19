@@ -947,15 +947,15 @@ struct RichTextWinUIBuilder {
     }
 }
 
-/// The syntax colors: the GTK renderer's (Adwaita's purple, red, blue and green), the darker shades on a light theme
-/// and the lighter ones on a dark one.
+/// The syntax colors: the macOS 27 and iOS 27 system purple, red, blue and green (the same on both), in their light and
+/// dark shades, so code reads the same as on Apple, Android, Linux and the web.
 enum RichTextWinUISyntaxColors {
     static func color(_ type: RichTextSyntaxHighlighter.TokenType, dark: Bool) -> ActionUIWinUIColor {
         switch type {
-        case .keyword: return rgb(dark ? 0xDC8ADD : 0x813D9C)
-        case .string: return rgb(dark ? 0xF66151 : 0xC01C28)
-        case .number: return rgb(dark ? 0x99C1F1 : 0x1A5FB4)
-        case .comment: return rgb(dark ? 0x8FF0A4 : 0x26A269)
+        case .keyword: return rgb(dark ? 0xDB34F2 : 0xCB30E0)
+        case .string: return rgb(dark ? 0xFF4245 : 0xFF383C)
+        case .number: return rgb(dark ? 0x0091FF : 0x0088FF)
+        case .comment: return rgb(dark ? 0x30D158 : 0x34C759)
         }
     }
 
