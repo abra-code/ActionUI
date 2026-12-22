@@ -11,12 +11,16 @@
 // A selection by the user (Helpers/Chart/ChartInput.js) fires valueChangeActionID at once ("continuous", or a cleared
 // selection) or once it has rested 150 ms ("settled", the default); a value the host sets fires nothing. A chart without an id
 // has no value to hold a selection, so it selects nothing.
+//
+// Controls in an annotation act with the chart's id as viewID and their mark's row as viewPartID, -1 outside a ForEach.
 
 import { PlatformFilter } from "../Common/PlatformFilter.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { registerElementPropertyApplier } from "../Common/ModifierResolver.js";
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
+import { buildTemplateRow, rowsWithCell } from "../Helpers/TemplateHelper.js";
+import { ChartAnnotationViews } from "../Helpers/Chart/ChartAnnotationViews.js";
 import { calendar, refreshCalendar } from "../Helpers/Chart/ChartCalendar.js";
 import { parseDescription } from "../Helpers/Chart/ChartDescription.js";
 import { drawPrimitives } from "../Helpers/Chart/ChartDrawing.js";
@@ -53,6 +57,12 @@ register("Chart", {
             ctx.model.bindState(element.id, {
                 getState: (key) => (key === "content" ? chart.rows : undefined),
                 setState: (key, rows) => { if (key === "content") chart.setRows(rows); },
+                // A user edit of a control bound to a cell, in an annotation.
+                setCell: (rowIndex, column, text) => {
+                    if (rowIndex < 0 || rowIndex >= chart.rows.length) return false;
+                    chart.setRows(rowsWithCell(chart.rows, rowIndex, column, text));
+                    return true;
+                },
             });
         }
         return chart.node;
@@ -84,7 +94,8 @@ class ChartView {
         this.node.auiChart = this;
         this.svg = document.createElementNS(SVG_NAMESPACE, "svg");
         this.svg.setAttribute("class", "aui-chart-drawing");
-        this.node.append(this.svg);
+        this.annotations = new ChartAnnotationViews((content, cells, row) => buildTemplateRow(content, cells, row, element.id, ctx));
+        this.node.append(this.svg, this.annotations.layer);
         // The JSON went through the platform filter when it was loaded.
         this.#takeDescription(properties.chart);
         this.#resolve();
@@ -168,6 +179,11 @@ class ChartView {
         }
         this.marks = resolveMarks(this.spec, this.rows, decodeSelection(this.value, this.spec.selection));
         this.#reportSkippedRows();
+        const tooMany = this.annotations.update(this.marks.instances);
+        if (tooMany !== null && !this.reportedTooMany) {
+            this.logger.log(`Chart ${this.id}: ${tooMany} annotations (more than 1000); drawing the marks without them`, "warning");
+        }
+        this.reportedTooMany = tooMany !== null;
     }
 
     // Once for the same rows skipped: a selection reads the marks again at every move.
@@ -197,7 +213,7 @@ class ChartView {
             if (this.node.isConnected === true) wasConnected = true;
             this.draw();
         });
-        this.node._auiDestroy = () => { observer.disconnect(); stop(); clearTimeout(this.#settling); };
+        this.node._auiDestroy = () => { observer.disconnect(); this.annotations.disconnect(); stop(); clearTimeout(this.#settling); };
     }
 
     draw() {
@@ -210,6 +226,7 @@ class ChartView {
         this.geometry = geometry;
         this.scroll = { x: geometry.xScroll?.leading ?? null, y: geometry.yScroll?.leading ?? null };
         this.svg.replaceChildren(...drawPrimitives(primitives, { width, height, text, pixelRatio: globalThis.devicePixelRatio || 1 }));
+        this.annotations.place(geometry);
     }
 }
 

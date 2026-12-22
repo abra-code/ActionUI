@@ -5814,3 +5814,14 @@
     white-space: pre;
     pointer-events: none;
 }
+/* The views beside marks, each at its natural size; a drag or a hover on one reaches the chart. */
+.aui-chart-annotations {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.aui-chart-annotation {
+    position: absolute;
+    width: max-content;
+    pointer-events: auto;
+}
