@@ -7,22 +7,30 @@
 // setElementProperty(id, "chart", ...) replaces it, and a description without "data" keeps the rows. The value is the
 // selection as JSON, "" when nothing is selected; marks that read "$selection" draw it, and a replaced description clears a
 // selection it cannot hold.
+//
+// A selection by the user (Helpers/Chart/ChartInput.js) fires valueChangeActionID at once ("continuous", or a cleared
+// selection) or once it has rested 150 ms ("settled", the default); a value the host sets fires nothing. A chart without an id
+// has no value to hold a selection, so it selects nothing.
 
 import { PlatformFilter } from "../Common/PlatformFilter.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { registerElementPropertyApplier } from "../Common/ModifierResolver.js";
+import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { calendar, refreshCalendar } from "../Helpers/Chart/ChartCalendar.js";
 import { parseDescription } from "../Helpers/Chart/ChartDescription.js";
 import { drawPrimitives } from "../Helpers/Chart/ChartDrawing.js";
+import { takeSelection, touchAction } from "../Helpers/Chart/ChartInput.js";
 import { layOutChart } from "../Helpers/Chart/ChartLayout.js";
 import { resolveMarks } from "../Helpers/Chart/ChartMarkInstances.js";
+import { makeSelectionSpec, selectsNothing } from "../Helpers/Chart/ChartModel.js";
 import { rowStrings } from "../Helpers/Chart/ChartPlottables.js";
 import { IOS_DEFAULTS, MACOS_DEFAULTS } from "../Helpers/Chart/ChartPrimitives.js";
 import { decodeSelection, encodeSelection } from "../Helpers/Chart/ChartSelection.js";
 import { makeTextMeasure, makeTextMetrics } from "../Helpers/Chart/ChartText.js";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const SETTLE_MILLISECONDS = 150; // Apple's ChartSelectionBinder.settleDelay
 
 register("Chart", {
     valueType: "string",
@@ -58,10 +66,15 @@ class ChartView {
     value = "";
     rows = [];
     #size = { width: 0, height: 0 };
+    #properties;
+    #fire;
+    #settling;
 
     constructor(element, properties, ctx) {
         this.id = element.id;
         this.logger = ctx.logger;
+        this.#properties = properties;
+        this.#fire = (actionID) => ctx.model.dispatchAction(actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN);
         this.node = document.createElement("div");
         this.node.className = "aui-chart";
         this.node.auiChart = this;
@@ -72,12 +85,34 @@ class ChartView {
         this.#takeDescription(properties.chart);
         this.#resolve();
         this.#watchSize();
+        if (this.id > 0) takeSelection(this);
     }
 
     setValue(value) {
         this.value = String(value ?? "");
+        if (!this.drawsSelection) return;
         this.#resolve();
         this.draw();
+    }
+
+    // A selection by the user: change(selection) gives the next one.
+    select(change) {
+        const { selection } = this.spec;
+        if (selectsNothing(selection)) return;
+        const value = encodeSelection(change(decodeSelection(this.value, selection)), selection);
+        if (value === this.value) return;
+        this.setValue(value);
+        const { valueChangeActionID, selectionActionTiming } = this.#properties;
+        if (typeof valueChangeActionID !== "string") return;
+        clearTimeout(this.#settling);
+        if (selectionActionTiming === "continuous" || value === "") this.#fire(valueChangeActionID);
+        else this.#settling = setTimeout(() => this.#fire(valueChangeActionID), SETTLE_MILLISECONDS);
+    }
+
+    // Where a pointer event is in the chart, in its points: a scale effect around the chart is taken out.
+    pointOf({ clientX, clientY }) {
+        const box = this.node.getBoundingClientRect();
+        return { x: ((clientX - box.left) * this.#size.width) / (box.width || 1), y: ((clientY - box.top) * this.#size.height) / (box.height || 1) };
     }
 
     setRows(rows) {
@@ -105,7 +140,9 @@ class ChartView {
         const { cleaned, spec } = parseDescription(isObject ? description : {}, this.logger);
         const { data, ...kept } = cleaned;
         if (data) this.rows = rowStrings(data);
-        Object.assign(this, { description: kept, spec, calendar: calendar() });
+        // Only a chart with "$selection" marks is drawn again when its selection changes.
+        Object.assign(this, { description: kept, spec, calendar: calendar(), drawsSelection: JSON.stringify(kept).includes("$selection") });
+        this.node.style.touchAction = touchAction(this.id > 0 ? spec : { ...spec, selection: makeSelectionSpec() });
     }
 
     // Reads the marks over the rows and the selection.
@@ -146,7 +183,7 @@ class ChartView {
             if (this.node.isConnected === true) wasConnected = true;
             this.draw();
         });
-        this.node._auiDestroy = () => { observer.disconnect(); stop(); };
+        this.node._auiDestroy = () => { observer.disconnect(); stop(); clearTimeout(this.#settling); };
     }
 
     draw() {

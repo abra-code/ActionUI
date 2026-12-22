@@ -5798,6 +5798,9 @@
     width: 100%;
     min-width: 10px;
     min-height: 10px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 .aui-chart-drawing {
     position: absolute;
@@ -5809,6 +5812,5 @@
     font-size: var(--aui-font-size-caption2);
     font-weight: 400;
     white-space: pre;
-    user-select: none;
-    -webkit-user-select: none;
+    pointer-events: none;
 }
