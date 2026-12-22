@@ -1,0 +1,60 @@
+{
+  "type": "VStack",
+  "properties": { "alignment": "leading", "spacing": 12 },
+  "children": [
+    { "type": "Text", "properties": { "text": "Charts", "font": "title2" } },
+    { "type": "Text", "properties": { "text": "A Chart takes Swift Charts' marks in JSON. Point at a week: the selection is the chart's value, drawn by a rule and told in the status line. The buttons add a row and replace the description; the rows stay.", "foregroundStyle": "secondary", "font": "callout" } },
+    {
+      "type": "HStack",
+      "properties": { "spacing": 8 },
+      "children": [
+        { "type": "Button", "properties": { "title": "Add a week", "actionID": "chartAppend" } },
+        { "type": "Button", "properties": { "title": "Lines", "actionID": "chartLines" } },
+        { "type": "Button", "properties": { "title": "Bars", "actionID": "chartBars" } }
+      ]
+    },
+    { "type": "Chart", "id": 930, "properties": { "frame": { "minHeight": 220, "maxHeight": 220 }, "valueChangeActionID": "chartSelected" } },
+    { "type": "Text", "properties": { "text": "Scroll sideways through 60 days, two weeks at a time:", "foregroundStyle": "secondary", "font": "callout" } },
+    { "type": "Chart", "id": 931, "properties": { "frame": { "minHeight": 180, "maxHeight": 180 } } },
+    { "type": "Text", "properties": { "text": "Stacked areas, and a donut that tells the sector under the pointer:", "foregroundStyle": "secondary", "font": "callout" } },
+    {
+      "type": "HStack",
+      "properties": { "spacing": 16 },
+      "children": [
+        { "type": "Chart", "id": 932,
+          "properties": {
+            "frame": { "minHeight": 200, "maxHeight": 200 },
+            "chart": {
+              "columns": [{ "name": "month", "type": "date" }, "kind", { "name": "size", "type": "number" }],
+              "data": [["2026-01-01", "Photos", 20], ["2026-02-01", "Photos", 24], ["2026-03-01", "Photos", 31], ["2026-04-01", "Photos", 35],
+                ["2026-01-01", "Apps", 14], ["2026-02-01", "Apps", 15], ["2026-03-01", "Apps", 13], ["2026-04-01", "Apps", 18],
+                ["2026-01-01", "Mail", 5], ["2026-02-01", "Mail", 6], ["2026-03-01", "Mail", 8], ["2026-04-01", "Mail", 9]],
+              "content": [
+                { "type": "ForEach", "content": [
+                  { "type": "AreaMark", "x": { "label": "Month", "value": "$month", "unit": "month" }, "y": { "label": "GB", "value": "$size" },
+                    "foregroundStyle": { "by": { "label": "Kind", "value": "$kind" } } }
+                ] }
+              ]
+            }
+          } },
+        { "type": "Chart", "id": 933,
+          "properties": {
+            "frame": { "minHeight": 200, "maxHeight": 200 },
+            "valueChangeActionID": "chartSelected",
+            "chart": {
+              "columns": ["language", { "name": "share", "type": "number" }],
+              "data": [["Swift", 45], ["Kotlin", 25], ["JavaScript", 20], ["Rust", 10]],
+              "content": [
+                { "type": "ForEach", "content": [
+                  { "type": "SectorMark", "angle": { "label": "Share", "value": "$share" }, "innerRadius": { "ratio": 0.6 }, "angularInset": 1.5, "cornerRadius": 4,
+                    "foregroundStyle": { "by": { "label": "Language", "value": "$language" } },
+                    "accessibilityLabel": "$language", "accessibilityValue": "$share percent" }
+                ] }
+              ],
+              "chartAngleSelection": "value"
+            }
+          } }
+      ]
+    }
+  ]
+}

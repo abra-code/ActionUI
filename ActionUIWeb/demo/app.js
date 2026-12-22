@@ -128,7 +128,7 @@ if (window.matchMedia("(min-width: 640px)").matches) {
 // than a few crammed ones; this maps each destination id to its label.
 const SECTION_NAMES = {
     1100: "Overview", 1117: "Symbols", 1102: "Scrolling", 1103: "Text Input",
-    1104: "Controls", 1105: "Pickers", 1120: "DatePicker", 1106: "Forms", 1107: "Lists", 1108: "Table",
+    1104: "Controls", 1105: "Pickers", 1120: "DatePicker", 1106: "Forms", 1107: "Lists", 1108: "Table", 1123: "Charts",
     1101: "Shapes & Layout", 1109: "Insertion", 1110: "Navigation", 1119: "Toolbar",
     1111: "Media & Web", 1112: "Presentation", 1121: "Popovers in Rows", 1113: "Properties", 1114: "Animation",
     1115: "Upload", 1116: "Windows", 1118: "Unavailable Views", 1122: "Rich Text",
@@ -335,6 +335,39 @@ const TABLE_BASE_ROWS = [
     ["Trailer.mp4", "film", "Open"],
     ["Projects", "folder", "Open"],
 ];
+// The Charts section: descriptions set at run time, rows appended, and the selection read back.
+const weeklyUsers = (mark) => ({
+    columns: ["week", { name: "users", type: "integer" }, "platform"],
+    content: [
+        { type: "ForEach", content: [{ type: mark, x: { label: "Week", value: "$week" }, y: { label: "Users", value: "$users" }, foregroundStyle: { by: { label: "Platform", value: "$platform" } } }] },
+        { type: "RuleMark", x: { label: "Selected", value: "$selection" }, foregroundStyle: "gray.opacity(0.6)", lineStyle: { lineWidth: 1, dash: [3, 3] } },
+        { type: "RuleMark", y: { label: "Goal", value: 140 }, foregroundStyle: "red", lineStyle: { lineWidth: 1, dash: [6, 3] },
+            annotation: { position: "top", alignment: "trailing", content: { type: "Text", properties: { text: "Goal", font: "caption", foregroundStyle: "red" } } } },
+    ],
+    chartXSelection: "value",
+});
+const usersOfWeek = (week) => ["iOS", "macOS"].map((platform, index) => [`W${week}`, String(90 - index * 30 + ((week * 37) % 60)), platform]);
+let chartWeeks = 0;
+app.action("chartsLoaded", () => {
+    chartWeeks = 6;
+    win.setElementProperty(930, "chart", weeklyUsers("LineMark"));
+    win.setElementRows(930, Array.from({ length: chartWeeks }, (_, index) => usersOfWeek(index + 1)).flat());
+    win.setElementProperty(931, "chart", {
+        columns: [{ name: "day", type: "date" }, { name: "visits", type: "number" }],
+        data: Array.from({ length: 60 }, (_, index) => [new Date(Date.UTC(2026, 7, 1 + index)).toISOString().slice(0, 10), 60 + ((index * 29) % 80)]),
+        content: [{ type: "ForEach", content: [{ type: "BarMark", x: { label: "Day", value: "$day", unit: "day" }, y: { label: "Visits", value: "$visits" }, foregroundStyle: "teal" }] }],
+        chartScrollableAxes: "horizontal", chartXVisibleDomain: { length: 14 * 86400 },
+    });
+});
+app.action("chartAppend", () => {
+    chartWeeks += 1;
+    win.appendElementRows(930, usersOfWeek(chartWeeks));
+    win.setString(20, 0, `Added week ${chartWeeks}.`);
+});
+app.action("chartLines", () => win.setElementProperty(930, "chart", weeklyUsers("LineMark")));
+app.action("chartBars", () => win.setElementProperty(930, "chart", weeklyUsers("BarMark")));
+app.action("chartSelected", ({ viewID }) => win.setString(20, 0, `Selected: ${win.getString(viewID) || "nothing"}.`));
+
 let tableAppendSeq = 0;
 app.action("tableLoaded", () => {
     win.setElementRows(100, TABLE_BASE_ROWS);
