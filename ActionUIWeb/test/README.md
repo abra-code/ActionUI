@@ -80,4 +80,9 @@ single `devDependency` (a real DOM in Node) with no test rewrites.
   - `searchable`, `lifecycle`, `animation` - the corresponding modifiers/hooks
   - `views-validate` - every registered view's `validateProperties`
   - `menubar`, `toolbar` - the menu-bar parser and toolbar bucketing
+  - `chart-values`, `chart-calendar`, `chart-model`, `chart-marks`, `chart-axis-marks`, `chart-selection` - reading a
+    chart's description and selection; `chart-scales`, `chart-mark-instances`, `chart-shapes`, `chart-style-map`,
+    `chart-axes`, `chart-layout`, `chart-selection-hit` - its layout; `chart-text`, `chart-drawing` - its SVG;
+    `chart-view`, `chart-input`, `chart-scrolling`, `chart-annotation-views` - the element (`chart-element.mjs` presents one)
+  - `chart-parity` - every fixture of `ChartParity/` against what Swift recorded (`chart-parity-encoding.mjs`)
   - `actionui-api` - the public Window / Application API + a present() smoke test

@@ -149,7 +149,7 @@ A `Table`'s rows and a `template`'s rows are never in the ActionUI JSON: the app
 
 ### Chart
 
-`Chart` takes one property, `chart` (`columns`, `data`, and `content` marks in Swift Charts' vocabulary), unlike any other element: read `docs/Schemas/Chart.md` before writing one. Apple and Linux draw it; Android and the web show a placeholder.
+`Chart` takes one property, `chart` (`columns`, `data`, and `content` marks in Swift Charts' vocabulary), unlike any other element: read `docs/Schemas/Chart.md` before writing one. Every platform draws it.
 
 ### Add-on elements
 
