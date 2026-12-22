@@ -65,6 +65,26 @@ final class ImageRendererTests: XCTestCase {
         return path
     }
 
+    /// Puts a pHYs chunk after the header of the PNG at `path`: pixels per meter, or with unit 0 only
+    /// the shape of a pixel.
+    private func declareDensity(_ x: UInt32, _ y: UInt32, unit: UInt8 = 1, in path: String) throws {
+        func bigEndian(_ value: UInt32) -> [UInt8] { (0..<4).map { UInt8(truncatingIfNeeded: value >> (24 - 8 * UInt32($0))) } }
+        var bytes = [UInt8](try Data(contentsOf: URL(fileURLWithPath: path)))
+        let body = Array("pHYs".utf8) + bigEndian(x) + bigEndian(y) + [unit]
+        var crc: UInt32 = 0xFFFF_FFFF
+        for byte in body {
+            crc ^= UInt32(byte)
+            for _ in 0..<8 { crc = (crc >> 1) ^ (0xEDB8_8320 & (0 &- (crc & 1))) }
+        }
+        bytes.insert(contentsOf: bigEndian(9) + body + bigEndian(~crc), at: 33) // after the signature and IHDR
+        try Data(bytes).write(to: URL(fileURLWithPath: path))
+    }
+
+    private func shownSize(_ picture: WidgetPointer) -> [Int32] {
+        let paintable = gtk_picture_get_paintable(opaque(picture))
+        return [gdk_paintable_get_intrinsic_width(paintable), gdk_paintable_get_intrinsic_height(paintable)]
+    }
+
     private func typeName(_ widget: WidgetPointer) -> String? {
         swiftString(G_OBJECT_TYPE_NAME_of(widget))
     }
@@ -221,6 +241,33 @@ final class ImageRendererTests: XCTestCase {
         XCTAssertEqual(measure(node.widget, GTK_ORIENTATION_VERTICAL).1, 20)
         XCTAssertEqual(gtk_widget_get_hexpand(node.widget), 0)
         XCTAssertEqual(gtk_picture_get_content_fit(opaque(node.widget)), GTK_CONTENT_FIT_SCALE_DOWN, "never scaled up")
+    }
+
+    func testAPNGIsShownAtTheSizeItsDensityGives() throws {
+        let path = try pngFile(width: 32, height: 16)
+        try declareDensity(5669, 5669, in: path) // 144 per inch, a picture for a 2x display
+        let node = try render(#"{"type": "Image", "id": 1, "properties": {"filePath": "\#(path)"}}"#)
+        XCTAssertEqual(shownSize(node.widget), [16, 8])
+        // 72 per inch, a pixel's shape only, and a density no picture has: a point per pixel.
+        for (x, unit) in [(2835, 1), (5669, 0), (1, 1), (UInt32.max, 1)] as [(UInt32, UInt8)] {
+            let path = try pngFile(width: 32, height: 16)
+            try declareDensity(x, x, unit: unit, in: path)
+            let node = try render(#"{"type": "Image", "id": 1, "properties": {"filePath": "\#(path)"}}"#)
+            XCTAssertEqual(shownSize(node.widget), [32, 16], "\(x) unit \(unit)")
+        }
+    }
+
+    func testADensityIsReadOnlyFromAWholePNGChunk() throws {
+        let path = try pngFile(width: 8, height: 8)
+        try declareDensity(5669, 2835, in: path)
+        let scale = try XCTUnwrap(ImageDensity.pointsPerPixel(ofFile: path))
+        XCTAssertEqual([scale.x, scale.y], [0.5, 1])
+        let bytes = [UInt8](try Data(contentsOf: URL(fileURLWithPath: path)))
+        for count in 0..<50 { // the chunk's 9 bytes end at 50
+            try Data(bytes[..<count]).write(to: URL(fileURLWithPath: path))
+            XCTAssertNil(ImageDensity.pointsPerPixel(ofFile: path), "\(count) bytes")
+        }
+        XCTAssertNil(ImageDensity.pointsPerPixel(ofFile: "/no/such/picture.png"))
     }
 
     func testAFileWrittenAgainUnderTheSamePathIsShownAgain() throws {

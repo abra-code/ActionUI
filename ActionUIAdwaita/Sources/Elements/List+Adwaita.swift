@@ -363,12 +363,14 @@ extension List: ActionUIAdwaitaRenderer {
 
     /// An Image cell: the text read as itemType.dataInterpretation says (ImageSource, as SwiftUI's
     /// cell reads it), shown as Image shows it unresized: a symbol at the font's icon size, a file
-    /// at its own size; at the leading edge.
+    /// at its own size; at the leading edge. Empty text shows nothing, as SwiftUI's cell does.
     static func imageCell(_ text: String, _ interpretation: Props.DataInterpretation, readsFile: (String) -> Bool) -> WidgetPointer {
+        guard !text.isEmpty else { return gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)! }
         let content = Image.content(ImageSource.resolve(text, interpretation: interpretation.rawValue, lookup: Image.lookup), readsFile: readsFile)
         let widget: WidgetPointer
         if case .file(let path) = content {
-            widget = gtk_picture_new_for_filename(path)!
+            widget = gtk_picture_new()!
+            ImageDensity.show(path, in: opaque(widget))
             gtk_picture_set_can_shrink(opaque(widget), 0)
         } else {
             widget = gtk_image_new_from_icon_name(Image.iconName(content))!

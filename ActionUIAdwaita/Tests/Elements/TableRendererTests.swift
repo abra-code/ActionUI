@@ -277,6 +277,20 @@ final class TableRendererTests: XCTestCase {
         XCTAssertNotEqual(gtk_button_get_child(typed(button)), image, "new text makes the image again")
     }
 
+    func testAnImageCellWithNoTextShowsNothing() throws {
+        let state = try state(try present(#"""
+            {"type": "Table", "id": 1, "properties": {"columns": ["Kind", "Shown"], "columnTypes": [
+                {"viewType": "Image", "dataInterpretation": "mixed"},
+                {"viewType": "Button", "dataInterpretation": "systemName", "actionID": "test.cell"}]}}
+            """#))
+        setRows([["", ""], ["go-home-symbolic", "go-home-symbolic"]])
+        func hasImage(_ widget: WidgetPointer?) -> Bool { widget.map { Gtk.Widget($0).isA(gtk_image_get_type()) } ?? false }
+        XCTAssertFalse(hasImage(Gtk.Widget(try XCTUnwrap(cell(state, 0, 0))).firstChild?.pointer))
+        XCTAssertFalse(hasImage(gtk_button_get_child(typed(try XCTUnwrap(cell(state, 0, 1))))))
+        XCTAssertTrue(hasImage(Gtk.Widget(try XCTUnwrap(cell(state, 1, 0))).firstChild?.pointer))
+        XCTAssertTrue(hasImage(gtk_button_get_child(typed(try XCTUnwrap(cell(state, 1, 1))))))
+    }
+
     func testAToggleCellWritesItsRowAndFiresAndDisabledColumnDisablesIt() throws {
         let node = try present(#"""
             {"type": "Table", "id": 1, "properties": {"columns": ["On", "Name"], "columnTypes": [

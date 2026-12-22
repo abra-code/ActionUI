@@ -164,7 +164,7 @@ extension Image: ActionUIAdwaitaRenderer {
                 state.path = path
                 state.fileVersion = version
                 state.loadedToken = token
-                gtk_picture_set_filename(picture, path)
+                ImageDensity.show(path, in: picture)
             }
             let canShrink: gboolean = resizable ? 1 : 0
             if gtk_picture_get_can_shrink(picture) != canShrink {
