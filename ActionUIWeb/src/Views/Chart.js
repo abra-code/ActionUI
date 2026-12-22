@@ -22,10 +22,12 @@ import { parseDescription } from "../Helpers/Chart/ChartDescription.js";
 import { drawPrimitives } from "../Helpers/Chart/ChartDrawing.js";
 import { takeSelection, touchAction } from "../Helpers/Chart/ChartInput.js";
 import { layOutChart } from "../Helpers/Chart/ChartLayout.js";
+import { keptScroll } from "../Helpers/Chart/ChartLayoutScroll.js";
 import { resolveMarks } from "../Helpers/Chart/ChartMarkInstances.js";
 import { makeSelectionSpec, selectsNothing } from "../Helpers/Chart/ChartModel.js";
 import { rowStrings } from "../Helpers/Chart/ChartPlottables.js";
 import { IOS_DEFAULTS, MACOS_DEFAULTS } from "../Helpers/Chart/ChartPrimitives.js";
+import { takeScrolling } from "../Helpers/Chart/ChartScrolling.js";
 import { decodeSelection, encodeSelection } from "../Helpers/Chart/ChartSelection.js";
 import { makeTextMeasure, makeTextMetrics } from "../Helpers/Chart/ChartText.js";
 
@@ -65,6 +67,8 @@ registerElementPropertyApplier("chart", (node, description, logger) => {
 class ChartView {
     value = "";
     rows = [];
+    scroll = { x: null, y: null }; // the leading edge of each scrolling axis's window, null before the first layout
+    isSelecting = false;
     #size = { width: 0, height: 0 };
     #properties;
     #fire;
@@ -86,6 +90,7 @@ class ChartView {
         this.#resolve();
         this.#watchSize();
         if (this.id > 0) takeSelection(this);
+        takeScrolling(this);
     }
 
     setValue(value) {
@@ -107,6 +112,14 @@ class ChartView {
         clearTimeout(this.#settling);
         if (selectionActionTiming === "continuous" || value === "") this.#fire(valueChangeActionID);
         else this.#settling = setTimeout(() => this.#fire(valueChangeActionID), SETTLE_MILLISECONDS);
+    }
+
+    // Moves the windows of the scrolling axes to `place`; returns whether they moved.
+    scrollTo(place) {
+        if (place.x === this.scroll.x && place.y === this.scroll.y) return false;
+        this.scroll = place;
+        this.draw();
+        return true;
     }
 
     // Where a pointer event is in the chart, in its points: a scale effect around the chart is taken out.
@@ -138,6 +151,7 @@ class ChartView {
         }
         refreshCalendar();
         const { cleaned, spec } = parseDescription(isObject ? description : {}, this.logger);
+        this.scroll = keptScroll(this.scroll, this.spec?.scroll, spec.scroll);
         const { data, ...kept } = cleaned;
         if (data) this.rows = rowStrings(data);
         // Only a chart with "$selection" marks is drawn again when its selection changes.
@@ -192,8 +206,9 @@ class ChartView {
         const { font, fontSize } = axisFont(this.svg);
         const text = makeTextMeasure(font, fontSize);
         const { primitives, geometry } = layOutChart(this.spec, this.marks, { width, height }, makeTextMetrics(text, this.calendar.zone),
-            { defaults: isCompactWidth() ? IOS_DEFAULTS : MACOS_DEFAULTS });
+            { scroll: this.scroll, defaults: isCompactWidth() ? IOS_DEFAULTS : MACOS_DEFAULTS });
         this.geometry = geometry;
+        this.scroll = { x: geometry.xScroll?.leading ?? null, y: geometry.yScroll?.leading ?? null };
         this.svg.replaceChildren(...drawPrimitives(primitives, { width, height, text, pixelRatio: globalThis.devicePixelRatio || 1 }));
     }
 }

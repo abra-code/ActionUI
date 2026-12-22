@@ -125,4 +125,15 @@ test("a first finger down ends a touch whose end the chart did not see", async (
     assert.equal(selected(), 60);
     fire("pointerup", at(60), { pointerType: "touch", pointerId: 2 });
     assert.equal(win.getString(10), "");
+    assert.equal(chart.isSelecting, false);
+});
+
+test("a long press whose finger lifted unseen selects nothing when its time comes", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { win, chart, node, fire } = await presentChart(points({ chartScrollableAxes: "horizontal", chartXVisibleDomain: { length: 20 }, chartXSelection: "value" }));
+    node.setPointerCapture = () => { throw new DOMException("No active pointer", "NotFoundError"); };
+    fire("pointerdown", middleOf(chart.geometry), { pointerType: "touch" });
+    t.mock.timers.tick(500);
+    assert.equal(win.getString(10), "");
+    assert.equal(chart.isSelecting, false);
 });
