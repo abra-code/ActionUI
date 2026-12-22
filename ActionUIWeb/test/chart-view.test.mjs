@@ -1,4 +1,4 @@
-// Tests for the Chart element (src/Views/Chart.js): what it draws and when, its rows, its replaced description.
+// Tests for the Chart element (src/Views/Chart.js): what it draws and when, its rows, its replaced description and its name.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -66,4 +66,16 @@ test("a phone draws the gridlines of a chart on iOS, with shorter dashes", async
     const dashes = ({ node }) => new Set(node.querySelectorAll("line").map((line) => line.getAttribute("stroke-dasharray")).filter(Boolean));
     assert.deepEqual([...dashes(await presentChart(points()))].map(String), ["3 3"]);
     assert.deepEqual([...dashes(await presentChart(points(), {}, { isPhone: true }))].map(String), ["2 2"]);
+});
+
+test("the drawing is named by what the marks say, or by the chart's own label", async () => {
+    const mark = { accessibilityLabel: "$day", accessibilityValue: "$count" };
+    const { win, chart } = await presentChart(bars(week, { mark }));
+    assert.deepEqual([chart.svg.getAttribute("role"), chart.svg.getAttribute("aria-label")], ["img", "Mon, 3; Tue, 5"]);
+    win.setElementRows(10, [["Wed", "6"]]);
+    assert.equal(chart.svg.getAttribute("aria-label"), "Wed, 6");
+    win.clearElementRows(10);
+    assert.equal(chart.svg.getAttribute("aria-label"), null);
+    const labeled = await presentChart(bars(week, { mark }), { accessibilityLabel: "Users by day" });
+    assert.equal(labeled.chart.svg.getAttribute("aria-label"), "Users by day");
 });

@@ -12,6 +12,9 @@
 // selection) or once it has rested 150 ms ("settled", the default); a value the host sets fires nothing. A chart without an id
 // has no value to hold a selection, so it selects nothing.
 //
+// A screen reader reads the drawing by what its marks say (their accessibilityLabel and accessibilityValue), as one name;
+// the chart's own accessibilityLabel takes its place, as on Linux and Android.
+//
 // Controls in an annotation act with the chart's id as viewID and their mark's row as viewPartID, -1 outside a ForEach.
 
 import { PlatformFilter } from "../Common/PlatformFilter.js";
@@ -179,11 +182,22 @@ class ChartView {
         }
         this.marks = resolveMarks(this.spec, this.rows, decodeSelection(this.value, this.spec.selection));
         this.#reportSkippedRows();
+        this.#nameDrawing();
         const tooMany = this.annotations.update(this.marks.instances);
         if (tooMany !== null && !this.reportedTooMany) {
             this.logger.log(`Chart ${this.id}: ${tooMany} annotations (more than 1000); drawing the marks without them`, "warning");
         }
         this.reportedTooMany = tooMany !== null;
+    }
+
+    // On the drawing and not the chart, whose annotations a screen reader reads on their own.
+    #nameDrawing() {
+        const { accessibilityLabel } = this.#properties;
+        const name = typeof accessibilityLabel === "string" ? accessibilityLabel : this.marks.accessibleName;
+        for (const [attribute, value] of [["role", "img"], ["aria-label", name]]) {
+            if (name === null) this.svg.removeAttribute(attribute);
+            else this.svg.setAttribute(attribute, value);
+        }
     }
 
     // Once for the same rows skipped: a selection reads the marks again at every move.
