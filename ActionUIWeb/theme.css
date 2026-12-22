@@ -5792,3 +5792,23 @@
         -webkit-touch-callout: default;
     }
 }
+.aui-chart {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 10px;
+    min-height: 10px;
+}
+.aui-chart-drawing {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    direction: ltr;
+    font-size: var(--aui-font-size-caption2);
+    font-weight: 400;
+    white-space: pre;
+    user-select: none;
+    -webkit-user-select: none;
+}
