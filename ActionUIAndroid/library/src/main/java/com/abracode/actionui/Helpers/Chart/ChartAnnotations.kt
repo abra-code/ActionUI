@@ -11,7 +11,8 @@ import kotlin.math.sin
  - The mark's frame: a bar's or rectangle's rectangle; a point's symbol, 1.5 points larger on each
    side (a point's annotation sits about 5.5 points off its symbol, 4 off a bar); a rule's line,
    without its width; one point of a line or area, where it is plotted; a sector's bounding box,
-   and for overlay its centroid (a quarter sector of radius 100: 60 out along its middle).
+   and for overlay a point on its middle, 0.618 of the way from the inner radius to the outer
+   (measured for 36 sectors of 5% to 90% of a pie and inner radii of 0 to 0.8, insets no matter).
  - automatic is top for every mark: bars of positive and negative values, vertical and horizontal
    (a negative bar's view is above the bar, over its zero end), points, lines, rules, sectors (a
    sector at the top of a pie puts it above the chart, where it is cut off).
@@ -38,7 +39,7 @@ internal data class ChartAnnotationFrame(
     val instance: Int,
     val ordinal: Int,
     val frame: ChartRect,
-    /** Where overlay centers the view, when not the frame's center: a sector's centroid. */
+    /** Where overlay centers the view, when not the frame's center ([ChartAnnotationPlacement.overlayCenter]). */
     val center: ChartPoint? = null,
 )
 
@@ -133,18 +134,13 @@ internal object ChartAnnotationPlacement {
         return ChartRect(minX, minY, (xs.swiftMaxOrNull() ?: minX) - minX, (ys.swiftMaxOrNull() ?: minY) - minY)
     }
 
-    /**
-     * A sector's centroid: 2/3 (R^3 - r^3) / (R^2 - r^2) sin(a/2) / (a/2) out along its middle, for
-     * an angle a between radii r and R.
-     */
-    fun centroid(sector: ChartSector): ChartPoint {
-        val angle = sector.end - sector.start
+    /** The golden ratio's inverse, as measured: 61.8 out for radii 0 and 100, 80.9 for 50 and 100. */
+    private const val OVERLAY_SHARE = 0.618
+
+    /** Where overlay centers a view on a sector: on its middle, whatever its angle. */
+    fun overlayCenter(sector: ChartSector): ChartPoint {
         val middle = (sector.start + sector.end) / 2
-        val outer = sector.outer
-        val inner = sector.inner
-        if (!(angle > 0 && outer > inner)) return sector.center
-        val radial = 2.0 / 3 * (outer * outer * outer - inner * inner * inner) / (outer * outer - inner * inner)
-        val distance = radial * sin(angle / 2) / (angle / 2)
+        val distance = sector.inner + (sector.outer - sector.inner) * OVERLAY_SHARE
         return ChartPoint(sector.center.x + distance * sin(middle), sector.center.y - distance * cos(middle))
     }
 

@@ -4,8 +4,8 @@
 //
 // - The mark's frame: a bar's or rectangle's rectangle; a point's symbol, 1.5 points larger on each side (a point's annotation
 //   sits about 5.5 points off its symbol, 4 off a bar); a rule's line, without its width; one point of a line or area, where
-//   it is plotted; a sector's bounding box, and for overlay its centroid (a quarter sector of radius 100: 60 out along its
-//   middle).
+//   it is plotted; a sector's bounding box, and for overlay a point on its middle, 0.618 of the way from the inner radius
+//   to the outer (measured for 36 sectors of 5% to 90% of a pie and inner radii of 0 to 0.8, insets no matter).
 // - automatic is top for every mark: bars of positive and negative values, vertical and horizontal (a negative bar's view is
 //   above the bar, over its zero end), points, lines, rules, sectors (a sector at the top of a pie puts it above the chart).
 // - spacing, 4 points unless given, lies between the frame and the view: top, bottom, leading and trailing put the view
@@ -20,7 +20,7 @@
 //   plot's clip. Only a view that would reach past the content's ends is moved in.
 //
 // A layout's annotation is { instance, ordinal, frame, center }: which instance's and which of its annotations, the frame it is
-// placed by, and where overlay centers the view when not the frame's center (a sector's centroid), else null.
+// placed by, and where overlay centers the view when not the frame's center (sectorOverlayCenter), else null.
 
 import { largest, smallest, swiftMax, swiftMin } from "./ChartMath.js";
 import { isBottom, isLeading, isTop, isTrailing } from "./ChartModel.js";
@@ -84,14 +84,11 @@ export function sectorBounds({ center, inner, outer, start, end }) {
     return { x: smallest(xs), y: smallest(ys), width: largest(xs) - smallest(xs), height: largest(ys) - smallest(ys) };
 }
 
-// A sector's centroid: 2/3 (R^3 - r^3) / (R^2 - r^2) sin(a/2) / (a/2) out along its middle, for an angle a between radii r
-// and R.
-export function sectorCentroid({ center, inner, outer, start, end }) {
-    const angle = end - start;
-    if (!(angle > 0 && outer > inner)) return center;
-    const radial = ((2 / 3) * (outer ** 3 - inner ** 3)) / (outer * outer - inner * inner);
-    return pointOnCircle(center, (start + end) / 2, (radial * Math.sin(angle / 2)) / (angle / 2));
-}
+// The golden ratio's inverse, as measured: 61.8 out for radii 0 and 100, 80.9 for 50 and 100.
+const OVERLAY_SHARE = 0.618;
+
+// Where overlay centers a view on a sector: on its middle, whatever its angle.
+export const sectorOverlayCenter = ({ center, inner, outer, start, end }) => pointOnCircle(center, (start + end) / 2, inner + (outer - inner) * OVERLAY_SHARE);
 
 // The plot and the chart that an annotation's overflow resolution fits its view into, { plot, chart }: along an axis that
 // scrolls, stretched over the whole scrolled content, so that a view goes with its mark instead of being held in the window

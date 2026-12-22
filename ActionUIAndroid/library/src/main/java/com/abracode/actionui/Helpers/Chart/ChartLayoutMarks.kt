@@ -116,7 +116,7 @@ internal fun ChartLayout.appendMarks(
                     val outline = ChartSectors.outline(shape)
                     if (outline.isNotEmpty()) {
                         primitives.add(ChartPrimitive.fill(outline, ink))
-                        annotate(ChartAnnotationPlacement.bounds(shape), center = ChartAnnotationPlacement.centroid(shape))
+                        annotate(ChartAnnotationPlacement.bounds(shape), center = ChartAnnotationPlacement.overlayCenter(shape))
                     }
                 }
             }

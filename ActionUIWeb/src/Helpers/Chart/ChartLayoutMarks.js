@@ -29,7 +29,7 @@
 //   inner ones count from the outer. A chart with sectors has no axes, even when asked, and a zero draws nothing but keeps its
 //   color and its legend entry.
 
-import { POINT_MARGIN, sectorBounds, sectorCentroid } from "./ChartAnnotations.js";
+import { POINT_MARGIN, sectorBounds, sectorOverlayCenter } from "./ChartAnnotations.js";
 import { backwardMethod, curvePath, lineTo } from "./ChartCurves.js";
 import { barRect, roundedBar } from "./ChartLayoutBars.js";
 import { coordinateOf, placeOf, spanInPoints, spanOnAxis } from "./ChartLayoutPosition.js";
@@ -108,7 +108,7 @@ export function appendMarks(layout, stacks, scales, plot, bandLabelRow, primitiv
                 const sector = angle && sectorOf(mark, angle, plot);
                 const elements = sector ? sectorOutline(sector) : [];
                 if (elements.length === 0) return {};
-                return { primitive: { kind: "fill", elements, ink }, frame: sectorBounds(sector), center: sectorCentroid(sector) };
+                return { primitive: { kind: "fill", elements, ink }, frame: sectorBounds(sector), center: sectorOverlayCenter(sector) };
             }
             default: {
                 // Joined marks draw at the first one's place, zIndex included, whichever comes up first. An annotation of a line
