@@ -18,7 +18,7 @@ function language() {
 }
 
 // The first day of the week for the language (0 Sunday ... 6 Saturday), Sunday when the engine cannot tell.
-function firstWeekday(lang) {
+export function firstWeekday(lang) {
     try {
         const locale = new Intl.Locale(lang);
         const info = typeof locale.getWeekInfo === "function" ? locale.getWeekInfo() : locale.weekInfo;
