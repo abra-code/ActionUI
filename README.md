@@ -52,7 +52,7 @@ This produces a fully native form — a SwiftUI form on Apple, a GTK form on Lin
 - [AppletBuilder.app](https://github.com/abra-code/OMC/tree/master/Distribution)
 - [TextUtil.app](https://github.com/abra-code/TextUtilApp)
 - [Sips.app](https://github.com/abra-code/SipsApp)
-- [AIChat.app](https://github.com/abra-code/AIChatApp)
+- [Cadabra.app](https://github.com/abra-code/Cadabra)
 - [ICEdit.app](https://github.com/abra-code/ICEditApp)
 - [PillowUI Python applet](https://github.com/abra-code/PillowUI)
 - [NPMExplorer Node.js applet](https://github.com/abra-code/NPMExplorer)

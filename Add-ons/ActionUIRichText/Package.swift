@@ -77,7 +77,8 @@ let package = Package(
         .package(url: "https://github.com/abra-code/RichText", from: "0.6.2"),
         // The images in the Markdown load through it, as RichText's GTK view loads them on Linux (RichText itself
         // has no renderer and no dependency on Windows). 0.2.7 is its first version with the Windows engine.
-        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.7"),
+        // 0.2.8 is the latest tag, the version every ActionUI package pins.
+        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
     ],
     targets: [
         .target(
