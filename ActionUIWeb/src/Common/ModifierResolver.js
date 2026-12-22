@@ -202,7 +202,9 @@ function applyPadding(node, padding, logger) {
 // max -> min(<max>, 100%) (so ideal yields to a smaller window while max caps a
 // larger one), min -> the hard floor. A fixed width/height is rigid. maxWidth/
 // maxHeight ".infinity" -> a fill class the parent stack resolves per axis (grow
-// along its main axis, stretch across its cross axis).
+// along its main axis, stretch across its cross axis). An ideal with an infinite max
+// is only the size the box asks for where no size is offered (a sheet, a horizontal
+// ScrollView); where the parent has a size the box fills it (aui-ideal-fill-*, theme.css).
 //
 // `alignment` positions the (possibly smaller) element within the frame box
 // (wrapWithFrameBox), a grid whose one child is placed by place-content/place-items;
@@ -218,6 +220,10 @@ function applyFrame(node, frame, logger) {
     if (typeof frame.minWidth === "number") node.style.minWidth = `${frame.minWidth}px`;
     if (frame.maxWidth === "infinity") {
         node.classList.add("aui-fill-width");
+        if (frame.width === undefined && typeof frame.idealWidth === "number") {
+            node.classList.add("aui-ideal-fill-w");
+            if (typeof frame.minWidth === "number") node.style.setProperty("--aui-frame-min-w", `${frame.minWidth}px`);
+        }
     } else if (typeof frame.maxWidth === "number") {
         node.style.maxWidth = `min(${frame.maxWidth}px, 100%)`;
         // A finite maxWidth GROWS to the cap (SwiftUI .frame(maxWidth:N) grows up
@@ -242,6 +248,10 @@ function applyFrame(node, frame, logger) {
     if (typeof frame.minHeight === "number") node.style.minHeight = `${frame.minHeight}px`;
     if (frame.maxHeight === "infinity") {
         node.classList.add("aui-fill-height");
+        if (frame.height === undefined && typeof frame.idealHeight === "number") {
+            node.classList.add("aui-ideal-fill-h");
+            if (typeof frame.minHeight === "number") node.style.setProperty("--aui-frame-min-h", `${frame.minHeight}px`);
+        }
     } else if (typeof frame.maxHeight === "number") {
         node.style.maxHeight = `min(${frame.maxHeight}px, 100%)`;
         // Grow to the cap on the height axis too (see the width axis above).

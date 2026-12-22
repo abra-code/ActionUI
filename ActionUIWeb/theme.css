@@ -551,6 +551,20 @@
 .aui-hstack > .aui-fill-width, .aui-hstack > .aui-group > .aui-fill-width { flex: var(--aui-view-grow, 1000000) 1 0; min-width: 0; }
 .aui-vstack > .aui-fill-height, .aui-vstack > .aui-group > .aui-fill-height { flex: var(--aui-view-grow, 1000000) 1 0; min-height: 0; }
 .aui-hstack > .aui-fill-height, .aui-hstack > .aui-group > .aui-fill-height { align-self: stretch; }
+/* A frame with an ideal size and an infinite maximum fills the size its parent offers, whatever the ideal, as in SwiftUI
+   (LayoutParity: *-ideal-wider-fill, *-ideal-narrower-fill). The ideal stays the box's inline size, so a parent that takes
+   its size from its content (a sheet on a desktop, a ScrollView along its axis) still takes the ideal: there a percentage
+   counts for nothing until the parent has its size. !important, because the frame's own minimum is inline; it stays the
+   floor. Along a stack's main axis the flex rules above already ignore the ideal. The two grid parents (a ZStack, a
+   decorated view's wrapper) also need a track that a larger ideal does not widen past them. A full-screen cover offers the
+   screen, and a sheet on a phone is as wide as the screen, so it offers its width, as on iOS. */
+:is(.aui-vstack, .aui-zstack, .aui-decorated, .aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail, .aui-toolbar-body, .aui-searchable, .aui-scroll-vertical, .aui-loadable, .aui-modal-cover) > .aui-ideal-fill-w,
+:is(.aui-vstack, .aui-zstack, .aui-decorated, .aui-nav-stack-body, .aui-tab-panel, .aui-nav-split-sidebar, .aui-nav-split-content, .aui-nav-split-detail, .aui-toolbar-body, .aui-searchable, .aui-scroll-vertical, .aui-loadable, .aui-modal-cover) > .aui-group > .aui-ideal-fill-w { min-width: max(var(--aui-frame-min-w, 0px), 100%) !important; max-width: 100%; }
+:is(.aui-hstack, .aui-zstack, .aui-decorated, .aui-scroll-horizontal, .aui-modal-cover) > .aui-ideal-fill-h,
+:is(.aui-hstack, .aui-zstack, .aui-decorated, .aui-scroll-horizontal, .aui-modal-cover) > .aui-group > .aui-ideal-fill-h { min-height: max(var(--aui-frame-min-h, 0px), 100%) !important; max-height: 100%; }
+:where(.aui-size-compact) :is(.aui-modal-sheet, .aui-popover-sheet) > .aui-ideal-fill-w { min-width: max(var(--aui-frame-min-w, 0px), 100%) !important; max-width: 100%; }
+.aui-zstack:has(> .aui-ideal-fill-w, > .aui-group > .aui-ideal-fill-w), .aui-decorated:has(> .aui-ideal-fill-w) { grid-template-columns: minmax(0, auto); }
+.aui-zstack:has(> .aui-ideal-fill-h, > .aui-group > .aui-ideal-fill-h), .aui-decorated:has(> .aui-ideal-fill-h) { grid-template-rows: minmax(0, auto); }
 /* Filling views beside a padded one start from the largest padding, so they share the width evenly with the padding
    inside each share, as SwiftUI does (ModifierResolver.sharePaddedFill). After the fill rule, so a view framed to
    maxWidth infinity starts there too. Not inside a ScrollView along its width, where SwiftUI gives each view its

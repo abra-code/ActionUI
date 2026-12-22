@@ -47,6 +47,10 @@ final class LayoutParityTests: XCTestCase {
         "menu-in-content-capped-stack": gnomeControlSizeReason,
         "menu-long-title-in-narrow-column": gnomeControlSizeReason,
         "menu-pair-in-row": gnomeControlSizeReason,
+        "navigationstack-ideal-narrower-fill": gnomeHeaderBarReason,
+        "navigationstack-ideal-narrower-fill-overlay": gnomeHeaderBarReason,
+        "navigationstack-ideal-wider-fill": gnomeHeaderBarReason,
+        "navigationstack-ideal-wider-fill-overlay": gnomeHeaderBarReason,
         "tabview-color-fills-tab": gnomeTabBarReason,
         "tabview-content-centered-in-vstack": gnomeTabBarReason,
         "tabview-in-hstack-between-fixed": gnomeTabBarReason,
@@ -70,6 +74,9 @@ final class LayoutParityTests: XCTestCase {
     /// GTK keeps GNOME's own button and menu button (34 pixels tall, libadwaita's padding and the system font), where
     /// macOS's are 24 tall with its own bezel and font, so every frame beside or around one moves.
     private static let gnomeControlSizeReason = "GNOME's own button and menu button size: 34 tall with libadwaita's padding and the system font, where macOS's are 24 tall with its bezel"
+
+    /// The height differs, the filled width does not: these fixtures test that a filling view ignores its ideal size.
+    private static let gnomeHeaderBarReason = "GTK draws a NavigationStack page's header bar (46) inside the stack; on macOS the title goes in the window's title bar, so the page starts at the top"
 
     /// GTK draws a TabView as GNOME does, a view switcher bar above the selected tab (46 tall), where macOS puts a
     /// segmented control on the top edge of an inset box (the tab's content 27 from the top, 3 from the sides and bottom).

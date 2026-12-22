@@ -232,6 +232,20 @@ test("frame: a finite maxWidth does NOT grow when the width is already pinned", 
     assert.ok(!pinned.classList.contains("aui-fill-width"));
 });
 
+test("frame: an ideal with an infinite max is marked to fill, with its minimum as the floor", () => {
+    // The ideal stays inline as the size the box asks for; theme.css makes it fill a parent that has a size
+    // (LayoutParity *-ideal-*-fill check the frames).
+    const { box: node } = applied({ frame: { minWidth: 60, idealWidth: 640, maxWidth: "infinity", idealHeight: 500, maxHeight: "infinity" } });
+    assert.ok(node.classList.contains("aui-ideal-fill-w") && node.classList.contains("aui-ideal-fill-h"));
+    assert.equal(node.style.width, "640px");
+    assert.equal(node.style.getPropertyValue("--aui-frame-min-w"), "60px");
+    assert.equal(node.style.getPropertyValue("--aui-frame-min-h"), "", "no minimum, no floor");
+    const others = [{ idealWidth: 640 }, { idealWidth: 200, maxWidth: 300 }, { maxWidth: "infinity" }];
+    for (const frame of others) {
+        assert.ok(!applied({ frame }).box.classList.contains("aui-ideal-fill-w"), JSON.stringify(frame));
+    }
+});
+
 test("frame: minWidth sets a hard floor", () => {
     assert.equal(applied({ frame: { minWidth: 120 } }).box.style.minWidth, "120px");
 });
