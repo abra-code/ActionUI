@@ -2,6 +2,15 @@
 
 A local MCP (Model Context Protocol) server that lets an AI agent open native windows through ActionUI, on macOS, on Linux (GTK 4 and libadwaita; see Linux for what differs there) and on Windows (WinUI 3; see Windows). The client starts it and talks JSON-RPC over stdin and stdout; windows live as long as the client session, except those opened with `keep: true` (see Kept windows). On macOS it installs from an installer package into `/usr/local/libexec/actionui-mcp/` (see Build), on Linux from a tarball (see Install on Linux), on Windows from a zip with an installer (see Install on Windows); Configure a client shows how to add it to Claude Code, Codex, opencode and others.
 
+**[See what ActionUI MCP can do - an interactive presentation](https://abracode.com/Projects/ActionUI/ActionUI-MCP/)**
+
+<a href="https://abracode.com/Projects/ActionUI/ActionUI-MCP/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://abracode.com/Projects/ActionUI/ActionUI-MCP/images/poster-dark.png">
+    <img src="https://abracode.com/Projects/ActionUI/ActionUI-MCP/images/poster-light.png" alt="ActionUI MCP at a glance">
+  </picture>
+</a>
+
 Tools:
 
 - `ask_user` - a dialog with a message (Markdown, drawn whole: headings, lists, quotes, code blocks and tables as well as inline styles; remote images in it are not loaded), optional typed fields (text, multiline, number, integer, toggle, choice, multichoice, slider, date), and buttons. Blocks until the user answers and returns `{action, button, values}`, where `action` is `accept`, `cancel`, or `timeout`. Up to 30 fields; when they would not fit, they scroll. Sliders show their current value. A `multichoice` field is a column of checkboxes and answers with an array of the checked option values.

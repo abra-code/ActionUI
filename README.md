@@ -6,6 +6,17 @@ ActionUI renders dynamic UIs from JSON descriptions. One JSON document drives **
 
 **[Try the live browser demo →](https://abracode.com/ActionUIWeb/demo/)** (no install, no local server)
 
+**[See how ActionUI works - an interactive presentation](https://abracode.com/Projects/ActionUI/)**
+
+<a href="https://abracode.com/Projects/ActionUI/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://abracode.com/Projects/ActionUI/images/poster-dark.png">
+    <img src="https://abracode.com/Projects/ActionUI/images/poster-light.png" alt="ActionUI at a glance">
+  </picture>
+</a>
+
+ActionUI also gives AI agents in a terminal real windows, forms and charts: [see ActionUI MCP](https://abracode.com/Projects/ActionUI/ActionUI-MCP/).
+
 ## Quick Example
 
 ```json
