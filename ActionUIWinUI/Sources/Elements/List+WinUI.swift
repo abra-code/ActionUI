@@ -311,9 +311,11 @@ extension List: ActionUIWinUIRenderer {
 
     /// An Image cell: the text read as itemType.dataInterpretation says (ImageSource, as SwiftUI's cell
     /// reads it), shown as Image shows it unresized: a symbol at the font's medium symbol size, in the
-    /// color WinUI gives the row's content (as a text row's); a file at its own size. Nil when the shim has no symbol for the name.
+    /// color WinUI gives the row's content (as a text row's); a file at its own size. Nil for an empty text and when the
+    /// shim has no symbol for the name: the cell shows nothing.
     /// A file the List's content may not read (`readsFile`) is the photo symbol, as Image shows it.
     static func imageCell(_ text: String, _ cell: ListState.RowCell, readsFile: (String) -> Bool) -> WinUIObject? {
+        guard !text.isEmpty else { return nil }
         // As Image reads its value: the "mixed" rules take a path by its "/"; a Windows path has
         // backslashes ("C:\pics\a.png").
         let interpretation = cell.interpretation == .mixed && text.contains("\\") ? "path" : cell.interpretation.rawValue
@@ -322,7 +324,11 @@ extension List: ActionUIWinUIRenderer {
         let shown: Bool
         switch content {
         case .file(let path):
-            shown = actionUIWinUIImageSetFile(child.pointer, path) && actionUIWinUIImageSetStretch(child.pointer, ActionUIWinUIImageStretchNone)
+            // At the size its density gives, stretched to that, else a point per pixel.
+            let size = Image.pointSize(ofFile: path)
+            shown = actionUIWinUIImageSetFile(child.pointer, path)
+                && actionUIWinUIImageSetStretch(child.pointer, size == nil ? ActionUIWinUIImageStretchNone : ActionUIWinUIImageStretchToSize)
+                && size.map { actionUIWinUISymbolSetFrameSize(child.pointer, $0.width, $0.height) } ?? true
         case .symbol:
             shown = actionUIWinUISymbolSetSize(child.pointer, cell.symbolSide)
         }

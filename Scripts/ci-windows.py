@@ -153,6 +153,13 @@ PREVIEW_OPTIONS = {
     "Floors": [],
     "NestedFloors": [],
     "Images": [],
+    # A PNG that declares 144 pixels per inch (Image 4) is half as wide as the same one that declares none (Image 3);
+    # resizable, it takes its frame (5, 6). A Table's image cells: with no text, nothing (the first row); the
+    # same picture by its path in the second.
+    "ImageDensity": ["720", "400", "--add-row", "10", "Empty||||||",
+                     "--add-row", "10", "144 dpi|Images/declares-144-dpi.png|folder|Images/declares-144-dpi.png|PreviewResource.png|PreviewAsset|Images/declares-144-dpi.png",
+                     "--wait", "--expect-width", "3", "32", "--expect-width", "4", "16", "--expect-width", "5", "48",
+                     "--forbid-log", "No Windows symbol for"],
     "Labels": [],
     "States": [],
     "Forms": [],

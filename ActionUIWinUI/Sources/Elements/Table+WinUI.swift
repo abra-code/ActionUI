@@ -538,7 +538,7 @@ extension Table: ActionUIWinUIRenderer {
             return TableRowLayout.Cell(view: button, fills: false)
         case .image:
             guard let image = imageCell(text, type.dataInterpretation ?? .systemName, node) else {
-                // An image the shim has no symbol for shows nothing, as Image does.
+                // An empty text, and an image the shim has no symbol for, show nothing.
                 return try TableRowLayout.textCell("")
             }
             return TableRowLayout.Cell(view: image, fills: false)

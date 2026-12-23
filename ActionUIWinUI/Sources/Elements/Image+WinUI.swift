@@ -29,7 +29,8 @@
    outline is a path, not a font glyph, so it stretches as SwiftUI's does); with a contentMode, the
    largest square it is offered.
  - A file is WinUI's Image: an .svg file as a vector image, others through the system's bitmap
-   decoders, at its own size, never scaled up. Resizable, it is stretched to its frame; with a
+   decoders, at its own size, never scaled up; a PNG that declares its density at the size that gives,
+   as AppKit shows it (ImageDensity: a picture made for a 2x display at half its pixels). Resizable, it is stretched to its frame; with a
    contentMode too, it is scaled keeping its aspect ratio (fit: contained; fill: covered, clipped to
    the frame, where SwiftUI draws past it, as on Linux). A file that does not exist, or that is no regular file (a folder, a device
    such as NUL or COM1, a pipe: never opened), shows the photo symbol, as on Apple; one that cannot be
@@ -88,6 +89,12 @@ final class ImageLayout {
     /// Whether a symbol scales to its frame, and how a file does.
     var resizable = false
     var stretch = ActionUIWinUIImageStretchNone
+    /// The size a file's density gives it (Image.pointSize), nil when it is shown at one point per pixel.
+    var pointSize: ActionUIWinUISize?
+    /// How the WinUI Image scales: one shown at its density's size is stretched to that size.
+    var childStretch: ActionUIWinUIImageStretch {
+        stretch == ActionUIWinUIImageStretchNone && pointSize != nil ? ActionUIWinUIImageStretchToSize : stretch
+    }
     /// A symbol's side when it does not scale to its frame.
     var symbolSide = 14.0 * ImageLayout.symbolFontFactor
     /// The box the symbol's outline was last scaled to.
@@ -156,6 +163,7 @@ final class ImageLayout {
         }
         child = newChild
         content = newContent
+        pointSize = nil
         appliedBox = ActionUIWinUISize(width: -1, height: -1)
         panel.invalidateLayout()
     }
@@ -221,8 +229,14 @@ final class ImageLayout {
             // WinUI's Fill keeps the aspect ratio when one axis is unbounded (it scales both by the bounded
             // one); a stretched image takes its own size there, as SwiftUI's .resizable() does.
             var room = available
-            if stretch == ActionUIWinUIImageStretchToSize, room.width.isFinite != room.height.isFinite {
-                let natural = child.measure(ActionUIWinUISize(width: .infinity, height: .infinity))
+            if let pointSize, stretch == ActionUIWinUIImageStretchNone || (!room.width.isFinite && !room.height.isFinite) {
+                // The size its density gives, where WinUI would take a pixel for a point.
+                room = pointSize
+            } else if stretch == ActionUIWinUIImageStretchToSize, room.width.isFinite != room.height.isFinite {
+                var natural = child.measure(ActionUIWinUISize(width: .infinity, height: .infinity))
+                if let pointSize, natural.width > 0 { // it has loaded
+                    natural = pointSize
+                }
                 if room.width.isFinite {
                     room.height = natural.height
                 } else {
@@ -297,6 +311,7 @@ extension Image: ActionUIWinUIRenderer {
             if !actionUIWinUIImageSetFile(child.pointer, path) {
                 ActionUIModel.shared.logger.log("Image: \(WinUIError.last("loading \(path)"))", .error)
             }
+            layout.pointSize = pointSize(ofFile: path)
             changed = true
         }
         // As SwiftUI: not resizable, its own size whatever the contentMode; resizable, stretched to its frame
@@ -316,7 +331,7 @@ extension Image: ActionUIWinUIRenderer {
         }
         switch content {
         case .file:
-            if let child = layout.child, !actionUIWinUIImageSetStretch(child.pointer, stretch) {
+            if let child = layout.child, !actionUIWinUIImageSetStretch(child.pointer, layout.childStretch) {
                 ActionUIModel.shared.logger.log("Image: \(WinUIError.last("scaling an image"))", .error)
             }
         case .symbol:
@@ -431,9 +446,16 @@ extension Image: ActionUIWinUIRenderer {
         return ext.isEmpty ? nil : ext
     }
 
+    /// What an image file declares: its size in pixels (nil: unknown), and the size a PNG's density gives it
+    /// (nil: one point per pixel).
+    private struct FileSize {
+        var pixels: (width: Int, height: Int)?
+        var points: ActionUIWinUISize?
+    }
+
     /// The image files sized: the file's version when sized (its modification date and length) and the
-    /// size it declares (nil: unknown). content runs on every sync and canvas draw.
-    private static var sizedFiles: [String: (version: String, size: (width: Int, height: Int)?)] = [:]
+    /// size it declares. content runs on every sync and canvas draw.
+    private static var sizedFiles: [String: (version: String, size: FileSize)] = [:]
 
     /// Whether the image file declares more pixels than the decode cap (ImageSource.maximumPixelCount,
     /// 8192 x 8192), as on Apple and Linux: its size read from its header (WIC), never decoded; sized
@@ -441,24 +463,38 @@ extension Image: ActionUIWinUIRenderer {
     /// on to WinUI, which decides. `path` names a regular file (isRegularFile, asked first): sizing
     /// opens and reads it.
     static func fileIsTooLarge(_ path: String) -> Bool {
+        fileSize(path).pixels.map { ImageSource.isTooLarge(width: $0.width, height: $0.height) } ?? false
+    }
+
+    /// The size, in points, that the density of the PNG file at `path` gives it, as AppKit shows it
+    /// (ImageDensity); nil when it is shown at one point per pixel: no density, another format. `path` names
+    /// a regular file, as for fileIsTooLarge.
+    static func pointSize(ofFile path: String) -> ActionUIWinUISize? {
+        fileSize(path).points
+    }
+
+    private static func fileSize(_ path: String) -> FileSize {
         let version = fileVersion(path)
-        let size: (width: Int, height: Int)?
         if let version, let sized = sizedFiles[path], sized.version == version {
-            size = sized.size
-        } else {
-            var width: UInt32 = 0
-            var height: UInt32 = 0
-            size = actionUIWinUIImageFileGetSize(path, &width, &height) ? (Int(width), Int(height)) : nil
-            if let size, ImageSource.isTooLarge(width: size.width, height: size.height) {
-                ActionUIModel.shared.logger.log("Image not shown: \(path) is \(size.width) x \(size.height) pixels, more than \(ImageSource.maximumPixelCount)", .warning)
-            }
-            if let version {
-                // A bound, for a host that shows a new file each time.
-                if sizedFiles.count >= 1024 { sizedFiles = [:] }
-                sizedFiles[path] = (version, size)
+            return sized.size
+        }
+        var size = FileSize()
+        var width: UInt32 = 0
+        var height: UInt32 = 0
+        if actionUIWinUIImageFileGetSize(path, &width, &height) {
+            size.pixels = (Int(width), Int(height))
+            if ImageSource.isTooLarge(width: Int(width), height: Int(height)) {
+                ActionUIModel.shared.logger.log("Image not shown: \(path) is \(width) x \(height) pixels, more than \(ImageSource.maximumPixelCount)", .warning)
+            } else if let scale = ImageDensity.pointsPerPixel(ofFile: path) {
+                size.points = ActionUIWinUISize(width: Double(width) * scale.x, height: Double(height) * scale.y)
             }
         }
-        return size.map { ImageSource.isTooLarge(width: $0.width, height: $0.height) } ?? false
+        if let version {
+            // A bound, for a host that shows a new file each time.
+            if sizedFiles.count >= 1024 { sizedFiles = [:] }
+            sizedFiles[path] = (version, size)
+        }
+        return size
     }
 
     /// Whether `text` is a file: URL whose file declares more pixels than the decode cap (an

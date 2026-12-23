@@ -1,0 +1,147 @@
+{
+ "type": "VStack",
+ "id": 1,
+ "properties": {
+  "alignment": "leading",
+  "padding": 16,
+  "spacing": 10
+ },
+ "children": [
+  {
+   "type": "HStack",
+   "id": 2,
+   "properties": {
+    "spacing": 12
+   },
+   "children": [
+    {
+     "type": "Image",
+     "id": 3,
+     "properties": {
+      "filePath": "Images/declares-no-dpi.png"
+     }
+    },
+    {
+     "type": "Image",
+     "id": 4,
+     "properties": {
+      "filePath": "Images/declares-144-dpi.png"
+     }
+    },
+    {
+     "type": "Image",
+     "id": 5,
+     "properties": {
+      "filePath": "Images/declares-144-dpi.png",
+      "resizable": true,
+      "frame": {
+       "width": 48,
+       "height": 32
+      }
+     }
+    },
+    {
+     "type": "Image",
+     "id": 6,
+     "properties": {
+      "filePath": "Images/declares-144-dpi.png",
+      "resizable": true,
+      "contentMode": "fit",
+      "frame": {
+       "width": 48,
+       "height": 32
+      }
+     }
+    },
+    {
+     "type": "Image",
+     "id": 7,
+     "properties": {
+      "filePath": "Images/declares-144-dpi.png",
+      "frame": {
+       "width": 10,
+       "height": 10
+      }
+     }
+    }
+   ]
+  },
+  {
+   "type": "ScrollView",
+   "id": 8,
+   "properties": {
+    "frame": {
+     "height": 40
+    }
+   },
+   "content": {
+    "type": "Image",
+    "id": 9,
+    "properties": {
+     "filePath": "Images/declares-144-dpi.png",
+     "resizable": true,
+     "frame": {
+      "width": 24
+     }
+    }
+   }
+  },
+  {
+   "type": "Table",
+   "id": 10,
+   "properties": {
+    "columns": [
+     "Row",
+     "mixed",
+     "systemName",
+     "path",
+     "resourceName",
+     "assetName",
+     "Button"
+    ],
+    "widths": [
+     60,
+     90,
+     90,
+     90,
+     90,
+     90,
+     90
+    ],
+    "frame": {
+     "height": 200
+    },
+    "columnTypes": [
+     {
+      "viewType": "Text"
+     },
+     {
+      "viewType": "Image",
+      "dataInterpretation": "mixed"
+     },
+     {
+      "viewType": "Image",
+      "dataInterpretation": "systemName"
+     },
+     {
+      "viewType": "Image",
+      "dataInterpretation": "path"
+     },
+     {
+      "viewType": "Image",
+      "dataInterpretation": "resourceName"
+     },
+     {
+      "viewType": "Image",
+      "dataInterpretation": "assetName"
+     },
+     {
+      "viewType": "Button",
+      "dataInterpretation": "path",
+      "actionID": "cell.pressed"
+     }
+    ]
+   }
+  }
+ ]
+}
