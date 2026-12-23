@@ -3,7 +3,6 @@ package com.abracode.actionui.Helpers
 import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import com.abracode.actionui.Common.ActionUIImageRegistry
@@ -34,7 +33,7 @@ import java.io.IOException
  *
  * | Property            | Means                  | Android mapping                          | Status   |
  * |---------------------|------------------------|------------------------------------------|----------|
- * | `filePath`          | filesystem path        | [File] -> decode -> [BitmapPainter]      | **done** |
+ * | `filePath`          | filesystem path        | [File] -> decode -> [PixelPerDpPainter]  | **done** |
  * | `resourceName`      | bundle file (name+ext) | `assets/<name>` via [Context.getAssets]  | **done** |
  * | `materialName`      | Material Symbol name   | variable-font glyph ([MaterialSymbolGlyph]) | **done** |
  * | `systemName`        | SF Symbol              | SF->Material map -> glyph ([sfSymbol]) | **done** |
@@ -418,7 +417,10 @@ internal fun resolveContentScale(
  * Robolectric - call it from the element builder inside a `remember` so the I/O
  * and decode run once per source rather than per recomposition.
  *
- * @return a [BitmapPainter], or `null` if the asset/file is missing or fails to
+ * The painter's own size is one dp per pixel of the image ([PixelPerDpPainter]); [pixelsPerDp] is the
+ * screen's density.
+ *
+ * @return a [PixelPerDpPainter], or `null` if the asset/file is missing or fails to
  *   decode (a warning is emitted), or [readsFile] refuses the file. A required
  *   argument, so a new caller cannot leave the check out.
  */
@@ -426,11 +428,12 @@ internal fun loadImagePainter(
     source: ImageSource,
     context: Context,
     logger: ActionUILogger?,
+    pixelsPerDp: Float,
     readsFile: (String) -> Boolean,
 ): Painter? = when (source) {
-    is ImageSource.Asset            -> decodeAsset(source.name, context, logger)
+    is ImageSource.Asset            -> decodeAsset(source.name, context, logger, pixelsPerDp)
     // The trust policy first, before the file is even looked at (it logs a refusal).
-    is ImageSource.FilePath         -> if (readsFile(source.path)) decodeFile(source.path, logger) else null
+    is ImageSource.FilePath         -> if (readsFile(source.path)) decodeFile(source.path, logger, pixelsPerDp) else null
     // Symbol sources are glyphs, not raster painters; the Image builder renders
     // them via MaterialSymbolGlyph and never routes them here. A drawable is
     // rendered with the composable painterResource (density/night/vector aware),
@@ -440,7 +443,7 @@ internal fun loadImagePainter(
     is ImageSource.DrawableResource -> null
 }
 
-private fun decodeAsset(name: String, context: Context, logger: ActionUILogger?): Painter? =
+private fun decodeAsset(name: String, context: Context, logger: ActionUILogger?, pixelsPerDp: Float): Painter? =
     try {
         val bitmap = decodeAssetWithinCap(context.assets, name, logger)
         if (bitmap == null) {
@@ -451,7 +454,7 @@ private fun decodeAsset(name: String, context: Context, logger: ActionUILogger?)
             )
             null
         } else {
-            BitmapPainter(bitmap.asImageBitmap())
+            PixelPerDpPainter(bitmap.asImageBitmap(), pixelsPerDp)
         }
     } catch (e: IOException) {
         logger?.log(
@@ -461,7 +464,7 @@ private fun decodeAsset(name: String, context: Context, logger: ActionUILogger?)
         null
     }
 
-private fun decodeFile(path: String, logger: ActionUILogger?): Painter? {
+private fun decodeFile(path: String, logger: ActionUILogger?, pixelsPerDp: Float): Painter? {
     if (!File(path).exists()) {
         logger?.log(
             "Image: filePath '$path' does not exist. Nothing rendered.",
@@ -484,7 +487,7 @@ private fun decodeFile(path: String, logger: ActionUILogger?): Painter? {
         )
         return null
     }
-    return BitmapPainter(bitmap.asImageBitmap())
+    return PixelPerDpPainter(bitmap.asImageBitmap(), pixelsPerDp)
 }
 
 /**

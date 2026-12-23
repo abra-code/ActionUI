@@ -199,12 +199,15 @@ private fun FirstColumnCell(cell: TableCellType, row: List<String>, rowIndex: In
     val dispatch = rememberActionDispatch()
     // An image or a link in a cell loads with the trust of the content the Table is in: it is built as a
     // template row of the Table (TemplateHelper), as a List's rows are.
+    // An empty text shows no image, and is no mistake to log.
     val image: @Composable () -> Unit = {
-        val properties = tableImageTemplateProperties(value, cell.viewType, cell.dataInterpretation)
-        TemplateHelper.BuildTemplateRow(
-            template = ActionUIElement(type = if (cell.viewType == "AsyncImage") "AsyncImage" else "Image", properties = properties),
-            row = listOf(value), parentID = tableID, rowIndex = rowIndex,
-        )
+        if (value.isNotEmpty() || cell.viewType == "AsyncImage") {
+            val properties = tableImageTemplateProperties(value, cell.viewType, cell.dataInterpretation)
+            TemplateHelper.BuildTemplateRow(
+                template = ActionUIElement(type = if (cell.viewType == "AsyncImage") "AsyncImage" else "Image", properties = properties),
+                row = listOf(value), parentID = tableID, rowIndex = rowIndex,
+            )
+        }
     }
     when (cell.viewType) {
         "Button" -> TextButton(onClick = {

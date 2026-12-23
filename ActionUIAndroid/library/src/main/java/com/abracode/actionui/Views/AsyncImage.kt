@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.LocalJSONContentOrigin
@@ -20,6 +21,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Helpers.LOADABLE_REMOTE_TIMEOUT_MS
+import com.abracode.actionui.Helpers.PixelPerDpPainter
 import com.abracode.actionui.Helpers.withLoadDeadline
 import com.abracode.actionui.Helpers.SFSymbolIcon
 import com.abracode.actionui.Helpers.booleanProperty
@@ -142,7 +144,7 @@ object AsyncImage : ActionUIViewConstruction {
 
         when (val current = phase) {
             is AsyncImagePhase.Success -> FoundationImage(
-                bitmap = current.bitmap,
+                painter = PixelPerDpPainter(current.bitmap, LocalDensity.current.density),
                 // accessibilityLabel arrives as semantics on [modifier] via the
                 // shared pipeline, its one owner.
                 contentDescription = null,

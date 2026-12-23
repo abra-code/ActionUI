@@ -58,7 +58,7 @@ import kotlinx.serialization.json.put
  *     work like catalog scale/appearance variants. No registry or an unknown
  *     name warns-and-skips.
  *
- * **Scaling.** As in SwiftUI, a raster source keeps its own size unless
+ * **Scaling.** As in SwiftUI, a raster source keeps its own size (one dp per pixel, as on iOS) unless
  * `resizable: true`; resizable alone stretches it to its frame, and `contentMode`
  * (`fit`/`fill`) keeps its aspect ratio, with no effect unless resizable (a Compose
  * `ContentScale` via [resolveContentScale]). For symbols, `imageScale`
@@ -208,8 +208,9 @@ object Image : ActionUIViewConstruction {
             else -> {
                 // Raster sources (Asset / FilePath): decode once per source.
                 val origin = LocalJSONContentOrigin.current
-                val painter = remember(source, context, origin) {
-                    loadImagePainter(source, context, logger) { ActionUIModel.readsLocalFile(it, origin, logger) }
+                val pixelsPerDp = LocalDensity.current.density
+                val painter = remember(source, context, origin, pixelsPerDp) {
+                    loadImagePainter(source, context, logger, pixelsPerDp) { ActionUIModel.readsLocalFile(it, origin, logger) }
                 }
                 // Unresolvable -> render nothing (the warning was already logged).
                 // Diverges from Apple's SF-Symbol "photo" placeholder; Android has
