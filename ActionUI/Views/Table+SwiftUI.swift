@@ -151,13 +151,13 @@ extension Table: ActionUISwiftUIRenderer {
                                 }
                             } label: {
                                 if let dataInterpretation {
-                                    ImageHelper.image(from: value, interpretation: dataInterpretation.rawValue, windowUUID: windowUUID, viewID: element.id)
+                                    ImageHelper.cellImage(from: value, interpretation: dataInterpretation.rawValue, windowUUID: windowUUID, viewID: element.id)
                                 } else {
                                     SwiftUI.Text(value)
                                 }
                             }
                         case .image:
-                            ImageHelper.image(from: value, interpretation: (dataInterpretation ?? .systemName).rawValue, windowUUID: windowUUID, viewID: element.id)
+                            ImageHelper.cellImage(from: value, interpretation: (dataInterpretation ?? .systemName).rawValue, windowUUID: windowUUID, viewID: element.id)
                         case .asyncImage:
                             let url = ImageHelper.loadableImageURL(URL(string: value), windowUUID: windowUUID, viewID: element.id)
                             if let url, ImageHelper.isLessTrusted(windowUUID: windowUUID, viewID: element.id) {

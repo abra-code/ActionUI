@@ -62,7 +62,7 @@ extension List: ActionUISwiftUIRenderer {
                 }
             }
         case .image:
-            row = ImageHelper.image(from: item, interpretation: dataInterpretation.rawValue, windowUUID: windowUUID, viewID: elementID)
+            row = ImageHelper.cellImage(from: item, interpretation: dataInterpretation.rawValue, windowUUID: windowUUID, viewID: elementID)
         case .asyncImage:
             let url = ImageHelper.loadableImageURL(URL(string: item), windowUUID: windowUUID, viewID: elementID)
             if let url, ImageHelper.isLessTrusted(windowUUID: windowUUID, viewID: elementID) {

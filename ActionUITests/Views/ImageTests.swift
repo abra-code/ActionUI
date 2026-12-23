@@ -287,6 +287,7 @@ extension ImageTests {
         XCTAssertEqual(ImageHelper.image(from: outside.path, interpretation: "path", windowUUID: remote, viewID: 7), placeholder)
         XCTAssertNotEqual(ImageHelper.image(from: inside.path, interpretation: "path", windowUUID: remote, viewID: 7), placeholder)
         XCTAssertNotEqual(ImageHelper.image(from: outside.path, interpretation: "path", windowUUID: windowUUID, viewID: 7), placeholder)
+        XCTAssertEqual(ImageHelper.cellImage(from: outside.path, interpretation: "path", windowUUID: remote, viewID: 7), placeholder)
         XCTAssertNil(ImageHelper.loadableImageURL(outside, windowUUID: remote, viewID: 7), "a file: AsyncImage")
         XCTAssertEqual(ImageHelper.loadableImageURL(inside, windowUUID: remote, viewID: 7), inside)
         XCTAssertEqual(ImageHelper.loadableImageURL(URL(string: "https://example.com/a.png"), windowUUID: remote, viewID: 7)?.absoluteString,
@@ -389,6 +390,16 @@ extension ImageTests {
                 XCTAssertEqual(value, want, accuracy: 1, "[\(sizing)]: \(frame), expected \(expected)")
             }
         }
+    }
+
+    func testAListOrTableCellWithNoTextShowsNoImage() {
+        for interpretation in ["path", "resourceName", "assetName", "systemName", "mixed"] {
+            let image = ImageHelper.cellImage(from: "", interpretation: interpretation, windowUUID: windowUUID, viewID: 7)
+            XCTAssertNil(ImageRenderer(content: image).cgImage, "\(interpretation): nothing to draw")
+        }
+        let placeholder = ImageHelper.cellImage(from: "notes.txt", interpretation: "path", windowUUID: windowUUID, viewID: 7)
+        XCTAssertEqual(placeholder, SwiftUI.Image(systemName: ImageSource.placeholderSymbol))
+        XCTAssertNotNil(ImageRenderer(content: placeholder).cgImage)
     }
 }
 #endif

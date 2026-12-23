@@ -80,6 +80,20 @@ class ImageHelper {
         return SwiftUI.Image(source: source)
     }
 
+    /// The image of a List or Table cell with this text: `image(from:)`, or an image of no size for an empty
+    /// text, whose cell has nothing to show (not the photo placeholder of a path that names no image).
+    @MainActor
+    static func cellImage(from text: String, interpretation: String, windowUUID: String, viewID: Int) -> SwiftUI.Image {
+        guard text.isEmpty else {
+            return image(from: text, interpretation: interpretation, windowUUID: windowUUID, viewID: viewID)
+        }
+        #if canImport(UIKit)
+        return SwiftUI.Image(uiImage: UIImage())
+        #else
+        return SwiftUI.Image(nsImage: NSImage())
+        #endif
+    }
+
     /// Whether element `viewID`'s content is less trusted (or of unknown origin): its remote images
     /// are shown with PrivateAsyncImage rather than SwiftUI's AsyncImage.
     @MainActor
