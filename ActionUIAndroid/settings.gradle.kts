@@ -70,3 +70,14 @@ if (richTextBuild.exists() && asyncImageCacheBuild.exists()) {
     println("[ActionUIAndroid] RichText not found at $richTextBuild (or AsyncImageCache missing); " +
         "skipping :addon-richtext (core build unaffected).")
 }
+
+// The Diff add-on wraps the DiffView Compose view, consumed via composite build like the ones above. DiffView lives
+// beside ActionUI, two directories up, and is included ONLY when present, so a standalone checkout still configures
+// the core library + demoApp. It is named for the same reason as RichText: its directory is also "android".
+val diffViewBuild = rootDir.resolve("../../DiffView/android")
+if (diffViewBuild.exists()) {
+    includeBuild(diffViewBuild) { name = "diffview" }
+    include(":addon-diff")
+} else {
+    println("[ActionUIAndroid] DiffView not found at $diffViewBuild; skipping :addon-diff (core build unaffected).")
+}
