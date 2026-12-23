@@ -120,7 +120,7 @@ internal fun isDarkScheme(colorScheme: ColorScheme): Boolean = colorScheme.surfa
  *     tonal roles (`surface` / `surfaceContainerLow` / `surfaceContainer` /
  *     `surfaceContainerHigh`), which ARE the idiomatic Material layered surfaces.
  *
- * `tint` / `link` -> `primary` (the accent role; `tint` is also carried by
+ * `tint` / `link` / `accentColor` -> `primary` (the accent role; `tint` is also carried by
  * `LocalActionUITint` for controls). `separator` -> `outlineVariant`.
  * `placeholder` -> `onSurfaceVariant` @ 0.5. `selection` -> `secondaryContainer`.
  * `windowBackground` -> `surfaceDim` (a dimmed surface, the desktop-window
@@ -155,7 +155,7 @@ internal fun resolveSemanticColor(name: String, colorScheme: ColorScheme): Color
         "fill.quaternary"         -> colorScheme.onSurface.copy(alpha = 0.08f)
         // ---- Discrete semantic roles ----
         "separator"               -> colorScheme.outlineVariant
-        "tint", "link"            -> colorScheme.primary
+        "tint", "link", "accentcolor" -> colorScheme.primary
         "placeholder"             -> colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
         "selection"               -> colorScheme.secondaryContainer
         else                      -> null

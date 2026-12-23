@@ -32,6 +32,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIModel
@@ -251,6 +253,9 @@ internal fun resolveToolbar(
  *
  * [persistentItems] are the enclosing navigation container's items ([LocalPersistentToolbarItems]),
  * merged into this same bar before [element]'s own in each slot - one bar per screen, never two.
+ *
+ * [onBack] is set for a screen pushed on a `NavigationStack`: the top bar then starts with a back
+ * arrow, before every leading item, as iOS draws one on every pushed screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -259,6 +264,7 @@ fun ToolbarHost(
     logger: ActionUILogger,
     modifier: Modifier = Modifier,
     persistentItems: List<ActionUIElement> = emptyList(),
+    onBack: (() -> Unit)? = null,
     body: @Composable (PaddingValues) -> Unit,
 ) {
     val buckets = remember(element, persistentItems) { resolveToolbar(element, logger, persistentItems) }
@@ -282,7 +288,7 @@ fun ToolbarHost(
     // anyway leaves a blank strip above the content, which a screen carrying only
     // `bottomBar` items always got and which persistent items would otherwise put on EVERY
     // screen inside a container.
-    val hasTopBar = title != null ||
+    val hasTopBar = title != null || onBack != null ||
         buckets.leading.isNotEmpty() || buckets.principal.isNotEmpty() ||
         buckets.trailing.isNotEmpty() || buckets.overflow.isNotEmpty()
 
@@ -301,7 +307,10 @@ fun ToolbarHost(
                     }
                 }
                 val navSlot: @Composable () -> Unit = {
-                    Row { buckets.leading.forEach { RenderChrome(it, logger, around) } }
+                    Row {
+                        if (onBack != null) BackButton(onBack, logger)
+                        buckets.leading.forEach { RenderChrome(it, logger, around) }
+                    }
                 }
                 val actionsSlot: @Composable RowScope.() -> Unit = {
                     buckets.trailing.forEach { RenderChrome(it, logger, around) }
@@ -505,5 +514,24 @@ private fun OverflowMenu(items: List<ActionUIElement>, logger: ActionUILogger) {
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             items.forEach { MenuChild(it, logger) { expanded = false } }
         }
+    }
+}
+
+/** The back arrow of a pushed screen's top bar, pointing at the leading edge. */
+@Composable
+private fun BackButton(onBack: () -> Unit, logger: ActionUILogger) {
+    val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
+    IconButton(onClick = onBack) {
+        val drawn = MaterialNameIcon(
+            name = if (rightToLeft) "arrow_forward" else "arrow_back",
+            weight = MATERIAL_WEIGHT_DEFAULT,
+            fill = MATERIAL_FILL_DEFAULT,
+            grade = MATERIAL_GRADE_DEFAULT,
+            explicitSizeSp = null,
+            imageScale = null,
+            contentDescription = "Back",
+            logger = logger,
+        )
+        if (!drawn) M3Text("Back")
     }
 }

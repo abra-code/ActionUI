@@ -2,10 +2,12 @@ package com.abracode.actionui.Views
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image as FoundationImage
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -20,6 +22,7 @@ import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Common.parseFrameAlignment
 import com.abracode.actionui.Helpers.LOADABLE_REMOTE_TIMEOUT_MS
 import com.abracode.actionui.Helpers.PixelPerDpPainter
 import com.abracode.actionui.Helpers.withLoadDeadline
@@ -106,6 +109,9 @@ object AsyncImage : ActionUIViewConstruction {
         val props = element.properties
         val logger = LocalActionUILogger.current
         val config = remember(props) { resolveAsyncImageConfig(props, logger) }
+        val placeholderAlignment = remember(props) {
+            (props?.get("frame") as? JsonObject)?.stringProperty("alignment")?.let { parseFrameAlignment(it) } ?: Alignment.Center
+        }
 
         // The runtime value (a host write) overrides the static `url`, Apple parity.
         val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
@@ -118,7 +124,7 @@ object AsyncImage : ActionUIViewConstruction {
                     LoggerLevel.warning
                 )
             }
-            Placeholder(config, modifier, logger)
+            Placeholder(config, placeholderAlignment, modifier, logger)
             return
         }
 
@@ -157,24 +163,30 @@ object AsyncImage : ActionUIViewConstruction {
             )
 
             AsyncImagePhase.Empty, AsyncImagePhase.Failure ->
-                Placeholder(config, modifier, logger)
+                Placeholder(config, placeholderAlignment, modifier, logger)
         }
     }
 
-    /** The loading/failure glyph - `placeholder` through the shared SF-symbol helper. */
+    /**
+     * The loading/failure glyph - `placeholder` through the shared SF-symbol helper. It keeps its own size,
+     * at the frame's [alignment], as SwiftUI shows it: a resizable image is handed its whole frame, and a
+     * glyph handed it was drawn in the top leading corner (cut off by a round clipShape).
+     */
     @Composable
-    private fun Placeholder(config: AsyncImageConfig, modifier: Modifier, logger: ActionUILogger) {
-        val rendered = SFSymbolIcon(
-            name = config.placeholder,
-            explicitWeight = null,
-            explicitFill = null,
-            explicitGrade = null,
-            explicitSizeSp = null,
-            imageScale = null,
-            contentDescription = null,
-            modifier = modifier,
-            logger = logger,
-        )
+    private fun Placeholder(config: AsyncImageConfig, alignment: Alignment, modifier: Modifier, logger: ActionUILogger) {
+        var rendered = false
+        Box(modifier, contentAlignment = alignment) {
+            rendered = SFSymbolIcon(
+                name = config.placeholder,
+                explicitWeight = null,
+                explicitFill = null,
+                explicitGrade = null,
+                explicitSizeSp = null,
+                imageScale = null,
+                contentDescription = null,
+                logger = logger,
+            )
+        }
         if (!rendered) {
             remember(config.placeholder) {
                 logger.log(

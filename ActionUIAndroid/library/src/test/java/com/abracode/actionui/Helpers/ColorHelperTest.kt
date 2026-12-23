@@ -233,6 +233,7 @@ class ColorHelperTest {
     fun `resolveSemanticColor maps the discrete roles`() {
         assertEquals(light.outlineVariant, resolveSemanticColor("separator", light))
         assertEquals(light.primary, resolveSemanticColor("tint", light))
+        assertEquals(light.primary, resolveSemanticColor("accentColor", light))
         assertEquals(light.primary, resolveSemanticColor("link", light))
         assertEquals(light.secondaryContainer, resolveSemanticColor("selection", light))
         assertEquals(light.onSurfaceVariant.copy(alpha = 0.5f), resolveSemanticColor("placeholder", light))

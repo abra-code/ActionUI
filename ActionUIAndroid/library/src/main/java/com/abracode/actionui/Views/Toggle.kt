@@ -1,10 +1,16 @@
 package com.abracode.actionui.Views
 
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text as M3Text
@@ -15,6 +21,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.abracode.actionui.Helpers.LabeledControlRow
 import com.abracode.actionui.Helpers.rememberActionDispatch
@@ -43,13 +54,13 @@ import com.abracode.actionui.Helpers.stringProperty
  * `ActionUIModel.getElementValue(...)` and write it with
  * `setElementValueFromString(..., "true")`, and the control recomposes.
  *
- * Rendered as a Material3 [Switch] (default) or [Checkbox], with the `title`
- * label leading. Property mapping:
+ * Rendered as a Material3 [Switch] (default) or [Checkbox] with the `title`
+ * label leading, or as a push button holding the title. Property mapping:
  *
  *   * `isOn`  - initial on/off state (defaults to `false`), seeded into the
  *     element's [com.abracode.actionui.Common.ViewModel] at populate time.
  *   * `title` - label text (defaults to `"Toggle"`, matching Apple).
- *   * `style` - `"switch"` (default) or `"checkbox"`; `"button"` is deferred.
+ *   * `style` - `"switch"` (default), `"checkbox"` or `"button"` (a push button with the title, filled while on).
  *   * `actionID` - dispatched through [ActionUIModel] on every user change, with
  *     the new Boolean as `context` (parity with the Apple binding setter, which
  *     fires only on interaction - not on programmatic value changes).
@@ -65,12 +76,6 @@ import com.abracode.actionui.Helpers.stringProperty
  * container's rows, then fires `actionID` with `viewID` = the container's id,
  * `viewPartID` = the row index and `context` = the new Boolean. Any other `isOn` in a
  * template is display-only. A rows change made by the host fires nothing.
- *
- * **Deferred vs. Apple.** `style: "button"` (SwiftUI `ButtonToggleStyle`) renders
- * its label inside a pressable button rather than beside a control; its clean
- * Compose analog (a labeled toggle button / `FilterChip`) has a different layout
- * and selection affordance, so it warn-and-downgrades to `switch` for now - the
- * same warn-and-fallback stance used for unsupported shape corner styles.
  */
 object Toggle : ActionUIViewConstruction {
     override val valueType = ActionUIValueType.BOOLEAN
@@ -131,6 +136,12 @@ object Toggle : ActionUIViewConstruction {
         // SwiftUI `.disabled` (set here or on any ancestor) -> M3 `enabled`.
         val enabled = LocalActionUIEnabled.current
 
+        if (style == ToggleStyle.Button) {
+            // The title is the button's content, not a label, so it stays with the labels hidden, as on Apple.
+            ButtonToggle(props?.stringProperty("title") ?: "Toggle", checked, onChange, enabled, tint, modifier)
+            return
+        }
+
         // Compact in a stack; label leading and switch trailing when handed the width (LabeledControlRow).
         LabeledControlRow(modifier = modifier, labelChildren = if (title.isNotEmpty()) 2 else 0) {
             if (title.isNotEmpty()) {
@@ -148,7 +159,7 @@ object Toggle : ActionUIViewConstruction {
                         CheckboxDefaults.colors()
                     }
                 )
-                ToggleStyle.Switch -> Switch(
+                else -> Switch(
                     checked = checked,
                     onCheckedChange = onChange,
                     enabled = enabled,
@@ -164,26 +175,55 @@ object Toggle : ActionUIViewConstruction {
 }
 
 /** The Toggle visual styles the Android renderer supports. */
-internal enum class ToggleStyle { Switch, Checkbox }
+internal enum class ToggleStyle { Switch, Checkbox, Button }
 
 /**
  * Maps the JSON `style` to a [ToggleStyle]. `null`/`"switch"` -> [ToggleStyle.Switch],
- * `"checkbox"` -> [ToggleStyle.Checkbox]. `"button"` warn-and-downgrades to switch
- * (the labeled toggle-button style is not ported); any other value warns and
- * falls back to switch, parity with the Apple `validateProperties` default.
+ * `"checkbox"` -> [ToggleStyle.Checkbox], `"button"` -> [ToggleStyle.Button]; any other
+ * value warns and falls back to switch, parity with the Apple `validateProperties` default.
  */
 internal fun resolveToggleStyle(raw: String?, logger: ActionUILogger): ToggleStyle = when (raw) {
     null, "switch" -> ToggleStyle.Switch
     "checkbox" -> ToggleStyle.Checkbox
-    "button" -> {
-        logger.log(
-            "Toggle style 'button' (ButtonToggleStyle) is not ported on Android; using switch",
-            LoggerLevel.warning
-        )
-        ToggleStyle.Switch
-    }
+    "button" -> ToggleStyle.Button
     else -> {
         logger.log("Toggle style '$raw' is not recognized; using switch", LoggerLevel.warning)
         ToggleStyle.Switch
+    }
+}
+
+/**
+ * The button style: the title in a tonal pill, filled with the accent (or the tint) while on. Smaller
+ * than an M3 button, so a row of them (the seven weekdays) fits a phone; the touch target keeps M3's
+ * minimum where the row leaves room for it.
+ */
+@Composable
+private fun ButtonToggle(
+    title: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean,
+    tint: Color?,
+    modifier: Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val fill = if (checked) tint ?: scheme.primary else scheme.secondaryContainer
+    val content = when {
+        !checked -> scheme.onSecondaryContainer
+        tint == null -> scheme.onPrimary
+        tint.luminance() > 0.5f -> Color.Black
+        else -> Color.White
+    }
+    Box(
+        modifier = modifier
+            .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
+            .clip(CircleShape)
+            .background(fill)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+            .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        M3Text(title, color = content, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }

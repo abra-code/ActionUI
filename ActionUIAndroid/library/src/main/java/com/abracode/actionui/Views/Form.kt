@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -24,9 +26,12 @@ import com.abracode.actionui.Common.buildChildModifier
 import com.abracode.actionui.Common.expandsAlong
 import com.abracode.actionui.Common.isMenuPicker
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
+import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
 import com.abracode.actionui.Helpers.LocalSwipeRowPadding
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.applyScrollContentBackground
+import com.abracode.actionui.Helpers.boundHeightIfUnbounded
+import com.abracode.actionui.Helpers.rememberPlainScrollRegistration
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -45,11 +50,9 @@ import kotlinx.serialization.json.JsonObject
  * offered (a TextField) fills the row. A `Spacer` child is an empty row, as on iOS
  * (not a flexible gap as in [VStack]).
  *
- * **Scrolling (divergence).** SwiftUI's `Form` scrolls on its own. A Compose
- * container that scrolls cannot be measured with an unbounded main axis, which a
- * `Form` nested in another vertical scroller (e.g. the demo host) would hit. So
- * `Form` is a plain `Column`; wrap it in a `ScrollView` for scrolling - the same
- * stance the renderer takes elsewhere.
+ * **Scrolling.** As SwiftUI's `Form`, it scrolls its rows when they are taller than the height it is offered
+ * (a long form in a sheet), and hugs them otherwise. Inside another vertical scroller, which offers no height, it
+ * is as tall as its rows and that scroller scrolls them ([UNBOUNDED_FORM_HEIGHT]).
  */
 object Form : ActionUIViewConstruction {
 
@@ -58,7 +61,12 @@ object Form : ActionUIViewConstruction {
     @Composable
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
         val logger = LocalActionUILogger.current
-        Column(modifier = modifier.applyScrollContentBackground(element.properties, logger)) {
+        // A hidden Form takes no touch, so it does not scroll either (see ScrollView).
+        val scroll = rememberScrollState()
+        val scrolls = LocalActionUIInputEnabled.current
+        val reader = rememberPlainScrollRegistration(verticalState = scroll.takeIf { scrolls }, horizontalState = null)
+        val rows = modifier.applyScrollContentBackground(element.properties, logger).then(reader)
+        Column(modifier = if (scrolls) rows.boundHeightIfUnbounded(UNBOUNDED_FORM_HEIGHT).verticalScroll(scroll) else rows) {
             FormRows(element.children.orEmpty(), logger) { child ->
                 val builder = ActionUIRegistry.lookup(child.type) ?: return@FormRows
                 // A Section is a group of rows of its own (Section.kt reads LocalInForm). Its rows are this Form's,
@@ -182,3 +190,9 @@ internal fun FormRow(child: ActionUIElement?, modifier: Modifier = Modifier, ind
         CompositionLocalProvider(LocalSwipeRowPadding provides null, content = content)
     }
 }
+
+/**
+ * Taller than any form, and within what a layout constraint holds beside a screen's width: the height a Form is given
+ * under an unbounded one, where Compose's own scroll modifier throws. The Form then hugs all of its rows.
+ */
+private val UNBOUNDED_FORM_HEIGHT = 20_000.dp

@@ -12,6 +12,7 @@ import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,9 +90,9 @@ class ToggleTest {
         assertEquals(ToggleStyle.Switch, resolveToggleStyle(null, logger))
         assertEquals(ToggleStyle.Switch, resolveToggleStyle("switch", logger))
         assertEquals(ToggleStyle.Checkbox, resolveToggleStyle("checkbox", logger))
-        assertEquals(ToggleStyle.Switch, resolveToggleStyle("button", logger))
+        assertEquals(ToggleStyle.Button, resolveToggleStyle("button", logger))
         assertEquals(ToggleStyle.Switch, resolveToggleStyle("bogus", logger))
-        assertTrue(logger.warnings.any { it.contains("button") })
+        assertFalse(logger.warnings.any { it.contains("button") })
         assertTrue(logger.warnings.any { it.contains("bogus") })
     }
 

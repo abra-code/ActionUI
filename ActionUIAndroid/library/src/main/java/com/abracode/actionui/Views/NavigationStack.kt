@@ -95,7 +95,9 @@ object NavigationStack : ActionUIViewConstruction {
         // Forward sync: user navigation/back -> navigationPath state (host reads it).
         LaunchedEffect(navController, viewModel) {
             if (viewModel == null) return@LaunchedEffect
-            navController.currentBackStackEntryFlow.collect {
+            // The back stack itself, not currentBackStackEntryFlow: that one announces the new top screen before the
+            // stack is updated, so a collector running at once read the path from before the change.
+            navController.currentBackStack.collect {
                 val path = currentDestinationPath(navController)
                 @Suppress("UNCHECKED_CAST")
                 val existing = viewModel.states[NAVIGATION_PATH_KEY] as? List<Int> ?: emptyList()
@@ -140,7 +142,11 @@ object NavigationStack : ActionUIViewConstruction {
                     val id = entry.arguments?.getInt(NAV_ARG_ID)
                     val destination = id?.let { destinations[it] }
                     if (destination != null) {
-                        RenderNavChild(destination, logger)
+                        // Only the screen on top goes back, and only once: a second tap while it leaves would
+                        // pop the screen under it too.
+                        RenderNavChild(destination, logger, onBack = {
+                            if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                        })
                     } else {
                         logger.log("No destination element for id $id", LoggerLevel.warning)
                     }
@@ -205,10 +211,11 @@ private fun currentDestinationPath(navController: NavController): List<Int> =
  * This is the single site where a container's persistent items reach a screen, which is
  * why both the root route and the destination route call it: a destination that declares
  * no toolbar of its own still gets a bar when the container has persistent items, which
- * is the whole point of the feature.
+ * is the whole point of the feature. A destination route also passes [onBack], and its screen always
+ * has a bar, holding at least the back arrow, as on iOS.
  */
 @Composable
-private fun RenderNavChild(element: ActionUIElement?, logger: ActionUILogger) {
+private fun RenderNavChild(element: ActionUIElement?, logger: ActionUILogger, onBack: (() -> Unit)? = null) {
     if (element == null) return
     val builder = ActionUIRegistry.lookup(element.type) ?: return
     val body: @Composable () -> Unit = {
@@ -226,9 +233,9 @@ private fun RenderNavChild(element: ActionUIElement?, logger: ActionUILogger) {
     val persistent = LocalPersistentToolbarItems.current
     val hasChrome = element.toolbar != null ||
         element.properties?.stringProperty("navigationTitle") != null ||
-        persistent.isNotEmpty()
+        persistent.isNotEmpty() || onBack != null
     if (hasChrome) {
-        ToolbarHost(element, logger, persistentItems = persistent) { inner ->
+        ToolbarHost(element, logger, persistentItems = persistent, onBack = onBack) { inner ->
             Box(Modifier.padding(inner)) { body() }
         }
     } else {
