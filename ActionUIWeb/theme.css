@@ -330,18 +330,18 @@
 .aui-vstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-top) { margin-block-start: -8px; }
 .aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom),
 .aui-vstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-bottom) { margin-block-end: -8px; }
-.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-top):nth-child(1 of :not(.aui-empty, .aui-wraps-empty)),
+.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-top):nth-child(1 of :not(.aui-empty, .aui-wraps-empty, .aui-collapsed)),
 .aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom) + :is(.aui-spacer, .aui-spacer-top),
 .aui-vstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-bottom) + :is(.aui-spacer, .aui-spacer-top) { margin-block-start: 0; }
-.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom):nth-last-child(1 of :not(.aui-overlay, .aui-empty, .aui-wraps-empty)) { margin-block-end: 0; }
+.aui-vstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-bottom):nth-last-child(1 of :not(.aui-overlay, .aui-empty, .aui-wraps-empty, .aui-collapsed)) { margin-block-end: 0; }
 .aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-leading),
 .aui-hstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-leading) { margin-inline-start: -8px; }
 .aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing),
 .aui-hstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-trailing) { margin-inline-end: -8px; }
-.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-leading):nth-child(1 of :not(.aui-empty, .aui-wraps-empty)),
+.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-leading):nth-child(1 of :not(.aui-empty, .aui-wraps-empty, .aui-collapsed)),
 .aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing) + :is(.aui-spacer, .aui-spacer-leading),
 .aui-hstack.aui-default-spacing > .aui-group > :is(.aui-spacer, .aui-spacer-trailing) + :is(.aui-spacer, .aui-spacer-leading) { margin-inline-start: 0; }
-.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing):nth-last-child(1 of :not(.aui-overlay, .aui-empty, .aui-wraps-empty)) { margin-inline-end: 0; }
+.aui-hstack.aui-default-spacing > :is(.aui-spacer, .aui-spacer-trailing):nth-last-child(1 of :not(.aui-overlay, .aui-empty, .aui-wraps-empty, .aui-collapsed)) { margin-inline-end: 0; }
 /* A Spacer's minimum length along its stack: its minLength (--aui-spacer-min), else SwiftUI's
    usual spacing, 8; across the stack it has none. */
 .aui-hstack > .aui-spacer, .aui-hstack > .aui-group > .aui-spacer { min-width: var(--aui-spacer-min, 8px); }
@@ -1632,10 +1632,10 @@
     visibility: hidden;
 }
 .aui-menu-item-check[aria-checked="true"] > .aui-menu-check { visibility: visible; }
-.aui-menu-items:has(> .aui-menu-item-check) > .aui-menu-item,
-.aui-menu-items:has(> .aui-menu-item-check) > .aui-menu-section > .aui-menu-item,
-.aui-menu-items:has(> .aui-menu-section > .aui-menu-item-check) > .aui-menu-item,
-.aui-menu-items:has(> .aui-menu-section > .aui-menu-item-check) > .aui-menu-section > .aui-menu-item {
+.aui-menu-items:has(> .aui-menu-item-check:not(.aui-collapsed)) > .aui-menu-item,
+.aui-menu-items:has(> .aui-menu-item-check:not(.aui-collapsed)) > .aui-menu-section > .aui-menu-item,
+.aui-menu-items:has(> .aui-menu-section > .aui-menu-item-check:not(.aui-collapsed)) > .aui-menu-item,
+.aui-menu-items:has(> .aui-menu-section > .aui-menu-item-check:not(.aui-collapsed)) > .aui-menu-section > .aui-menu-item {
     padding-inline-start: 24px;
 }
 /* textSelection passes down as an environment value does on Apple, so the nearest setting wins: the views below take it
@@ -2018,8 +2018,8 @@
             font-weight: 400;
         }
         .aui-menu-divider,
-        .aui-menu-section:not(:first-child):not(.aui-menu-divider + *)::before,
-        .aui-menu-section:has(+ .aui-menu-item)::after {
+        .aui-menu-section:not(:nth-child(1 of :not(.aui-collapsed))):not(.aui-menu-divider:not(.aui-collapsed) + *)::before,
+        .aui-menu-section:has(+ .aui-menu-item:not(.aui-collapsed), + .aui-collapsed + .aui-menu-item:not(.aui-collapsed))::after {
             content: "";
             display: block;
             height: 0;
@@ -2044,7 +2044,7 @@
     .aui-menu-items.aui-menu-phone :is(.aui-menu-item, .aui-toolbar-overflow-item):dir(rtl) > .aui-symbol { left: auto; right: 23px; }
     /* A menu with a check item moves its titles and section headers 16 and its icons 15 toward the end, the mark centered
        27 from the edge; the header row of a submenu stays (iOS 27.2: Nav.menuToggleProbe, Nav.menuToggleSectProbe). */
-    .aui-menu-items.aui-menu-phone:is(:has(> .aui-menu-item-check), :has(> .aui-menu-section > .aui-menu-item-check)) {
+    .aui-menu-items.aui-menu-phone:is(:has(> .aui-menu-item-check:not(.aui-collapsed)), :has(> .aui-menu-section > .aui-menu-item-check:not(.aui-collapsed))) {
         & > .aui-menu-item,
         & > .aui-menu-section > .aui-menu-item,
         & > .aui-menu-section > .aui-menu-section-header { padding-inline-start: 43px; }
@@ -2958,9 +2958,9 @@
 }
 /* The rows are positioned and opaque, so the next row would paint over the bottom of a focused row's ring. */
 :where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:focus-visible { z-index: 1; }
-:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:not(.aui-nav-split-row ~ .aui-nav-split-row) { margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; }
-:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:last-child { margin-bottom: 35px; border-end-start-radius: 26px; border-end-end-radius: 26px; }
-:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:not(:last-child)::after {
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:not(.aui-nav-split-row:not(.aui-wraps-empty) ~ .aui-nav-split-row) { margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; }
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:nth-last-child(1 of :not(.aui-wraps-empty)) { margin-bottom: 35px; border-end-start-radius: 26px; border-end-end-radius: 26px; }
+:where(.aui-size-compact) .aui-nav-split[data-compact="true"]:not([data-compact-pane="detail"]) .aui-nav-split-sidebar[role="listbox"] > .aui-nav-split-row:not(:nth-last-child(1 of :not(.aui-wraps-empty)))::after {
     content: "";
     position: absolute;
     inset: auto 20px 0;
@@ -5310,6 +5310,10 @@
 /* EmptyView renders nothing (SwiftUI EmptyView / the Android no-op). */
 /* An EmptyView, also one with a frame, padding or a background (its box is aui-wraps-empty), takes no room. */
 .aui-empty, .aui-wraps-empty { display: none; }
+/* Over the phone rules that make a List's and a sidebar's rows flex boxes. */
+.aui-list-row.aui-wraps-empty, .aui-nav-split-row.aui-wraps-empty { display: none !important; }
+/* A view that is `collapsed`, on its outermost node: whatever lays it out, it takes no place. */
+.aui-collapsed { display: none !important; }
 
 /* Group is a transparent passthrough: display:contents removes its box so the
    children participate in the parent's layout directly (see Group.js). */

@@ -35,7 +35,7 @@ _ANNOTATION_KEYS = {"description", "note", "comment", "info"}
 # Boolean properties that an element inside a data-driven "template" may give as a
 # string: the runtime reads them from the row after substituting the $N column
 # references ("true" or "1" is on, "false", "0" or empty is off).
-_ROW_BOOL_KEYS = {"isOn", "disabled", "hidden"}
+_ROW_BOOL_KEYS = {"isOn", "disabled", "hidden", "collapsed"}
 
 # Exactly one column reference, the form of "isOn" that lets a Toggle in a template
 # write its state back into its row. "$0" (all columns) does not name one column.

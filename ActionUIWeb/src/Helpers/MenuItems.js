@@ -12,6 +12,7 @@
 import { selectLabelIcon, labelIcon } from "./SymbolIcon.js";
 import { isCompactWidth } from "./Modality.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
+import { COLLAPSED_CLASS, markMenuItem } from "../Common/Collapse.js";
 
 // Classifies one child by type, mirroring Android's menuItemKind.
 function menuItemKind(child) {
@@ -35,7 +36,7 @@ export function menuSide() {
 export function menuRows(panel) {
     return [...panel.children]
         .flatMap((node) => (node.classList.contains("aui-menu-section") ? [...node.children] : [node]))
-        .filter((node) => node.classList.contains("aui-menu-item"));
+        .filter((node) => node.classList.contains("aui-menu-item") && !node.classList.contains(COLLAPSED_CLASS));
 }
 
 // Marks a menu panel, before it opens, as a phone menu or not (theme.css, aui-menu-phone; iOS 27.2: Nav.menuOpenProbe,
@@ -54,6 +55,12 @@ export function markPhoneMenu(panel, rows) {
 // closes the menu after an action. Returns the node list so the caller can append it or
 // insert it at a runtime offset (the insertion API).
 export function buildMenuChildNodes(child, ctx, dismiss) {
+    const nodes = interpretMenuChild(child, ctx, dismiss);
+    markMenuItem(nodes, child.properties); // a hidden or collapsed item is left out of the menu
+    return nodes;
+}
+
+function interpretMenuChild(child, ctx, dismiss) {
     switch (menuItemKind(child)) {
         case "action":
             return [buildActionItem(child, ctx, dismiss)];

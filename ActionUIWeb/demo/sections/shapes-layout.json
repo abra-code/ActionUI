@@ -72,7 +72,7 @@
       ]
     },
     { "type": "Divider" },
-    { "type": "Text", "properties": { "text": "hidden (SwiftUI .hidden(): invisible, untouchable and silent to screen readers - but STILL LAID OUT. The middle square below is hidden, and the gap it leaves behind is the point: hidden reserves its space on all three hosts. There is no collapse semantic; to swap views, overlay them in a ZStack and hide all but one):", "foregroundStyle": "secondary", "font": "callout" } },
+    { "type": "Text", "properties": { "text": "hidden (SwiftUI .hidden(): invisible, untouchable and silent to screen readers - but STILL LAID OUT. The middle square below is hidden, and the gap it leaves behind is the point: hidden reserves its space on all three hosts. The collapsed property takes a view out of the layout instead):", "foregroundStyle": "secondary", "font": "callout" } },
     {
       "type": "HStack",
       "properties": { "spacing": 12 },

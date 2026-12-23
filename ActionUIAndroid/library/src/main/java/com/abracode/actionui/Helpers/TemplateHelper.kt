@@ -46,8 +46,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * needs - which `List`/`Section` owns it and at which row, for action dispatch -
  * is carried by [LocalTemplateContext] (read by `Button` and `Toggle`).
  *
- * **Boolean properties from row data.** `isOn`, `disabled` and `hidden` written as
- * a string in a template are read as a Boolean after substitution ([rowBool]):
+ * **Boolean properties from row data.** `isOn`, `disabled`, `hidden` and `collapsed`
+ * written as a string in a template are read as a Boolean after substitution ([rowBool]):
  * "true" or "1" is on, "false", "0" or an empty string is off, in any letter case;
  * any other text is off, with one warning. The same rule as Swift and Web.
  *
@@ -71,7 +71,7 @@ object TemplateHelper {
     private val SINGLE_COLUMN_REF = Regex("""^\$(\d+)$""")
 
     /** The properties a template may give as a string, read as a Boolean after substitution. */
-    private val ROW_BOOL_KEYS = listOf("isOn", "disabled", "hidden")
+    private val ROW_BOOL_KEYS = listOf("isOn", "disabled", "hidden", COLLAPSED_KEY)
 
     /** The internal property a substituted `Toggle` carries when its `isOn` names one column. */
     const val IS_ON_COLUMN_KEY = "\$isOnColumn"
@@ -303,6 +303,8 @@ object TemplateHelper {
     /** One root of a template row ([BuildTemplateRow]), substituted, inside the row's [LocalTemplateContext]. */
     @Composable
     private fun BuildTemplateRowRoot(substituted: ActionUIElement, baseModifier: Modifier) {
+        // A row's collapsed view takes no room, its wrappers included (CollapsedHelper.kt).
+        if (substituted.withGroupChild().any { it.isCollapsed() }) return
         val logger = LocalActionUILogger.current
         val builder = ActionUIRegistry.lookup(substituted.type) ?: return
         // Template rows build through the modifier pipeline without BuildViewWithModifiers's view-model

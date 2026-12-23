@@ -2,6 +2,7 @@ package com.abracode.actionui.Common
 
 import com.abracode.actionui.Helpers.clampFrameLength
 import com.abracode.actionui.Helpers.clampLength
+import com.abracode.actionui.Helpers.isCollapsed
 import com.abracode.actionui.Views.isStackGroupSection
 import com.abracode.actionui.Views.slotLeaf
 import com.abracode.actionui.Views.stackSlots
@@ -33,6 +34,7 @@ import kotlinx.serialization.json.doubleOrNull
  * [stackHorizontal] is the axis of the stack the element is in (true: an HStack), null outside one.
  */
 internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHorizontal: Boolean?): Boolean {
+    if (element.isCollapsed()) return false // it takes no room at all
     val props = element.properties
     val frame = props?.get("frame") as? JsonObject
     val fixedKey = if (horizontal) "width" else "height"
@@ -145,8 +147,8 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
     if (props?.get("padding") != null) return null
     // A template's rows replace the children (HStack, VStack, ZStack) and are known only when shown.
     if (element.template != null) return null
-    // No part of the cap and no gap, as in the stack (Views/Group.kt, stackSlots): an EmptyView.
-    val children = element.children.orEmpty().filter { it.type != "EmptyView" }
+    // No part of the cap and no gap, as in the stack (Views/Group.kt, stackSlots): an EmptyView, a collapsed view.
+    val children = element.children.orEmpty().filter { it.type != "EmptyView" && !it.isCollapsed() }
     if (children.isEmpty()) return null
     var anyCapped = false
     val ranges = children.map { child ->
@@ -201,7 +203,7 @@ internal fun titledGroupBoxMinimum(element: ActionUIElement, horizontal: Boolean
     if (element.type != "GroupBox" || !horizontal || element.properties.string("title") == null) return null
     val frame = element.properties?.get("frame") as? JsonObject
     if (frame?.get("width") != null || frame?.get("minWidth") != null || element.template != null) return null
-    val widths = element.children.orEmpty().mapNotNull { child ->
+    val widths = element.children.orEmpty().filterNot { it.isCollapsed() }.mapNotNull { child ->
         val childFrame = child.properties?.get("frame") as? JsonObject
         val fixed = (childFrame?.get("width") as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)?.toFloat()
         val minimum = (childFrame?.get("minWidth") as? JsonPrimitive)?.doubleOrNull?.let(::clampFrameLength)?.toFloat()

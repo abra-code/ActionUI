@@ -21,8 +21,8 @@
 // row, for action dispatch — rides on a child build context (`ctx.templateContext`),
 // read by Button and Toggle.
 //
-// Boolean properties from row data. "isOn", "disabled" and "hidden" written as a
-// string in a template are read as a Boolean after substitution (rowBool): "true"
+// Boolean properties from row data. "isOn", "disabled", "hidden" and "collapsed" written
+// as a string in a template are read as a Boolean after substitution (rowBool): "true"
 // or "1" is on, "false", "0" or an empty string is off, in any letter case; any
 // other text is off, with one warning. The same rule as Swift and Android.
 //
@@ -52,7 +52,7 @@ const COLUMN_REF = /\$(\d+)/g;
 const SINGLE_COLUMN_REF = /^\$(\d+)$/;
 
 // The properties a template may give as a string, read as a Boolean after substitution.
-const ROW_BOOL_KEYS = ["isOn", "disabled", "hidden"];
+const ROW_BOOL_KEYS = ["isOn", "disabled", "hidden", "collapsed"];
 
 // The internal property a substituted Toggle carries when its isOn names one column.
 export const IS_ON_COLUMN_KEY = "$isOnColumn";

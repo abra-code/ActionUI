@@ -373,16 +373,20 @@ fun ToolbarHost(
  * renders both in the [TextButton]; the glyph inherits the button's content
  * color and label style, so it matches the text automatically.
  */
-// The LIVE `hidden` for a chrome element: the host's setElementProperty override
-// when present, else the authored value. Reading the ViewModel's
+// The LIVE `hidden` or `collapsed` for a chrome element (either leaves it out of the
+// bar): the host's setElementProperty override when present, else the authored value. Reading the ViewModel's
 // propertyOverrides (a SnapshotStateMap) inside composition subscribes it, so a
 // runtime hidden write recomposes the chrome.
 @Composable
-private fun chromeHidden(element: ActionUIElement): Boolean {
-    val authored = element.properties?.booleanProperty("hidden") == true
+private fun chromeHidden(element: ActionUIElement): Boolean =
+    chromeFlag(element, "hidden") || chromeFlag(element, COLLAPSED_KEY)
+
+@Composable
+private fun chromeFlag(element: ActionUIElement, key: String): Boolean {
+    val authored = element.properties?.booleanProperty(key) == true
     if (element.id <= 0) return authored
     val viewModel = LocalWindowModel.current?.viewModels?.get(element.id) ?: return authored
-    val override = viewModel.propertyOverrides["hidden"]
+    val override = viewModel.propertyOverrides[key]
     return (override as? JsonPrimitive)?.booleanOrNull ?: authored
 }
 

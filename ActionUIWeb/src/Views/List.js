@@ -51,7 +51,8 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction, resolveColor, placePhoneDisclosureRows } from "../Common/ModifierResolver.js";
+import { holdsOneView, isEmptyView, markHandlesAction, resolveColor, placePhoneDisclosureRows } from "../Common/ModifierResolver.js";
+import { COLLAPSED_CLASS } from "../Common/Collapse.js";
 import { buildDataImageCell } from "../Helpers/DataImageCell.js";
 import { buildTemplateRow, rowsWithCell } from "../Helpers/TemplateHelper.js";
 import { commonRowPrefix } from "../Helpers/RowDiff.js";
@@ -267,9 +268,11 @@ function holdsListRows(node) {
 }
 
 // The selectable rows of a children List [node], in order: its own rows, and those of each Section and Group in it,
-// which are the List's own, not those of a List inside a row.
+// which are the List's own, not those of a List inside a row. A row with nothing to show (an EmptyView, a collapsed view)
+// and the rows of a collapsed Section or Group are none of them.
 function rowsOf(node, rows = []) {
     for (const child of node.children ?? []) {
+        if (isEmptyView(child)) continue;
         if (child.classList?.contains("aui-list-row")) rows.push(child);
         else if (holdsListRows(child)) rowsOf(child, rows);
     }
@@ -289,6 +292,7 @@ function markListRows(node) {
     let start = true, headed = false, gap = false, headerFirst = true, lastHeader = null;
     (function walk(container) {
         for (const child of container.children ?? []) {
+            if (isEmptyView(child)) continue; // no row, or a collapsed Section or Group
             if (child.classList?.contains("aui-list-row")) {
                 marks.push({ row: child, start, headed, gap });
                 start = false; headed = false; gap = false; headerFirst = false; lastHeader = null;
@@ -429,13 +433,19 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         // none of its rows, as on Linux (a box around them would make it a row holding rows).
         const holder = listRowsHolderIn(childNode);
         if (holder) {
-            if (holder !== childNode) holder.remove();
+            if (holder !== childNode) {
+                holder.remove();
+                // Collapsed or shown by itself from here on, as the box that would be is gone.
+                holder.auiOuterNode = holder;
+                holder.classList.toggle(COLLAPSED_CLASS, childNode.classList.contains(COLLAPSED_CLASS));
+            }
             return holder;
         }
         const row = document.createElement("div");
         row.className = "aui-list-row";
         applyRowStyle(row, rowStyle);
         row.appendChild(childNode);
+        holdsOneView(row, childNode); // an EmptyView, or a collapsed view, is no row
         placeDisclosureRow(childNode);
         if (selectable) {
             row.dataset.auiRowId = String(childId);
@@ -541,6 +551,7 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
     let rows = [];
     let rowNodes = [];
     let selectedRow = ""; // the selected row's columns tab-joined ("" = none)
+    let marksRows = false; // a row has been empty, so the rows' cards are marked (markListRows)
 
     const rowValue = (row) => row.join("\t");
 
@@ -570,6 +581,7 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
         applyRowStyle(rowNode, rowStyle);
         const cell = renderCell(row, index);
         rowNode.appendChild(cell);
+        holdsOneView(rowNode, cell); // a template whose view is collapsed for this row
         placeDisclosureRow(cell);
         if (selectable) {
             rowNode.setAttribute("role", "option");
@@ -592,9 +604,10 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
                 if (toggleDisclosureOnKey(rowNode, event)) return;
                 // Arrow / Home / End move the selection (and focus) to the adjacent
                 // row, the listbox keyboard pattern - else the key scrolls the parent.
-                navigateRowsOnKey(event, index, rowNodes.length, (target) => {
-                    selectRow(target, true);
-                    rowNodes[target].focus();
+                const shown = rowNodes.map((_, i) => i).filter((i) => !isEmptyView(rowNodes[i]));
+                navigateRowsOnKey(event, shown.indexOf(index), shown.length, (target) => {
+                    selectRow(shown[target], true);
+                    rowNodes[shown[target]].focus();
                 });
             });
             rowNode.addEventListener("dblclick", (event) => {
@@ -633,6 +646,9 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
             const selected = oldRows.find((row) => rowValue(row) === selectedRow) ?? selectedRow.split("\t");
             selectedRow = rowValue(reconciledSelection(selected, oldRows, rows));
         }
+        // Where the cards begin and end, when a row at an end of the List may be an empty one.
+        marksRows ||= rowNodes.some(isEmptyView);
+        if (marksRows) markListRows(node);
         applySelectionStyles();
     };
 

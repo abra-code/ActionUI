@@ -57,6 +57,7 @@ import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.selectLabelIcon
 import com.abracode.actionui.Helpers.booleanProperty
 import com.abracode.actionui.Helpers.disabledLocalOverride
+import com.abracode.actionui.Helpers.isCollapsed
 import com.abracode.actionui.Helpers.stringProperty
 
 /**
@@ -225,9 +226,9 @@ internal const val MENU_CHECK_SYMBOL = "check"
 @Composable
 internal fun MenuChild(authored: ActionUIElement, logger: ActionUILogger, dismiss: () -> Unit) {
     val child = effectiveElement(authored)
-    // A hidden item is left out: a menu has no layout to keep its place in. A disabled one is drawn grayed
+    // A hidden or collapsed item is left out: a menu has no layout to keep its place in. A disabled one is drawn grayed
     // and does nothing, as Apple draws a disabled menu Button; a disabled Section disables its items.
-    if (child.properties?.booleanProperty("hidden") == true) return
+    if (child.properties?.booleanProperty("hidden") == true || child.isCollapsed()) return
     val enabled = LocalActionUIEnabled.current && disabledLocalOverride(child.properties, logger) != false
     when (menuItemKind(child)) {
         MenuItemKind.Action -> {

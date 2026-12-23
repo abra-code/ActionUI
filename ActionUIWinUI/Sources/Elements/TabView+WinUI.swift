@@ -162,7 +162,7 @@ extension TabView: ActionUIWinUIRenderer {
         }
         let selected = index >= 0 ? contents[index].flatMap { content in nodes.first { $0.element.id == content.id } } : nil
         layout.page.setItems(selected.flatMap { child in
-            child.outerView.map { [ZStackLayout.Item(view: $0, expansion: child.expansion, cap: child.caps)] }
+            child.takesNoPlace ? nil : child.outerView.map { [ZStackLayout.Item(view: $0, expansion: child.expansion, cap: child.caps)] }
         } ?? [])
     }
 

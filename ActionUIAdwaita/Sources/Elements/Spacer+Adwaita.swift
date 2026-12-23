@@ -35,7 +35,7 @@ extension Spacer: ActionUIAdwaitaRenderer {
         gtk_widget_set_vexpand(widget, vertical ? 1 : 0)
     }
 
-    /// Whether the Spacer is in a ZStack that holds a view other than a Spacer or an EmptyView. A Group's
+    /// Whether the Spacer is in a ZStack that holds a view other than a Spacer, an EmptyView or a collapsed one. A Group's
     /// children are the ZStack's own layers, as SwiftUI lays them out (the ZStack lays out a Group's
     /// children: Group.isFlattened), so a Spacer in a Group looks past it, and a Group holding only Spacers
     /// is no other view (measured on macOS: a ZStack holding a Group of a Spacer beside a Color is the
@@ -62,6 +62,7 @@ extension Spacer: ActionUIAdwaitaRenderer {
     /// show their own children only (RenderNode.childModel).
     private static func holdsAnotherView(_ elements: [any ActionUIElementBase], _ windowModel: WindowModel?) -> Bool {
         elements.contains { element in
+            if CollapsedHelper.isCollapsed(element, in: windowModel) { return false }
             switch element.type {
             case "Spacer", "EmptyView": return false
             case "Group" where element.subviews?["template"] == nil:

@@ -19,7 +19,7 @@
 import { register } from "../Common/ActionUIRegistry.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
-import { needsFrameBox, wrapWithFrameBox } from "../Common/ModifierResolver.js";
+import { holdsOneView, needsFrameBox, wrapWithFrameBox } from "../Common/ModifierResolver.js";
 
 register("Group", {
     valueType: "none",
@@ -54,8 +54,8 @@ register("Group", {
         const boxed = (child) => {
             const box = wrapWithFrameBox(child, node, properties, ctx.logger);
             delete node.auiFrameBox;
-            // An EmptyView stays empty in its box, as buildElementView marks a framed one.
-            if (child.classList.contains("aui-empty") || child.classList.contains("aui-wraps-empty")) box.classList.add("aui-wraps-empty");
+            // An EmptyView stays empty in its box, as buildElementView marks a framed one, and so does a collapsed view.
+            holdsOneView(box, child);
             node.auiWireChild?.(box);
             box.auiBoxOfGroup = node;
             return box;

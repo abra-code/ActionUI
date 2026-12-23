@@ -25,6 +25,10 @@ public struct ActionUIView: SwiftUI.View /*, Equatable*/ {
         model.trackAllChanges()
         let registry = ActionUIRegistry.shared
         let properties = registry.currentProperties(element: element, model: model)
+        // Out of the layout: no view at all, so no modifier either (BaseModifiers.collapsed).
+        if properties["collapsed"] as? Bool == true {
+            return AnyView(SwiftUI.EmptyView())
+        }
         let baseView = registry.buildView(
             for: element,
             model: model,

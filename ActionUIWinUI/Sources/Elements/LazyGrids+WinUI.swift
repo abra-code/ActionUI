@@ -29,7 +29,10 @@ final class LazyGridLines: RepeaterSource {
     private(set) var repeater: WinUIObject!
     private weak var node: RenderNode?
     private var template: (any ActionUIElementBase)?
+    /// The content rows shown: all but those the template's `collapsed` leaves out.
     private var rows: [[String]] = []
+    /// Each shown row's index in the content, which its instance reports in its actions.
+    private var contentIndices: [Int] = []
     private(set) var configuration: GridConfiguration
     private var lineSpacing = -1
     /// The lines made: each one's instances and layout.
@@ -41,16 +44,19 @@ final class LazyGridLines: RepeaterSource {
         repeater = try makeRepeater(vertical: vertical, source: self, what: "a lazy grid")
     }
 
-    /// The rows of each line: the content rows `tracks` at a time.
-    private static func lines(_ rows: [[String]], tracks: Int) -> [[[String]]] {
+    /// The items of each line: the shown rows, or their indices, `tracks` at a time.
+    private static func lines<Item>(_ items: [Item], tracks: Int) -> [[Item]] {
         guard tracks > 0 else { return [] }
-        return stride(from: 0, to: rows.count, by: tracks).map { Array(rows[$0..<min($0 + tracks, rows.count)]) }
+        return stride(from: 0, to: items.count, by: tracks).map { Array(items[$0..<min($0 + tracks, items.count)]) }
     }
 
     /// Makes the repeater's items the lines of the content rows, laid out by `newConfiguration`.
-    func update(template: (any ActionUIElementBase)?, rows newRows: [[String]], configuration newConfiguration: GridConfiguration) {
+    func update(template: (any ActionUIElementBase)?, rows content: [[String]], configuration newConfiguration: GridConfiguration) {
         self.template = template
+        let newIndices = CollapsedHelper.shownRowIndices(of: template, rows: content)
+        let newRows = newIndices.map { content[$0] }
         let oldLines = Self.lines(rows, tracks: configuration.tracks.count)
+        let oldLineIndices = Self.lines(contentIndices, tracks: configuration.tracks.count)
         // The lines are the repeater's items; the space between them is its spacing.
         var lineConfiguration = newConfiguration
         lineConfiguration.lineSpacing = 0
@@ -70,8 +76,11 @@ final class LazyGridLines: RepeaterSource {
         }
         // The rows first: the repeater may ask for an element as soon as its items change.
         rows = newRows
+        contentIndices = newIndices
         let newLines = Self.lines(newRows, tracks: configuration.tracks.count)
-        for index in 0..<min(oldLines.count, newLines.count) where tracksChanged || oldLines[index] != newLines[index] {
+        let newLineIndices = Self.lines(newIndices, tracks: configuration.tracks.count)
+        for index in 0..<min(oldLines.count, newLines.count) where tracksChanged || oldLines[index] != newLines[index]
+            || oldLineIndices[index] != newLineIndices[index] {
             if !actionUIWinUIRepeaterReplace(repeater.pointer, Int32(index)) {
                 ActionUIModel.shared.logger.log("LazyGridLines: \(WinUIError.last("changing a line"))", .error)
             }
@@ -85,6 +94,7 @@ final class LazyGridLines: RepeaterSource {
                 // The lines the repeater has: the next update adds the others.
                 let count = max(Int(actionUIWinUIRepeaterCount(repeater.pointer)), 0)
                 rows = Array(newRows.prefix(count * configuration.tracks.count))
+                contentIndices = Array(newIndices.prefix(rows.count))
                 break
             }
         }
@@ -96,7 +106,7 @@ final class LazyGridLines: RepeaterSource {
         let tracks = configuration.tracks.count
         guard let node, node.isAttached, let template, tracks > 0, index >= 0, index * tracks < rows.count else { return nil }
         let rowIndices = (index * tracks)..<min((index + 1) * tracks, rows.count)
-        let instances = rowIndices.map { row in node.templateRowNode(template, row: rows[row], rowIndex: row) }
+        let instances = rowIndices.map { row in node.templateRowNode(template, row: rows[row], rowIndex: contentIndices[row]) }
         for instance in instances {
             instance.sync()
         }

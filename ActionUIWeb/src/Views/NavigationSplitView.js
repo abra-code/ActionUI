@@ -56,6 +56,7 @@
 // ResizeObserver) stays in the expanded form.
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
+import { holdsOneView } from "../Common/ModifierResolver.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { registerNavigationHistory } from "../Helpers/NavigationHistory.js";
 import { navigateRowsOnKey } from "../Helpers/RowKeyboardNav.js";
@@ -434,10 +435,11 @@ register("NavigationSplitView", {
             for (const child of sidebarChildren) {
                 const row = document.createElement("div");
                 row.className = "aui-nav-split-row";
-                row.appendChild(ctx.build(child));
+                const childNode = ctx.build(child);
+                row.appendChild(childNode);
+                holdsOneView(row, childNode); // an EmptyView, or a collapsed view, is no row
                 const destId = Number.isInteger(child.properties?.destinationViewId) ? child.properties.destinationViewId : null;
                 if (destId !== null) {
-                    const rowIndex = selectableRows.length;
                     selectableRows.push({ row, destId });
                     row.dataset.auiDestId = String(destId);
                     rowsByDest.set(destId, row);
@@ -453,9 +455,11 @@ register("NavigationSplitView", {
                         }
                         // Arrow / Home / End move selection+focus to the adjacent
                         // sidebar row - else the key scrolls the sidebar pane.
-                        navigateRowsOnKey(event, rowIndex, selectableRows.length, (target) => {
-                            selectDestination(selectableRows[target].destId, true);
-                            selectableRows[target].row.focus();
+                        // The rows of collapsed views are passed over.
+                        const shownRows = selectableRows.filter((other) => !other.row.classList.contains("aui-wraps-empty"));
+                        navigateRowsOnKey(event, shownRows.findIndex((other) => other.row === row), shownRows.length, (target) => {
+                            selectDestination(shownRows[target].destId, true);
+                            shownRows[target].row.focus();
                         });
                     });
                 }

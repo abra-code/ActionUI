@@ -80,8 +80,10 @@ export function swipeSettleTarget(offset, geom) {
 export function wrapWithSwipeActions(node, element, properties, ctx) {
     const all = element.subviews?.swipeActions;
     if (!Array.isArray(all) || all.length === 0) return node;
-    const leading = all.filter((b) => swipeEdge(b) === "leading");
-    const trailing = all.filter((b) => swipeEdge(b) === "trailing");
+    // A collapsed button is left out, as on Apple. The buttons have no ids on the page, so it stays out (Menu items too).
+    const shown = all.filter((b) => b.properties?.collapsed !== true);
+    const leading = shown.filter((b) => swipeEdge(b) === "leading");
+    const trailing = shown.filter((b) => swipeEdge(b) === "trailing");
     if (leading.length === 0 && trailing.length === 0) return node;
 
     const wrapper = document.createElement("div");

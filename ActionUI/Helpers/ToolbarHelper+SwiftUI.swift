@@ -421,7 +421,7 @@ private struct ToolbarItemGroupSlot: SwiftUI.ToolbarContent {
 }
 
 extension ToolbarHelper {
-    /// Whether everything a toolbar item shows is hidden: a ToolbarItem's content, or every child of a
+    /// Whether everything a toolbar item shows is hidden or collapsed: a ToolbarItem's content, or every child of a
     /// ToolbarItemGroup. An item with no content is not hidden.
     @MainActor
     static func isContentHidden(_ item: any ActionUIElementBase, windowUUID: String) -> Bool {
@@ -430,7 +430,8 @@ extension ToolbarHelper {
             : [item.subviews?["content"] as? any ActionUIElementBase].compactMap { $0 }
         let windowModel = ActionUIModel.shared.windowModels[windowUUID]
         return !content.isEmpty && content.allSatisfy {
-            (windowModel?.viewModels[$0.id]?.properties ?? $0.properties)["hidden"] as? Bool == true
+            let properties = windowModel?.viewModels[$0.id]?.properties ?? $0.properties
+            return properties["hidden"] as? Bool == true || properties["collapsed"] as? Bool == true
         }
     }
 }

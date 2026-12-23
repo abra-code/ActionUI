@@ -111,6 +111,9 @@ import kotlinx.serialization.json.JsonObject
  */
 @Composable
 fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, modifier: Modifier) {
+    val now = effectiveElement(element)
+    // Out of the layout, as an EmptyView (CollapsedHelper.kt): nothing is composed, its wrappers included.
+    if (now.isCollapsed()) return
     // Runtime property overrides (ActionUIModel.setElementProperty) merge into
     // the element here, so every consumer below - the modifier chain and the
     // element builder - sees host mutations; reading the override map
@@ -118,7 +121,7 @@ fun ActionUIViewConstruction.BuildViewWithModifiers(element: ActionUIElement, mo
     // declaration (if any) is resolved against the same effective element, so
     // chain targets and the watched trigger move in one recomposition.
     // A ControlGroup segment shows no padding, authored or set at runtime, as on iOS (ControlGroup.kt).
-    val effective = effectiveElement(element).let { merged ->
+    val effective = now.let { merged ->
         if (LocalPendingControlGroupSegment.current != null && merged.properties?.containsKey("padding") == true) {
             merged.copy(properties = JsonObject(merged.properties - "padding"))
         } else {
@@ -330,12 +333,19 @@ private fun ActionUIViewConstruction.BuildWrapped(
  *     mutated. The declaring view's existing container read then sees the live
  *     list with no per-view wiring.
  *
+ *   * **Collapsed descendants** (authored, or by the host) are left out, so a container
+ *     neither builds them nor counts them when it sizes its children (CollapsedHelper.kt).
+ *
  * Reading both snapshot maps subscribes this composition, so a host mutation
  * recomposes the element. Identity when the element has no registered ViewModel
- * or no overrides (the overwhelmingly common case).
+ * or no overrides, and nothing in it is collapsed (the overwhelmingly common case).
  */
 @Composable
-internal fun effectiveElement(element: ActionUIElement): ActionUIElement {
+internal fun effectiveElement(element: ActionUIElement): ActionUIElement = laidOut()(withOverrides(element))
+
+/** [effectiveElement] before the collapsed views in it are left out. */
+@Composable
+private fun withOverrides(element: ActionUIElement): ActionUIElement {
     if (element.id <= 0) return element
     val viewModel = LocalWindowModel.current?.viewModels?.get(element.id) ?: return element
     val overrides = viewModel.propertyOverrides

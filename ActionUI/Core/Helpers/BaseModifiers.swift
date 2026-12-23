@@ -201,6 +201,8 @@ struct BaseModifiers {
     var tint: String?
     var disabled: Bool?
     var hidden: Bool
+    /// Out of the layout, as if the element were not in the ActionUI JSON; its view model stays.
+    var collapsed: Bool
     var frame: Frame?
     var background: String?
     var backgroundAlignment: AlignmentName
@@ -259,6 +261,7 @@ struct BaseModifiers {
         tint = properties["tint"] as? String
         disabled = properties["disabled"] as? Bool
         hidden = properties["hidden"] as? Bool == true
+        collapsed = properties["collapsed"] as? Bool == true
         frame = ModifierParsing.frame(properties["frame"])
         background = properties["background"] as? String
         backgroundAlignment = (properties["backgroundAlignment"] as? String).flatMap(AlignmentName.init(rawValue:)) ?? .center

@@ -72,7 +72,7 @@ All views inherit modifiers from the base View implementation:
 - **Layout:** padding, frame, background, cornerRadius, position, offset
 - **Styling:** foregroundStyle, font, opacity, shadow, border
 - **Sizing:** controlSize (mini, small, regular, large, extraLarge)
-- **Behavior:** hidden, disabled, actionID, keyboardShortcut
+- **Behavior:** hidden, collapsed, disabled, actionID, keyboardShortcut
 - **Accessibility:** accessibilityLabel, accessibilityHint
 
 ## State Management

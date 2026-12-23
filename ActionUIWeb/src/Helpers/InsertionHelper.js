@@ -9,7 +9,8 @@
 //   FLAT  — an ordered list of child element nodes (stacks, Form, Section, List).
 //   ROWS  — a 2-D grid of cells laid out by explicit grid-row/column (Grid).
 
-import { refreshExpansion } from "../Common/ModifierResolver.js";
+import { isEmptyView, refreshExpansion } from "../Common/ModifierResolver.js";
+import { COLLAPSED_CLASS } from "../Common/Collapse.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 
 // A flat-container binding over `mount`, whose tracked children are direct DOM
@@ -122,7 +123,7 @@ export function placeGridCells(rows) {
     let columnCount = 0;
     for (const row of rows) {
         const shown = row.flatMap(gridCellsOf)
-            .filter((cell) => !cell.classList?.contains("aui-empty") && !cell.classList?.contains("aui-wraps-empty"));
+            .filter((cell) => !isEmptyView(cell));
         if (shown.length === 0) continue;
         shown.forEach((cell, column) => {
             cell.style.gridRow = String(2 * rowNumber + 1);
@@ -134,8 +135,10 @@ export function placeGridCells(rows) {
     return columnCount;
 }
 
-// The cells a row entry stands for: a Group's views (a Group within a Group too), else the entry itself.
+// The cells a row entry stands for: a Group's views (a Group within a Group too), none for a collapsed Group, else the
+// entry itself.
 function gridCellsOf(cell) {
+    if (cell.classList?.contains(COLLAPSED_CLASS)) return [];
     if (!cell.classList?.contains("aui-group")) return [cell];
     return [...cell.children].flatMap(gridCellsOf);
 }

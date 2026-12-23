@@ -48,7 +48,7 @@ extension ScrollView: ActionUIWinUIRenderer {
         // the width it is offered, as on Linux). Content with a frame's finite maximum keeps the
         // ScrollView at its measured size, which that maximum already bounds. The content's node
         // exists from the first sync on, and marks this one dirty when its expansion changes.
-        if let content = node.orderedChildren.first {
+        if let content = node.orderedChildren.first, !content.takesNoPlace {
             if content.expansion.contains(.horizontal) && content.caps.horizontal == nil { expansion.insert(.horizontal) }
             if content.expansion.contains(.vertical) && content.caps.vertical == nil { expansion.insert(.vertical) }
         }
@@ -65,7 +65,7 @@ extension ScrollView: ActionUIWinUIRenderer {
         }
         let content = node.effectiveElement.subviews?["content"] as? any ActionUIElementBase
         let child = node.syncChildren(content.map { [$0] } ?? []).first
-        let childView = child?.outerView
+        let childView = child?.takesNoPlace == true ? nil : child?.outerView
         if state.content !== childView {
             state.content = childView
             if !actionUIWinUIScrollViewerSetContent(view.pointer, childView?.pointer) {

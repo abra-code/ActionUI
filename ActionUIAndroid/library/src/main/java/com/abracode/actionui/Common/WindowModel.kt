@@ -45,6 +45,13 @@ class WindowModel(
     val viewModels: MutableMap<Int, ViewModel> = mutableMapOf()
 
     /**
+     * Whether the host has set `collapsed` on an element of this window at run time. Until then the containers read
+     * only the authored property of the views in them (Helpers/CollapsedHelper.kt). Compose state, so the first change
+     * reaches them.
+     */
+    var changesCollapsed: Boolean by mutableStateOf(false)
+
+    /**
      * Maps a parentID to the set of element ids inserted under it at runtime via
      * [insertElement] / [insertRow]. Mirrors Swift's `dynamicallyInsertedIDs`:
      * keeps the parent's id ledger across subsequent removes and lets a parent's

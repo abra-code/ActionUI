@@ -68,7 +68,8 @@ Every element takes the SwiftUI-named modifiers in `properties` (`padding`, `fra
 - **`frame`**: either `{width, height, alignment}` or `{minWidth, idealWidth, maxWidth, minHeight, idealHeight, maxHeight, alignment}`, not a mix. `"infinity"` for `.infinity`.
 - **`font`**: a text style name (`title`, `headline`, `body`, `caption`, ...), a font name (`"Menlo"`), or `{name, size, weight, design}` (`size` required; `"design": "monospaced"`).
 - **Colors**: a SwiftUI name (`red`, `primary`, `secondary`, `accentColor`, `background`, `background.secondary`, `fill`, `separator`, `windowBackground`, ...), hex `#RRGGBB[AA]`, or `"<color>.opacity(0.5)"`. UIKit names (`systemBackground`, `label`) do not work.
-- **`hidden`**: the view is invisible but still takes its space (SwiftUI `.hidden()`), on every platform. To swap panels, stack them in a `ZStack` and show one. (Android and the web remove a hidden toolbar item instead.)
+- **`hidden`**: the view is invisible but still takes its space (SwiftUI `.hidden()`), on every platform. (Android and the web remove a hidden toolbar item instead.)
+- **`collapsed`**: the view is out of the layout: no space, no spacing, no row or cell. Its id still works, so set its value or properties at any time, and set `"collapsed": false` at run time to show it in its place. For a control that does not apply right now, prefer `"disabled": true` with a `help` saying why: the screen keeps its shape. Collapse what has no meaning then, such as an error with no text. In a `template` it may be `"$N"`.
 - **`keyboardShortcut`**: `{key, modifiers}`. **Omitting `modifiers` means `["command"]`**: write `"modifiers": []` for a bare Return or Escape.
 
 ### Events: which key a control fires
@@ -145,7 +146,7 @@ A `Table`'s rows and a `template`'s rows are never in the ActionUI JSON: the app
 - `Map`: `coordinate: {latitude, longitude}`, `annotations`, `showsUserLocation`, `interactionModes`.
 - `LoadableView`: exactly one of `url`, `filePath`, `name`, plus `viewDidLoadActionID`; no inline content.
 - `Menu`: `title`, items in `children`; a custom trigger view in the top-level `label`.
-- `Toggle` in a `template`: `"isOn": "$1"` exactly (one column reference); the user's change is written back into that column. `disabled` and `hidden` may also be `"$N"`.
+- `Toggle` in a `template`: `"isOn": "$1"` exactly (one column reference); the user's change is written back into that column. `disabled`, `hidden` and `collapsed` may also be `"$N"`.
 
 ### Chart
 
@@ -192,7 +193,7 @@ Put `minWidth`/`minHeight` and `idealWidth`/`idealHeight` on the root view's `fr
 
 ### Panels that replace each other
 
-`hidden` keeps the space, so do not stack hidden panels in a VStack. Overlay them in a `ZStack`, all `"hidden": true` but one, and switch them by id at run time.
+Give all panels but one `"collapsed": true` and switch them by id at run time: the shown one takes only its own space. To keep the area the size of the largest panel, overlay them in a `ZStack` with `hidden` instead. `hidden` keeps the space, so do not stack hidden panels in a VStack.
 
 ### A whole row or card as one tap target
 

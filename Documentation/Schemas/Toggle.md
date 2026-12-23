@@ -44,7 +44,7 @@ Inside a `template` (a `List`, `VStack`, `HStack`, `LazyVStack`, ... that render
 
 with rows such as `["true", "Xcode and Swift builds", "xcode", "false"]`.
 
-- **`isOn` from the row.** A string is read after the `$N` substitution: `"true"` or `"1"` is on; `"false"`, `"0"` or an empty string is off; letter case does not matter. Any other text is off, and one warning is logged. A literal Boolean still works. `disabled` and `hidden` are read the same way, on any element in a template.
+- **`isOn` from the row.** A string is read after the `$N` substitution: `"true"` or `"1"` is on; `"false"`, `"0"` or an empty string is off; letter case does not matter. Any other text is off, and one warning is logged. A literal Boolean still works. `disabled`, `hidden` and `collapsed` are read the same way, on any element in a template.
 - **The row keeps the state.** When `isOn` is exactly one column reference (`"$1"`, `"$12"`), a user toggle writes `"true"` or `"false"` into that column of that row. `getElementRows` returns the new state and a redraw keeps it. Any other `isOn` (a literal, `"$0"`, text around a reference, or none) leaves the Toggle display-only: the click changes nothing and no action fires. The validators warn about it.
 - **The action names the row.** A user toggle fires `actionID` with `viewID` = the container's id, `viewPartID` = the 0-based row index and `context` = the new Boolean, the same addressing as a `Button` in a template. It fires after the row is written, so a handler that reads the rows sees the new value.
 - **Changes made by the host fire nothing.** `setElementRows`, `appendElementRows` and `clearElementRows` change what the toggles show and fire no action.

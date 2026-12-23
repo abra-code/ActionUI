@@ -98,7 +98,7 @@ extension Form: ActionUIWinUIRenderer {
         // The rows: the children, or the template instances.
         let rowsStack = (node.state as? SectionState)?.stack ?? group?.stack
         let children = node.orderedChildren + (rowsStack?.templateRows.nodes ?? [])
-        for child in children {
+        for child in children where !child.takesNoPlace {
             // A Group's stack holds the box it puts around each child (Group+WinUI).
             let view: WinUIObject? = if let group { group.boxes[ObjectIdentifier(child)]?.panel.object } else { child.outerView }
             guard let view else { continue }

@@ -90,7 +90,8 @@ internal fun ActionUIViewConstruction.BuildViewWithSwipeActions(
     val logger = LocalActionUILogger.current
     val dispatch = rememberActionDispatch()
     // Each button's live properties (a host's title, disabled or actionID), as Apple builds each as an ActionUIView.
-    val all = element.swipeActions.orEmpty().map { effectiveElement(it) }
+    // A collapsed button is left out.
+    val all = element.swipeActions.orEmpty().map { effectiveElement(it) }.filterNot { it.isCollapsed() }
     val leading = all.filter { swipeEdge(it) == "leading" }
     val trailing = all.filter { swipeEdge(it) == "trailing" }
     if (leading.isEmpty() && trailing.isEmpty()) {

@@ -7,10 +7,14 @@
    "properties": {
      "padding": 10.0,      // Optional: Double for padding around the view, string "default" or EdgeInsets dictionary {"top": 10, "bottom": 10, "leading": 5, "trailing": 5}
      "hidden": false,      // Optional: Boolean to hide the view - SwiftUI's .hidden(): invisible and non-interactive,
-                           //   but STILL LAID OUT, so its space is reserved. Same on all four hosts; there is no
-                           //   collapse semantic (overlay panels in a ZStack and hide all but one to swap views).
+                           //   but STILL LAID OUT, so its space is reserved, on every platform. To leave no gap, use "collapsed".
                            //   The whole view hides: its background, border, overlay and shadow too.
                            //   Inside a toolbar it instead removes the item entirely (on Apple from iOS 26.4 and macOS 15; before, its slot stays, empty).
+     "collapsed": false,   // Optional: Boolean to take the view out of the layout, as if it were not in the ActionUI JSON: no space, no
+                           //   spacing, no row or cell, nothing drawn, read or tapped. Its id still works: set its value and
+                           //   properties at any time, and set "collapsed" to false to show it in its place.
+                           //   For a control that does not apply right now, prefer "disabled" with a "help" saying why: the
+                           //   screen then keeps its shape. Collapse what has no meaning then, such as an error with no text.
      "foregroundStyle": "blue", // Optional: SwiftUI color (e.g., "red", "blue") or semantic style for text/content tint, resolved via foregroundStyle
      "tint": "red",        // Optional: SwiftUI color for tinting interactive controls (buttons, toggles, sliders, etc.), resolved via tint
      "font": "body",       // Optional: String for named text style (e.g., "title", "body") or font name (e.g., "Menlo"),

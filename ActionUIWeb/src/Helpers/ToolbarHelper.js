@@ -41,6 +41,7 @@ import { isNavigationContainer } from "../Common/ActionUIElement.js";
 import { isCompactWidth, onCompactWidthChange } from "./Modality.js";
 import { buildElementView, recordElementID } from "../Common/ActionUIRegistry.js";
 import { applyDisabled } from "../Common/ModifierResolver.js";
+import { COLLAPSED_CLASS } from "../Common/Collapse.js";
 
 // Maps a SwiftUI toolbar placement to a web chrome slot. The web is a
 // macOS-like desktop target: iOS leading/trailing map to the bar ends, the
@@ -115,7 +116,7 @@ export function screenToolbarItems(element) {
 //
 // A toolbar Button is reached the same way: buildChromeNode, which builds its node directly, gives it its id.
 function chromeHidden(element) {
-    return element.properties?.hidden === true;
+    return element.properties?.hidden === true || element.properties?.collapsed === true;
 }
 
 // Flattens a list of ToolbarItem / ToolbarItemGroup carriers into chrome buckets by slot.
@@ -182,7 +183,10 @@ function renderChromeItem(element, ctx) {
     // toggle one shared class with no ownership, so hiding a menu row would vanish the
     // whole Menu and revealing a sibling would resurrect it.
     node.classList.add("aui-chrome-item");
-    flagChromeTarget(node, element.id);
+    flagChromeTarget(node, element);
+    // Collapsed is out of the bar by the class below, not by the one that takes a view out of a layout.
+    node.classList.remove(COLLAPSED_CLASS);
+    node.auiBuiltCollapsed = element.properties?.collapsed === true; // its onAppearActionID waits until it is shown
     if (chromeHidden(element)) node.classList.add("aui-chrome-hidden");
     return node;
 }
@@ -191,7 +195,8 @@ function renderChromeItem(element, ctx) {
 // wraps it) as the chrome item's own addressable node. A toolbar Button gets its id in
 // buildChromeNode. A persistent item is one node moved between panes (movePersistentToolbar),
 // so its id is on one node too.
-function flagChromeTarget(node, id) {
+function flagChromeTarget(node, element) {
+    const { id } = element;
     if (!(id > 0)) return;
     const wanted = String(id);
     const walk = (n) => {
@@ -203,7 +208,10 @@ function flagChromeTarget(node, id) {
         return null;
     };
     const target = walk(node);
-    if (target) target.dataset.auiChrome = "1";
+    if (!target) return;
+    target.dataset.auiChrome = "1";
+    target.auiIsHidden = element.properties?.hidden === true;
+    target.auiIsCollapsed = element.properties?.collapsed === true;
 }
 
 function buildChromeNode(element, ctx) {

@@ -39,6 +39,7 @@ import com.abracode.actionui.Helpers.RefreshableScrollContainer
 import com.abracode.actionui.Helpers.RegisterLazyScrollHandle
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.applyScrollContentBackground
+import com.abracode.actionui.Helpers.shownTemplateSlots
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.templateRows
 import kotlinx.serialization.json.JsonObject
@@ -194,8 +195,9 @@ object ListView : ActionUIViewConstruction {
                     // A Group template makes a row per child for each content row ([templateRowSlots]); the rows of
                     // one content row are selected together, as SwiftUI tags each of them with the row's id.
                     val slots = templateRowSlots(template)
+                    val shownSlots = shownTemplateSlots(rows, slots)
                     LazyColumn(state = listState, modifier = listModifier) {
-                        items(rows.size * slots.size) { flatIndex ->
+                        items(shownSlots) { flatIndex ->
                             val index = flatIndex / slots.size
                             val slot = slots[flatIndex % slots.size]
                             val row = rows[index]

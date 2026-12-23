@@ -88,8 +88,14 @@ public final class RenderNode {
     private(set) var hasSynced = false
     /// How far it grows in each axis when it expands: its frame's finite maximum, nil for no limit.
     private(set) var caps: (horizontal: Int?, vertical: Int?) = (nil, nil)
-    /// Whether the element takes no place in its container (ActionUIWinUIRenderer.takesNoPlace).
+    /// Whether the element takes no place in its container: it is collapsed (its `collapsed` property),
+    /// or its renderer says so (ActionUIWinUIRenderer.takesNoPlace).
     private(set) var takesNoPlace = false
+    /// Whether the element is out of the layout for its `collapsed` property. Its outer object is
+    /// collapsed too (applyCollapsed), so nothing of it is drawn, read or reached, also where its
+    /// container does not leave it out.
+    private(set) var isCollapsed = false
+    private var appliedCollapsed = false
 
     /// What the renderer keeps for this element instance beside its WinUI object (a stack's
     /// StackLayout), as on Linux.
@@ -165,7 +171,8 @@ public final class RenderNode {
         expansion = Self.expansion(UntrackedReads.perform { renderer.expansion(self) }, geometry: initial)
         caps = (initial.frame.horizontal.cap, initial.frame.vertical.cap)
         compression = Self.compression(UntrackedReads.perform { renderer.compression(self) }, geometry: initial)
-        takesNoPlace = UntrackedReads.perform { renderer.takesNoPlace(self) }
+        isCollapsed = UntrackedReads.perform { baseModifiers.collapsed }
+        takesNoPlace = isCollapsed || UntrackedReads.perform { renderer.takesNoPlace(self) }
         toolbar = NodeToolbar.make(for: self)
         appearance = NodeAppearance.watch(self)
         makeDecorations()
@@ -352,6 +359,17 @@ public final class RenderNode {
         return compression
     }
 
+    /// Collapses or shows the element's outer object. An element whose renderer collapses its own object
+    /// (a Link with no URL) keeps that one: the box around it is another object.
+    private func applyCollapsed() {
+        guard isCollapsed != appliedCollapsed, let outerView else { return }
+        if actionUIWinUIElementSetCollapsed(outerView.pointer, isCollapsed) {
+            appliedCollapsed = isCollapsed
+        } else {
+            ActionUIModel.shared.logger.log("RenderNode: \(WinUIError.last("collapsing an element"))", .error)
+        }
+    }
+
     // MARK: Syncing
 
     /// Makes the WinUI object show the model, and watches what that read.
@@ -364,6 +382,8 @@ public final class RenderNode {
         withObservationTracking {
             requestedPresentations = presentations?.requested() ?? []
             let modifiers = baseModifiers
+            // Before the renderer's update: a Section of a List places the List's rows in it.
+            isCollapsed = modifiers.collapsed
             // Before the renderer's update, which draws the text with it.
             textAppearance = (parent?.textAppearance ?? TextAppearance()).applying(modifiers)
             isDisabled = (parent?.isDisabled ?? false) || modifiers.disabled == true
@@ -406,7 +426,9 @@ public final class RenderNode {
             let newExpansion = Self.expansion(renderer.expansion(self), geometry: geometry)
             let newCaps = (geometry.frame.horizontal.cap, geometry.frame.vertical.cap)
             let newCompression = Self.compression(renderer.compression(self), geometry: geometry)
-            let newTakesNoPlace = renderer.takesNoPlace(self)
+            applyCollapsed()
+            let rendererTakesNoPlace = renderer.takesNoPlace(self)
+            let newTakesNoPlace = isCollapsed || rendererTakesNoPlace
             expansionChanged = newExpansion != expansion || newCaps != caps || newCompression != compression
                 || newTakesNoPlace != takesNoPlace
             expansion = newExpansion

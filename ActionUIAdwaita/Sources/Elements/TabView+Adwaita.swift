@@ -69,6 +69,13 @@ extension TabView: ActionUIAdwaitaRenderer {
         return box
     }
 
+    /// Takes a tab's page out of the stack, and its content out of the page's bin.
+    private static func removePage(_ page: OpaquePointer, from stack: OpaquePointer) {
+        guard let bin = adw_view_stack_page_get_child(page) else { return }
+        adw_bin_set_child(typed(bin), nil)
+        adw_view_stack_remove(stack, bin)
+    }
+
     /// The page name of the tab at `index`.
     static func pageName(_ index: Int) -> String { "tab-\(index)" }
 
@@ -133,17 +140,21 @@ extension TabView: ActionUIAdwaitaRenderer {
         if order != parts.contentIDs {
             // The names follow the index, so a changed list of tabs rebuilds the pages.
             for page in parts.pages.values {
-                adw_view_stack_remove(parts.stack, adw_view_stack_page_get_child(page))
+                removePage(page, from: parts.stack)
             }
             parts.pages = [:]
             parts.contentIDs = order
         }
         node.syncChildren(contents, insert: { child, index in
             guard parts.pages[child.element.id] == nil else { return }
-            parts.pages[child.element.id] = adw_view_stack_add_named(parts.stack, child.outerWidget, pageName(index))
+            // In a bin of its own: the stack leaves a page whose child is not visible (a collapsed element's
+            // box), and would show another tab.
+            let bin = adw_bin_new()!
+            adw_bin_set_child(typed(bin), child.outerWidget)
+            parts.pages[child.element.id] = adw_view_stack_add_named(parts.stack, bin, pageName(index))
         }, remove: { child in
             if let page = parts.pages.removeValue(forKey: child.element.id) {
-                adw_view_stack_remove(parts.stack, adw_view_stack_page_get_child(page))
+                removePage(page, from: parts.stack)
             }
         })
 

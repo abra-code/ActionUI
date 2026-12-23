@@ -12,7 +12,8 @@ Every element takes the SwiftUI-named modifiers in `properties` (`padding`, `fra
 - **`frame`**: either `{width, height, alignment}` or `{minWidth, idealWidth, maxWidth, minHeight, idealHeight, maxHeight, alignment}`, not a mix. `"infinity"` for `.infinity`.
 - **`font`**: a text style name (`title`, `headline`, `body`, `caption`, ...), a font name (`"Menlo"`), or `{name, size, weight, design}` (`size` required; `"design": "monospaced"`).
 - **Colors**: a SwiftUI name (`red`, `primary`, `secondary`, `accentColor`, `background`, `background.secondary`, `fill`, `separator`, `windowBackground`, ...), hex `#RRGGBB[AA]`, or `"<color>.opacity(0.5)"`. UIKit names (`systemBackground`, `label`) do not work.
-- **`hidden`**: the view is invisible but still takes its space (SwiftUI `.hidden()`), on every platform. To swap panels, stack them in a `ZStack` and show one. (Android and the web remove a hidden toolbar item instead.)
+- **`hidden`**: the view is invisible but still takes its space (SwiftUI `.hidden()`), on every platform. (Android and the web remove a hidden toolbar item instead.)
+- **`collapsed`**: the view is out of the layout: no space, no spacing, no row or cell. Its id still works, so set its value or properties at any time, and set `"collapsed": false` at run time to show it in its place. For a control that does not apply right now, prefer `"disabled": true` with a `help` saying why: the screen keeps its shape. Collapse what has no meaning then, such as an error with no text. In a `template` it may be `"$N"`.
 - **`keyboardShortcut`**: `{key, modifiers}`. **Omitting `modifiers` means `["command"]`**: write `"modifiers": []` for a bare Return or Escape.
 
 ### Events: which key a control fires

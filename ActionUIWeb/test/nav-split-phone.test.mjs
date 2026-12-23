@@ -33,8 +33,8 @@ test("on a phone a selection-driven split's rows are an inset-grouped card on th
     assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row \{[^}]*min-height: 52px;\n\s+margin-inline: 16px;\n\s+padding: 15px 20px;[^}]*background: var\(--aui-grouped-card\);\n\s+font-size: 17px;`));
     assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:focus-visible \{ z-index: 1; \}`),
         "a focused row's ring is drawn over the next row");
-    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:not\(\.aui-nav-split-row ~ \.aui-nav-split-row\) \{ margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; \}`),
+    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:not\(\.aui-nav-split-row:not\(\.aui-wraps-empty\) ~ \.aui-nav-split-row\) \{ margin-top: 35px; border-start-start-radius: 26px; border-start-end-radius: 26px; \}`),
         "the first row, after the persistent items' bar if there is one");
-    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:last-child \{ margin-bottom: 35px; border-end-start-radius: 26px; border-end-end-radius: 26px; \}`));
-    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:not\(:last-child\)::after \{[^}]*inset: auto 20px 0;`));
+    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:nth-last-child\(1 of :not\(\.aui-wraps-empty\)\) \{ margin-bottom: 35px; border-end-start-radius: 26px; border-end-end-radius: 26px; \}`));
+    assert.match(css, new RegExp(String.raw`\n${P} > \.aui-nav-split-row:not\(:nth-last-child\(1 of :not\(\.aui-wraps-empty\)\)\)::after \{[^}]*inset: auto 20px 0;`));
 });

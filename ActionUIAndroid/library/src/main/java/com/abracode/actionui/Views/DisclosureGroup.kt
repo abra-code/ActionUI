@@ -43,6 +43,7 @@ import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.TemplateHelper
 import com.abracode.actionui.Helpers.booleanProperty
+import com.abracode.actionui.Helpers.shownTemplateSlots
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.templateRows
 
@@ -235,14 +236,16 @@ object DisclosureGroup : ActionUIViewConstruction {
             if (template != null) {
                 // A Group template: a row per child for each content row ([templateRowSlots]).
                 val slots = templateRowSlots(template)
-                templateRows(element.id).forEachIndexed { rowIndex, row ->
-                    slots.forEach { slot ->
-                        FormRow(slot, indent = indent + ROW_INDENT) {
-                            TemplateHelper.BuildTemplateRow(
-                                template = slot, row = row, parentID = element.id, rowIndex = rowIndex,
-                                baseModifier = if (formRowFills(slot)) Modifier.fillMaxWidth() else Modifier,
-                            )
-                        }
+                val contentRows = templateRows(element.id)
+                shownTemplateSlots(contentRows, slots).forEach { index ->
+                    val rowIndex = index / slots.size
+                    val row = contentRows[rowIndex]
+                    val slot = slots[index % slots.size]
+                    FormRow(slot, indent = indent + ROW_INDENT) {
+                        TemplateHelper.BuildTemplateRow(
+                            template = slot, row = row, parentID = element.id, rowIndex = rowIndex,
+                            baseModifier = if (formRowFills(slot)) Modifier.fillMaxWidth() else Modifier,
+                        )
                     }
                 }
             } else {

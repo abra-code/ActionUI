@@ -141,6 +141,11 @@ public final class RenderNode {
         effectiveElement.subviews?[key] as? [any ActionUIElementBase] ?? []
     }
 
+    /// Whether the element is out of the layout (its `collapsed` property): its box is not visible, so
+    /// its container gives it no place and no spacing, as an EmptyView's, and nothing of it is drawn,
+    /// read or reached. Set by sync, before the renderer's update.
+    private(set) var isCollapsed = false
+
     /// Makes the node and its widget; the caller syncs it (sync) once it is placed.
     init(element: any ActionUIElementBase, model: ViewModel, windowModel: WindowModel, parent: RenderNode?,
          decoration: DecorationMarker.Place? = nil) {
@@ -160,11 +165,16 @@ public final class RenderNode {
             self.lastInheritedEnvironment = inheritedEnvironment
             self.environment = renderer.environment(lastInheritedEnvironment.applying(modifiers))
             self.widgetKind = renderer.widgetKind(self)
+            self.isCollapsed = modifiers.collapsed
         }
         let widget = renderer.makeWidget(self)
         // GTK's floating references become the node's own.
         ownedWidget = OwnedObject(retaining: widget)
         ownedOuterWidget = OwnedObject(retaining: ModifierBox.wrap(widget))
+        if isCollapsed {
+            // Before it is placed: in a window on screen it would appear, and its children, until its first sync.
+            Gtk.Widget(outerWidget).isVisible = false
+        }
         // Before the pointer's handlers, which cover the overlay view too (NodeDecorations.pointerAreas).
         decorations = NodeDecorations.make(for: self)
         presentations = NodePresentations.make(for: self)
@@ -204,6 +214,7 @@ public final class RenderNode {
         guard isInTree else { return }
         let previousEnvironment = environment
         let previousInherited = lastInheritedEnvironment
+        let wasCollapsed = isCollapsed
         var requestedPresentations: Set<NodePresentations.Kind> = []
         UpdateGuard.applying {
             withObservationTracking {
@@ -214,6 +225,12 @@ public final class RenderNode {
                 let kind = renderer.widgetKind(self)
                 if kind != widgetKind {
                     replaceWidget(kind: kind)
+                }
+                isCollapsed = modifiers.collapsed
+                // Before the update: an element that hides its own box (a Link with no URL, an
+                // EmptyView) decides after this.
+                if wasCollapsed && !isCollapsed {
+                    Gtk.Widget(outerWidget).isVisible = true
                 }
                 renderer.update(widget, self)
                 toolbar?.update()
@@ -230,6 +247,9 @@ public final class RenderNode {
                 if decoration == nil, ZOrder.record(boxModifiers.zIndex, on: outerWidget), let parent {
                     SyncScheduler.shared.markDirty(parent)
                 }
+                if isCollapsed {
+                    Gtk.Widget(outerWidget).isVisible = false
+                }
             } onChange: { [weak self] in
                 // The model is main-actor isolated, so changes, and this call, happen on the
                 // main thread, before the new value is stored.
@@ -237,6 +257,19 @@ public final class RenderNode {
                     guard let self else { return }
                     SyncScheduler.shared.markDirty(self)
                 }
+            }
+        }
+        if isCollapsed != wasCollapsed {
+            // Every widget above it: GTK's own resize stops at one it has not measured since the last
+            // (a Group's child box around a collapsed child, which its stack leaves out).
+            var ancestor = gtk_widget_get_parent(outerWidget)
+            while let current = ancestor {
+                gtk_widget_queue_resize(current)
+                ancestor = gtk_widget_get_parent(current)
+            }
+            // A List has no row for a collapsed child, so it places its rows again.
+            if let parent {
+                SyncScheduler.shared.markDirty(parent)
             }
         }
         let created = unsyncedChildren

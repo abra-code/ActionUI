@@ -39,7 +39,7 @@ Put `minWidth`/`minHeight` and `idealWidth`/`idealHeight` on the root view's `fr
 
 ### Panels that replace each other
 
-`hidden` keeps the space, so do not stack hidden panels in a VStack. Overlay them in a `ZStack`, all `"hidden": true` but one, and switch them by id at run time.
+Give all panels but one `"collapsed": true` and switch them by id at run time: the shown one takes only its own space. To keep the area the size of the largest panel, overlay them in a `ZStack` with `hidden` instead. `hidden` keeps the space, so do not stack hidden panels in a VStack.
 
 ### A whole row or card as one tap target
 

@@ -34,6 +34,7 @@ import { wrapWithSwipeActions } from "../Helpers/SwipeActionsModifier.js";
 import { wrapWithSafeAreaInset } from "../Helpers/SafeAreaModifier.js";
 import { HOST_ORIGIN } from "./TrustPolicy.js";
 import { withValidFrame } from "./FrameValidity.js";
+import { COLLAPSED_CLASS } from "./Collapse.js";
 
 const constructions = new Map();
 
@@ -218,6 +219,14 @@ export function buildElementView(element, ctx) {
     // The outermost wrapper carries the id too: its first child may be another element's view (a background layer)
     // or none (the swipe panels), so a List reads the id of a row it holds here (List.js firstElementID).
     outer.auiElementID = element.id;
+    // `collapsed` takes the whole element out of the layout, its wrappers too, and keeps it built, so its value and
+    // properties can be read and set, and a runtime setElementProperty("collapsed") can show it: the node remembers the
+    // outermost wrapper.
+    node.auiOuterNode = outer;
+    if (properties.collapsed === true) {
+        node.auiIsCollapsed = true;
+        outer.classList.add(COLLAPSED_CLASS);
+    }
     // zIndex orders the view among its siblings, over the views after it in the stack when it is higher, as SwiftUI
     // .zIndex does; the parent isolates the order (theme.css), so a negative one stays above the parent background.
     if (typeof properties.zIndex === "number" && Number.isFinite(properties.zIndex)) {

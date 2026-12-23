@@ -36,6 +36,7 @@ import com.abracode.actionui.Helpers.boundHeightIfUnbounded
 import com.abracode.actionui.Helpers.boundWidthIfUnbounded
 import com.abracode.actionui.Helpers.gridNaturalCrossExtent
 import com.abracode.actionui.Helpers.resolveGridTracks
+import com.abracode.actionui.Helpers.shownTemplateSlots
 import com.abracode.actionui.Helpers.templateRows
 import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.JsonObject
@@ -167,7 +168,7 @@ object LazyVGrid : ActionUIViewConstruction {
                     // (measured on macOS, TemplateStackRowsTests); one cell per row drew them on top of each other.
                     val rowSlots = templateRowSlots(template, inStack = true)
                     val fills = rowSlots.map { gridCellFill(it, vertical = true) }
-                    val lines = (0 until rows.size * rowSlots.size).chunked(columnCount)
+                    val lines = shownTemplateSlots(rows, rowSlots).chunked(columnCount)
                     items(lines) { line ->
                         LazyGridLine(tracks, vertical = true, fills = line.map { fills[it % rowSlots.size] }, alignAcross = alignAcross) {
                             line.forEach { flatIndex ->

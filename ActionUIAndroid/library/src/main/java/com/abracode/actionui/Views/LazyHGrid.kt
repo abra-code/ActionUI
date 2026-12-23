@@ -35,6 +35,7 @@ import com.abracode.actionui.Helpers.boundHeightIfUnbounded
 import com.abracode.actionui.Helpers.boundWidthIfUnbounded
 import com.abracode.actionui.Helpers.gridNaturalCrossExtent
 import com.abracode.actionui.Helpers.resolveGridTracks
+import com.abracode.actionui.Helpers.shownTemplateSlots
 import com.abracode.actionui.Helpers.templateRows
 import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.JsonObject
@@ -147,7 +148,7 @@ object LazyHGrid : ActionUIViewConstruction {
                     // (as in LazyVGrid).
                     val rowSlots = templateRowSlots(template, inStack = true)
                     val fills = rowSlots.map { gridCellFill(it, vertical = false) }
-                    val lines = (0 until rows.size * rowSlots.size).chunked(rowCount)
+                    val lines = shownTemplateSlots(rows, rowSlots).chunked(rowCount)
                     items(lines) { line ->
                         LazyGridLine(tracks, vertical = false, fills = line.map { fills[it % rowSlots.size] }, alignAcross = alignAcross) {
                             line.forEach { flatIndex ->

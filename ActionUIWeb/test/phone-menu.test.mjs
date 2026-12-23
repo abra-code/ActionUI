@@ -151,7 +151,7 @@ test("a menu section adds no box, except on a phone, where it has the iOS header
     assert.ok(start > 0, "the section rules are in the phone block");
     const rules = css.slice(start, css.indexOf("\n    }\n", start));
     assert.match(rules, /\.aui-menu-section-header \{\n {12}padding-block: 2px 11px;\n {12}padding-inline: 27px 20px;\n {12}font-size: 13px;\n {12}line-height: 16px;/);
-    assert.match(rules, /\.aui-menu-divider,\n {8}\.aui-menu-section:not\(:first-child\):not\(\.aui-menu-divider \+ \*\)::before,\n {8}\.aui-menu-section:has\(\+ \.aui-menu-item\)::after \{[^}]*margin: 10px 24px;/);
+    assert.match(rules, /\.aui-menu-divider,\n {8}\.aui-menu-section:not\(:nth-child\(1 of :not\(\.aui-collapsed\)\)\):not\(\.aui-menu-divider:not\(\.aui-collapsed\) \+ \*\)::before,\n {8}\.aui-menu-section:has\(\+ \.aui-menu-item:not\(\.aui-collapsed\), \+ \.aui-collapsed \+ \.aui-menu-item:not\(\.aui-collapsed\)\)::after \{[^}]*margin: 10px 24px;/);
     // A submenu in a menu that opens upward opens downward itself: its sections keep their order.
     assert.match(rules, /&\.aui-panel-upward \.aui-menu-section:not\(\.aui-menu-submenu \.aui-menu-section\) \{ flex-direction: column-reverse; \}/);
     assert.match(rules, /&\.aui-panel-upward \.aui-menu-section-header:not\(\.aui-menu-submenu \.aui-menu-section-header\) \{ order: 1; \}/);
@@ -505,9 +505,9 @@ test("a host sets and reads the value of a check item by its id", () => {
 });
 
 test("a menu with a check item makes room for the mark in every row: 16 more on a phone, as iOS", () => {
-    assert.ok(css.includes(".aui-menu-items:has(> .aui-menu-item-check) > .aui-menu-item,"));
+    assert.ok(css.includes(".aui-menu-items:has(> .aui-menu-item-check:not(.aui-collapsed)) > .aui-menu-item,"));
     assert.ok(css.includes('.aui-menu-item-check[aria-checked="true"] > .aui-menu-check { visibility: visible; }'));
-    const start = css.indexOf("    .aui-menu-items.aui-menu-phone:is(:has(> .aui-menu-item-check), :has(> .aui-menu-section > .aui-menu-item-check)) {");
+    const start = css.indexOf("    .aui-menu-items.aui-menu-phone:is(:has(> .aui-menu-item-check:not(.aui-collapsed)), :has(> .aui-menu-section > .aui-menu-item-check:not(.aui-collapsed))) {");
     assert.ok(start > 0);
     const rules = css.slice(start, css.indexOf("\n    }\n", start));
     assert.match(rules, /& > \.aui-menu-section > \.aui-menu-item,\n {8}& > \.aui-menu-section > \.aui-menu-section-header \{ padding-inline-start: 43px; \}/);

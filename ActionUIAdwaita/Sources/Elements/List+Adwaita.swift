@@ -278,10 +278,12 @@ extension List: ActionUIAdwaitaRenderer {
         }
         if state.mode == .template {
             guard let template = node.effectiveElement.subviews?["template"] as? any ActionUIElementBase else { return }
-            lazy.update(node, template: template)
-            state.drawnRows = lazy.rows
-            state.shownIndices = Array(lazy.rows.indices)
-            select(state, position: RowSelection.selectedIndex(value: node.model.value, in: lazy.rows))
+            let content = node.model.states["content"] as? [[String]] ?? []
+            let shown = CollapsedHelper.shownRowIndices(of: template, rows: content)
+            lazy.update(node, template: template, content: content, indices: shown)
+            state.drawnRows = content
+            state.shownIndices = shown
+            select(state, position: RowSelection.selectedIndex(value: node.model.value, in: content).flatMap { shown.firstIndex(of: $0) })
             return
         }
         let items = node.model.states["content"] as? [[String]] ?? []
@@ -454,17 +456,19 @@ extension List: ActionUIAdwaitaRenderer {
 
     /// Puts each row's box in a row of its own, in order: a child's box, or the child boxes of a
     /// Section or Group among the children (ListSections), its box (a Section's with its header)
-    /// above its first row. Rows whose box is no longer shown go; a moved box gets a new row.
+    /// above its first row. Rows whose box is no longer shown go; a moved box gets a new row. A
+    /// collapsed child has no row.
     private static func placeRows(_ state: ListState, _ node: RenderNode) {
         let box = OpaquePointer(state.box)
         var entries: [(node: RenderNode, widget: WidgetPointer, header: WidgetPointer?)] = []
         for element in node.subviews("children") {
-            guard let child = node.childNodes[element.id] else { continue }
+            guard let child = node.childNodes[element.id], !child.isCollapsed else { continue }
             guard ListSections.makesRows(child) else {
                 entries.append((child, child.outerWidget, nil))
                 continue
             }
-            for (index, row) in ListSections.rows(of: child).enumerated() {
+            let rows = ListSections.rows(of: child).filter { $0.node?.isCollapsed == false }
+            for (index, row) in rows.enumerated() {
                 guard let rowNode = row.node else { continue }
                 entries.append((rowNode, row.box.widget, index == 0 ? child.outerWidget : nil))
             }

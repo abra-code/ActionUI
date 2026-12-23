@@ -1,0 +1,64 @@
+{
+  "type": "VStack",
+  "properties": {
+    "spacing": 20.0,
+    "padding": 20.0,
+    "alignment": "leading"
+  },
+  "children": [
+    {
+      "type": "Text",
+      "properties": {
+        "text": "collapsed and hidden",
+        "font": "title2"
+      }
+    },
+    {
+      "type": "Text",
+      "properties": {
+        "text": "Each column has three rows, and its middle row is given the property in its title. A hidden row keeps its space; a collapsed one leaves none, and no spacing.",
+        "font": "caption",
+        "foregroundStyle": "secondary"
+      }
+    },
+    {
+      "type": "HStack",
+      "properties": {
+        "spacing": 16.0,
+        "alignment": "top"
+      },
+      "children": [
+        {
+          "type": "VStack",
+          "properties": { "spacing": 8.0, "padding": 12.0, "background": "gray.opacity(0.1)", "cornerRadius": 12.0 },
+          "children": [
+            { "type": "Text", "properties": { "text": "Neither", "font": "headline" } },
+            { "type": "Text", "properties": { "text": "First", "padding": 6.0, "background": "blue.opacity(0.2)" } },
+            { "type": "Text", "properties": { "text": "Middle", "padding": 6.0, "background": "orange.opacity(0.3)" } },
+            { "type": "Text", "properties": { "text": "Last", "padding": 6.0, "background": "blue.opacity(0.2)" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "properties": { "spacing": 8.0, "padding": 12.0, "background": "gray.opacity(0.1)", "cornerRadius": 12.0 },
+          "children": [
+            { "type": "Text", "properties": { "text": "hidden", "font": "headline" } },
+            { "type": "Text", "properties": { "text": "First", "padding": 6.0, "background": "blue.opacity(0.2)" } },
+            { "type": "Text", "properties": { "text": "Middle", "padding": 6.0, "background": "orange.opacity(0.3)", "hidden": true } },
+            { "type": "Text", "properties": { "text": "Last", "padding": 6.0, "background": "blue.opacity(0.2)" } }
+          ]
+        },
+        {
+          "type": "VStack",
+          "properties": { "spacing": 8.0, "padding": 12.0, "background": "gray.opacity(0.1)", "cornerRadius": 12.0 },
+          "children": [
+            { "type": "Text", "properties": { "text": "collapsed", "font": "headline" } },
+            { "type": "Text", "properties": { "text": "First", "padding": 6.0, "background": "blue.opacity(0.2)" } },
+            { "type": "Text", "properties": { "text": "Middle", "padding": 6.0, "background": "orange.opacity(0.3)", "collapsed": true } },
+            { "type": "Text", "properties": { "text": "Last", "padding": 6.0, "background": "blue.opacity(0.2)" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -124,7 +124,7 @@ extension Menu: ActionUIWinUIRenderer {
             let model = node.windowModel.viewModels[element.id] ?? ViewModel()
             let properties = ActionUIRegistry.shared.currentProperties(element: element, model: model)
             let modifiers = BaseModifiers(properties)
-            if modifiers.hidden { continue }
+            if modifiers.hidden || modifiers.collapsed { continue }
             let isDisabled = disabled || modifiers.disabled == true
             // With the elements inserted or removed at run time (a nested Section or Menu keeps them in
             // its own view model). A tracked read.

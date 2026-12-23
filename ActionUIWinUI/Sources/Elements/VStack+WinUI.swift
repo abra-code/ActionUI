@@ -57,7 +57,7 @@ extension VStack: ActionUIWinUIRenderer {
 
     /// The axes along which a container can be made smaller: those along which any child can.
     static func childrenCompression(_ node: RenderNode) -> Expansion {
-        (node.orderedChildren + node.templateNodes).reduce(into: Expansion()) { $0.formUnion($1.compression) }
+        (node.orderedChildren + node.templateNodes).filter { !$0.takesNoPlace }.reduce(into: Expansion()) { $0.formUnion($1.compression) }
     }
 
     /// The axis of the stack `node` is in: vertical in a VStack, a GroupBox, a Form or a Section (their

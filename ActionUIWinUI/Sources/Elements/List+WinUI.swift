@@ -80,6 +80,8 @@ import CWinUI
     /// to it (a cell row's text, or a template row's columns), and the template.
     var sourceKind: SourceKind?
     var sourceRows: [[String]] = []
+    /// Each source row's index in the content (template form), which its instance reports in its actions.
+    var sourceIndices: [Int] = []
     var template: (any ActionUIElementBase)?
     /// The source's rows made (in or near view): each one's element, and its template instance.
     var made: [(element: WinUIObject, instance: RenderNode?)] = []
@@ -257,7 +259,7 @@ extension List: ActionUIWinUIRenderer {
             // Element cells, made as their rows come into view.
             state.shownTexts = nil
             state.shownCell = cell
-            showSourceRows(view, node, state, kind: .cells(cell), rows: texts.map { [$0] })
+            showSourceRows(view, node, state, kind: .cells(cell), rows: texts.map { [$0] }, indices: Array(texts.indices))
         } else {
             // Text rows: the ListView's own items, which it shows in view only (plain text costs little).
             leaveSource(view, node, state)
@@ -369,6 +371,8 @@ extension List: ActionUIWinUIRenderer {
     private static func placeRows(_ view: WinUIObject, _ node: RenderNode, _ state: ListState) {
         var rows: [(id: Int?, row: ListState.ShownRow)] = []
         for child in node.orderedChildren {
+            // A collapsed Section or Group has no rows and no header.
+            if child.isCollapsed { continue }
             if ListSections.makesRows(child) {
                 let shown = ListSections.rows(of: child)
                 if let header = shown.header {
@@ -422,13 +426,16 @@ extension List: ActionUIWinUIRenderer {
                                            _ template: any ActionUIElementBase) {
         let rows = node.model.states["content"] as? [[String]] ?? []
         state.drawnRows = rows
-        state.shownIndices = Array(rows.indices)
+        // Without the rows the template's `collapsed` leaves out.
+        let shown = CollapsedHelper.shownRowIndices(of: template, rows: rows)
+        state.shownIndices = shown
         state.template = template
         // One instance per row, made as the row comes into view (its index and data in the instance's
         // TemplateContext, the ones its actions report).
-        showSourceRows(view, node, state, kind: .template, rows: rows)
+        showSourceRows(view, node, state, kind: .template, rows: shown.map { rows[$0] }, indices: shown)
         // A row not shown (it could not be added) takes no selection.
-        let position = RowSelection.selectedIndex(value: node.model.value, in: rows).flatMap { $0 < state.sourceRows.count ? $0 : nil }
+        let position = RowSelection.selectedIndex(value: node.model.value, in: rows).flatMap { shown.firstIndex(of: $0) }
+            .flatMap { $0 < state.sourceRows.count ? $0 : nil }
         select(view, state, position)
     }
 
@@ -438,7 +445,7 @@ extension List: ActionUIWinUIRenderer {
     /// are added at and removed from the end, as the eager template form keeps its instances; a new
     /// kind starts over.
     private static func showSourceRows(_ view: WinUIObject, _ node: RenderNode, _ state: ListState,
-                                       kind: ListState.SourceKind, rows: [[String]]) {
+                                       kind: ListState.SourceKind, rows: [[String]], indices: [Int]) {
         if state.sourceKind != kind {
             leaveSource(view, node, state)
             // Clearing the own items drops their selection, reported at once: the renderer's change.
@@ -449,11 +456,14 @@ extension List: ActionUIWinUIRenderer {
             }
             state.sourceKind = kind
             state.sourceRows = []
+            state.sourceIndices = []
         }
         let old = state.sourceRows
+        let oldIndices = state.sourceIndices
         // The rows first: the ListView may ask for an element as soon as they change.
         state.sourceRows = rows
-        for index in 0..<min(old.count, rows.count) where old[index] != rows[index] {
+        state.sourceIndices = indices
+        for index in 0..<min(old.count, rows.count) where old[index] != rows[index] || oldIndices[index] != indices[index] {
             // Replacing the selected row drops its selection: the renderer's change, not the user's.
             state.shownIndex = -1
             if !actionUIWinUIListSourceReplace(view.pointer, Int32(index), rowLabel(rows[index], kind)) {
@@ -471,6 +481,7 @@ extension List: ActionUIWinUIRenderer {
                     ActionUIModel.shared.logger.log("List: \(WinUIError.last("adding rows"))", .error)
                     // The rows the ListView has: the next update adds the others.
                     state.sourceRows = Array(rows.prefix(max(Int(actionUIWinUIListSourceCount(view.pointer)), 0)))
+                    state.sourceIndices = Array(indices.prefix(state.sourceRows.count))
                     break
                 }
             }
@@ -504,6 +515,7 @@ extension List: ActionUIWinUIRenderer {
         state.made = []
         state.sourceKind = nil
         state.sourceRows = []
+        state.sourceIndices = []
         state.shownTexts = nil
         state.shownRows = nil
     }
@@ -524,7 +536,7 @@ extension List: ActionUIWinUIRenderer {
                 : imageCell(text, cell, readsFile: { LinkTrust.readsLocalFile($0, node) })
         case .template:
             guard let template = state.template else { return nil }
-            let made = node.templateRowNode(template, row: row, rowIndex: index)
+            let made = node.templateRowNode(template, row: row, rowIndex: state.sourceIndices[index])
             made.sync()
             instance = made
             element = made.outerView

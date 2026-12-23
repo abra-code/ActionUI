@@ -60,6 +60,10 @@ extension TemplateHelper {
         logger: any ActionUILogger
     ) -> AnyView {
         let substitutedProps = instanceProperties(of: template, row: row, logger: logger)
+        // Out of the layout, as in ActionUIView.
+        if substitutedProps["collapsed"] as? Bool == true {
+            return AnyView(SwiftUI.EmptyView())
+        }
 
         let context = TemplateContext(parentID: parentID, rowIndex: rowIndex, row: row)
         let vm: ViewModel

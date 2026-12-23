@@ -265,7 +265,7 @@ public struct ActionUIJSONValidator: Sendable {
     private static let menuBarTypes = ["CommandMenu", "CommandGroup"]
     /// Boolean properties that an element inside a data-driven "template" may give as a string:
     /// the runtime reads them from the row after substituting the $N column references.
-    private static let rowBoolKeys: Set<String> = ["isOn", "disabled", "hidden"]
+    private static let rowBoolKeys: Set<String> = ["isOn", "disabled", "hidden", "collapsed"]
 
     /// Whether `value` is exactly one column reference ("$N", N of 1 or more), the form of "isOn"
     /// that lets a Toggle in a template write its state back into its row.

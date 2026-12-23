@@ -179,7 +179,7 @@ export class ActionUIModel {
     // for [viewID] (web analog of the Swift/Kotlin setElementProperty). Web has no
     // reactive re-render, so this mutates the live node directly via the surgical
     // per-property appliers (ModifierResolver.applyElementProperty) - only the
-    // animatable / host-driven *visual* View properties (opacity, hidden,
+    // animatable / host-driven *visual* View properties (opacity, hidden, collapsed,
     // cornerRadius, foregroundStyle, tint, background, disabled, help); an
     // unsupported name warns and is a no-op. Same-node by design, so it does not
     // disturb input focus/scroll and a future `animation` transition can ease it.

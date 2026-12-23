@@ -42,6 +42,8 @@ final class LazyListRows {
     /// The rows the model stands for: the content rows (template form), or each shown row's text
     /// (content-rows form).
     private(set) var rows: [[String]] = []
+    /// Each one's index in the content (template form), which its instance reports in its actions.
+    private var contentIndices: [Int] = []
     /// The instances bound, by row index (template form).
     private(set) var made: [Int: RenderNode] = [:]
     /// The cells bound, by position, with their list items (content-rows form).
@@ -94,7 +96,8 @@ final class LazyListRows {
     /// Makes the model stand for `node`'s content rows: a changed row is replaced (GTK binds it
     /// again), rows are added at and removed from the end. A changed environment reaches the made
     /// rows.
-    func update(_ node: RenderNode, template: any ActionUIElementBase) {
+    /// `indices`: the content rows shown (CollapsedHelper.shownRowIndices).
+    func update(_ node: RenderNode, template: any ActionUIElementBase, content: [[String]], indices: [Int]) {
         self.node = node
         self.template = template
         if node.environment != environment {
@@ -103,7 +106,7 @@ final class LazyListRows {
                 SyncScheduler.shared.markDirty(row)
             }
         }
-        setRows(node.model.states["content"] as? [[String]] ?? [])
+        setRows(indices.map { content[$0] }, indices: indices)
     }
 
     /// The content-rows form: the model stands for `texts`, each shown row's text; a changed text
@@ -112,28 +115,34 @@ final class LazyListRows {
         self.node = node
         if remake && !rows.isEmpty {
             rows = []
+            contentIndices = []
             splice(at: 0, removing: Int(g_list_model_get_n_items(strings)), adding: 0)
         }
-        setRows(texts.map { [$0] })
+        setRows(texts.map { [$0] }, indices: Array(texts.indices))
     }
 
     /// Makes the model stand for `newRows`, kept by index: a run of changed rows is replaced (GTK
     /// binds them again), rows are added at and removed from the end.
-    private func setRows(_ newRows: [[String]]) {
-        guard newRows != rows else { return }
+    private func setRows(_ newRows: [[String]], indices newIndices: [Int]) {
+        guard newRows != rows || newIndices != contentIndices else { return }
         let old = rows
+        let oldIndices = contentIndices
+        func isSame(_ index: Int) -> Bool {
+            old[index] == newRows[index] && oldIndices[index] == newIndices[index]
+        }
         // The rows first: GTK may bind as soon as the model changes.
         rows = newRows
+        contentIndices = newIndices
         // A run of changed rows is replaced at once: one model change, not one per row.
         let common = min(old.count, newRows.count)
         var index = 0
         while index < common {
-            guard old[index] != newRows[index] else {
+            guard !isSame(index) else {
                 index += 1
                 continue
             }
             var end = index + 1
-            while end < common && old[end] != newRows[end] {
+            while end < common && !isSame(end) {
                 end += 1
             }
             splice(at: index, removing: end - index, adding: end - index)
@@ -204,7 +213,7 @@ final class LazyListRows {
         boundItems.insert(listItem)
         markEnds(listItem)
         ListRowLayout.clipRow(of: holder)
-        let instance = node.lazyTemplateRowNode(template, row: rows[position], rowIndex: position)
+        let instance = node.lazyTemplateRowNode(template, row: rows[position], rowIndex: contentIndices[position])
         gtk_widget_set_parent(instance.outerWidget, holder)
         attach(instance, to: UnsafeMutableRawPointer(holder), key: Self.instanceKey)
         if let previous = made[position], previous !== instance {

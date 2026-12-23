@@ -135,6 +135,7 @@ final class WebLayoutParityTests: XCTestCase {
     private static let compactKnownDifferences: [String: String] = [
         "button-long-titles-in-narrow-column": "squeeze",
         "form-filling-row": "form",
+        "collapsed-form-row": "form",
         "lazyvgrid-in-hstack-before-fixed": "lazygrid",
         "menu-and-button-in-narrow-form": "decorated",
     ]

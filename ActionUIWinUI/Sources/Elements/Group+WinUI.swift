@@ -96,7 +96,7 @@ extension Group: ActionUIWinUIRenderer {
 
     static func compression(_ node: RenderNode) -> Expansion {
         let geometry = childGeometry(node)
-        return (node.orderedChildren + node.templateNodes).reduce(into: Expansion()) { $0.formUnion(boxed($1, geometry).compression) }
+        return (node.orderedChildren + node.templateNodes).filter { !$0.takesNoPlace }.reduce(into: Expansion()) { $0.formUnion(boxed($1, geometry).compression) }
     }
 
     static func update(_ view: WinUIObject, _ node: RenderNode) {

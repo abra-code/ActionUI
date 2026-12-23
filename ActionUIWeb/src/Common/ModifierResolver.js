@@ -38,6 +38,7 @@ import { HOST_ORIGIN } from "./TrustPolicy.js";
 // A cycle (ActionUIRegistry.js imports this file); getConstruction is only called while views are built.
 import { getConstruction } from "./ActionUIRegistry.js";
 import { StackAxis } from "./StackAxis.js";
+import { COLLAPSED_CLASS, announceAppeared, syncLeftOut } from "./Collapse.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
 import { fromSurfaceWithin } from "../Helpers/PresentationSurfaces.js";
@@ -500,9 +501,18 @@ const PROPERTY_APPLIERS = {
         // row), and without it hiding one row would vanish the whole Menu, while revealing
         // a sibling row would resurrect it - one shared boolean class, N writers, no
         // ownership. A nested id has no flag, so it just hides itself.
-        if (node.dataset?.auiChrome) {
-            node.closest?.(".aui-chrome-item")?.classList.toggle("aui-chrome-hidden", on);
-        }
+        node.auiIsHidden = on;
+        syncLeftOut(node);
+    },
+    collapsed: (node, value) => {
+        const on = value === true;
+        node.auiIsCollapsed = on;
+        // An item of a toolbar or a menu has two properties that leave it out, `hidden` and this one.
+        if (syncLeftOut(node)) return;
+        const outer = node.auiOuterNode ?? node;
+        outer.classList.toggle(COLLAPSED_CLASS, on);
+        refreshExpansion(outer.parentNode);
+        if (!on) announceAppeared(outer);
     },
     // A box with a rounded clipShape keeps its radius, as it does when the view is built (applyBoxPaint applies the
     // clipShape last); clearing the cornerRadius leaves the clip of the clipShape.
@@ -853,7 +863,7 @@ function greedyAxes(type, properties, node = null) {
 // Divider across it.
 export function expansionOf(child, parentAxis) {
     const c = child.classList;
-    if (!c) return [false, false];
+    if (!c || c.contains(COLLAPSED_CLASS)) return [false, false];
     // A Spacer expands along its stack; in a ZStack (no axis) it expands both ways, as in SwiftUI
     // (measured on macOS and iOS, spacer-in-zstack-fills).
     if (c.contains("aui-spacer")) {
@@ -1185,6 +1195,7 @@ function formRows(node) {
     const rows = [];
     for (const child of node.children) {
         if (child.classList.contains("aui-overlay")) continue; // floats above the window (layoutChildren)
+        if (child.classList.contains(COLLAPSED_CLASS)) continue; // no row, nor are the rows of a collapsed Section
         const contents = child.classList.contains("aui-group") || child.classList.contains("aui-section");
         child.classList.toggle("aui-form-contents", contents);
         if (contents) rows.push(...formRows(child));
@@ -1307,7 +1318,7 @@ function placePhoneFormRows(form) {
     const shown = (row) => !isEmptyView(row) && row.style?.display !== "none";
     const visit = (node) => {
         for (const child of node.children) {
-            if (child.classList.contains("aui-overlay")) continue;
+            if (child.classList.contains("aui-overlay") || child.classList.contains(COLLAPSED_CLASS)) continue;
             if (child.classList.contains("aui-section")) {
                 const header = [...child.children].find((c) => c.classList.contains("aui-section-header")) ?? null;
                 groups.push({ section: child, header, rows: formRows(child).filter((row) => row !== header && shown(row)) });
@@ -1557,19 +1568,29 @@ function capOf(track) {
 // A stack's children as its layout sees them: a Group's children (display: contents) in its place.
 // An EmptyView takes no room and no spacing in SwiftUI, also with a frame, padding or a background (measured on macOS 27:
 // in a VStack and an HStack its neighbors sit as if it were not there): its own node is aui-empty, and the box of a
-// decorated one is aui-wraps-empty (ActionUIRegistry, Group). Both are display: none in theme.css.
+// decorated one is aui-wraps-empty (ActionUIRegistry, Group). Both are display: none in theme.css. A view that is
+// `collapsed` is laid out as an EmptyView, its outermost node marked aui-collapsed.
 export function isEmptyView(node) {
-    return node?.classList?.contains("aui-empty") === true || node?.classList?.contains("aui-wraps-empty") === true;
+    const c = node?.classList;
+    return c?.contains("aui-empty") === true || c?.contains("aui-wraps-empty") === true || c?.contains(COLLAPSED_CLASS) === true;
+}
+
+// Makes `box`, which holds only `view` (a List's row, a framed Group's box around a child), take no room while the view
+// is an EmptyView: it is one itself then. Looked at again when the view is collapsed or shown (refreshExpansion).
+export function holdsOneView(box, view) {
+    box.auiHeldView = view;
+    box.classList.toggle("aui-wraps-empty", isEmptyView(view));
 }
 
 // An overlay (a sheet, an alert, a popover, a context menu, a toast) floats above the window and is never one of a
 // view's children for layout. It goes in the window's overlay layer beside its root view (Window.present), but without
 // a Window it falls back to the root view, which may be a stack or a Form, and the layer itself is an overlay to a
-// window presented inside another window's view.
+// window presented inside another window's view. A collapsed view is none of them either, nor is what a collapsed Group
+// holds.
 export function layoutChildren(node) {
     const result = [];
     for (const child of node.children) {
-        if (child.classList?.contains("aui-overlay")) continue;
+        if (child.classList?.contains("aui-overlay") || child.classList?.contains(COLLAPSED_CLASS)) continue;
         if (child.classList?.contains("aui-group")) {
             result.push(...layoutChildren(child));
         } else {
@@ -1935,6 +1956,7 @@ export function syncDecoratedExtent(wrapper) {
 // no longer hold (a Text inserted beside a capped Color makes its stack unbounded again).
 export function refreshExpansion(container) {
     for (let node = container; node && node.nodeType === 1; node = node.parentNode) {
+        if (node.auiHeldView) node.classList.toggle("aui-wraps-empty", isEmptyView(node.auiHeldView));
         if (node.auiScrollPass) markScrollContent(node, node.auiScrollPass.content, node.auiScrollPass.axis);
         if (node.auiCarrier) syncDecoratedExtent(node);
         if (node.auiPass) markExpansion(node, node.auiPass.inset);
@@ -2155,9 +2177,8 @@ export function applyViewModifiers(node, element, properties, ctx) {
     // safe-area inset wrapper too, so the view-valued background/overlay and the inset bar
     // hide as well. The searchable field and toolbar chrome outside those stay, as on Apple.
     //
-    // There is no collapse semantic on any host; the ZStack panel-switcher idiom (all
-    // bodies overlaid, one visible) is what authors use instead. Toolbars are the single
-    // exception - see the chrome note in Helpers/ToolbarHelper.js.
+    // A hidden view keeps its place; `collapsed` is the property that gives it up (buildElementView). Toolbars and
+    // menus are the exception: they leave a hidden item out - see the chrome note in Helpers/ToolbarHelper.js.
     if (properties.hidden === true) node.style.visibility = "hidden";
     if (!boxed) applyBoxPaint(node, properties, logger);
 
@@ -2204,7 +2225,8 @@ export function applyViewModifiers(node, element, properties, ctx) {
     const wire = (hit) => wireInteractions(hit, node, element, properties, ctx);
     if (node.auiPaintsChildren) {
         // An EmptyView's box (aui-wraps-empty) is no target: SwiftUI gives an EmptyView nothing to tap.
-        const wireChild = (box) => { if (!box.classList.contains("aui-wraps-empty")) wire(box); };
+        // The box of a collapsed child is: it can be shown later, and takes no tap until then.
+        const wireChild = (box) => { if (!box.classList.contains("aui-wraps-empty") || box.auiHeldView?.classList.contains(COLLAPSED_CLASS)) wire(box); };
         for (const box of node.auiChildBoxes?.() ?? node.children) wireChild(box);
         node.auiWireChild = wireChild;
     } else {
@@ -2223,7 +2245,19 @@ export function applyViewModifiers(node, element, properties, ctx) {
         node.dataset.auiAppeared = "1";
         const onAppearActionID = properties.onAppearActionID;
         const viewID = element.id;
-        queueMicrotask(() => ctx.model.dispatchAction(onAppearActionID, viewID, 0, null, ctx.origin ?? HOST_ORIGIN));
+        // Not while the view is in a collapsed one: SwiftUI does not make a view that is not there appear. It does when
+        // the collapsed view is shown (announceAppeared).
+        const announce = () => {
+            if (node.closest?.(`.${COLLAPSED_CLASS}`) || node.closest?.(".aui-chrome-hidden")?.auiBuiltCollapsed) {
+                node.dataset.auiAwaitsAppear = "1";
+                return;
+            }
+            delete node.dataset.auiAwaitsAppear;
+            node.auiAnnounceAppear = undefined;
+            ctx.model.dispatchAction(onAppearActionID, viewID, 0, null, ctx.origin ?? HOST_ORIGIN);
+        };
+        node.auiAnnounceAppear = announce;
+        queueMicrotask(announce);
     }
 
     // ignoresSafeArea: extend this view into the safe area (negative env() margins on the chosen

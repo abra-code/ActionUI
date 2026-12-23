@@ -59,8 +59,10 @@ final class LazyRows {
     private let widget: WidgetPointer
     private weak var node: RenderNode?
     private var template: (any ActionUIElementBase)?
-    /// The content rows.
+    /// The content rows shown: all of them but those the template's `collapsed` leaves out.
     private(set) var rows: [[String]] = []
+    /// Each shown row's index in the content, which its instance reports in its actions.
+    private var contentIndices: [Int] = []
     private(set) var spacing = 0
     private(set) var alignment = StackSolver.Alignment.center
     /// The grid's tracks when the lines were last measured: other tracks give other lines.
@@ -138,7 +140,9 @@ final class LazyRows {
         self.node = node
         node.syncChildren([], insert: { _, _ in }, remove: { gtk_widget_unparent($0.outerWidget) })
         template = node.effectiveElement.subviews?["template"] as? any ActionUIElementBase
-        let newRows = node.model.states["content"] as? [[String]] ?? []
+        let content = node.model.states["content"] as? [[String]] ?? []
+        let newIndices = CollapsedHelper.shownRowIndices(of: template, rows: content)
+        let newRows = newIndices.map { content[$0] }
         var changed = false
         let points = StackSolver.length(spacing)
         if points != self.spacing || alignment != self.alignment {
@@ -167,8 +171,9 @@ final class LazyRows {
                 SyncScheduler.shared.markDirty(row)
             }
         }
-        if newRows != rows {
-            for (index, row) in made where index >= newRows.count || newRows[index] != rows[index] {
+        if newRows != rows || newIndices != contentIndices {
+            for (index, row) in made where index >= newRows.count || newRows[index] != rows[index]
+                || newIndices[index] != contentIndices[index] {
                 release(index, row)
             }
             // A changed row's line keeps its remembered length until it is made again and
@@ -186,6 +191,7 @@ final class LazyRows {
                 }
             }
             rows = newRows
+            contentIndices = newIndices
             changed = true
         }
         // Outside a scrolled window every row is made, here as the eager form makes them, so a
@@ -319,8 +325,8 @@ final class LazyRows {
     /// child is. False when it cannot be made.
     private func make(_ index: Int, inSync: Bool = false) -> Bool {
         guard let node, let template, rows.indices.contains(index) else { return false }
-        let instance = inSync ? node.templateRowNode(template, row: rows[index], rowIndex: index)
-                              : node.lazyTemplateRowNode(template, row: rows[index], rowIndex: index)
+        let instance = inSync ? node.templateRowNode(template, row: rows[index], rowIndex: contentIndices[index])
+                              : node.lazyTemplateRowNode(template, row: rows[index], rowIndex: contentIndices[index])
         let next = made.keys.filter { $0 > index }.min().flatMap { made[$0]?.outerWidget }
         if let next {
             gtk_widget_insert_before(instance.outerWidget, widget, next)

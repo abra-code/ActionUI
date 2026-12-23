@@ -45,7 +45,9 @@ import com.abracode.actionui.Helpers.LocalPersistentToolbarItems
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.ToolbarHost
 import com.abracode.actionui.Helpers.intProperty
+import com.abracode.actionui.Helpers.isCollapsed
 import com.abracode.actionui.Helpers.isNavigationContainer
+import com.abracode.actionui.Helpers.laidOut
 import com.abracode.actionui.Helpers.persistentToolbarItems
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
@@ -369,8 +371,7 @@ private fun SidebarPane(
     logger: ActionUILogger,
     onSelect: (Int) -> Unit,
 ) {
-    val rows = sidebar.children.orEmpty()
-    if (destinations.isEmpty() || rows.isEmpty()) {
+    if (destinations.isEmpty() || sidebar.children.isNullOrEmpty()) {
         // Static sidebar: render the whole element as a pane (its own chrome included).
         RenderPane(sidebar, logger)
         return
@@ -387,6 +388,9 @@ private fun SidebarPane(
     // pre-existing limit of the branch rather than something this read introduces; the
     // static-sidebar path above (`RenderPane`) runs the full pipeline and is unaffected.
     val rowsEnabled = LocalActionUIEnabled.current
+    // A collapsed child has no row, and a collapsed List none at all.
+    val shown = laidOut()(sidebar)
+    val rows = if (shown.isCollapsed()) emptyList() else shown.children.orEmpty()
     PaneChrome(sidebar, logger) { paneModifier ->
         Column(paneModifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             rows.forEach { row ->

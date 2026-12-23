@@ -2,6 +2,7 @@ package com.abracode.actionui.Common
 
 import androidx.compose.ui.graphics.Color
 import com.abracode.actionui.Helpers.ActionUICoordinate
+import com.abracode.actionui.Helpers.COLLAPSED_KEY
 import com.abracode.actionui.Helpers.DateHelper
 import com.abracode.actionui.Helpers.DescriptionLoad
 import com.abracode.actionui.Helpers.colorToHex
@@ -879,6 +880,7 @@ object ActionUIModel {
             propertyName == "frame" -> normalizingInfinity(json)
             else -> json
         }
+        if (propertyName == COLLAPSED_KEY) windowModels[windowUUID]?.changesCollapsed = true
         viewModel.elementType.takeIf { it.isNotEmpty() }?.let(ActionUIRegistry::lookup)?.didSetProperty(propertyName, viewModel, logger)
         logger.log("Set property '$propertyName' for viewID: $viewID, windowUUID: $windowUUID", LoggerLevel.debug)
     }

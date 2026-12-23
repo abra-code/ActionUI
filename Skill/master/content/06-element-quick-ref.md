@@ -31,7 +31,7 @@ A `Table`'s rows and a `template`'s rows are never in the ActionUI JSON: the app
 - `Map`: `coordinate: {latitude, longitude}`, `annotations`, `showsUserLocation`, `interactionModes`.
 - `LoadableView`: exactly one of `url`, `filePath`, `name`, plus `viewDidLoadActionID`; no inline content.
 - `Menu`: `title`, items in `children`; a custom trigger view in the top-level `label`.
-- `Toggle` in a `template`: `"isOn": "$1"` exactly (one column reference); the user's change is written back into that column. `disabled` and `hidden` may also be `"$N"`.
+- `Toggle` in a `template`: `"isOn": "$1"` exactly (one column reference); the user's change is written back into that column. `disabled`, `hidden` and `collapsed` may also be `"$N"`.
 
 ### Chart
 

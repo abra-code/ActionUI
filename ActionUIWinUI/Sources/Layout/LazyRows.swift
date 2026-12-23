@@ -51,9 +51,12 @@ final class LazyRows: RepeaterSource {
     let axis: StackLayout.Axis
     private(set) var repeater: WinUIObject!
     private weak var node: RenderNode?
-    /// The template, and the content rows the repeater's items stand for.
+    /// The template, and the content rows the repeater's items stand for: all but those the template's
+    /// `collapsed` leaves out.
     private var template: (any ActionUIElementBase)?
     private(set) var rows: [[String]] = []
+    /// Each shown row's index in the content, which its instance reports in its actions.
+    private var contentIndices: [Int] = []
     /// Where a row's instance sits across the stack.
     private(set) var alignment = StackSolver.Alignment.center
     private var spacing = -1.0
@@ -68,7 +71,7 @@ final class LazyRows: RepeaterSource {
 
     /// Makes the repeater's items the content rows of `node`'s template, and its spacing and the
     /// rows' alignment the stack's.
-    func update(template: (any ActionUIElementBase)?, rows newRows: [[String]], spacing: Double,
+    func update(template: (any ActionUIElementBase)?, rows content: [[String]], spacing: Double,
                 alignment: StackSolver.Alignment) {
         self.template = template
         if spacing != self.spacing {
@@ -85,9 +88,13 @@ final class LazyRows: RepeaterSource {
             }
         }
         let old = rows
+        let oldIndices = contentIndices
+        let newIndices = CollapsedHelper.shownRowIndices(of: template, rows: content)
+        let newRows = newIndices.map { content[$0] }
         // The rows first: the repeater may ask for an element as soon as its items change.
         rows = newRows
-        for index in 0..<min(old.count, newRows.count) where old[index] != newRows[index] {
+        contentIndices = newIndices
+        for index in 0..<min(old.count, newRows.count) where old[index] != newRows[index] || oldIndices[index] != newIndices[index] {
             if !actionUIWinUIRepeaterReplace(repeater.pointer, Int32(index)) {
                 ActionUIModel.shared.logger.log("LazyRows: \(WinUIError.last("changing a row"))", .error)
             }
@@ -101,6 +108,7 @@ final class LazyRows: RepeaterSource {
                 // The rows the repeater has: the next update adds the others.
                 let count = Int(actionUIWinUIRepeaterCount(repeater.pointer))
                 rows = Array(newRows.prefix(max(count, 0)))
+                contentIndices = Array(newIndices.prefix(rows.count))
                 break
             }
         }
@@ -110,7 +118,7 @@ final class LazyRows: RepeaterSource {
     /// is under way), in a cell. Nil when it cannot be made.
     func make(_ index: Int) -> OpaquePointer? {
         guard let node, node.isAttached, let template, rows.indices.contains(index) else { return nil }
-        let instance = node.templateRowNode(template, row: rows[index], rowIndex: index)
+        let instance = node.templateRowNode(template, row: rows[index], rowIndex: contentIndices[index])
         instance.sync()
         guard let box = instance.outerView else {
             node.releaseTemplateNode(instance)

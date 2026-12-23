@@ -19,7 +19,7 @@
                 Toggle: the new Bool
 
  Boolean properties from row data:
-   "isOn", "disabled" and "hidden" written as a string in a template are read as a
+   "isOn", "disabled", "hidden" and "collapsed" written as a string in a template are read as a
    Bool after substitution (see rowBool): "true" or "1" is on, "false", "0" or an
    empty string is off, in any letter case. Any other text is off, with one warning.
 
@@ -109,7 +109,7 @@ struct TemplateHelper {
     // MARK: - Boolean Row Data
 
     /// The properties a template may give as a string, read as a Bool after substitution.
-    nonisolated static let rowBoolKeys = ["isOn", "disabled", "hidden"]
+    nonisolated static let rowBoolKeys = ["isOn", "disabled", "hidden", "collapsed"]
 
     /// Reads row text as a Bool: "true" or "1" is on, "false", "0" or an empty string is
     /// off, in any letter case. Returns nil for any other text (the caller treats it as off).

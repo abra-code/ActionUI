@@ -123,6 +123,8 @@ final class NodeToolbar {
             for content in contents where kept[content.id] == nil {
                 let contentNode = itemNodes[content.id] ?? node.auxiliaryNode(for: content)
                 kept[content.id] = contentNode
+                // A collapsed one is not in the bar; its node stays, to be shown again.
+                if CollapsedHelper.isCollapsed(content, in: node.windowModel) { continue }
                 shown.append((slot, contentNode.outerWidget))
             }
         }

@@ -8,7 +8,7 @@
  The children become menu items, not widgets (a GMenu model with one action per item, in an action
  group on the button):
  - A Button is an item with its title; choosing it runs Core's Button.userTapped (actionID). A
-   disabled Button is a disabled item, a hidden one is left out.
+   disabled Button is a disabled item, a hidden or collapsed one is left out.
  - A Toggle is a check item (a stateful action holding its state); choosing it runs Core's
    Toggle.userSetValue with the other state: the check mark SwiftUI shows for a Toggle in a menu.
  - A Picker is a submenu named after its title, its options radio items (one stateful action
@@ -169,7 +169,7 @@ extension Menu: ActionUIAdwaitaRenderer {
             let model = node.windowModel.viewModels[element.id] ?? ViewModel()
             let properties = ActionUIRegistry.shared.currentProperties(element: element, model: model)
             let modifiers = BaseModifiers(properties)
-            if modifiers.hidden { continue }
+            if modifiers.hidden || modifiers.collapsed { continue }
             let isDisabled = disabled || modifiers.disabled == true
             // With the elements inserted or removed at run time (a nested Section or Menu keeps
             // them in its own view model). A tracked read.

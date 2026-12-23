@@ -559,7 +559,7 @@ extension NavigationStack: ActionUIWinUIRenderer {
             state.shownDepth = nodes.count
         }
         layout.page.setItems(top.flatMap { screen in
-            screen.outerView.map { [ZStackLayout.Item(view: $0, expansion: screen.expansion, cap: screen.caps)] }
+            screen.takesNoPlace ? nil : screen.outerView.map { [ZStackLayout.Item(view: $0, expansion: screen.expansion, cap: screen.caps)] }
         } ?? [])
     }
 

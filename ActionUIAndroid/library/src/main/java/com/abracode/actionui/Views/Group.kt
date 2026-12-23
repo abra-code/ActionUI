@@ -12,6 +12,8 @@ import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.TemplateHelper
+import com.abracode.actionui.Helpers.isCollapsed
+import com.abracode.actionui.Helpers.laidOut
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.templateRows
 import kotlinx.serialization.json.JsonObject
@@ -20,7 +22,7 @@ import kotlinx.serialization.json.JsonObject
  * A stack's or a lazy grid's children as its slots (cells), as SwiftUI lays out a Group's subviews there: each child
  * of a Group takes a slot of its own (its own place and spacing), as a single-child copy of the Group so
  * the Group's modifiers apply to it alone; recursively for a Group in a Group. A Group with no children
- * takes no slot, and neither does an EmptyView: it makes no layout node, and a wrapping Box would be a
+ * takes no slot, and neither does an EmptyView or a collapsed view: it makes no layout node, and a wrapping Box would be a
  * child of its own. A Group in template mode takes a slot per row when the caller passes its rows (the stacks, lazy
  * stacks and lazy grids, through [liveTemplateRows]); otherwise it stays one slot.
  *
@@ -44,8 +46,8 @@ internal fun stackSlots(
     sectionsAsGroups: Boolean = true,
 ): List<ActionUIElement> = children.flatMap { child ->
     when {
-        // An EmptyView takes no slot and no spacing, as in SwiftUI (measured on iOS).
-        child.type == "EmptyView" -> emptyList()
+        // An EmptyView takes no slot and no spacing, as in SwiftUI (measured on iOS), nor does a collapsed view.
+        child.type == "EmptyView" || child.isCollapsed() -> emptyList()
         // A Section with no header outside a List or Form is a Group: SwiftUI lays out its children as the
         // stack's own, a Spacer in it included (measured on iOS and macOS: section-hstack-children puts them
         // side by side in an HStack, section-group-vstack-spacer). With a header it stays a column (Section.kt).
@@ -62,7 +64,7 @@ internal fun stackSlots(
             liveRows(child)?.let { rows ->
                 groupCopies(child, rows.mapIndexed { index, row ->
                     TemplateHelper.substituteElement(template, row) to TemplateRowSlot(index, row)
-                })
+                }.filterNot { (view, _) -> view.isCollapsed() })
             }
         } ?: listOf(child)
         else -> listOf(child)
@@ -162,15 +164,16 @@ internal class GroupSlotChildren private constructor(
 
 /**
  * A Group's live children for [stackSlots]: the host's runtime `children` override if there is one
- * (reading it subscribes the calling stack, which must re-slot), else the authored children.
+ * (reading it subscribes the calling stack, which must re-slot), else the authored children; none of them collapsed.
  */
 @Composable
 internal fun liveGroupChildren(): (ActionUIElement) -> List<ActionUIElement> {
     val viewModels = LocalWindowModel.current?.viewModels
+    val laidOut = laidOut()
     return { group ->
         @Suppress("UNCHECKED_CAST")
         val live = if (group.id > 0) viewModels?.get(group.id)?.dynamicSubviews?.get("children") as? List<ActionUIElement> else null
-        live ?: group.children.orEmpty()
+        (live ?: group.children.orEmpty()).map(laidOut).filterNot { it.isCollapsed() }
     }
 }
 

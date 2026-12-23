@@ -27,6 +27,7 @@ import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.RegisterLazyScrollHandle
 import com.abracode.actionui.Helpers.TemplateHelper
+import com.abracode.actionui.Helpers.shownTemplateSlots
 import com.abracode.actionui.Helpers.templateRows
 import com.abracode.actionui.Helpers.primitiveOrNull
 import kotlinx.serialization.json.JsonObject
@@ -103,6 +104,7 @@ object LazyHStack : ActionUIViewConstruction {
         // A template whose root is a Group: each of its children is an item of its own for each row (as in
         // LazyVStack).
         val rowSlots = if (template != null) templateRowSlots(template, inStack = true) else emptyList()
+        val shownSlots = shownTemplateSlots(rows, rowSlots)
 
         // Hoisted so an enclosing ScrollViewReader can drive scroll-to-row
         // (no-op enrollment outside a reader; see ScrollReaderHelper.kt), its item looked up among
@@ -129,7 +131,7 @@ object LazyHStack : ActionUIViewConstruction {
                 verticalAlignment = verticalAlignment,
             ) {
                 if (template != null) {
-                    items(rows.size * rowSlots.size) { flatIndex ->
+                    items(shownSlots) { flatIndex ->
                         val rowIndex = flatIndex / rowSlots.size
                         TemplateHelper.BuildTemplateRow(
                             template = rowSlots[flatIndex % rowSlots.size], row = rows[rowIndex],

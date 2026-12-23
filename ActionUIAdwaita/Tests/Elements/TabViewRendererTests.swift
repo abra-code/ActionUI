@@ -63,7 +63,7 @@ final class TabViewRendererTests: XCTestCase {
         let home = try XCTUnwrap(parts.pages[20])
         XCTAssertEqual(swiftString(adw_view_stack_page_get_title(home)), "Home")
         XCTAssertEqual(swiftString(adw_view_stack_page_get_icon_name(home)), SymbolNames.iconName("house.fill"))
-        XCTAssertTrue(adw_view_stack_page_get_child(home) == node.childNodes[20]?.outerWidget)
+        XCTAssertTrue(gtk_widget_get_first_child(adw_view_stack_page_get_child(home)) == node.childNodes[20]?.outerWidget)
         XCTAssertEqual(adw_view_stack_page_get_badge_number(try XCTUnwrap(parts.pages[30])), 3)
         let news = try XCTUnwrap(parts.pages[40])
         XCTAssertNotEqual(adw_view_stack_page_get_needs_attention(news), 0, "a text badge needs attention")
@@ -212,7 +212,7 @@ final class TabViewRendererTests: XCTestCase {
         XCTAssertEqual(parts.contentIDs, [50, 20, 30, 40])
         // The index stays, as SwiftUI's selection does: the tab now at 1 shows.
         XCTAssertEqual(visible(parts), TabView.pageName(1))
-        XCTAssertTrue(adw_view_stack_get_visible_child(parts.stack) == node.childNodes[20]?.outerWidget)
+        XCTAssertTrue(gtk_widget_get_first_child(adw_view_stack_get_visible_child(parts.stack)) == node.childNodes[20]?.outerWidget)
         XCTAssertEqual(fired, [], "the rebuild is no user's choice")
     }
 
