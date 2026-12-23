@@ -3538,7 +3538,7 @@ def check_ambient_identity(preview, bin_path, results, summary, env):
     sends no request).
     Fails when the less-trusted LoadableViews' and AsyncImages' downloads (the private fetch, user agent
     "ActionUI") carried a sign-in or a cookie or did not arrive, or when their limits did not hold
-    (/slow.json given up after 3 seconds, the configuration's maximumDownloadTime, /endless.json refused
+    (/slow.json given up after 10 seconds, the configuration's maximumDownloadTime, /endless.json refused
     past 100000 bytes, /endless.png past 32 MB, /big.png refused for its 9000 x 9000 pixels, an SVG image
     refused), or when a good image did not load; or when, with no time limit (maximumDownloadTime null), a
     download whose server stops answering is not given up after 30 seconds (the shim's limit on one step:
@@ -3573,10 +3573,12 @@ def check_ambient_identity(preview, bin_path, results, summary, env):
             findings.append("ambient identity: FAILED: the responder did not start (see ambient-identity/responder.log)")
             return False
         ui_file = REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles" / "Probes" / "AmbientIdentity.json"
+        # 10 seconds: a download's time starts before its request is sent, and with 3 a slow runner's downloads
+        # ended before they reached the server.
         step = run_step("ambient-identity", [preview, ui_file, results / "ambient-identity.png", "420", "400",
-                                             "--configuration", '{"limits": {"maximumDownloadTime": 3}}',
+                                             "--configuration", '{"limits": {"maximumDownloadTime": 10}}',
                                              "--fetch-limit", "100000",
-                                             "--expect-log", "/slow.json: loading it took longer than 3 seconds",
+                                             "--expect-log", "/slow.json: loading it took longer than 10 seconds",
                                              "--expect-log", "/endless.json: the response is larger than 100000 bytes",
                                              "--expect-log", "AsyncImage 202 not shown:",
                                              "--expect-log", "AsyncImage 206 loaded",
@@ -3588,7 +3590,8 @@ def check_ambient_identity(preview, bin_path, results, summary, env):
                                              "--set-value", "2", f"http://localhost:{port}/set-cookie.json",
                                              "--delay", "3000",
                                              "--set-value", "3", f"http://localhost:{port}/outer.json",
-                                             "--delay", "15000"],
+                                             "--delay", "15000",
+                                             "--wait-for-log", "/slow.json: loading it took longer", "15000"],
                         results, env, cwd=bin_path, timeout=SMOKE_TIMEOUT_SECONDS)
         summary["steps"].append(step)
         findings += [f"ambient identity: preview {line.strip()}" for line in
@@ -3629,7 +3632,7 @@ def check_ambient_identity(preview, bin_path, results, summary, env):
             continue
     for entry in entries:
         cookie = ",".join(entry.get("cookie") or []) or "none"
-        findings.append(f"ambient identity: {entry.get('method')} {entry.get('path')} over {entry.get('over')}: "
+        findings.append(f"ambient identity: at {entry.get('seconds')} s {entry.get('method')} {entry.get('path')} over {entry.get('over')}: "
                         f"sign-in {entry.get('authorization') or 'none'}, cookies {cookie}, agent {entry.get('agent') or 'none'}")
     passed = step["status"] == 0 and stall_step["status"] == 0
     for path in PRIVATE_FETCH_PATHS:

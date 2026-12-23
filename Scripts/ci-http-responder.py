@@ -4,7 +4,8 @@
 Started by Scripts/ci-windows.py around one preview. It listens on the loopback addresses only
 (127.0.0.1 and ::1, one port chosen by the system), writes that port to --port-file, and appends one
 JSON line per request to --record:
-  {"method": ..., "path": ..., "over": "IPv4" or "IPv6", "authorization": scheme or null, "cookie": [cookie names] or null, "agent": ...}
+  {"seconds": since the server started, "method": ..., "path": ..., "over": "IPv4" or "IPv6",
+   "authorization": scheme or null, "cookie": [cookie names] or null, "agent": ...}
 It records a sign-in's scheme (Negotiate, NTLM, Basic) and the names of the cookies sent, never their
 values.
 
@@ -91,6 +92,7 @@ class Handler(BaseHTTPRequestHandler):
         cookie = self.headers.get("Cookie")
         # A cookie without "=" is a nameless cookie whose text is its value: recorded as "(nameless)".
         entry = {
+            "seconds": round(time.monotonic() - self.server.started, 3),
             "method": self.command,
             "path": self.path,
             "over": "IPv6" if self.server.address_family == socket.AF_INET6 else "IPv4",
@@ -193,6 +195,8 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # Connections waiting to be accepted: the page opens more at once than socketserver's default of 5.
+    request_queue_size = 64
 
     def __init__(self, address, family, settings):
         self.address_family = family
@@ -203,6 +207,7 @@ class Server(ThreadingHTTPServer):
         self.port = settings["port"]
         self.stopping = settings["stopping"]
         self.big = settings["big"]
+        self.started = settings["started"]
 
 
 def main():
@@ -215,7 +220,7 @@ def main():
     arguments = parser.parse_args()
     video = Path(arguments.video).read_bytes() if arguments.video else None
     settings = {"record": arguments.record, "lock": threading.Lock(), "video": video, "port": 0,
-                "stopping": threading.Event(),
+                "stopping": threading.Event(), "started": time.monotonic(),
                 "big": Path(arguments.big).read_bytes() if arguments.big else None}
     first = Server(("127.0.0.1", 0), socket.AF_INET, settings)
     port = first.server_address[1]
