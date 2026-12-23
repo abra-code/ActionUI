@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.abracode.actionui.ActionUI
 import com.abracode.actionui.ActionUITheme
 import com.abracode.actionui.Common.ActionUIModel
+import java.io.File
 
 /**
  * ActionUI Add-On Test App - the Android counterpart of Apple's `ActionUIAddOnTestApp`. A minimal selector +
@@ -43,13 +44,14 @@ import com.abracode.actionui.Common.ActionUIModel
  * JSON files in `assets/`. Its whole reason to exist is to keep the core `:demoApp` free of any add-on /
  * AsyncImageCache dependency; add-on elements self-register via their ContentProviders once this app links them.
  *
- * Host action handlers for the CachedImage example's value bridge are registered here (the same split the core
- * demo uses for its own elements).
+ * Host action handlers for the CachedImage and Diff examples are registered here (the same split the core demo uses
+ * for its own elements).
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         registerCachedImageHandlers()
+        registerDiffHandlers()
         HostSurfaceDemoClient.install()
         HostSurfaceCDemo.install()
         HostSurfaceRustDemo.install()
@@ -76,6 +78,39 @@ class MainActivity : ComponentActivity() {
                 windowUUID = windowUUID, viewID = 80,
                 value = "https://picsum.photos/seed/$next/1024/768",
             )
+        }
+    }
+
+    /**
+     * Diff.json: properties set at run time. "diff.text" and "diff.context" change the diff of two texts (id 80).
+     * "diff.files" writes two files and names them in the other diff (id 81); each further tap adds a line to the
+     * new file and sets the same path again, which reads the file again.
+     */
+    private fun registerDiffHandlers() {
+        ActionUIModel.registerActionHandler("diff.text") { _, windowUUID, _, _, _ ->
+            val current = ActionUIModel.getElementProperty(windowUUID, 80, "newText") as? String ?: ""
+            val next = if ("Welcome back" in current) {
+                current.replace("Welcome back", "Good morning")
+            } else {
+                current.replace("Good morning", "Welcome back")
+            }
+            ActionUIModel.setElementProperty(windowUUID, 80, "newText", next)
+        }
+        ActionUIModel.registerActionHandler("diff.context") { _, windowUUID, _, _, _ ->
+            val current = (ActionUIModel.getElementProperty(windowUUID, 80, "contextLines") as? Number)?.toInt()
+            ActionUIModel.setElementProperty(windowUUID, 80, "contextLines", if (current == 0) 2 else 0)
+        }
+        ActionUIModel.registerActionHandler("diff.files") { _, windowUUID, _, _, _ ->
+            val oldFile = File(filesDir, "diff-old.txt")
+            val newFile = File(filesDir, "diff-new.txt")
+            if (ActionUIModel.getElementProperty(windowUUID, 81, "oldFile") == oldFile.path) {
+                newFile.appendText("another line\n")
+            } else {
+                oldFile.writeText("milk\nbread\n")
+                newFile.writeText("milk\nrye bread\n")
+                ActionUIModel.setElementProperty(windowUUID, 81, "oldFile", oldFile.path)
+            }
+            ActionUIModel.setElementProperty(windowUUID, 81, "newFile", newFile.path)
         }
     }
 }

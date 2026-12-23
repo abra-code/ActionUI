@@ -8,13 +8,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.abracode.actionui.ActionUI
 import com.abracode.actionui.Common.ActionUIModel
 import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** The element in real ActionUI JSON on a device: texts, files, and values the host sets at run time. */
+/**
+ * The element in real ActionUI JSON on a device: texts, files, and values the host sets at run time. Nothing here
+ * registers the element: [DiffProvider] did when the test app started.
+ */
 @RunWith(AndroidJUnit4::class)
 class DiffJSONTest {
     @get:Rule
@@ -22,9 +24,6 @@ class DiffJSONTest {
 
     private val window = "diff-${System.nanoTime()}"
     private val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "$window.txt")
-
-    @Before
-    fun setUp() = DiffElement.register()
 
     @After
     fun tearDown() {
@@ -58,8 +57,8 @@ class DiffJSONTest {
         show(""" "oldText": "far\nnear\nold", "newText": "far\nnear\nnew" """)
         waitForText("far")
         set("contextLines", 1)
-        waitForText("near")
-        rule.onNodeWithText("far").assertDoesNotExist()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("far").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("near").assertExists()
     }
 
     @Test

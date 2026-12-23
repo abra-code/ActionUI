@@ -1,13 +1,16 @@
 // ActionUI Add-On Test App - the Android counterpart of Apple's Add-ons/ActionUIAddOnTestApp. It exists so the
 // core :demoApp (and the core :library) stay free of any add-on dependency: add-on elements are optional, and
-// this small app is the only place that links them and exercises their example JSON files. Currently it links
-// the :addon-cachedimage element (which pulls AsyncImageCache via the composite build); further add-ons would
-// be added here the same way.
+// this small app is the only place that links them and exercises their example JSON files. It links
+// :addon-cachedimage, :addon-richtext and :addon-hostsurface, and :addon-diff when it is part of the build.
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Null when the DiffView checkout is not beside ActionUI (settings.gradle.kts). The app is then built without the
+// Diff element and its screen, src/diff/assets/Diff.json.
+val diffAddOn = findProject(":addon-diff")
 
 android {
     namespace = "com.abracode.actionui.addontest"
@@ -44,6 +47,9 @@ android {
     (project.findProperty("rustDemoLibs") as String?)?.let { folder ->
         sourceSets.getByName("main").jniLibs.srcDir(folder)
     }
+    if (diffAddOn != null) {
+        sourceSets.getByName("main").assets.directories.add("src/diff/assets")
+    }
 }
 
 dependencies {
@@ -52,6 +58,7 @@ dependencies {
     implementation(project(":addon-cachedimage"))
     implementation(project(":addon-richtext"))
     implementation(project(":addon-hostsurface"))
+    diffAddOn?.let { implementation(it) }
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -75,15 +82,17 @@ val verifyJsonResources by tasks.registering(Exec::class) {
 
     val repoRoot = rootProject.projectDir.parentFile
     val validator = repoRoot.resolve("Tools/verifier/validate_actionui.py")
-    val assetsDir = layout.projectDirectory.dir("src/main/assets").asFile
+    val assetsDirs = listOf("src/main/assets", "src/diff/assets").map { layout.projectDirectory.dir(it).asFile }
 
-    inputs.dir(assetsDir).withPropertyName("assets")
+    inputs.files(assetsDirs).withPropertyName("assets")
     inputs.file(validator).withPropertyName("validator")
     val marker = layout.buildDirectory.file("actionui/json-validation.ok")
     outputs.file(marker)
 
     workingDir = repoRoot
-    commandLine("python3", validator.path, assetsDir.path, "--recursive", "--platform", "android")
+    commandLine(
+        listOf("python3", validator.path) + assetsDirs.map { it.path } + listOf("--recursive", "--platform", "android"),
+    )
 
     doFirst {
         if (!isPythonAvailable()) {
