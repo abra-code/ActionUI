@@ -45,8 +45,12 @@ let usage = "usage: ActionUIWinUIDemo [--resources <folder>] [--open <Name> [--a
 let launcherUUID = "actionui-demo-launcher"
 let launcherListID = 1
 let openActionID = "demo.open"
-/// How long a window has to draw before a screenshot is taken.
+/// How long a window has to draw, once it is loaded, before a screenshot is taken.
 let screenshotDelay = DispatchTimeInterval.milliseconds(600)
+/// How often a window is checked for having loaded.
+let loadCheckInterval = DispatchTimeInterval.milliseconds(100)
+/// The most a screenshot waits for its window to load.
+let loadLimit = DispatchTimeInterval.seconds(15)
 
 var resourcesArgument: String?
 var openName: String?
@@ -146,6 +150,31 @@ MainActor.assumeIsolated {
     }
 
     let screenshotWindow = openName ?? launcherUUID
+    /// Saves the window's screenshot and quits, screenshotDelay after WinUI has loaded the window (on a slow
+    /// machine that can take longer than the delay itself). At the deadline it tries anyway, and savePNG
+    /// says what is wrong.
+    @MainActor func takeScreenshot(of windowUUID: String, path: String, deadline: DispatchTime) {
+        guard app.windowIsLoaded(windowUUID) || DispatchTime.now() >= deadline else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + loadCheckInterval) {
+                MainActor.assumeIsolated { takeScreenshot(of: windowUUID, path: path, deadline: deadline) }
+            }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + screenshotDelay) {
+            MainActor.assumeIsolated {
+                app.savePNG(windowUUID: windowUUID, path: path) { saved in
+                    screenshotTried = true
+                    if saved {
+                        print("ActionUIDemo: saved \(path)")
+                    } else {
+                        print("ActionUIDemo: could not save \(path)")
+                        status = 1
+                    }
+                    app.terminate()
+                }
+            }
+        }
+    }
     /// The window showing `windowUUID` has loaded its JSON.
     @MainActor func shown(_ windowUUID: String) {
         if windowUUID == launcherUUID {
@@ -172,20 +201,7 @@ MainActor.assumeIsolated {
             ActionUIModel.shared.actionHandler(actionArgument, windowUUID: windowUUID, viewID: source ?? 0, viewPartID: 0, context: nil)
         }
         guard let screenshotPath, windowUUID == screenshotWindow else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + screenshotDelay) {
-            MainActor.assumeIsolated {
-                app.savePNG(windowUUID: windowUUID, path: screenshotPath) { saved in
-                    screenshotTried = true
-                    if saved {
-                        print("ActionUIDemo: saved \(screenshotPath)")
-                    } else {
-                        print("ActionUIDemo: could not save \(screenshotPath)")
-                        status = 1
-                    }
-                    app.terminate()
-                }
-            }
-        }
+        takeScreenshot(of: windowUUID, path: screenshotPath, deadline: .now() + loadLimit)
     }
 
     // The handler runs before the JSON loads into the window: what follows waits for the next turn.
