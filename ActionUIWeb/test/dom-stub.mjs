@@ -126,7 +126,8 @@ export function makeElement(tag = "div") {
         // Attributes are plain properties on the node, which is enough for the
         // renderer (it only ever sets and clears them) and lets a test read one back
         // as either `node.id` or `node.getAttribute("id")`.
-        setAttribute(key, val) { el[key] = val; },
+        // The tabindex attribute and the tabIndex property are one value, a number in the property.
+        setAttribute(key, val) { if (key === "tabindex") el.tabIndex = Number(val); else el[key] = val; },
         // ATTRIBUTES only. The stub keeps them as plain properties, so a naive lookup
         // would also answer for the node's own machinery - `getAttribute("style")`
         // returning the style OBJECT, `getAttribute("children")` an array - which is
@@ -135,13 +136,14 @@ export function makeElement(tag = "div") {
             if (NODE_OWN_KEYS.has(key)) return null;
             // A boolean attribute: present ("") when on, absent (null) when off, as in a browser.
             if (key === "disabled") return el.disabled === true ? "" : null;
+            if (key === "tabindex") return el.tabIndex === undefined ? null : String(el.tabIndex);
             const v = el[key];
             return v === undefined || typeof v === "function" ? null : v;
         },
         // Needed by any element that clears an attribute to express a state - a
         // ProgressView drops `value` to become indeterminate - so without it the
         // stub threw on rendering one at all.
-        removeAttribute(key) { if (!NODE_OWN_KEYS.has(key)) delete el[key]; },
+        removeAttribute(key) { if (!NODE_OWN_KEYS.has(key)) delete el[key === "tabindex" ? "tabIndex" : key]; },
         // Inserting a node that already has a parent MOVES it: the real DOM detaches it
         // from the old parent first, and code that reparents a node (NavigationStack moves
         // one persistent-toolbar node between panes) relies on that to keep exactly one
@@ -191,6 +193,7 @@ export function makeElement(tag = "div") {
             const matches = (n) => parts.some((part) => {
                 if (part.startsWith(".")) return typeof n.className === "string" && n.className.split(/\s+/).includes(part.slice(1));
                 if (part.startsWith("[data-") && part.endsWith("]")) return n.dataset?.[datasetKey(part)] !== undefined;
+                if (part === "[tabindex]") return n.tabIndex !== undefined;
                 // A tag with one class ("a.aui-link").
                 const dot = part.indexOf(".");
                 if (dot > 0) {

@@ -140,9 +140,9 @@ JSON schema and usage documentation for `View`.
      "labelsHidden": true,  // Optional: Boolean to hide labels on child views (e.g., within LabeledContent/Form); defaults to false
      "disabled": false,     // Optional: Boolean to disable user interaction
      "help": "Run action",  // Optional: String for help tooltip 
-     "accessibilityLabel": "View", // Optional: Accessibility label for VoiceOver
-     "accessibilityHint": "Base view", // Optional: Accessibility hint for VoiceOver
-     "accessibilityHidden": false, // Optional: Boolean to hide view from VoiceOver
+     "accessibilityLabel": "View", // Optional: String a screen reader (VoiceOver, TalkBack, Orca, Narrator) says for the view, in place of its own text
+     "accessibilityHint": "Base view", // Optional: String a screen reader says after the label: what the view does
+     "accessibilityHidden": false, // Optional: Boolean to hide the view, and all it holds (on Android the view alone, not the views in it), from screen readers; it is still drawn and can be tapped
      "accessibilityIdentifier": "view_1", // Optional: String for UI testing identifier
      "shadow": {           // Optional: Dictionary for shadow styling
        "color": "black",   // Optional: SwiftUI color or hex, defaults to SwiftUI's shadow color, black at 33% opacity

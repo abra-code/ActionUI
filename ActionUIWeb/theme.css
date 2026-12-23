@@ -1123,6 +1123,11 @@
         align-content: start;
         gap: 8px;
     }
+    /* A framed row keeps the height of its content when the Form is shorter than its rows: a frame box may shrink in a
+       stack (above), and here its content would be drawn over the rows beside it. One that takes the free height can. */
+    .aui-form .aui-form-row.aui-frame-box:not(.aui-expands-h, .aui-fill-height, .aui-cap-content-h, [style*="height"]) { min-height: auto; }
+    /* One with a cornerRadius or a clipShape too: a grid lets a row whose overflow is hidden shrink to nothing. */
+    .aui-form .aui-form-row.aui-frame-box:is(.aui-clip-corners, .aui-clip-shape) { overflow: clip; }
     .aui-form.aui-form.aui-form-titled { grid-template-columns: [label] auto [content] auto; }
     .aui-form.aui-form.aui-expands-w { grid-template-columns: [content] minmax(0, 1fr); }
     /* The content column keeps its rows' minimum, so a long title wraps beside it instead of taking the whole width and

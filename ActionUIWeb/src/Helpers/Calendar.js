@@ -10,6 +10,7 @@
 // end of the week, Page Up and Page Down a month; Enter or Space picks the focused day (the day is a button).
 
 import { setOwnDisabled } from "../Common/ModifierResolver.js";
+import { setTabStop } from "./AccessibilityModifier.js";
 
 const MONTHS_SHOWN_ROWS = 6;
 
@@ -187,7 +188,7 @@ export function buildCalendar({ selected, min, max, title, onPick }) {
             if (day === todayDay) button.setAttribute("aria-current", "date");
             else button.removeAttribute("aria-current");
             setOwnDisabled(button, day < minDay || day > maxDay);
-            button.tabIndex = day === focusable ? 0 : -1;
+            setTabStop(button, day === focusable ? 0 : -1);
         });
     }
 

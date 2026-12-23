@@ -30,6 +30,7 @@ import { ENVIRONMENT_BUTTON_STYLES, register } from "../Common/ActionUIRegistry.
 import { buildMenuChildNodes, markPhoneMenu, menuRows, menuSide } from "../Helpers/MenuItems.js";
 import { makeFloatingPanel } from "../Helpers/PopoverPlacement.js";
 import { interpretiveFlatBinding } from "../Helpers/InsertionHelper.js";
+import { refreshAccessibility } from "../Helpers/AccessibilityModifier.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 
 // The dropdown is a shared top-layer floating panel (Helpers/PopoverPlacement.js):
@@ -135,6 +136,7 @@ register("Menu", {
                     const ref = slots[index]?.nodes[0] ?? null;
                     nodes.forEach((n) => items.insertBefore(n, ref));
                     slots.splice(index, 0, { id, nodes });
+                    refreshAccessibility(menu);
                 },
                 (id) => {
                     const i = slots.findIndex((slot) => slot.id === id);

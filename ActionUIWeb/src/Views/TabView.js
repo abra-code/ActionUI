@@ -33,6 +33,7 @@ import { interpretiveFlatBinding } from "../Helpers/InsertionHelper.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { tabTitle, tabBadge } from "./Tab.js";
 import { prefersReducedMotion } from "../Helpers/Modality.js";
+import { applyAccessibility, refreshAccessibility, setTabStop } from "../Helpers/AccessibilityModifier.js";
 
 // The full SwiftUI style set; only "automatic" (the strip) is honored on web,
 // the rest are accepted-and-stashed (the Android stance).
@@ -118,7 +119,7 @@ register("TabView", {
                 const on = i === index;
                 button.classList.toggle("aui-tab-selected", on);
                 button.setAttribute("aria-selected", on ? "true" : "false");
-                button.tabIndex = on ? 0 : -1;
+                setTabStop(button, on ? 0 : -1);
             });
             panels.forEach((panel, i) => { panel.style.display = i === index ? "" : "none"; });
             if (lastShownIndex !== null && lastShownIndex !== index && panels[index]) {
@@ -160,6 +161,8 @@ register("TabView", {
                 badgeSpan.textContent = badge;
                 button.appendChild(badgeSpan);
             }
+            const { accessibilityLabel, accessibilityHint } = tab.properties ?? {};
+            applyAccessibility(button, { accessibilityLabel, accessibilityHint }, ctx.logger);
 
             button.addEventListener("click", () => {
                 const index = buttons.indexOf(button);
@@ -175,6 +178,7 @@ register("TabView", {
             // removeElement can find and tear it down.
             const panel = document.createElement("div");
             panel.className = "aui-tab-panel";
+            panel.auiSpokenNode = button;
             if (tab.id > 0) panel.dataset.auiId = String(tab.id);
             const contentElement = tab.subviews?.content;
             if (contentElement) panel.appendChild(ctx.build(contentElement));
@@ -211,6 +215,7 @@ register("TabView", {
                     makeTab(tabEl, index);
                     if (wasEmpty) show(0);
                     else { if (index <= selected) selected += 1; show(selected); }
+                    refreshAccessibility(node);
                 },
                 (id) => {
                     const i = panels.findIndex((p) => Number(p.dataset.auiId) === id);

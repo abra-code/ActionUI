@@ -25,6 +25,7 @@
 import { applyShadow, applyViewModifiers, finishFrameBox, makeFrameBox, markExpansion, markGreedy, needsFrameBox } from "./ModifierResolver.js";
 import { wrapWithToolbar } from "../Helpers/ToolbarHelper.js";
 import { isNavigationContainer } from "./ActionUIElement.js";
+import { applyAccessibility } from "../Helpers/AccessibilityModifier.js";
 import { applyPresentationModifiers } from "../Helpers/PresentationModifier.js";
 import { applyDecorations } from "../Helpers/DecorationModifier.js";
 import { wrapWithSearchable } from "../Helpers/SearchableModifier.js";
@@ -202,6 +203,8 @@ export function buildElementView(element, ctx) {
         node.auiHiddenRoot = safeAreaInset;
         if (properties.hidden === true) safeAreaInset.style.visibility = "hidden";
     }
+    // What a screen reader says for the view; it covers the same wrappers as `hidden`.
+    applyAccessibility(node, properties, ctx.logger);
     // The `searchable` modifier (List / NavigationStack) wraps the node with a
     // search field above its content. Inside the toolbar wrap, so on a List with a
     // navigationTitle the field sits below the title bar (the iOS placement). A

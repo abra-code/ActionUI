@@ -54,6 +54,7 @@ import { buildDataImageCell } from "../Helpers/DataImageCell.js";
 import { commonRowPrefix } from "../Helpers/RowDiff.js";
 import { reconciledSelection, sameRow } from "../Helpers/RowSelection.js";
 import { navigateRowsOnKey } from "../Helpers/RowKeyboardNav.js";
+import { refreshAccessibility } from "../Helpers/AccessibilityModifier.js";
 import { rowBool, rowBoolText, rowsWithCell } from "../Helpers/TemplateHelper.js";
 
 const CELL_VIEW_TYPES = ["Text", "Button", "Image", "AsyncImage", "Toggle"];
@@ -472,6 +473,7 @@ register("Table", {
                 }
             }
             applySelectionStyles();
+            refreshAccessibility(scroll);
         };
 
         if (element.id > 0) {

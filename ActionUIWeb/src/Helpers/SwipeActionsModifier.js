@@ -21,6 +21,7 @@
 import { selectLabelIcon, labelIcon } from "./SymbolIcon.js";
 import { resolveColor } from "../Common/ModifierResolver.js";
 import { swallowPress } from "./PopoverPlacement.js";
+import { applyAccessibility } from "./AccessibilityModifier.js";
 
 const FULL_SWIPE_FRACTION = 0.5;  // drag past this fraction of the row width fires the first button
 const DRAG_SLOP = 6;              // px before a press is treated as a swipe (not a click)
@@ -363,6 +364,7 @@ function buildSwipeButton(button, ctx, close) {
         title.textContent = props.title;
         el.appendChild(title);
     }
+    applyAccessibility(el, props, ctx.logger);
 
     el.addEventListener("click", (event) => {
         event.stopPropagation();

@@ -61,6 +61,7 @@ import { navigateRowsOnKey } from "../Helpers/RowKeyboardNav.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { flatContainerBinding } from "../Helpers/InsertionHelper.js";
+import { refreshAccessibility, speakWithoutBoxes } from "../Helpers/AccessibilityModifier.js";
 
 // The macOS-valid listStyles (the web's default skin is macOS-flavored). The
 // other SwiftUI styles ("grouped", "insetGrouped") are iOS/tvOS/visionOS-only and
@@ -437,6 +438,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
                 holder.remove();
                 // Collapsed or shown by itself from here on, as the box that would be is gone.
                 holder.auiOuterNode = holder;
+                speakWithoutBoxes(holder);
                 holder.classList.toggle(COLLAPSED_CLASS, childNode.classList.contains(COLLAPSED_CLASS));
             }
             return holder;
@@ -650,6 +652,7 @@ function buildDataRows(node, element, properties, ctx, selectable, rowStyle, ren
         marksRows ||= rowNodes.some(isEmptyView);
         if (marksRows) markListRows(node);
         applySelectionStyles();
+        refreshAccessibility(node);
     };
 
     if (element.id > 0) {

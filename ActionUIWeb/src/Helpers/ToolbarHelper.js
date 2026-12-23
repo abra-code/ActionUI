@@ -41,6 +41,7 @@ import { isNavigationContainer } from "../Common/ActionUIElement.js";
 import { isCompactWidth, onCompactWidthChange } from "./Modality.js";
 import { buildElementView, recordElementID } from "../Common/ActionUIRegistry.js";
 import { applyDisabled } from "../Common/ModifierResolver.js";
+import { applyAccessibility, setOwnName } from "./AccessibilityModifier.js";
 import { COLLAPSED_CLASS } from "../Common/Collapse.js";
 
 // Maps a SwiftUI toolbar placement to a web chrome slot. The web is a
@@ -239,8 +240,7 @@ function buildChromeNode(element, ctx) {
             label?.remove();
             label = null;
             // A phone bar shows the icon alone (theme.css), which would leave the button without a name.
-            if (icon && title) node.setAttribute("aria-label", title);
-            else node.removeAttribute("aria-label");
+            setOwnName(node, icon ? title : "");
             if (!title) return;
             label = document.createElement("span");
             label.textContent = title;
@@ -251,6 +251,7 @@ function buildChromeNode(element, ctx) {
         // A disabled Button is drawn dimmed and takes no click or focus, as everywhere else. It is built here, past the
         // view modifiers, so its own `disabled` is applied here, as the `disabled` applier does, which can then clear it.
         if (props.disabled === true) applyDisabled(node, true);
+        applyAccessibility(node, props, ctx.logger);
         if (typeof props.actionID === "string") {
             node.addEventListener("click", () => ctx.model.dispatchAction(props.actionID, element.id, 0, { title }, ctx.origin));
         }

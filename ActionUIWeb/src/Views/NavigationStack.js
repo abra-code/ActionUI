@@ -53,6 +53,7 @@ import { NAV_PUSH_EVENT } from "./NavigationLink.js";
 import { registerNavigationHistory } from "../Helpers/NavigationHistory.js";
 import { prefersReducedMotion } from "../Helpers/Modality.js";
 import { attachEdgeBackSwipe } from "../Helpers/EdgeSwipe.js";
+import { applyAccessibility, refreshAccessibility } from "../Helpers/AccessibilityModifier.js";
 import {
     persistentToolbarItems,
     buildPersistentToolbar,
@@ -194,6 +195,7 @@ register("NavigationStack", {
                 }
                 listBox.appendChild(row);
             }
+            applyAccessibility(listBox, content.properties ?? {}, ctx.logger);
             // The selectable-List form builds its rows directly rather than through the
             // registry, so its `navigationTitle` and `toolbar` get their chrome here, as a
             // List built through the registry does (a large title and the items of the List
@@ -346,6 +348,7 @@ register("NavigationStack", {
                     destMounts.set(id, mounts);
                     destOrder.splice(index, 0, id);
                     node.appendChild(pane); // hidden; order among panes is display-toggled, not visual
+                    refreshAccessibility(node);
                 },
                 remove: (id) => {
                     const i = destOrder.indexOf(id);

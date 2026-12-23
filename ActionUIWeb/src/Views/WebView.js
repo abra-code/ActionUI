@@ -45,6 +45,7 @@ import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { allows } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { isFramedURL, webViewSandboxFor, WEBVIEW_HTML_SANDBOX } from "../Helpers/URLPolicy.js";
+import { refreshAccessibility } from "../Helpers/AccessibilityModifier.js";
 
 // Value writes that act on the current page rather than name a new one.
 const NAVIGATION_COMMANDS = new Set(["#reload", "#goBack", "#goForward", "#stop"]);
@@ -187,6 +188,7 @@ register("WebView", {
                             (current !== null && current !== webViewSandboxFor(command))) {
                             frame = makeFrame();
                             node.replaceChildren(frame);
+                            refreshAccessibility(node);
                         }
                     }
                     const next = navigate(frame, command, state, ctx.logger, ctx.origin);

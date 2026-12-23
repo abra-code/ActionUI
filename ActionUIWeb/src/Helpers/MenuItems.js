@@ -11,6 +11,7 @@
 
 import { selectLabelIcon, labelIcon } from "./SymbolIcon.js";
 import { isCompactWidth } from "./Modality.js";
+import { applyAccessibility } from "./AccessibilityModifier.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
 import { COLLAPSED_CLASS, markMenuItem } from "../Common/Collapse.js";
 
@@ -86,6 +87,7 @@ function interpretMenuChild(child, ctx, dismiss) {
             for (const nested of child.children()) {
                 buildMenuChildNodes(nested, ctx, dismiss).forEach((node) => group.appendChild(node));
             }
+            applyAccessibility(group, child.properties ?? {}, ctx.logger);
             return [group];
         }
         case "submenu":
@@ -103,6 +105,7 @@ function interpretMenuChild(child, ctx, dismiss) {
             item.className = "aui-menu-item aui-menu-item-plain";
             item.textContent = label;
             item.addEventListener("click", dismiss);
+            applyAccessibility(item, props, ctx.logger);
             return [item];
         }
     }
@@ -132,6 +135,7 @@ function buildSubmenu(child, ctx, dismiss) {
     chevron.className = "aui-menu-chevron";
     chevron.setAttribute("aria-hidden", "true");
     row.appendChild(chevron);
+    applyAccessibility(row, props, ctx.logger);
 
     const panel = document.createElement("div");
     panel.className = "aui-menu-items aui-menu-submenu";
@@ -223,6 +227,7 @@ function buildCheckItem(child, ctx, dismiss) {
     const text = document.createElement("span");
     text.textContent = typeof props.title === "string" ? props.title : "";
     item.append(mark, text);
+    applyAccessibility(item, props, ctx.logger);
 
     // In a template row the value is a reference to a row cell, which the web reads only for a Toggle drawn as a control.
     if (ctx.templateContext && !warnedTemplateCheck) {
@@ -278,6 +283,7 @@ function buildActionItem(child, ctx, dismiss) {
     const text = document.createElement("span");
     text.textContent = typeof props.title === "string" ? props.title : "";
     item.appendChild(text);
+    applyAccessibility(item, props, ctx.logger);
 
     item.addEventListener("click", () => {
         dismiss();

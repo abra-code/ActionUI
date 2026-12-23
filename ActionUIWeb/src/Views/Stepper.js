@@ -20,6 +20,7 @@ import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { markHandlesAction, refreshExpansion, setOwnDisabled } from "../Common/ModifierResolver.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
+import { setOwnName } from "../Helpers/AccessibilityModifier.js";
 import { formatNumber, plainNumber, systemDecimalSeparator } from "../Helpers/NumberPrintf.js";
 
 // On a phone a Stepper fills the width, its label at the leading edge and its buttons at the trailing one, as iOS draws it
@@ -131,13 +132,9 @@ register("Stepper", {
             labelText.textContent = text;
             labelText.style.display = text === "" || ctx.labelsHidden ? "none" : "";
             if (ctx.labelsHidden) {
-                if (text === "") {
-                    wrapper.removeAttribute("role");
-                    wrapper.removeAttribute("aria-label");
-                } else {
-                    wrapper.setAttribute("role", "group");
-                    wrapper.setAttribute("aria-label", text);
-                }
+                setOwnName(wrapper, text);
+                if (text === "" && !wrapper.auiNamed) wrapper.removeAttribute("role");
+                else wrapper.setAttribute("role", "group");
             }
         };
         renderLabel();

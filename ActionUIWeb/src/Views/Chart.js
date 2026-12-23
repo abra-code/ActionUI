@@ -95,6 +95,11 @@ class ChartView {
         this.node = document.createElement("div");
         this.node.className = "aui-chart";
         this.node.auiChart = this;
+        // The accessibilityLabel names the drawing (below), in front of what the marks say.
+        this.node.auiSetSpokenLabel = (accessibilityLabel) => {
+            this.#properties = { ...this.#properties, accessibilityLabel };
+            this.#nameDrawing();
+        };
         this.svg = document.createElementNS(SVG_NAMESPACE, "svg");
         this.svg.setAttribute("class", "aui-chart-drawing");
         this.annotations = new ChartAnnotationViews((content, cells, row) => buildTemplateRow(content, cells, row, element.id, ctx));
@@ -193,7 +198,7 @@ class ChartView {
     // On the drawing and not the chart, whose annotations a screen reader reads on their own.
     #nameDrawing() {
         const { accessibilityLabel } = this.#properties;
-        const name = typeof accessibilityLabel === "string" ? accessibilityLabel : this.marks.accessibleName;
+        const name = typeof accessibilityLabel === "string" && accessibilityLabel !== "" ? accessibilityLabel : this.marks.accessibleName;
         for (const [attribute, value] of [["role", "img"], ["aria-label", name]]) {
             if (name === null) this.svg.removeAttribute(attribute);
             else this.svg.setAttribute(attribute, value);

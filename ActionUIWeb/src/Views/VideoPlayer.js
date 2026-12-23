@@ -30,6 +30,7 @@
 import { register } from "../Common/ActionUIRegistry.js";
 import { allows } from "../Common/TrustPolicy.js";
 import { pageBaseURL } from "../Helpers/URLPolicy.js";
+import { refreshAccessibility } from "../Helpers/AccessibilityModifier.js";
 import { sfSymbolGlyph } from "../Helpers/SymbolIcon.js";
 
 register("VideoPlayer", {
@@ -62,7 +63,10 @@ register("VideoPlayer", {
         if (element.id > 0) {
             ctx.model.bind(element.id, {
                 getValue: () => node.dataset.auiUrl ?? "",
-                setValue: (value) => render(node, value, autoplay, ctx),
+                setValue: (value) => {
+                    render(node, value, autoplay, ctx);
+                    refreshAccessibility(node);
+                },
             });
         }
         return node;

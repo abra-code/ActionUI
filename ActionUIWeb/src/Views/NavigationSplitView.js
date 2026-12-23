@@ -62,6 +62,7 @@ import { registerNavigationHistory } from "../Helpers/NavigationHistory.js";
 import { navigateRowsOnKey } from "../Helpers/RowKeyboardNav.js";
 import { isCompactWidth, onCompactWidthChange, prefersReducedMotion } from "../Helpers/Modality.js";
 import { attachEdgeBackSwipe } from "../Helpers/EdgeSwipe.js";
+import { applyAccessibility } from "../Helpers/AccessibilityModifier.js";
 import {
     persistentToolbarItems,
     buildPersistentToolbar,
@@ -465,6 +466,7 @@ register("NavigationSplitView", {
                 }
                 sidebarPane.appendChild(row);
             }
+            applyAccessibility(sidebarPane, sidebar.properties ?? {}, ctx.logger); // the List's own
 
             // The sidebar builds its rows directly rather than through the registry, so it
             // has no chrome host to merge into: it takes the lazy bar (ensureSidebarMounts).

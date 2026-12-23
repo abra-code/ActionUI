@@ -38,6 +38,7 @@ import { HOST_ORIGIN } from "./TrustPolicy.js";
 // A cycle (ActionUIRegistry.js imports this file); getConstruction is only called while views are built.
 import { getConstruction } from "./ActionUIRegistry.js";
 import { StackAxis } from "./StackAxis.js";
+import { refreshAccessibility, setAccessibilityProperty, setTabStop, tabStop } from "../Helpers/AccessibilityModifier.js";
 import { COLLAPSED_CLASS, announceAppeared, syncLeftOut } from "./Collapse.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
@@ -423,12 +424,11 @@ function setControlDisabled(control, on) {
     control.classList.toggle("aui-link-disabled", on);
     if (on) {
         control.setAttribute("aria-disabled", "true");
-        control.auiLinkTabIndex = control.getAttribute("tabindex");
-        control.setAttribute("tabindex", "-1");
+        control.auiLinkTabIndex = tabStop(control);
+        setTabStop(control, "-1");
     } else {
         control.removeAttribute("aria-disabled");
-        if (control.auiLinkTabIndex == null) control.removeAttribute("tabindex");
-        else control.setAttribute("tabindex", control.auiLinkTabIndex);
+        setTabStop(control, control.auiLinkTabIndex ?? null);
         delete control.auiLinkTabIndex;
     }
 }
@@ -532,6 +532,9 @@ const PROPERTY_APPLIERS = {
         for (const target of paintTargets(node)) target.title = typeof value === "string" ? value : "";
     },
     disabled: (node, value) => applyDisabled(node, value === true),
+    accessibilityLabel: (node, value, logger) => setAccessibilityProperty(node, "accessibilityLabel", value, logger),
+    accessibilityHint: (node, value, logger) => setAccessibilityProperty(node, "accessibilityHint", value, logger),
+    accessibilityHidden: (node, value, logger) => setAccessibilityProperty(node, "accessibilityHidden", value, logger),
     foregroundStyle: (node, value, logger) => { node.style.color = resolveColor(value, logger) ?? ""; },
     tint: (node, value, logger) => applyTint(node, value, logger),
     // How a view's wrapped lines align, down its whole subtree (SwiftUI's environment value; CSS text-align inherits the
@@ -1965,6 +1968,7 @@ export function refreshExpansion(container) {
         if (node.auiInsetPass) node.auiInsetPass();
         if (node.auiRowsPass) node.auiRowsPass(); // a List marks its rows' cards again (List.js)
     }
+    refreshAccessibility(container);
 }
 
 // The leading plus trailing padding of a padding property, in points.

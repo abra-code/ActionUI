@@ -112,7 +112,7 @@ function render(node, source, props, ctx) {
     if (rasterKey) {
         const img = document.createElement("img");
         img.src = source[rasterKey];
-        img.alt = props.accessibilityLabel ?? "";
+        img.alt = ""; // the accessibilityLabel names the node around it (AccessibilityModifier.js)
         if (props.resizable === true) {
             const mode = props.contentMode;
             img.style.objectFit = mode === "fill" ? "cover" : mode === "fit" ? "contain" : "fill";
