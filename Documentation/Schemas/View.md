@@ -14,7 +14,7 @@ JSON schema and usage documentation for `View`.
                            //   but STILL LAID OUT, so its space is reserved. Same on all four hosts; there is no
                            //   collapse semantic (overlay panels in a ZStack and hide all but one to swap views).
                            //   The whole view hides: its background, border, overlay and shadow too.
-                           //   Inside a toolbar it instead removes the item entirely on Android and Web.
+                           //   Inside a toolbar it instead removes the item entirely (on Apple from iOS 26.4 and macOS 15; before, its slot stays, empty).
      "foregroundStyle": "blue", // Optional: SwiftUI color (e.g., "red", "blue") or semantic style for text/content tint, resolved via foregroundStyle
      "tint": "red",        // Optional: SwiftUI color for tinting interactive controls (buttons, toggles, sliders, etc.), resolved via tint
      "font": "body",       // Optional: String for named text style (e.g., "title", "body") or font name (e.g., "Menlo"),

@@ -358,22 +358,80 @@ struct ToolbarModifierView<Content: SwiftUI.View>: SwiftUI.View {
             if item.type == "ToolbarItemGroup" {
                 view = AnyView(
                     view.toolbar {
-                        SwiftUI.ToolbarItemGroup(placement: placement) {
-                            ToolbarItemGroupContentView(element: capturedItem, windowUUID: capturedWindowUUID)
-                        }
+                        ToolbarItemGroupSlot(placement: placement, element: capturedItem, windowUUID: capturedWindowUUID)
                     }
                 )
             } else {
                 view = AnyView(
                     view.toolbar {
-                        SwiftUI.ToolbarItem(placement: placement) {
-                            ToolbarItemContentView(element: capturedItem, windowUUID: capturedWindowUUID)
-                        }
+                        ToolbarItemSlot(placement: placement, element: capturedItem, windowUUID: capturedWindowUUID)
                     }
                 )
             }
         }
         return view
+    }
+}
+
+// One ToolbarItem in its bar. An item whose content is `hidden` leaves the bar, where the system can
+// (iOS 26.4, macOS 15), as on Android and the web: a bar is a list of actions, not a layout, and the
+// slot kept for a hidden one was an empty glass bubble on iOS. The hidden flag is read here and not in
+// ToolbarModifierView, so that a change renders the item again and not the view carrying the toolbar.
+@MainActor
+private struct ToolbarItemSlot: SwiftUI.ToolbarContent {
+    let placement: ToolbarItemPlacement
+    let element: any ActionUIElementBase
+    let windowUUID: String
+
+    var body: some SwiftUI.ToolbarContent {
+        if #available(iOS 26.4, macOS 15.0, tvOS 27.2, watchOS 27.2, visionOS 26.4, *) {
+            item.hidden(ToolbarHelper.isContentHidden(element, windowUUID: windowUUID))
+        } else {
+            item
+        }
+    }
+
+    private var item: some SwiftUI.ToolbarContent {
+        SwiftUI.ToolbarItem(placement: placement) {
+            ToolbarItemContentView(element: element, windowUUID: windowUUID)
+        }
+    }
+}
+
+// One ToolbarItemGroup in its bar; it leaves the bar when all of its children are hidden (ToolbarItemSlot).
+@MainActor
+private struct ToolbarItemGroupSlot: SwiftUI.ToolbarContent {
+    let placement: ToolbarItemPlacement
+    let element: any ActionUIElementBase
+    let windowUUID: String
+
+    var body: some SwiftUI.ToolbarContent {
+        if #available(iOS 26.4, macOS 15.0, tvOS 27.2, watchOS 27.2, visionOS 26.4, *) {
+            group.hidden(ToolbarHelper.isContentHidden(element, windowUUID: windowUUID))
+        } else {
+            group
+        }
+    }
+
+    private var group: some SwiftUI.ToolbarContent {
+        SwiftUI.ToolbarItemGroup(placement: placement) {
+            ToolbarItemGroupContentView(element: element, windowUUID: windowUUID)
+        }
+    }
+}
+
+extension ToolbarHelper {
+    /// Whether everything a toolbar item shows is hidden: a ToolbarItem's content, or every child of a
+    /// ToolbarItemGroup. An item with no content is not hidden.
+    @MainActor
+    static func isContentHidden(_ item: any ActionUIElementBase, windowUUID: String) -> Bool {
+        let content = item.type == "ToolbarItemGroup"
+            ? item.subviews?["children"] as? [any ActionUIElementBase] ?? []
+            : [item.subviews?["content"] as? any ActionUIElementBase].compactMap { $0 }
+        let windowModel = ActionUIModel.shared.windowModels[windowUUID]
+        return !content.isEmpty && content.allSatisfy {
+            (windowModel?.viewModels[$0.id]?.properties ?? $0.properties)["hidden"] as? Bool == true
+        }
     }
 }
 

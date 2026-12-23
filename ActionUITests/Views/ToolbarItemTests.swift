@@ -184,6 +184,34 @@ final class ToolbarItemTests: XCTestCase {
         XCTAssertNotNil(windowModel.viewModels[100], "ToolbarItem's Button content should have a ViewModel")
     }
 
+    /// A toolbar item leaves the bar while all it shows is hidden, from the start or by the host.
+    func testToolbarItemIsHiddenWithItsContent() throws {
+        let json = """
+        {
+            "type": "VStack", "id": 1,
+            "toolbar": [
+                { "type": "ToolbarItem", "id": 10, "content": { "type": "Button", "id": 11, "properties": { "title": "Add" } } },
+                { "type": "ToolbarItem", "id": 12, "content": { "type": "Button", "id": 13, "properties": { "title": "Edit", "hidden": true } } },
+                { "type": "ToolbarItemGroup", "id": 14, "children": [
+                    { "type": "Button", "id": 15, "properties": { "title": "A", "hidden": true } },
+                    { "type": "Button", "id": 16, "properties": { "title": "B" } }
+                ] },
+                { "type": "ToolbarItem", "id": 17 }
+            ]
+        }
+        """
+        let element = try ActionUIModel.shared.loadDescription(from: XCTUnwrap(json.data(using: .utf8)), format: "json", windowUUID: windowUUID)
+        let items = try XCTUnwrap(element.subviews?["toolbar"] as? [any ActionUIElementBase])
+        let hidden = { items.map { ToolbarHelper.isContentHidden($0, windowUUID: self.windowUUID) } }
+
+        XCTAssertEqual(hidden(), [false, true, false, false])
+
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 11, propertyName: "hidden", value: true)
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 13, propertyName: "hidden", value: false)
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 16, propertyName: "hidden", value: true)
+        XCTAssertEqual(hidden(), [true, false, true, false])
+    }
+
     func testToolbarItemPlacementInViewModel() throws {
         let jsonString = """
         {
