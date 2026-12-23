@@ -6,7 +6,7 @@
    "properties": {
      "isOn": true,              // Optional: Boolean initial state, defaults to false
      "title": "Enable Feature", // Optional: String, defaults to "Toggle"
-     "style": "switch",        // Optional: "switch" (iOS/macOS/visionOS), "checkbox" (macOS only), "button" (iOS/macOS/visionOS); defaults to "switch"
+     "style": "switch",        // Optional: "switch" (iOS/macOS/visionOS), "checkbox" (macOS only), "button" (iOS/macOS/visionOS, Android and web: a push button with the title, filled while on); defaults to "switch"
      "actionID": "toggle.changed", // Optional: String for action triggered on value change
    }
    // In a data-driven template (a List, VStack, HStack, ... with a "template"), the row data is the

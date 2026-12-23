@@ -366,7 +366,7 @@ export function isViewDisabled(node) {
 // Content added under a disabled view later (new List rows) is not reached; the mouse is still kept out of it by
 // `.aui-disabled { pointer-events: none }`.
 const DISABLE_CONTROLS = "button, input, textarea, select, a.aui-link";
-function applyDisabled(node, on) {
+export function applyDisabled(node, on) {
     node.classList.toggle("aui-disabled", on);
     syncDisabledControls(node, on);
 }

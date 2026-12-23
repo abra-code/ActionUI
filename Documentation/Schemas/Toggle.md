@@ -11,7 +11,7 @@ JSON schema and usage documentation for `Toggle`.
    "properties": {
      "isOn": true,              // Optional: Boolean initial state, defaults to false
      "title": "Enable Feature", // Optional: String, defaults to "Toggle"
-     "style": "switch",        // Optional: "switch", "checkbox" (iOS and visionOS show their switch), "button" (iOS/macOS/visionOS); defaults to the platform's style: a checkbox on macOS, Linux, Windows and a desktop-width web page, a switch on iOS, visionOS, Android and a phone-width web page
+     "style": "switch",        // Optional: "switch", "checkbox" (iOS and visionOS show their switch), "button" (iOS/macOS/visionOS, Android and web: a push button with the title, filled while on); defaults to the platform's style: a checkbox on macOS, Linux, Windows and a desktop-width web page, a switch on iOS, visionOS, Android and a phone-width web page
      "actionID": "toggle.changed", // Optional: String for action triggered when the user changes the value (context = the new Bool)
    }
    // Note: These properties are specific to Toggle. Baseline View properties (padding, hidden, foregroundStyle, font, background, frame, opacity, cornerRadius, actionID, disabled) and additional View protocol modifiers are inherited and applied via ActionUIRegistry.shared.applyModifiers(to: baseView, properties: element.properties).
@@ -56,6 +56,6 @@ For a checkbox column in a `Table`, see `Table` (`"viewType": "Toggle"`).
 
 ### Host differences
 
-- **Styles.** `checkbox` is drawn on macOS, Web and Android; on iOS, iPadOS and visionOS it falls back to `switch`. `button` falls back to `switch` on Web and Android.
+- **Styles.** `checkbox` is drawn on macOS, Web and Android; on iOS, iPadOS and visionOS it falls back to `switch`. `button` is a push button with the title on Web and Android too.
 - **Web.** The toggled control keeps its place (the row is not rebuilt), so another view in the same row that shows the same column keeps its old text until the next rows change. Template containers on Web are `List`, `LazyVStack`, `LazyHStack`, `LazyVGrid` and `LazyHGrid`.
 - **Web action context.** In a template the context is the plain Boolean, as on Apple and Android; outside a template the Web context stays `{ "isOn": Boolean }`.

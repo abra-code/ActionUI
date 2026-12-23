@@ -26,6 +26,7 @@
 // lands), matching Apple/Android where the load is keyed on the resolved URL.
 
 import { register } from "../Common/ActionUIRegistry.js";
+import { registerElementPropertyApplier } from "../Common/ModifierResolver.js";
 import { sfSymbolGlyph } from "../Helpers/SymbolIcon.js";
 
 const CONTENT_MODES = ["fit", "fill"];
@@ -82,8 +83,21 @@ register("AsyncImage", {
                 setValue: (value) => render(node, value, config, ctx),
             });
         }
+        node.auiSetPlaceholder = (name) => {
+            config.placeholder = typeof name === "string" ? name : DEFAULT_PLACEHOLDER;
+            render(node, node.dataset.auiUrl, config, ctx);
+        };
         return node;
     },
+});
+
+// setElementProperty "placeholder": the glyph shown with no image changes at run time, as on Apple and Android.
+registerElementPropertyApplier("placeholder", (node, value, logger) => {
+    if (!node.auiSetPlaceholder) {
+        logger.log("setElementProperty 'placeholder' is supported only for an AsyncImage on web; ignored", "warning");
+        return;
+    }
+    node.auiSetPlaceholder(value);
 });
 
 // Renders `url` into `node` as the AsyncImagePhase shape: a placeholder glyph

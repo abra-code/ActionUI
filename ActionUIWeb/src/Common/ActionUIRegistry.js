@@ -59,6 +59,18 @@ export function getInsertableContainers(type) {
     return constructions.get(type)?.insertableContainers ?? null;
 }
 
+// Gives a node its element's id, so the host can address it, and records where its content came from (Window.
+// getElementOrigin) and, inside a LoadableView, that its content brought the id in. An id already recorded keeps its
+// record: it is another element's, which later content must not relabel (a trusted file reusing a less-trusted element's
+// id would make it read as trusted), nor forget on a reload. An element with no id of its own is left alone.
+export function recordElementID(node, element, ctx) {
+    if (!(element.id > 0)) return;
+    node.dataset.auiId = String(element.id);
+    if (ctx.model.origins.has(element.id)) return;
+    ctx.model.origins.set(element.id, ctx.origin ?? HOST_ORIGIN);
+    if (ctx.loadedIDSets) for (const ids of ctx.loadedIDSets) ids.add(element.id);
+}
+
 export function buildElementView(element, ctx) {
     const construction = constructions.get(element.type);
     if (!construction) {
@@ -105,16 +117,7 @@ export function buildElementView(element, ctx) {
     markGreedy(node, element.type, properties);
     markExpansion(node);
     if (element.id > 0) {
-        node.dataset.auiId = String(element.id);
-        // Where its content came from, for the host (Window.getElementOrigin); and, inside a
-        // LoadableView, among the ids its content brought in. An id already recorded keeps its
-        // record: it is another element's, which later content must not relabel (a trusted
-        // file reusing a less-trusted element's id would make it read as trusted), nor
-        // forget on a reload.
-        if (!ctx.model.origins.has(element.id)) {
-            ctx.model.origins.set(element.id, ctx.origin ?? HOST_ORIGIN);
-            if (ctx.loadedIDSets) for (const ids of ctx.loadedIDSets) ids.add(element.id);
-        }
+        recordElementID(node, element, ctx);
         const initial = construction.initialValue?.(element, properties);
         if (construction.valueType !== "none" && initial !== undefined) {
             ctx.model.seedValue(element.id, initial);

@@ -528,6 +528,12 @@
 .aui-deco { position: absolute; inset: 0; display: flex; }
 .aui-deco-background { z-index: -1; }  /* behind the element + its own background color */
 .aui-deco-overlay { z-index: 1; }      /* above the element */
+/* The layers cover the element but take no taps themselves: a tap beside the overlay's content, or on hidden content,
+   reaches the element, as in SwiftUI. The content takes them where it is, unless a view around the layer is disabled.
+   No specificity, so the content's own rules win. */
+.aui-deco { pointer-events: none; }
+:where(.aui-deco > *) { pointer-events: auto; }
+:where(.aui-disabled, .aui-disabled-inherited) :where(.aui-deco > *) { pointer-events: none; }
 /* A decoration framed on one axis only takes the element's size on the other, as SwiftUI proposes it (a Color framed
    40 wide behind a 100 x 30 element is 40 x 30; decoration-background-width-only, decoration-overlay-height-only). The
    layer is a flex row: across it, stretch; along it, grow. */
@@ -4624,11 +4630,16 @@
         background: var(--aui-fill-tertiary);
         color: var(--aui-color-primary);
     }
+    /* No calendar or clock icon in the capsule, as on iOS: the whole capsule opens the picker. */
+    .aui-datepicker.aui-datepicker { position: relative; }
+    .aui-datepicker.aui-datepicker::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; margin: 0; padding: 0; opacity: 0; }
     .aui-datepicker-field > .aui-datepicker { flex: none; margin-inline-start: auto; }
     /* dateAndTime is a date capsule and a time capsule 6.67 apart (iOS 27.2, the DatePicker demo: 120 and 83.7 wide
        for "Jun 27, 2026" and "2:15 PM"), in place of the one field. */
     .aui-datepicker.aui-datepicker-joined { display: none; }
-    .aui-datepicker-split { display: flex; gap: 6.67px; flex: none; }
+    /* A narrow row wraps the title first, then puts the time under the date, so neither leaves the row. */
+    .aui-datepicker-split { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6.67px; flex: 0 1 auto; }
+    .aui-datepicker-field:has(> .aui-datepicker-split) > .aui-field-label { flex-shrink: 1000000; }
     .aui-datepicker-field > .aui-datepicker-split { margin-inline-start: auto; }
     /* A long title wraps and leaves the date room, where on one line it pushed the date out of the row. */
     .aui-datepicker-field > .aui-field-label { white-space: normal; }
@@ -5035,6 +5046,11 @@
    (no maxWidth) keeps its natural per-segment widths. */
 .aui-picker-segmented.aui-fill-width .aui-segment,
 .aui-fill-width > .aui-picker-segmented .aui-segment { flex: 1 1 0; min-width: 0; }
+/* A segment's title stays on one line, as on macOS and iOS; one too long for its share of the bar is cut. */
+.aui-picker-segmented .aui-segment > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* On a desktop a bar in a filling frame is not stretched (macOS centers it): its segments are all as wide as the widest
+   title. Equal flex shares of the sum of the titles were too narrow for the widest one. */
+:where(.aui-size-regular) .aui-fill-width > .aui-picker-segmented { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .aui-picker-segmented .aui-segment:first-child { border-left: none; }
 .aui-picker-segmented .aui-segment > input { position: absolute; opacity: 0; pointer-events: none; }
 .aui-picker-segmented .aui-segment:has(> input:checked) { background: var(--aui-color-accent); color: #fff; }
@@ -5076,6 +5092,17 @@
 .aui-toggle-labels-hidden > .aui-toggle-title { display: none; }
 .aui-toggle:is(.aui-disabled, .aui-disabled-inherited), .aui-toggle:has(input:disabled) { opacity: 0.4; cursor: default; }
 
+/* The button style: a push button with the Toggle's title, filled with the accent color while on. */
+.aui-toggle-button > .aui-toggle-title {
+    padding: 3px 11px;
+    border: 1px solid var(--aui-control-border);
+    border-radius: var(--aui-control-radius);
+    background: var(--aui-control-background);
+    white-space: nowrap;
+    user-select: none;
+}
+.aui-toggle-button > input:checked ~ .aui-toggle-title { background: var(--aui-color-accent); border-color: transparent; color: #fff; }
+.aui-toggle-button > input:focus-visible ~ .aui-toggle-title { box-shadow: var(--aui-focus-ring); }
 /* switch style: macOS 27's pill fills its 54 x 24 frame, with a wide knob (measured: a switch with hidden labels is
    54 x 24, one titled "On" 80 wide); on a phone the compact block below gives the iOS size. */
 .aui-toggle-switch .aui-toggle-visual {
@@ -5108,6 +5135,9 @@
    only the switch dims, to half, its title as it was (in a Form or a List row: List.disabledRowsProbe). The touch block below gives a touch screen at the regular
    size the same switch. */
 :where(.aui-size-compact) {
+    /* A button-style Toggle is its title in the accent color, in a filled capsule while on. */
+    .aui-toggle-button > .aui-toggle-title { padding: 6px 10px; border: none; border-radius: 17px; background: none; color: var(--aui-color-accent); }
+    .aui-toggle-button > input:checked ~ .aui-toggle-title { background: var(--aui-color-accent); color: #fff; }
     .aui-toggle-switch .aui-toggle-visual {
         width: 63px;
         height: 28px;

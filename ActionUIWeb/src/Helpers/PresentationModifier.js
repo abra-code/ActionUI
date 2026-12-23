@@ -178,6 +178,8 @@ function environmentSource(from, host, sets) {
 // dialog's `close` event.
 function wireDialogPresentation(node, element, contentElement, style, key, onDismissActionID, ctx, getters, setters) {
     const contentNode = ctx.build(contentElement); // built up front: registers the content's bindings
+    // (Ids in a template row are the row's, not the window's.)
+    if (!ctx.templateContext) ctx.model.addUnshownContent?.(node, contentNode);
     let dialog = null;
     let open = false;
 
@@ -233,6 +235,8 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
     const panel = document.createElement("div");
     panel.className = "aui-overlay aui-popover-panel";
     const contentNode = ctx.build(contentElement); // built up front: registers the content's bindings
+    // (Ids in a template row are the row's, not the window's.)
+    if (!ctx.templateContext) ctx.model.addUnshownContent?.(node, contentNode);
     panel.appendChild(contentNode);
 
     const controller = makeFloatingPanel(panel, node, {

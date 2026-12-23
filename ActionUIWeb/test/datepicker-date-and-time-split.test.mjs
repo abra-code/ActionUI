@@ -108,7 +108,9 @@ test("with labelsHidden the inputs are in one box; the other modes have no parts
 
 test("the desktop shows the joined field and a phone the two parts", () => {
     assert.match(css, /\n\.aui-datepicker-split \{ display: none; \}/);
-    assert.match(css, /\n    \.aui-datepicker\.aui-datepicker-joined \{ display: none; \}\n    \.aui-datepicker-split \{ display: flex; gap: 6\.67px; flex: none; \}/);
+    assert.match(css, /\n    \.aui-datepicker\.aui-datepicker-joined \{ display: none; \}\n/);
+    // In a row too narrow for both parts the title wraps, then the time goes under the date: the time ran out of the row.
+    assert.match(css, /\n    \.aui-datepicker-split \{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6\.67px; flex: 0 1 auto; \}/);
     const phone = css.indexOf(":where(.aui-size-compact) {\n    .aui-datepicker.aui-datepicker {");
     assert.ok(phone > 0 && css.indexOf(".aui-datepicker.aui-datepicker-joined { display: none; }") > phone);
 });

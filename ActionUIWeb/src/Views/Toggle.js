@@ -2,7 +2,7 @@
 // Web analog of ActionUI/Views/Toggle.swift (PoC subset).
 //
 // Properties: isOn (Boolean, defaults to false), title (String, defaults to
-// "Toggle"), style ("switch" | "checkbox"; "button" style is out of PoC scope). With no style a Toggle takes the
+// "Toggle"), style ("switch" | "checkbox" | "button": a push button with the title, filled while on). With no style a Toggle takes the
 // platform's default, as ActionUI's SwiftUI Toggle does: a checkbox on a desktop width, as on macOS (measured on
 // macOS 27: 39 x 16 for "On", as the web's checkbox), and a switch on a compact width, as on iOS. The checkbox style
 // is macOS only: elsewhere ActionUI applies no style for it (Toggle.swift), so iOS draws a switch, and here it follows
@@ -67,8 +67,7 @@ register("Toggle", {
     valueType: "boolean",
 
     // Mirrors Toggle.swift validateProperties (warning text included verbatim).
-    // Valid styles follow the macOS set ("switch", "button", "checkbox"); the
-    // "button" style is substituted at build time (see buildView).
+    // Valid styles follow the macOS set ("switch", "button", "checkbox").
     validateProperties: (properties, logger) => {
         const validated = { ...properties };
         if (validated.isOn !== undefined && typeof validated.isOn !== "boolean") {
@@ -87,12 +86,7 @@ register("Toggle", {
 
     buildView: (element, properties, ctx) => {
         const byDefault = properties.style === undefined || properties.style === "checkbox";
-        let style = byDefault ? defaultStyle() : properties.style;
-        if (style === "button") {
-            // Web has no button-style toggle yet; render as a switch.
-            ctx.logger.log("Toggle style 'button' is not yet supported on web; using 'switch'", "warning");
-            style = "switch";
-        }
+        const style = byDefault ? defaultStyle() : properties.style;
         const wrapper = document.createElement("label");
         wrapper.className = `aui-toggle aui-toggle-${style}`;
         if (byDefault) wrapper.classList.add("aui-toggle-default");
@@ -114,7 +108,10 @@ register("Toggle", {
         // around it) leave the title as the control's accessible name only, as in SwiftUI.
         // In a toolbar the title stays: iOS 27.2 draws a bar Toggle as a button with its title even with labels hidden
         // (Nav.toggleRvProbe). It is marked, and theme.css shows it only in a phone bar, where the Toggle is drawn that way.
-        if (ctx.labelsHidden && ctx.toolbarItem === element) {
+        // A button-style Toggle keeps its title too: it is the button's content, not a label (macOS 27, measured).
+        if (style === "button") {
+            wrapper.append(input, title);
+        } else if (ctx.labelsHidden && ctx.toolbarItem === element) {
             input.setAttribute("aria-label", title.textContent);
             title.setAttribute("aria-hidden", "true");
             wrapper.classList.add("aui-toggle-labels-hidden");

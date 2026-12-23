@@ -60,6 +60,7 @@ export class ActionUIModel {
         // Render context for runtime mutations — set once the window is presented.
         this.rootNode = null;           // the window's root DOM node (the id registry)
         this.overlayNode = null;        // the layer beside it for sheets, popovers, menus, alerts, toasts
+        this.unshownContent = new Set(); // { carrier, content } nodes of sheets and covers (addUnshownContent)
         this.buildFn = null;            // (element, parentType?, environment?) => HTMLElement, the registry recursion
         this.rootElementId = null;      // guards against removing the root
         // Pull-to-refresh safety net (ms): a refresh whose client never signals
@@ -433,7 +434,7 @@ export class ActionUIModel {
         const owner = this.findOwningContainer(viewID, node);
         if (!owner) throw InsertError.notInRemovableContainer(viewID);
 
-        const ids = this.collectMountedIds(viewID, node);
+        const ids = [...this.collectMountedIds(viewID, node), ...this.dropUnshownContent(node)];
         if (owner.binding.shape === ContainerShape.ROWS) {
             owner.binding.removeCell(viewID, node);
         } else {
@@ -446,13 +447,40 @@ export class ActionUIModel {
     // -- insertion internals --
 
     // Finds a mounted element node by id, in the root view or in a sheet or popover shown
-    // over it (the overlay layer). querySelector only searches descendants, so the root node
+    // over it (the overlay layer), or in one not shown yet. querySelector only searches descendants, so the root node
     // (which can be an addressable container) is matched explicitly.
     findNode(viewID) {
         if (!this.rootNode) return null;
         if (Number(this.rootNode.dataset.auiId) === viewID) return this.rootNode;
         const selector = `[data-aui-id="${viewID}"]`;
-        return this.rootNode.querySelector(selector) ?? this.overlayNode?.querySelector(selector) ?? null;
+        const shown = this.rootNode.querySelector(selector) ?? this.overlayNode?.querySelector(selector);
+        if (shown) return shown;
+        for (const { content } of this.unshownContent) {
+            if (Number(content.dataset?.auiId) === viewID) return content;
+            const found = content.querySelector(selector);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    // A sheet's, cover's or popover's content is built with its view and enters the document when it is first
+    // shown. Until then a host can address the elements in it all the same, as on Apple: findNode looks here too.
+    // `carrier` is the view that presents it; its removal ends this.
+    addUnshownContent(carrier, content) {
+        this.unshownContent.add({ carrier, content });
+    }
+
+    // Forgets the content of the sheets, covers and popovers the views under `node` present, and returns the ids in it.
+    dropUnshownContent(node) {
+        const ids = [];
+        for (const entry of this.unshownContent) {
+            if (!node.contains(entry.carrier)) continue;
+            this.unshownContent.delete(entry);
+            const contentID = Number(entry.content.dataset?.auiId);
+            ids.push(...this.collectMountedIds(contentID, entry.content).filter(Number.isInteger));
+            ids.push(...this.dropUnshownContent(entry.content)); // a sheet of a view in the sheet
+        }
+        return ids;
     }
 
     // Locates the parent's declared container of the expected shape and its live
@@ -577,6 +605,7 @@ export class ActionUIModel {
         this.actionDispatcher = null;
         this.rootNode = null;
         this.overlayNode = null;
+        this.unshownContent.clear();
         this.buildFn = null;
         this.rootElementId = null;
     }

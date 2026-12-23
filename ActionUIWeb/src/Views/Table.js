@@ -344,7 +344,7 @@ register("Table", {
             const viewType = colType.viewType ?? "Text";
             if (viewType === "Toggle") {
                 // The same markup as a Toggle element without a title, so the theme's
-                // checkbox / switch drawing applies. The web has no button-style toggle.
+                // checkbox / switch drawing applies. A cell has no title for a button to hold: a switch.
                 const style = colType.style === "switch" || colType.style === "button" ? "switch" : "checkbox";
                 const label = document.createElement("label");
                 label.className = `aui-toggle aui-toggle-${style} aui-table-toggle`;

@@ -17,7 +17,7 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { ENVIRONMENT_BUTTON_STYLES, ENVIRONMENT_CONTROL_SIZES, register } from "../Common/ActionUIRegistry.js";
-import { markHandlesAction } from "../Common/ModifierResolver.js";
+import { markHandlesAction, registerElementPropertyApplier } from "../Common/ModifierResolver.js";
 import { selectLabelIcon, labelIcon } from "../Helpers/SymbolIcon.js";
 
 export const BUTTON_STYLES = new Set([
@@ -82,17 +82,27 @@ register("Button", {
         // through the shared glyph seam — the same path as Image.
         const icon = labelIcon(selectLabelIcon(properties, "assetImage", "Button", ctx.logger),
             properties, "Button", ctx.logger);
-        const title = properties.title ?? "";
+        let title = "";
+        let label = null;
         if (icon) {
             node.classList.add("aui-button-has-icon");
             node.appendChild(icon);
         }
-        if (title) {
-            const label = document.createElement("span");
-            label.className = "aui-button-title";
-            label.textContent = title;
-            node.appendChild(label);
-        }
+        const setTitle = (text) => {
+            title = text;
+            if (!label && title) {
+                label = document.createElement("span");
+                label.className = "aui-button-title";
+                node.appendChild(label);
+            }
+            if (label) label.textContent = title;
+            if (label && !title) {
+                label.remove(); // icon-only: no empty label beside the icon
+                label = null;
+            }
+        };
+        setTitle(properties.title ?? "");
+        node.auiSetTitle = setTitle;
 
         if (typeof properties.actionID === "string") {
             markHandlesAction(node);
@@ -105,10 +115,19 @@ register("Button", {
                 if (templateContext) {
                     ctx.model.dispatchAction(properties.actionID, templateContext.parentID, templateContext.rowIndex, null, ctx.origin ?? HOST_ORIGIN);
                 } else {
-                    ctx.model.dispatchAction(properties.actionID, element.id, 0, { title: properties.title ?? "" }, ctx.origin ?? HOST_ORIGIN);
+                    ctx.model.dispatchAction(properties.actionID, element.id, 0, { title }, ctx.origin ?? HOST_ORIGIN);
                 }
             });
         }
         return node;
     },
+});
+
+// setElementProperty "title": a Button's title changes at run time, as on Apple and Android.
+registerElementPropertyApplier("title", (node, value, logger) => {
+    if (!node.auiSetTitle) {
+        logger.log("setElementProperty 'title' is supported only for a Button on web; ignored", "warning");
+        return;
+    }
+    node.auiSetTitle(typeof value === "string" ? value : "");
 });

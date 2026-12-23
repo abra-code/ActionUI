@@ -39,7 +39,8 @@ import { markPhoneMenu, menuSide } from "./MenuItems.js";
 // avoid importing - one definition rather than two that can drift.
 import { isNavigationContainer } from "../Common/ActionUIElement.js";
 import { isCompactWidth, onCompactWidthChange } from "./Modality.js";
-import { buildElementView } from "../Common/ActionUIRegistry.js";
+import { buildElementView, recordElementID } from "../Common/ActionUIRegistry.js";
+import { applyDisabled } from "../Common/ModifierResolver.js";
 
 // Maps a SwiftUI toolbar placement to a web chrome slot. The web is a
 // macOS-like desktop target: iOS leading/trailing map to the bar ends, the
@@ -112,11 +113,7 @@ export function screenToolbarItems(element) {
 // The `hidden` applier in Common/ModifierResolver.js toggles that class for any node
 // carrying `.aui-chrome-item`, which is how the runtime path stays symmetric.
 //
-// A toolbar Button remains unaddressable at runtime either way: renderChromeItem builds
-// its node directly and sets no `data-aui-id` (deliberately - a persistent item is
-// mounted in several panes at once, so one id would match several nodes). Author a
-// Button's chrome visibility in the JSON. Its own `disabled` is likewise applied from the JSON only
-// (buildChromeNode).
+// A toolbar Button is reached the same way: buildChromeNode, which builds its node directly, gives it its id.
 function chromeHidden(element) {
     return element.properties?.hidden === true;
 }
@@ -191,10 +188,9 @@ function renderChromeItem(element, ctx) {
 }
 
 // Marks the node holding `id`'s `data-aui-id` (this node, or a descendant once a wrapper
-// wraps it) as the chrome item's own addressable node. A toolbar Button has no id node -
-// buildChromeNode builds it directly and sets no `data-aui-id`, deliberately, since a
-// persistent item is mounted in several panes at once - so there is nothing to flag and
-// nothing the property bridge could find either way.
+// wraps it) as the chrome item's own addressable node. A toolbar Button gets its id in
+// buildChromeNode. A persistent item is one node moved between panes (movePersistentToolbar),
+// so its id is on one node too.
 function flagChromeTarget(node, id) {
     if (!(id > 0)) return;
     const wanted = String(id);
@@ -216,28 +212,37 @@ function buildChromeNode(element, ctx) {
         const node = document.createElement("button");
         node.type = "button";
         node.className = "aui-toolbar-button";
+        // It is built here, past buildElementView, so the host finds it by its id only if the id is recorded here.
+        recordElementID(node, element, ctx);
         // A Button with its own borderedProminent style is an accent capsule standing apart on a phone (theme.css). A style
         // set on the view that owns the toolbar does not reach it, as on iOS 27.2 (Nav.styledInheritProbe).
         if (props.buttonStyle === "borderedProminent") node.classList.add("aui-toolbar-button-prominent");
         const icon = labelIcon(selectLabelIcon(props, "assetImage", "ToolbarItem", ctx.logger), props, "ToolbarItem", ctx.logger);
-        const title = typeof props.title === "string" ? props.title : "";
+        let title = "";
         if (icon) {
             node.classList.add("aui-toolbar-button-has-icon");
             node.appendChild(icon);
         }
-        if (title) {
+        // The help tag, which also names a button that shows only its icon.
+        if (typeof props.help === "string") node.title = props.help;
+        let label = null;
+        const setTitle = (text) => {
+            title = text;
+            label?.remove();
+            label = null;
             // A phone bar shows the icon alone (theme.css), which would leave the button without a name.
-            if (icon) node.setAttribute("aria-label", title);
-            const span = document.createElement("span");
-            span.textContent = title;
-            node.appendChild(span);
-        }
+            if (icon && title) node.setAttribute("aria-label", title);
+            else node.removeAttribute("aria-label");
+            if (!title) return;
+            label = document.createElement("span");
+            label.textContent = title;
+            node.appendChild(label);
+        };
+        setTitle(typeof props.title === "string" ? props.title : "");
+        node.auiSetTitle = setTitle;
         // A disabled Button is drawn dimmed and takes no click or focus, as everywhere else. It is built here, past the
-        // view modifiers, so its own `disabled` is applied here (static, as its `hidden` is).
-        if (props.disabled === true) {
-            node.disabled = true;
-            node.classList.add("aui-disabled");
-        }
+        // view modifiers, so its own `disabled` is applied here, as the `disabled` applier does, which can then clear it.
+        if (props.disabled === true) applyDisabled(node, true);
         if (typeof props.actionID === "string") {
             node.addEventListener("click", () => ctx.model.dispatchAction(props.actionID, element.id, 0, { title }, ctx.origin));
         }

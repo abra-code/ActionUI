@@ -125,6 +125,9 @@ register("LoadableView", {
             // brought in are no longer this view's, whether or not the new content loads.
             for (const id of ownIDs) ctx.model.origins.delete(id);
             ownIDs = new Set();
+            // Nor are its sheets, covers and popovers the window's: one with the same id in the new content would not be
+            // found.
+            for (const child of node.children) ctx.model.dropUnshownContent?.(child);
             const classified = classifyLoadableSource(source);
 
             if (classified.kind === "none") {
