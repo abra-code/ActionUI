@@ -45,6 +45,12 @@ instead of a misleading diff; a side with neither is an empty side (a new-file o
   as the GTK view draws them, each piece of text selectable. A Swift program links `ActionUIDiff` and calls
   `ActionUIDiff.register()`; `ActionUI.dll` registers it for programs in other languages. A relative file path
   is resolved as Windows resolves it before the trust policy is asked about it.
+- Android: `ActionUIAndroid/addon-diff`, with DiffView's Compose view, a port of its model and presentation tested
+  against the results of the Swift code. An app only links the module; it registers the element when the app starts.
+  Files are read in the background, and a note says so until the first ones are read. "~" is not expanded, as an
+  Android app has no home folder. The trust policy is asked about the path a file really has, with symbolic links
+  followed: for the app's own storage that is `/data/data/...`, where `Context.filesDir` says `/data/user/0/...`, so
+  a host's policy compares canonical paths. The build needs the DiffView checkout beside ActionUI.
 
 The element is **display-only** (void value): there is nothing to read back with `getElementValue`.
 It is **stateless** - it builds from its current properties on every render - so a host can drive it

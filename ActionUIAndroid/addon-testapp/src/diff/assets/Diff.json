@@ -1,0 +1,38 @@
+{
+  "type": "VStack",
+  "properties": { "spacing": 12, "padding": 16, "alignment": "leading" },
+  "children": [
+    { "type": "Text", "properties": { "text": "Diff (add-on element)", "font": "headline" } },
+    { "type": "Text", "properties": { "text": "Two texts written in the JSON. The buttons set newText and contextLines at run time.", "font": "caption", "foregroundStyle": "secondary" } },
+    {
+      "type": "Diff",
+      "id": 80,
+      "properties": {
+        "oldText": "// Greets a person by name.\n// The greeting is one line.\n\nfun greet(name: String): String {\n    val greeting = \"Hello\"\n    return \"$greeting, $name!\"\n}\n\nfun main() {\n    println(greet(\"Ada\"))\n}",
+        "newText": "// Greets a person by name.\n// The greeting is one line.\n\nfun greet(name: String): String {\n    val greeting = \"Welcome back\"\n    return \"$greeting, $name!\"\n}\n\nfun main() {\n    println(greet(\"Ada\"))\n}",
+        "contextLines": 2,
+        "frame": { "maxWidth": "infinity" }
+      }
+    },
+    {
+      "type": "HStack",
+      "properties": { "spacing": 12 },
+      "children": [
+        { "type": "Button", "properties": { "title": "Change text", "actionID": "diff.text" } },
+        { "type": "Button", "properties": { "title": "Change context", "actionID": "diff.context" } }
+      ]
+    },
+    { "type": "Divider" },
+    { "type": "Text", "properties": { "text": "Two files. The JSON names two that do not exist, so a note is drawn. The button writes two files in the app's folder and sets their paths; each further tap adds a line to the new file and sets the same path again.", "font": "caption", "foregroundStyle": "secondary" } },
+    {
+      "type": "Diff",
+      "id": 81,
+      "properties": {
+        "oldFile": "/no/such/old.txt",
+        "newFile": "/no/such/new.txt",
+        "frame": { "maxWidth": "infinity" }
+      }
+    },
+    { "type": "Button", "properties": { "title": "Write files", "actionID": "diff.files" } }
+  ]
+}

@@ -64,8 +64,8 @@ needs full Foundation, and with it ICU's data, which the Linux build leaves out.
   document (headings, code blocks, quotes, lists, GFM tables, inline styling, links) into one native
   text view, selectable and copyable as a single unit (table-aware copy). RichText pulls AsyncImageCache
   transitively. Owns `Schemas/RichText.json`.
-- **`ActionUIDiff/`** - a `Diff` element, on Linux and Windows too: a unified line diff of two texts or files, backed by the
-  [DiffView](https://github.com/abra-code/DiffView) github package (a SwiftUI view on Apple, GTK widgets on Linux).
+- **`ActionUIDiff/`** - a `Diff` element, on Linux, Windows and Android too: a unified line diff of two texts or files, backed by the
+  [DiffView](https://github.com/abra-code/DiffView) github package (a SwiftUI view on Apple, GTK widgets on Linux, a Compose view on Android).
   Owns `Schemas/Diff.json`.
 - **`ActionUIHostSurface/`** - a `HostSurface` element, on macOS, iOS, Linux, Windows and Android: a rectangle whose pixels the client
   program draws with its own renderer (Metal, wgpu, ...) into a `CAMetalLayer` (on Linux it presents finished
