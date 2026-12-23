@@ -20,6 +20,7 @@
  ActionUIDiff.register()):
    macOS / iOS / visionOS - DiffView.DiffView (a SwiftUI View).
    Linux - DiffView.DiffGtkView (Diff+Adwaita.swift).
+   Android - DiffView's Compose view (ActionUIAndroid/addon-diff), where "~" in a path is not expanded.
  It renders the difference between two texts with the standalone DiffView
  component: hunks with old/new line-number gutters, +/- markers, tinted added/removed rows, "N
  unchanged lines" gaps where context collapsed, and honest degenerate cases (identical texts say "No
