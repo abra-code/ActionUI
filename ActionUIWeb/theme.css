@@ -5792,3 +5792,36 @@
         -webkit-touch-callout: default;
     }
 }
+.aui-chart {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 10px;
+    min-height: 10px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.aui-chart-drawing {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    direction: ltr;
+    font-size: var(--aui-font-size-caption2);
+    font-weight: 400;
+    white-space: pre;
+    pointer-events: none;
+}
+/* The views beside marks, each at its natural size; a drag or a hover on one reaches the chart. */
+.aui-chart-annotations {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.aui-chart-annotation {
+    position: absolute;
+    width: max-content;
+    pointer-events: auto;
+}

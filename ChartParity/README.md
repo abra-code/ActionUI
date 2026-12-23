@@ -1,8 +1,8 @@
 # Chart parity fixtures
 
-A Chart's description is parsed and laid out by two ports of one design: the Swift code in `ActionUI/Core/Helpers/Chart` and `ActionUIRendererShared/Sources/Chart` (used by the Linux and Windows renderers), and its Kotlin port in the Android library. These fixtures keep the two in step: the Swift layout's output is recorded once, and the Kotlin port is tested against the recording.
+A Chart's description is parsed and laid out by three ports of one design: the Swift code in `ActionUI/Core/Helpers/Chart` and `ActionUIRendererShared/Sources/Chart` (used by the Linux and Windows renderers), its Kotlin port in the Android library, and its JavaScript port in the web renderer. These fixtures keep them in step: the Swift layout's output is recorded once, and the ports are tested against the recording.
 
-- `fixtures/` - one chart per file: `{"width", "height", "chart", "scroll", "selection", "defaults"}`. `chart` is a Chart element's `chart` description, with its rows inline in `data`. `width` and `height` are the chart's size in points. `scroll` (optional) is where the scrolling axes' windows start, `{"x", "y"}` in axis units, as a user's scrolling leaves them. `selection` (optional) is the element's value, the selection as a JSON string. `defaults` (optional) is `"iOS"` for the defaults Swift Charts draws with on iOS (`ChartLayoutDefaults.iOS`), which Android uses; without it the layout takes the macOS defaults. The files named `demo-*` are the charts of the test app's `Chart*.json` documents; the files named `refuse-*` are descriptions that are refused in part or whole.
+- `fixtures/` - one chart per file: `{"width", "height", "chart", "scroll", "selection", "defaults"}`. `chart` is a Chart element's `chart` description, with its rows inline in `data`. `width` and `height` are the chart's size in points. `scroll` (optional) is where the scrolling axes' windows start, `{"x", "y"}` in axis units, as a user's scrolling leaves them. `selection` (optional) is the element's value, the selection as a JSON string. `defaults` (optional) is `"iOS"` for the defaults Swift Charts draws with on iOS (`ChartLayoutDefaults.iOS`), which Android and the web on a phone use; without it the layout takes the macOS defaults. The files named `demo-*` are the charts of the test app's `Chart*.json` documents; the files named `refuse-*` are descriptions that are refused in part or whole.
 - `expected/` - for each fixture, what the Swift code makes of it:
   - `cleaned`: the description as the element stores it, with what it refused taken out;
   - `warnings`: the warnings logged while parsing it, word for word, sorted (Swift visits an object's keys in no fixed order, so the order they were logged in can change from run to run);
@@ -29,8 +29,9 @@ The layout measures and formats text through the renderer. To keep fonts and loc
 
 - Swift: `ActionUIRendererShared/Tests/Chart/ChartParityTests.swift`, in the portable test target that the Linux and Windows builds run. It lays out each fixture and compares it with `expected/`.
 - Android: `ActionUIAndroid/library/src/test/java/com/abracode/actionui/Helpers/Chart/ChartParityTest.kt`, a JVM unit test (`./gradlew :library:testDebugUnitTest`), with the same comparison.
+- Web: `ActionUIWeb/test/chart-parity.test.mjs` (`node --test test/chart-parity.test.mjs` in `ActionUIWeb`), with the same comparison.
 
-Numbers may differ by up to 0.001 points: Swift's math library and the JVM's can differ in the last bit of a sine or a power. Everything else (texts, kinds, the order of primitives, warnings) must match exactly.
+Numbers may differ by up to 0.001 points: the math libraries of Swift, the JVM and JavaScript can differ in the last bit of a sine or a power. Everything else (texts, kinds, the order of primitives, warnings) must match exactly.
 
 ## Recording
 
@@ -40,6 +41,6 @@ A change to the Swift parsing or layout that changes a chart re-records `expecte
 ACTIONUI_CHART_RECORD=1 swift test --filter ChartParityTests
 ```
 
-Look at the diff before committing it: a recording is only as right as the code that made it. Until the Kotlin port has the same change, its test fails on the fixtures the change touched, which is the point: the failure names the fixture and the first differences.
+Look at the diff before committing it: a recording is only as right as the code that made it. Until the Kotlin and JavaScript ports have the same change, their tests fail on the fixtures the change touched, which is the point: the failure names the fixture and the first differences.
 
 Add a fixture when a change adds or fixes a behavior that no fixture covers, record, and port.

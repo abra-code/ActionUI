@@ -78,7 +78,6 @@ register("ContentUnavailableView", {
         // with no cap (capContentUnavailable).
         node.classList.add("aui-cap-width");
         capContentUnavailable(node);
-        // (Chart.js borrows this buildView for its placeholder and takes the cap off again.)
 
         const render = (value) => {
             node.replaceChildren();

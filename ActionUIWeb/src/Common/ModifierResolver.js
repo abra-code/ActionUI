@@ -705,7 +705,7 @@ function markBoxExtent(box) {
 // ScrollView fills the axes it scrolls. A NavigationStack fills only through its children (with a
 // List it fills both), which this list cannot see, so it is taken as filling, its usual content.
 // A Form fills the width on a phone only (greedyAxes).
-const GREEDY_BOTH = new Set(["List", "Table", "MapEmbed", "Map", "WebView", "VideoPlayer", "Canvas", "GeometryReader",
+const GREEDY_BOTH = new Set(["List", "Table", "MapEmbed", "Map", "WebView", "VideoPlayer", "Canvas", "Chart", "GeometryReader",
     "TabView", "NavigationStack", "NavigationSplitView", "TextEditor"]);
 const GREEDY_WIDTH = new Set(["TextField", "SecureField", "Slider", "DisclosureGroup", "LazyVGrid", "LazyVStack"]);
 const GREEDY_HEIGHT = new Set(["LazyHGrid", "LazyHStack"]);
@@ -756,7 +756,6 @@ function relayoutForSizeClass() {
         form.classList.toggle("aui-expands-h", compact);
         refreshExpansion(form);
     }
-    // Not a Chart's placeholder, which borrows the view and takes its cap off (Chart.js).
     for (const unavailable of document.querySelectorAll?.(".aui-content-unavailable.aui-cap-width") ?? []) {
         capContentUnavailable(unavailable);
         refreshExpansion(unavailable.parentNode);

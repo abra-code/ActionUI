@@ -111,7 +111,7 @@ extension ChartLayout {
                     let outline = ChartSectors.outline(shape)
                     if !outline.isEmpty {
                         primitives.append(.fill(outline, ink: ink))
-                        annotate(ChartAnnotationPlacement.bounds(of: shape), center: ChartAnnotationPlacement.centroid(of: shape))
+                        annotate(ChartAnnotationPlacement.bounds(of: shape), center: ChartAnnotationPlacement.overlayCenter(of: shape))
                     }
                 }
             }

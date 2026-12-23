@@ -6,7 +6,8 @@
  - The mark's frame: a bar's or rectangle's rectangle; a point's symbol, 1.5 points larger on each
    side (a point's annotation sits about 5.5 points off its symbol, 4 off a bar); a rule's line,
    without its width; one point of a line or area, where it is plotted; a sector's bounding box,
-   and for overlay its centroid (a quarter sector of radius 100: 60 out along its middle).
+   and for overlay a point on its middle, 0.618 of the way from the inner radius to the outer
+   (measured for 36 sectors of 5% to 90% of a pie and inner radii of 0 to 0.8, insets no matter).
  - automatic is top for every mark: bars of positive and negative values, vertical and horizontal
    (a negative bar's view is above the bar, over its zero end), points, lines, rules, sectors (a
    sector at the top of a pie puts it above the chart, where it is cut off).
@@ -46,7 +47,7 @@ struct ChartAnnotationFrame: Equatable {
     var instance: Int
     var ordinal: Int
     var frame: ChartRect
-    /// Where overlay centers the view, when not the frame's center: a sector's centroid.
+    /// Where overlay centers the view, when not the frame's center (`overlayCenter`).
     var center: ChartPoint?
 }
 
@@ -119,15 +120,13 @@ enum ChartAnnotationPlacement {
         return ChartRect(x: minX, y: minY, width: (xs.max() ?? minX) - minX, height: (ys.max() ?? minY) - minY)
     }
 
-    /// A sector's centroid: 2/3 (R^3 - r^3) / (R^2 - r^2) sin(a/2) / (a/2) out along its middle, for
-    /// an angle a between radii r and R.
-    static func centroid(of sector: ChartSector) -> ChartPoint {
-        let angle = sector.end - sector.start
+    /// The golden ratio's inverse, as measured: 61.8 out for radii 0 and 100, 80.9 for 50 and 100.
+    private static let overlayShare = 0.618
+
+    /// Where overlay centers a view on a sector: on its middle, whatever its angle.
+    static func overlayCenter(of sector: ChartSector) -> ChartPoint {
         let middle = (sector.start + sector.end) / 2
-        let outer = sector.outer, inner = sector.inner
-        guard angle > 0, outer > inner else { return sector.center }
-        let radial = 2.0 / 3 * (outer * outer * outer - inner * inner * inner) / (outer * outer - inner * inner)
-        let distance = radial * sin(angle / 2) / (angle / 2)
+        let distance = sector.inner + (sector.outer - sector.inner) * overlayShare
         return ChartPoint(x: sector.center.x + distance * sin(middle), y: sector.center.y - distance * cos(middle))
     }
 

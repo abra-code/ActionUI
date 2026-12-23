@@ -212,9 +212,10 @@ On a touch screen at the regular size (a tablet, or a laptop with a touch screen
   structural/utility passthroughs Group (transparent, via `display:contents`),
   EmptyView, Link (a native `<a>`), ShareLink (the Web Share API), and
   ContentUnavailableView (an empty-state hero glyph + title + description).
-  Chart has no web renderer: it draws a "Chart Unavailable" placeholder and keeps
-  the value, the rows API and the `chart` property, so Apple host code runs
-  unchanged.
+  Chart (`src/Views/Chart.js`, `src/Helpers/Chart/`) draws Swift Charts' marks as
+  SVG, with selection, scrolling and annotations. Its layout is a port of the one
+  the Linux and Windows renderers share, checked by the same fixtures
+  (`ChartParity/`).
   Each view's `validateProperties` checks the properties the Swift renderer
   reads (`ActionUI/Core/Elements/*.swift` and `ActionUI/Views/*.swift`) and logs a console warning for one it ignores;
   deliberate omissions log console warnings too.

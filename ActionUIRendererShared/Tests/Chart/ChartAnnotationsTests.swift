@@ -67,7 +67,7 @@ final class ChartAnnotationsTests: XCTestCase {
         XCTAssertGreaterThan(origin(spec(.trailing, overflow: disabled), frame: atEdge)[0], 300)
     }
 
-    func testASectorIsFramedByItsBoxAndOverlaidAtItsCentroid() {
+    func testASectorIsFramedByItsBoxAndOverlaidOnItsMiddle() {
         // A quarter at the top right of a pie of radius 100 centered at (150, 100), as measured.
         let quarter = ChartSector(center: ChartPoint(x: 150, y: 100), inner: 0, outer: 100, start: 0, end: .pi / 2)
         let box = ChartAnnotationPlacement.bounds(of: quarter)
@@ -75,13 +75,23 @@ final class ChartAnnotationsTests: XCTestCase {
         XCTAssertEqual(box.y, 0, accuracy: 1e-9)
         XCTAssertEqual(box.width, 100, accuracy: 1e-9)
         XCTAssertEqual(box.height, 100, accuracy: 1e-9)
-        let centroid = ChartAnnotationPlacement.centroid(of: quarter)
+        let center = ChartAnnotationPlacement.overlayCenter(of: quarter)
         // Measured 184..203.5, 51.5..61: centered near (193.75, 56.25).
-        let placed = origin(spec(.overlay), frame: box, center: centroid)
-        XCTAssertEqual(placed[0] + 10, 193.75, accuracy: 2.5)
-        XCTAssertEqual(placed[1] + 5, 56.25, accuracy: 2.5)
+        let placed = origin(spec(.overlay), frame: box, center: center)
+        XCTAssertEqual(placed[0] + 10, 193.75, accuracy: 0.1)
+        XCTAssertEqual(placed[1] + 5, 56.25, accuracy: 0.1)
         // automatic is above the box: off the chart, as Apple's was.
-        XCTAssertLessThan(origin(spec(), frame: box, center: centroid)[1], 0)
+        XCTAssertLessThan(origin(spec(), frame: box, center: center)[1], 0)
+    }
+
+    func testAViewOverARingSectorIsAsFarOutAtEveryAngle() {
+        // Measured with radii 50 and 100: 80.9 out along the middle of sectors of 5% to 90%.
+        for share in [0.05, 0.42, 0.5, 0.9] {
+            let ring = ChartSector(center: ChartPoint(x: 0, y: 0), inner: 50, outer: 100, start: 0, end: share * 2 * .pi)
+            let center = ChartAnnotationPlacement.overlayCenter(of: ring)
+            XCTAssertEqual(center.x, 80.9 * sin(share * .pi), accuracy: 0.1)
+            XCTAssertEqual(center.y, -80.9 * cos(share * .pi), accuracy: 0.1)
+        }
     }
 
     func testTheLayoutRecordsAnAnnotatedMarksFrame() throws {

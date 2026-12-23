@@ -11,8 +11,10 @@ import { sfSymbolGlyph } from "./SymbolIcon.js";
 
 // Builds the image node for `value` under `interpretation`
 // ("path"|"systemName"|"assetName"|"resourceName"|"mixed"). `owner` ("Table" /
-// "List") names the element in the asset-catalog / no-mapping warnings.
+// "List") names the element in the asset-catalog / no-mapping warnings. An empty
+// value shows no image, and is no mistake to warn about.
 export function buildDataImageCell(value, interpretation, logger, owner) {
+    if (value === "" || value === undefined || value === null) return emptyImage();
     const resolved = interpretation === "mixed"
         ? (looksLikePath(value) ? "path" : "systemName")
         : interpretation;
@@ -35,6 +37,10 @@ export function buildDataImageCell(value, interpretation, logger, owner) {
         `supported on web yet (pending a name→URL contract). No image rendered.`,
         "warning",
     );
+    return emptyImage();
+}
+
+function emptyImage() {
     const empty = document.createElement("span");
     empty.className = "aui-image aui-image-empty";
     return empty;
