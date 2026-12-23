@@ -817,6 +817,13 @@ public final class WinUIApplication {
         windows[windowUUID]?.showsContent ?? false
     }
 
+    /// Whether WinUI has loaded the content of the window showing `windowUUID` into it (false when there is no such
+    /// window). A window just presented loads a moment later; until then savePNG has nothing to draw and fails.
+    public func windowIsLoaded(_ windowUUID: String) -> Bool {
+        guard let content = windows[windowUUID]?.tree.view else { return false }
+        return actionUIWinUIElementIsInWindow(content.pointer)
+    }
+
     /// Brings the window showing `windowUUID` to the front, restoring it when it is minimized; false when it is not
     /// on screen, as on Linux. A window loading its JSON from an address is on screen.
     @discardableResult
