@@ -1,0 +1,618 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0795A53838DC9BCA96B0BD9C /* WallWide.json in Resources */ = {isa = PBXBuildFile; fileRef = 9A6E630B28EC9CC648F5DCD4 /* WallWide.json */; };
+		0983C38044C8A12555F72474 /* Gallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98E985C30C0B2C38FDBD959 /* Gallery.swift */; };
+		0F027C0615C4496AA03DED17 /* ArtGalleryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5806633EB344D7E034A783B /* ArtGalleryApp.swift */; };
+		2BB98DBA6C9112E8C87D6881 /* WallWide.json in Resources */ = {isa = PBXBuildFile; fileRef = 9A6E630B28EC9CC648F5DCD4 /* WallWide.json */; };
+		322C3B204FCC6E8B930D7A54 /* PaintingNarrow.json in Resources */ = {isa = PBXBuildFile; fileRef = E041BD7C540051AB59B6E66E /* PaintingNarrow.json */; };
+		4327597ED5DDB273D6A5E938 /* ActionUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5FDD082536A59867146631FA /* ActionUI */; };
+		5201112AA3F6D46E0161FB79 /* ActionUISwiftAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 9333C1C2066D190EC0A1EFA8 /* ActionUISwiftAdapter */; };
+		5D2959370C091C1F659328EE /* PaintingWide.json in Resources */ = {isa = PBXBuildFile; fileRef = 2D807E6C2FFB62DBBDD4396F /* PaintingWide.json */; };
+		601BC4B2223532C0FDCE28E0 /* ArtGalleryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A79172FF6117AFA3B450167D /* ArtGalleryUITests.swift */; };
+		8B27A18FF387602AFDACE165 /* ArtGallery.json in Resources */ = {isa = PBXBuildFile; fileRef = FFDB40FD6F85193DFFEC7063 /* ArtGallery.json */; };
+		8BD9AA2D866C090830AF9710 /* PaintingWide.json in Resources */ = {isa = PBXBuildFile; fileRef = 2D807E6C2FFB62DBBDD4396F /* PaintingWide.json */; };
+		96A5658DA0F21BB94686C4A5 /* ActionUI in Frameworks */ = {isa = PBXBuildFile; productRef = EE33001A5CFE4D7577F03166 /* ActionUI */; };
+		B0B7146A17B0D4B955EE18EE /* WallNarrow.json in Resources */ = {isa = PBXBuildFile; fileRef = C9DDD10B6A6A80CBCC724DDC /* WallNarrow.json */; };
+		B3104A35CAC748BC8F0F462E /* Gallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98E985C30C0B2C38FDBD959 /* Gallery.swift */; };
+		C03B21E134128C113B416DC0 /* WallNarrow.json in Resources */ = {isa = PBXBuildFile; fileRef = C9DDD10B6A6A80CBCC724DDC /* WallNarrow.json */; };
+		D74E9231C858BF1860D968D0 /* ArtGallery.json in Resources */ = {isa = PBXBuildFile; fileRef = FFDB40FD6F85193DFFEC7063 /* ArtGallery.json */; };
+		E2D255DE0B0A6044BDF7CE43 /* PaintingNarrow.json in Resources */ = {isa = PBXBuildFile; fileRef = E041BD7C540051AB59B6E66E /* PaintingNarrow.json */; };
+		FAB7A5DB1E7177B04481CC37 /* ArtGalleryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5806633EB344D7E034A783B /* ArtGalleryApp.swift */; };
+		FED46B612F503445EC8D8D23 /* ActionUISwiftAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 4429C1D3A602419409C6BF61 /* ActionUISwiftAdapter */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6368B38B41E6D6B7BE23BD7F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 78B944EABBDEC00DEA17C998 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 387A3806C2560920D0FE9061;
+			remoteInfo = ArtGallery_iOS;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		267B8F5E5358E54FA572C20F /* ActionUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ActionUI; path = ../../..; sourceTree = SOURCE_ROOT; };
+		2D807E6C2FFB62DBBDD4396F /* PaintingWide.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = PaintingWide.json; sourceTree = "<group>"; };
+		9A6E630B28EC9CC648F5DCD4 /* WallWide.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = WallWide.json; sourceTree = "<group>"; };
+		A5B4C6903C7F0C9E960A09FC /* ArtGallery.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ArtGallery.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A79172FF6117AFA3B450167D /* ArtGalleryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtGalleryUITests.swift; sourceTree = "<group>"; };
+		B8F818D29A57AD5B47843DB6 /* ArtGallery.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ArtGallery.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C5806633EB344D7E034A783B /* ArtGalleryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtGalleryApp.swift; sourceTree = "<group>"; };
+		C9DDD10B6A6A80CBCC724DDC /* WallNarrow.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = WallNarrow.json; sourceTree = "<group>"; };
+		E041BD7C540051AB59B6E66E /* PaintingNarrow.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = PaintingNarrow.json; sourceTree = "<group>"; };
+		E98E985C30C0B2C38FDBD959 /* Gallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gallery.swift; sourceTree = "<group>"; };
+		EE3903F10AF478098A903A21 /* ArtGalleryUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ArtGalleryUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FFDB40FD6F85193DFFEC7063 /* ArtGallery.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ArtGallery.json; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4156E8817F59B593D99BDED0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				96A5658DA0F21BB94686C4A5 /* ActionUI in Frameworks */,
+				5201112AA3F6D46E0161FB79 /* ActionUISwiftAdapter in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ED014705145EB57E54F73CC2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4327597ED5DDB273D6A5E938 /* ActionUI in Frameworks */,
+				FED46B612F503445EC8D8D23 /* ActionUISwiftAdapter in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		149E8230367821844CA77FFA /* ArtGalleryUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A79172FF6117AFA3B450167D /* ArtGalleryUITests.swift */,
+			);
+			path = ArtGalleryUITests;
+			sourceTree = "<group>";
+		};
+		5EA2E524C91E047BAA0D49E5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A5B4C6903C7F0C9E960A09FC /* ArtGallery.app */,
+				B8F818D29A57AD5B47843DB6 /* ArtGallery.app */,
+				EE3903F10AF478098A903A21 /* ArtGalleryUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		81AA98C8DCB413A6F8D45EFD /* shared */ = {
+			isa = PBXGroup;
+			children = (
+				FFDB40FD6F85193DFFEC7063 /* ArtGallery.json */,
+				E041BD7C540051AB59B6E66E /* PaintingNarrow.json */,
+				2D807E6C2FFB62DBBDD4396F /* PaintingWide.json */,
+				C9DDD10B6A6A80CBCC724DDC /* WallNarrow.json */,
+				9A6E630B28EC9CC648F5DCD4 /* WallWide.json */,
+			);
+			path = shared;
+			sourceTree = "<group>";
+		};
+		B4525125E2770AF5BFB1CD4F /* ArtGallery */ = {
+			isa = PBXGroup;
+			children = (
+				81AA98C8DCB413A6F8D45EFD /* shared */,
+			);
+			name = ArtGallery;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		CE517641D0FAC78F95C7084D /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				267B8F5E5358E54FA572C20F /* ActionUI */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		D04698D214548AA1E07F7372 = {
+			isa = PBXGroup;
+			children = (
+				C5806633EB344D7E034A783B /* ArtGalleryApp.swift */,
+				E98E985C30C0B2C38FDBD959 /* Gallery.swift */,
+				B4525125E2770AF5BFB1CD4F /* ArtGallery */,
+				149E8230367821844CA77FFA /* ArtGalleryUITests */,
+				CE517641D0FAC78F95C7084D /* Packages */,
+				5EA2E524C91E047BAA0D49E5 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		387A3806C2560920D0FE9061 /* ArtGallery_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4B4A385306F92DCD171B0EEA /* Build configuration list for PBXNativeTarget "ArtGallery_iOS" */;
+			buildPhases = (
+				932055E82B5F74BC9529AA74 /* Sources */,
+				DB7A024A329D9400B8DB44B1 /* Resources */,
+				4156E8817F59B593D99BDED0 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ArtGallery_iOS;
+			packageProductDependencies = (
+				EE33001A5CFE4D7577F03166 /* ActionUI */,
+				9333C1C2066D190EC0A1EFA8 /* ActionUISwiftAdapter */,
+			);
+			productName = ArtGallery_iOS;
+			productReference = A5B4C6903C7F0C9E960A09FC /* ArtGallery.app */;
+			productType = "com.apple.product-type.application";
+		};
+		9FC033C4696830A9A9C4C018 /* ArtGallery_macOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D962C3B694886648B6EE6359 /* Build configuration list for PBXNativeTarget "ArtGallery_macOS" */;
+			buildPhases = (
+				D9258FB603EED9A95657AD21 /* Sources */,
+				622C91CC4AD95D269FC01C1A /* Resources */,
+				ED014705145EB57E54F73CC2 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ArtGallery_macOS;
+			packageProductDependencies = (
+				5FDD082536A59867146631FA /* ActionUI */,
+				4429C1D3A602419409C6BF61 /* ActionUISwiftAdapter */,
+			);
+			productName = ArtGallery_macOS;
+			productReference = B8F818D29A57AD5B47843DB6 /* ArtGallery.app */;
+			productType = "com.apple.product-type.application";
+		};
+		FCD20D0113BA33301D69D2D4 /* ArtGalleryUITests_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E879B80A9C5B1F6E6230C252 /* Build configuration list for PBXNativeTarget "ArtGalleryUITests_iOS" */;
+			buildPhases = (
+				F61093686F24316F1D700363 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E6F2691666C33650A804A46F /* PBXTargetDependency */,
+			);
+			name = ArtGalleryUITests_iOS;
+			packageProductDependencies = (
+			);
+			productName = ArtGalleryUITests_iOS;
+			productReference = EE3903F10AF478098A903A21 /* ArtGalleryUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		78B944EABBDEC00DEA17C998 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					FCD20D0113BA33301D69D2D4 = {
+						TestTargetID = 387A3806C2560920D0FE9061;
+					};
+				};
+			};
+			buildConfigurationList = 248364CA61B2C1B2EAE56004 /* Build configuration list for PBXProject "ArtGallery" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = D04698D214548AA1E07F7372;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				17C1F5060B5E773800CD8C84 /* XCLocalSwiftPackageReference "../../..//" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5EA2E524C91E047BAA0D49E5 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				387A3806C2560920D0FE9061 /* ArtGallery_iOS */,
+				9FC033C4696830A9A9C4C018 /* ArtGallery_macOS */,
+				FCD20D0113BA33301D69D2D4 /* ArtGalleryUITests_iOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		622C91CC4AD95D269FC01C1A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8B27A18FF387602AFDACE165 /* ArtGallery.json in Resources */,
+				E2D255DE0B0A6044BDF7CE43 /* PaintingNarrow.json in Resources */,
+				5D2959370C091C1F659328EE /* PaintingWide.json in Resources */,
+				B0B7146A17B0D4B955EE18EE /* WallNarrow.json in Resources */,
+				2BB98DBA6C9112E8C87D6881 /* WallWide.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DB7A024A329D9400B8DB44B1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D74E9231C858BF1860D968D0 /* ArtGallery.json in Resources */,
+				322C3B204FCC6E8B930D7A54 /* PaintingNarrow.json in Resources */,
+				8BD9AA2D866C090830AF9710 /* PaintingWide.json in Resources */,
+				C03B21E134128C113B416DC0 /* WallNarrow.json in Resources */,
+				0795A53838DC9BCA96B0BD9C /* WallWide.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		932055E82B5F74BC9529AA74 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0F027C0615C4496AA03DED17 /* ArtGalleryApp.swift in Sources */,
+				B3104A35CAC748BC8F0F462E /* Gallery.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D9258FB603EED9A95657AD21 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FAB7A5DB1E7177B04481CC37 /* ArtGalleryApp.swift in Sources */,
+				0983C38044C8A12555F72474 /* Gallery.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F61093686F24316F1D700363 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				601BC4B2223532C0FDCE28E0 /* ArtGalleryUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E6F2691666C33650A804A46F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 387A3806C2560920D0FE9061 /* ArtGallery_iOS */;
+			targetProxy = 6368B38B41E6D6B7BE23BD7F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1E95EDA73E859AF9331353EA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		21069FD558F5C5FA0326A0B5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ArtGalleryUITests;
+				PRODUCT_NAME = ArtGalleryUITests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ArtGallery_iOS;
+			};
+			name = Debug;
+		};
+		6448CF2F0DD91C2776E214C5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ArtGallery;
+				PRODUCT_NAME = ArtGallery;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		7D8C9656F176CF233376E721 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ArtGalleryUITests;
+				PRODUCT_NAME = ArtGalleryUITests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ArtGallery_iOS;
+			};
+			name = Release;
+		};
+		8AA5198A3EB1EDF67A3D5FD0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ArtGallery;
+				PRODUCT_NAME = ArtGallery;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		C0BAF3D6F26F4F344AA9F082 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ArtGallery;
+				PRODUCT_NAME = ArtGallery;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D7DBDAE42A3868F1DB160810 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.abracode.actionui.examples.ArtGallery;
+				PRODUCT_NAME = ArtGallery;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		EE346D1917BD9B3E8F3B2DA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		248364CA61B2C1B2EAE56004 /* Build configuration list for PBXProject "ArtGallery" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1E95EDA73E859AF9331353EA /* Debug */,
+				EE346D1917BD9B3E8F3B2DA6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4B4A385306F92DCD171B0EEA /* Build configuration list for PBXNativeTarget "ArtGallery_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0BAF3D6F26F4F344AA9F082 /* Debug */,
+				6448CF2F0DD91C2776E214C5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D962C3B694886648B6EE6359 /* Build configuration list for PBXNativeTarget "ArtGallery_macOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8AA5198A3EB1EDF67A3D5FD0 /* Debug */,
+				D7DBDAE42A3868F1DB160810 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E879B80A9C5B1F6E6230C252 /* Build configuration list for PBXNativeTarget "ArtGalleryUITests_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				21069FD558F5C5FA0326A0B5 /* Debug */,
+				7D8C9656F176CF233376E721 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		17C1F5060B5E773800CD8C84 /* XCLocalSwiftPackageReference "../../..//" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../..//";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		4429C1D3A602419409C6BF61 /* ActionUISwiftAdapter */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUISwiftAdapter;
+		};
+		5FDD082536A59867146631FA /* ActionUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUI;
+		};
+		9333C1C2066D190EC0A1EFA8 /* ActionUISwiftAdapter */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUISwiftAdapter;
+		};
+		EE33001A5CFE4D7577F03166 /* ActionUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 78B944EABBDEC00DEA17C998 /* Project object */;
+}

@@ -1,0 +1,192 @@
+{
+  "type": "NavigationStack",
+  "id": 1,
+  "content": {
+    "type": "ZStack",
+    "properties": {
+      "navigationTitle:macos": "Art Gallery",
+      "frame": {
+        "minWidth": 320,
+        "idealWidth": 1280,
+        "maxWidth": "infinity",
+        "minHeight": 320,
+        "idealHeight": 780,
+        "maxHeight": "infinity"
+      }
+    },
+    "children": [
+      {
+        "type": "LoadableView",
+        "id": 2,
+        "properties": {
+          "name": "WallNarrow.json",
+          "name:macos": "WallWide.json",
+          "viewDidLoadActionID": "wall.loaded"
+        }
+      },
+      {
+        "type": "ProgressView",
+        "id": 5,
+        "properties": {
+          "title": "Opening the gallery"
+        }
+      },
+      {
+        "type": "VStack",
+        "id": 6,
+        "properties": {
+          "spacing": 16,
+          "hidden": true,
+          "frame": {
+            "maxHeight": 320
+          }
+        },
+        "children": [
+          {
+            "type": "ContentUnavailableView",
+            "properties": {
+              "title": "The Gallery Is Closed",
+              "systemImage": "wifi.slash",
+              "description": "The paintings could not be loaded. Check the network connection."
+            }
+          },
+          {
+            "type": "Button",
+            "properties": {
+              "title": "Try Again",
+              "buttonStyle": "borderedProminent",
+              "actionID": "gallery.load"
+            }
+          }
+        ]
+      }
+    ],
+    "background": {
+      "type": "Canvas",
+      "properties": {
+        "coordinateMode": "normalized",
+        "ignoresSafeArea": true,
+        "backgroundColor": "background",
+        "operations": [
+          {
+            "type": "fill",
+            "path": {
+              "type": "rect",
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 1
+            },
+            "color": "#A58E6A66"
+          },
+          {
+            "type": "fill",
+            "path": {
+              "type": "rect",
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 1
+            },
+            "gradient": {
+              "type": "radial",
+              "center": [
+                0.5,
+                0.38
+              ],
+              "startRadius": 0,
+              "endRadius": 0.75,
+              "colors": [
+                "#FFF4DC70",
+                "#FFF4DC00"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "destinations": [
+    {
+      "type": "LoadableView",
+      "id": 3,
+      "properties": {
+        "name": "PaintingNarrow.json",
+        "name:macos": "PaintingWide.json",
+        "viewDidLoadActionID": "painting.loaded",
+        "navigationTitle:macos": "Art Gallery",
+        "toolbarTitleDisplayMode": "inline",
+        "frame": {
+          "maxWidth": "infinity",
+          "maxHeight": "infinity"
+        }
+      },
+      "background": {
+        "type": "Rectangle",
+        "properties": {
+          "foregroundStyle": "#141210",
+          "ignoresSafeArea": true
+        }
+      },
+      "toolbar": [
+        {
+          "type": "ToolbarItemGroup",
+          "properties": {
+            "placement": "primaryAction"
+          },
+          "children": [
+            {
+              "type": "Button",
+              "id": 30,
+              "properties": {
+                "title": "Previous",
+                "systemImage": "chevron.left",
+                "actionID": "painting.previous",
+                "help": "Previous",
+                "keyboardShortcut": {
+                  "key": "leftArrow",
+                  "modifiers": []
+                }
+              }
+            },
+            {
+              "type": "Button",
+              "id": 31,
+              "properties": {
+                "title": "Next",
+                "systemImage": "chevron.right",
+                "actionID": "painting.next",
+                "help": "Next",
+                "keyboardShortcut": {
+                  "key": "rightArrow",
+                  "modifiers": []
+                }
+              }
+            },
+            {
+              "type": "Button",
+              "id": 32,
+              "properties": {
+                "title": "Slideshow",
+                "systemImage": "play.fill",
+                "actionID": "painting.slideshow",
+                "help": "Slideshow",
+                "keyboardShortcut": {
+                  "key": "space",
+                  "modifiers": []
+                }
+              }
+            },
+            {
+              "type": "ShareLink",
+              "id": 33,
+              "properties": {
+                "item": "https://www.artic.edu"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# Xcode user-specific state (the generated .xcodeproj itself IS committed)
+apple/*.xcodeproj/xcuserdata/
+apple/*.xcodeproj/project.xcworkspace/xcuserdata/
