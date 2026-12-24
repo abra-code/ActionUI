@@ -75,6 +75,11 @@ final class ViewModelExtras {
     // here). Not observed: writing it from a view body triggers no update, and it dies with
     // the view model when the element is removed.
     var elementCache: AnyObject?
+    // For an element in an AdaptiveView's layouts (see LayoutPlacement).
+    var placement: LayoutPlacement?
+    // An AdaptiveView's: the layout it shows, by its place in "layouts"; nil before the first size.
+    // Not observed: WindowModel.useLayout sets the value with it, which is.
+    var layoutInUse: Int?
 }
 
 // Public as a type so it can appear in the public ActionUIViewConstruction signatures that
@@ -96,6 +101,7 @@ public final class ViewModel: Observable {
         get { track(\.value); return storedValue }
         set {
             registrar.withMutation(of: self, keyPath: \.value) { storedValue = newValue }
+            extras?.placement?.valueIsFromJSON = false
             valueObservers?.notify(newValue)
         }
     }
@@ -217,6 +223,17 @@ public final class ViewModel: Observable {
         set { requireExtras.elementCache = newValue }
     }
 
+    // Where the element is in an AdaptiveView's layouts; nil for an element in none. See ViewModelExtras.
+    var placement: LayoutPlacement? {
+        get { extras?.placement }
+        set { requireExtras.placement = newValue }
+    }
+
+    var layoutInUse: Int? {
+        get { extras?.layoutInUse }
+        set { requireExtras.layoutInUse = newValue }
+    }
+
     init() {
         self.storedStates = [:]
         self.storedProperties = [:]
@@ -227,6 +244,18 @@ public final class ViewModel: Observable {
     func seedProperties(_ properties: [String: Any]) {
         self.properties = properties
         hasProperties = true
+    }
+
+    // Describes the element as another layout of an AdaptiveView has it (WindowModel.useLayout), without
+    // notifying anyone: the views made from this model so far are those of the layout that goes, and must
+    // not render once more with what the next one gives.
+    func redescribe(as other: ViewModel, properties: [String: Any], dynamicSubviews: [String: Any]?, takingValue: Bool) {
+        elementType = other.elementType
+        storedProperties = properties
+        storedDynamicSubviews = dynamicSubviews
+        if takingValue {
+            storedValue = other.storedValue
+        }
     }
 
     // Reads every tracked property but hasProperties (seedProperties writes properties with it), so

@@ -8,6 +8,7 @@ import SwiftUI
 
 extension ActionUIRegistry {
     static let builtInSwiftUIRenderers: [String: any ActionUISwiftUIRenderer.Type] = [
+        "AdaptiveView": AdaptiveView.self,
         "AsyncImage": AsyncImage.self,
         "Button": Button.self,
         "Canvas": Canvas.self,

@@ -27,7 +27,7 @@ Every node in the tree follows this shape:
 | Field | Type | Notes |
 |-------|------|-------|
 | `type` | string | **Required.** Element type, PascalCase, case-sensitive. |
-| `id` | integer | Optional. Positive, unique across the whole ActionUI JSON of a window. Give one to every element the app reads, updates or handles events from. |
+| `id` | integer | Optional. Positive, unique across the whole ActionUI JSON of a window (an `AdaptiveView` may repeat an id in several of its layouts). Give one to every element the app reads, updates or handles events from. |
 | `properties` | object | The element's own properties plus the universal View properties. |
 | structural keys | array/object | Outside `properties`: `children`, `content`, `template`, `destination(s)`, `rows`, `sidebar`/`detail`, and the subview keys (`toolbar`, `sheet`, ...). |
 

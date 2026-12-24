@@ -1,0 +1,35 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "children": [
+    {"type": "AdaptiveView", "id": 2},
+    {"type": "AdaptiveView", "id": 3, "layouts": []},
+    {"type": "AdaptiveView", "id": 4, "layouts": {"name": "one"}},
+    {"type": "AdaptiveView", "id": 5, "properties": {"layouts": []}, "layouts": [
+      "wide",
+      {"name": "a", "content": {"type": "Text", "id": 1}},
+      {"name": "a", "when": {"minWidth": "600", "maxwidth": 3, "orientation": "sideways"}, "content": {"type": "Text", "id": 10}},
+      {"name": "", "when": [{"minHeight": true}, 7, {"orientation": 1, "width": 2}], "content": {"type": "Toggle", "id": 10}},
+      {"when": "wide", "content": [{"type": "Text"}]},
+      {"name": 3, "content": {"type": "Blorp"}, "extra": 1},
+      {"name": "twice", "when": {}, "content": {"type": "HStack", "children": [{"type": "Text", "id": 11}, {"type": "Text", "id": 11}]}},
+      {"name": "variants", "when:ios": {"minWidth": 5}, "content:ios": {"type": "Slider", "id": 12}, "content:macos": {"type": "TextField", "id": 12}, "content:foo": {"type": "Text"}},
+      {"name:linux": "linux", "content": {"type": "TabView", "id": 12, "children": []}}
+    ]},
+    {"type": "Text", "id": 11, "properties": {"text": "an id used in a layout before"}},
+    {"type": "AdaptiveView", "layouts:ios": [{"name": "x", "content": {"type": "Text", "id": 30}}],
+     "layouts:macos": [{"name": "x", "content": {"type": "Text", "id": 30}}]},
+    {"type": "List", "id": 40, "template": {"type": "AdaptiveView", "layouts": [{"name": "x", "content": {"type": "Text", "properties": {"text": "$1"}}}]}},
+    {"type": "AdaptiveView", "id": 50, "layouts": [
+      {"name": "outer", "when": {"minWidth": 5}, "content": {"type": "AdaptiveView", "id": 51, "layouts": [
+        {"name": "inner", "when": {"minHeight": 5}, "content": {"type": "Text", "id": 52}},
+        {"name": "inner2", "content": {"type": "Picker", "id": 52, "properties": {"options": ["a"]}}}
+      ]}},
+      {"name": "other", "content": {"type": "Slider", "id": 52, "properties": {"value": 0.5}}}
+    ]},
+    {"type": "AdaptiveView", "id": 60, "layouts": [
+      {"name": "variants", "when": {"minWidth": 5}, "content": {"type": "VStack", "id": 61, "children:macos": [{"type": "Toggle", "id": 62}], "children:ios": [{"type": "Text", "id": 62}]}},
+      {"name": "other", "content": {"type": "Text", "id": 62}}
+    ]}
+  ]
+}

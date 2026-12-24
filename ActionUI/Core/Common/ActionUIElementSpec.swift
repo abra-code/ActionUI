@@ -46,10 +46,14 @@ public protocol ActionUIElementSpec {
     // language adapters): the remote bridge refuses to set them for a peer. For a state that
     // decides what the host runs or connects to (Chat's "config"). Default: none.
     static var hostOnlyStates: Set<String> { get }
+    // Whether the element alone sets its value, to report something (AdaptiveView: the layout shown):
+    // setElementValue then does nothing but log a warning. Default: false.
+    static var valueIsReadOnly: Bool { get }
 }
 
 extension ActionUIElementSpec {
     public static var didSetProperty: ((String, ViewModel, any ActionUILogger) -> Void)? { nil }
     public static var handledBaseModifiers: Set<String> { [] }
     public static var hostOnlyStates: Set<String> { [] }
+    public static var valueIsReadOnly: Bool { false }
 }

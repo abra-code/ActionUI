@@ -1,6 +1,6 @@
 # Format parity cases
 
-Cases every renderer checks, so a document reads the same on every platform: Stepper's `labelFormat` (below) and Link's `url` (`link-url-cases.json`, at the end).
+Cases every renderer checks, so a document reads the same on every platform: Stepper's `labelFormat` (below), Link's `url` (`link-url-cases.json`) and the layout an AdaptiveView shows for a size (`adaptive-layout-cases.json`).
 
 Stepper's `labelFormat` ("Quantity: %.0f") shows the same text on every platform. `labelformat-cases.json` checks it with examples: each case is a format, a value and the text every renderer must show, or `null` where the format is refused (and the plain value is shown instead).
 
@@ -38,3 +38,9 @@ Recording takes the expected kinds from URL(string:) on a Mac (a new case can ha
 ```
 ACTIONUI_FORMAT_RECORD=1 swift test --filter LinkParityTests
 ```
+
+## Layouts by size
+
+`adaptive-layout-cases.json` holds an AdaptiveView's `layouts` and, for each size, the name of the layout it must show. Written by hand: nothing is recorded.
+
+- Apple and Linux: `ActionUITests/Core/AdaptiveLayoutTests.swift`.

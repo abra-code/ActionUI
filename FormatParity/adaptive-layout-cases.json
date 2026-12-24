@@ -1,0 +1,106 @@
+{
+  "cases": [
+    {
+      "note": "Art Gallery's wall",
+      "layouts": [
+        { "name": "wide", "when": [{ "minWidth": 480, "orientation": "landscape" }, { "minWidth": 600 }] },
+        { "name": "narrow" }
+      ],
+      "sizes": [
+        { "width": 393, "height": 700, "expected": "narrow" },
+        { "width": 480, "height": 320, "expected": "wide" },
+        { "width": 479.5, "height": 320, "expected": "narrow" },
+        { "width": 599, "height": 600, "expected": "narrow" },
+        { "width": 599, "height": 598, "expected": "wide" },
+        { "width": 600, "height": 900, "expected": "wide" },
+        { "width": 852, "height": 340, "expected": "wide" }
+      ]
+    },
+    {
+      "note": "one condition, not in an array",
+      "layouts": [
+        { "name": "side", "when": { "minWidth": 480, "orientation": "landscape" } },
+        { "name": "upright" }
+      ],
+      "sizes": [
+        { "width": 820, "height": 1100, "expected": "upright" },
+        { "width": 1100, "height": 740, "expected": "side" },
+        { "width": 400, "height": 300, "expected": "upright" }
+      ]
+    },
+    {
+      "note": "a limit counts as inside, and the first match wins",
+      "layouts": [
+        { "name": "small", "when": { "maxWidth": 400, "maxHeight": 400 } },
+        { "name": "tall", "when": { "minHeight": 400 } },
+        { "name": "rest" }
+      ],
+      "sizes": [
+        { "width": 400, "height": 400, "expected": "small" },
+        { "width": 400.5, "height": 400, "expected": "tall" },
+        { "width": 400.5, "height": 399, "expected": "rest" }
+      ]
+    },
+    {
+      "note": "a square is portrait",
+      "layouts": [
+        { "name": "landscape", "when": { "orientation": "landscape" } },
+        { "name": "portrait", "when": { "orientation": "portrait" } }
+      ],
+      "sizes": [
+        { "width": 500, "height": 500, "expected": "portrait" },
+        { "width": 501, "height": 500, "expected": "landscape" },
+        { "width": 499, "height": 500, "expected": "portrait" }
+      ]
+    },
+    {
+      "note": "nothing matches: the last one, whatever its conditions",
+      "layouts": [
+        { "name": "wide", "when": { "minWidth": 900 } },
+        { "name": "medium", "when": { "minWidth": 600 } }
+      ],
+      "sizes": [
+        { "width": 1000, "height": 500, "expected": "wide" },
+        { "width": 700, "height": 500, "expected": "medium" },
+        { "width": 300, "height": 500, "expected": "medium" }
+      ]
+    },
+    {
+      "note": "a layout without conditions matches before those after it",
+      "layouts": [
+        { "name": "always" },
+        { "name": "never", "when": { "minWidth": 100 } }
+      ],
+      "sizes": [
+        { "width": 500, "height": 500, "expected": "always" }
+      ]
+    },
+    {
+      "note": "a condition with something unknown or a wrong value never holds; the others in the list do",
+      "layouts": [
+        { "name": "typo", "when": { "minwidth": 100 } },
+        { "name": "text", "when": { "minWidth": "100" } },
+        { "name": "boolean", "when": { "minWidth": true } },
+        { "name": "square", "when": { "orientation": "square" } },
+        { "name": "words", "when": "wide" },
+        { "name": "none", "when": [] },
+        { "name": "one good", "when": [{ "hinge": "open" }, { "minWidth": 300 }] },
+        { "name": "rest" }
+      ],
+      "sizes": [
+        { "width": 500, "height": 400, "expected": "one good" },
+        { "width": 200, "height": 100, "expected": "rest" }
+      ]
+    },
+    {
+      "note": "an empty condition asks for nothing",
+      "layouts": [
+        { "name": "empty", "when": {} },
+        { "name": "rest" }
+      ],
+      "sizes": [
+        { "width": 10, "height": 10, "expected": "empty" }
+      ]
+    }
+  ]
+}

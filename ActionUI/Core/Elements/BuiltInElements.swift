@@ -13,6 +13,7 @@ import Foundation
 
 extension ActionUIRegistry {
     static let builtInSpecs: [(name: String, type: any ActionUIElementSpec.Type)] = [
+        ("AdaptiveView", AdaptiveView.self),
         ("AsyncImage", AsyncImage.self),
         ("Button", Button.self),
         ("Canvas", Canvas.self),

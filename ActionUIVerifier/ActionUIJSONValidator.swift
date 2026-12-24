@@ -457,6 +457,21 @@ public struct ActionUIJSONValidator: Sendable {
             allowedTop.formUnion(keys)
             subviewKeys.formUnion(keys)
         }
+        // Keys whose value is a list of alternatives, each holding an element: AdaptiveView's layouts.
+        var alternatives: [String: [String: JSONValue]] = [:]
+        for schema in typeSchemas {
+            for key in schema["topLevelKeys"]?.stringArray ?? [] {
+                if let spec = schema[key]?.object, spec["alternatives"]?.bool == true {
+                    alternatives[key] = spec
+                }
+            }
+        }
+        for key in alternatives.keys.sorted() where expanded[key] == nil {
+            issues.append(.init(severity: .error, path: path, message: "required key '\(key)' is missing"))
+        }
+        if inTemplate, !alternatives.isEmpty {
+            issues.append(.init(severity: .warning, path: path, message: "\(typeLabel) shows nothing in a template"))
+        }
         for base in expanded.keys.sorted() where !allowedTop.contains(base) {
             issues.append(.init(severity: .warning, path: path, message: "unexpected top-level key '\(base)' for \(typeLabel)"))
         }
@@ -489,7 +504,7 @@ public struct ActionUIJSONValidator: Sendable {
                 for (suffix, value) in variants {
                     let childPath = "\(path)\(separator)\(Platforms.label(key, suffix))"
                     issues += validateSubview(value, path: childPath, seenIDs: &seenIDs,
-                                              inTemplate: inTemplate || key == "template")
+                                              inTemplate: inTemplate || key == "template", alternatives: alternatives[key])
                 }
                 continue
             }
@@ -498,7 +513,7 @@ public struct ActionUIJSONValidator: Sendable {
                 let childPath = "\(path)\(separator)\(Platforms.label(key, suffix))"
                 var variantIDs = idsBefore
                 issues += validateSubview(value, path: childPath, seenIDs: &variantIDs,
-                                          inTemplate: inTemplate || key == "template")
+                                          inTemplate: inTemplate || key == "template", alternatives: alternatives[key])
                 seenIDs.formUnion(variantIDs)
             }
         }
@@ -525,7 +540,10 @@ public struct ActionUIJSONValidator: Sendable {
     }
 
     private func validateSubview(_ value: JSONValue, path: String, seenIDs: inout Set<Int>,
-                                 inTemplate: Bool) -> [ValidationIssue] {
+                                 inTemplate: Bool, alternatives: [String: JSONValue]?) -> [ValidationIssue] {
+        if let alternatives {
+            return validateAlternatives(value, spec: alternatives, path: path, seenIDs: &seenIDs, inTemplate: inTemplate)
+        }
         var issues: [ValidationIssue] = []
         switch value {
         case .array(let items):
@@ -554,6 +572,107 @@ public struct ActionUIJSONValidator: Sendable {
             break
         }
         return issues
+    }
+
+    /// AdaptiveView's layouts: objects with a name, conditions and one element each. Only one layout is
+    /// shown at a time, so an id may be in several of them: it is then one element, whose types must not
+    /// have values of different kinds.
+    private func validateAlternatives(_ value: JSONValue, spec: [String: JSONValue], path: String,
+                                      seenIDs: inout Set<Int>, inTemplate: Bool) -> [ValidationIssue] {
+        guard let items = value.array, !items.isEmpty else {
+            return [.init(severity: .error, path: path, message: "must be an array of at least one layout")]
+        }
+        var issues: [ValidationIssue] = []
+        let idsBefore = seenIDs
+        var allIDs = seenIDs
+        var names: Set<String> = []
+        var typeByID: [Int: String] = [:]
+        let conditionSpec = spec["properties"]?["when"]?.object ?? [:]
+        for (index, item) in items.enumerated() {
+            let itemPath = "\(path)[\(index)]"
+            guard var layout = item.object else {
+                issues.append(.init(severity: .error, path: itemPath, message: "layout must be an object"))
+                continue
+            }
+            if let target = targetPlatform {
+                issues += expandSuffixed(layout, path: itemPath).warnings
+                layout = selected(layout, for: target)
+            }
+            // Platform variants of "content" never survive together either: each is checked against
+            // the ids outside the layouts only.
+            issues += Self.validateObject(layout, spec: spec, path: itemPath) { node, nodePath in
+                var ids = idsBefore
+                let found = self.validate(node: node, path: nodePath, seenIDs: &ids, isRoot: false, inTemplate: inTemplate)
+                allIDs.formUnion(ids)
+                return found
+            }
+            for key in layout.keys.sorted() where Platforms.split(key).base == "when" {
+                for (position, condition) in (layout[key]?.array ?? []).enumerated() {
+                    if let condition = condition.object {
+                        issues += Self.validateObject(condition, spec: conditionSpec, path: "\(itemPath).\(key)[\(position)]", element: nil)
+                    }
+                }
+            }
+            if let name = layout["name"]?.string {
+                if name.isEmpty {
+                    issues.append(.init(severity: .error, path: "\(itemPath).name", message: "a layout's name must not be empty"))
+                } else if !names.insert(name).inserted {
+                    issues.append(.init(severity: .error, path: "\(itemPath).name", message: "duplicate layout name '\(name)'"))
+                }
+            }
+            if index < items.count - 1, !layout.keys.contains(where: { Platforms.split($0).base == "when" }) {
+                issues.append(.init(severity: .warning, path: itemPath, message:
+                    "a layout without 'when' is for every size: the layouts after it are never shown"))
+            }
+            var types: [Int: String] = [:]
+            collectTypes(in: layout["content"] ?? .null, into: &types)
+            for (id, type) in types.sorted(by: { $0.key < $1.key }) {
+                guard let other = typeByID[id] else {
+                    typeByID[id] = type
+                    continue
+                }
+                if let kinds = valueKinds(of: type), let otherKinds = valueKinds(of: other), kinds != otherKinds {
+                    issues.append(.init(severity: .error, path: "\(itemPath).content", message:
+                        "id \(id) is a \(type) here and a \(other) in another layout: their values differ in kind, so they cannot share an id"))
+                }
+            }
+        }
+        seenIDs = allIDs
+        return issues
+    }
+
+    /// The keys that survive on `platform`, without their suffixes.
+    private func selected(_ object: [String: JSONValue], for platform: String) -> [String: JSONValue] {
+        expandSuffixed(object, path: "").expanded.compactMapValues { Platforms.select($0, for: platform)?.value }
+    }
+
+    /// The type of each element with an id in `value` and below. Without a target platform, ids and types
+    /// given per platform are left out.
+    private func collectTypes(in value: JSONValue, into types: inout [Int: String]) {
+        switch value {
+        case .array(let items):
+            for item in items {
+                collectTypes(in: item, into: &types)
+            }
+        case .object(var node):
+            if let target = targetPlatform {
+                node = selected(node, for: target)
+            }
+            if case .int(let id)? = node["id"], id > 0, let type = node["type"]?.string {
+                types[id] = type
+            }
+            // In order, as Python walks it: a later find of an id wins.
+            for key in node.keys.sorted() where !["properties", "template"].contains(Platforms.split(key).base) {
+                collectTypes(in: node[key] ?? .null, into: &types)
+            }
+        default:
+            break
+        }
+    }
+
+    /// The JSON types of an element type's value. nil: it has none.
+    private func valueKinds(of type: String) -> [String]? {
+        schemas.schema(type)?["observable"]?["value"]?["types"]?.stringArray
     }
 
     private func validateProperties(_ properties: [String: JSONValue], own: [String: JSONValue],

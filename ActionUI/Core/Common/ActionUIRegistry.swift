@@ -100,6 +100,10 @@ public class ActionUIRegistry {
         specs[type]?.hostOnlyStates ?? []
     }
 
+    func isValueReadOnly(forElementType type: String) -> Bool {
+        specs[type]?.valueIsReadOnly ?? false
+    }
+
     func getInitialStates(forElementType type: String, model: ViewModel) -> [String: Any] {
         if let constructionType = specs[type] {
             return constructionType.initialStates(model)

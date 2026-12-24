@@ -1,0 +1,43 @@
+{
+  "type": "AdaptiveView",
+  "id": 1,
+  "properties": { "padding": "default" },
+  "layouts": [
+    {
+      "name": "wide",
+      "when": [
+        { "minWidth": 480, "orientation": "landscape" },
+        { "minWidth": 600 }
+      ],
+      "content": {
+        "type": "HStack",
+        "properties": { "spacing": 24 },
+        "children": [
+          { "type": "Image", "properties": { "systemName": "photo.artframe", "font": { "size": 120 }, "foregroundStyle": "brown" } },
+          {
+            "type": "VStack",
+            "properties": { "alignment": "leading", "spacing": 12 },
+            "children": [
+              { "type": "Text", "properties": { "text": "Side by side", "font": "title" } },
+              { "type": "Text", "properties": { "text": "Make the window narrow, or turn the phone upright." } },
+              { "type": "TextField", "id": 10, "properties": { "prompt": "Type here, then resize", "frame": { "width": 240 } } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "narrow",
+      "content": {
+        "type": "VStack",
+        "properties": { "spacing": 12 },
+        "children": [
+          { "type": "Image", "properties": { "systemName": "photo.artframe", "font": { "size": 80 }, "foregroundStyle": "brown" } },
+          { "type": "Text", "properties": { "text": "One below the other", "font": "title2" } },
+          { "type": "Text", "properties": { "text": "Make the window wide, or turn the phone on its side.", "multilineTextAlignment": "center" } },
+          { "type": "TextField", "id": 10, "properties": { "prompt": "Type here, then resize" } }
+        ]
+      }
+    }
+  ]
+}

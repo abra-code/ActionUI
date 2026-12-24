@@ -11,7 +11,7 @@ import XCTest
 final class ActionUIRegistryTablesTests: XCTestCase {
     /// The names registered before the registry had two tables.
     private let builtInNames: Set<String> = [
-        "AsyncImage", "Button", "Canvas", "Capsule", "Chart", "Circle", "Color", "ColorPicker",
+        "AdaptiveView", "AsyncImage", "Button", "Canvas", "Capsule", "Chart", "Circle", "Color", "ColorPicker",
         "ContentUnavailableView", "ControlGroup", "DatePicker", "DisclosureGroup", "Divider",
         "Ellipse", "EmptyView", "Form", "Gauge", "GeometryReader", "Grid", "Group", "GroupBox",
         "HSplitView", "HStack", "Image", "Label", "LabeledContent", "LazyHGrid", "LazyHStack",
@@ -34,7 +34,7 @@ final class ActionUIRegistryTablesTests: XCTestCase {
     }
 
     func testTheSpecTableHoldsExactlyTheBuiltInNames() {
-        XCTAssertEqual(builtInNames.count, 65)
+        XCTAssertEqual(builtInNames.count, 66)
         XCTAssertEqual(Set(ActionUIRegistry.shared.specs.keys), builtInNames)
     }
 

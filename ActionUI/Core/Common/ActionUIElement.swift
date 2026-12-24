@@ -30,6 +30,7 @@
    "popover": {          // Optional: Single child view for popover content (attachable to any view). Note: Handled as a top-level key in JSON but stored in subviews["popover"]
      "type": "Text", "properties": { "text": "Popover content" }
    },
+   "layouts": [],        // Optional: Array of { "name", "when", "content" }, the arrangements an AdaptiveView chooses from (AdaptiveLayout). Note: Handled as a top-level key in JSON but stored in subviews["layouts"]
    "destinations": []    // Optional: Array of destination elements to switch on their id in NavigationStack & NavigationSplitView detail pane. Note: Handled as a top-level key in JSON but stored in subviews["destinations"]
    "commands": [],       // Optional: Array of command elements. Note: Handled as a top-level key in JSON but stored in subviews["commands"]
  }
@@ -50,7 +51,7 @@ public protocol ActionUIElementBase: Identifiable, Codable, Sendable {
     var id: Int { get }
     var type: String { get }
     var properties: [String: Any] { get }
-    var subviews: [String: Any]? { get } // optional dictionary with "children", "rows", "content", "destination", "sidebar", "detail", "label", "popover", "destinations", "toolbar", "persistentToolbar", "overlay", "background"
+    var subviews: [String: Any]? { get } // optional dictionary with "children", "rows", "content", "destination", "sidebar", "detail", "label", "popover", "destinations", "toolbar", "persistentToolbar", "overlay", "background", "layouts"
 }
 
 // An element type is an ActionUIElementSpec (Core/Common/ActionUIElementSpec.swift) and, on Apple,
@@ -110,7 +111,7 @@ public struct ActionUIElement: ActionUIElementBase, @unchecked Sendable {
 
     // Codable conformance for encoding
     enum ElementCodingKeys: String, CodingKey {
-        case id, type, properties, children, rows, content, destination, sidebar, detail, label, popover, commands, destinations, template, sheet, fullScreenCover, toolbar, persistentToolbar, overlay, background, contextMenu, contextMenuPreview, swipeActions, safeAreaInset
+        case id, type, properties, children, rows, content, destination, sidebar, detail, label, popover, commands, destinations, template, sheet, fullScreenCover, toolbar, persistentToolbar, overlay, background, contextMenu, contextMenuPreview, swipeActions, safeAreaInset, layouts
     }
     
     public init(from decoder: Decoder) throws {
@@ -174,6 +175,12 @@ public struct ActionUIElement: ActionUIElementBase, @unchecked Sendable {
                 if subviews == nil { subviews = [:] }
                 subviews!["commands"] = commandsArray
             }
+        }
+
+        // Only an AdaptiveView's: "layouts" of another element type (an add-on's) is its own.
+        if type == "AdaptiveView", let layouts = try container.decodeIfPresent([AdaptiveLayout].self, forKey: .layouts) {
+            if subviews == nil { subviews = [:] }
+            subviews![ActionUISubviewContainers.layoutsKey] = layouts
         }
     }
     
@@ -240,6 +247,10 @@ public struct ActionUIElement: ActionUIElementBase, @unchecked Sendable {
         } else {
             try container.encodeNil(forKey: .commands)
         }
+
+        if let layouts = subviews[ActionUISubviewContainers.layoutsKey] as? [AdaptiveLayout] {
+            try container.encode(layouts, forKey: .layouts)
+        }
     }
     
     // Initializes a ActionUIElement from a dictionary (e.g., parsed JSON)
@@ -296,6 +307,14 @@ public struct ActionUIElement: ActionUIElementBase, @unchecked Sendable {
         if commands != nil {
             if subviews == nil { subviews = [:] }
             subviews!["commands"] = commands
+        }
+
+        if type == "AdaptiveView", let layoutDicts = dictionary["layouts"] as? [[String: Any]] {
+            if subviews == nil { subviews = [:] }
+            subviews![ActionUISubviewContainers.layoutsKey] = try layoutDicts.map { layout in
+                let content = try (layout["content"] as? [String: Any]).flatMap { try ElementSlot.element(from: $0, logger: logger) }
+                return AdaptiveLayout(name: layout["name"], when: layout["when"], content: content, logger: logger)
+            }
         }
 
         self.init(id: id, type: type, properties: properties, subviews: subviews)
@@ -410,7 +429,7 @@ extension ActionUIElement: Equatable {
         let comparableKeys = ActionUISubviewContainers.arrayKeys
             + [ActionUISubviewContainers.rowsKey]
             + ActionUISubviewContainers.singleKeys
-            + ["template"]
+            + [ActionUISubviewContainers.layoutsKey, "template"]
         for key in comparableKeys {
             let lhsValue = lhsSubviews[key]
             let rhsValue = rhsSubviews[key]
@@ -430,6 +449,10 @@ extension ActionUIElement: Equatable {
                 }
             case (let lhsChild as ActionUIElement, let rhsChild as ActionUIElement):
                 guard lhsChild == rhsChild else {
+                    return false
+                }
+            case (let lhsLayouts as [AdaptiveLayout], let rhsLayouts as [AdaptiveLayout]):
+                guard lhsLayouts == rhsLayouts else {
                     return false
                 }
             case (nil, _), (_, nil):
@@ -461,13 +484,18 @@ enum ActionUISubviewContainers {
     static let singleKeys = ["content", "destination", "sidebar", "detail", "label",
                              "popover", "sheet", "fullScreenCover", "overlay", "background",
                              "contextMenuPreview", "safeAreaInset"]
+    /// Container key holding an AdaptiveView's layouts ([AdaptiveLayout]), each with a child element.
+    static let layoutsKey = "layouts"
 }
 
 extension ActionUIElementBase {
     // All direct child elements across every named container, in a stable order.
     // The one traversal shared by all descendant walks — see ActionUISubviewContainers.
     // `template` is excluded by design (stateless blueprint).
-    var childElements: [any ActionUIElementBase] {
+    var childElements: [any ActionUIElementBase] { childElements(layouts: true) }
+
+    // `layouts`: whether those in an AdaptiveView's layouts, which may have ids in common, are among them.
+    func childElements(layouts includesLayouts: Bool) -> [any ActionUIElementBase] {
         guard let subviews, !subviews.isEmpty else { return [] }
         var result: [any ActionUIElementBase] = []
         for key in ActionUISubviewContainers.arrayKeys {
@@ -482,6 +510,9 @@ extension ActionUIElementBase {
             if let child = subviews[key] as? any ActionUIElementBase {
                 result.append(child)
             }
+        }
+        if includesLayouts, let layouts = subviews[ActionUISubviewContainers.layoutsKey] as? [AdaptiveLayout] {
+            result.append(contentsOf: layouts.compactMap(\.content))
         }
         return result
     }

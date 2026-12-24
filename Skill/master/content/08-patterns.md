@@ -14,6 +14,19 @@ Put `minWidth`/`minHeight` and `idealWidth`/`idealHeight` on the root view's `fr
 "frame": { "minWidth": 720, "minHeight": 480, "idealWidth": 860, "idealHeight": 600 }
 ```
 
+### One layout for wide, another for narrow
+
+`AdaptiveView` shows the first layout whose `when` holds for the space it is given, else the last one: a resized window, a turned phone. Do not choose layouts by platform. It fills the space, so put it at the root or in place of a pane, with any `ScrollView` inside the layouts. The same id in two layouts is one element, so the app fills it once. Its value is the name of the layout shown. Apple platforms only so far.
+
+```json
+{ "type": "AdaptiveView", "layouts": [
+  { "name": "wide", "when": [{ "minWidth": 480, "orientation": "landscape" }, { "minWidth": 600 }],
+    "content": { "type": "HStack", "children": [ { "type": "Image", "id": 20 }, { "type": "Text", "id": 21 } ] } },
+  { "name": "narrow",
+    "content": { "type": "VStack", "children": [ { "type": "Image", "id": 20 }, { "type": "Text", "id": 21 } ] } }
+] }
+```
+
 ### Dialog buttons with Return and Escape
 
 `"modifiers": []` binds the bare key; without it the shortcut is Command-Return / Command-Escape.

@@ -31,7 +31,7 @@ Every node in the tree follows this shape:
 | Field | Type | Notes |
 |-------|------|-------|
 | `type` | string | **Required.** Element type, PascalCase, case-sensitive. |
-| `id` | integer | Optional. Positive, unique across the whole ActionUI JSON of a window. Give one to every element the app reads, updates or handles events from. |
+| `id` | integer | Optional. Positive, unique across the whole ActionUI JSON of a window (an `AdaptiveView` may repeat an id in several of its layouts). Give one to every element the app reads, updates or handles events from. |
 | `properties` | object | The element's own properties plus the universal View properties. |
 | structural keys | array/object | Outside `properties`: `children`, `content`, `template`, `destination(s)`, `rows`, `sidebar`/`detail`, and the subview keys (`toolbar`, `sheet`, ...). |
 
@@ -70,6 +70,7 @@ Every element takes the SwiftUI-named modifiers in `properties` (`padding`, `fra
 - **Colors**: a SwiftUI name (`red`, `primary`, `secondary`, `accentColor`, `background`, `background.secondary`, `fill`, `separator`, `windowBackground`, ...), hex `#RRGGBB[AA]`, or `"<color>.opacity(0.5)"`. UIKit names (`systemBackground`, `label`) do not work.
 - **`hidden`**: the view is invisible but still takes its space (SwiftUI `.hidden()`), on every platform. (Android and the web remove a hidden toolbar item instead.)
 - **`collapsed`**: the view is out of the layout: no space, no spacing, no row or cell. Its id still works, so set its value or properties at any time, and set `"collapsed": false` at run time to show it in its place. For a control that does not apply right now, prefer `"disabled": true` with a `help` saying why: the screen keeps its shape. Collapse what has no meaning then, such as an error with no text. In a `template` it may be `"$N"`.
+- **`help`**: a tooltip, and what a screen reader says after the view's name (after its `accessibilityHint`, when the view itself is `disabled`). iOS has no tooltips, and Android shows one only on a long press on a disabled view, so nothing needed on screen should be in `help` alone.
 - **`keyboardShortcut`**: `{key, modifiers}`. **Omitting `modifiers` means `["command"]`**: write `"modifiers": []` for a bare Return or Escape.
 
 ### Events: which key a control fires
@@ -121,13 +122,14 @@ Look for truncated or wrapping text, controls clipped at the window edge, overla
 
 ## Elements
 
-Element types are SwiftUI's: stacks (`VStack`, `HStack`, `ZStack`, `LazyVStack`, `LazyHStack`), `ScrollView`, `Grid`/`LazyVGrid`/`LazyHGrid`, `List`, `Form`, `Section`, `Table`, `GroupBox`, `DisclosureGroup`, `NavigationStack`, `NavigationSplitView`, `TabView`/`Tab`, `HSplitView`/`VSplitView`, `Group`, `GeometryReader`, `ScrollViewReader`, `NavigationLink`, controls (`Button`, `Toggle`, `Picker`, `Slider`, `Stepper`, `DatePicker`, `ColorPicker`, `TextField`, `SecureField`, `TextEditor`), display (`Text`, `Label`, `Image`, `AsyncImage`, `ProgressView`, `Gauge`, `Divider`, `Spacer`, shapes, `Canvas`, `Chart`, `Map`, `WebView`, `VideoPlayer`), and `Menu`, `ControlGroup`, `LabeledContent`, `Link`, `ShareLink`, `ContentUnavailableView`, `LoadableView`. The index is `docs/ActionUI-Elements.md`; each element's properties are in `docs/Schemas/<Type>.md`.
+Element types are SwiftUI's: stacks (`VStack`, `HStack`, `ZStack`, `LazyVStack`, `LazyHStack`), `ScrollView`, `Grid`/`LazyVGrid`/`LazyHGrid`, `List`, `Form`, `Section`, `Table`, `GroupBox`, `DisclosureGroup`, `NavigationStack`, `NavigationSplitView`, `TabView`/`Tab`, `HSplitView`/`VSplitView`, `Group`, `GeometryReader`, `AdaptiveView`, `ScrollViewReader`, `NavigationLink`, controls (`Button`, `Toggle`, `Picker`, `Slider`, `Stepper`, `DatePicker`, `ColorPicker`, `TextField`, `SecureField`, `TextEditor`), display (`Text`, `Label`, `Image`, `AsyncImage`, `ProgressView`, `Gauge`, `Divider`, `Spacer`, shapes, `Canvas`, `Chart`, `Map`, `WebView`, `VideoPlayer`), and `Menu`, `ControlGroup`, `LabeledContent`, `Link`, `ShareLink`, `ContentUnavailableView`, `LoadableView`. The index is `docs/ActionUI-Elements.md`; each element's properties are in `docs/Schemas/<Type>.md`.
 
 ### Where children go
 
 - `children` (array): stacks, `Group`, `GroupBox`, `List`, `Form`, `Section`, `DisclosureGroup`, `TabView` (of `Tab`), `Menu`, `ControlGroup`, `LabeledContent`, split views, `ToolbarItemGroup`.
 - `content` (one view): `ScrollView`, `ScrollViewReader`, `GeometryReader`, `Tab`, `ToolbarItem`, `NavigationStack` (plus `destinations`).
 - `NavigationSplitView`: `sidebar` and `detail` are both required; `content` is only the optional middle column.
+- `AdaptiveView`: `layouts`, an array of `{name, when, content}` objects (not elements).
 - `Grid`: `rows`, an array of rows, each an array of cell views.
 - `template` (List, Section, GroupBox, DisclosureGroup, stacks): one view repeated per data row, with `"$1"`, `"$2"` reading the row's columns.
 
@@ -166,6 +168,19 @@ Put `minWidth`/`minHeight` and `idealWidth`/`idealHeight` on the root view's `fr
 
 ```json
 "frame": { "minWidth": 720, "minHeight": 480, "idealWidth": 860, "idealHeight": 600 }
+```
+
+### One layout for wide, another for narrow
+
+`AdaptiveView` shows the first layout whose `when` holds for the space it is given, else the last one: a resized window, a turned phone. Do not choose layouts by platform. It fills the space, so put it at the root or in place of a pane, with any `ScrollView` inside the layouts. The same id in two layouts is one element, so the app fills it once. Its value is the name of the layout shown. Apple platforms only so far.
+
+```json
+{ "type": "AdaptiveView", "layouts": [
+  { "name": "wide", "when": [{ "minWidth": 480, "orientation": "landscape" }, { "minWidth": 600 }],
+    "content": { "type": "HStack", "children": [ { "type": "Image", "id": 20 }, { "type": "Text", "id": 21 } ] } },
+  { "name": "narrow",
+    "content": { "type": "VStack", "children": [ { "type": "Image", "id": 20 }, { "type": "Text", "id": 21 } ] } }
+] }
 ```
 
 ### Dialog buttons with Return and Escape

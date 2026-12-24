@@ -441,3 +441,51 @@ private func chart(_ marks: [JSONValue], forEach: Bool = true) -> JSONValue {
     let found = try errors(chart([["type": "PointMark", "x": day, "y": true]]))
     #expect(found == ["[ERROR] doc: properties.chart.content[0].content[0].y: value type 'boolean' (value: True) does not match any allowed form"])
 }
+
+// MARK: AdaptiveView's layouts
+
+private func adaptive(_ layouts: JSONValue) -> JSONValue {
+    ["type": "AdaptiveView", "id": 1, "layouts": layouts]
+}
+
+@Test func oneIDInTwoLayoutsIsOneElement() throws {
+    let wide: JSONValue = ["name": "wide", "when": [["minWidth": 480, "orientation": "landscape"], ["minWidth": 600]],
+                           "content": ["type": "LazyHStack", "id": 10]]
+    #expect(try issues(adaptive([wide, ["name": "narrow", "content": ["type": "LazyVStack", "id": 10]]])).isEmpty)
+    // Not when both have a value, of different kinds, and not twice in one layout or outside the layouts.
+    let text: JSONValue = ["name": "wide", "when": ["minWidth": 480], "content": ["type": "Text", "id": 10]]
+    #expect(try issues(adaptive([text, ["name": "narrow", "content": ["type": "Toggle", "id": 10]]])) == [
+        "[ERROR] doc: layouts[1].content: id 10 is a Toggle here and a Text in another layout: their values differ in kind, so they cannot share an id",
+    ])
+    let twice: JSONValue = ["type": "HStack", "children": [["type": "Text", "id": 10], ["type": "Text", "id": 10]]]
+    #expect(try issues(adaptive([["name": "a", "content": twice]])) == [
+        "[ERROR] doc: layouts[0].content.children[1]: duplicate 'id' 10 — IDs must be unique across the entire view tree",
+    ])
+    #expect(try errors(["type": "VStack", "children": [["type": "Text", "id": 10], adaptive([text])]]).count == 1)
+    #expect(try errors(["type": "VStack", "children": [adaptive([text]), ["type": "Text", "id": 10]]]).count == 1)
+}
+
+@Test func layoutsAreChecked() throws {
+    #expect(try issues(["type": "AdaptiveView"]) == ["[ERROR] doc: required key 'layouts' is missing"])
+    #expect(try issues(adaptive([])) == ["[ERROR] doc: layouts: must be an array of at least one layout"])
+    let found = try issues(adaptive([
+        ["name": "a", "content": ["type": "EmptyView"]],
+        ["name": "a", "when": ["minWidth": "600", "width": 3], "content": ["type": "EmptyView"]],
+        ["when": [["orientation": "sideways"], 7]],
+    ]))
+    #expect(found == [
+        "[WARNING] doc: layouts[0]: a layout without 'when' is for every size: the layouts after it are never shown",
+        "[ERROR] doc: layouts[1].name: duplicate layout name 'a'",
+        "[ERROR] doc: layouts[1].when.minWidth: expected number, got string",
+        "[WARNING] doc: layouts[1].when.width: unexpected key 'width' inside object",
+        "[ERROR] doc: layouts[2].content: required key 'content' is missing",
+        "[ERROR] doc: layouts[2].name: required key 'name' is missing",
+        "[WARNING] doc: layouts[2].when[0].orientation: 'sideways' is not a known value; expected one of: ['landscape', 'portrait']",
+        "[ERROR] doc: layouts[2].when[1]: expected object, got integer",
+    ])
+}
+
+@Test func anAdaptiveViewInATemplateShowsNothing() throws {
+    let list: JSONValue = ["type": "List", "template": ["type": "AdaptiveView", "layouts": [["name": "a", "content": ["type": "EmptyView"]]]]]
+    #expect(try issues(list) == ["[WARNING] doc: template: AdaptiveView shows nothing in a template"])
+}

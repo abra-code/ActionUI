@@ -894,5 +894,54 @@ class ChartSchemaTests(unittest.TestCase):
         self.assertEqual(paths, ["accessibilityHidden", "interpolationMethod", "lineWidth", "value"])
 
 
+class AdaptiveViewTests(unittest.TestCase):
+    """AdaptiveView's layouts: objects that hold an element, of which one is shown at a time."""
+
+    def _adaptive(self, *layouts):
+        return {"type": "AdaptiveView", "id": 1, "layouts": list(layouts)}
+
+    def _found(self, node):
+        return sorted(f"{i.severity} {i.path}: {i.message}" for i in _validate(node))
+
+    def test_one_id_in_two_layouts_is_one_element(self):
+        wide = {"name": "wide", "when": [{"minWidth": 480, "orientation": "landscape"}, {"minWidth": 600}],
+                "content": {"type": "LazyHStack", "id": 10}}
+        self.assertEqual(self._found(self._adaptive(
+            wide, {"name": "narrow", "content": {"type": "LazyVStack", "id": 10}})), [])
+        # Not when both have a value, of different kinds, and not twice in one layout or outside the layouts.
+        text = {"name": "wide", "when": {"minWidth": 480}, "content": {"type": "Text", "id": 10}}
+        found = self._found(self._adaptive(text, {"name": "narrow", "content": {"type": "Toggle", "id": 10}}))
+        self.assertEqual(len(found), 1)
+        self.assertIn("layouts[1].content: id 10 is a Toggle here and a Text in another layout", found[0])
+        twice = {"type": "HStack", "children": [{"type": "Text", "id": 10}, {"type": "Text", "id": 10}]}
+        self.assertIn("duplicate 'id' 10", "".join(self._found(self._adaptive({"name": "a", "content": twice}))))
+        outside = {"type": "Text", "id": 10}
+        for children in ([outside, self._adaptive(text)], [self._adaptive(text), outside]):
+            self.assertEqual(len(_errors(_validate({"type": "VStack", "children": children}))), 1)
+
+    def test_layouts_are_checked(self):
+        self.assertEqual(self._found({"type": "AdaptiveView"}), ["error test: required key 'layouts' is missing"])
+        self.assertEqual(self._found(self._adaptive()), ["error test: layouts: must be an array of at least one layout"])
+        self.assertEqual(self._found(self._adaptive(
+            {"name": "a", "content": {"type": "EmptyView"}},
+            {"name": "a", "when": {"minWidth": "600", "width": 3}, "content": {"type": "EmptyView"}},
+            {"when": [{"orientation": "sideways"}, 7]},
+        )), [
+            "error test: layouts[1].name: duplicate layout name 'a'",
+            "error test: layouts[1].when.minWidth: expected number, got string",
+            "error test: layouts[2].content: required key 'content' is missing",
+            "error test: layouts[2].name: required key 'name' is missing",
+            "error test: layouts[2].when[1]: expected object, got integer",
+            "warning test: layouts[0]: a layout without 'when' is for every size: the layouts after it are never shown",
+            "warning test: layouts[1].when.width: unexpected key 'width' inside object",
+            "warning test: layouts[2].when[0].orientation: 'sideways' is not a known value; expected one of: ['landscape', 'portrait']",
+        ])
+
+    def test_in_a_template_it_shows_nothing(self):
+        issues = self._found({"type": "List", "template": {
+            "type": "AdaptiveView", "layouts": [{"name": "a", "content": {"type": "EmptyView"}}]}})
+        self.assertEqual(issues, ["warning test: template: AdaptiveView shows nothing in a template"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

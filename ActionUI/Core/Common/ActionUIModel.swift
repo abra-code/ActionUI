@@ -389,6 +389,13 @@ public class ActionUIModel {
         return viewModel.value
     }
     
+    /// Whether the element's value is only for reading (ActionUIElementSpec.valueIsReadOnly), with a warning.
+    private func refusesValue(_ viewModel: ViewModel, viewID: Int) -> Bool {
+        guard ActionUIRegistry.shared.isValueReadOnly(forElementType: viewModel.elementType) else { return false }
+        logger.log("Not setting the value of viewID \(viewID): the value of \(viewModel.elementType) is read-only", .warning)
+        return true
+    }
+
     // Sets the value of a view, updating its state
     // For Table: Accepts [[String]], preserves all columns, pads rows for display if needed
     // For List: Accepts [String] or [[String]], converts [String] to [[String]] for consistency
@@ -399,6 +406,7 @@ public class ActionUIModel {
             logger.log("No view found for windowUUID: \(windowUUID), viewID: \(viewID)", .warning)
             return
         }
+        guard !refusesValue(viewModel, viewID: viewID) else { return }
         if let newRows = value as? [[String]] {
             viewModel.mutationToken &+= 1
             let oldRows = viewModel.states["content"] as? [[String]] ?? []
@@ -606,6 +614,7 @@ public class ActionUIModel {
             logger.log("No view found for windowUUID: \(windowUUID), viewID: \(viewID)", .warning)
             return false
         }
+        guard !refusesValue(viewModel, viewID: viewID) else { return false }
         let newValue: Any
         if let attributed = viewModel.value as? AttributedString {
             newValue = attributed + AttributedString(text)
@@ -1278,6 +1287,7 @@ public class ActionUIModel {
         viewModel.mutationToken &+= 1
         viewModel.properties[propertyName] = value
         ActionUIRegistry.shared.getDidSetProperty(forElementType: viewModel.elementType)?(propertyName, viewModel, logger)
+        viewModel.placement?.noteHostProperty(propertyName, viewModel.properties[propertyName])
         // The type only: a property can hold text a host would not print, a SecureField's included.
         logger.log("Set property '\(propertyName)' to a \(type(of: value)) for viewID: \(viewID)", .debug)
     }

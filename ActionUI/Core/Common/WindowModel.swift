@@ -41,7 +41,11 @@ final class WindowModel {
     /// Pending toasts waiting for the current one to dismiss (coalesces rapid posts; shown one at a time).
     @ObservationIgnored var toastQueue: [WindowToast] = []
     let windowUUID: String
-    private let logger: any ActionUILogger
+    let logger: any ActionUILogger
+    /// Whether an element may be in the tree more than once: two layouts of an AdaptiveView have one id
+    /// in common (LayoutPlacement). While false, a search of the tree ends at the first find. A new
+    /// root clears it; content a LoadableView loaded and dropped since leaves it set (searches only slower).
+    @ObservationIgnored var hasElementsInSeveralPlaces = false
     /// When the window's recent LoadableView loads happened, for the load budget
     /// (ActionUIConfiguration.limits.loadBudget). Here, outside the view tree, so rendering again does not reset it.
     /// A monotonic clock, not Date: setting the system clock back must not keep old loads counted. And
@@ -66,6 +70,7 @@ final class WindowModel {
         if format == "json" {
             let element = try JSONDecoder(logger: logger).decode(ActionUIElement.self, from: filtered)
             self.element = element
+            hasElementsInSeveralPlaces = false
             self.viewModels = Self.marked(populateViewModels(from: element), origin)
             forgetLoadedContents()
             logger.log("Loaded JSON description for windowUUID: \(windowUUID), element id: \(element.id)", .verbose)
@@ -73,6 +78,7 @@ final class WindowModel {
         } else if format == "plist" {
             let element = try PropertyListDecoder(logger: logger).decode(ActionUIElement.self, from: filtered)
             self.element = element
+            hasElementsInSeveralPlaces = false
             self.viewModels = Self.marked(populateViewModels(from: element), origin)
             forgetLoadedContents()
             logger.log("Loaded plist description for windowUUID: \(windowUUID), element id: \(element.id)", .verbose)
@@ -150,6 +156,7 @@ final class WindowModel {
         let filtered = filter.filter(dict) as? [String: Any] ?? dict
         let element = try ActionUIElement(from: filtered, logger: logger)
         self.element = element
+        hasElementsInSeveralPlaces = false
         self.viewModels = populateViewModels(from: element)
         forgetLoadedContents()
         return element
@@ -313,13 +320,13 @@ final class WindowModel {
     // Recursively populate viewModels for the element and its subviews, returning the populated
     // dictionary. The reads of the new models are not tracked: this can run while a view renders
     // (see UntrackedReads).
-    internal func populateViewModels(from element: any ActionUIElementBase) -> [Int: ViewModel] {
-        UntrackedReads.perform { populateViewModelsUntracked(from: element) }
+    // `path`: the layouts of AdaptiveViews that the element is in.
+    internal func populateViewModels(from element: any ActionUIElementBase, path: LayoutPath = []) -> [Int: ViewModel] {
+        UntrackedReads.perform { populateViewModelsUntracked(from: element, path: path) }
     }
 
-    private func populateViewModelsUntracked(from element: any ActionUIElementBase) -> [Int: ViewModel] {
-        var targetViewModels: [Int: ViewModel] = [:]
-        
+    // A view model as the element's JSON starts it.
+    func makeViewModel(for element: any ActionUIElementBase) -> ViewModel {
         let viewModel = ViewModel()
         viewModel.elementType = element.type
         // The element's properties as loaded become its view model's store
@@ -328,6 +335,21 @@ final class WindowModel {
         viewModel.value = ActionUIRegistry.shared.getInitialValue(forElementType: element.type, model: viewModel)
         // Fetch initial states from properties early if the element supports it
         viewModel.states = ActionUIRegistry.shared.getInitialStates(forElementType: element.type, model: viewModel)
+
+        // If this element has a template, initialize states["content"] for data-driven rendering.
+        if element.subviews?["template"] != nil, viewModel.states["content"] == nil {
+            viewModel.states["content"] = [[String]]()
+        }
+        return viewModel
+    }
+
+    func populateViewModelsUntracked(from element: any ActionUIElementBase, path: LayoutPath) -> [Int: ViewModel] {
+        var targetViewModels: [Int: ViewModel] = [:]
+
+        let viewModel = makeViewModel(for: element)
+        if !path.isEmpty {
+            viewModel.placement = LayoutPlacement(path: path)
+        }
         targetViewModels[element.id] = viewModel
         
         // A "toolbar" on a navigation container is the deprecated spelling of "persistentToolbar":
@@ -348,21 +370,18 @@ final class WindowModel {
             logger.log("'persistentToolbar' on \(element.type) (id \(element.id), window \(windowUUID)) is ignored - only NavigationStack and NavigationSplitView have screens to keep it on. Use 'toolbar' for this view's own toolbar, or move the key to the enclosing navigation container.", .warning)
         }
 
-        // If this element has a template, initialize states["content"] for data-driven rendering.
         // Do NOT recurse into template children — they are stateless blueprints, not live views.
-        if element.subviews?["template"] != nil {
-            if viewModel.states["content"] == nil {
-                viewModel.states["content"] = [[String]]()
-            }
-        }
 
         // Recurse over every named container (children/destinations/toolbar/commands,
         // rows, and all single-child keys incl. overlay/background) via the single
         // shared traversal. "template" is excluded by design (stateless blueprint).
         // ToolbarItem/ToolbarItemGroup content & children are handled automatically
-        // because childElements walks them too.
-        for child in element.childElements {
-            let childViewModels = populateViewModelsUntracked(from: child)
+        // because childElements walks them too. The layouts of an AdaptiveView may have ids in common,
+        // so they are walked together.
+        let isAdaptive = !AdaptiveView.layouts(of: element).isEmpty
+        var childModels = isAdaptive ? [populateLayouts(of: element, path: path)] : []
+        childModels += element.childElements(layouts: false).map { populateViewModelsUntracked(from: $0, path: path) }
+        for childViewModels in childModels {
             for (id, childModel) in childViewModels {
                 // Two elements of one ActionUI JSON with one id: both are drawn with one view model.
                 if targetViewModels[id] != nil {
@@ -427,14 +446,14 @@ final class WindowModel {
 
     /// Insert an element into a flat container. Returns the inserted element's id.
     func insertElement(_ newElement: ActionUIElement, parentID: Int, container: String, position: InsertPosition) throws -> Int {
-        guard let parent = locateElement(byID: parentID) else {
+        let parents = locateElements(byID: parentID)
+        guard let parentModel = self.viewModels[parentID], let shown = parents.first else {
             throw InsertError.parentNotFound(parentID: parentID)
         }
-        guard let parentModel = self.viewModels[parentID] else {
-            throw InsertError.parentNotFound(parentID: parentID)
+        let containers = parents.map { effectiveFlatContainer(for: $0, model: parentModel, container: container) }
+        let indices = try insertionIndices(in: containers.map(\.count)) {
+            try resolveFlatIndex(in: containers[$0], position: position, container: container)
         }
-        var current = effectiveFlatContainer(for: parent, model: parentModel, container: container)
-        let index = try resolveFlatIndex(in: current, position: position, container: container)
 
         let newIDs = collectAllElementIDs(in: newElement)
         let conflicts = newIDs.intersection(Set(self.viewModels.keys))
@@ -442,20 +461,23 @@ final class WindowModel {
             throw InsertError.idConflict(ids: Array(conflicts).sorted())
         }
 
-        current.insert(newElement, at: index)
         // The inserted view's `.transition()` plays only inside an animated transaction, so a
         // transition-bearing element animates its entrance; without one the insert is instant.
         runStructuralMutation(animatedFor: newElement) {
-            self.setDynamicContainer(on: parentModel, container: container, value: current)
+            for (place, parent) in parents.enumerated() {
+                var children = containers[place]
+                children.insert(newElement, at: indices[place])
+                self.setDynamicContainer(of: parent, on: parentModel, container: container, value: children)
+            }
 
-            let newVMs = self.populateViewModels(from: newElement)
+            let newVMs = self.populateViewModels(from: newElement, path: shown.path)
             var merged = self.viewModels
             for (id, vm) in newVMs { merged[id] = vm }
             self.viewModels = merged
 
             self.dynamicallyInsertedIDs[parentID, default: []].formUnion(Set(newVMs.keys))
         }
-        logger.log("Inserted element id \(newElement.id) into parent \(parentID).\(container) at index \(index)", .debug)
+        logger.log("Inserted element id \(newElement.id) into parent \(parentID).\(container) at index \(indices[0])", .debug)
         return newElement.id
     }
 
@@ -466,14 +488,14 @@ final class WindowModel {
             throw InsertError.unsupportedPositionForRowContainer(container: container)
         default: break
         }
-        guard let parent = locateElement(byID: parentID) else {
+        let parents = locateElements(byID: parentID)
+        guard let parentModel = self.viewModels[parentID], let shown = parents.first else {
             throw InsertError.parentNotFound(parentID: parentID)
         }
-        guard let parentModel = self.viewModels[parentID] else {
-            throw InsertError.parentNotFound(parentID: parentID)
+        let containers = parents.map { effectiveRowsContainer(for: $0, model: parentModel, container: container) }
+        let indices = try insertionIndices(in: containers.map(\.count)) {
+            try resolveRowIndex(in: containers[$0], position: position)
         }
-        var current = effectiveRowsContainer(for: parent, model: parentModel, container: container)
-        let index = try resolveRowIndex(in: current, position: position)
 
         var newIDs: Set<Int> = []
         for cell in cells { newIDs.formUnion(collectAllElementIDs(in: cell)) }
@@ -482,21 +504,44 @@ final class WindowModel {
             throw InsertError.idConflict(ids: Array(conflicts).sorted())
         }
 
-        current.insert(cells, at: index)
-        setDynamicContainer(on: parentModel, container: container, value: current)
+        for (place, parent) in parents.enumerated() {
+            var rows = containers[place]
+            rows.insert(cells, at: indices[place])
+            setDynamicContainer(of: parent, on: parentModel, container: container, value: rows)
+        }
 
         var merged = self.viewModels
         var insertedIDs: Set<Int> = []
         for cell in cells {
-            let cellVMs = populateViewModels(from: cell)
+            let cellVMs = populateViewModels(from: cell, path: shown.path)
             insertedIDs.formUnion(cellVMs.keys)
             for (id, vm) in cellVMs { merged[id] = vm }
         }
         self.viewModels = merged
 
         dynamicallyInsertedIDs[parentID, default: []].formUnion(insertedIDs)
-        logger.log("Inserted row of \(cells.count) cells into parent \(parentID).\(container) at index \(index)", .debug)
+        logger.log("Inserted row of \(cells.count) cells into parent \(parentID).\(container) at index \(indices[0])", .debug)
         return cells.map { $0.id }
+    }
+
+    /// Where to insert in each of a parent's places, whose containers hold `counts` children: the
+    /// index `resolve` finds, or the end where the position means nothing (a sibling only another
+    /// layout has). Throws when it means nothing in all of them, as for the place shown.
+    private func insertionIndices(in counts: [Int], _ resolve: (Int) throws -> Int) throws -> [Int] {
+        var firstError: (any Error)?
+        var indices: [Int] = []
+        var isResolved = false
+        for place in counts.indices {
+            do {
+                indices.append(try resolve(place))
+                isResolved = true
+            } catch {
+                firstError = firstError ?? error
+                indices.append(counts[place])
+            }
+        }
+        if let firstError, !isResolved { throw firstError }
+        return indices
     }
 
     /// Remove an element by viewID. Refuses to remove the root.
@@ -509,45 +554,42 @@ final class WindowModel {
         guard self.viewModels[viewID] != nil else {
             throw InsertError.viewNotFound(viewID: viewID)
         }
-        guard let location = locateParent(of: viewID) else {
+        // In every layout it is in, or not at all.
+        guard let locations = locateParents(of: viewID), let shown = locations.first else {
             throw InsertError.viewNotFound(viewID: viewID)
         }
-        guard let parentModel = self.viewModels[location.parentID] else {
-            throw InsertError.parentNotFound(parentID: location.parentID)
+        for location in locations where self.viewModels[location.parent.element.id] == nil {
+            throw InsertError.parentNotFound(parentID: location.parent.element.id)
         }
 
         // The subtree as it is now, not as loaded: elements inserted inside it go with it, and an
         // element removed from it earlier may have had its id reused elsewhere, which must stay.
-        // A LoadableView inside it takes the content it loaded along.
-        var descendantIDs = collectEffectiveElementIDs(in: location.removedElement)
-        for id in descendantIDs { descendantIDs.formUnion(collectAndRemoveSubViewIDs(for: id)) }
+        var descendantIDs: Set<Int> = []
+        for location in locations { descendantIDs.formUnion(collectEffectiveElementIDs(in: location.removed)) }
         // The removed view keeps its `.transition()`, so a transition-bearing element animates its
         // exit when the removal runs inside an animated transaction; otherwise the removal is instant.
-        runStructuralMutation(animatedFor: location.removedElement) {
-            switch location.shape {
-            case .flat:
-                var current = self.effectiveFlatContainer(for: location.parent, model: parentModel, container: location.container)
-                if let idx = current.firstIndex(where: { $0.id == viewID }) {
-                    current.remove(at: idx)
-                    self.setDynamicContainer(on: parentModel, container: location.container, value: current)
-                }
-            case .rows:
-                var current = self.effectiveRowsContainer(for: location.parent, model: parentModel, container: location.container)
-                if let r = location.rowIndex, let c = location.colIndex,
-                   r < current.count, c < current[r].count, current[r][c].id == viewID {
-                    current[r].remove(at: c)
-                    self.setDynamicContainer(on: parentModel, container: location.container, value: current)
-                }
+        runStructuralMutation(animatedFor: shown.removed.element) {
+            for location in locations {
+                self.removeChild(viewID, at: location)
             }
+            // An element of the subtree that another layout has elsewhere stays.
+            if self.hasElementsInSeveralPlaces, let root = self.element as? ActionUIElement {
+                descendantIDs.subtract(self.collectEffectiveElementIDs(in: PlacedElement(element: root, path: [])))
+            }
+            // A LoadableView inside it takes the content it loaded along.
+            for id in descendantIDs { descendantIDs.formUnion(self.collectAndRemoveSubViewIDs(for: id)) }
 
             var updated = self.viewModels
             for id in descendantIDs { updated.removeValue(forKey: id) }
             self.dropRowPresentations(containerIDs: descendantIDs)
             self.viewModels = updated
 
-            self.dynamicallyInsertedIDs[location.parentID]?.subtract(descendantIDs)
-            if self.dynamicallyInsertedIDs[location.parentID]?.isEmpty == true {
-                self.dynamicallyInsertedIDs.removeValue(forKey: location.parentID)
+            for location in locations {
+                let parentID = location.parent.element.id
+                self.dynamicallyInsertedIDs[parentID]?.subtract(descendantIDs)
+                if self.dynamicallyInsertedIDs[parentID]?.isEmpty == true {
+                    self.dynamicallyInsertedIDs.removeValue(forKey: parentID)
+                }
             }
             for id in descendantIDs {
                 self.dynamicallyInsertedIDs.removeValue(forKey: id)
@@ -556,30 +598,83 @@ final class WindowModel {
                 self.shownSources.removeValue(forKey: id)
             }
         }
-        logger.log("Removed element id \(viewID) from parent \(location.parentID).\(location.container); cleaned \(descendantIDs.count) viewModels", .debug)
+        logger.log("Removed element id \(viewID) from parent \(shown.parent.element.id).\(shown.container); cleaned \(descendantIDs.count) viewModels", .debug)
+    }
+
+    private func removeChild(_ viewID: Int, at location: ParentLocation) {
+        guard let parentModel = viewModels[location.parent.element.id] else { return }
+        switch location.shape {
+        case .flat:
+            var current = effectiveFlatContainer(for: location.parent, model: parentModel, container: location.container)
+            if let idx = current.firstIndex(where: { $0.id == viewID }) {
+                current.remove(at: idx)
+                setDynamicContainer(of: location.parent, on: parentModel, container: location.container, value: current)
+            }
+        case .rows:
+            var current = effectiveRowsContainer(for: location.parent, model: parentModel, container: location.container)
+            if let r = current.firstIndex(where: { $0.contains { $0.id == viewID } }),
+               let c = current[r].firstIndex(where: { $0.id == viewID }) {
+                current[r].remove(at: c)
+                setDynamicContainer(of: location.parent, on: parentModel, container: location.container, value: current)
+            }
+        }
     }
 
     // MARK: - Effective tree helpers
 
-    private func setDynamicContainer(on model: ViewModel, container: String, value: Any) {
-        var dyn = model.dynamicSubviews ?? [:]
+    /// An element in the tree, and the layouts of AdaptiveViews it is in there.
+    struct PlacedElement {
+        let element: ActionUIElement
+        let path: LayoutPath
+    }
+
+    /// A child as it is found in its parent.
+    struct PlacedChild {
+        let placed: PlacedElement
+        let container: String
+        /// nil: the parent has one child there, which cannot be removed.
+        let shape: ContainerShape?
+    }
+
+    /// Which layouts of an AdaptiveView a walk of the tree goes into.
+    enum LayoutScope {
+        case all, inUse
+    }
+
+    /// The runtime structural mutations of an element (ViewModel.dynamicSubviews) in one of its places.
+    private func dynamicSubviews(of parent: PlacedElement, model: ViewModel) -> [String: Any]? {
+        if let placement = model.placement, placement.isShared {
+            return placement.dynamicSubviews[parent.path]
+        }
+        return model.dynamicSubviews
+    }
+
+    private func setDynamicContainer(of parent: PlacedElement, on model: ViewModel, container: String, value: Any) {
+        var dyn = dynamicSubviews(of: parent, model: model) ?? [:]
         dyn[container] = value
+        if let placement = model.placement, placement.isShared {
+            placement.dynamicSubviews[parent.path] = dyn
+            // The view model describes one of the places, the one shown.
+            guard placement.path == parent.path else { return }
+        }
         model.dynamicSubviews = dyn
     }
 
-    private func effectiveFlatContainer(for parent: any ActionUIElementBase, model: ViewModel, container: String) -> [ActionUIElement] {
-        if let dyn = model.dynamicSubviews?[container] as? [ActionUIElement] { return dyn }
-        if let stat = parent.subviews?[container] as? [ActionUIElement] { return stat }
-        if let stat = parent.subviews?[container] as? [any ActionUIElementBase] {
+    private func effectiveFlatContainer(for parent: PlacedElement, model: ViewModel, container: String) -> [ActionUIElement] {
+        let subviews = parent.element.subviews
+        if let dyn = dynamicSubviews(of: parent, model: model)?[container] as? [ActionUIElement] { return dyn }
+        if let stat = subviews?[container] as? [ActionUIElement] { return stat }
+        if let stat = subviews?[container] as? [any ActionUIElementBase] {
             return stat.compactMap { $0 as? ActionUIElement }
         }
         return []
     }
 
-    private func effectiveRowsContainer(for parent: any ActionUIElementBase, model: ViewModel, container: String) -> [[ActionUIElement]] {
-        if let dyn = model.dynamicSubviews?[container] as? [[ActionUIElement]] { return dyn }
-        if let stat = parent.subviews?[container] as? [[ActionUIElement]] { return stat }
-        if let stat = parent.subviews?[container] as? [[any ActionUIElementBase]] {
+    private func effectiveRowsContainer(for parent: PlacedElement, model: ViewModel, container: String) -> [[ActionUIElement]] {
+        let subviews = parent.element.subviews
+        if let dyn = dynamicSubviews(of: parent, model: model)?[container] as? [[ActionUIElement]] { return dyn }
+        if let stat = subviews?[container] as? [[ActionUIElement]] { return stat }
+        if let stat = subviews?[container] as? [[any ActionUIElementBase]] {
             return stat.map { $0.compactMap { $0 as? ActionUIElement } }
         }
         return []
@@ -621,8 +716,9 @@ final class WindowModel {
     // view is not in this window. Used by pull-to-refresh so a client mutation anywhere
     // inside a refreshing view (e.g. a ScrollView's content) is recognized as the end signal.
     func subtreeIDs(of viewID: Int) -> Set<Int>? {
-        guard let element = locateElement(byID: viewID) else { return nil }
-        return collectAllElementIDs(in: element)
+        let places = locateElements(byID: viewID)
+        guard !places.isEmpty else { return nil }
+        return places.reduce(into: Set<Int>()) { $0.formUnion(collectAllElementIDs(in: $1.element)) }
     }
 
     // Collect ids from an element subtree (used for conflict checks and cascade
@@ -635,115 +731,103 @@ final class WindowModel {
         return ids
     }
 
-    // Ids of the element subtree rooted at `element` in the effective tree (static +
-    // dynamicSubviews overrides per parent), the subtree as it is on screen now.
-    private func collectEffectiveElementIDs(in element: ActionUIElement) -> Set<Int> {
-        var ids: Set<Int> = [element.id]
-        let subviews = effectiveSubviews(of: element)
-        for key in ActionUISubviewContainers.arrayKeys {
-            if let arr = subviews[key] as? [ActionUIElement] {
-                for child in arr { ids.formUnion(collectEffectiveElementIDs(in: child)) }
-            }
-        }
-        if let rows = subviews[ActionUISubviewContainers.rowsKey] as? [[ActionUIElement]] {
-            for row in rows {
-                for child in row { ids.formUnion(collectEffectiveElementIDs(in: child)) }
-            }
-        }
-        for key in ActionUISubviewContainers.singleKeys {
-            if let child = subviews[key] as? ActionUIElement {
-                ids.formUnion(collectEffectiveElementIDs(in: child))
-            }
+    // Ids of the element subtree rooted at `placed` in the effective tree (static +
+    // dynamicSubviews overrides per parent), the subtree as it is now, in every layout.
+    private func collectEffectiveElementIDs(in placed: PlacedElement) -> Set<Int> {
+        var ids: Set<Int> = [placed.element.id]
+        for child in placedChildren(of: placed, layout: .all) {
+            ids.formUnion(collectEffectiveElementIDs(in: child.placed))
         }
         return ids
     }
 
-    // Walks the effective tree (static + dynamicSubviews overrides per parent) to find
-    // an element by id.
-    private func locateElement(byID id: Int) -> ActionUIElement? {
-        guard let root = self.element as? ActionUIElement else { return nil }
-        return locateElementHelper(in: root, id: id)
-    }
-
-    private func locateElementHelper(in element: ActionUIElement, id: Int) -> ActionUIElement? {
-        if element.id == id { return element }
-        let subviews = effectiveSubviews(of: element)
-        for key in ActionUISubviewContainers.arrayKeys {
-            if let arr = subviews[key] as? [ActionUIElement] {
-                for child in arr {
-                    if let found = locateElementHelper(in: child, id: id) { return found }
-                }
-            }
+    /// The element's children in the effective tree (static + dynamicSubviews overrides), in the
+    /// order of the container keys, and of `layout` for an AdaptiveView.
+    func placedChildren(of parent: PlacedElement, layout scope: LayoutScope) -> [PlacedChild] {
+        let element = parent.element
+        let model = viewModels[element.id]
+        var subviews = element.subviews ?? [:]
+        if let model, let dyn = dynamicSubviews(of: parent, model: model) {
+            for (k, v) in dyn { subviews[k] = v }
         }
-        if let rows = subviews[ActionUISubviewContainers.rowsKey] as? [[ActionUIElement]] {
-            for row in rows {
-                for child in row {
-                    if let found = locateElementHelper(in: child, id: id) { return found }
-                }
-            }
+        guard !subviews.isEmpty else { return [] }
+
+        var children: [PlacedChild] = []
+        func add(_ child: ActionUIElement, _ container: String, _ shape: ContainerShape?, path: LayoutPath) {
+            children.append(PlacedChild(placed: PlacedElement(element: child, path: path), container: container, shape: shape))
+        }
+        for key in ActionUISubviewContainers.arrayKeys {
+            for child in subviews[key] as? [ActionUIElement] ?? [] { add(child, key, .flat, path: parent.path) }
+        }
+        for row in subviews[ActionUISubviewContainers.rowsKey] as? [[ActionUIElement]] ?? [] {
+            for child in row { add(child, ActionUISubviewContainers.rowsKey, .rows, path: parent.path) }
         }
         for key in ActionUISubviewContainers.singleKeys {
-            if let child = subviews[key] as? ActionUIElement,
-               let found = locateElementHelper(in: child, id: id) { return found }
+            if let child = subviews[key] as? ActionUIElement { add(child, key, nil, path: parent.path) }
         }
-        return nil
+        for (index, layout) in AdaptiveView.layouts(of: element).enumerated() where scope == .all || model?.layoutInUse == index {
+            guard let content = layout.content else { continue }
+            let step = LayoutStep(adaptiveViewID: element.id, layout: index)
+            add(content, ActionUISubviewContainers.layoutsKey, nil, path: parent.path + [step])
+        }
+        return children
     }
 
-    private func effectiveSubviews(of element: ActionUIElement) -> [String: Any] {
-        var merged = element.subviews ?? [:]
-        if let dyn = self.viewModels[element.id]?.dynamicSubviews {
-            for (k, v) in dyn { merged[k] = v }
+    /// Every place of the element with `id` in the effective tree: one, unless several layouts of an
+    /// AdaptiveView have it. The place its view model describes, the one shown, comes first.
+    private func locateElements(byID id: Int) -> [PlacedElement] {
+        guard let root = self.element as? ActionUIElement else { return [] }
+        var places: [PlacedElement] = []
+        // True to stop.
+        func walk(_ placed: PlacedElement) -> Bool {
+            if placed.element.id == id {
+                places.append(placed)
+                return !hasElementsInSeveralPlaces
+            }
+            return placedChildren(of: placed, layout: .all).contains { walk($0.placed) }
         }
-        return merged
+        _ = walk(PlacedElement(element: root, path: []))
+        moveShownFirst(&places, path: \.path, id: id)
+        return places
     }
 
     private struct ParentLocation {
-        let parent: ActionUIElement
-        let parentID: Int
+        let parent: PlacedElement
         let container: String
         let shape: ContainerShape
-        let rowIndex: Int?
-        let colIndex: Int?
-        let removedElement: ActionUIElement
+        let removed: PlacedElement
     }
 
-    private func locateParent(of childID: Int) -> ParentLocation? {
+    /// The parent of the element with `id` in each of its places, the one shown first. nil when it is not
+    /// in the tree, or when it cannot be removed from one of them because it is a single child there
+    /// (use setElementProperty or a LoadableView instead).
+    private func locateParents(of id: Int) -> [ParentLocation]? {
         guard let root = self.element as? ActionUIElement else { return nil }
-        return locateParentHelper(in: root, childID: childID)
+        var locations: [ParentLocation] = []
+        var isSingleChild = false
+        // True to stop.
+        func walk(_ parent: PlacedElement) -> Bool {
+            let children = placedChildren(of: parent, layout: .all)
+            if let child = children.first(where: { $0.placed.element.id == id }) {
+                guard let shape = child.shape else {
+                    isSingleChild = true
+                    return true
+                }
+                locations.append(ParentLocation(parent: parent, container: child.container, shape: shape, removed: child.placed))
+                if !hasElementsInSeveralPlaces { return true }
+            }
+            return children.contains { $0.placed.element.id != id && walk($0.placed) }
+        }
+        _ = walk(PlacedElement(element: root, path: []))
+        guard !isSingleChild, !locations.isEmpty else { return nil }
+        moveShownFirst(&locations, path: \.removed.path, id: id)
+        return locations
     }
 
-    private func locateParentHelper(in element: ActionUIElement, childID: Int) -> ParentLocation? {
-        let subviews = effectiveSubviews(of: element)
-        for key in ActionUISubviewContainers.arrayKeys {
-            if let arr = subviews[key] as? [ActionUIElement] {
-                for child in arr where child.id == childID {
-                    return ParentLocation(parent: element, parentID: element.id, container: key, shape: .flat, rowIndex: nil, colIndex: nil, removedElement: child)
-                }
-                for child in arr {
-                    if let found = locateParentHelper(in: child, childID: childID) { return found }
-                }
-            }
-        }
-        if let rows = subviews[ActionUISubviewContainers.rowsKey] as? [[ActionUIElement]] {
-            for r in rows.indices {
-                for c in rows[r].indices where rows[r][c].id == childID {
-                    return ParentLocation(parent: element, parentID: element.id, container: "rows", shape: .rows, rowIndex: r, colIndex: c, removedElement: rows[r][c])
-                }
-            }
-            for row in rows {
-                for child in row {
-                    if let found = locateParentHelper(in: child, childID: childID) { return found }
-                }
-            }
-        }
-        for key in ActionUISubviewContainers.singleKeys {
-            if let child = subviews[key] as? ActionUIElement {
-                // Single-element containers: child cannot be removed via removeElement (use setElementProperty / LoadableView swap).
-                if child.id == childID { return nil }
-                if let found = locateParentHelper(in: child, childID: childID) { return found }
-            }
-        }
-        return nil
+    private func moveShownFirst<Place>(_ places: inout [Place], path: (Place) -> LayoutPath, id: Int) {
+        guard places.count > 1, let shown = viewModels[id]?.placement?.path,
+              let index = places.firstIndex(where: { path($0) == shown }) else { return }
+        places.insert(places.remove(at: index), at: 0)
     }
 }
 
