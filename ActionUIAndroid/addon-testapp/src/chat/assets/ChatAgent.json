@@ -1,0 +1,50 @@
+{
+  "type": "VStack",
+  "properties": {
+    "spacing": 8,
+    "alignment": "leading"
+  },
+  "children": [
+    {
+      "type": "Text",
+      "properties": {
+        "text": "The local transport plays the script of an agent: nothing is sent anywhere. Send a message to see thoughts, a plan, tool calls and a question for permission.",
+        "font": "caption",
+        "foregroundStyle": "secondary",
+        "padding": 12
+      }
+    },
+    {
+      "type": "Chat",
+      "id": 80,
+      "properties": {
+        "appearance": {
+          "alignment": "single",
+          "showRoleLabels": true
+        },
+        "roles": {
+          "local": {
+            "label": "You",
+            "tint": "accent"
+          },
+          "agent": {
+            "label": "Agent",
+            "tint": "secondary"
+          }
+        },
+        "input": {
+          "placeholder": "Ask the agent"
+        },
+        "surfaces": {
+          "toolCalls": "inline",
+          "thoughts": "collapsed",
+          "plan": "panel"
+        },
+        "remoteImages": "on-click",
+        "attachActionID": "chat.attach",
+        "approveToolActionID": "chat.approval",
+        "onAppearActionID": "chat.agent.appear"
+      }
+    }
+  ]
+}

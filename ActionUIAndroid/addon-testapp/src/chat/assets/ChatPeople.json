@@ -1,0 +1,52 @@
+{
+  "type": "VStack",
+  "properties": {
+    "spacing": 8,
+    "alignment": "leading"
+  },
+  "children": [
+    {
+      "type": "Text",
+      "properties": {
+        "text": "The local-p2p transport plays the script of a group. Hold a message to react, reply, edit or delete.",
+        "font": "caption",
+        "foregroundStyle": "secondary",
+        "padding": 12
+      }
+    },
+    {
+      "type": "Chat",
+      "id": 81,
+      "properties": {
+        "appearance": {
+          "alignment": "dual",
+          "showRoleLabels": false,
+          "showTimestamps": true,
+          "showAvatars": true,
+          "showDeliveryStatus": true
+        },
+        "roles": {
+          "local": {
+            "label": "You",
+            "tint": "accent"
+          },
+          "remote": {
+            "tint": "secondary"
+          }
+        },
+        "features": {
+          "reactions": true,
+          "editing": true,
+          "deletion": true,
+          "replies": true
+        },
+        "input": {
+          "placeholder": "Message the group"
+        },
+        "remoteImages": "on-click",
+        "attachActionID": "chat.attach",
+        "onAppearActionID": "chat.people.appear"
+      }
+    }
+  ]
+}

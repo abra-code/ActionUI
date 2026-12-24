@@ -1,7 +1,7 @@
 // ActionUI Add-On Test App - the Android counterpart of Apple's Add-ons/ActionUIAddOnTestApp. It exists so the
 // core :demoApp (and the core :library) stay free of any add-on dependency: add-on elements are optional, and
 // this small app is the only place that links them and exercises their example JSON files. It links
-// :addon-cachedimage, :addon-richtext and :addon-hostsurface, and :addon-diff when it is part of the build.
+// :addon-cachedimage, :addon-richtext and :addon-hostsurface, and :addon-diff and :addon-chat when they are part of the build.
 
 plugins {
     alias(libs.plugins.android.application)
@@ -11,6 +11,9 @@ plugins {
 // Null when the DiffView checkout is not beside ActionUI (settings.gradle.kts). The app is then built without the
 // Diff element and its screen, src/diff/assets/Diff.json.
 val diffAddOn = findProject(":addon-diff")
+
+// The same for the ChatView checkout, the Chat element and its screens in src/chat/assets.
+val chatAddOn = findProject(":addon-chat")
 
 android {
     namespace = "com.abracode.actionui.addontest"
@@ -50,6 +53,9 @@ android {
     if (diffAddOn != null) {
         sourceSets.getByName("main").assets.directories.add("src/diff/assets")
     }
+    if (chatAddOn != null) {
+        sourceSets.getByName("main").assets.directories.add("src/chat/assets")
+    }
 }
 
 dependencies {
@@ -59,6 +65,7 @@ dependencies {
     implementation(project(":addon-richtext"))
     implementation(project(":addon-hostsurface"))
     diffAddOn?.let { implementation(it) }
+    chatAddOn?.let { implementation(it) }
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -82,7 +89,7 @@ val verifyJsonResources by tasks.registering(Exec::class) {
 
     val repoRoot = rootProject.projectDir.parentFile
     val validator = repoRoot.resolve("Tools/verifier/validate_actionui.py")
-    val assetsDirs = listOf("src/main/assets", "src/diff/assets").map { layout.projectDirectory.dir(it).asFile }
+    val assetsDirs = listOf("src/main/assets", "src/diff/assets", "src/chat/assets").map { layout.projectDirectory.dir(it).asFile }
 
     inputs.files(assetsDirs).withPropertyName("assets")
     inputs.file(validator).withPropertyName("validator")
