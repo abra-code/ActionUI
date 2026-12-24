@@ -184,7 +184,9 @@ PREVIEW_OPTIONS = {
                     "--on-action", "typed.changed", "9", "The editor's text changed"],
     "DatePickers": ["--forbid-action", "day.changed", "--forbid-action", "time.changed",
                     "--forbid-action", "both.changed", "--forbid-action", "calendar.changed",
-                    "--forbid-action", "outside.changed"],
+                    "--forbid-action", "outside.changed",
+                    "--expect-automation", "2", "name", "Day", "--expect-automation", "4", "name", "Both",
+                    "--expect-automation", "5", "name", "Calendar"],
     # Times in the system's zone (LocalTime's offset from Windows' zone data): on a machine in US Eastern time the PNG
     # shows 1:30 AM for both 05:30Z and 06:30Z on 2026-11-01 (before and after the clocks go back), 2:30 PM for
     # "14:30", and Jul 4, 6:00 PM for 22:00Z that day; in GMT they would read 5:30, 6:30 and 10:00 PM. Nothing fires.
@@ -407,7 +409,7 @@ PREVIEW_OPTIONS = {
     # A disabled element says its hint and then its help, an enabled one its hint alone, also when that changes. The
     # tooltips are in REAL_INPUT_EXPECTATIONS.
     "DisabledHelp": ["620", "900", "--expect-automation", "3", "help", "Why 3",
-                     "--expect-automation", "10", "help", "Why 10",
+                     "--expect-automation", "8", "help", "Why 8", "--expect-automation", "10", "help", "Why 10",
                      "--expect-automation", "18", "help", "Sends the form. Why 18",
                      "--expect-automation", "19", "help", "Sends the form",
                      "--set-property", "19", "disabled", "true", "--delay", "300",

@@ -268,9 +268,8 @@ public final class RenderNode {
     /// itself (an Expander's title) in the renderer's update before this; WinUI skips a write of the
     /// name it has. The others only when they changed. With neither a label nor a default name, the
     /// control's own (from its content) is left, or restored once when one is taken away. Not yet: an
-    /// element drawn in ActionUI's own panels with no single control to read (a Label, a
-    /// DatePicker) gets them on its panel, which accessibility tools do not see (only the tooltip
-    /// shows).
+    /// element drawn in ActionUI's own panels with no single control to read (a Label) gets them on
+    /// its panel, which accessibility tools do not see (only the tooltip shows).
     private func applyAccessibility(_ texts: AccessibilityTexts, to view: WinUIObject) {
         let logger = ActionUIModel.shared.logger
         let target = renderer.accessibleObject(view, self)
@@ -297,6 +296,19 @@ public final class RenderNode {
             logger.log("RenderNode: \(WinUIError.last("giving an element its accessibility identifier"))", .error)
         }
         applyToolTip(texts.help, to: view)
+    }
+
+    /// Gives a second control of the element the name and hint that its accessible object gets (applyAccessibility):
+    /// for a renderer whose element has two controls, from its update.
+    func applyAccessibilityNameAndHint(to second: WinUIObject) {
+        let texts = AccessibilityTexts(baseModifiers)
+        let name = texts.label ?? renderer.defaultAccessibleName(self).flatMap { $0.isEmpty ? nil : $0 }
+        if !actionUIWinUIElementSetAccessibleName(second.pointer, name) {
+            ActionUIModel.shared.logger.log("RenderNode: \(WinUIError.last("naming a second control for accessibility tools"))", .error)
+        }
+        if !actionUIWinUIElementSetAccessibilityHint(second.pointer, texts.hint) {
+            ActionUIModel.shared.logger.log("RenderNode: \(WinUIError.last("giving a second control its accessibility hint"))", .error)
+        }
     }
 
     /// The help as the object's tooltip, only when it or the disabled state changed: WinUI's own on an enabled
