@@ -187,16 +187,46 @@ export function resolveColor(value, logger) {
 const DEFAULT_PADDING = 16;
 
 function applyPadding(node, padding, logger) {
-    if (typeof padding === "number") {
-        node.style.padding = `${padding}px`;
-    } else if (padding === "default") {
-        node.style.padding = `${DEFAULT_PADDING}px`;
-    } else if (typeof padding === "object" && padding !== null) {
-        const { top = 0, bottom = 0, leading = 0, trailing = 0 } = padding;
-        node.style.padding = `${top}px ${trailing}px ${bottom}px ${leading}px`;
-    } else {
-        logger.log(`Invalid padding ${JSON.stringify(padding)}`, "warning");
+    const edges = paddingEdges(padding)?.map((edge) => `${Math.max(edge, 0)}px`);
+    if (!edges) logger.log(`Invalid padding ${JSON.stringify(padding)}`, "warning");
+    else node.style.padding = typeof padding === "object" ? edges.join(" ") : edges[0];
+}
+
+// The top, trailing, bottom and leading edge of a padding property, in points; null when it is none of its forms.
+function paddingEdges(padding) {
+    if (typeof padding === "number") return [padding, padding, padding, padding];
+    if (padding === "default") return [DEFAULT_PADDING, DEFAULT_PADDING, DEFAULT_PADDING, DEFAULT_PADDING];
+    if (typeof padding !== "object" || padding === null) return null;
+    return [padding.top, padding.trailing, padding.bottom, padding.leading].map((edge) => Number(edge) || 0);
+}
+
+// The negative edges of a padding, which CSS padding does not take, as margins of the box's `content`: it is offered that
+// much more room, takes that much less in the box and reaches past its edge, as in SwiftUI (padding-negative-*).
+function applyNegativePadding(content, padding) {
+    const edges = (paddingEdges(padding) ?? []).map((edge) => Math.min(edge, 0));
+    if (!edges.some((edge) => edge < 0)) return;
+    content.classList.add("aui-negative-padding");
+    ["marginTop", "marginRight", "marginBottom", "marginLeft"].forEach((margin, i) => {
+        // An element that reaches into the safe area has margins of its own (ignoresSafeArea).
+        const own = content.style[margin];
+        if (edges[i] < 0) content.style[margin] = own ? `calc(${own} + ${edges[i]}px)` : `${edges[i]}px`;
+    });
+    const [top, trailing, bottom, leading] = edges;
+    // What a content of 100% of the box adds to it (theme.css).
+    content.style.setProperty("--aui-more-w", `${-leading - trailing}px`);
+    content.style.setProperty("--aui-more-h", `${-top - bottom}px`);
+    // A cap set before it was in the box (its frame's, its extent pass's) reaches the added room too; a later extent
+    // pass writes it so (capLength).
+    for (const [name, a] of [["maxWidth", "w"], ["maxHeight", "h"]]) {
+        const cap = /^min\((.+), 100%\)$/.exec(content.style[name] ?? "");
+        if (cap) content.style[name] = `min(${cap[1]}, 100% + var(--aui-more-${a}))`;
     }
+}
+
+// The max size of a capped view: its cap, at most the box it is in, plus the room a negative padding adds to it.
+function capLength(node, value, a) {
+    const more = node.classList?.contains("aui-negative-padding") ? ` + var(--aui-more-${a})` : "";
+    return `min(${value}px, 100%${more})`;
 }
 
 // Frame -> CSS, following the SwiftUI frame contract. The browser viewport is the proposed
@@ -651,6 +681,7 @@ export function finishFrameBox(box, content, node, properties) {
     // A control that fills its proposal in SwiftUI (a TextField's width, a List) fills its box:
     // it was marked so at build time (markGreedy).
     box.auiBoxPass = { content, properties };
+    applyNegativePadding(content, properties.padding);
     markBoxExtent(box);
     box.appendChild(content);
     return box;
@@ -671,10 +702,7 @@ function markBoxExtent(box) {
     // The box's extent per axis, as SwiftUI's frame and padding give it: the frame's own size or
     // cap where it sets one; else the content's cap or fixed size plus the padding, at least the
     // frame's minimum; else it expands where the content does.
-    // A negative side makes CSS drop the whole padding declaration, so none is drawn.
-    const pad = paddingIsDrawn(properties.padding)
-        ? { w: horizontalPadding(properties.padding), h: verticalPadding(properties.padding) }
-        : { w: 0, h: 0 };
+    const pad = { w: horizontalPadding(properties.padding), h: verticalPadding(properties.padding) };
     for (const a of ["w", "h"]) {
         const fixed = a === "w" ? frame.width : frame.height;
         const maximum = a === "w" ? frame.maxWidth : frame.maxHeight;
@@ -715,7 +743,7 @@ function markBoxExtent(box) {
             if (a === "w" && content.classList.contains("aui-text-share-w")) markClass(box, "aui-text-share-w");
             if (a === "w" && content.classList.contains(HUGS_CONTENT_W)) markClass(box, HUGS_CONTENT_W);
         } else if (known?.kind === "fixed" && typeof minimum !== "number") {
-            box.auiExtent = { ...(box.auiExtent ?? {}), [a]: { kind: "fixed", value: known.value + pad[a] } };
+            box.auiExtent = { ...(box.auiExtent ?? {}), [a]: { kind: "fixed", value: Math.max(known.value + pad[a], 0) } };
         }
     }
 }
@@ -1800,7 +1828,7 @@ function stackRange(child, a) {
     const c = child.classList;
     if (c?.contains("aui-shape") && !child.style[a === "w" ? "width" : "height"]) return [0, Infinity];
     const pass = child.auiBoxPass;
-    if (!pass || (pass.properties.padding !== undefined && paddingIsDrawn(pass.properties.padding))) return null;
+    if (!pass || pass.properties.padding !== undefined) return null;
     const frame = typeof pass.properties.frame === "object" && pass.properties.frame !== null ? pass.properties.frame : {};
     const [fixed, min, max] = a === "w" ? [frame.width, frame.minWidth, frame.maxWidth] : [frame.height, frame.minHeight, frame.maxHeight];
     if (typeof fixed === "number") return [fixed, fixed];
@@ -1863,10 +1891,10 @@ function setExtent(node, a, kind, value) {
     if (kind !== "cap") return;
     markClass(node, a === "w" ? "aui-cap-width" : "aui-cap-height");
     if (a === "w") {
-        node.style.maxWidth = `min(${value}px, 100%)`;
+        node.style.maxWidth = capLength(node, value, a);
         node.auiMarks.maxWidth = true;
     } else {
-        node.style.maxHeight = `min(${value}px, 100%)`;
+        node.style.maxHeight = capLength(node, value, a);
         // The cap itself, as a frame's (applyFrame): in a desktop Form titled row the stack takes it (theme.css).
         node.style.setProperty("--aui-frame-max-h", `${value}px`);
         node.auiMarks.maxHeight = true;
@@ -2001,40 +2029,19 @@ export function refreshExpansion(container) {
 
 // The leading plus trailing padding of a padding property, in points.
 function horizontalPadding(padding) {
-    if (typeof padding === "number") return 2 * padding;
-    if (padding === "default") return 2 * DEFAULT_PADDING;
-    if (typeof padding === "object" && padding !== null) {
-        return (Number(padding.leading) || 0) + (Number(padding.trailing) || 0);
-    }
-    return 0;
+    const [, trailing, , leading] = paddingEdges(padding) ?? [0, 0, 0, 0];
+    return leading + trailing;
 }
 
-// False when a side of a padding property is negative: CSS drops the whole padding declaration
-// applyPadding writes, so the box draws none of it.
-function paddingIsDrawn(padding) {
-    if (typeof padding === "number") return padding >= 0;
-    if (typeof padding === "object" && padding !== null) {
-        return !Object.values(padding).some((side) => Number(side) < 0);
-    }
-    return true;
-}
-
-// The top (or bottom) padding of a padding property, in points.
+// The padding of a padding property on its top or its bottom edge, in points.
 function paddingOnEdge(padding, top) {
-    if (typeof padding === "number") return padding;
-    if (padding === "default") return DEFAULT_PADDING;
-    if (typeof padding === "object" && padding !== null) return Number(top ? padding.top : padding.bottom) || 0;
-    return 0;
+    return (paddingEdges(padding) ?? [0, 0, 0, 0])[top ? 0 : 2];
 }
 
 // The top plus bottom padding of a padding property, in points.
 function verticalPadding(padding) {
-    if (typeof padding === "number") return 2 * padding;
-    if (padding === "default") return 2 * DEFAULT_PADDING;
-    if (typeof padding === "object" && padding !== null) {
-        return (Number(padding.top) || 0) + (Number(padding.bottom) || 0);
-    }
-    return 0;
+    const [top, , bottom] = paddingEdges(padding) ?? [0, 0, 0, 0];
+    return top + bottom;
 }
 
 // Background, corner radius, clip shape and border, on the frame box when there is one, else on the element.

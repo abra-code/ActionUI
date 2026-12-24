@@ -101,6 +101,19 @@ test("padding: number, default keyword, and per-edge object", () => {
     assert.equal(applied({ padding: { top: 1, bottom: 2, leading: 3, trailing: 4 } }).box.style.padding, "1px 4px 2px 3px");
 });
 
+test("padding: a negative edge is a margin of the element in its box", () => {
+    // CSS drops a padding declaration with a negative length, the positive edges with it.
+    const all = applied({ padding: -10 });
+    assert.equal(all.box.style.padding, "0px");
+    for (const margin of ["marginTop", "marginRight", "marginBottom", "marginLeft"]) assert.equal(all.node.style[margin], "-10px");
+    const mixed = applied({ padding: { top: -10, leading: 5, trailing: -30 } });
+    assert.equal(mixed.box.style.padding, "0px 0px 0px 5px");
+    assert.equal(mixed.node.style.marginTop, "-10px");
+    assert.equal(mixed.node.style.marginRight, "-30px");
+    assert.ok(!mixed.node.style.marginBottom && !mixed.node.style.marginLeft, "no margin for an edge that is not negative");
+    assert.ok(!applied({ padding: 12 }).node.style.marginTop);
+});
+
 test("opacity / hidden / cornerRadius / colors / help", () => {
     assert.equal(applied({ opacity: 0.5 }).node.style.opacity, "0.5");
     const hid = applied({ hidden: true }).node;
