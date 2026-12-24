@@ -53,6 +53,8 @@ test("on a chart that scrolls the views stop at the plot, as the marks do", asyn
     const description = points({ chartScrollableAxes: "horizontal", chartXVisibleDomain: { length: 20 } });
     const { chart } = await presentChart({ ...description, content: [...description.content, goal] });
     assert.match(chart.annotations.layer.style.clipPath, /^inset\(-100000px .*px -100000px .*px\)$/);
+    assert.deepEqual([chart.annotations.layer.style.overflowX, chart.annotations.layer.style.overflowY], ["clip", ""], "the page does not scroll to the views past the window");
     const still = await presentChart(bars(week, { mark: label }));
     assert.equal(still.chart.annotations.layer.style.clipPath, "");
+    assert.equal(still.chart.annotations.layer.style.overflowX, "");
 });

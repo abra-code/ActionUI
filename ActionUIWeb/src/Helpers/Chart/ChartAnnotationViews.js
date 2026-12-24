@@ -86,6 +86,9 @@ export class ChartAnnotationViews {
         }
         for (const { box } of this.#byMark.values()) if (!placed.has(box)) box.style.visibility = "hidden";
         this.layer.style.clipPath = clipOf(geometry);
+        // The clip path hides the views past the window but leaves them their room, which the page would scroll to.
+        this.layer.style.overflowX = geometry.xScroll ? "clip" : "";
+        this.layer.style.overflowY = geometry.yScroll ? "clip" : "";
     }
 
     disconnect() {
