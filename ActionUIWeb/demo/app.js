@@ -10,6 +10,8 @@ import { ConsoleLogger } from "../src/Common/ConsoleLogger.js";
 import { setDebugMode } from "../src/Common/Debug.js";
 // The RichText element is an add-on: one import registers it (demo/sections/richtext.json).
 import "../add-ons/ActionUIRichText/ActionUIRichText.js";
+// So is CachedImage (demo/sections/media.json).
+import "../add-ons/ActionUICachedImage/ActionUICachedImage.js";
 
 // ---- Diagnostics: debug mode + a log panel under the demo ----
 // Debug mode (`?debug` / the panel checkbox) must be set before building so it
