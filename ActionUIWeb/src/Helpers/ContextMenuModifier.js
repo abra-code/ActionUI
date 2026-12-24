@@ -20,12 +20,11 @@
 // the web idiom for a context menu: the native `contextmenu` event (right-click) plus a
 // long-press on touch.
 
+import { LONG_PRESS_MS, touchPlace, watchForSecondFinger } from "./LongPress.js";
 import { buildMenuChildNodes, markPhoneMenu, menuRows } from "./MenuItems.js";
 import { isCompactWidth } from "./Modality.js";
 import { makeFloatingPanel, pressIsSwallowed } from "./PopoverPlacement.js";
 import { fromSurfaceWithin, trackPresentedSurface } from "./PresentationSurfaces.js";
-
-const LONG_PRESS_MS = 500; // touch hold to open (the platform long-press convention)
 
 // Attaches a context menu to `node` when the element declares a non-empty `contextMenu`
 // subview array, otherwise a no-op. Called from ModifierResolver.applyViewModifiers, so
@@ -78,11 +77,11 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         containmentRoots: [node],
         side: () => (isCompactWidth() ? "centered-below" : "below"),
     });
-    // Shows the panel at this target, closing it first where another target opened it.
+    // Shows the panel at this target, closing it first where another target opened it. False when the target is gone.
     const showHere = () => {
         // A long press can outlive its target (a template row rebuilt during the hold). Opened
         // there, the panel would be added and tracked after the removal, which no sweep sees.
-        if (node.isConnected === false) return;
+        if (node.isConnected === false) return false;
         if (menu.current !== controller) menu.current?.close();
         // A top-layer sibling at the window's root (escapes ancestor overflow), closed and
         // removed when this target leaves the document (PresentationSurfaces.js).
@@ -91,6 +90,7 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         menu.current = controller;
         markPhoneMenu(menu.panel, menuRows(menu.panel));
         controller.show();
+        return true;
     };
 
     // Suppress the host's NATIVE long-press behaviour so only our menu shows. On desktop
@@ -103,14 +103,18 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
 
     // The long-press fallback timer (for browsers that do NOT fire `contextmenu` on a
     // long-press, e.g. iOS < 16.4); declared first so the contextmenu handler can cancel it.
-    let pressTimer = null;
-    const cancelPress = () => { if (pressTimer !== null) { clearTimeout(pressTimer); pressTimer = null; } };
+    let press = null; // { isOpen, hasLeft, stop } while a finger is on the view
+    const endPress = () => { press?.stop(); press = null; };
 
-    // Open the menu, cancelling any pending long-press timer. show() is idempotent, so a
+    // Open the menu, ending the wait of a long press. show() is idempotent, so a
     // browser that fires BOTH the timer AND `contextmenu` (modern iOS / Android) opens once
     // instead of the two paths fighting - a toggle here would close the just-opened menu.
     // Dismiss is outside-click / Escape (makeFloatingPanel), so opening need not toggle.
-    const open = () => { cancelPress(); showHere(); };
+    const open = () => {
+        press?.stop();
+        const isOpen = showHere();
+        if (press) press.isOpen = isOpen;
+    };
 
     // Right-click (desktop) + long-press where the browser fires `contextmenu` (modern
     // iOS/Android): suppress the browser's own menu and open ours.
@@ -126,15 +130,26 @@ export function applyContextMenu(node, element, properties, ctx, owner = node) {
         open();
     });
 
-    // Long-press fallback (touch): a stationary hold opens the menu; movement / release cancels.
+    // Long-press fallback (touch): a hold of one finger opens the menu; a release, or a finger that goes away, ends it.
     node.addEventListener("touchstart", (event) => {
-        cancelPress();
+        endPress();
+        if (event.touches?.length > 1) return; // two fingers pinch or scroll
         if (fromSurfaceWithin(event, node)) return; // a hold in an open menu or popover at the root
         if (event.auiContextMenuTaken) return; // an inner view's menu answers this hold
         if (pressIsSwallowed()) return; // the touch closed an open panel, and does nothing else
         event.auiContextMenuTaken = true;
-        pressTimer = setTimeout(() => { pressTimer = null; showHere(); }, LONG_PRESS_MS);
+        const timer = setTimeout(open, LONG_PRESS_MS);
+        const unwatch = watchForSecondFinger(endPress);
+        const stop = () => { clearTimeout(timer); unwatch(); };
+        press = { isOpen: false, hasLeft: touchPlace(event), stop };
     }, { passive: true });
-    node.addEventListener("touchend", cancelPress, { passive: true });
-    node.addEventListener("touchmove", cancelPress, { passive: true });
+    node.addEventListener("touchend", (event) => {
+        // Or the button or link that was held is clicked as well.
+        if (press?.isOpen && event.cancelable !== false) event.preventDefault();
+        endPress();
+    });
+    // The browser scrolls with this touch now, which can be before the finger has gone that far.
+    node.addEventListener("touchcancel", endPress, { passive: true });
+    // Once the menu is open the finger may go anywhere.
+    node.addEventListener("touchmove", (event) => { if (press && !press.isOpen && press.hasLeft(event)) endPress(); }, { passive: true });
 }

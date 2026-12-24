@@ -18,10 +18,12 @@ before(async () => {
     await import("../src/ActionUI.js"); // registers views (Menu — buildMenuChildNodes — etc.)
 });
 
+let dom; // of the last wired()
+
 // Parses an element (so its contextMenu / contextMenuPreview subviews are real
 // ActionUIElement subtrees) and wires it with a fake rootNode + dispatch/build spies.
 function wired(raw) {
-    installDom();
+    dom = installDom();
     const logger = makeLogger();
     const element = ActionUIElement.fromObject({ type: "Text", id: 7, ...raw }, logger);
     const node = makeElement("div");
@@ -141,4 +143,114 @@ test("a long press that outlives its target does not open the menu", (t) => {
     t.mock.timers.tick(500);
     assert.equal(panel.parentNode, null, "the panel joined the window for a removed target");
     assert.ok(!panel.classList.contains("is-open"), "the menu opened for a removed target");
+});
+
+test("a long press may move a little, and ends when the finger goes away or the view scrolls", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { node, panel } = wired({
+        contextMenu: [{ type: "Button", id: 10, properties: { title: "Open", actionID: "ctx.open" } }],
+    });
+    node.getBoundingClientRect = () => ({ top: 10, left: 10, right: 60, bottom: 30, width: 50, height: 20 });
+    global.document.documentElement = { clientWidth: 800, clientHeight: 600 };
+    const at = (clientX, clientY) => ({ touches: [{ clientX, clientY }] });
+    for (const [name, event, isOpen] of [
+        ["touchmove", at(58, 57), false], ["touchmove", at(50, 39), false], ["touchcancel", {}, false], ["touchend", {}, false],
+        ["touchmove", {}, false], ["touchmove", at(44, 42), true],
+    ]) {
+        node.fire("touchstart", at(50, 50));
+        t.mock.timers.tick(499);
+        node.fire(name, event);
+        t.mock.timers.tick(1);
+        assert.equal(panel.classList.contains("is-open"), isOpen, `${name} ${JSON.stringify(event)}`);
+    }
+    node.fire("touchmove", at(99, 99));
+    assert.ok(panel.classList.contains("is-open"), "it stays open when the finger goes away afterwards");
+});
+
+/** A Button with a menu, and what a finger does to it. `end()` is whether the click after the release is held back. */
+function pressed(t) {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { node, panel } = wired({
+        contextMenu: [{ type: "Button", id: 10, properties: { title: "Open", actionID: "ctx.open" } }],
+    });
+    node.getBoundingClientRect = () => ({ top: 10, left: 10, right: 60, bottom: 30, width: 50, height: 20 });
+    global.document.documentElement = { clientWidth: 800, clientHeight: 600 };
+    const finger = { clientX: 50, clientY: 50 };
+    const touches = (count) => ({ touches: Array.from({ length: count }, () => finger) });
+    return {
+        node, wait: (time) => t.mock.timers.tick(time),
+        isOpen: () => panel.classList.contains("is-open"),
+        start: (count = 1) => node.fire("touchstart", touches(count)),
+        elsewhere: (count) => dom.fireDocument("touchstart", touches(count)),
+        end(cancelable = true) {
+            let isHeldBack = false;
+            node.fire("touchend", { cancelable, preventDefault() { isHeldBack = true; } });
+            return isHeldBack;
+        },
+    };
+}
+
+test("two fingers open no menu, also when both keep still, wherever the second one is", (t) => {
+    const press = pressed(t);
+    press.start(2);
+    press.wait(600);
+    assert.equal(press.isOpen(), false, "both at once");
+    press.start();
+    press.wait(100);
+    press.start(2);
+    press.wait(600);
+    assert.equal(press.isOpen(), false, "one after the other, on the view");
+    press.start();
+    press.wait(100);
+    press.elsewhere(2);
+    press.wait(600);
+    assert.equal(press.isOpen(), false, "the second on another view");
+    press.start();
+    press.elsewhere(1);
+    press.wait(500);
+    assert.equal(press.isOpen(), true);
+    press.elsewhere(2);
+    press.node.fire("touchmove", { touches: [{ clientX: 99, clientY: 99 }] });
+    assert.equal(press.end(), true, "neither matters once the menu is open");
+});
+
+test("the click after a long press that opened the menu is held back, and no other", (t) => {
+    const press = pressed(t);
+    press.start();
+    press.wait(499);
+    assert.equal(press.end(), false, "a tap");
+    press.start();
+    press.wait(500);
+    assert.equal(press.end(false), false, "the browser does not let it");
+    press.start();
+    press.wait(500);
+    assert.deepEqual([press.end(), press.end()], [true, false]);
+    // A browser that tells of the long press itself, before the time is over.
+    press.start();
+    press.wait(400);
+    press.node.fire("contextmenu", { preventDefault() {} });
+    press.wait(600);
+    assert.equal(press.end(), true);
+    press.start();
+    press.node.isConnected = false; // no menu opens for it
+    press.wait(500);
+    assert.equal(press.end(), false);
+});
+
+test("a second finger ends a long press, also when the first one keeps still", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { node, panel } = wired({
+        contextMenu: [{ type: "Button", id: 10, properties: { title: "Open", actionID: "ctx.open" } }],
+    });
+    node.getBoundingClientRect = () => ({ top: 10, left: 10, right: 60, bottom: 30, width: 50, height: 20 });
+    global.document.documentElement = { clientWidth: 800, clientHeight: 600 };
+    const first = { clientX: 50, clientY: 50 };
+    for (const isOnNode of [true, false]) {
+        node.fire("touchstart", { touches: [first] });
+        // A finger beside the view has its own touchstart there; this one hears of it with the move of the first.
+        if (isOnNode) node.fire("touchstart", { touches: [first, { clientX: 20, clientY: 20 }] });
+        node.fire("touchmove", { touches: [first, { clientX: 90, clientY: 90 }] });
+        t.mock.timers.tick(500);
+        assert.equal(panel.classList.contains("is-open"), false, `a pinch opens no menu (${isOnNode})`);
+    }
 });
