@@ -1,7 +1,7 @@
 // Tests/Elements/LoadableViewRendererTests.swift
 /*
  Tests for the LoadableView renderer on GTK: a file's description shown as the LoadableView's child,
- its elements' view models in the window; viewDidLoadActionID once per source; an http URL loading
+ its elements' view models in the window; viewDidLoadActionID once per load; an http URL loading
  behind a spinner; a new source replacing the sub-view and its view models; messages for no source,
  a missing file (in the error color), a description that does not parse, a URL that fails, and a
  bundle name (Linux has no bundle); ActionUI JSON that loads itself, directly or through another,
@@ -89,7 +89,7 @@ final class LoadableViewRendererTests: XCTestCase {
         XCTAssertTrue(ActionUIModel.shared.origin(windowUUID: windowUUID, viewID: 1) === JSONContentOrigin.host, "the host's root")
     }
 
-    func testViewDidLoadFiresOncePerSource() throws {
+    func testViewDidLoadFiresOncePerLoad() throws {
         let first = try jsonFile("loadable-b.json", id: 10, text: "One")
         let second = try jsonFile("loadable-c.json", id: 20, text: "Two")
         _ = try render(#"{"type": "LoadableView", "id": 1, "properties": {"filePath": "\#(first)", "viewDidLoadActionID": "test.loaded"}}"#)
@@ -101,6 +101,12 @@ final class LoadableViewRendererTests: XCTestCase {
         ActionUIModel.shared.setElementValue(windowUUID: windowUUID, viewID: 1, value: second)
         AdwaitaTestHost.drainMainLoop()
         XCTAssertEqual(fired.count, 2)
+        // With nothing shown in between, the source that comes back is loaded again, which the app hears of.
+        ActionUIModel.shared.setElementValue(windowUUID: windowUUID, viewID: 1, value: "")
+        AdwaitaTestHost.drainMainLoop()
+        ActionUIModel.shared.setElementValue(windowUUID: windowUUID, viewID: 1, value: second)
+        AdwaitaTestHost.drainMainLoop()
+        XCTAssertEqual(fired.count, 3)
     }
 
     func testANewSourceReplacesTheSubViewAndItsModels() throws {

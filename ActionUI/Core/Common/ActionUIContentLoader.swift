@@ -3,7 +3,7 @@
  Loading a description into a window, without the views: where a LoadableView's text points (a
  remote URL, a file, a bundled resource), the format of a file or URL, loading the data as the
  window's content or as a sub-view of a LoadableView, and firing a LoadableView's viewDidLoadActionID
- once per source. Where loaded content came from and how far it is trusted (JSONContentOrigin): the
+ once per load. Where loaded content came from and how far it is trusted (JSONContentOrigin): the
  app's own resources and the host are trusted; remote JSON, or a local file outside the
  resources, is less trusted, and so is everything less-trusted JSON loads in turn.
 
@@ -522,6 +522,7 @@ enum ActionUIContentLoader {
     /// Loads `data`, read from `source` (nil: data the host passed in itself), as the window's
     /// content (`isContentView`) or as the sub-view of the LoadableView `parentID`, and returns its
     /// root element. Each element it loads is given the content's origin (see `origin(for:)`).
+    /// `named`: the source the LoadableView names, when `source` is where that redirected to.
     static func load(
         data: Data,
         format: String,
@@ -529,13 +530,18 @@ enum ActionUIContentLoader {
         isContentView: Bool,
         parentID: Int,
         source: Source?,
+        named: Source? = nil,
         around: JSONContentOrigin? = nil
     ) throws -> ActionUIElement {
         let origin = source.map { resolvedOrigin(for: $0, windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: around) }
         if isContentView {
             return try ActionUIModel.shared.loadDescription(from: data, format: format, windowUUID: windowUUID, origin: origin)
         }
-        return try ActionUIModel.shared.loadSubViewDescription(from: data, format: format, windowUUID: windowUUID, parentID: parentID, origin: origin)
+        let element = try ActionUIModel.shared.loadSubViewDescription(from: data, format: format, windowUUID: windowUUID, parentID: parentID, origin: origin)
+        if let source {
+            ActionUIModel.shared.windowModels[windowUUID]?.loadedContents[parentID]?.source = (named: named ?? source, final: source)
+        }
+        return element
     }
 
     /// The origin of the content a load goes into (its parent): nil for a window's root
@@ -629,29 +635,69 @@ enum ActionUIContentLoader {
             }
         }
         let element = try load(data: data, format: format, windowUUID: windowUUID, isContentView: isContentView,
-                               parentID: parentID, source: .remote(finalURL), around: around)
+                               parentID: parentID, source: .remote(finalURL), named: .remote(url), around: around)
         logger.log("Successfully loaded \(format) for LoadableView from remote \(url)", .debug)
         return element
     }
 
-    /// Fires a LoadableView's viewDidLoadActionID once per source: again only when the LoadableView
-    /// `parentID` of the window loads a different source. Kept outside the view models, whose
-    /// observed states would render the view again.
+    /// The load (WindowModel.LoadedContent.load) whose content one view of a LoadableView showed last,
+    /// kept for as long as the renderer keeps that view.
     @MainActor
-    final class ViewDidLoad {
-        private var loadedSources: [String: String] = [:]
+    final class ShownContent {
+        fileprivate var load: Int?
 
-        /// Fires `actionID` (viewID `parentID`, viewPartID 0) unless there is none, the window has no
-        /// such element, or this source was the last one fired for it.
-        func fire(source: String, windowUUID: String, parentID: Int, actionID: String?) {
-            guard let actionID else { return }
-            guard ActionUIModel.shared.windowModels[windowUUID]?.viewModels[parentID] != nil else { return }
-
-            let key = "\(windowUUID)_\(parentID)"
-            guard loadedSources[key] != source else { return }
-            loadedSources[key] = source
-            ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: parentID, viewPartID: 0)
+        /// Notes that the view shows what the LoadableView `parentID` loaded last.
+        func showLastLoad(windowUUID: String, parentID: Int) {
+            load = ActionUIModel.shared.windowModels[windowUUID]?.loadedContents[parentID]?.load
         }
+    }
+
+    /// The content of `loadedContent`, for a view that showed `shown`. A view that already shows it draws
+    /// it again for free; a new view of it counts against the window's load budget as a load does, and
+    /// throws when that is used up: LoadableViews that share an id would else show each other's content
+    /// without end, where each load of their own is counted.
+    static func contentToShowAgain(from source: Source, windowUUID: String, parentID: Int, around: JSONContentOrigin? = nil,
+                                   shown: ShownContent?) throws -> ActionUIElement? {
+        guard let loaded = loadedContent(from: source, windowUUID: windowUUID, parentID: parentID, around: around) else { return nil }
+        let windowModel = ActionUIModel.shared.windowModels[windowUUID]
+        if shown?.load == nil || shown?.load != windowModel?.loadedContents[parentID]?.load {
+            try windowModel?.spendLoad()
+            shown?.showLastLoad(windowUUID: windowUUID, parentID: parentID)
+        }
+        return loaded
+    }
+
+    /// The content the LoadableView `parentID` of the window already loaded from `source`, to show again
+    /// in place of a new load, which would replace its view models and drop the values the app set in
+    /// them. Nil when it must load: it loaded nothing or another source, its content has left the
+    /// window, the content's trust would now be another (a changed trust policy or surroundings), the
+    /// trust policy now refuses the address it was redirected to, or less-trusted content has an id that
+    /// has become a trusted element's.
+    static func loadedContent(from source: Source, windowUUID: String, parentID: Int, around: JSONContentOrigin? = nil) -> ActionUIElement? {
+        guard let windowModel = ActionUIModel.shared.windowModels[windowUUID],
+              let loaded = windowModel.loadedContents[parentID],
+              let loadedFrom = loaded.source, loadedFrom.named == source,
+              windowModel.viewModels[loaded.element.id] != nil,
+              !loaded.lessTrustedIDs.contains(where: windowModel.isTrustedElement),
+              loaded.origin == resolvedOrigin(for: loadedFrom.final, windowUUID: windowUUID, isContentView: false, parentID: parentID, around: around),
+              // The renderer asks the trust policy about the named source only: where that redirected
+              // to is asked again, as loadRemote asks it.
+              loadedFrom.final == loadedFrom.named
+                || loadRefusal(loadedFrom.final, windowUUID: windowUUID, parentID: parentID, around: around, logger: ActionUIModel.shared.logger) == nil
+        else { return nil }
+        return loaded.element
+    }
+
+    /// Fires the viewDidLoadActionID of the LoadableView `parentID` (viewID `parentID`, viewPartID 0)
+    /// for the content it loaded last, once for each load, so that the app hears of all content it may
+    /// have to fill: also when the same source was loaded again. Nothing fires when there is no
+    /// `actionID` or the window has no such element or content.
+    static func fireViewDidLoad(windowUUID: String, parentID: Int, actionID: String?) {
+        guard let actionID, let windowModel = ActionUIModel.shared.windowModels[windowUUID],
+              windowModel.viewModels[parentID] != nil,
+              windowModel.loadedContents[parentID]?.firedViewDidLoad == false else { return }
+        windowModel.loadedContents[parentID]?.firedViewDidLoad = true
+        ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: parentID, viewPartID: 0)
     }
 }
 

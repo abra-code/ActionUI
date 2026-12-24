@@ -18,6 +18,13 @@ final class WindowModel {
     @ObservationIgnored var viewModels: [Int: ViewModel] = [:]
     /// Maps a LoadableView's element ID to set of child view IDs it loaded
     @ObservationIgnored var loadedSubViewIDs: [Int: Set<Int>] = [:]
+    /// What each LoadableView loaded, by its element ID, so that drawing it again shows that content
+    /// and not a new load, which would drop the values the app set (ActionUIContentLoader.loadedContent).
+    /// Kept and forgotten together with loadedSubViewIDs.
+    @ObservationIgnored var loadedContents: [Int: LoadedContent] = [:]
+    @ObservationIgnored private var lastLoad = 0
+    /// The source each LoadableView shows now, where its renderer notes it (showSource), by its element ID.
+    @ObservationIgnored private(set) var shownSources: [Int: ActionUIContentLoader.Source] = [:]
     /// Maps a parentID to the set of view IDs inserted at runtime via insertElement / insertRow.
     /// Used so the parent's bookkeeping survives subsequent removes and so a parent's removal
     /// can cascade-clean its dynamic descendants.
@@ -60,14 +67,14 @@ final class WindowModel {
             let element = try JSONDecoder(logger: logger).decode(ActionUIElement.self, from: filtered)
             self.element = element
             self.viewModels = Self.marked(populateViewModels(from: element), origin)
-            self.loadedSubViewIDs = [:]
+            forgetLoadedContents()
             logger.log("Loaded JSON description for windowUUID: \(windowUUID), element id: \(element.id)", .verbose)
             return element
         } else if format == "plist" {
             let element = try PropertyListDecoder(logger: logger).decode(ActionUIElement.self, from: filtered)
             self.element = element
             self.viewModels = Self.marked(populateViewModels(from: element), origin)
-            self.loadedSubViewIDs = [:]
+            forgetLoadedContents()
             logger.log("Loaded plist description for windowUUID: \(windowUUID), element id: \(element.id)", .verbose)
             return element
         } else {
@@ -85,7 +92,7 @@ final class WindowModel {
 
     // Counts one LoadableView load against the configuration's load budget, or refuses it when the window has
     // used the budget up in the last span.
-    private func spendLoad() throws {
+    func spendLoad() throws {
         let budget = ActionUIConfiguration.current.limits.loadBudget
         let now = SuspendingClock.now
         // Capped at about 31 million years: Duration.seconds traps above about 1.7e20 s, and the
@@ -144,7 +151,7 @@ final class WindowModel {
         let element = try ActionUIElement(from: filtered, logger: logger)
         self.element = element
         self.viewModels = populateViewModels(from: element)
-        self.loadedSubViewIDs = [:]
+        forgetLoadedContents()
         return element
     }
 
@@ -188,12 +195,9 @@ final class WindowModel {
         // with content as little trusted (two LoadableViews showing one JSON file) gains nothing.
         // Its templates' ids count too: a template row's elements get no view model, but keep the
         // ids their JSON gives them, and a container may find a row's child by its id.
-        if origin?.trust == .lessTrusted {
-            let ids = Set(subViewModels.keys).union(Self.templateIDs(in: subElement))
-            let taken = ids.filter { id in
-                guard let existing = self.viewModels[id] else { return false }
-                return (existing.origin?.trust ?? .trusted) == .trusted
-            }.sorted()
+        let lessTrustedIDs = origin?.trust == .lessTrusted ? Set(subViewModels.keys).union(Self.templateIDs(in: subElement)) : []
+        if !lessTrustedIDs.isEmpty {
+            let taken = lessTrustedIDs.filter(isTrustedElement).sorted()
             if !taken.isEmpty {
                 let list = taken.map(String.init).joined(separator: ", ")
                 let which = taken.count == 1 ? "id \(list) is" : "ids \(list) are"
@@ -220,14 +224,56 @@ final class WindowModel {
         // view model a reload or a removal of this LoadableView must not delete.
         if parentID != 0 {
             loadedSubViewIDs[parentID] = mergedIDs
+            lastLoad += 1
+            loadedContents[parentID] = LoadedContent(load: lastLoad, element: subElement, origin: origin, lessTrustedIDs: lessTrustedIDs)
         }
 
         logger.log("Loaded sub-view with element id: \(subElement.id)" + (parentID != 0 ? " for parent \(parentID)" : ""), .debug)
         return subElement
     }
 
+    /// Whether `id` is an element of the window whose content is trusted.
+    func isTrustedElement(_ id: Int) -> Bool {
+        guard let existing = viewModels[id] else { return false }
+        return (existing.origin?.trust ?? .trusted) == .trusted
+    }
+
+    /// The content one load gave a LoadableView.
+    struct LoadedContent {
+        /// Another number for each load in the window.
+        let load: Int
+        let element: ActionUIElement
+        let origin: JSONContentOrigin?
+        /// Every id in less-trusted content, its templates' too (empty for trusted content): it is not
+        /// shown again once one of them is a trusted element's, as it would not load.
+        let lessTrustedIDs: Set<Int>
+        /// The source the LoadableView named, and the one the content came from (after redirects), which
+        /// decides its trust; nil when the content must not be shown again for a source: data the host
+        /// held, or content whose LoadableView has shown another source since.
+        var source: (named: ActionUIContentLoader.Source, final: ActionUIContentLoader.Source)?
+        /// Whether viewDidLoadActionID was fired for this load.
+        var firedViewDidLoad = false
+    }
+
+    /// Notes the source the LoadableView `parentID` shows now (nil: none). Content it loaded from
+    /// another source is not shown again: a source that comes back is loaded again, also when the one
+    /// in between loaded nothing.
+    func showSource(_ source: ActionUIContentLoader.Source?, parentID: Int) {
+        shownSources[parentID] = source
+        if let named = loadedContents[parentID]?.source?.named, named != source {
+            loadedContents[parentID]?.source = nil
+        }
+    }
+
+    private func forgetLoadedContents() {
+        loadedSubViewIDs = [:]
+        loadedContents = [:]
+        shownSources = [:]
+    }
+
     /// Recursively collect all sub-view IDs owned by parentID (and their nested children)
     func collectAndRemoveSubViewIDs(for parentID: Int) -> Set<Int> {
+        loadedContents.removeValue(forKey: parentID)
         guard let directChildren = loadedSubViewIDs.removeValue(forKey: parentID) else { return [] }
         var allIDs = directChildren
         for childID in directChildren {
@@ -506,6 +552,8 @@ final class WindowModel {
             for id in descendantIDs {
                 self.dynamicallyInsertedIDs.removeValue(forKey: id)
                 self.loadedSubViewIDs.removeValue(forKey: id)
+                self.loadedContents.removeValue(forKey: id)
+                self.shownSources.removeValue(forKey: id)
             }
         }
         logger.log("Removed element id \(viewID) from parent \(location.parentID).\(location.container); cleaned \(descendantIDs.count) viewModels", .debug)
