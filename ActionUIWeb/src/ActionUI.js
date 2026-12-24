@@ -205,6 +205,7 @@ export function followHeldTouch(event) {
     }
     heldTouch = null;
     if (event.type !== "touchend" || !touch || pressIsSwallowed()) return;
+    if (event.defaultPrevented) return; // the view has taken the touch, as for a long press that opened its menu
     // A swipe row that this touch dragged, closed, or that it pressed to close another open row (SwipeActionsModifier.js).
     if (held.control.closest?.(".aui-swipe-dragged")) return;
     if (Math.hypot(touch.clientX - held.x, touch.clientY - held.y) > HELD_TOUCH_SLOP) return;

@@ -121,6 +121,16 @@ test("a touch that moved, was canceled, or is on a Stepper half, a disabled butt
     });
 });
 
+test("a touch whose end a view has taken clicks nothing", () => {
+    withTimers(() => {
+        const { control, clicks } = phoneButton();
+        followHeldTouch(touch("touchstart", control));
+        followHeldTouch({ ...touch("touchend", control), defaultPrevented: true });
+        mock.timers.tick(1000);
+        assert.equal(clicks(), 0);
+    });
+});
+
 test("a button removed or disabled during the wait is not clicked", () => {
     withTimers(() => {
         const { control, clicks } = phoneButton();
