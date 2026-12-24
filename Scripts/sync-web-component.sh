@@ -5,10 +5,11 @@
 # needs no package manager and no import map.
 #
 # Usage: Scripts/sync-web-component.sh [--check] COMPONENT [REPOSITORY_DIR]
-#   COMPONENT       diffview (github.com/abra-code/DiffView)
+#   COMPONENT       diffview (github.com/abra-code/DiffView) or chatview (github.com/abra-code/ChatView)
 #   REPOSITORY_DIR  the checkout; default: the repository beside this one
 #   --check         compare only; exit 1 and name the stale files when a copy differs
-# The copies differ from the originals only in a first line that names this script. Change a file in its repository, then
+# The copies differ from the originals only in a first line that names this script. ChatView imports RichText and DiffView
+# in two files, which are not copied: ActionUI has its own, for the copies it has already. Change a file in its repository, then
 # run this script; never edit the copies.
 
 script_dir="$(cd "$(/usr/bin/dirname "$0")" && pwd)"
@@ -21,11 +22,12 @@ repo="$(/usr/bin/dirname "$script_dir")"
 check=0
 component=""
 checkout=""
+own="" # files that ActionUI has its own version of
 for argument in "$@"; do
     case "$argument" in
         --check) check=1 ;;
         -h|--help)
-            /usr/bin/sed -n '2,13p' "$0"
+            /usr/bin/sed -n '2,14p' "$0"
             exit 0
             ;;
         -*)
@@ -49,8 +51,13 @@ case "$component" in
         name="DiffView"
         destination="$repo/ActionUIWeb/add-ons/ActionUIDiff/DiffView"
         ;;
+    chatview)
+        name="ChatView"
+        destination="$repo/ActionUIWeb/add-ons/ActionUIChat/ChatView"
+        own="ChatRichText.js ChatDiffView.js"
+        ;;
     *)
-        printf 'error: "%s" is no component; the only one is diffview\n' "$component" >&2
+        printf 'error: "%s" is no component; there are diffview and chatview\n' "$component" >&2
         exit 2
         ;;
 esac
@@ -79,6 +86,12 @@ files="$(cd "$source_dir" && /usr/bin/find . -type f \( -name '*.js' -o -name '*
 if [ -z "$files" ]; then
     fail "$source_dir has no files"
 fi
+for file in $own; do
+    if [ ! -f "$source_dir/$file" ]; then
+        fail "$source_dir has no $file any more, which ActionUI has its own version of"
+    fi
+    files="$(printf '%s\n' "$files" | /usr/bin/grep -vxF "$file")"
+done
 header="Copied from the $name repository (Apache License 2.0) by Scripts/sync-web-component.sh: edit it there."
 
 # The copies as they have to be, in $work/new.
@@ -115,6 +128,9 @@ if [ -d "$destination" ]; then
         if [ -z "$file" ] || [ -f "$work/new/$file" ]; then
             continue
         fi
+        case " $own " in
+            *" $file "*) continue ;;
+        esac
         printf 'stale: %s is not in %s any more; delete it\n' "$destination/$file" "$name"
         stale=1
     done <<EOF
