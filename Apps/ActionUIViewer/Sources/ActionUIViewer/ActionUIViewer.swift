@@ -31,9 +31,33 @@ import ActionUICachedImage
 import ActionUIRichText
 import ActionUIHostSurface
 
+/// Text for the terminal the viewer was started from, when the text comes from the ActionUI JSON
+/// (a log message that quotes it, an action's id and context). A terminal acts on control
+/// characters: they can move the cursor, rewrite lines already printed or set the window's title.
+/// So each one is printed as its code, `\u{1b}`, and so are the characters that reorder text
+/// (U+202A to U+202E, U+2066 to U+2069). A tab stays, and a line break stays where asked.
+func terminalText(_ text: String, keepingLineBreaks: Bool = false) -> String {
+    var result = String.UnicodeScalarView()
+    for scalar in text.unicodeScalars {
+        let value = scalar.value
+        let reorders = (0x202A...0x202E).contains(value) || (0x2066...0x2069).contains(value)
+        let isControl = value < 0x20 || (0x7F...0x9F).contains(value)
+        let kept = value == 0x09 || (keepingLineBreaks && value == 0x0A)
+        if (isControl && !kept) || reorders {
+            result.append(contentsOf: ("\\u{" + String(value, radix: 16) + "}").unicodeScalars)
+        } else {
+            result.append(scalar)
+        }
+    }
+    return String(result)
+}
+
 final class CustomLogger: ActionUI.ActionUILogger {
     func log(_ message: String, _ level: ActionUI.LoggerLevel) {
-        print("[ActionUI][\(level)] \(message)")
+        // Later lines of a message are indented, so text from the JSON cannot start a line that
+        // reads as a log entry of its own.
+        let text = terminalText(message, keepingLineBreaks: true).replacingOccurrences(of: "\n", with: "\n    ")
+        print("[ActionUI][\(level)] \(text)")
     }
 }
 
@@ -382,7 +406,7 @@ class ActionUIViewerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         let logger = CustomLogger()
         ActionUISwift.setLogger(logger)
         ActionUISwift.setDefaultActionHandler({ actionID, windowUUID, viewID, viewPartID, context in
-            print("Action: actionID=\(actionID), windowUUID=\(windowUUID), viewID=\(viewID), viewPartID=\(viewPartID), context=\(String(describing: context))")
+            print("Action: actionID=\(terminalText(actionID)), windowUUID=\(windowUUID), viewID=\(viewID), viewPartID=\(viewPartID), context=\(terminalText(String(describing: context)))")
         })
         
         let windowClass: NSWindow.Type = hideWindow ? OffscreenCaptureWindow.self : NSWindow.self
