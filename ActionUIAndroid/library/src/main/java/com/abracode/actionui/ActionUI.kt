@@ -44,6 +44,7 @@ import com.abracode.actionui.Helpers.RootSafeAreaBackground
 import com.abracode.actionui.Helpers.rootSafeAreaModifier
 import com.abracode.actionui.Helpers.DescriptionLoad
 import com.abracode.actionui.Helpers.ElementModalsHost
+import com.abracode.actionui.Helpers.JSONLocation
 import com.abracode.actionui.Helpers.LoadableSource
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
 import com.abracode.actionui.Helpers.ToolbarHost
@@ -110,12 +111,25 @@ object ActionUI {
         windowUUID: String = "",
         images: ActionUIImageRegistry? = defaultImageRegistry,
     ) {
+        RenderText(jsonString, null, modifier, logger, windowUUID, images)
+    }
+
+    /** [Render] of JSON read from [location], which its relative file paths start from (null: from no file). */
+    @Composable
+    private fun RenderText(
+        jsonString: String,
+        location: JSONLocation?,
+        modifier: Modifier,
+        logger: ActionUILogger,
+        windowUUID: String,
+        images: ActionUIImageRegistry?,
+    ) {
         // Decoded once per text (the shared loader catches parse and decode
         // failures), and the window model keyed on the text too: a decoded element
         // is a fresh instance, not a stable remember key.
         // The configuration is fixed before anything reads its limits (ActionUIConfiguration).
         ActionUIConfiguration.fix()
-        val loaded = remember(jsonString, logger) { decodeDescription(jsonString, json, logger) }
+        val loaded = remember(jsonString, location, logger) { decodeDescription(jsonString, json, logger, location) }
         when (loaded) {
             is DescriptionLoad.Loaded ->
                 RenderWindow(loaded.element, windowKey = jsonString, modifier, logger, windowUUID, images)
@@ -151,7 +165,7 @@ object ActionUI {
             SourceError("Failed to load view: Resource '$assetPath' not found", modifier)
             return
         }
-        Render(jsonString, modifier, logger, windowUUID, images)
+        RenderText(jsonString, JSONLocation.ofAsset(assetPath), modifier, logger, windowUUID, images)
     }
 
     /**

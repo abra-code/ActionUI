@@ -1,0 +1,9 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "spacing": 8, "alignment": "leading", "padding": 16 },
+  "children": [
+    { "type": "Text", "id": 2, "properties": { "text": "A JSON file shows the image beside it, and none from elsewhere" } },
+    { "type": "LoadableView", "id": 3, "properties": { "filePath": "Images/BesideImage.json" } }
+  ]
+}

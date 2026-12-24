@@ -233,10 +233,10 @@ public class ActionUIModel {
     }
 
     // Load a view description from JSON or plist data for a specific windowUUID. `origin`: where it
-    // came from (nil: the host passed it).
-    internal func loadDescription(from data: Data, format: String, windowUUID: String, origin: JSONContentOrigin? = nil) throws -> ActionUIElement {
+    // came from (nil: the host passed it). `file`: see WindowModel.loadDescription.
+    internal func loadDescription(from data: Data, format: String, windowUUID: String, origin: JSONContentOrigin? = nil, file: URL? = nil) throws -> ActionUIElement {
         let windowModel = windowModelForLoading(windowUUID)
-        let element = try windowModel.loadDescription(from: data, format: format, origin: origin)
+        let element = try windowModel.loadDescription(from: data, format: format, origin: origin, file: file)
         windowModels[windowUUID] = windowModel
         return element
     }

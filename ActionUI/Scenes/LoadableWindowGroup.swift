@@ -39,7 +39,7 @@ public struct LoadableWindowGroup {
             do {
                 // Load the JSON data and parse it into an ActionUIElement
                 let data = try Data(contentsOf: url)
-                let element = try ActionUIModel.shared.loadDescription(from: data, format: bundleExt, windowUUID: windowUUID)
+                let element = try ActionUIModel.shared.loadDescription(from: data, format: bundleExt, windowUUID: windowUUID, file: url)
                 
                 // Validate that the element is a WindowGroup
                 windowGroup = WindowGroup.build(element: element, windowUUID: windowUUID, logger: logger)

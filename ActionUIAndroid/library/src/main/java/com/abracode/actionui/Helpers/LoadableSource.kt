@@ -22,7 +22,8 @@ internal enum class LoadableFormat { JSON, PLIST }
  * The heuristics mirror Apple's `LoadableView.buildView`
  * (`ActionUI/Views/LoadableView.swift`): an `http://` / `https://` prefix is a
  * remote URL, a `file://` prefix or any string containing `/` is a filesystem
- * path, and anything else is a bundle resource name.
+ * path (`file:///android_asset/` names an asset), and anything else is a bundle
+ * resource name.
  */
 internal sealed interface LoadableSource {
     /** No usable source (null / blank). Renders the "no source" placeholder. */
@@ -69,6 +70,10 @@ internal fun classifyLoadableSource(source: String?): LoadableSource {
     return when {
         lower.startsWith("http://") || lower.startsWith("https://") ->
             LoadableSource.Remote(trimmed, formatOf(trimmed))
+        lower.startsWith(ASSET_ADDRESS) -> {
+            val name = trimmed.substring(ASSET_ADDRESS.length)
+            LoadableSource.BundleName(name, formatOf(name))
+        }
         lower.startsWith("file://") -> {
             val path = trimmed.substring("file://".length)
             LoadableSource.FilePath(path, formatOf(path))

@@ -5,7 +5,7 @@
   "inheritsViewProperties": true,
   "topLevelKeys": [],
   "ownProperties": {
-    "filePath":            { "types": ["string"],  "required": false, "description": "Absolute local path to the file to preview (seed for the element value)" },
+    "filePath":            { "types": ["string"],  "required": false, "description": "Local path to the file to preview (a relative one starts from the folder of the JSON file) (seed for the element value)" },
     "previewStyle":        { "types": ["string"],  "required": false, "enum": ["normal", "compact"], "description": "macOS only; QLPreviewView style. Default normal. Ignored on iOS" },
     "showsChrome":         { "types": ["boolean"], "required": false, "description": "Show preview chrome: a nav bar (title + share/actions) on iOS, or a header (file name + share/open) on macOS. Default false" },
     "valueChangeActionID": { "types": ["string"],  "required": false, "description": "Fired after the previewed item changes (reload dispatched)" }
