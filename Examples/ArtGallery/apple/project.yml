@@ -26,16 +26,12 @@ targets:
     sources:
       - path: ArtGalleryApp.swift
       - path: Gallery.swift
-      # The shell, and the wide and narrow arrangements it loads by name.
+      # The shell, and the two screens it loads by name.
       - path: ../shared/ArtGallery.json
         buildPhase: resources
-      - path: ../shared/WallWide.json
+      - path: ../shared/Wall.json
         buildPhase: resources
-      - path: ../shared/WallNarrow.json
-        buildPhase: resources
-      - path: ../shared/PaintingWide.json
-        buildPhase: resources
-      - path: ../shared/PaintingNarrow.json
+      - path: ../shared/Painting.json
         buildPhase: resources
     dependencies:
       - package: ActionUI

@@ -7,23 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0795A53838DC9BCA96B0BD9C /* WallWide.json in Resources */ = {isa = PBXBuildFile; fileRef = 9A6E630B28EC9CC648F5DCD4 /* WallWide.json */; };
 		0983C38044C8A12555F72474 /* Gallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98E985C30C0B2C38FDBD959 /* Gallery.swift */; };
 		0F027C0615C4496AA03DED17 /* ArtGalleryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5806633EB344D7E034A783B /* ArtGalleryApp.swift */; };
-		2BB98DBA6C9112E8C87D6881 /* WallWide.json in Resources */ = {isa = PBXBuildFile; fileRef = 9A6E630B28EC9CC648F5DCD4 /* WallWide.json */; };
-		322C3B204FCC6E8B930D7A54 /* PaintingNarrow.json in Resources */ = {isa = PBXBuildFile; fileRef = E041BD7C540051AB59B6E66E /* PaintingNarrow.json */; };
+		41F9262BFD69B29A865112F3 /* Wall.json in Resources */ = {isa = PBXBuildFile; fileRef = 4E2571DEFC80819FE9A508C4 /* Wall.json */; };
 		4327597ED5DDB273D6A5E938 /* ActionUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5FDD082536A59867146631FA /* ActionUI */; };
 		5201112AA3F6D46E0161FB79 /* ActionUISwiftAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 9333C1C2066D190EC0A1EFA8 /* ActionUISwiftAdapter */; };
-		5D2959370C091C1F659328EE /* PaintingWide.json in Resources */ = {isa = PBXBuildFile; fileRef = 2D807E6C2FFB62DBBDD4396F /* PaintingWide.json */; };
 		601BC4B2223532C0FDCE28E0 /* ArtGalleryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A79172FF6117AFA3B450167D /* ArtGalleryUITests.swift */; };
+		78038A4F8A83F33757970406 /* Wall.json in Resources */ = {isa = PBXBuildFile; fileRef = 4E2571DEFC80819FE9A508C4 /* Wall.json */; };
 		8B27A18FF387602AFDACE165 /* ArtGallery.json in Resources */ = {isa = PBXBuildFile; fileRef = FFDB40FD6F85193DFFEC7063 /* ArtGallery.json */; };
-		8BD9AA2D866C090830AF9710 /* PaintingWide.json in Resources */ = {isa = PBXBuildFile; fileRef = 2D807E6C2FFB62DBBDD4396F /* PaintingWide.json */; };
 		96A5658DA0F21BB94686C4A5 /* ActionUI in Frameworks */ = {isa = PBXBuildFile; productRef = EE33001A5CFE4D7577F03166 /* ActionUI */; };
-		B0B7146A17B0D4B955EE18EE /* WallNarrow.json in Resources */ = {isa = PBXBuildFile; fileRef = C9DDD10B6A6A80CBCC724DDC /* WallNarrow.json */; };
 		B3104A35CAC748BC8F0F462E /* Gallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98E985C30C0B2C38FDBD959 /* Gallery.swift */; };
-		C03B21E134128C113B416DC0 /* WallNarrow.json in Resources */ = {isa = PBXBuildFile; fileRef = C9DDD10B6A6A80CBCC724DDC /* WallNarrow.json */; };
+		BCF65D53D1FFC31CFC6C807C /* Painting.json in Resources */ = {isa = PBXBuildFile; fileRef = 2F34621270097007B2891479 /* Painting.json */; };
 		D74E9231C858BF1860D968D0 /* ArtGallery.json in Resources */ = {isa = PBXBuildFile; fileRef = FFDB40FD6F85193DFFEC7063 /* ArtGallery.json */; };
-		E2D255DE0B0A6044BDF7CE43 /* PaintingNarrow.json in Resources */ = {isa = PBXBuildFile; fileRef = E041BD7C540051AB59B6E66E /* PaintingNarrow.json */; };
+		D771D7868892896C85728888 /* Painting.json in Resources */ = {isa = PBXBuildFile; fileRef = 2F34621270097007B2891479 /* Painting.json */; };
 		FAB7A5DB1E7177B04481CC37 /* ArtGalleryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5806633EB344D7E034A783B /* ArtGalleryApp.swift */; };
 		FED46B612F503445EC8D8D23 /* ActionUISwiftAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 4429C1D3A602419409C6BF61 /* ActionUISwiftAdapter */; };
 /* End PBXBuildFile section */
@@ -40,14 +36,12 @@
 
 /* Begin PBXFileReference section */
 		267B8F5E5358E54FA572C20F /* ActionUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ActionUI; path = ../../..; sourceTree = SOURCE_ROOT; };
-		2D807E6C2FFB62DBBDD4396F /* PaintingWide.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = PaintingWide.json; sourceTree = "<group>"; };
-		9A6E630B28EC9CC648F5DCD4 /* WallWide.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = WallWide.json; sourceTree = "<group>"; };
+		2F34621270097007B2891479 /* Painting.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Painting.json; sourceTree = "<group>"; };
+		4E2571DEFC80819FE9A508C4 /* Wall.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Wall.json; sourceTree = "<group>"; };
 		A5B4C6903C7F0C9E960A09FC /* ArtGallery.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ArtGallery.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A79172FF6117AFA3B450167D /* ArtGalleryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtGalleryUITests.swift; sourceTree = "<group>"; };
 		B8F818D29A57AD5B47843DB6 /* ArtGallery.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ArtGallery.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C5806633EB344D7E034A783B /* ArtGalleryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtGalleryApp.swift; sourceTree = "<group>"; };
-		C9DDD10B6A6A80CBCC724DDC /* WallNarrow.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = WallNarrow.json; sourceTree = "<group>"; };
-		E041BD7C540051AB59B6E66E /* PaintingNarrow.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = PaintingNarrow.json; sourceTree = "<group>"; };
 		E98E985C30C0B2C38FDBD959 /* Gallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gallery.swift; sourceTree = "<group>"; };
 		EE3903F10AF478098A903A21 /* ArtGalleryUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ArtGalleryUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		FFDB40FD6F85193DFFEC7063 /* ArtGallery.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ArtGallery.json; sourceTree = "<group>"; };
@@ -97,10 +91,8 @@
 			isa = PBXGroup;
 			children = (
 				FFDB40FD6F85193DFFEC7063 /* ArtGallery.json */,
-				E041BD7C540051AB59B6E66E /* PaintingNarrow.json */,
-				2D807E6C2FFB62DBBDD4396F /* PaintingWide.json */,
-				C9DDD10B6A6A80CBCC724DDC /* WallNarrow.json */,
-				9A6E630B28EC9CC648F5DCD4 /* WallWide.json */,
+				2F34621270097007B2891479 /* Painting.json */,
+				4E2571DEFC80819FE9A508C4 /* Wall.json */,
 			);
 			path = shared;
 			sourceTree = "<group>";
@@ -241,10 +233,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				8B27A18FF387602AFDACE165 /* ArtGallery.json in Resources */,
-				E2D255DE0B0A6044BDF7CE43 /* PaintingNarrow.json in Resources */,
-				5D2959370C091C1F659328EE /* PaintingWide.json in Resources */,
-				B0B7146A17B0D4B955EE18EE /* WallNarrow.json in Resources */,
-				2BB98DBA6C9112E8C87D6881 /* WallWide.json in Resources */,
+				BCF65D53D1FFC31CFC6C807C /* Painting.json in Resources */,
+				78038A4F8A83F33757970406 /* Wall.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -253,10 +243,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				D74E9231C858BF1860D968D0 /* ArtGallery.json in Resources */,
-				322C3B204FCC6E8B930D7A54 /* PaintingNarrow.json in Resources */,
-				8BD9AA2D866C090830AF9710 /* PaintingWide.json in Resources */,
-				C03B21E134128C113B416DC0 /* WallNarrow.json in Resources */,
-				0795A53838DC9BCA96B0BD9C /* WallWide.json in Resources */,
+				D771D7868892896C85728888 /* Painting.json in Resources */,
+				41F9262BFD69B29A865112F3 /* Wall.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

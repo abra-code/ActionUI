@@ -1,13 +1,9 @@
 // Art Gallery - ActionUI example (iOS, iPadOS and macOS).
 //
-// The UI is JSON (../shared). ArtGallery.json is the shell, the same at every size: navigation, toolbar, and the
-// loading and error states. It has two places for a part that is arranged differently in a wide and in a narrow
-// window, and this file picks the part from the window's SIZE, never from the kind of device:
-//
-//   the wall       WallWide.json      or WallNarrow.json
-//   one painting   PaintingWide.json  or PaintingNarrow.json
-//
-// Both arrangements use the same ids and actions, so nothing below asks which one is showing.
+// The UI is JSON (../shared): ArtGallery.json is the shell (navigation, toolbar, loading and error states), and it
+// loads Wall.json and Painting.json, the two screens. Each screen has a wide and a narrow arrangement and picks one
+// by its own size, so nothing below knows about sizes, devices or arrangements. It gets the paintings and fills in
+// the elements by id.
 
 import SwiftUI
 import ActionUI
@@ -15,7 +11,7 @@ import ActionUISwiftAdapter
 
 /// The ids in ../shared.
 private enum ID {
-    static let stack = 1, wall = 2, painting = 3, spinner = 5, closed = 6
+    static let stack = 1, painting = 3, spinner = 5, closed = 6
     static let subtitle = 10, pictures = 11
     static let picture = 20, artist = 21, title = 22, facts = 23, story = 24, strip = 25
     static let slideshow = 32, share = 33
@@ -34,7 +30,6 @@ private struct GalleryView: View {
 
     var body: some View {
         window.view
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { window.arrange(for: $0) }
             .task { await window.load() }
             .onDisappear { window.stopSlideshow() }
     }
@@ -56,7 +51,6 @@ private final class GalleryWindow {
     private var current = 0
     private var isLoading = false
     private var slideshow: Task<Void, Never>?
-    private var wallName = "", paintingName = ""
 
     init() {
         guard let url = Bundle.main.url(forResource: "ArtGallery", withExtension: "json") else {
@@ -73,26 +67,6 @@ private final class GalleryWindow {
         Task { @MainActor [uuid] in
             GalleryWindow.windows[uuid] = nil
             ActionUISwift.removeWindow(windowUUID: uuid)
-        }
-    }
-
-    // MARK: Wide or narrow
-
-    func arrange(for size: CGSize) {
-        guard size.width > 0, size.height > 0 else { return }
-        // On its side, a window has room for the story beside its picture. An upright one does not, but a large one
-        // (a tablet) still shows more of the wall as a row.
-        let onItsSide = size.width >= 480 && size.width > size.height
-        let wall = onItsSide || size.width >= 600 ? "WallWide.json" : "WallNarrow.json"
-        let painting = onItsSide ? "PaintingWide.json" : "PaintingNarrow.json"
-        // Each new part reports wall.loaded or painting.loaded, and is filled then.
-        if wall != wallName {
-            wallName = wall
-            set(ID.wall, wall)
-        }
-        if painting != paintingName {
-            paintingName = painting
-            set(ID.painting, painting)
         }
     }
 
@@ -135,7 +109,8 @@ private final class GalleryWindow {
     private func open(_ index: Int) {
         guard paintings.indices.contains(index) else { return }
         current = index
-        // Not filled here: each time the page is opened it is loaded afresh, and filled when it appears.
+        // The first time, the page is not loaded yet: it is filled when it reports painting.loaded.
+        if ActionUISwift.hasElement(windowUUID: uuid, viewID: ID.picture) { fillPainting() }
         ActionUISwift.setElementState(windowUUID: uuid, viewID: ID.stack, key: "navigationPath", value: [ID.painting])
     }
 
@@ -177,7 +152,7 @@ private final class GalleryWindow {
         setProperty(ID.slideshow, "systemImage", "play.fill")
     }
 
-    // MARK: Filling the parts
+    // MARK: Filling the screens
 
     private func fillWall() {
         guard !paintings.isEmpty else { return }
@@ -196,11 +171,10 @@ private final class GalleryWindow {
         set(ID.facts, [painting.date, painting.medium].filter { !$0.isEmpty }.joined(separator: "  -  "))
         set(ID.story, painting.story)
         setProperty(ID.share, "item", painting.pageURL)
-        // Only the wide arrangement has the strip.
-        if ActionUISwift.hasElement(windowUUID: uuid, viewID: ID.strip) {
-            let rows = stripRange.map { [paintings[$0].thumbnailURL, $0 == current ? "true" : "false"] }
-            ActionUISwift.setElementRows(windowUUID: uuid, viewID: ID.strip, rows: rows)
-        }
+        // Only the wide arrangement shows the strip, but it can be filled at any time.
+        ActionUISwift.setElementRows(windowUUID: uuid, viewID: ID.strip, rows: stripRange.map {
+            [paintings[$0].thumbnailURL, $0 == current ? "true" : "false"]
+        })
     }
 
     /// The paintings in the strip: the current one and its neighbors.

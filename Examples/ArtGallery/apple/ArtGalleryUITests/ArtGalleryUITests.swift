@@ -49,8 +49,7 @@ final class ArtGalleryUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["painting.title"].label, stopped)
     }
 
-    /// The wall and the painting page are loaded afresh each time they come back into view: going back still shows
-    /// the wall, and opening a painting again still shows it, not an empty page.
+    /// Going back still shows the wall, and opening a painting again still shows it, not an empty page.
     func testOpenAgain() throws {
         try openFirst()
         let filled = app.staticTexts.matching(identifier: "painting.title").matching(NSPredicate(format: "label != ' ' AND label != ''"))

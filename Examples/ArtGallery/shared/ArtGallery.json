@@ -19,8 +19,7 @@
         "type": "LoadableView",
         "id": 2,
         "properties": {
-          "name": "WallNarrow.json",
-          "name:macos": "WallWide.json",
+          "name": "Wall.json",
           "viewDidLoadActionID": "wall.loaded"
         }
       },
@@ -111,8 +110,7 @@
       "type": "LoadableView",
       "id": 3,
       "properties": {
-        "name": "PaintingNarrow.json",
-        "name:macos": "PaintingWide.json",
+        "name": "Painting.json",
         "viewDidLoadActionID": "painting.loaded",
         "navigationTitle:macos": "Art Gallery",
         "toolbarTitleDisplayMode": "inline",

@@ -1,0 +1,291 @@
+{
+  "type": "AdaptiveView",
+  "layouts": [
+    {
+      "name": "wide",
+      "when": {
+        "minWidth": 480,
+        "orientation": "landscape"
+      },
+      "content": {
+        "type": "VStack",
+        "properties": {
+          "spacing": 16,
+          "padding": {
+            "leading": 36,
+            "trailing": 36,
+            "top": 20,
+            "bottom": 16
+          },
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity"
+          }
+        },
+        "children": [
+          {
+            "type": "HStack",
+            "properties": {
+              "spacing": 36,
+              "alignment": "top",
+              "frame": {
+                "maxWidth": "infinity",
+                "maxHeight": "infinity"
+              }
+            },
+            "children": [
+              {
+                "type": "AsyncImage",
+                "id": 20,
+                "properties": {
+                  "url": "",
+                  "placeholder": "photo",
+                  "contentMode": "fit",
+                  "foregroundStyle": "#4A423B",
+                  "frame": {
+                    "maxWidth": "infinity",
+                    "maxHeight": "infinity",
+                    "alignment": "top"
+                  },
+                  "shadow": {
+                    "color": "#000000AA",
+                    "radius": 24,
+                    "x": 0,
+                    "y": 10
+                  }
+                }
+              },
+              {
+                "type": "ScrollView",
+                "properties": {
+                  "axis": "vertical",
+                  "frame": {
+                    "minWidth": 200,
+                    "maxWidth": 320,
+                    "maxHeight": "infinity"
+                  }
+                },
+                "content": {
+                  "type": "VStack",
+                  "properties": {
+                    "spacing": 10,
+                    "alignment": "leading",
+                    "multilineTextAlignment": "leading",
+                    "frame": {
+                      "maxWidth": "infinity",
+                      "alignment": "leading"
+                    }
+                  },
+                  "children": [
+                    {
+                      "type": "Text",
+                      "id": 21,
+                      "properties": {
+                        "text": " ",
+                        "font": {
+                          "size": 12,
+                          "weight": "semibold"
+                        },
+                        "foregroundStyle": "#C9A46A"
+                      }
+                    },
+                    {
+                      "type": "Text",
+                      "id": 22,
+                      "properties": {
+                        "text": " ",
+                        "font": {
+                          "size": 34,
+                          "weight": "regular",
+                          "design": "serif"
+                        },
+                        "foregroundStyle": "#F3EEE6",
+                        "accessibilityIdentifier": "painting.title"
+                      }
+                    },
+                    {
+                      "type": "Text",
+                      "id": 23,
+                      "properties": {
+                        "text": " ",
+                        "font": {
+                          "size": 13,
+                          "weight": "regular"
+                        },
+                        "foregroundStyle": "#A79E93"
+                      }
+                    },
+                    {
+                      "type": "Text",
+                      "id": 24,
+                      "properties": {
+                        "text": " ",
+                        "font": {
+                          "size": 16,
+                          "weight": "regular",
+                          "design": "serif"
+                        },
+                        "foregroundStyle": "#F3EEE6",
+                        "textSelection": "enabled",
+                        "padding": {
+                          "top": 12
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "HStack",
+            "id": 25,
+            "properties": {
+              "spacing": 10,
+              "alignment": "center",
+              "frame": {
+                "height": 56
+              }
+            },
+            "template": {
+              "type": "ZStack",
+              "properties": {
+                "actionID": "strip.open"
+              },
+              "children": [
+                {
+                  "type": "AsyncImage",
+                  "properties": {
+                    "url": "$1",
+                    "placeholder": "photo",
+                    "contentMode": "fit",
+                    "foregroundStyle": "#4A423B",
+                    "frame": {
+                      "minWidth": 30,
+                      "maxHeight": 50
+                    }
+                  }
+                },
+                {
+                  "type": "Rectangle",
+                  "properties": {
+                    "foregroundStyle": "#141210A0",
+                    "hidden": "$2"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "narrow",
+      "content": {
+        "type": "ScrollView",
+        "properties": {
+          "axis": "vertical",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity"
+          }
+        },
+        "content": {
+          "type": "VStack",
+          "properties": {
+            "spacing": 0,
+            "frame": {
+              "maxWidth": "infinity"
+            }
+          },
+          "children": [
+            {
+              "type": "AsyncImage",
+              "id": 20,
+              "properties": {
+                "url": "",
+                "placeholder": "photo",
+                "contentMode": "fit",
+                "foregroundStyle": "#4A423B",
+                "frame": {
+                  "maxWidth": "infinity",
+                  "minHeight": 240
+                }
+              }
+            },
+            {
+              "type": "VStack",
+              "properties": {
+                "spacing": 10,
+                "alignment": "leading",
+                "multilineTextAlignment": "leading",
+                "padding": 24,
+                "frame": {
+                  "maxWidth": 640,
+                  "alignment": "leading"
+                }
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "id": 21,
+                  "properties": {
+                    "text": " ",
+                    "font": {
+                      "size": 12,
+                      "weight": "semibold"
+                    },
+                    "foregroundStyle": "#C9A46A"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "id": 22,
+                  "properties": {
+                    "text": " ",
+                    "font": {
+                      "size": 30,
+                      "weight": "regular",
+                      "design": "serif"
+                    },
+                    "foregroundStyle": "#F3EEE6",
+                    "accessibilityIdentifier": "painting.title"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "id": 23,
+                  "properties": {
+                    "text": " ",
+                    "font": {
+                      "size": 13,
+                      "weight": "regular"
+                    },
+                    "foregroundStyle": "#A79E93"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "id": 24,
+                  "properties": {
+                    "text": " ",
+                    "font": {
+                      "size": 17,
+                      "weight": "regular",
+                      "design": "serif"
+                    },
+                    "foregroundStyle": "#F3EEE6",
+                    "textSelection": "enabled",
+                    "padding": {
+                      "top": 12
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
