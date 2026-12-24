@@ -104,6 +104,9 @@ jobs:
 
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # No later step uses git with the job's token, so it is not left in the checkout's settings.
+        with:
+          persist-credentials: false
 
       - name: Install Swift
         uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
@@ -157,6 +160,9 @@ jobs:
 
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # No later step uses git with the job's token, so it is not left in the checkout's settings.
+        with:
+          persist-credentials: false
 
       - name: Install Swift
         uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
