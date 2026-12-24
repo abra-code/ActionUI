@@ -1,0 +1,29 @@
+/* The Diff element (ActionUIDiff.js): the look of DiffView (DiffView/diffview.css) from ActionUI's theme, and the words in
+   place of a diff. */
+.aui-diff {
+    --dv-secondary: var(--aui-secondary);
+    --dv-removed: var(--aui-color-red);
+    --dv-added: var(--aui-color-green);
+    --dv-font: var(--aui-font);
+    --dv-font-size: var(--aui-font-size-caption);
+    --dv-note-size: var(--aui-font-size-caption2);
+    --dv-note-weight: var(--aui-font-weight-caption2);
+}
+.aui-size-compact .aui-diff { --dv-line-height: 16px; }
+.aui-diff-loading {
+    padding: 4px;
+    color: var(--aui-secondary);
+    font-family: var(--aui-font);
+    font-size: var(--aui-font-size-caption2);
+    font-weight: var(--aui-font-weight-caption2);
+    line-height: 13px;
+}
+/* The paths in a column 2 apart, with 6 around it. */
+.aui-diff-unreadable {
+    display: grid;
+    gap: 2px;
+    padding: 6px;
+    color: var(--aui-secondary);
+    font: 400 var(--aui-font-size-caption) / var(--dv-line-height, 13px) ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    overflow-wrap: anywhere;
+}

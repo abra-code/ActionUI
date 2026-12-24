@@ -10,8 +10,9 @@ import { ConsoleLogger } from "../src/Common/ConsoleLogger.js";
 import { setDebugMode } from "../src/Common/Debug.js";
 // The RichText element is an add-on: one import registers it (demo/sections/richtext.json).
 import "../add-ons/ActionUIRichText/ActionUIRichText.js";
-// So is CachedImage (demo/sections/media.json).
+// So are CachedImage (demo/sections/media.json) and Diff (demo/sections/diff.json).
 import "../add-ons/ActionUICachedImage/ActionUICachedImage.js";
+import "../add-ons/ActionUIDiff/ActionUIDiff.js";
 
 // ---- Diagnostics: debug mode + a log panel under the demo ----
 // Debug mode (`?debug` / the panel checkbox) must be set before building so it
@@ -134,6 +135,7 @@ const SECTION_NAMES = {
     1101: "Shapes & Layout", 1109: "Insertion", 1110: "Navigation", 1119: "Toolbar",
     1111: "Media & Web", 1112: "Presentation", 1121: "Popovers in Rows", 1113: "Properties", 1114: "Animation",
     1115: "Upload", 1116: "Windows", 1118: "Unavailable Views", 1122: "Rich Text",
+    1124: "Diff",
 };
 app.action("sectionSelect", () => {
     const dest = win.getState(1000, "selectedDestination");
