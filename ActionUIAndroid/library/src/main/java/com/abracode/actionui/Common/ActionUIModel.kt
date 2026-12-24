@@ -767,7 +767,7 @@ object ActionUIModel {
         }
         viewModel.mutationToken += 1
         val oldRows = rowsOf(viewModel)
-        viewModel.states[key] = value
+        viewModel.setState(key, value)
         // Rows written as plain state keep the selection on its row, as setElementRows does.
         if (key == ROWS_STATE_KEY) {
             @Suppress("UNCHECKED_CAST")
@@ -818,7 +818,7 @@ object ActionUIModel {
                 return
             }
         }
-        viewModel.states[key] = converted
+        viewModel.setState(key, converted)
         endRefreshTargeting(windowUUID, viewID)
         logger.log("Set state '$key' from string for viewID: $viewID, windowUUID: $windowUUID", LoggerLevel.debug)
     }

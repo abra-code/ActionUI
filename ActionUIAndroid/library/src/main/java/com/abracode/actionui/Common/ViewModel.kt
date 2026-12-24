@@ -8,6 +8,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import com.abracode.actionui.Helpers.ModalEnvironment
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Per-view runtime state holder. The Android counterpart of Swift's
@@ -88,6 +89,29 @@ class ViewModel {
      * mirroring the Swift `@Published var states`.
      */
     val states: SnapshotStateMap<String, Any> = mutableStateMapOf()
+
+    private val stateObservers = CopyOnWriteArrayList<Pair<String, (Any?) -> Unit>>()
+
+    /**
+     * Calls [handler] now with the state [key] (null when it was never set), then once each time the host sets it, in
+     * that order and on the host's thread, until the result is closed. For an element whose state is a message and not
+     * something to draw, such as a line to append: reading [states] in a composition or a snapshotFlow sees only the
+     * last of two values set one right after the other. A value the element itself puts in [states] is not told,
+     * and neither are rows, which ActionUIModel writes in another way.
+     * The counterpart of Swift's `observeStates`.
+     */
+    fun observeState(key: String, handler: (Any?) -> Unit): AutoCloseable {
+        val observer = Pair(key, handler)
+        stateObservers.add(observer)
+        handler(states[key])
+        return AutoCloseable { stateObservers.removeAll { it === observer } }
+    }
+
+    /** The host's write of a state. */
+    internal fun setState(key: String, value: Any) {
+        states[key] = value
+        for ((observed, handler) in stateObservers) if (observed == key) handler(value)
+    }
 
     /**
      * The environment around this element, which its sheet, full-screen cover or popover takes (null before the
