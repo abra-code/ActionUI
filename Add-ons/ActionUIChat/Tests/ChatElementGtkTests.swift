@@ -111,6 +111,10 @@ final class ChatElementGtkTests: XCTestCase {
         }
     }
 
+    private func expanders(_ id: Int) -> [Widget] {
+        all(gtk_expander_get_type(), below: view(id))
+    }
+
     private func type(_ text: String, _ id: Int = 2) {
         gtk_widget_grab_focus(field(id))
         let buffer = field(id).flatMap { gtk_text_view_get_buffer(UnsafeMutableRawPointer($0).assumingMemoryBound(to: GtkTextView.self)) }
@@ -257,9 +261,32 @@ final class ChatElementGtkTests: XCTestCase {
                 picture("chat-dark-green")
                 XCTAssertTrue(all(gtk_button_get_type(), below: chat).allSatisfy { gtk_widget_get_tooltip_text($0).map { String(cString: $0) } != "Send" },
                               "a viewer has no composer")
+                setState("content", content([
+                    message("1", "local", "Which files are there?"),
+                    #"{"type": "thought", "message": {"id": "2", "role": "agent", "text": "I have to *look*.", "isStreaming": false}}"#,
+                    #"{"type": "toolCall", "toolCall": {"id": "3", "title": "ls -l", "kind": "execute", "status": "completed", "contentText": "", "rawInput": "{\n  \"command\": \"ls -l\"\n}", "rawOutput": "total 8\n-rw-r--r-- 1 me me 12 notes.txt\n-rw-r--r-- 1 me me 90 plan.md"}}"#,
+                    #"{"type": "toolCall", "toolCall": {"id": "4", "title": "Edit notes.txt", "kind": "edit", "status": "failed", "contentText": "The file is **locked**.", "diff": {"path": "/home/me/notes.txt", "oldText": "a", "newText": "b"}}}"#,
+                    #"{"type": "toolCall", "toolCall": {"id": "5", "title": "Read plan.md", "kind": "read", "status": "in_progress", "contentText": "", "rawInput": "plan.md"}}"#,
+                    #"{"type": "toolCall", "toolCall": {"id": "6", "title": "Search the web", "kind": "fetch", "status": "pending", "contentText": ""}}"#,
+                    message("7", "agent", "There are two: `notes.txt` and `plan.md`."),
+                ]))
+                awaited = { [self] in expanders(1).count == 4 }
+            },
+            { [self] in
+                XCTAssertEqual(expanders(1).count, 4, "a thought, and the calls that have something in them")
+                expanders(1).prefix(3).forEach { gtk_widget_activate($0) }
+            },
+            { [self] in
+                let shown = labels(chat)
+                XCTAssertTrue(shown.contains("Output"), "\(shown)")
+                XCTAssertTrue(shown.contains("The changes to this file are not shown here."), "\(shown)")
+                picture("tools-dark")
+                adw_style_manager_set_color_scheme(adw_style_manager_get_default(), ADW_COLOR_SCHEME_FORCE_LIGHT)
+            },
+            { [self] in
+                picture("tools-light")
 
                 // A second one, into the window that shows already.
-                adw_style_manager_set_color_scheme(adw_style_manager_get_default(), ADW_COLOR_SCHEME_FORCE_LIGHT)
                 ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "hidden", value: true)
                 try! ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 9, json: """
                     {"type": "Chat", "id": 2, "properties": {"sendActionID": "sent", "attachActionID": "attached", "input": {"placeholder": "Ask anything"}}}

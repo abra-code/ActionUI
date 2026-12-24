@@ -3,7 +3,8 @@
  The Chat element on Linux, the counterpart of Chat.swift: the same JSON and states (the sample and the properties are
  in Chat.swift) over the ChatView package's GTK view, ChatGtkView.
 
- Drawn so far are the transcript (messages, notices and errors, and one quiet line for an item of another kind) and the
+ Drawn so far are the transcript (messages, thoughts, tool calls without the changes of a file, notices and errors, and
+ one quiet line for an item of another kind) and the
  composer, with a row that waits for an answer that takes long. There is no find bar and no permission card yet: an answer that waits for a permission can only be stopped.
  "alignment": "dual" is drawn as "single". The transports are those of the other platforms but "acp", which starts a
  program.

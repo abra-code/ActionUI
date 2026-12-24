@@ -165,8 +165,9 @@ Abracode.framework) register without the Swift runtime; the caller forward-decla
 ## On Linux
 
 The add-on builds on Linux over ChatView's GTK view, `ChatGtkView`. It shows the transcript, with its
-end followed, and the composer. Messages, system notices and errors are drawn in full; thoughts, tool calls,
-images and files show one short line each. A link opens when the trust policy allows it, as in a `Text`.
+end followed, and the composer. Messages, system notices and errors are drawn in full; thoughts and tool calls are
+folded under a line of their own, as on Apple platforms; images and files show one short line each. A tool call that
+changes a file names it and says that the changes are not shown, as DiffView has no Linux version. A link opens when the trust policy allows it, as in a `Text`.
 
 Return sends, Shift+Return makes a new line, and Escape stops an answer. With `"submitOn": "modifier-return"`
 Control+Return sends. With an `attachActionID` there is a button for it beside the field.
