@@ -19,7 +19,11 @@
 // has no guaranteed pre-main hook for a statically linked Swift type, so registration
 // is this one explicit call.
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 import ActionUI
 @_exported import ChatView
 

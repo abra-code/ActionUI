@@ -14,7 +14,6 @@
 // extract the transport archive member: linking the module and registering the transports
 // are the same fact by construction.
 
-import Foundation
 import ActionUIChatCore
 import ChatViewACP
 

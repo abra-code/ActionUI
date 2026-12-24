@@ -173,6 +173,30 @@ ActionUIChat.register()
 A plain C entry point `ActionUIChat_register()` (`@_cdecl`) lets C / C++ / Objective-C hosts (e.g. OMC's
 Abracode.framework) register without the Swift runtime; the caller forward-declares it.
 
+## On Linux
+
+The add-on builds on Linux over ChatView's GTK view, `ChatGtkView`. It shows the transcript, with its
+end followed, and the composer. Messages, system notices and errors are drawn in full; thoughts and tool calls are
+folded under a line of their own, as on Apple platforms; images and files show one short line each. A tool call that
+changes a file names it and says that the changes are not shown, as DiffView has no Linux version. A link opens when the trust policy allows it, as in a `Text`.
+
+Return sends, Shift+Return makes a new line, and Escape stops an answer. With `"submitOn": "modifier-return"`
+Control+Return sends. With an `attachActionID` there is a button for it beside the field.
+
+An agent's request for a permission shows in a card above the composer, with the options the agent offers. The
+tool call it is about unfolds and is shown at length, and the card says so when not all of it is in view; for a
+call that changes a file it always does. The options do nothing for a moment after the card has come or the window
+has got the focus back.
+
+There is no find bar yet. `"alignment": "dual"` is drawn as `"single"`.
+
+The modules are the same as on Apple platforms, without `ActionUIChatDocumentation`, and `openai-sse` and
+`acp-remote` work. `acp` starts a program and is macOS only. The two network transports use libsoup 3: building them
+needs its development package (`libsoup-3.0-dev` on Debian and Ubuntu), and `https` and `wss` need glib-networking
+when they run. `ActionUIChatCore` alone needs neither.
+
+It needs ChatView 0.7.0, the first release with the GTK view.
+
 ## Consuming it
 
 `Package.swift` makes this a Swift package (macOS / iOS / visionOS). It depends on ActionUI and on the

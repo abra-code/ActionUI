@@ -382,44 +382,6 @@ struct Chat: ActionUIViewConstruction {
                         contentSource: model, hostEvents: sink)
     }
 
-    /// Maps component host events to the configured ActionUI action IDs. A named internal
-    /// static function (rather than an inline closure) so the add-on test suite can
-    /// exercise the dispatch mapping directly.
-    static func hostEventSink(config: ChatConfig, windowUUID: String, elementID: Int) -> ChatHostEventSink {
-        return { event in
-            let actionID: String?
-            var context: Any? = nil
-            switch event {
-            case .send:
-                actionID = config.sendActionID
-            case .stop:
-                actionID = config.stopActionID
-            case .attach:
-                actionID = config.attachActionID
-            case .messageFinalized:
-                actionID = config.messageActionID
-            case .error:
-                actionID = config.errorActionID
-            case .toolApprovalRequested:
-                actionID = config.approveToolActionID
-            case .entry(let json):
-                actionID = config.entryActionID
-                context = json
-            case .resumeCheckpoint(let json):
-                // The cursor that pairs with .entry - `{"afterSeq":<int>,"sessionId":"<id>"}`, emitted only
-                // at turn boundaries. A host must persist it ATOMICALLY with the entries it has stored:
-                // a cursor newer than its transcript silently loses everything in between, an older one
-                // duplicates it. Storing neither half is safe (the transport replays the whole session).
-                actionID = config.resumeCheckpointActionID
-                context = json
-            }
-            guard let actionID, !actionID.isEmpty else {
-                return
-            }
-            ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: elementID, viewPartID: 0, context: context)
-        }
-    }
-
     // No applyModifiers of its own: the registry applies the baseline View modifiers (frame, padding, background, ...).
 
     // Void-value element: no initial value to seed (mirrors VStack and other containers).

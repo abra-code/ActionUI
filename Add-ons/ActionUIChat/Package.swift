@@ -23,9 +23,70 @@
 //                         register() wires them all, preserving the single-import experience.
 // A host links a transport module and calls its register() to make that protocol available;
 // the strong reference from register() is what pulls the module's archive in at link time.
+//
+// On Linux the package has the same modules: the GTK element (Chat+Adwaita.swift) over the same ChatView package, whose
+// GTK view draws the conversation, and the transports without "acp", which starts a program. The two that use the
+// network need libsoup 3; a host that links ActionUIChatCore alone does not. It links ActionUI's ActionUIStatic product:
+// one process has one Swift runtime. It has no Documentation target there: Bundle.module needs full Foundation, and with
+// it ICU's data, which the Linux build leaves out.
 
 import PackageDescription
 
+#if os(Linux)
+let package = Package(
+    name: "ActionUIChat",
+    products: [
+        .library(name: "ActionUIChat", targets: ["ActionUIChat"]),
+        .library(name: "ActionUIChatCore", targets: ["ActionUIChatCore"]),
+        .library(name: "ActionUIChatACP", targets: ["ActionUIChatACP"]),
+        .library(name: "ActionUIChatOpenAI", targets: ["ActionUIChatOpenAI"]),
+    ],
+    dependencies: [
+        .package(path: "../.."),   // the ActionUI package at the repo root
+        // 0.7.0 is the first release with the GTK view.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.7.0"),
+    ],
+    targets: [
+        .target(
+            name: "ActionUIChatCore",
+            dependencies: [
+                .product(name: "ActionUIStatic", package: "ActionUI"),
+                .product(name: "CAdwaita", package: "ActionUI"),
+                .product(name: "ChatView", package: "ChatView"),
+            ],
+            path: "Sources/Core",
+            exclude: ["Chat.swift"]   // the SwiftUI element
+        ),
+        .target(
+            name: "ActionUIChatACP",
+            dependencies: ["ActionUIChatCore", .product(name: "ChatViewACP", package: "ChatView")],
+            path: "Sources/ACP"
+        ),
+        .target(
+            name: "ActionUIChatOpenAI",
+            dependencies: ["ActionUIChatCore", .product(name: "ChatViewOpenAI", package: "ChatView")],
+            path: "Sources/OpenAI"
+        ),
+        .target(
+            name: "ActionUIChat",
+            dependencies: ["ActionUIChatCore", "ActionUIChatACP", "ActionUIChatOpenAI"],
+            path: "Sources/Umbrella"
+        ),
+        .testTarget(
+            name: "ActionUIChatTests",
+            dependencies: [
+                "ActionUIChat",
+                "ActionUIChatCore",
+                .product(name: "ActionUIStatic", package: "ActionUI"),
+                .product(name: "ActionUIAdwaitaApplication", package: "ActionUI"),
+                .product(name: "CAdwaita", package: "ActionUI"),
+                .product(name: "ChatView", package: "ChatView"),
+            ],
+            path: "Tests"
+        ),
+    ]
+)
+#else
 let package = Package(
     name: "ActionUIChat",
     platforms: [
@@ -118,8 +179,8 @@ let package = Package(
         // 0.6.5 requires AsyncImageCache 0.2.3, which refuses an image that declares too large a size, and
         // RichText 0.4.0.
         //
-        // 0.6.9 requires RichText 0.6.2, the version the RichText add-on requires, so both resolve one RichText.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.6.9"),
+        // 0.7.0 requires RichText 0.6.3. The one before required 0.6.2.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.7.0"),
         // DO NOT COMMIT: local path dependency so an unreleased ChatView can be built
         // .package(path: "../../../ChatView"),
     ],
@@ -190,3 +251,4 @@ let package = Package(
         ),
     ]
 )
+#endif

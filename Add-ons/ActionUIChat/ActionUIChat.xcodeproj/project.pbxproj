@@ -10,6 +10,7 @@
 		110D4E7A484E045FDDBDB301 /* ChatConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFC85D593F4552F58FD25C4F /* ChatConfig.swift */; };
 		2848FD3D06E1EBCB063E0B4E /* ActionUIChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC88DDD21C397ED83849399A /* ActionUIChat.swift */; };
 		9AD0237B79EA1947D666D5FA /* ChatActionUIBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E26ECA04E411D38313881B /* ChatActionUIBridge.swift */; };
+		B7AE97D477AC2EEE0D46D0EF /* Chat+Adwaita.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9BE4C748416AF609E9D3E6 /* Chat+Adwaita.swift */; };
 		C5A1FDC44019CB95AEF4D90F /* Chat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D8107BCC771319848E3B359 /* Chat.swift */; };
 		E65BD2AECA5315F26ECC92B7 /* ActionUIChatCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E5317EA651B8995197471C1 /* ActionUIChatCore.swift */; };
 		F3BCB348F0226DBAA0626C00 /* ActionUIChatOpenAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9C0561BAD03F4191F564824 /* ActionUIChatOpenAI.swift */; };
@@ -60,6 +61,7 @@
 		3ADFD8628EF32B8D7430BF62 /* libActionUIChatCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libActionUIChatCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		4E5317EA651B8995197471C1 /* ActionUIChatCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionUIChatCore.swift; sourceTree = "<group>"; };
 		7D8107BCC771319848E3B359 /* Chat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chat.swift; sourceTree = "<group>"; };
+		7E9BE4C748416AF609E9D3E6 /* Chat+Adwaita.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Chat+Adwaita.swift"; sourceTree = "<group>"; };
 		A7E26ECA04E411D38313881B /* ChatActionUIBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatActionUIBridge.swift; sourceTree = "<group>"; };
 		BC88DDD21C397ED83849399A /* ActionUIChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionUIChat.swift; sourceTree = "<group>"; };
 		D9C0561BAD03F4191F564824 /* ActionUIChatOpenAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionUIChatOpenAI.swift; sourceTree = "<group>"; };
@@ -105,6 +107,7 @@
 			children = (
 				4E5317EA651B8995197471C1 /* ActionUIChatCore.swift */,
 				7D8107BCC771319848E3B359 /* Chat.swift */,
+				7E9BE4C748416AF609E9D3E6 /* Chat+Adwaita.swift */,
 				A7E26ECA04E411D38313881B /* ChatActionUIBridge.swift */,
 				FFC85D593F4552F58FD25C4F /* ChatConfig.swift */,
 			);
@@ -338,6 +341,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E65BD2AECA5315F26ECC92B7 /* ActionUIChatCore.swift in Sources */,
+				B7AE97D477AC2EEE0D46D0EF /* Chat+Adwaita.swift in Sources */,
 				C5A1FDC44019CB95AEF4D90F /* Chat.swift in Sources */,
 				9AD0237B79EA1947D666D5FA /* ChatActionUIBridge.swift in Sources */,
 				110D4E7A484E045FDDBDB301 /* ChatConfig.swift in Sources */,
@@ -725,7 +729,7 @@
 			repositoryURL = "https://github.com/abra-code/ChatView";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.6.9;
+				minimumVersion = 0.7.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
