@@ -1,6 +1,6 @@
 # Art Gallery (ActionUI Example)
 
-A wall of framed paintings from the Art Institute of Chicago. Open one and the room goes dark: the picture, its story, the next and previous painting, and a slideshow. It runs on iPhone, iPad, Mac, Android, Windows and Linux, and follows the size of its window.
+A wall of framed paintings from the Art Institute of Chicago. Open one and the room goes dark: the picture, its story, the next and previous painting, and a slideshow. It runs on iPhone, iPad, Mac, Android, Windows, Linux and in a browser, and follows the size of its window.
 
 ## The one idea: two layouts, one app
 
@@ -27,6 +27,7 @@ Both layouts use the same ids. The same id in two layouts is one element, so the
 | `windows/` | the WinUI app around them, and its build script | Windows |
 | `linux/` | the GNOME app around them, and its build script | Linux |
 | `android/` | the Android app, with the same two parts in Kotlin: `Gallery.kt` and `GalleryWindow.kt` | Android |
+| `web/` | the page, and the same two parts in JavaScript: `gallery.js` and `app.js` | browsers |
 | `Package.swift` | the Swift package that builds the Windows and the Linux app | Windows, Linux |
 
 The shared Swift code reaches the UI only through `ActionUISwift`, by id, so it does not know which system draws it.
@@ -95,3 +96,9 @@ python3 Examples/ArtGallery/linux/build.py --run
 ```
 
 Here too the repository's folder must be named `ActionUI`. The first build makes ActionUI's symbol icons, for which it downloads two fonts, and builds ActionUI's Linux library, which takes several minutes. The app is then in `Examples/ArtGallery/out/ArtGallery.app`: the program and its JSON files. It uses the Swift runtime of the toolchain that built it; [ActionUI on Linux](../../ActionUIAdwaita/README.md) says how to make an app that goes to other machines and shows in the desktop's list of apps.
+
+## Run in a browser
+
+There is nothing to build. `web/` has links to ActionUI's web library and to the JSON files in `shared/`; `./package_web_app.sh` makes a folder without links, `out/ArtGallery-web`, which any web server can serve.
+
+The paintings show on a page that comes from a web site. **The museum's server refuses a page that comes from `localhost`**, so on a page served from your own computer the gallery says that it is closed.
