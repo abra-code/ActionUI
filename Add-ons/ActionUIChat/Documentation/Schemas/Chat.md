@@ -360,8 +360,8 @@ composer. Messages, system notices and errors are drawn in full; thoughts, tool 
 one short line each.
 
 Return sends, Shift+Return makes a new line, and Escape stops an answer. With `"submitOn": "modifier-return"`
-Control+Return sends.
+Control+Return sends. With an `attachActionID` there is a button for it beside the field.
 
 There is no find bar yet, and no permission card: an answer that waits for a permission can only be stopped.
-`"alignment": "dual"` is drawn as `"single"`, and the `openai-sse` and `acp-remote` modules are not in the Linux
-package.
+`"alignment": "dual"` is drawn as `"single"`. The protocols are `local`, `openai-sse` and `acp-remote`; `acp` starts
+a program and is macOS only.

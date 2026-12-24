@@ -9,11 +9,10 @@
 // (via ActionUIChatCore.register() or the umbrella ActionUIChat.register(), which does both).
 //
 // Cross-platform: unlike ACP, this transport is not macOS-gated (URLSession works
-// everywhere). The strong reference from register() to ChatViewOpenAI is what makes the
+// everywhere on Apple platforms, and Linux has libsoup). The strong reference from register() to ChatViewOpenAI is what makes the
 // linker extract the transport archive member - linking the module and registering the
 // transport are the same fact by construction.
 
-import Foundation
 import ActionUIChatCore
 import ChatViewOpenAI
 

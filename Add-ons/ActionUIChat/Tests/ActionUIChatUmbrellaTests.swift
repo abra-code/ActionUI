@@ -31,7 +31,7 @@ final class ActionUIChatUmbrellaTests: XCTestCase {
         XCTAssertTrue(ChatTransportRegistry.shared.isRegistered("local-p2p"))
 
         // The umbrella register() wires every bundled transport. Three of the four are
-        // cross-platform: OpenAI SSE and acp-remote own no subprocess (URLSession and a
+        // cross-platform: OpenAI SSE and acp-remote own no subprocess (HTTP and a
         // WebSocket to a bridge respectively), so they register everywhere. Only `acp` is
         // macOS-only - its agent runs as a subprocess - and elsewhere it degrades to local.
         XCTAssertTrue(ChatTransportRegistry.shared.isRegistered("openai-sse"),

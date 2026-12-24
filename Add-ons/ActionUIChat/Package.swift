@@ -24,9 +24,10 @@
 // A host links a transport module and calls its register() to make that protocol available;
 // the strong reference from register() is what pulls the module's archive in at link time.
 //
-// On Linux the package has ActionUIChatCore only: the GTK element (Chat+Adwaita.swift) over the same ChatView package,
-// whose GTK view draws the conversation. It links ActionUI's ActionUIStatic product: one
-// process has one Swift runtime. It has no Documentation target there: Bundle.module needs full Foundation, and with
+// On Linux the package has the same modules: the GTK element (Chat+Adwaita.swift) over the same ChatView package, whose
+// GTK view draws the conversation, and the transports without "acp", which starts a program. The two that use the
+// network need libsoup 3; a host that links ActionUIChatCore alone does not. It links ActionUI's ActionUIStatic product:
+// one process has one Swift runtime. It has no Documentation target there: Bundle.module needs full Foundation, and with
 // it ICU's data, which the Linux build leaves out.
 
 import PackageDescription
@@ -35,7 +36,10 @@ import PackageDescription
 let package = Package(
     name: "ActionUIChat",
     products: [
+        .library(name: "ActionUIChat", targets: ["ActionUIChat"]),
         .library(name: "ActionUIChatCore", targets: ["ActionUIChatCore"]),
+        .library(name: "ActionUIChatACP", targets: ["ActionUIChatACP"]),
+        .library(name: "ActionUIChatOpenAI", targets: ["ActionUIChatOpenAI"]),
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
@@ -53,17 +57,32 @@ let package = Package(
             path: "Sources/Core",
             exclude: ["Chat.swift"]   // the SwiftUI element
         ),
+        .target(
+            name: "ActionUIChatACP",
+            dependencies: ["ActionUIChatCore", .product(name: "ChatViewACP", package: "ChatView")],
+            path: "Sources/ACP"
+        ),
+        .target(
+            name: "ActionUIChatOpenAI",
+            dependencies: ["ActionUIChatCore", .product(name: "ChatViewOpenAI", package: "ChatView")],
+            path: "Sources/OpenAI"
+        ),
+        .target(
+            name: "ActionUIChat",
+            dependencies: ["ActionUIChatCore", "ActionUIChatACP", "ActionUIChatOpenAI"],
+            path: "Sources/Umbrella"
+        ),
         .testTarget(
             name: "ActionUIChatTests",
             dependencies: [
+                "ActionUIChat",
                 "ActionUIChatCore",
                 .product(name: "ActionUIStatic", package: "ActionUI"),
                 .product(name: "ActionUIAdwaitaApplication", package: "ActionUI"),
                 .product(name: "CAdwaita", package: "ActionUI"),
                 .product(name: "ChatView", package: "ChatView"),
             ],
-            path: "Tests",
-            exclude: ["ActionUIChatUmbrellaTests.swift"]
+            path: "Tests"
         ),
     ]
 )

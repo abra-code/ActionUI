@@ -15,6 +15,7 @@ import ChatView
 import Dispatch
 import FoundationEssentials
 import Glibc
+import ActionUIChat
 @testable import ActionUIChatCore
 
 /// Chat with its nodes kept by element id.
@@ -54,6 +55,9 @@ final class ChatElementGtkTests: XCTestCase {
     private var stepsRun = false
     private var sent = 0
     private var sessions = 0
+    private var attached = 0
+    /// What the next step waits for, at most ten seconds.
+    private var awaited: () -> Bool = { true }
 
     private let document = """
         {"type": "VStack", "id": 9, "properties": {"spacing": 0}, "children": [
@@ -95,16 +99,42 @@ final class ChatElementGtkTests: XCTestCase {
     }
 
     /// The composer's field, the one text that can be edited.
-    private var field: Widget? {
-        all(gtk_text_view_get_type(), below: view(2)).first {
+    private func field(_ id: Int = 2) -> Widget? {
+        all(gtk_text_view_get_type(), below: view(id)).first {
             gtk_text_view_get_editable(UnsafeMutableRawPointer($0).assumingMemoryBound(to: GtkTextView.self)) != 0
         }
     }
 
-    private func button(_ title: String) -> Widget? {
-        all(gtk_button_get_type(), below: view(2)).first {
+    private func button(_ title: String, _ id: Int = 2) -> Widget? {
+        all(gtk_button_get_type(), below: view(id)).first {
             gtk_widget_get_tooltip_text($0).map { String(cString: $0) } == title && gtk_widget_get_visible($0) != 0
         }
+    }
+
+    private func type(_ text: String, _ id: Int = 2) {
+        gtk_widget_grab_focus(field(id))
+        let buffer = field(id).flatMap { gtk_text_view_get_buffer(UnsafeMutableRawPointer($0).assumingMemoryBound(to: GtkTextView.self)) }
+        gtk_text_buffer_insert_interactive_at_cursor(buffer, text, -1, 1)
+    }
+
+    /// The text of each message, and of the composer at the end.
+    private func texts(_ id: Int) -> [String] {
+        all(gtk_text_view_get_type(), below: view(id)).map {
+            let buffer = gtk_text_view_get_buffer(UnsafeMutableRawPointer($0).assumingMemoryBound(to: GtkTextView.self))
+            var (start, end) = (GtkTextIter(), GtkTextIter())
+            gtk_text_buffer_get_bounds(buffer, &start, &end)
+            let text = gtk_text_buffer_get_text(buffer, &start, &end, 0)!
+            defer { g_free(text) }
+            return String(cString: text)
+        }
+    }
+
+    /// A chat that knows its server from JSON alone, under the one before it.
+    private func insertChat(_ id: Int, hiding old: Int, config: String) {
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: old, propertyName: "hidden", value: true)
+        try! ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 9, json: "{\"type\": \"Chat\", \"id\": \(id)}")
+        ActionUIModel.shared.setElementStateFromString(windowUUID: windowUUID, viewID: id, key: "config", value: config)
+        awaited = { [self] in button("Send", id) != nil && field(id).map { gtk_widget_is_sensitive($0) != 0 } == true }
     }
 
     /// Every label's text below a widget.
@@ -154,12 +184,17 @@ final class ChatElementGtkTests: XCTestCase {
 
     func testTheElementInAWindow() throws {
         try XCTSkipUnless(gtk_init_check() != 0, "needs a display")
-        ActionUIChatCore_register()
+        ActionUIChat_register()
+        let server = try XCTUnwrap(ScriptedChatServer())
+        defer { server.stop() }
         XCTAssertEqual(Chat.hostOnlyStates, ["config"])
         ActionUIRegistry.shared.register(KeptChat.self, as: "Chat")
 
         ActionUIModel.shared.registerActionHandler(for: "sent") { [self] _, _, _, _, _ in
             sent += 1
+        }
+        ActionUIModel.shared.registerActionHandler(for: "attached") { [self] _, _, _, _, _ in
+            attached += 1
         }
         ActionUIChatCore.registerTransport("element-test") { [self] _, _ in
             MainActor.assumeIsolated {
@@ -227,34 +262,61 @@ final class ChatElementGtkTests: XCTestCase {
                 adw_style_manager_set_color_scheme(adw_style_manager_get_default(), ADW_COLOR_SCHEME_FORCE_LIGHT)
                 ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "hidden", value: true)
                 try! ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 9, json: """
-                    {"type": "Chat", "id": 2, "properties": {"sendActionID": "sent", "input": {"placeholder": "Ask anything"}}}
+                    {"type": "Chat", "id": 2, "properties": {"sendActionID": "sent", "attachActionID": "attached", "input": {"placeholder": "Ask anything"}}}
                     """)
                 XCTAssertTrue(ActionUIModel.shared.setElementState(windowUUID: windowUUID, viewID: 2, key: "config",
                                                                    value: ["protocol": "element-test", "transport": [:] as [String: Any]] as [String: Any]))
             },
             { [self] in
                 XCTAssertEqual(sessions, 1)
-                XCTAssertNotNil(field)
-                XCTAssertNotEqual(gtk_widget_is_sensitive(field), 0)
-                gtk_widget_grab_focus(field)
-                let buffer = field.flatMap { gtk_text_view_get_buffer(UnsafeMutableRawPointer($0).assumingMemoryBound(to: GtkTextView.self)) }
-                gtk_text_buffer_insert_interactive_at_cursor(buffer, "How is the weather?\nAnd tomorrow?", -1, 1)
+                XCTAssertNotNil(field())
+                XCTAssertNotEqual(gtk_widget_is_sensitive(field()), 0)
+                type("How is the weather?\nAnd tomorrow?")
+                gtk_widget_activate(button("Attach"))
                 gtk_widget_activate(button("Send"))
             },
             { [self] in
                 XCTAssertEqual(sent, 1, "the action of a sent message")
+                XCTAssertEqual(attached, 1)
                 XCTAssertNotNil(button("Stop"), "until there is an answer")
                 XCTAssertNil(button("Send"))
                 XCTAssertEqual(labels(view(2)).filter { $0 == "You" }.count, 1)
+                awaited = { [self] in !all(gtk_spinner_get_type(), below: view(2)).isEmpty }
+            },
+            { [self] in
+                XCTAssertFalse(all(gtk_spinner_get_type(), below: view(2)).isEmpty, "a row for an answer that takes long")
                 picture("composer-light")
+                insertChat(3, hiding: 2, config: """
+                    {"protocol": "openai-sse", "transport": {"baseURL": "http://127.0.0.1:\(server.port)/v1"}}
+                    """)
+            },
+            { [self] in
+                type("Hello server", 3)
+                gtk_widget_activate(button("Send", 3))
+                awaited = { [self] in button("Send", 3) != nil }
+            },
+            { [self] in
+                XCTAssertEqual(texts(3), ["Hello server", "Hello from the server", ""])
+                XCTAssertNil(button("Attach", 3), "without an action")
+                insertChat(4, hiding: 3, config: """
+                    {"protocol": "acp-remote", "transport": {"url": "ws://127.0.0.1:\(server.port)/acp", "token": "a token"}}
+                    """)
+            },
+            { [self] in
+                type("Hello agent", 4)
+                gtk_widget_activate(button("Send", 4))
+                awaited = { [self] in button("Send", 4) != nil }
+            },
+            { [self] in
+                XCTAssertEqual(texts(4), ["Hello agent", "Hello from the agent", ""])
                 stepsRun = true
             },
         ]
 
         let app = AdwaitaApplication.shared
         app.applicationID = "com.abracode.actionui.chat.tests"
-        app.handlers.windowWillPresent = { _ in
-            Self.run(steps[...]) {
+        app.handlers.windowWillPresent = { [self] _ in
+            run(steps[...]) {
                 app.terminate()
             }
         }
@@ -263,9 +325,14 @@ final class ChatElementGtkTests: XCTestCase {
         XCTAssertTrue(stepsRun, "every step ran")
     }
 
-    private static func run(_ steps: ArraySlice<() -> Void>, then finish: @escaping @MainActor () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(400)) {
+    private func run(_ steps: ArraySlice<() -> Void>, tries: Int = 100, then finish: @escaping @MainActor () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(tries == 100 ? 400 : 100)) { [self] in
             MainActor.assumeIsolated {
+                if tries > 0, !awaited() {
+                    run(steps, tries: tries - 1, then: finish)
+                    return
+                }
+                awaited = { true }
                 guard let step = steps.first else {
                     finish()
                     return

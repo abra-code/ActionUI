@@ -16,7 +16,6 @@
 // (ChatTransport, ChatEvent, ChatCommand, ChatTransportConfig, ...) so `import ActionUIChat`
 // alone gives a host everything it needs to register a custom transport too.
 
-import Foundation
 @_exported import ActionUIChatCore
 import ActionUIChatACP
 import ActionUIChatOpenAI
