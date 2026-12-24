@@ -37,6 +37,7 @@ import "./Views/HStack.js";
 import "./Views/SplitView.js";
 import "./Views/ZStack.js";
 import "./Views/GeometryReader.js";
+import "./Views/AdaptiveView.js";
 import "./Views/Spacer.js";
 import "./Views/Divider.js";
 import "./Views/Text.js";

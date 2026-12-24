@@ -224,8 +224,8 @@ class ChartView {
             this.draw();
         });
         observer.observe(this.node);
-        // Another size class has other defaults and text sizes. Nothing calls _auiDestroy today, so the listener drops
-        // itself once the chart has left the document.
+        // Another size class has other defaults and text sizes. Only an AdaptiveView calls _auiDestroy (a layout left),
+        // so the listener drops itself once the chart has left the document.
         let wasConnected = false;
         const stop = onCompactWidthChange(() => {
             if (this.node.isConnected === false && wasConnected) { stop(); return; }

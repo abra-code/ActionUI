@@ -395,6 +395,11 @@
    view sets flex-grow:0 inline), the same discipline the shapes use. */
 .aui-geometry-reader { display: grid; flex-grow: var(--aui-view-grow, 1000000); align-self: stretch; min-width: 0; min-height: 0; }
 .aui-geometry-reader > * { grid-area: 1 / 1; }
+/* An AdaptiveView's size never depends on its layout, or two layouts could take turns for ever: a parent sized by its
+   content gets SwiftUI's ideal length, 10. The layout is centered, a larger one too: the one cell keeps the view's size,
+   or it would grow with the layout and start at the top leading corner. It is 100% and not minmax(0, 1fr), with which
+   WebKit counts the layout's width in the view's all the same (measured in Safari's engine on macOS 27). */
+.aui-adaptive { grid-template: 100% / 100%; contain: size; contain-intrinsic-size: 10px; }
 /* In a stack a GeometryReader takes an equal share, as a Color does (flex-basis 0, not its content's size), unless
    it has its own size there; in a ScrollView it takes its ideal length, 10, along the axis, its content drawn from
    the top leading corner (measured on macOS: geometry-in-vstack-shares, geometry-in-hstack-shares,

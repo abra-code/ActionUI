@@ -176,7 +176,8 @@ export function collectElementIds(element, acc = new Set()) {
                     if (Array.isArray(item)) {
                         for (const cell of item) collectElementIds(cell, acc);
                     } else {
-                        collectElementIds(item, acc);
+                        // An AdaptiveView's layout is no element itself (AdaptiveLayout.js).
+                        collectElementIds(item?.conditions !== undefined ? item.content : item, acc);
                     }
                 }
             } else {

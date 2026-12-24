@@ -216,7 +216,8 @@ register("LoadableView", {
                     // Build through the registry on a context carrying the content's origin -
                     // this registers every loaded id's value/state binding into the window
                     // model, and records each one's origin and that this view brought it in.
-                    const inner = { ...ctx, origin, loadedIDSets: [...(ctx.loadedIDSets ?? []), ownIDs] };
+                    // The content is no part of a layout around this view: it is loaded again with it.
+                    const inner = { ...ctx, origin, loadedIDSets: [...(ctx.loadedIDSets ?? []), ownIDs], layoutTree: undefined };
                     inner.build = (el) => buildElementView(el, inner);
                     node.replaceChildren(inner.build(loaded));
                     refreshAccessibility(node);

@@ -257,6 +257,9 @@ On a touch screen at the regular size (a tablet, or a laptop with a touch screen
   layers - the same drawing rendering on SwiftUI and Compose),
   GeometryReader (a greedy box that fills its frame and reports its measured size to
   the host as `states["size"]`, read via `getElementState`),
+  AdaptiveView (shows the first of its `layouts` whose conditions hold for the space it
+  is given; its value is the name of the layout shown, and an element with one id in
+  several layouts keeps its value, rows and states),
   Map (a pluggable provider, the Android "link one module" model: the
   dependency-free default `src/Views/MapEmbed.js` is an OpenStreetMap embed + a
   platform-aware "Open in Maps" handoff, and importing `providers/map-maplibre.js`

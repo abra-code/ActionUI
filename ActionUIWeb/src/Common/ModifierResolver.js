@@ -728,7 +728,7 @@ function markBoxExtent(box) {
 // List it fills both), which this list cannot see, so it is taken as filling, its usual content.
 // A Form fills the width on a phone only (greedyAxes).
 const GREEDY_BOTH = new Set(["List", "Table", "MapEmbed", "Map", "WebView", "VideoPlayer", "Canvas", "Chart", "GeometryReader",
-    "TabView", "NavigationStack", "NavigationSplitView", "TextEditor"]);
+    "AdaptiveView", "TabView", "NavigationStack", "NavigationSplitView", "TextEditor"]);
 const GREEDY_WIDTH = new Set(["TextField", "SecureField", "Slider", "DisclosureGroup", "LazyVGrid", "LazyVStack"]);
 const GREEDY_HEIGHT = new Set(["LazyHGrid", "LazyHStack"]);
 

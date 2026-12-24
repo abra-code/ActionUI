@@ -535,7 +535,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         // what the authored rows take from the List and the views around it: buttonStyle, controlSize, labelsHidden, and
         // whether it is in a Form.
         binding.parentType = "List";
-        binding.environment = { listRows: wrapSectionRow, inForm: ctx.inForm, labelsHidden: ctx.labelsHidden, buttonStyle: ctx.buttonStyle, controlSize: ctx.controlSize };
+        binding.environment = { listRows: wrapSectionRow, inForm: ctx.inForm, labelsHidden: ctx.labelsHidden, buttonStyle: ctx.buttonStyle, controlSize: ctx.controlSize, layoutTree: ctx.layoutTree };
         ctx.model.bindContainer(element.id, "children", binding);
     }
 

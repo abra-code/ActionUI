@@ -31,13 +31,14 @@ import {
     resolveRowIndex,
 } from "./ActionUIInsertion.js";
 import { ActionUIElement } from "./ActionUIElement.js";
+import { layoutTreesIn } from "./LayoutTree.js";
 import { PlatformFilter } from "./PlatformFilter.js";
-import { getInsertableContainers } from "./ActionUIRegistry.js";
+import { getConstruction, getInsertableContainers } from "./ActionUIRegistry.js";
 import { applyElementProperty } from "./ModifierResolver.js";
 import { playEnterTransition } from "../Helpers/TransitionModifier.js";
 import { LoadBudget, jsonRefusal } from "../Helpers/JSONLimits.js";
 import { parseLenientJSON } from "../Helpers/LenientJSON.js";
-import { allows, LESS_TRUSTED } from "./TrustPolicy.js";
+import { allows, HOST_ORIGIN, LESS_TRUSTED } from "./TrustPolicy.js";
 
 // The origin an action is judged by when its element recorded none: less trusted, so a miss cannot
 // make other content's action read as the host's.
@@ -60,6 +61,7 @@ export class ActionUIModel {
         // Render context for runtime mutations — set once the window is presented.
         this.rootNode = null;           // the window's root DOM node (the id registry)
         this.overlayNode = null;        // the layer beside it for sheets, popovers, menus, alerts, toasts
+        this.hostChanges = new Map();   // viewID -> Set of what the host set: "value", "state:<key>" (switchLayout)
         this.unshownContent = new Set(); // { carrier, content } nodes of sheets and covers (addUnshownContent)
         this.buildFn = null;            // (element, parentType?, environment?) => HTMLElement, the registry recursion
         this.rootElementId = null;      // guards against removing the root
@@ -113,13 +115,35 @@ export class ActionUIModel {
         const binding = this.bindings.get(viewID);
         if (binding) return binding.getValue(viewPartID);
         if (this.values.has(viewID)) return this.values.get(viewID);
+        const unshown = this.unshownElement(viewID);
+        if (unshown && unshown.construction.valueType !== "none") {
+            const { kept, construction, element, properties } = unshown;
+            return kept && "value" in kept ? kept.value : construction.initialValue?.(element, properties) ?? null;
+        }
         this.logger.log(`getElementValue: no element with id ${viewID}`, "warning");
         return null;
     }
 
     setElementValue(viewID, viewPartID = 0, value) {
-        this.values.set(viewID, value);
         const binding = this.bindings.get(viewID);
+        if (binding?.isReadOnly) {
+            this.logger.log(`Not setting the value of viewID ${viewID}: the value of ${this.findNode(viewID)?.dataset.auiType} is read-only`, "warning");
+            return;
+        }
+        const unshown = binding ? null : this.unshownElement(viewID);
+        if (unshown?.element.type === "AdaptiveView") {
+            this.logger.log(`Not setting the value of viewID ${viewID}: the value of AdaptiveView is read-only`, "warning");
+            return;
+        }
+        if (unshown) {
+            const kept = unshown.tree.keep(viewID);
+            kept.value = value;
+            kept.valueType = unshown.construction.valueType;
+            this.endRefreshTargeting(viewID);
+            return;
+        }
+        this.values.set(viewID, value);
+        this.noteHostChange(viewID, "value");
         if (binding) {
             binding.setValue(value, viewPartID);
         } else {
@@ -136,7 +160,7 @@ export class ActionUIModel {
     // no attributed value for markdown, so there is no unset or markdown case. Mirrors the
     // Swift appendElementText.
     appendElementText(viewID, text) {
-        const hasValue = this.bindings.has(viewID) || this.values.has(viewID);
+        const hasValue = this.bindings.has(viewID) || this.values.has(viewID) || this.unshownElement(viewID) !== null;
         if (!hasValue) {
             this.logger.log(`appendElementText: no element with id ${viewID}`, "warning");
             return false;
@@ -147,7 +171,7 @@ export class ActionUIModel {
             return false;
         }
         this.setElementValue(viewID, 0, current + String(text));
-        return true;
+        return !this.bindings.get(viewID)?.isReadOnly;
     }
 
     getElementState(viewID, key) {
@@ -158,11 +182,24 @@ export class ActionUIModel {
         }
         const states = this.states.get(viewID);
         if (states && key in states) return states[key];
+        const unshown = binding || states ? null : this.unshownElement(viewID);
+        if (unshown) {
+            const { kept, construction, element, properties } = unshown;
+            const known = { ...construction.initialStates?.(element, properties), ...kept?.states };
+            if (key in known) return known[key];
+        }
         this.logger.log(`getElementState: no state "${key}" on element ${viewID}`, "warning");
         return null;
     }
 
     setElementState(viewID, key, value) {
+        const unshown = this.stateBindings.has(viewID) ? null : this.unshownElement(viewID);
+        if (unshown) {
+            unshown.tree.keep(viewID).states[key] = value;
+            this.endRefreshTargeting(viewID);
+            return;
+        }
+        this.noteHostChange(viewID, `state:${key}`);
         const states = this.states.get(viewID) ?? {};
         states[key] = value;
         this.states.set(viewID, states);
@@ -187,11 +224,12 @@ export class ActionUIModel {
     // The override is recorded per id (cleared on removeElement).
     setElementProperty(viewID, propertyName, value) {
         const node = this.findNode(viewID);
-        if (!node) {
+        if (!node && !this.unshownElement(viewID)) {
             this.logger.log(`setElementProperty: no element with id ${viewID}`, "warning");
             return;
         }
-        if (applyElementProperty(node, propertyName, value, this.logger)) {
+        // Of a layout that is not shown: applied when it is (switchLayout).
+        if (!node || applyElementProperty(node, propertyName, value, this.logger)) {
             const overrides = this.propertyOverrides.get(viewID) ?? {};
             overrides[propertyName] = value;
             this.propertyOverrides.set(viewID, overrides);
@@ -221,7 +259,8 @@ export class ActionUIModel {
         }
         const states = this.states.get(viewID);
         if (states && Array.isArray(states.content)) return states.content;
-        return null;
+        const kept = binding || states ? null : this.unshownElement(viewID)?.kept?.states.content;
+        return Array.isArray(kept) ? kept : null;
     }
 
     // Selects a row by its 0-based index in the element's content rows. An index
@@ -330,7 +369,7 @@ export class ActionUIModel {
     subtreeIds(viewID) {
         const node = this.findNode(viewID);
         if (!node) return null;
-        return new Set(this.collectMountedIds(viewID, node));
+        return new Set([...this.collectMountedIds(viewID, node), ...layoutTreesIn(node).flatMap((tree) => [...tree.ids()])]);
     }
 
     // Starts a refresh for viewID: captures its subtree, arms the safety timeout,
@@ -388,10 +427,19 @@ export class ActionUIModel {
     // element object (or a JSON string of one). `container` may be null to
     // auto-derive the unique flat container. Returns the inserted element's id.
     insertElement(parentID, raw, container = null, position = InsertPosition.APPEND, positionParam = 0) {
+        const layoutPlaces = this.layoutPlacesOf(parentID);
+        if (layoutPlaces) return this.insertInLayouts(layoutPlaces, parentID, ContainerShape.FLAT, raw, container, position, positionParam)[0];
         const { name, binding } = this.resolveParentContainer(parentID, ContainerShape.FLAT, container);
         const element = this.parseElementObject(raw);
         this.assertNoIdConflict(collectElementIds(element));
         const index = resolveFlatIndex(binding.childIds(), position, positionParam, name);
+        this.mountElement(binding, element, index);
+        this.logger.log(`insertElement: id ${element.id} into ${parentID}.${name} at index ${index}`, "info");
+        return element.id;
+    }
+
+    // Builds the element's view and places it in the container of `binding`.
+    mountElement(binding, element, index) {
         // Most containers render a child as a built node placed in the DOM. The
         // interpretive containers (TabView tabs, Menu items) instead read the
         // element to synthesize their own structure (a tab strip + panel, a menu
@@ -404,25 +452,29 @@ export class ActionUIModel {
         if (node && element.properties?.transition != null) {
             playEnterTransition(node, element.properties.transition);
         }
-        this.logger.log(`insertElement: id ${element.id} into ${parentID}.${name} at index ${index}`, "info");
-        return element.id;
     }
 
     // Inserts a row of cells into a rows-shaped container (Grid). `rawCells` is an
     // array of cell objects (or a JSON string of one). Rows have no addressable
     // identity, so before/after positions are rejected. Returns the cell ids.
     insertRow(parentID, rawCells, container = null, position = InsertPosition.APPEND, positionParam = 0) {
+        const layoutPlaces = this.layoutPlacesOf(parentID);
+        if (layoutPlaces) return this.insertInLayouts(layoutPlaces, parentID, ContainerShape.ROWS, rawCells, container, position, positionParam);
         const { name, binding } = this.resolveParentContainer(parentID, ContainerShape.ROWS, container);
         const cells = this.parseCellsArray(rawCells);
         const ids = new Set();
         for (const cell of cells) collectElementIds(cell, ids);
         this.assertNoIdConflict(ids);
         const index = resolveRowIndex(binding.rowCount(), position, positionParam, name);
+        this.mountRow(binding, cells, index);
+        this.logger.log(`insertRow: ${cells.length} cells into ${parentID}.${name} at row ${index}`, "info");
+        return cells.map((cell) => cell.id);
+    }
+
+    mountRow(binding, cells, index) {
         // A cell learns what the authored cells learned from the views above them (binding.environment, Grid.js).
         const cellNodes = cells.map((cell) => this.buildFn(cell, binding.parentType, binding.environment));
         binding.insertRow(cellNodes, index);
-        this.logger.log(`insertRow: ${cells.length} cells into ${parentID}.${name} at row ${index}`, "info");
-        return cells.map((cell) => cell.id);
     }
 
     // Removes an element (and all its descendants) by viewID. Refuses to remove
@@ -430,12 +482,22 @@ export class ActionUIModel {
     // single-element slots (content/sidebar/detail) are swapped, not removed.
     removeElement(viewID) {
         if (viewID === this.rootElementId) throw InsertError.rootRemovalForbidden(viewID);
+        const layoutPlaces = this.layoutPlacesOf(viewID);
+        if (layoutPlaces) {
+            this.removeFromLayouts(layoutPlaces, viewID);
+            return;
+        }
+        this.unmountElement(viewID);
+    }
+
+    // Removes the views of a built element and forgets the elements in it.
+    unmountElement(viewID) {
         const node = this.findNode(viewID);
         if (!node) throw InsertError.viewNotFound(viewID);
         const owner = this.findOwningContainer(viewID, node);
         if (!owner) throw InsertError.notInRemovableContainer(viewID);
 
-        const ids = [...this.collectMountedIds(viewID, node), ...this.dropUnshownContent(node)];
+        const ids = [...this.collectMountedIds(viewID, node), ...this.dropUnshownContent(node), ...layoutTreesIn(node).flatMap((tree) => [...tree.ids()])];
         if (owner.binding.shape === ContainerShape.ROWS) {
             owner.binding.removeCell(viewID, node);
         } else {
@@ -443,6 +505,207 @@ export class ActionUIModel {
         }
         for (const id of ids) this.cleanupElement(id);
         this.logger.log(`removeElement: id ${viewID} (cleaned ${ids.length} bound ids)`, "info");
+    }
+
+    // ---- The layouts of an AdaptiveView (Common/LayoutTree.js) ----
+
+    // The trees of the AdaptiveViews in the window, a sheet's content that is not shown yet included.
+    layoutTrees() {
+        return [this.rootNode, this.overlayNode, ...[...this.unshownContent].map((entry) => entry.content)].flatMap(layoutTreesIn);
+    }
+
+    // The places of an element in the layouts of an AdaptiveView, the one shown first: { tree, places }. Null for an
+    // element that is in none.
+    layoutPlacesOf(viewID) {
+        for (const tree of this.layoutTrees()) {
+            const places = tree.placesOf(viewID);
+            if (places.length > 0) return { tree, places };
+        }
+        return null;
+    }
+
+    // An element that only layouts not shown have, or null: { tree, element, construction, properties, kept }.
+    unshownElement(viewID) {
+        const found = this.layoutPlacesOf(viewID);
+        if (!found || found.places[0].isShown) return null;
+        const { element } = found.places[0];
+        const construction = getConstruction(element.type);
+        if (!construction) return null;
+        const silent = { log() {} };
+        return { tree: found.tree, element, construction, properties: construction.validateProperties(element.properties, silent), kept: found.tree.kept.get(viewID) };
+    }
+
+    // Records where the elements of the layouts came from, as Window.present does for the window's own.
+    recordLayoutOrigins(tree, ctx) {
+        for (const id of tree.ids()) {
+            if (this.origins.has(id)) continue;
+            this.origins.set(id, ctx.origin ?? HOST_ORIGIN);
+            for (const ids of ctx.loadedIDSets ?? []) ids.add(id);
+        }
+    }
+
+    noteHostChange(viewID, what) {
+        const changes = this.hostChanges.get(viewID);
+        if (changes) changes.add(what); else this.hostChanges.set(viewID, new Set([what]));
+    }
+
+    // Shows layout `index` of the AdaptiveView `element`, whose view is `node`: `build` replaces its content. The elements
+    // that both layouts have keep what the host or the user changed.
+    switchLayout(tree, element, index, node, build) {
+        const shownPlaces = () => [...tree.places(element)].filter((place) => place.isShown && place.element.id > 0);
+        const leaving = shownPlaces();
+        const { presented, closing } = this.leavePresentations(leaving, tree.idsIn(element, index));
+        this.keepChanges(tree, leaving);
+        for (const [id, key] of closing) tree.keep(id).states[key] = false;
+        const inLayouts = tree.ids();
+        for (const content of [...node.children]) {
+            const dropped = [content];
+            const ids = [...this.collectMountedIds(Number(content.dataset?.auiId), content), ...this.dropUnshownContent(content, dropped),
+                ...layoutTreesIn(content).flatMap((one) => [...one.ids()])];
+            for (const id of ids) if (inLayouts.has(id)) this.unbindElement(id); else this.cleanupElement(id);
+            // The views go for good: what they watch (observers, size class listeners) stops.
+            for (const root of dropped) for (const one of [root, ...(root.querySelectorAll?.("*") ?? [])]) one._auiDestroy?.();
+        }
+        // Everything a hidden wrapper may hold (a sheet's content is outside `node`) is among the places.
+        for (const place of leaving) this.unbindElement(place.element.id);
+
+        tree.shown.set(element, index);
+        build();
+        const entering = shownPlaces();
+        for (const { element: { id } } of entering) this.seedLayoutElement(tree, id);
+        for (const [id, key] of presented) {
+            if (entering.some((place) => place.element.id === id)) this.stateBindings.get(id)?.setState(key, true);
+        }
+        this.logger.log(`AdaptiveView ${element.id} in window ${this.windowUUID} shows layout '${tree.layoutsOf(element)[index].name}'`, "debug");
+    }
+
+    // Closes the open sheets, covers and popovers of elements that the layout shown next has too, with no dismiss action:
+    // `presented` has the [id, visibility key] of each, to open again. The others, `closing`, close as their views leave
+    // (PresentationSurfaces.js), and stay closed when their layout is shown again.
+    leavePresentations(places, sharedIDs) {
+        const presented = [];
+        const closing = [];
+        for (const { element: { id } } of places) {
+            for (const presentation of this.findNode(id)?.auiPresentations ?? []) {
+                if (!presentation.isOpen()) continue;
+                if (sharedIDs.has(id)) presentation.leave();
+                (sharedIDs.has(id) ? presented : closing).push([id, presentation.key]);
+            }
+        }
+        return { presented, closing };
+    }
+
+    // Keeps what the host or the user changed of the built elements in `places`: all that is not as it was built.
+    keepChanges(tree, places) {
+        for (const { element: { id, type } } of places) {
+            const kept = tree.kept.get(id) ?? { states: {} };
+            const changes = this.hostChanges.get(id);
+            const built = tree.built?.get(id);
+            const binding = this.bindings.get(id);
+            if (binding && !binding.isReadOnly) {
+                const value = binding.getValue(0);
+                if ("value" in kept || changes?.has("value") || JSON.stringify(value) !== built?.value) {
+                    kept.value = value;
+                    kept.valueType = getConstruction(type)?.valueType;
+                }
+            }
+            const keys = new Set([...Object.keys(this.states.get(id) ?? {}), ...Object.keys(kept.states)]);
+            for (const key of keys) {
+                const value = this.boundState(id, key);
+                if (key in kept.states || changes?.has(`state:${key}`) || JSON.stringify(value) !== built?.states[key]) kept.states[key] = value;
+            }
+            if ("value" in kept || Object.keys(kept.states).length > 0) tree.kept.set(id, kept);
+        }
+    }
+
+    // A built element's state, with no warning for one it does not have.
+    boundState(id, key) {
+        return this.stateBindings.get(id)?.getState(key) ?? this.states.get(id)?.[key];
+    }
+
+    // Gives a newly built element what was kept for it, noting first, as JSON text, what its own JSON gave it.
+    seedLayoutElement(tree, id) {
+        const states = Object.fromEntries(Object.keys(this.states.get(id) ?? {}).map((key) => [key, JSON.stringify(this.boundState(id, key))]));
+        tree.built ??= new Map();
+        tree.built.set(id, { value: JSON.stringify(this.bindings.get(id)?.getValue(0)), states });
+
+        const node = this.findNode(id);
+        for (const [name, value] of Object.entries(this.propertyOverrides.get(id) ?? {})) {
+            if (node) applyElementProperty(node, name, value, this.logger);
+        }
+        const kept = tree.kept.get(id);
+        if (!kept) return;
+        for (const [key, value] of Object.entries(kept.states)) {
+            this.states.set(id, { ...this.states.get(id), [key]: value });
+            this.stateBindings.get(id)?.setState(key, value);
+        }
+        if ("value" in kept && kept.valueType === getConstruction(node?.dataset.auiType)?.valueType) {
+            this.values.set(id, kept.value);
+            this.bindings.get(id)?.setValue(kept.value, 0);
+        }
+    }
+
+    // insertElement and insertRow for a parent in the layouts of an AdaptiveView: in all of them, as the host need not
+    // know which one is shown. Where the position means nothing (a sibling only another layout has), at the end; it
+    // throws when it means nothing in all of them. Returns the inserted ids.
+    insertInLayouts({ tree, places }, parentID, shape, raw, container, position, positionParam) {
+        const containers = getInsertableContainers(places[0].element.type);
+        if (!containers) throw InsertError.notAContainer(places[0].element.type);
+        const name = resolveContainer(containers, container, shape);
+        const isRow = shape === ContainerShape.ROWS;
+        const elements = isRow ? this.parseCellsArray(raw) : [this.parseElementObject(raw)];
+        const ids = new Set();
+        for (const element of elements) collectElementIds(element, ids);
+        this.assertNoIdConflict(ids);
+
+        const binding = places[0].isShown ? this.containerBindings.get(parentID)?.[name] : null;
+        if (places[0].isShown && !binding) throw InsertError.containerNotMounted(places[0].element.type, name);
+        // One parent element can be in several places (one the host inserted in all the layouts).
+        const lists = [...new Set(places.map((place) => place.element))].map((parent) => {
+            parent.subviews ??= {};
+            return parent.subviews[name] ??= [];
+        });
+        const indexIn = (list) => isRow
+            ? resolveRowIndex(list.length, position, positionParam, name)
+            : resolveFlatIndex(list.map((child) => child.id), position, positionParam, name);
+        const errors = [];
+        const indices = lists.map((list) => {
+            try { return indexIn(list); } catch (error) { errors.push(error); return list.length; }
+        });
+        if (errors.length === lists.length) throw errors[0];
+
+        for (const element of elements) element.origin = HOST_ORIGIN;
+        for (const id of ids) this.origins.set(id, HOST_ORIGIN);
+        lists.forEach((list, i) => list.splice(indices[i], 0, isRow ? [...elements] : elements[0]));
+        if (binding) {
+            if (isRow) this.mountRow(binding, elements, indices[0]); else this.mountElement(binding, elements[0], indices[0]);
+            for (const id of ids) if (tree.placesOf(id)[0]?.isShown) this.seedLayoutElement(tree, id);
+        }
+        this.logger.log(`Inserted ${elements.map((element) => element.id).join(", ")} into ${parentID}.${name} at ${indices[0]}`, "info");
+        return elements.map((element) => element.id);
+    }
+
+    // removeElement for an element in the layouts of an AdaptiveView: from all of them, or not at all.
+    removeFromLayouts({ tree, places }, viewID) {
+        if (places.some((place) => place.list === null)) throw InsertError.notInRemovableContainer(viewID);
+        const removed = new Set();
+        for (const place of places) collectElementIds(place.element, removed);
+        if (places[0].isShown) {
+            // An element of the subtree that another layout has elsewhere stays, with what was changed of it.
+            this.keepChanges(tree, [...removed].map((id) => tree.placesOf(id)[0]).filter((place) => place?.isShown));
+            this.unmountElement(viewID);
+        }
+        for (const { list, element } of places) {
+            const index = list.indexOf(element);
+            if (index >= 0) list.splice(index, 1);
+        }
+        const remaining = tree.ids();
+        for (const id of removed) {
+            if (remaining.has(id)) continue;
+            this.cleanupElement(id);
+            tree.kept.delete(id);
+        }
+        this.logger.log(`removeElement: id ${viewID}, from every layout that has it`, "info");
     }
 
     // -- insertion internals --
@@ -471,15 +734,18 @@ export class ActionUIModel {
         this.unshownContent.add({ carrier, content });
     }
 
-    // Forgets the content of the sheets, covers and popovers the views under `node` present, and returns the ids in it.
-    dropUnshownContent(node) {
+    // Forgets the content of the sheets, covers and popovers the views under `node` present, and returns the ids in it,
+    // those of the layouts of an AdaptiveView in it too. Adds each content node to `dropped` when given.
+    dropUnshownContent(node, dropped = null) {
         const ids = [];
         for (const entry of this.unshownContent) {
             if (!node.contains(entry.carrier)) continue;
             this.unshownContent.delete(entry);
+            dropped?.push(entry.content);
             const contentID = Number(entry.content.dataset?.auiId);
             ids.push(...this.collectMountedIds(contentID, entry.content).filter(Number.isInteger));
-            ids.push(...this.dropUnshownContent(entry.content)); // a sheet of a view in the sheet
+            ids.push(...layoutTreesIn(entry.content).flatMap((tree) => [...tree.ids()]));
+            ids.push(...this.dropUnshownContent(entry.content, dropped)); // a sheet of a view in the sheet
         }
         return ids;
     }
@@ -539,7 +805,7 @@ export class ActionUIModel {
     assertNoIdConflict(ids) {
         const conflicts = [];
         for (const id of ids) {
-            if (this.findNode(id)) conflicts.push(id);
+            if (this.findNode(id) || this.layoutPlacesOf(id)) conflicts.push(id);
         }
         if (conflicts.length > 0) throw InsertError.idConflict(conflicts.sort((a, b) => a - b));
     }
@@ -579,14 +845,20 @@ export class ActionUIModel {
 
     // Drops every binding/value/state record for a removed element id.
     cleanupElement(id) {
+        this.unbindElement(id);
+        this.propertyOverrides.delete(id);
+        this.origins.delete(id);
+    }
+
+    // Drops the records of an element's view, which was removed, for an element that stays (switchLayout).
+    unbindElement(id) {
         this.endRefresh(id); // clears any in-flight refresh timer rooted at this id
         this.values.delete(id);
         this.bindings.delete(id);
         this.states.delete(id);
         this.stateBindings.delete(id);
         this.containerBindings.delete(id);
-        this.propertyOverrides.delete(id);
-        this.origins.delete(id);
+        this.hostChanges.delete(id);
     }
 
     // Drops every binding/value/state/override and the render context, leaving the
@@ -607,6 +879,7 @@ export class ActionUIModel {
         this.rootNode = null;
         this.overlayNode = null;
         this.unshownContent.clear();
+        this.hostChanges.clear();
         this.buildFn = null;
         this.rootElementId = null;
     }

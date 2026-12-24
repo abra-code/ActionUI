@@ -564,19 +564,21 @@ register("NavigationSplitView", {
         }
         updateCompact();
         {
-            // Nothing calls _auiDestroy today, so the listener drops itself once the split has left the document (once
-            // it was in it), as the one below does.
+            // Only an AdaptiveView calls _auiDestroy (a layout left), so the listener drops itself once the split has left
+            // the document (once it was in it), as the one below does.
             let wasConnected = false;
             const stop = onCompactWidthChange(() => {
                 if (node.isConnected === false && wasConnected) { stop(); return; }
                 if (node.isConnected === true) wasConnected = true;
                 updateCompact();
             });
+            const prevDestroy = node._auiDestroy;
+            node._auiDestroy = () => { stop(); if (prevDestroy) prevDestroy(); };
         }
         // A static split's items follow the size class too: on a phone its sidebar is the pane on screen.
         if (!selectionDriven && persistentGroups !== null) {
-            // Nothing calls _auiDestroy today, so the listener also drops itself once the split has left the document
-            // (once it was in it: a split built but not yet presented still follows the size class).
+            // Only an AdaptiveView calls _auiDestroy (a layout left), so the listener also drops itself once the split has
+            // left the document (once it was in it: a split built but not yet presented still follows the size class).
             let wasConnected = false;
             const stop = onCompactWidthChange(() => {
                 if (node.isConnected === false && wasConnected) { stop(); return; }

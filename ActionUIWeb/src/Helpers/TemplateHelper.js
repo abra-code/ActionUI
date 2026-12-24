@@ -150,8 +150,8 @@ export function substituteElement(element, row, logger) {
     if (element.subviews) {
         subviews = {};
         for (const [key, value] of Object.entries(element.subviews)) {
-            if (key === "template") {
-                subviews[key] = value; // nested repeater prototype: left untouched
+            if (key === "template" || key === "layouts") {
+                subviews[key] = value; // a nested repeater's prototype, an AdaptiveView's layouts: left untouched
             } else if (Array.isArray(value)) {
                 // "children" ([ActionUIElement]) or "rows" ([[ActionUIElement]]).
                 subviews[key] = value.map((entry) => Array.isArray(entry)

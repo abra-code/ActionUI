@@ -194,6 +194,7 @@ export function makeElement(tag = "div") {
                 if (part.startsWith(".")) return typeof n.className === "string" && n.className.split(/\s+/).includes(part.slice(1));
                 if (part.startsWith("[data-") && part.endsWith("]")) return n.dataset?.[datasetKey(part)] !== undefined;
                 if (part === "[tabindex]") return n.tabIndex !== undefined;
+                if (part === "*") return true;
                 // A tag with one class ("a.aui-link").
                 const dot = part.indexOf(".");
                 if (dot > 0) {
