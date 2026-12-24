@@ -43,8 +43,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
-        // Linux needs the first release after 0.6.9, with the GTK view. Raise this to it once it is out.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.6.9"),
+        // 0.7.0 is the first release with the GTK view.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.7.0"),
     ],
     targets: [
         .target(
@@ -179,8 +179,8 @@ let package = Package(
         // 0.6.5 requires AsyncImageCache 0.2.3, which refuses an image that declares too large a size, and
         // RichText 0.4.0.
         //
-        // 0.6.9 requires RichText 0.6.2, the version the RichText add-on requires, so both resolve one RichText.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.6.9"),
+        // 0.7.0 requires RichText 0.6.3. The one before required 0.6.2.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.7.0"),
         // DO NOT COMMIT: local path dependency so an unreleased ChatView can be built
         // .package(path: "../../../ChatView"),
     ],

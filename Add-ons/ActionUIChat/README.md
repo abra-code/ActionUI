@@ -184,7 +184,7 @@ The modules are the same as on Apple platforms, without `ActionUIChatDocumentati
 needs its development package (`libsoup-3.0-dev` on Debian and Ubuntu), and `https` and `wss` need glib-networking
 when they run. `ActionUIChatCore` alone needs neither.
 
-It needs a ChatView release after 0.6.9, the first one with the GTK view.
+It needs ChatView 0.7.0, the first release with the GTK view.
 
 ## Consuming it
 
