@@ -21,6 +21,8 @@
 //                    ("leading".."bottomTrailing"); leaf-oriented (a node that
 //                    lays out its own children keeps that layout — see applyFrame).
 //   help             String tooltip -> title attribute
+//   accessibilityLabel, accessibilityHint, accessibilityHidden
+//                    What a screen reader says of the view (AccessibilityModifier.js).
 //   actionID         Handled by individual views (interaction semantics differ
 //                    per control); plain display views get a click action here.
 //   onHoverActionID  String -> fires on pointer enter/exit, context {isHovering}.

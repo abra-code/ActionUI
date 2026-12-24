@@ -265,3 +265,37 @@ test("a host names a Tab by its button in the bar, not by its content", () => {
     assert.equal(byId(root, 2).getAttribute("role"), null);
     assert.equal(aria(byId(root, 2), "label"), null);
 });
+
+test("a titled radio Picker has the label on the group of its choices", () => {
+    const node = build({ type: "Picker", id: 1, properties: { title: "Units", options: ["a", "b"], pickerStyle: "radioGroup", accessibilityLabel: "Speed units" } });
+    const named = all(node, (each) => aria(each, "label") === "Speed units");
+    assert.equal(named.length, 1);
+    assert.equal(named[0].tagName, "FIELDSET", "a group of its own");
+    assert.equal(byTag(named[0], "INPUT").length, 2);
+});
+
+test("a Stepper with its own label hidden keeps the accessibilityLabel when its value changes", () => {
+    for (const extra of [{ labelFormat: "%d items" }, {}]) {
+        const node = build({ type: "Stepper", id: 1, properties: { value: 1, labelsHidden: true, accessibilityLabel: "Count", ...extra } });
+        model.bindings.get(1).setValue(3);
+        assert.equal(aria(byId(node, 1), "label"), "Count");
+        assert.equal(byId(node, 1).getAttribute("role"), "group");
+    }
+});
+
+test("accessibilityHidden hides the overlay and the safe-area inset bar with the view", () => {
+    const text = (id) => ({ type: "Text", id, properties: { text: "x" } });
+    const node = build({ type: "VStack", id: 1, properties: { accessibilityHidden: true }, overlay: text(2), safeAreaInset: text(3), children: [text(4)] });
+    assert.notEqual(node, byId(node, 1), "the overlay and the bar are around the view");
+    assert.equal(aria(node, "hidden"), "true");
+    for (const id of [2, 3, 4]) assert.ok(byId(node, id), "all of them inside");
+});
+
+test("a Menu has the label and hint on its button", () => {
+    const node = build({ type: "Menu", id: 1, properties: { accessibilityLabel: "More", accessibilityHint: "Settings and About" },
+        children: [{ type: "Button", id: 2, properties: { title: "About" } }] });
+    const [button] = byTag(node, "BUTTON");
+    assert.equal(aria(button, "label"), "More");
+    assert.equal(aria(button, "description"), "Settings and About");
+    assert.equal(all(node, (each) => aria(each, "label") === "More").length, 1, "once");
+});
