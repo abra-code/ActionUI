@@ -1,6 +1,6 @@
 # Art Gallery (ActionUI Example)
 
-A wall of framed paintings from the Art Institute of Chicago. Open one and the room goes dark: the picture, its story, the next and previous painting, and a slideshow. It runs on iPhone, iPad, Mac and Windows, and follows the size of its window.
+A wall of framed paintings from the Art Institute of Chicago. Open one and the room goes dark: the picture, its story, the next and previous painting, and a slideshow. It runs on iPhone, iPad, Mac, Windows and Linux, and follows the size of its window.
 
 ## The one idea: two layouts, one app
 
@@ -25,11 +25,12 @@ Both layouts use the same ids. The same id in two layouts is one element, so the
 | `swift/` | `Gallery.swift` gets the paintings, `GalleryWindow.swift` handles the actions and fills in the elements | every app, unchanged |
 | `apple/` | the SwiftUI app around them | iPhone, iPad, Mac |
 | `windows/` | the WinUI app around them, and its build script | Windows |
-| `Package.swift` | the Swift package that builds the Windows app | Windows |
+| `linux/` | the GNOME app around them, and its build script | Linux |
+| `Package.swift` | the Swift package that builds the Windows and the Linux app | Windows, Linux |
 
 The shared Swift code reaches the UI only through `ActionUISwift`, by id, so it does not know which system draws it.
 
-A key that ends in a platform's name applies only there. The JSON has two: `navigationTitle:macos` titles the Mac's window, and `title:windows` empties three toolbar titles, because Windows shows a toolbar button's title beside its symbol and a narrow window has no room for four of them. Their `accessibilityLabel` still names them for a screen reader.
+A key that ends in a platform's name applies only there. The JSON has three: `navigationTitle:macos` titles the Mac's window, and `title:windows` and `title:linux` empty three toolbar titles, because these systems show a toolbar button's title beside its symbol and a narrow window has no room for four of them. Their `accessibilityLabel` still names them for a screen reader.
 
 ## Ids
 
@@ -72,3 +73,13 @@ python Examples\ArtGallery\windows\build.py --install-runtime --run
 The script builds `Package.swift` in this folder, which takes ActionUI from the repository root. SwiftPM names a local package after its folder, so the repository's folder must be named `ActionUI`, as a clone of it is unless you name it otherwise.
 
 `--install-runtime` is needed once: it installs Microsoft's Windows App SDK runtime for the current user. The first build also builds ActionUI's Windows library, which takes several minutes. The app is then in `Examples\ArtGallery\out\ArtGallery`: the program, the DLLs it loads and its JSON files. It uses the Swift runtime that the Swift installer put on the machine; to give the app to others, add what [What a program ships](../../ActionUIWinUI/README.md#what-a-program-ships) lists.
+
+## Run on Linux
+
+It needs what [ActionUI on Linux](../../ActionUIAdwaita/README.md#requirements) lists: GNOME 48 or later, Swift 6.3 or later, the development files of GTK 4, libadwaita and libsoup 3, and pkg-config; and Python 3 for the build script. The paintings come over https, which needs glib-networking (GNOME installs it). From the repository root:
+
+```sh
+python3 Examples/ArtGallery/linux/build.py --run
+```
+
+Here too the repository's folder must be named `ActionUI`. The first build makes ActionUI's symbol icons, for which it downloads two fonts, and builds ActionUI's Linux library, which takes several minutes. The app is then in `Examples/ArtGallery/out/ArtGallery.app`: the program and its JSON files. It uses the Swift runtime of the toolchain that built it; [ActionUI on Linux](../../ActionUIAdwaita/README.md) says how to make an app that goes to other machines and shows in the desktop's list of apps.

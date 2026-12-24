@@ -139,6 +139,7 @@
               "properties": {
                 "title": "Previous",
                 "title:windows": "",
+                "title:linux": "",
                 "accessibilityLabel": "Previous",
                 "systemImage": "chevron.left",
                 "actionID": "painting.previous",
@@ -155,6 +156,7 @@
               "properties": {
                 "title": "Next",
                 "title:windows": "",
+                "title:linux": "",
                 "accessibilityLabel": "Next",
                 "systemImage": "chevron.right",
                 "actionID": "painting.next",
@@ -171,6 +173,7 @@
               "properties": {
                 "title": "Slideshow",
                 "title:windows": "",
+                "title:linux": "",
                 "accessibilityLabel": "Slideshow",
                 "systemImage": "play.fill",
                 "actionID": "painting.slideshow",
