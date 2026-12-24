@@ -58,5 +58,13 @@ export { readPageFile } from "./Helpers/PageFile.js";
  */
 export { syncDisabledControls, isViewDisabled, observeViewDisabled } from "./Common/ModifierResolver.js";
 
-/** Whether the page draws the phone layout (the compact size class). */
-export { isCompactWidth } from "./Helpers/Modality.js";
+/**
+ * True while a press that has closed a menu or a popover goes on. A view with a long press of its own does nothing then.
+ */
+export { pressIsSwallowed } from "./Helpers/PopoverPlacement.js";
+
+/**
+ * Whether the page draws the phone layout (the compact size class), and a function that calls a listener after each change
+ * and returns a function that ends this.
+ */
+export { isCompactWidth, onCompactWidthChange } from "./Helpers/Modality.js";

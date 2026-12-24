@@ -10,9 +10,10 @@ import { ConsoleLogger } from "../src/Common/ConsoleLogger.js";
 import { setDebugMode } from "../src/Common/Debug.js";
 // The RichText element is an add-on: one import registers it (demo/sections/richtext.json).
 import "../add-ons/ActionUIRichText/ActionUIRichText.js";
-// So are CachedImage (demo/sections/media.json) and Diff (demo/sections/diff.json).
+// So are CachedImage (demo/sections/media.json), Diff (demo/sections/diff.json) and Chat (demo/sections/chat-*.json).
 import "../add-ons/ActionUICachedImage/ActionUICachedImage.js";
 import "../add-ons/ActionUIDiff/ActionUIDiff.js";
+import "../add-ons/ActionUIChat/ActionUIChat.js";
 
 // ---- Diagnostics: debug mode + a log panel under the demo ----
 // Debug mode (`?debug` / the panel checkbox) must be set before building so it
@@ -135,7 +136,7 @@ const SECTION_NAMES = {
     1101: "Shapes & Layout", 1109: "Insertion", 1110: "Navigation", 1119: "Toolbar",
     1111: "Media & Web", 1112: "Presentation", 1121: "Popovers in Rows", 1113: "Properties", 1114: "Animation",
     1115: "Upload", 1116: "Windows", 1118: "Unavailable Views", 1122: "Rich Text",
-    1124: "Diff",
+    1124: "Diff", 1125: "Agent Chat", 1126: "People Chat",
 };
 app.action("sectionSelect", () => {
     const dest = win.getState(1000, "selectedDestination");
@@ -371,6 +372,16 @@ app.action("chartAppend", () => {
 app.action("chartLines", () => win.setElementProperty(930, "chart", weeklyUsers("LineMark")));
 app.action("chartBars", () => win.setElementProperty(930, "chart", weeklyUsers("BarMark")));
 app.action("chartSelected", ({ viewID }) => win.setString(20, 0, `Selected: ${win.getString(viewID) || "nothing"}.`));
+
+// The Chat sections: a chat is inert until the host says which transport it has. These two are built in and play a script.
+app.action("chatAgentLoaded", () => win.setState(1701, "config", { protocol: "local", transport: { reply: "agentic" } }));
+app.action("chatPeopleLoaded", () => win.setState(1702, "config", { protocol: "local-p2p", transport: { scenario: "group" } }));
+app.action("chatApproval", () => win.setString(20, 0, "The agent asks for permission."));
+app.action("chatAttach", async () => {
+    const files = await app.openPanel({ allowsMultipleSelection: false });
+    // A real host would give the file to its transport here.
+    win.setString(20, 0, files ? `Picked ${files[0].name}. The script has no use for it.` : "No file picked.");
+});
 
 let tableAppendSeq = 0;
 app.action("tableLoaded", () => {

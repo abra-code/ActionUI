@@ -47,7 +47,7 @@ function fakeConstruction(extra = {}) {
 test("the interface exports what an add-on may use", () => {
     for (const name of ["registerElement", "addOnSettings", "allows", "HOST_ORIGIN", "TRUSTED", "LESS_TRUSTED", "wireLink",
         "linkDestination", "isOpenedURL", "pageBaseURL", "syncDisabledControls", "isViewDisabled", "observeViewDisabled",
-        "isCompactWidth"]) {
+        "pressIsSwallowed", "isCompactWidth", "onCompactWidthChange"]) {
         assert.ok(AddOn[name] !== undefined, name);
     }
 });

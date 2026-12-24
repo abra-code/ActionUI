@@ -1,0 +1,25 @@
+{
+  "type": "VStack",
+  "properties": { "alignment": "leading", "spacing": 12 },
+  "children": [
+    { "type": "Text", "properties": { "text": "Chat with an Agent", "font": "title2" } },
+    { "type": "Text", "properties": { "text": "The Chat element (the ActionUIChat add-on) with its built-in local transport, which plays the script of an agent: nothing is sent anywhere. Send a message to see thoughts, a plan, tool calls and a question for permission. Type / for the commands.", "foregroundStyle": "secondary", "font": "callout" } },
+    {
+      "type": "Chat",
+      "id": 1701,
+      "properties": {
+        "appearance": { "alignment": "single", "showRoleLabels": true },
+        "roles": {
+          "local": { "label": "You", "tint": "accent" },
+          "agent": { "label": "Agent", "tint": "secondary" }
+        },
+        "input": { "placeholder": "Ask the agent to change something", "submitOn": "return" },
+        "surfaces": { "toolCalls": "inline", "thoughts": "collapsed", "plan": "panel" },
+        "remoteImages": "on-click",
+        "attachActionID": "chatAttach",
+        "approveToolActionID": "chatApproval",
+        "frame": { "maxWidth": 640, "minHeight": 520, "maxHeight": 520 }
+      }
+    }
+  ]
+}

@@ -54,6 +54,11 @@ the appearance differ, not the view.
 Still to come: a real transport between people, and the remaining advanced agentic surfaces (terminals,
 multi-session).
 
+On the web the element is `ActionUIWeb/add-ons/ActionUIChat`, an adapter for ChatView's web version (`web/chatview`
+there), of which it has copies made by `Scripts/sync-web-component.sh`. A page turns it on with one import. The
+transports are `local`, `local-p2p`, `openai-sse` and `acp-remote`; `ActionUIWeb/README.md` says what a browser needs
+for the last two.
+
 ## What it adds
 
 A `Chat` element, usable from JSON like any built-in:

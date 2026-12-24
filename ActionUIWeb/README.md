@@ -39,7 +39,8 @@ for the host loopback - `127.0.0.1` there is the emulated device itself), or run
 `adb reverse tcp:8080 tcp:8080` to keep using `http://127.0.0.1:8080/demo/`.
 
 The demo is a `NavigationSplitView` shell (`demo/ui.json`); each sidebar section is
-a separate JSON file under `demo/sections/`, pulled in by a `LoadableView`.
+a separate JSON file under `demo/sections/`, pulled in by a `LoadableView`. The two
+Chat sections play the scripts that are built in, and need no server and no key.
 
 ## Run the tests
 
@@ -104,13 +105,65 @@ import "./actionui/add-ons/ActionUIRichText/ActionUIRichText.js";
 
 Without the import, an element of that type draws a placeholder and logs a warning. Load ActionUI and its add-ons from one folder: an add-on imports `src/ActionUIAddOn.js` by a relative path, and a second copy of ActionUI at another address would have its own registry, which no window reads.
 
-`src/ActionUIAddOn.js` is all an add-on uses of ActionUI: `registerElement(type, construction)`; `addOnSettings(name)`, the `addOns` section the host gave in `configure` (read while a view is built, as the host configures after its imports run); the trust policy (`allows`, `HOST_ORIGIN`, `TRUSTED`, `LESS_TRUSTED`); links (`wireLink`, `linkDestination`, `isOpenedURL`, `pageBaseURL`); a text file on the page's server (`readPageFile`); disabled views (`syncDisabledControls`, `isViewDisabled`, `observeViewDisabled`); and `isCompactWidth`. A construction is the one the core views use (`valueType`, `validateProperties`, `buildView`, `initialValue`, `initialStates`), with one more optional field: `greedyAxes(properties, node)`, `[fillsWidth, fillsHeight]`, for a view that fills its proposal in SwiftUI. It is called when the view is built, with the properties (the node is null then); a container is asked again on its stack layout passes, with its node and no properties. A hook that throws counts as filling neither way. A view that applies a base View property itself names it in `handledBaseModifiers`, `{ cornerRadius: (node, value, logger) => ... }`: the base modifiers then skip that property, `buildView` reads it, and the function applies a value set later with `setElementProperty` (`undefined` or `null` clears it). A view whose own properties the host may change while it is shown names them in `liveProperties`, with the same kind of function, which checks the value itself.
+`src/ActionUIAddOn.js` is all an add-on uses of ActionUI: `registerElement(type, construction)`; `addOnSettings(name)`, the `addOns` section the host gave in `configure` (read while a view is built, as the host configures after its imports run); the trust policy (`allows`, `HOST_ORIGIN`, `TRUSTED`, `LESS_TRUSTED`); links (`wireLink`, `linkDestination`, `isOpenedURL`, `pageBaseURL`); a text file on the page's server (`readPageFile`); disabled views (`syncDisabledControls`, `isViewDisabled`, `observeViewDisabled`); a press that has closed a menu (`pressIsSwallowed`); and the size class (`isCompactWidth`, `onCompactWidthChange`). A construction is the one the core views use (`valueType`, `validateProperties`, `buildView`, `initialValue`, `initialStates`), with one more optional field: `greedyAxes(properties, node)`, `[fillsWidth, fillsHeight]`, for a view that fills its proposal in SwiftUI. It is called when the view is built, with the properties (the node is null then); a container is asked again on its stack layout passes, with its node and no properties. A hook that throws counts as filling neither way. A view that applies a base View property itself names it in `handledBaseModifiers`, `{ cornerRadius: (node, value, logger) => ... }`: the base modifiers then skip that property, `buildView` reads it, and the function applies a value set later with `setElementProperty` (`undefined` or `null` clears it). A view whose own properties the host may change while it is shown names them in `liveProperties`, with the same kind of function, which checks the value itself.
 
 The add-ons that ship here:
 
 - `add-ons/ActionUICachedImage`: the `CachedImage` element (`Add-ons/ActionUICachedImage/Schemas/CachedImage.json`), an image by URL that reserves a box of its aspect ratio before it loads, so the views around it do not move. The ratio comes from `intrinsicSize`, else from the image once it has loaded (remembered for the page), else it is 4:3. It links its own stylesheet on first use. Its value is the URL. The browser fetches, decodes and caches the image, so `maxPixelWidth` has no effect. Some layouts differ from SwiftUI, always with the image in its proportions: where images compete for height with another view that fills it, or with each other, the height is shared differently; and a row or a ZStack that holds an image takes all the height it is offered, so with a top or bottom alignment its views go to that edge. A `frame` with a width and a height on the image avoids both.
+- `add-ons/ActionUIChat`: the `Chat` element (`Add-ons/ActionUIChat/Schemas/Chat.json`), a conversation with an agent or with people. It is an adapter for the web version of [ChatView](https://github.com/abra-code/ChatView): `add-ons/ActionUIChat/ChatView` has copies of its files, with its own license (Apache 2.0), written by `Scripts/sync-web-component.sh chatview`. Two transports that play a script are built in: `local`, an agent, and `local-p2p`, people (`scenario` is "people" or "group"). A server with the chat completions API of OpenAI is the transport `openai-sse`, and an agent on another computer behind an agent bridge is `acp-remote`, each a module of its own (see below). It uses the DiffView copies of the Diff add-on and the RichText copies of ActionUI, and links its stylesheets on first use.
 - `add-ons/ActionUIDiff`: the `Diff` element (`Add-ons/ActionUIDiff/Schemas/Diff.json`), a line diff of two texts with line numbers, markers and tinted rows. It is an adapter for the web version of [DiffView](https://github.com/abra-code/DiffView), which draws the same lines as on the other platforms: `add-ons/ActionUIDiff/DiffView` has copies of its files, with its own license (Apache 2.0), written by `Scripts/sync-web-component.sh diffview`. The host changes any of its six own properties with `setElementProperty`. `oldFile` and `newFile` are read from the page's server, their paths against the page (UTF-8, up to 4 MB). A file that cannot be read shows "Cannot read <path>" in place of the diff, as on the other platforms, and so does one the trust policy refuses (`readLocalFile`), as it does by default for JSON from another server. It links its stylesheets on first use.
 - `add-ons/ActionUIRichText`: the `RichText` element (`Add-ons/ActionUIRichText/Schemas/RichText.json`), a whole Markdown document drawn as one selectable block with the RichText parser and DOM renderer (copies in `src/Helpers/Markdown/RichText`, written by `Scripts/sync-richtext-markdown.sh`). It links its own stylesheet on first use. Its value is the Markdown source; links follow the trust policy and a disabled view. Images load as `remoteImages` says (a same-origin image counts as remote), relative paths are found against `baseURL` (read against the page), and a disabled view takes no click on a held image. Fenced code is colored by its language (the theme system purple, red, blue and green), unless `syntaxHighlighting` is false. `states.search` paints the matches of a query and scrolls to the current one; with `showFindBar` a find bar sits above the document (pinned to the top of its scroller), and Command-F (Control-F off a Mac), Command-G, Shift-Command-G and Escape act while the focus is in the element.
+
+### Chat with a model server
+
+```js
+import "./actionui/add-ons/ActionUIChat/ActionUIChat.js";
+import "./actionui/add-ons/ActionUIChat/OpenAIChatTransport.js";
+
+window.model.setElementState(chatID, "config", { protocol: "openai-sse", transport: { baseURL: "/v1" } });
+```
+
+`transport` takes the settings of the other platforms: `baseURL`, `model`, `apiKey`, `systemPrompt` and `params` (`Add-ons/ActionUIChat/Documentation/Schemas/Chat.md`). On the web `baseURL` can also be a path on the server of the page.
+
+**An API key in a web page can be read by everyone who can open the page**, in its source, in what it loads, or in the network tools of the browser. So do not give `apiKey` in a public page. Put a server of your own in between: the page talks to it (`baseURL: "/v1"`), and it checks who is asking, limits how much, and adds the key on the way to the model server. The transport sends no cookies, so that server needs another way to know its users. `apiKey` is for a page that only you can open, or for a key the user types in.
+
+What the browser asks for, when the model server is not the server of the page:
+
+- The model server has to allow the page (CORS): `Access-Control-Allow-Origin` with the origin of the page, and `Access-Control-Allow-Headers` with `content-type` and, with a key, `authorization`.
+- A content policy of the page has to name the server in `connect-src`.
+- A page that came over https cannot use a server on http. Some browsers make an exception for this computer (`127.0.0.1`), and some ask the user before a page may use a server in the local network.
+
+The browser does not tell the page which of these it was, or whether the server is not there at all, so the message in the chat names those that are possible. The console of the browser has the reason. A redirect is not followed, as the key and the conversation would go to an address the host has not named.
+
+### Chat with an agent on another computer
+
+```js
+import "./actionui/add-ons/ActionUIChat/ActionUIChat.js";
+import "./actionui/add-ons/ActionUIChat/AcpRemoteTransport.js";
+
+window.model.setElementState(chatID, "config", { protocol: "acp-remote", transport: { url: "wss://agents.example/acp", token } });
+```
+
+The agent runs behind `chatview-acp-bridge`, on another computer or on this one. `transport` takes:
+
+- `url`: `wss://...`, or `ws://...` for this computer or a private network, or a path on the server of the page.
+- `token`: the token of the bridge, with at least 8 characters.
+- `session`: `"new"` (the default), `"latest"`, or the id of a session.
+- `cwd`: the folder of a new session.
+- `resumeAfterSeq`: with the id of a session, the `afterSeq` of the last checkpoint the host has saved. Only what came later is sent.
+- `handshakeTimeoutSeconds`: 15 by default, 0 for no limit.
+
+**The token lets everyone who has it run programs on the computer of the bridge, as the agent does.** The bridge does not look at where a page comes from: every page that is open in a browser that can reach the bridge can try to connect, also to a bridge on `127.0.0.1`. Only the token stops it, so it must be a long random one, such as the one the bridge makes for itself, and never a word somebody chose. A token in a page can be read by everyone who can open the page. So let the user type it in, or give it only to a page that nobody else can open. It is sent in the first message, never in the address, and it is in no error or log.
+
+What the browser asks for: a page that came over https can use `wss` only, except for a bridge on this computer, and that not in every browser. A content policy of the page has to name the bridge in `connect-src`. A private network can need the permission of the user. The browser does not tell the page why a connection failed; its console does.
+
+A lost connection does not end the turn: the agent works on, and what it did meanwhile is shown after the reconnect. The chat tries again after half a second, then with a wait that doubles up to 30 seconds, as long as the page is shown or a turn runs, and at once when the page is shown again. A refused token ends this. A message that is written while there is no connection is not sent, and the chat says so.
+
+A page that shows a saved conversation again has to give the transcript and the session that belong together, because a transcript does not say which session it is from, and the numbers of the items begin at 1 in every session:
+
+- To go on with a session, save the transcript together with the last checkpoint (`resumeCheckpointActionID`), and give the transcript, its `sessionId` as `session` and its `afterSeq` as `resumeAfterSeq`.
+- With `"latest"`, or a session without `resumeAfterSeq`, give no saved transcript: the bridge sends the whole session. What it sends could otherwise take the place of items of another session.
+- `"new"` goes with any transcript.
 
 ## Size classes: a Mac or an iPhone
 

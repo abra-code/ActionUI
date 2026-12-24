@@ -35,7 +35,9 @@
           { "type": "Label", "id": 1026, "properties": { "title": "Windows", "systemImage": "rectangle.on.rectangle", "destinationViewId": 1116 } },
           { "type": "Label", "id": 1028, "properties": { "title": "Unavailable Views", "systemImage": "tray", "destinationViewId": 1118 } },
           { "type": "Label", "id": 1032, "properties": { "title": "Rich Text", "systemImage": "doc.richtext", "destinationViewId": 1122 } },
-          { "type": "Label", "id": 1034, "properties": { "title": "Diff", "systemImage": "doc.on.doc", "destinationViewId": 1124 } }
+          { "type": "Label", "id": 1034, "properties": { "title": "Diff", "systemImage": "doc.on.doc", "destinationViewId": 1124 } },
+          { "type": "Label", "id": 1035, "properties": { "title": "Agent Chat", "systemImage": "bubble.left.and.bubble.right", "destinationViewId": 1125 } },
+          { "type": "Label", "id": 1036, "properties": { "title": "People Chat", "systemImage": "person.2", "destinationViewId": 1126 } }
         ]
       },
       "detail": { "type": "Text", "properties": { "text": "Pick a section from the sidebar.", "foregroundStyle": "secondary" } },
@@ -64,7 +66,9 @@
         { "type": "LoadableView", "id": 1116, "properties": { "name": "sections/windows.json" } },
         { "type": "LoadableView", "id": 1118, "properties": { "name": "sections/unavailable.json" } },
         { "type": "LoadableView", "id": 1122, "properties": { "name": "sections/richtext.json" } },
-        { "type": "LoadableView", "id": 1124, "properties": { "name": "sections/diff.json" } }
+        { "type": "LoadableView", "id": 1124, "properties": { "name": "sections/diff.json" } },
+        { "type": "LoadableView", "id": 1125, "properties": { "name": "sections/chat-agent.json", "viewDidLoadActionID": "chatAgentLoaded" } },
+        { "type": "LoadableView", "id": 1126, "properties": { "name": "sections/chat-people.json", "viewDidLoadActionID": "chatPeopleLoaded" } }
       ]
     },
     { "type": "Divider" },
