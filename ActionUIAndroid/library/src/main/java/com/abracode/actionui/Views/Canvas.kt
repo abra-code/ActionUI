@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import com.abracode.actionui.Helpers.CanvasOp
 import com.abracode.actionui.Helpers.drawCanvasOperations
 import com.abracode.actionui.Helpers.parseCanvasOperations
 import com.abracode.actionui.Helpers.parseColor
+import com.abracode.actionui.Helpers.resolveColorOrSemantic
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import kotlinx.serialization.json.JsonObject
@@ -83,7 +85,8 @@ object Canvas : ActionUIViewConstruction {
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
         val logger = LocalActionUILogger.current
         val props = element.properties
-        val config = remember(props) { resolveCanvasConfig(props, logger) }
+        val scheme = MaterialTheme.colorScheme
+        val config = remember(props, scheme) { resolveCanvasConfig(props, logger) { resolveColorOrSemantic(it, scheme) } }
 
         // Draw-walk dependencies captured at composition; the caches keep
         // per-frame redraws from re-decoding bitmaps or repeating warnings.
@@ -150,14 +153,15 @@ internal data class CanvasConfig(
  * `Canvas.validateProperties` warnings: invalid `operations` are ignored
  * wholesale, an unresolvable `backgroundColor` falls back to clear, and an
  * unknown `coordinateMode` warns and defaults to normalized. Pure (logging
- * aside) so it is unit-testable.
+ * aside) so it is unit-testable. [color] resolves a color's name; the view's knows the theme, for the names
+ * that follow light and dark mode ("background", "secondary").
  */
-internal fun resolveCanvasConfig(props: JsonObject?, logger: ActionUILogger?): CanvasConfig {
+internal fun resolveCanvasConfig(props: JsonObject?, logger: ActionUILogger?, color: (String) -> Color? = ::parseColor): CanvasConfig {
     if (props == null) return CanvasConfig()
 
     var backgroundColor: Color? = null
     props.stringProperty("backgroundColor")?.let { name ->
-        backgroundColor = parseColor(name)
+        backgroundColor = color(name)
         if (backgroundColor == null) {
             logger?.log(
                 "Canvas backgroundColor '$name' is not a recognized color; using clear.",
@@ -179,7 +183,7 @@ internal fun resolveCanvasConfig(props: JsonObject?, logger: ActionUILogger?): C
     }
 
     return CanvasConfig(
-        operations = parseCanvasOperations(props["operations"], logger),
+        operations = parseCanvasOperations(props["operations"], logger, color),
         backgroundColor = backgroundColor,
         pointsMode = pointsMode,
         actionID = props.stringProperty("actionID"),

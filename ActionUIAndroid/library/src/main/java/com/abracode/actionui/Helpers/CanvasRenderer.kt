@@ -231,17 +231,21 @@ internal sealed interface CanvasOp {
  * Swift renderer's per-operation guards; notably, like Apple, a single non-object
  * item invalidates the whole array (`as? [[String: Any]]` fails wholesale).
  */
-internal fun parseCanvasOperations(element: JsonElement?, logger: ActionUILogger?): List<CanvasOp> {
+internal fun parseCanvasOperations(
+    element: JsonElement?,
+    logger: ActionUILogger?,
+    resolve: (String) -> Color? = ::parseColor,
+): List<CanvasOp> {
     if (element == null) return emptyList()
     val array = element as? JsonArray
     if (array == null || array.any { it !is JsonObject }) {
         logger?.log("Canvas operations must be an array of operation objects; ignoring.", LoggerLevel.warning)
         return emptyList()
     }
-    return array.filterIsInstance<JsonObject>().mapNotNull { parseOperation(it, logger) }
+    return array.filterIsInstance<JsonObject>().mapNotNull { parseOperation(it, logger, resolve) }
 }
 
-private fun parseOperation(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
+private fun parseOperation(op: JsonObject, logger: ActionUILogger?, resolve: (String) -> Color?): CanvasOp? {
     val type = (op["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     if (type == null) {
         logger?.log("Canvas operation without a 'type' string skipped.", LoggerLevel.warning)
@@ -249,9 +253,9 @@ private fun parseOperation(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
     }
 
     return when (type.lowercase()) {
-        "fill" -> parseFill(op, logger)
-        "stroke" -> parseStroke(op, logger)
-        "text" -> parseText(op, logger)
+        "fill" -> parseFill(op, logger, resolve)
+        "stroke" -> parseStroke(op, logger, resolve)
+        "text" -> parseText(op, logger, resolve)
         "image" -> parseImage(op, logger)
         "clip" -> parsePathSpec(op["path"], logger)?.let { CanvasOp.Clip(it) }
         "translate" -> CanvasOp.Translate(
@@ -266,7 +270,7 @@ private fun parseOperation(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
         // Defaults match the Swift renderer's (raw points; near-invisible, but parity).
         "shadow" -> CanvasOp.Shadow(
             // SwiftUI's own shadow color when none is named: black at a third opacity.
-            color = op.stringProperty("color")?.let { parseColor(it) } ?: Color.Black.copy(alpha = 0.33f),
+            color = op.stringProperty("color")?.let(resolve) ?: Color.Black.copy(alpha = 0.33f),
             radius = op.floatProperty("radius") ?: 0.005f,
             x = op.floatProperty("x") ?: 0.002f,
             y = op.floatProperty("y") ?: 0.004f,
@@ -284,7 +288,7 @@ private fun parseOperation(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
                 CanvasOp.Blur(radius)
             }
         }
-        "layer" -> parseLayer(op, logger)
+        "layer" -> parseLayer(op, logger, resolve)
         else -> {
             logger?.log("Unknown Canvas operation type: $type", LoggerLevel.warning)
             null
@@ -292,13 +296,13 @@ private fun parseOperation(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
     }
 }
 
-private fun parseFill(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
+private fun parseFill(op: JsonObject, logger: ActionUILogger?, resolve: (String) -> Color?): CanvasOp? {
     val path = parsePathSpec(op["path"], logger) ?: return null
     // Gradient wins; an invalid gradient dictionary falls through to the color,
     // mirroring the Swift renderer's branch order.
-    val gradient = (op["gradient"] as? JsonObject)?.let { parseGradient(it, logger) }
+    val gradient = (op["gradient"] as? JsonObject)?.let { parseGradient(it, logger, resolve) }
     if (gradient != null) return CanvasOp.Fill(path, color = null, gradient = gradient)
-    val color = op.stringProperty("color")?.let { parseColor(it) }
+    val color = op.stringProperty("color")?.let(resolve)
     if (color == null) {
         logger?.log("No valid color or gradient for Canvas fill; skipped.", LoggerLevel.warning)
         return null
@@ -306,9 +310,9 @@ private fun parseFill(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
     return CanvasOp.Fill(path, color = color, gradient = null)
 }
 
-private fun parseStroke(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
+private fun parseStroke(op: JsonObject, logger: ActionUILogger?, resolve: (String) -> Color?): CanvasOp? {
     val path = parsePathSpec(op["path"], logger) ?: return null
-    val color = op.stringProperty("color")?.let { parseColor(it) }
+    val color = op.stringProperty("color")?.let(resolve)
     if (color == null) {
         logger?.log("Missing/invalid color for Canvas stroke; skipped.", LoggerLevel.warning)
         return null
@@ -325,7 +329,7 @@ private fun parseStroke(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
     )
 }
 
-private fun parseText(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
+private fun parseText(op: JsonObject, logger: ActionUILogger?, resolve: (String) -> Color?): CanvasOp? {
     val text = op.stringProperty("text")
     val frame = parseFrame(op["frame"])
     if (text == null || frame == null) {
@@ -341,7 +345,7 @@ private fun parseText(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
         frame = frame,
         fontSize = op.floatProperty("fontSize"),
         fontWeight = fontWeightFromString(op.stringProperty("fontWeight")),
-        color = op.stringProperty("color")?.let { parseColor(it) } ?: Color.Black,
+        color = op.stringProperty("color")?.let(resolve) ?: Color.Black,
     )
 }
 
@@ -397,7 +401,7 @@ private fun parseImage(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
     )
 }
 
-private fun parseLayer(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
+private fun parseLayer(op: JsonObject, logger: ActionUILogger?, resolve: (String) -> Color?): CanvasOp? {
     val frame = parseFrame(op["frame"])
     if (frame == null) {
         logger?.log("Canvas layer needs a 4-number 'frame'; skipped.", LoggerLevel.warning)
@@ -407,7 +411,7 @@ private fun parseLayer(op: JsonObject, logger: ActionUILogger?): CanvasOp? {
         frame = frame,
         opacity = (op.numberProperty("opacity") ?: 1.0).toFloat(),
         blendMode = blendModeFromString(op.stringProperty("blendMode")),
-        operations = parseCanvasOperations(op["operations"], logger),
+        operations = parseCanvasOperations(op["operations"], logger, resolve),
     )
 }
 
@@ -518,7 +522,11 @@ private fun parsePathCommand(command: JsonArray, logger: ActionUILogger?): Canva
  * two color *strings* are required, unresolvable ones are dropped, and the
  * optional `locations` are ignored (Apple distributes colors evenly).
  */
-internal fun parseGradient(dict: JsonObject, logger: ActionUILogger?): CanvasGradientSpec? {
+internal fun parseGradient(
+    dict: JsonObject,
+    logger: ActionUILogger?,
+    resolve: (String) -> Color? = ::parseColor,
+): CanvasGradientSpec? {
     val type = dict.stringProperty("type")
     // Apple's `colors as? [String]`: any non-string item invalidates the list.
     val colorItems = (dict["colors"] as? JsonArray)
@@ -528,7 +536,7 @@ internal fun parseGradient(dict: JsonObject, logger: ActionUILogger?): CanvasGra
         logger?.log("Invalid Canvas gradient: missing type or colors", LoggerLevel.warning)
         return null
     }
-    val colors = colorStrings.mapNotNull { parseColor(it) }
+    val colors = colorStrings.mapNotNull(resolve)
     if (colors.isEmpty()) return null
 
     return when (type.lowercase()) {

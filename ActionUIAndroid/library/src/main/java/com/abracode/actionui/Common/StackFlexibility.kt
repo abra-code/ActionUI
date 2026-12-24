@@ -115,8 +115,9 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
  * maximum, or a stack of such children), as SwiftUI's stack is flexible up to its children's caps
  * (measured on iOS: two VStacks each holding a Color capped at 200 share a 300-wide HStack 150 and
  * 150). Along the stack's own axis the children's sizes and the gaps between them; across it the
- * largest. A child counts by its cap or its fixed frame size. Null when the stack has no capped
- * child, has its own frame along the axis or padding, is built from a template, or holds a child
+ * largest. A child counts by its cap or its fixed frame size, and the stack's own padding is added to
+ * the sum. Null when the stack has no capped
+ * child, has its own frame along the axis, is built from a template, or holds a child
  * whose size the tree does not give (text, a child with padding, a child with an ideal size):
  * measured to its natural size then, as before.
  */
@@ -137,14 +138,14 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
     }
     // A GroupBox: its content is a VStack (Views/GroupBox.kt) inside the card's inset, under its title,
     // whose height the tree does not give. With a title it takes the width it is offered, past any cap.
-    val inset = if (element.type == "GroupBox") 2 * GROUP_BOX_INSET else 0f
     if (element.type == "GroupBox" && element.properties.string("title") != null) return null
     val props = element.properties
     val frame = props?.get("frame") as? JsonObject
     if (frame?.get(if (horizontal) "width" else "height") != null || frame?.get(if (horizontal) "maxWidth" else "maxHeight") != null) {
         return null
     }
-    if (props?.get("padding") != null) return null
+    // Around the children, in the minimum and in the cap (a picture in a frame drawn as padding).
+    val around = (props?.let { paddingAlong(it, horizontal) } ?: 0f) + if (element.type == "GroupBox") 2 * GROUP_BOX_INSET else 0f
     // A template's rows replace the children (HStack, VStack, ZStack) and are known only when shown.
     if (element.template != null) return null
     // No part of the cap and no gap, as in the stack (Views/Group.kt, stackSlots): an EmptyView, a collapsed view.
@@ -175,7 +176,7 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
         }
     }
     if (!anyCapped) return null
-    if (stackAxisHorizontal != horizontal) return ranges.maxOf { it.first } + inset to ranges.maxOf { it.second } + inset
+    if (stackAxisHorizontal != horizontal) return ranges.maxOf { it.first } + around to ranges.maxOf { it.second } + around
     // Along the stack: the gaps too. An HStack given no spacing has SwiftUI's default, but none next to
     // a Spacer's edge (stackGaps, spacerAtEdge; measured on macOS: none next to a Spacer with a frame either).
     val given = (props?.get("spacing") as? JsonPrimitive)?.doubleOrNull?.let(::clampLength)?.toFloat()
@@ -185,8 +186,8 @@ internal fun stackRange(element: ActionUIElement, horizontal: Boolean): Pair<Flo
             (spacerAtEdge(children[i], horizontal, leading = false) || spacerAtEdge(children[i + 1], horizontal, leading = true))
         (if (besideSpacer) 0f else spacing).toDouble()
     }.toFloat()
-    return ranges.sumOf { it.first.toDouble() }.toFloat() + gaps + inset to
-        ranges.sumOf { it.second.toDouble() }.toFloat() + gaps + inset
+    return ranges.sumOf { it.first.toDouble() }.toFloat() + gaps + around to
+        ranges.sumOf { it.second.toDouble() }.toFloat() + gaps + around
 }
 
 /**

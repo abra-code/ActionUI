@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.LoggerLevel
@@ -284,7 +285,7 @@ private fun resolveNamedTextStyle(name: String, logger: ActionUILogger?): TextSt
 }
 
 /** Builds a [TextStyle] from the `{ name, size, weight, design }` font object form. */
-private fun resolveFontDictionary(dict: JsonObject, logger: ActionUILogger?): TextStyle? {
+internal fun resolveFontDictionary(dict: JsonObject, logger: ActionUILogger?): TextStyle? {
     val size = dict.numberProperty("size")
     if (size == null) {
         logger?.log("font object requires 'size'; ignored.", LoggerLevel.warning)
@@ -299,6 +300,9 @@ private fun resolveFontDictionary(dict: JsonObject, logger: ActionUILogger?): Te
     }
     return TextStyle(
         fontSize = size.toFloat().sp,
+        // Its own lines, 1.2 times its size as SwiftUI's system font: the line height of the style around it (24 sp for
+        // body text) laid the lines of a larger font over each other, and set those of a smaller one far apart.
+        lineHeight = 1.2.em,
         fontWeight = resolveFontWeight(dict.stringProperty("weight"), logger),
         fontFamily = resolveFontDesign(dict.stringProperty("design"), logger)
     )

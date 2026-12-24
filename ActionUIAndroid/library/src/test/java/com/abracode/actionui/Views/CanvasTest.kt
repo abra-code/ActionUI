@@ -89,6 +89,23 @@ class CanvasTest {
     }
 
     @Test
+    fun `a color that follows the theme reaches the background, the operations and a layer's`() {
+        val logger = CapturingLogger()
+        val config = resolveCanvasConfig(
+            props(
+                """{ "backgroundColor": "background", "operations": [
+                     { "type": "fill", "path": { "type": "circle", "center": [0.5, 0.5], "radius": 0.4 }, "color": "background" },
+                     { "type": "layer", "frame": [0, 0, 1, 1], "operations": [ { "type": "shadow", "color": "background" } ] } ] }"""
+            ),
+            logger,
+        ) { if (it == "background") Color.Magenta else null }
+        assertEquals(Color.Magenta, config.backgroundColor)
+        assertEquals(Color.Magenta, (config.operations[0] as CanvasOp.Fill).color)
+        assertEquals(Color.Magenta, ((config.operations[1] as CanvasOp.Layer).operations.single() as CanvasOp.Shadow).color)
+        assertTrue(logger.warnings.isEmpty())
+    }
+
+    @Test
     fun `invalid coordinateMode and backgroundColor warn and default`() {
         val logger = CapturingLogger()
         val config = resolveCanvasConfig(

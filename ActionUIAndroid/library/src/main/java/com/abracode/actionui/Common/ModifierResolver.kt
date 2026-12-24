@@ -62,6 +62,7 @@ import com.abracode.actionui.Helpers.parseColor
 import com.abracode.actionui.Helpers.resolveColorOrSemantic
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.primitiveOrNull
+import com.abracode.actionui.Views.scalesToItsFrame
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -753,6 +754,9 @@ private fun Modifier.applyFrameSizing(frame: JsonObject, logger: ActionUILogger?
  * that has none), or for a LoadableView, an add-on's element or a labeled control
  * (FRAME_KEEPS_SIZE), a flexible frame
  * without `alignment` does not wrap.
+ *
+ * A picture that scales (scalesToItsFrame) is handed the whole frame, and aligns itself in it: wrapped, it was
+ * never larger than its file, where SwiftUI's grows to its frame.
  */
 private fun Modifier.applyFrameContentAlignment(
     frame: JsonObject,
@@ -760,6 +764,7 @@ private fun Modifier.applyFrameContentAlignment(
     element: ActionUIElement? = null,
     stackHorizontal: Boolean? = null,
 ): Modifier {
+    if (element != null && scalesToItsFrame(element)) return this
     // A Divider's orientation follows the stack it is in (Divider.kt): in an HStack it is a vertical line, which
     // fills its frame's height only and is centered across, as SwiftUI's is. Asked with no stack, it filled the
     // frame's width and was drawn at its leading edge. Other content keeps the stack-less question.

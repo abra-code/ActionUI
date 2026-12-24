@@ -22,6 +22,7 @@ import java.io.File
 import java.util.Collections
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -90,6 +91,51 @@ class ImageOwnSizeTest {
     fun anAsyncImageThatIsNotResizableIsOneDpPerPixel() {
         assertEquals(96 to 48, redSize("""{ "type": "AsyncImage", "id": 1, "properties": { "url": "file://${picture.path}",
             "resizable": false } }"""))
+    }
+
+    /** An AsyncImage of the file, 32 by 16 dp, in [frame] in [around] ("%s": the picture). */
+    private fun framed(frame: String, around: String = "%s") = redSize(around.replace("%s",
+        """{ "type": "AsyncImage", "id": 1, "properties": { "url": "file://${picture.path}", "contentMode": "fit", "frame": $frame } }"""))
+
+    @Test
+    fun anAsyncImageGrowsToItsFixedFrame() = assertEquals(240 to 120, framed("""{ "width": 80, "height": 80 }"""))
+
+    @Test
+    fun anAsyncImageGrowsToItsFixedFrameWithAnAlignment() =
+        assertEquals(240 to 120, framed("""{ "width": 80, "height": 80, "alignment": "top" }"""))
+
+    @Test
+    fun anAsyncImageGrowsToAFrameThatFills() = assertEquals(180 to 90, framed(
+        """{ "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "top" }""",
+        """{ "type": "VStack", "properties": { "frame": { "width": 60, "height": 60 } }, "children": [%s] }"""))
+
+    @Test
+    fun anAsyncImageInARowThatScrollsIsAsWideAsItsHeightMakesIt() = assertEquals(240 to 120, framed(
+        """{ "maxHeight": 40 }""",
+        """{ "type": "ScrollView", "properties": { "axis": "horizontal", "frame": { "width": 100, "height": 60 } },
+             "content": { "type": "LazyHStack", "children": [%s] } }"""))
+
+    /**
+     * A picture far wider than tall, as tall as a row that scrolls: its width follows from its height, past what
+     * Constraints can hold beside it (180 px tall, 720,000 px wide). Its box is cut to that length, the picture fitted
+     * in it a little shorter than the row (about 66 px), and it threw before.
+     */
+    @Test
+    fun aVeryWideAsyncImageInARowThatScrollsShows() {
+        val wide = File(picture.parentFile, "$window-wide.png")
+        wide.outputStream().use {
+            Bitmap.createBitmap(4000, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+                .compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        try {
+            val (width, height) = redSize("""{ "type": "ScrollView", "properties": { "axis": "horizontal",
+                "frame": { "width": 100, "height": 60 } }, "content": { "type": "LazyHStack", "children": [
+                { "type": "AsyncImage", "id": 1, "properties": { "url": "file://${wide.path}", "frame": { "maxHeight": 60 } } } ] } }""")
+            assertEquals(300, width)
+            assertTrue("$height", height in 1..180)
+        } finally {
+            wide.delete()
+        }
     }
 
     @Test

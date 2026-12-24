@@ -12,6 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalDensity
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIModel
@@ -80,7 +85,9 @@ import kotlinx.serialization.json.JsonPrimitive
  * **Sizing.** `resizable: true` (default) maps `contentMode` to
  * [ContentScale.Fit] / [ContentScale.Crop] ("fill" clips to bounds, SwiftUI's
  * `.fill` behavior); `resizable: false` draws at the bitmap's intrinsic size
- * ([ContentScale.None]), SwiftUI's non-resizable `Image`.
+ * ([ContentScale.None]), SwiftUI's non-resizable `Image`. In a `frame` a resizable one
+ * grows to the frame too ([scalesToItsFrame]), at the frame's `alignment`; with no frame
+ * it is at most as large as its file.
  *
  * **Caching.** Successful `http(s)` decodes land in an in-memory, byte-budgeted
  * LRU keyed by URL ([AsyncImageMemoryCache]; 1/8 of the max heap). A cache hit
@@ -109,7 +116,7 @@ object AsyncImage : ActionUIViewConstruction {
         val props = element.properties
         val logger = LocalActionUILogger.current
         val config = remember(props) { resolveAsyncImageConfig(props, logger) }
-        val placeholderAlignment = remember(props) {
+        val frameAlignment = remember(props) {
             (props?.get("frame") as? JsonObject)?.stringProperty("alignment")?.let { parseFrameAlignment(it) } ?: Alignment.Center
         }
 
@@ -124,7 +131,7 @@ object AsyncImage : ActionUIViewConstruction {
                     LoggerLevel.warning
                 )
             }
-            Placeholder(config, placeholderAlignment, modifier, logger)
+            Placeholder(config, frameAlignment, modifier, logger)
             return
         }
 
@@ -154,7 +161,12 @@ object AsyncImage : ActionUIViewConstruction {
                 // accessibilityLabel arrives as semantics on [modifier] via the
                 // shared pipeline, its one owner.
                 contentDescription = null,
-                modifier = modifier,
+                modifier = if (scalesToItsFrame(element) && !config.contentModeFill) {
+                    modifier.fittedTo(current.bitmap.width, current.bitmap.height)
+                } else {
+                    modifier
+                },
+                alignment = frameAlignment,
                 contentScale = when {
                     !config.resizable -> ContentScale.None
                     config.contentModeFill -> ContentScale.Crop
@@ -163,7 +175,7 @@ object AsyncImage : ActionUIViewConstruction {
             )
 
             AsyncImagePhase.Empty, AsyncImagePhase.Failure ->
-                Placeholder(config, placeholderAlignment, modifier, logger)
+                Placeholder(config, frameAlignment, modifier, logger)
         }
     }
 
@@ -202,6 +214,38 @@ object AsyncImage : ActionUIViewConstruction {
 // ---------------------------------------------------------------------------
 // Pure configuration (internal for plain-JVM unit tests) and the loader.
 // ---------------------------------------------------------------------------
+
+/** Whether [element] is an AsyncImage that has a frame and scales to it, up as well as down (`resizable`, the default). */
+internal fun scalesToItsFrame(element: ActionUIElement): Boolean =
+    element.type == "AsyncImage" && element.properties?.get("frame") is JsonObject &&
+        resolveAsyncImageConfig(element.properties, null).resizable
+
+/**
+ * As large as a picture of [width] by [height] gets in the room it is offered with its proportions kept, SwiftUI's
+ * `resizable().aspectRatio(contentMode: .fit)`: in a row that scrolls, where no width is offered, its width follows
+ * from its height. Compose's own measure never makes it larger than its file. A length past what Constraints can
+ * hold beside the other (a strip 4,000 by 1 in a row 180 px tall) is cut to it, the offered axis kept.
+ */
+internal fun Modifier.fittedTo(width: Int, height: Int): Modifier = layout { measurable, constraints ->
+    val scale = if (width <= 0 || height <= 0) Float.POSITIVE_INFINITY else minOf(
+        if (constraints.hasBoundedWidth) constraints.maxWidth / width.toFloat() else Float.POSITIVE_INFINITY,
+        if (constraints.hasBoundedHeight) constraints.maxHeight / height.toFloat() else Float.POSITIVE_INFINITY,
+    )
+    val placeable = measurable.measure(
+        if (scale.isInfinite()) {
+            constraints
+        } else {
+            val fittedWidth = constraints.constrainWidth((width * scale).roundToInt())
+            val fittedHeight = constraints.constrainHeight((height * scale).roundToInt())
+            if (constraints.hasBoundedWidth) {
+                Constraints.fitPrioritizingWidth(fittedWidth, fittedWidth, fittedHeight, fittedHeight)
+            } else {
+                Constraints.fitPrioritizingHeight(fittedWidth, fittedWidth, fittedHeight, fittedHeight)
+            }
+        }
+    )
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
 
 /** The element's validated properties, resolved once per `properties` change. */
 internal data class AsyncImageConfig(
