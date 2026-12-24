@@ -1,13 +1,20 @@
 // Add-ons/ActionUIChat/Sources/Core/ChatActionUIBridge.swift
 //
 // The ActionUI side of the component's host contracts, kept in one add-on-only file:
-// the logger adapter (ActionUILogger -> ChatLogger) and the ViewModel conformance to
-// ChatContentSource (states["content"] / states["config"] observation). The component
-// itself never imports ActionUI.
+// the logger adapter (ActionUILogger -> ChatLogger), the host events -> action IDs mapping,
+// and the ViewModel conformance to ChatContentSource (states["content"] / states["config"]
+// observation). The component itself never imports ActionUI.
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
+#if canImport(Combine)
 import Combine
+#endif
 import ActionUI
+import ChatView
 
 /// Wraps the host's ActionUILogger as the component's ChatLogger. Levels map by raw value
 /// (the two enums are defined with identical raw values).
@@ -18,6 +25,48 @@ struct ChatLoggerAdapter: ChatLogger {
     }
 }
 
+extension Chat {
+    /// Maps component host events to the configured ActionUI action IDs. A named internal
+    /// static function (rather than an inline closure) so the add-on test suite can
+    /// exercise the dispatch mapping directly.
+    static func hostEventSink(config: ChatConfig, windowUUID: String, elementID: Int) -> ChatHostEventSink {
+        return { event in
+            let actionID: String?
+            var context: Any? = nil
+            switch event {
+            case .send:
+                actionID = config.sendActionID
+            case .stop:
+                actionID = config.stopActionID
+            case .attach:
+                actionID = config.attachActionID
+            case .messageFinalized:
+                actionID = config.messageActionID
+            case .error:
+                actionID = config.errorActionID
+            case .toolApprovalRequested:
+                actionID = config.approveToolActionID
+            case .entry(let json):
+                actionID = config.entryActionID
+                context = json
+            case .resumeCheckpoint(let json):
+                // The cursor that pairs with .entry - `{"afterSeq":<int>,"sessionId":"<id>"}`, emitted only
+                // at turn boundaries. A host must persist it ATOMICALLY with the entries it has stored:
+                // a cursor newer than its transcript silently loses everything in between, an older one
+                // duplicates it. Storing neither half is safe (the transport replays the whole session).
+                actionID = config.resumeCheckpointActionID
+                context = json
+            }
+            guard let actionID, !actionID.isEmpty else {
+                return
+            }
+            ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: elementID, viewPartID: 0, context: context)
+        }
+    }
+}
+
+// On Linux: Chat+Adwaita.swift.
+#if canImport(Combine)
 extension ViewModel: @retroactive ChatContentSource {
     public func observeChatContent(_ handler: @escaping (Any?) -> Void) -> AnyCancellable {
         statesPublisher.sink { handler($0["content"]) }
@@ -59,3 +108,4 @@ extension ViewModel: @retroactive ChatContentSource {
         statesPublisher.sink { handler($0["search"]) }
     }
 }
+#endif

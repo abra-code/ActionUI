@@ -352,3 +352,10 @@ JSON schema and usage documentation for `Chat` (ActionUIChat add-on).
  ChatLogger, and the value types those carry). The umbrella ActionUIChat.register() registers
  the element and every bundled transport in one call.
 ```
+
+## On Linux
+
+The element takes the same properties and states, and draws the transcript, live, with its end followed: messages, system notices and errors.
+Thoughts, tool calls, images and files show one short line each. There is no composer, no find bar and no permission
+card yet, `"alignment": "dual"` is drawn as `"single"`, and the `openai-sse` and `acp-remote` modules are not in the
+Linux package.

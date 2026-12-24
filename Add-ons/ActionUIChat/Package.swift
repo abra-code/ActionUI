@@ -23,9 +23,51 @@
 //                         register() wires them all, preserving the single-import experience.
 // A host links a transport module and calls its register() to make that protocol available;
 // the strong reference from register() is what pulls the module's archive in at link time.
+//
+// On Linux the package has ActionUIChatCore only: the GTK element (Chat+Adwaita.swift) over the same ChatView package,
+// whose GTK view draws the conversation, so far without a composer. It links ActionUI's ActionUIStatic product: one
+// process has one Swift runtime. It has no Documentation target there: Bundle.module needs full Foundation, and with
+// it ICU's data, which the Linux build leaves out.
 
 import PackageDescription
 
+#if os(Linux)
+let package = Package(
+    name: "ActionUIChat",
+    products: [
+        .library(name: "ActionUIChatCore", targets: ["ActionUIChatCore"]),
+    ],
+    dependencies: [
+        .package(path: "../.."),   // the ActionUI package at the repo root
+        // Linux needs the first release after 0.6.9, with the GTK view. Raise this to it once it is out.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.6.9"),
+    ],
+    targets: [
+        .target(
+            name: "ActionUIChatCore",
+            dependencies: [
+                .product(name: "ActionUIStatic", package: "ActionUI"),
+                .product(name: "CAdwaita", package: "ActionUI"),
+                .product(name: "ChatView", package: "ChatView"),
+            ],
+            path: "Sources/Core",
+            exclude: ["Chat.swift"]   // the SwiftUI element
+        ),
+        .testTarget(
+            name: "ActionUIChatTests",
+            dependencies: [
+                "ActionUIChatCore",
+                .product(name: "ActionUIStatic", package: "ActionUI"),
+                .product(name: "ActionUIAdwaitaApplication", package: "ActionUI"),
+                .product(name: "CAdwaita", package: "ActionUI"),
+                .product(name: "ChatView", package: "ChatView"),
+            ],
+            path: "Tests",
+            exclude: ["ActionUIChatUmbrellaTests.swift"]
+        ),
+    ]
+)
+#else
 let package = Package(
     name: "ActionUIChat",
     platforms: [
@@ -190,3 +232,4 @@ let package = Package(
         ),
     ]
 )
+#endif

@@ -162,6 +162,17 @@ ActionUIChat.register()
 A plain C entry point `ActionUIChat_register()` (`@_cdecl`) lets C / C++ / Objective-C hosts (e.g. OMC's
 Abracode.framework) register without the Swift runtime; the caller forward-declares it.
 
+## On Linux
+
+`ActionUIChatCore` builds on Linux over ChatView's GTK view, `ChatGtkView`. It shows the transcript, live, with its end followed: messages, system notices and errors.
+Thoughts, tool calls, images and files show one short line each. There is no composer, no find bar and no permission
+card yet, `"alignment": "dual"` is drawn as `"single"`, and the `openai-sse` and `acp-remote` modules are not in the
+Linux package. So it serves as a
+viewer of a conversation in `states["content"]`, with items added through `states["append"]`. A link opens when the
+trust policy allows it, as in a `Text`.
+
+It needs a ChatView release after 0.6.9, the first one with the GTK view.
+
 ## Consuming it
 
 `Package.swift` makes this a Swift package (macOS / iOS / visionOS). It depends on ActionUI and on the

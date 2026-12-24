@@ -6,6 +6,9 @@
 // host-event -> actionHandler dispatch mapping (Chat.hostEventSink). The component's own
 // behavior (store, views, transports, configuration parsing) is tested in the ChatView repo.
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#endif
 import XCTest
 @testable import ActionUIChatCore
 import ActionUI
