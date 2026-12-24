@@ -48,6 +48,41 @@ private final class SilentTransport: ChatTransport, @unchecked Sendable {
     func stop() async {}
 }
 
+/// Asks for a permission before it answers a message.
+private final class AskingTransport: ChatTransport, @unchecked Sendable {
+    let events: AsyncStream<ChatEvent>
+    private let continuation: AsyncStream<ChatEvent>.Continuation
+
+    init() {
+        (events, continuation) = AsyncStream.makeStream(of: ChatEvent.self)
+    }
+
+    func start() async {}
+
+    func send(_ command: ChatCommand) async {
+        switch command {
+        case .prompt:
+            continuation.yield(.toolCall(ToolCallModel(id: "call", title: "Run a command", kind: .execute, status: .pending, contentText: "",
+                                                       rawInput: "{\n  \"command\": \"rm notes.txt\"\n}")))
+            continuation.yield(.permissionRequest(PermissionRequest(id: "ask", toolCallID: "call", title: "May I remove notes.txt?", options: [
+                .init(id: "once", name: "Allow", kind: .allowOnce), .init(id: "always", name: "Always allow", kind: .allowAlways),
+                .init(id: "no", name: "Reject", kind: .rejectOnce),
+            ])))
+        case .permissionResponse(_, let option):
+            continuation.yield(.toolCallUpdate(ToolCallUpdate(id: "call", status: option == "no" ? .failed : .completed)))
+            continuation.yield(.messageStart(itemID: "answer", role: .agent))
+            continuation.yield(.messageDelta(itemID: "answer", text: "The answer was \(option ?? "none")."))
+            continuation.yield(.messageEnd(itemID: "answer", stopReason: "end_turn"))
+        default:
+            break
+        }
+    }
+
+    func stop() async {
+        continuation.finish()
+    }
+}
+
 @MainActor
 final class ChatElementGtkTests: XCTestCase {
     private typealias Widget = UnsafeMutablePointer<GtkWidget>
@@ -56,6 +91,7 @@ final class ChatElementGtkTests: XCTestCase {
     private var sent = 0
     private var sessions = 0
     private var attached = 0
+    private var asked = 0
     /// What the next step waits for, at most ten seconds.
     private var awaited: () -> Bool = { true }
 
@@ -133,10 +169,15 @@ final class ChatElementGtkTests: XCTestCase {
         }
     }
 
-    /// A chat that knows its server from JSON alone, under the one before it.
-    private func insertChat(_ id: Int, hiding old: Int, config: String) {
-        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: old, propertyName: "hidden", value: true)
-        try! ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 9, json: "{\"type\": \"Chat\", \"id\": \(id)}")
+    /// An option of the permission card, by its text.
+    private func option(_ title: String, _ id: Int) -> Widget? {
+        all(gtk_button_get_type(), below: view(id)).first { labels($0) == [title] && gtk_widget_get_mapped($0) != 0 }
+    }
+
+    /// A chat that knows its server from JSON alone, in the place of the one before it.
+    private func insertChat(_ id: Int, replacing old: Int, config: String, properties: String = "{}") {
+        try! ActionUIModel.shared.removeElement(windowUUID: windowUUID, viewID: old)
+        try! ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 9, json: "{\"type\": \"Chat\", \"id\": \(id), \"properties\": \(properties)}")
         ActionUIModel.shared.setElementStateFromString(windowUUID: windowUUID, viewID: id, key: "config", value: config)
         awaited = { [self] in button("Send", id) != nil && field(id).map { gtk_widget_is_sensitive($0) != 0 } == true }
     }
@@ -205,6 +246,10 @@ final class ChatElementGtkTests: XCTestCase {
                 sessions += 1
             }
             return SilentTransport()
+        }
+        ActionUIChatCore.registerTransport("element-asks") { _, _ in AskingTransport() }
+        ActionUIModel.shared.registerActionHandler(for: "asked") { [self] _, _, _, _, _ in
+            asked += 1
         }
 
         let answer = """
@@ -313,7 +358,7 @@ final class ChatElementGtkTests: XCTestCase {
             { [self] in
                 XCTAssertFalse(all(gtk_spinner_get_type(), below: view(2)).isEmpty, "a row for an answer that takes long")
                 picture("composer-light")
-                insertChat(3, hiding: 2, config: """
+                insertChat(3, replacing: 2, config: """
                     {"protocol": "openai-sse", "transport": {"baseURL": "http://127.0.0.1:\(server.port)/v1"}}
                     """)
             },
@@ -325,7 +370,7 @@ final class ChatElementGtkTests: XCTestCase {
             { [self] in
                 XCTAssertEqual(texts(3), ["Hello server", "Hello from the server", ""])
                 XCTAssertNil(button("Attach", 3), "without an action")
-                insertChat(4, hiding: 3, config: """
+                insertChat(4, replacing: 3, config: """
                     {"protocol": "acp-remote", "transport": {"url": "ws://127.0.0.1:\(server.port)/acp", "token": "a token"}}
                     """)
             },
@@ -336,6 +381,37 @@ final class ChatElementGtkTests: XCTestCase {
             },
             { [self] in
                 XCTAssertEqual(texts(4), ["Hello agent", "Hello from the agent", ""])
+                try! ActionUIModel.shared.removeElement(windowUUID: windowUUID, viewID: 1)   // hidden, but it takes its space
+                insertChat(5, replacing: 4, config: #"{"protocol": "element-asks", "transport": {}}"#, properties: #"{"approveToolActionID": "asked"}"#)
+            },
+            { [self] in
+                type("Clean up", 5)
+                gtk_widget_activate(button("Send", 5))
+                awaited = { [self] in option("Allow", 5) != nil }
+            },
+            { [self] in
+                XCTAssertEqual(asked, 1, "the action of a request")
+                XCTAssertTrue(labels(view(5)).contains("May I remove notes.txt?"))
+                XCTAssertTrue(texts(5).contains { $0.contains("rm notes.txt") }, "the call is unfolded: \(texts(5))")
+                picture("permission-light")
+                gtk_widget_activate(option("Allow", 5))
+                adw_style_manager_set_color_scheme(adw_style_manager_get_default(), ADW_COLOR_SCHEME_FORCE_DARK)
+            },
+            { [self] in
+                picture("permission-dark")
+                XCTAssertNotNil(option("Allow", 5), "it does nothing at first")
+                // Nor without the focus, which is the desktop's to give.
+                gtk_widget_unset_state_flags(gtk_widget_get_root(view(5)).map { Widget($0) }, GTK_STATE_FLAG_BACKDROP)
+                let start = g_get_monotonic_time()
+                awaited = { g_get_monotonic_time() - start > 1_500_000 }
+            },
+            { [self] in
+                gtk_widget_activate(option("Allow", 5))
+                awaited = { [self] in button("Send", 5) != nil }
+            },
+            { [self] in
+                XCTAssertNil(option("Reject", 5), "the card goes with the answer")
+                XCTAssertTrue(texts(5).contains("The answer was once."), "\(texts(5))")
                 stepsRun = true
             },
         ]

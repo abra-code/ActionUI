@@ -363,6 +363,9 @@ names it and says that the changes are not shown. `surfaces.plan` is not drawn y
 Return sends, Shift+Return makes a new line, and Escape stops an answer. With `"submitOn": "modifier-return"`
 Control+Return sends. With an `attachActionID` there is a button for it beside the field.
 
-There is no find bar yet, and no permission card: an answer that waits for a permission can only be stopped.
-`"alignment": "dual"` is drawn as `"single"`. The protocols are `local`, `openai-sse` and `acp-remote`; `acp` starts
+An agent's request for a permission shows in a card above the composer. The tool call it is about unfolds and is
+shown at length, and the card says so when not all of it is in view; for a call that changes a file it always does.
+The options do nothing for a moment after the card has come or the window has got the focus back.
+
+There is no find bar yet. `"alignment": "dual"` is drawn as `"single"`. The protocols are `local`, `openai-sse` and `acp-remote`; `acp` starts
 a program and is macOS only.

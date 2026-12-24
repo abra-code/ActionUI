@@ -172,8 +172,12 @@ changes a file names it and says that the changes are not shown, as DiffView has
 Return sends, Shift+Return makes a new line, and Escape stops an answer. With `"submitOn": "modifier-return"`
 Control+Return sends. With an `attachActionID` there is a button for it beside the field.
 
-There is no find bar yet, and no permission card: an answer that waits for a permission can only be stopped.
-`"alignment": "dual"` is drawn as `"single"`.
+An agent's request for a permission shows in a card above the composer, with the options the agent offers. The
+tool call it is about unfolds and is shown at length, and the card says so when not all of it is in view; for a
+call that changes a file it always does. The options do nothing for a moment after the card has come or the window
+has got the focus back.
+
+There is no find bar yet. `"alignment": "dual"` is drawn as `"single"`.
 
 The modules are the same as on Apple platforms, without `ActionUIChatDocumentation`, and `openai-sse` and
 `acp-remote` work. `acp` starts a program and is macOS only. The two network transports use libsoup 3: building them

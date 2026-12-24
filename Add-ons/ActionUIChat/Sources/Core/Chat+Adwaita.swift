@@ -4,10 +4,9 @@
  in Chat.swift) over the ChatView package's GTK view, ChatGtkView.
 
  Drawn so far are the transcript (messages, thoughts, tool calls without the changes of a file, notices and errors, and
- one quiet line for an item of another kind) and the
- composer, with a row that waits for an answer that takes long. There is no find bar and no permission card yet: an answer that waits for a permission can only be stopped.
- "alignment": "dual" is drawn as "single". The transports are those of the other platforms but "acp", which starts a
- program.
+ one quiet line for an item of another kind), the card for a permission an agent asks for, and the composer, with a row
+ that waits for an answer that takes long. There is no find bar yet, and "alignment": "dual" is drawn as "single". The
+ transports are those of the other platforms but "acp", which starts a program.
 
  The element's widget is a box holding the view, which is made in the first update, when the properties can be read.
 */
