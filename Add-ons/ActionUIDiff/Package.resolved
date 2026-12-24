@@ -1,0 +1,15 @@
+{
+  "originHash" : "b96781aa64b7f050362d10cbefbfde936c5cb3648ebaba46938758ff934ef517",
+  "pins" : [
+    {
+      "identity" : "diffview",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/abra-code/DiffView",
+      "state" : {
+        "revision" : "9cd84ca26ef05b28892194f978f044e0f2f343db",
+        "version" : "0.3.2"
+      }
+    }
+  ],
+  "version" : 3
+}

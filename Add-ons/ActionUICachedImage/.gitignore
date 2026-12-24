@@ -1,12 +1,12 @@
 # The .xcodeproj is generated from project.yml but committed, so it builds without xcodegen.
 # Regenerate with `xcodegen generate` after editing project.yml. Only build output and
-# per-user Xcode state are ignored.
+# per-user Xcode state are ignored. Package.resolved is committed: it pins the revision
+# of each package this add-on fetches.
 
 build/
 DerivedData/
 .build/
 .swiftpm/
-Package.resolved
 
 # Xcode per-user state inside the committed .xcodeproj
 xcuserdata/
