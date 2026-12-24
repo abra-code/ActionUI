@@ -50,8 +50,9 @@ test("a marked node carries the class and follows a change; unmarked, it carries
     assert.ok(has(node, "aui-size-regular") && !has(node, "aui-size-compact"));
     setSizeClass("compact");
     assert.ok(has(node, "aui-size-compact") && !has(node, "aui-size-regular"));
+    assert.ok(has(node, "rt-size-compact") && !has(node, "rt-size-regular"), "and that of RichText, for its documents");
     unmarkSizeClass(node);
-    assert.ok(!has(node, "aui-size-compact") && !has(node, "aui-size-regular"));
+    for (const name of ["aui-size-compact", "aui-size-regular", "rt-size-compact", "rt-size-regular"]) assert.ok(!has(node, name), name);
     setSizeClass("regular");
     assert.ok(!has(node, "aui-size-regular"), "an unmarked node is left alone");
 });

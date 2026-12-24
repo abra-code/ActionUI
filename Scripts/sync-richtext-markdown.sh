@@ -14,7 +14,7 @@
 # the types internal to ActionUI: no `public` in Swift; in Kotlin, ActionUI's package, no imports of
 # RichText's other packages, and `internal` on each top-level declaration; in JavaScript, imports
 # of the files beside it, as the copies sit in one folder (so no two may share a file name); in
-# CSS, the first line is a comment.
+# CSS, the first line is a comment. The LICENSE of RichText (Apache License 2.0) is copied beside the web files.
 #
 # Usage: Scripts/sync-richtext-markdown.sh [--check] [RICHTEXT_DIR]
 #   RICHTEXT_DIR  the RichText checkout; default: RichText beside this repository
@@ -170,6 +170,28 @@ sync_files swift "$swift_source" "$swift_destination" "$swift_files"
 sync_files kotlin "$kotlin_source" "$kotlin_destination" "$kotlin_files"
 sync_files web "$web_source" "$web_destination" "$web_files"
 sync_files css "$web_source" "$web_destination" "$css_files"
+if [ ! -f "$richtext/LICENSE" ]; then
+    printf 'error: %s is missing\n' "$richtext/LICENSE" >&2
+    /bin/rm -rf "$work"
+    exit 2
+fi
+/usr/bin/cmp -s "$richtext/LICENSE" "$web_destination/LICENSE"
+status=$?
+if [ "$status" -ne 0 ]; then
+    if [ "$check" -eq 1 ]; then
+        printf 'stale: %s differs from %s\n' "$web_destination/LICENSE" "$richtext/LICENSE"
+        stale=1
+    else
+        /bin/cp "$richtext/LICENSE" "$web_destination/LICENSE"
+        status=$?
+        if [ "$status" -ne 0 ]; then
+            printf 'error: cannot write %s\n' "$web_destination/LICENSE" >&2
+            /bin/rm -rf "$work"
+            exit 2
+        fi
+        printf 'updated: %s\n' "$web_destination/LICENSE"
+    fi
+fi
 /bin/rm -rf "$work"
 
 if [ "$stale" -eq 1 ]; then
