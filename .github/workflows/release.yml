@@ -17,7 +17,8 @@
 #     server staged as for its installer, actionui-mcp-<mcp version>-macos-unsigned.zip. The signed and notarized
 #     macOS files are made on a Mac with release-macos.sh and a Developer ID, and the MCP installer documents.
 #   Android: the demo apps as debug-signed APKs, installable for trying them (the add-on demo with AsyncImageCache
-#     and RichText checked out beside, at the revisions Add-ons/ActionUIRichText/Package.resolved pins).
+#     and RichText checked out beside, at the revisions Add-ons/ActionUIRichText/Package.resolved pins, and DiffView
+#     at the revision its checkout step names).
 # Every file comes with a .sha256 file. Each part is kept as an artifact of the run, release-<version>-<platform>,
 # and everything with a SHA256SUMS file as release-<version>-all.
 # The ref is a tag such as 0.9.0 (the version alone, no "v"), which must be ActionUIVersion.swift's version; a
@@ -348,8 +349,8 @@ jobs:
         # Without -e: every command's status is checked where it runs (|| exit 1).
         shell: bash --noprofile --norc {0}
     steps:
-      # ActionUIAndroid finds AsyncImageCache's and RichText's Android code two folders above it: the three
-      # checkouts side by side.
+      # ActionUIAndroid finds the Android code of AsyncImageCache, RichText and DiffView two folders above it: the
+      # four checkouts side by side.
       - name: Check out the ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -385,6 +386,16 @@ jobs:
           repository: abra-code/RichText
           ref: ${{ steps.pins.outputs.richtext }}
           path: RichText
+          persist-credentials: false
+
+      # DiffView's Android code is newer than its last release (0.3.2), so no Package.resolved names a revision that
+      # has it. Without this checkout the build leaves the Diff add-on out of the demo and still succeeds.
+      - name: Check out DiffView
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: abra-code/DiffView
+          ref: d1c58c7ad6403512ef7faae6f5ee7497c8a68a2f
+          path: DiffView
           persist-credentials: false
 
       # JDK 21 as Gradle's daemon asks; the platform and the NDK the modules pin.
