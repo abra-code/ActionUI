@@ -18,6 +18,12 @@
 // [fillsWidth, fillsHeight], for a view that fills its proposal in SwiftUI (as a List or a TextEditor does). It is
 // called when the view is built, with the validated properties and node null; a container (a node with the class
 // aui-stack) is asked again on each layout pass of its stack, with its node and no properties. Only true counts.
+//
+// A view that applies a base View property itself (rounding its own picture, say) names it in handledBaseModifiers,
+// { <propertyName>: (node, value, logger) => void }: buildView reads the property, the base modifiers skip it, and the
+// function applies a value the host sets later with setElementProperty, or undefined or null to clear it.
+// A view whose own properties the host may change while it is shown names them in liveProperties, with the same kind of
+// function; it checks the value itself, as validateProperties is not run on it.
 
 import { currentConfiguration } from "./Common/Configuration.js";
 

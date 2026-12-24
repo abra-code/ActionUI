@@ -9,6 +9,8 @@
 //   initialValue:        (element, validatedProperties) => any | undefined,
 //   initialStates:       (element, validatedProperties) => { key: value } | undefined,
 //   insertableContainers:{ <containerName>: ContainerShape } | undefined,
+//   handledBaseModifiers:{ <propertyName>: (node, value, logger) => void } | undefined,
+//   liveProperties:      { <propertyName>: (node, value, logger) => void } | undefined,
 // }
 // ctx = { model, windowUUID, logger, build } where build(childElement) recurses.
 //
@@ -18,6 +20,13 @@
 // A view that declares one also registers a matching container binding at build
 // time (Helpers/InsertionHelper.js); the model reads the declaration via
 // getInsertableContainers to resolve/validate the target container.
+//
+// `handledBaseModifiers` names the base View properties a view applies itself (Swift's set of the same name): its
+// buildView reads them, and the base modifiers skip them. The function applies a value the host sets later
+// (setElementProperty), with undefined or null to clear it.
+//
+// `liveProperties` names the properties of its own that a view can change while it is shown; the function applies the
+// value the host sets, which it checks itself. Any other property of its own is read only when the view is built.
 //
 // Unknown types degrade gracefully: a warning is logged and a placeholder
 // element is rendered, mirroring the fail-gracefully design principle.
@@ -61,6 +70,12 @@ export function getInsertableContainers(type) {
     return constructions.get(type)?.insertableContainers ?? null;
 }
 
+// The properties the base modifiers apply: all but those the view applies itself.
+function baseModifierProperties(properties, handled) {
+    if (!handled) return properties;
+    return Object.fromEntries(Object.entries(properties).filter(([name]) => !Object.hasOwn(handled, name)));
+}
+
 // Gives a node its element's id, so the host can address it, and records where its content came from (Window.
 // getElementOrigin) and, inside a LoadableView, that its content brought the id in. An id already recorded keeps its
 // record: it is another element's, which later content must not relabel (a trusted file reusing a less-trusted element's
@@ -83,7 +98,8 @@ export function buildElementView(element, ctx) {
         return placeholder;
     }
 
-    const properties = withValidFrame(construction.validateProperties(element.properties, ctx.logger), ctx.logger, element);
+    const ownProperties = withValidFrame(construction.validateProperties(element.properties, ctx.logger), ctx.logger, element);
+    const properties = baseModifierProperties(ownProperties, construction.handledBaseModifiers);
     // The view learns the type of the view that holds it (ctx.viewParentType), so it can follow its parent's layout,
     // as a headerless Section in a stack does; its children learn its own (ctx.parentType). A Group passes its own
     // parent's on: it lays out nothing itself.
@@ -110,21 +126,21 @@ export function buildElementView(element, ctx) {
         screenChrome: isNavigationContainer(element.type) || element.type === "TabView" ? undefined : ctx.screenChrome,
     };
     childCtx.build = (child) => buildElementView(child, childCtx);
-    const node = construction.buildView(element, properties, childCtx);
+    const node = construction.buildView(element, ownProperties, childCtx);
     node.dataset.auiType = element.type;
     // The element's id, generated (negative) ones too, for a List that selects a row inside a child (List.js).
     node.auiElementID = element.id;
     // A control that fills its proposal in SwiftUI (a TextField's width, a List) fills its stack,
     // framed or not; a stack expands where its children do (SwiftUI's propagation).
-    markGreedy(node, element.type, properties);
+    markGreedy(node, element.type, ownProperties);
     markExpansion(node);
     if (element.id > 0) {
         recordElementID(node, element, ctx);
-        const initial = construction.initialValue?.(element, properties);
+        const initial = construction.initialValue?.(element, ownProperties);
         if (construction.valueType !== "none" && initial !== undefined) {
             ctx.model.seedValue(element.id, initial);
         }
-        const states = construction.initialStates?.(element, properties);
+        const states = construction.initialStates?.(element, ownProperties);
         if (states !== undefined) {
             ctx.model.seedStates(element.id, states);
         }
@@ -173,7 +189,7 @@ export function buildElementView(element, ctx) {
         : node;
     // The pull-to-refresh wrapper is what the frame box or the stack holds: it fills as the
     // element does.
-    if (refreshed !== node) markGreedy(refreshed, element.type, properties);
+    if (refreshed !== node) markGreedy(refreshed, element.type, ownProperties);
     // The frame box (padding, frame, background, corner radius) around the element and its
     // pull-to-refresh wrapper; a no-op without a frame or padding. data-aui-id stays on the
     // inner node.
