@@ -66,7 +66,7 @@ class LessTrustedContentTest {
         folder.deleteRecursively()
     }
 
-    private fun file(name: String, json: String): File = File(folder, name).apply { writeText(json) }
+    private fun file(name: String, json: String): File = File(folder, name).apply { parentFile?.mkdirs(); writeText(json) }
 
     @Test
     fun jsonFromAFileHasItsLinkAndWebViewHeldToTheLessTrustedRules() {
@@ -115,7 +115,8 @@ class LessTrustedContentTest {
             val bitmap = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888)
             outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
-        val jsonFile = file("pictures.json", """{ "type": "VStack", "id": 20, "children": [
+        // In a folder of its own: less-trusted JSON reads the files in its own folder by default.
+        val jsonFile = file("pictures/pictures.json", """{ "type": "VStack", "id": 20, "children": [
             { "type": "Image", "id": 21, "properties": { "filePath": "${picture.path}" } },
             { "type": "AsyncImage", "id": 22, "properties": { "url": "file://${picture.path}" } },
             { "type": "VideoPlayer", "id": 23, "properties": { "url": "content://media/external/video/media/1" } } ] }""")

@@ -26,7 +26,7 @@
    content plays any, and less-trusted content (ActionUI JSON from a server or from a file outside the
    app's resources) only http and https addresses: Windows' player also opens rtsp:, ms-appx:,
    ms-appdata: and the schemes of other installed media sources. A local file plays for less-trusted
-   content only inside the app's resources (the trust policy's .readLocalFile, asked before the file
+   content only inside the app's resources or beside its own JSON file (the trust policy's .readLocalFile, asked before the file
    is touched): another is not played (logged).
 
  Not yet: Windows' media player downloads a remote video itself. It sends the app's cookies and signs in
@@ -149,7 +149,7 @@ extension VideoPlayer: ActionUIWinUIRenderer {
         } else {
             localPath = nil
         }
-        // A file the element's content may not read (less-trusted content, outside the app's resources)
+        // A file the element's content may not read (less-trusted content, neither in the app's resources nor beside its own JSON file)
         // is not played, its path never touched.
         if let localPath, !LinkTrust.readsLocalFile(localPath, node) {
             if !actionUIWinUIVideoPlayerSetSource(player.pointer, nil) {

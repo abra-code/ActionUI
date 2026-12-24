@@ -182,6 +182,20 @@ public struct DefaultTrustPolicy: ActionUITrustPolicy {
         return ActionUIRendererHooks.appResourceFolders().contains { ActionUIResourceFolder.isFile(url, inside: $0) }
     }
 
+    /// Whether content of `origin` came from a local JSON file and the file at `path` is directly in that JSON's
+    /// folder (symbolic links followed). A subfolder does not count: JSON in the user's home folder would read all of it.
+    /// A JSON file in the root of a drive has no such folder.
+    @MainActor
+    public static func isBesideItsJSON(_ path: String, _ origin: JSONContentOrigin) -> Bool {
+        guard case .file(let json) = origin.source else { return false }
+        let file = URL(fileURLWithPath: path)
+        let folder = URL(fileURLWithPath: json).deletingLastPathComponent().path
+        // Checked first: on Windows it refuses a path on another share before anything resolves it.
+        guard ActionUIResourceFolder.isFile(file, inside: folder) else { return false }
+        let fileFolder = file.resolvingSymlinksInPath().standardizedFileURL.deletingLastPathComponent()
+        return !ActionUIResourceFolder.isFile(fileFolder, inside: folder)
+    }
+
     /// Whether two addresses have the same origin: scheme, host and port (the scheme's default
     /// port when none is written).
     public static func haveSameOrigin(_ first: URL, _ second: URL) -> Bool {
@@ -199,7 +213,8 @@ public struct DefaultTrustPolicy: ActionUITrustPolicy {
     /// WebView (webViewSchemes), play only web addresses in a VideoPlayer (mediaSchemes; local
     /// files as below), give its inline html a base address only of its own JSON's
     /// origin, run no WebView user scripts, keep no WebView data in the app's persistent store,
-    /// read local files (images, videos, WebView script files) and load ActionUI JSON from local
+    /// read local files (images, videos, sound) only inside the app's resources and, when it is itself a local
+    /// JSON file, directly in that file's folder, read WebView script files and load ActionUI JSON from local
     /// files only inside the app's resources, neither set the window's title nor present its
     /// own sheets, covers and popovers, and show no host surface; for now it may do anything else
     /// (each further refusal comes with the renderer change that enforces it).
@@ -226,8 +241,12 @@ public struct DefaultTrustPolicy: ActionUITrustPolicy {
             // Web addresses only: not another computer's share or the desktop's virtual file
             // systems, which a player's framework may open too.
             return mediaSchemes.contains(url.scheme?.lowercased() ?? "")
-        case .readLocalFile(let path), .webViewScriptFile(let path):
-            // The app's own resources only: not the user's files, a device, or a network share.
+        case .readLocalFile(let path):
+            // The app's own resources, and what lies beside a local JSON file: not the user's other files, a
+            // device, or a network share.
+            return isInAppResources(path) || isBesideItsJSON(path, origin)
+        case .webViewScriptFile(let path):
+            // A script runs, so only the app's own.
             return isInAppResources(path)
         case .windowTitle, .presentModal:
             // Neither the window's title nor a sheet, cover or popover over it: content that is not

@@ -483,6 +483,32 @@ final class ActionUIContentLoaderTests: XCTestCase {
         XCTAssertNil(ActionUIContentLoader.templateIDRefusal(windowUUID: windowUUID, viewID: 100, model: registered, logger: logger))
     }
 
+    func testTheDefaultPolicyLetsALocalJSONFileReadWhatLiesBesideIt() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
+        let own = folder.appendingPathComponent("view")
+        try FileManager.default.createDirectory(at: own.appendingPathComponent("images"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["view/a.png", "view/images/b.png", "secret.png", "viewer.png"] {
+            try Data("x".utf8).write(to: folder.appendingPathComponent(name))
+        }
+        try FileManager.default.createSymbolicLink(at: own.appendingPathComponent("link.png"), withDestinationURL: folder.appendingPathComponent("secret.png"))
+        let origin = ActionUIContentLoader.origin(for: .file(own.appendingPathComponent("view.json")), inside: nil, parentID: 1, resourceFolders: [])
+        XCTAssertEqual(origin.trust, .lessTrusted)
+        func reads(_ name: String, _ origin: JSONContentOrigin) -> Bool {
+            DefaultTrustPolicy().allows(.readLocalFile(folder.path + "/" + name), for: origin)
+        }
+        XCTAssertTrue(reads("view/a.png", origin))
+        for name in ["view/images/b.png", "secret.png", "viewer.png", "view/../secret.png", "view/link.png"] {
+            XCTAssertFalse(reads(name, origin), name)
+        }
+        XCTAssertFalse(DefaultTrustPolicy().allows(.webViewScriptFile(own.path + "/a.js"), for: origin), "a script runs")
+        XCTAssertFalse(DefaultTrustPolicy().allows(.load(.file(own.path + "/other.json")), for: origin))
+        let atRoot = JSONContentOrigin(source: .file("/view.json"), trust: .lessTrusted, parentID: 1)
+        XCTAssertFalse(reads("view/a.png", atRoot), "beside a file in the root would be every file")
+        let remote = JSONContentOrigin(source: .remote(URL(string: "https://example.com/a.json")!), trust: .lessTrusted, parentID: 1)
+        XCTAssertFalse(reads("view/a.png", remote))
+    }
+
     func testTheDefaultPolicyLetsLessTrustedLinksOpenOnlyWebAndMail() {
         let lessTrusted = JSONContentOrigin(source: .remote(URL(string: "https://example.com/a.json")!), trust: .lessTrusted, parentID: 1)
         let capabilities: [ActionUICapability] = [

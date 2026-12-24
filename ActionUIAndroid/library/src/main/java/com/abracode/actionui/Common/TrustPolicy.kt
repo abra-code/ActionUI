@@ -95,6 +95,21 @@ object DefaultTrustPolicy : ActionUITrustPolicy {
         return ActionUIConfiguration.current.resourceFolders.any { isFileInside(canonical, it) }
     }
 
+    /**
+     * Whether content of [origin] came from a local JSON file and the file at [path] is directly in that JSON's folder,
+     * symbolic links followed. A subfolder does not count: JSON at the top of the shared storage would read all of it.
+     * A JSON file in the root folder has no such folder.
+     */
+    fun isBesideItsJSON(path: String, origin: JSONContentOrigin): Boolean {
+        val json = (origin.source as? JSONContentOrigin.Source.File)?.path ?: return false
+        return try {
+            val folder = File(json).canonicalFile.parentFile
+            folder?.parentFile != null && File(path).canonicalFile.parentFile == folder
+        } catch (e: IOException) {
+            false
+        }
+    }
+
     /** Whether two addresses have the same origin: scheme, host and port (the scheme's default port when none is written). */
     fun haveSameOrigin(first: String, second: String): Boolean {
         fun origin(address: String): Triple<String, String, Int>? {
@@ -115,7 +130,8 @@ object DefaultTrustPolicy : ActionUITrustPolicy {
      * WebView, play only web addresses in a VideoPlayer (local files as below), give its
      * inline html a base address only of its own JSON's origin, run no
      * WebView user scripts, keep no WebView data in the app's persistent store, read
-     * local files (images, videos, WebView script files) and load ActionUI JSON from local
+     * local files (images, videos, sound) only inside the app's resource folders and, when it is
+     * itself a local JSON file, directly in that file's folder, read WebView script files and load ActionUI JSON from local
      * files only inside the app's resource folders, neither set the title nor present its
      * own sheets, covers and popovers, and show no host surface.
      * The same table as the Swift `DefaultTrustPolicy.allowsByDefault`.
@@ -130,7 +146,8 @@ object DefaultTrustPolicy : ActionUITrustPolicy {
                 haveSameOrigin(capability.url, remote.url)
             }
             ActionUICapability.WebViewUserScripts, ActionUICapability.WebViewPersistentData -> false
-            is ActionUICapability.ReadLocalFile -> isInAppResources(capability.path)
+            is ActionUICapability.ReadLocalFile -> isInAppResources(capability.path) || isBesideItsJSON(capability.path, origin)
+            // A script runs, so only the app's own.
             is ActionUICapability.WebViewScriptFile -> isInAppResources(capability.path)
             // Web addresses only: not content:, rtsp: or android.resource: addresses, which reach
             // other apps' data or servers the app does not name.
