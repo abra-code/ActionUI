@@ -60,6 +60,13 @@ interface ActionUIViewConstruction {
         get() = ActionUIValueType.NONE
 
     /**
+     * Whether the element takes all the room it is offered, in width and height, as a List does. A stack then gives it
+     * what its other children leave. For an add-on; the stacks know the built-in elements (StackFlexibility.kt).
+     */
+    val fillsOfferedRoom: Boolean
+        get() = false
+
+    /**
      * The value to seed into the element's [ViewModel] when the window is first
      * populated, derived from the element's JSON properties. The Android analog
      * of Swift's `ActionUIElementConstruction.initialValue`. Default `null`;

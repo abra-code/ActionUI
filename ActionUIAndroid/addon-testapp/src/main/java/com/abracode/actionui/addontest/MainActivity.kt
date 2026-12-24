@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,7 +45,7 @@ import java.io.File
  * JSON files in `assets/`. Its whole reason to exist is to keep the core `:demoApp` free of any add-on /
  * AsyncImageCache dependency; add-on elements self-register via their ContentProviders once this app links them.
  *
- * Host action handlers for the CachedImage and Diff examples are registered here (the same split the core demo uses
+ * Host action handlers for the CachedImage, Diff and Chat examples are registered here (the same split the core demo uses
  * for its own elements).
  */
 class MainActivity : ComponentActivity() {
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         registerCachedImageHandlers()
         registerDiffHandlers()
+        registerChatHandlers()
         HostSurfaceDemoClient.install()
         HostSurfaceCDemo.install()
         HostSurfaceRustDemo.install()
@@ -113,6 +115,26 @@ class MainActivity : ComponentActivity() {
             ActionUIModel.setElementProperty(windowUUID, 81, "newFile", newFile.path)
         }
     }
+
+    /**
+     * ChatAgent.json and ChatPeople.json: a chat is inert until the host says which transport it has. These two are built
+     * in and play a script.
+     */
+    private fun registerChatHandlers() {
+        fun setsTransport(actionID: String, protocol: String, settings: Map<String, String>) {
+            ActionUIModel.registerActionHandler(actionID) { _, windowUUID, viewID, _, _ ->
+                ActionUIModel.setElementState(windowUUID, viewID, "config", mapOf("protocol" to protocol, "transport" to settings))
+            }
+        }
+        setsTransport("chat.agent.appear", "local", mapOf("reply" to "agentic"))
+        setsTransport("chat.people.appear", "local-p2p", mapOf("scenario" to "group"))
+        ActionUIModel.registerActionHandler("chat.approval") { _, _, _, _, _ ->
+            Toast.makeText(this, "The agent asks for permission", Toast.LENGTH_SHORT).show()
+        }
+        ActionUIModel.registerActionHandler("chat.attach") { _, _, _, _, _ ->
+            Toast.makeText(this, "A real app shows a file picker here", Toast.LENGTH_SHORT).show()
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -159,13 +181,10 @@ private fun AddOnTestApp() {
                             )
                         },
                     ) { pad ->
-                        // ActionUI has no ScrollView element yet, so the shell scrolls tall content.
+                        // The shell scrolls tall content. A chat scrolls itself, and stays above the keyboard.
+                        val room = Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()
                         Column(
-                            modifier = Modifier
-                                .padding(pad)
-                                .consumeWindowInsets(pad)
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState()),
+                            modifier = if (current.startsWith("Chat")) room else room.verticalScroll(rememberScrollState()),
                         ) {
                             ActionUI.RenderAsset(assetPath = current, modifier = Modifier.fillMaxWidth())
                         }

@@ -98,7 +98,7 @@ internal fun expandsAlong(element: ActionUIElement, horizontal: Boolean, stackHo
     // container at its cap, as SwiftUI's stack does (measured to its natural size, the container
     // gives that child its cap).
     var children = element.children.orEmpty() + listOfNotNull(element.content, element.template)
-    if (element.type !in CONTAINERS) return false
+    if (element.type !in CONTAINERS) return ActionUIRegistry.lookup(element.type)?.fillsOfferedRoom == true
     // A ZStack's Spacers make it expand only when it holds nothing else; beside another view they take no room
     // and the ZStack keeps that view's size (measured on iOS and macOS: spacer-in-zstack-fills,
     // zstack-spacer-beside-color). A Group's children are layers of their own (Views/Group.kt, stackSlots), as

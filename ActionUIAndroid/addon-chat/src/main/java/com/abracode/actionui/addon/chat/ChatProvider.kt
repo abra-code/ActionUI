@@ -1,0 +1,38 @@
+package com.abracode.actionui.addon.chat
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
+import android.net.Uri
+
+/**
+ * Registers [ChatElement] when the app process starts, before any JSON can name a `Chat`, so an app only has to link
+ * this module. It is a ContentProvider because the system makes those first. It serves no data.
+ */
+class ChatProvider : ContentProvider() {
+    override fun onCreate(): Boolean {
+        ChatElement.register()
+        return true
+    }
+
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?,
+    ): Cursor? = null
+
+    override fun getType(uri: Uri): String? = null
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+
+    override fun update(
+        uri: Uri,
+        values: ContentValues?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+    ): Int = 0
+}

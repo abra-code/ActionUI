@@ -59,6 +59,8 @@ there), of which it has copies made by `Scripts/sync-web-component.sh`. A page t
 transports are `local`, `local-p2p`, `openai-sse` and `acp-remote`; `ActionUIWeb/README.md` says what a browser needs
 for the last two.
 
+On Android it is `ActionUIAndroid/addon-chat`; see "On Android" below.
+
 ## What it adds
 
 A `Chat` element, usable from JSON like any built-in:
@@ -196,6 +198,27 @@ needs its development package (`libsoup-3.0-dev` on Debian and Ubuntu), and `htt
 when they run. `ActionUIChatCore` alone needs neither.
 
 It needs ChatView 0.7.0, the first release with the GTK view.
+
+## On Android
+
+`ActionUIAndroid/addon-chat` draws the element with ChatView's Compose view. An app links the module, and the element is
+there when the app starts, without a call to register it. The build has the module when ChatView, DiffView, RichText and
+AsyncImageCache are checked out beside ActionUI.
+
+The transports `local` and `local-p2p` are built in. `acp-remote` is in `ActionUIAndroid/addon-chat-acp`, which an app
+links as well if it wants it, as it brings OkHttp. There is no `openai-sse` yet, and `acp` is macOS only. An app can add
+a transport of its own with ChatView's `ChatTransportRegistry`. Voice messages are shown but cannot be played yet.
+
+The element takes the room it is offered and scrolls inside; in a `ScrollView`, which offers no limit, it is 400 dp high
+unless it has a `frame`. The app keeps it above the keyboard, for example with `Modifier.imePadding()` around ActionUI's
+content.
+
+The conversation lasts as long as the element is on the screen. Android makes an activity anew when the phone is turned,
+and the chat then starts again with what `states["content"]` holds. An app avoids that by handling the change itself
+(`android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"` on the activity), or it stores the
+entries it gets through `entryActionID` and sets them as `content`.
+
+A `Chat` in less trusted content, such as JSON from a server, takes no `config`, as on the web.
 
 ## Consuming it
 

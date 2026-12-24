@@ -254,4 +254,20 @@ class ActionUIModelValueStateTest {
         assertEquals(listOf(1), ActionUIModel.getElementState(viewID = 1, key = "p"))
         assertTrue(logger.errors.any { it.contains("Type mismatch") })
     }
+
+    @Test
+    fun observeState_tellsEveryValueTheHostSets() {
+        val viewModel = ActionUIModel.windowModels[""]!!.viewModels[5]!!
+        val seen = mutableListOf<Any?>()
+        val observation = viewModel.observeState("line") { seen.add(it) }
+        ActionUIModel.setElementState(viewID = 5, key = "line", value = "a")
+        ActionUIModel.setElementState(viewID = 5, key = "line", value = "a")
+        ActionUIModel.setElementStateFromString(viewID = 5, key = "line", value = "b")
+        ActionUIModel.setElementState(viewID = 5, key = "other", value = "x")
+        ActionUIModel.setElementState(viewID = 5, key = "line", value = 1)   // another type: refused
+        assertEquals(listOf(null, "a", "a", "b"), seen)
+        observation.close()
+        ActionUIModel.setElementState(viewID = 5, key = "line", value = "c")
+        assertEquals(4, seen.size)
+    }
 }
