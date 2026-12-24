@@ -25,7 +25,8 @@ targets:
     platform: [iOS, macOS]
     sources:
       - path: ArtGalleryApp.swift
-      - path: Gallery.swift
+      # The paintings and the window's logic, shared with the Windows app.
+      - path: ../swift
       # The shell, and the two screens it loads by name.
       - path: ../shared/ArtGallery.json
         buildPhase: resources

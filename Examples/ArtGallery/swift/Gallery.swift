@@ -3,6 +3,9 @@
 // They come from the Art Institute of Chicago's public API (https://api.artic.edu/docs), which needs no key.
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // URLSession, where it is not part of Foundation
+#endif
 
 struct Painting: Sendable, Equatable {
     let id: Int

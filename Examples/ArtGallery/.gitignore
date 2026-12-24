@@ -1,3 +1,8 @@
 # Xcode user-specific state (the generated .xcodeproj itself IS committed)
 apple/*.xcodeproj/xcuserdata/
 apple/*.xcodeproj/project.xcworkspace/xcuserdata/
+
+# The Windows build
+.build/
+out/
+Package.resolved

@@ -138,6 +138,8 @@
               "id": 30,
               "properties": {
                 "title": "Previous",
+                "title:windows": "",
+                "accessibilityLabel": "Previous",
                 "systemImage": "chevron.left",
                 "actionID": "painting.previous",
                 "help": "Previous",
@@ -152,6 +154,8 @@
               "id": 31,
               "properties": {
                 "title": "Next",
+                "title:windows": "",
+                "accessibilityLabel": "Next",
                 "systemImage": "chevron.right",
                 "actionID": "painting.next",
                 "help": "Next",
@@ -166,6 +170,8 @@
               "id": 32,
               "properties": {
                 "title": "Slideshow",
+                "title:windows": "",
+                "accessibilityLabel": "Slideshow",
                 "systemImage": "play.fill",
                 "actionID": "painting.slideshow",
                 "help": "Slideshow",
