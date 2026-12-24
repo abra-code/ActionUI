@@ -18,8 +18,9 @@ JSON schema and usage documentation for `Chat` (ActionUIChat add-on).
                                           //   the messaging-app layout for person-to-person / group chat.
        "showRoleLabels": true,            //   Show a small role label above each message; default true.
        "theme": "auto",                   //   "auto" | "light" | "dark"; default "auto".
-       "showTimestamps": true,            //   Time caption under a run + day separators; default true in "dual",
-                                          //   false in "single". Renders only on items that carry a timestamp.
+       "showTimestamps": true,            //   Time caption under a run; default true in "dual", false in "single".
+                                          //   Renders only on items that carry a timestamp. The separators between
+                                          //   days, in "dual", stay without it.
        "showAvatars": false,              //   Sender avatar (initials disc when none resolves) beside incoming
                                           //   messages; default false (opt-in).
        "showDeliveryStatus": true         //   Delivery caption (Sending / Sent / Delivered / Read, Failed w/ retry)
@@ -116,9 +117,10 @@ JSON schema and usage documentation for `Chat` (ActionUIChat add-on).
                                                    "transport": ["baseURL": "http://127.0.0.1:8080/v1"]])
  The value under states["config"] is the WHOLE object below (not a document field, not split across keys):
  {
-   "protocol": "local",                  // Transport selector. "local" (default) is built in and streams a
-                                         //           scripted reply. Every other protocol is provided by a separate
-                                         //           transport module the host links and registers; the umbrella
+   "protocol": "local",                  // Transport selector. "local" (default) and "local-p2p" are
+                                         //           built in: "local" streams a scripted reply, "local-p2p" plays a
+                                         //           conversation between people. Every other protocol is provided by a
+                                         //           separate transport module the host links and registers; the umbrella
                                          //           ActionUIChat product bundles them and wires them in register().
                                          //           "openai-sse" (the ActionUIChatOpenAI module) streams an
                                          //           OpenAI-compatible /v1/chat/completions endpoint (llama-server,
@@ -133,6 +135,8 @@ JSON schema and usage documentation for `Chat` (ActionUIChat add-on).
                                          //           "reply" ("echo" default | "markdown" | "agentic": a scripted
                                          //           agent turn with thoughts, tool calls, and a permission gate),
                                          //           and "chunkMs" (demo streaming pace, default 45).
+                                         //           "local-p2p" honors "scenario" ("people" default | "group") and
+                                         //           "stepMs" (the pace of the script, default 700).
                                          //           "openai-sse" requires "baseURL" (the endpoint, e.g.
                                          //           "http://127.0.0.1:8080/v1") and honors "model" (default "auto":
                                          //           resolved from GET {baseURL}/models), "apiKey" (default ""),

@@ -180,7 +180,8 @@ export class ActionUIModel {
     // reactive re-render, so this mutates the live node directly via the surgical
     // per-property appliers (ModifierResolver.applyElementProperty) - only the
     // animatable / host-driven *visual* View properties (opacity, hidden, collapsed,
-    // cornerRadius, foregroundStyle, tint, background, disabled, help); an
+    // cornerRadius, foregroundStyle, tint, background, disabled, help), and those
+    // a view names in its liveProperties (ActionUIRegistry.js); an
     // unsupported name warns and is a no-op. Same-node by design, so it does not
     // disturb input focus/scroll and a future `animation` transition can ease it.
     // The override is recorded per id (cleared on removeElement).

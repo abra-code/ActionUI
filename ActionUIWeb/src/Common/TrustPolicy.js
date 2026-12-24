@@ -14,6 +14,7 @@
 //               | { capability: "webViewBaseURL", url } | { capability: "windowTitle" }
 //               | { capability: "presentModal" } | { capability: "load", source } | { capability: "action", actionID }
 //               | { capability: "playMedia", url } (a VideoPlayer's address, resolved against the page)
+//               | { capability: "readLocalFile", path } (a file on the page's server, its absolute address)
 
 import { pageBaseURL } from "../Helpers/URLPolicy.js";
 import { isTrustedOrigin } from "./Configuration.js";
@@ -50,7 +51,7 @@ export function haveSameOrigin(first, second) {
 
 // Whether the absolute address `address` is on the page's server: the scheme and host (with its
 // port) of `base`.
-function isOnPageServer(address, base) {
+export function isOnPageServer(address, base) {
     try {
         const target = new URL(address);
         const page = new URL(base);
@@ -63,9 +64,10 @@ function isOnPageServer(address, base) {
 // What content of `origin` may do when the host does not say: trusted content anything;
 // less-trusted content may open only web and mail links, show only web addresses in a WebView
 // and play only web addresses in a VideoPlayer, give its inline html a base address only of its
-// own JSON's origin, and neither title the screen nor present its own sheets, covers and
-// popovers. The Swift table, less what the web
-// has no counterpart for (local files, script files, menu commands).
+// own JSON's origin, read no file on the page's server, and neither title the screen nor present
+// its own sheets, covers and popovers. The Swift table, less what the web has no counterpart for
+// (script files, menu commands). Swift lets such content read the app's own resources; a file on a
+// server may be the visitor's own data.
 export function allowsByDefault(capability, origin) {
     if (origin?.trust === TRUSTED) return true;
     switch (capability?.capability) {
@@ -77,6 +79,7 @@ export function allowsByDefault(capability, origin) {
             return origin?.source === "remote" && haveSameOrigin(capability.url, origin.url);
         case "playMedia":
             return MEDIA_SCHEMES.has(schemeOf(capability.url));
+        case "readLocalFile":
         case "windowTitle":
         case "presentModal":
             return false;

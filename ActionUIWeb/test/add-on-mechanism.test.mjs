@@ -46,7 +46,8 @@ function fakeConstruction(extra = {}) {
 
 test("the interface exports what an add-on may use", () => {
     for (const name of ["registerElement", "addOnSettings", "allows", "HOST_ORIGIN", "TRUSTED", "LESS_TRUSTED", "wireLink",
-        "linkDestination", "isOpenedURL", "pageBaseURL", "syncDisabledControls", "isViewDisabled", "isCompactWidth"]) {
+        "linkDestination", "isOpenedURL", "pageBaseURL", "syncDisabledControls", "isViewDisabled", "observeViewDisabled",
+        "pressIsSwallowed", "isCompactWidth", "onCompactWidthChange"]) {
         assert.ok(AddOn[name] !== undefined, name);
     }
 });
@@ -100,4 +101,48 @@ test("an add-on greedyAxes that throws counts as filling neither way", () => {
     AddOn.registerElement("FakeThrows", fakeConstruction({ greedyAxes: () => { throw new Error("broken add-on"); } }));
     const view = build({ type: "FakeThrows", id: 1, properties: {} }).view;
     assert.ok(!view.classList.contains("aui-expands-w") && !view.classList.contains("aui-expands-h"));
+});
+
+test("a base modifier an add-on handles is left to it, when built and when the host sets it", async () => {
+    const { applyElementProperty } = await import("../src/Common/ModifierResolver.js");
+    const applied = [];
+    const handledBaseModifiers = { cornerRadius: (_node, value) => applied.push(value) };
+    let built;
+    AddOn.registerElement("FakeRounded", fakeConstruction({
+        handledBaseModifiers,
+        buildView: (_element, properties) => {
+            built = properties;
+            const node = document.createElement("div");
+            node.className = "fake-add-on";
+            return node;
+        },
+    }));
+    AddOn.registerElement("FakePlain", fakeConstruction());
+    const properties = { cornerRadius: 12, opacity: 0.5, frame: { width: 40 } };
+    const { view, logger } = build({ type: "FakeRounded", id: 1, properties });
+    const node = view.children[0]; // the element, in its frame box
+    assert.ok(node.classList.contains("fake-add-on"));
+    assert.equal(built.cornerRadius, 12, "buildView reads it");
+    assert.equal(view.style.borderRadius ?? "", "", "the frame box does not round");
+    assert.equal(view.style.opacity, "0.5", "the other base modifiers apply");
+    assert.equal(build({ type: "FakePlain", id: 1, properties }).view.style.borderRadius, "12px", "a view that handles nothing is rounded");
+
+    assert.equal(applyElementProperty(node, "cornerRadius", 20, logger), true);
+    assert.equal(applyElementProperty(node, "cornerRadius", undefined, logger), true);
+    assert.deepEqual(applied, [20, undefined]);
+    assert.equal(view.style.borderRadius ?? "", "");
+    applyElementProperty(node, "opacity", 1, logger);
+    assert.equal(view.style.opacity, "1", "an unhandled property still uses the shared applier");
+});
+
+test("an add-on's own property in liveProperties can change while the view is shown", async () => {
+    const { applyElementProperty } = await import("../src/Common/ModifierResolver.js");
+    const applied = [];
+    AddOn.registerElement("FakeLive", fakeConstruction({ liveProperties: { text: (node, value) => applied.push([node, value]) } }));
+    const { view, logger } = build({ type: "FakeLive", id: 1, properties: { text: "a", other: "b" } });
+    assert.equal(applyElementProperty(view, "text", "c", logger), true);
+    assert.deepEqual(applied, [[view, "c"]]);
+    assert.equal(applyElementProperty(view, "other", "d", logger), false, "a property it does not name is refused");
+    applyElementProperty(view, "opacity", 0.5, logger);
+    assert.equal(view.style.opacity, "0.5", "the shared base modifiers still apply");
 });

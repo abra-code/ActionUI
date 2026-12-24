@@ -11,7 +11,7 @@ the appearance differ, not the view.
 
 ## What's implemented
 
-- **The `local` transport** (a scripted echo backend) and a single-alignment transcript with streaming -
+- **The `local` transport** (a scripted echo backend) and a transcript with streaming -
   append, stream deltas, finalize - plus auto-scroll and a config-driven composer submit policy.
 - **Streaming Markdown message bodies** (rendered by the sibling `RichText` component) and standalone
   image items (rendered by the sibling `CachedImage` from `AsyncImageCache`).
@@ -46,8 +46,18 @@ the appearance differ, not the view.
   and restores a saved session at runtime by injecting it into `states["content"]`. `readOnly` is a pure
   viewer mode (no composer, no transport).
 
-Still to come: dual alignment / a real two-party transport, and the remaining advanced agentic surfaces
-(terminals, multi-session).
+- **Chat between people** (`appearance.alignment` `dual`): messages on two sides with names, avatars, days
+  and times, delivery status, reactions, replies, editing and deletion, files and voice messages, member and
+  call events, a typing indicator, and paged history. The scripted `local-p2p` transport shows all of it for
+  two people or a group.
+
+Still to come: a real transport between people, and the remaining advanced agentic surfaces (terminals,
+multi-session).
+
+On the web the element is `ActionUIWeb/add-ons/ActionUIChat`, an adapter for ChatView's web version (`web/chatview`
+there), of which it has copies made by `Scripts/sync-web-component.sh`. A page turns it on with one import. The
+transports are `local`, `local-p2p`, `openai-sse` and `acp-remote`; `ActionUIWeb/README.md` says what a browser needs
+for the last two.
 
 ## What it adds
 
@@ -74,17 +84,18 @@ ActionUISwift.setElementState(windowUUID: windowUUID, viewID: 80, key: "config",
 
 - `states["config"]`: the WHOLE injected object (not split across keys) - `protocol` selects the
   transport, `transport` is its protocol-specific settings. `local` (default) streams a scripted reply
-  (`transport.reply`: `echo`, `markdown`, or `agentic`); `acp` launches the ACP agent named by
+  (`transport.reply`: `echo`, `markdown`, or `agentic`); `local-p2p` plays a conversation between people
+  (`transport.scenario`: `people` or `group`); `acp` launches the ACP agent named by
   `transport.command` (macOS); `acp-remote` reaches an ACP agent on another machine over a WebSocket to
   the `chatview-acp-bridge` named by `transport.url` (every platform, and the only protocol that
   produces `resumeCheckpointActionID` cursors); `openai-sse` streams an OpenAI-compatible endpoint named
   by `transport.baseURL`. A protocol whose module the host did not register degrades to `local` with a
   logged reason.
-- The transport is built once a viable config arrives in `states["config"]`, then FROZEN for that
-  element's lifetime - a later `states["config"]` update does not rebuild it; use a fresh `Chat` element
-  to switch protocol or transport (see `DemoApp/`).
+- The transport is built once a viable config arrives in `states["config"]`. A different viable config later
+  re-configures the element in place: a turn in flight is closed, the old transport is stopped, and the new
+  one goes on with the conversation on screen. An identical config is a no-op.
 - `appearance.alignment`: `single` (default - leading / full-width, parties by tint + label) or `dual`
-  (incoming leading, outgoing trailing - not yet honored).
+  (incoming leading, outgoing trailing).
 - `input.submitOn`: `return` (default), `modifier-return` (multiline; Cmd+Return submits), or
   `shift-return-newline`. This solves the Cmd+Return composer gap inside the element.
 - `surfaces`: routing for the agentic items - `toolCalls`, `thoughts`, `plan`, and `diffs` (see the
@@ -265,6 +276,7 @@ package (see its own README).
 - `Examples/Chat.json` - a sample view using the element; `Examples/ChatAgentic.json` - the scripted
   agentic demo; `Examples/ChatACP.json` - a live ACP session (OpenCode); `Examples/ChatOpenAI.json` - a
   live openai-sse session (local llama-server); `Examples/ChatReadOnly.json` - a `readOnly` viewer over a
-  pre-populated transcript.
+  pre-populated transcript; `Examples/ChatPeople.json` and `Examples/ChatGroup.json` - the scripted
+  conversations between people.
 - `DemoApp/` - a dedicated macOS demo app for the ACP transport (a launcher that resolves an agent
   through the login shell and hosts the session in a `Chat` element).

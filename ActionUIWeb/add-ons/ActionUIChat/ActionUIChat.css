@@ -1,0 +1,19 @@
+/* The Chat element (ActionUIChat.js): the look of ChatView (ChatView/chatview.css) from ActionUI's theme, and its place in a
+   layout. */
+.aui-chat {
+    --cv-font-size: var(--aui-font-size-body);
+    --cv-accent: var(--aui-tint);
+    --cv-red: var(--aui-color-red);
+    --cv-green: var(--aui-color-green);
+    --cv-orange: var(--aui-color-orange);
+    --cv-secondary: var(--aui-secondary);
+    --cv-placeholder: var(--aui-placeholder);
+    --cv-background: var(--aui-window-background);
+    font-family: var(--aui-font);
+}
+.aui-chat.aui-chat { color: var(--aui-foreground); }
+
+/* Beside other views that fill a row it takes an even share, as in SwiftUI. */
+.aui-hstack > .aui-chat.aui-expands-w { flex-basis: 0; }
+/* 240 high where nothing says how much room there is, as inside a ScrollView. */
+.aui-frame-box:not(.aui-box-fixed-h) > .aui-chat { min-height: 240px; }

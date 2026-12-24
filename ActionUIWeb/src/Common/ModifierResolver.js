@@ -21,6 +21,8 @@
 //                    ("leading".."bottomTrailing"); leaf-oriented (a node that
 //                    lays out its own children keeps that layout — see applyFrame).
 //   help             String tooltip -> title attribute
+//   accessibilityLabel, accessibilityHint, accessibilityHidden
+//                    What a screen reader says of the view (AccessibilityModifier.js).
 //   actionID         Handled by individual views (interaction semantics differ
 //                    per control); plain display views get a click action here.
 //   onHoverActionID  String -> fires on pointer enter/exit, context {isHovering}.
@@ -35,7 +37,7 @@
 //                    contents during dragover).
 
 import { HOST_ORIGIN } from "./TrustPolicy.js";
-// A cycle (ActionUIRegistry.js imports this file); getConstruction is only called while views are built.
+// A cycle (ActionUIRegistry.js imports this file); getConstruction is only called while views are built or changed.
 import { getConstruction } from "./ActionUIRegistry.js";
 import { StackAxis } from "./StackAxis.js";
 import { refreshAccessibility, setAccessibilityProperty, setHelp, speakAgain, setTabStop, tabStop } from "../Helpers/AccessibilityModifier.js";
@@ -581,7 +583,12 @@ export function registerElementPropertyApplier(name, applier) {
 // Applies one runtime property mutation to [node]. Returns true if [name] is a
 // host-settable visual property (and was applied), false (with a warning) otherwise.
 export function applyElementProperty(node, name, value, logger) {
-    const applier = PROPERTY_APPLIERS[name];
+    // A property the view applies itself (liveProperties and handledBaseModifiers, ActionUIRegistry.js), else a shared
+    // base modifier.
+    const construction = getConstruction(node.dataset?.auiType);
+    const own = [construction?.liveProperties, construction?.handledBaseModifiers]
+        .find((appliers) => appliers && Object.hasOwn(appliers, name))?.[name];
+    const applier = typeof own === "function" ? own : PROPERTY_APPLIERS[name];
     if (!applier) {
         logger.log(
             `setElementProperty: '${name}' is not a host-settable visual property on web; ignored ` +

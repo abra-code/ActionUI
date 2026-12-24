@@ -20,6 +20,8 @@ A `CachedImage` element, usable from JSON like any built-in:
 - Linux: a widget of this add-on over AsyncImageCache's `ImageStore`, with the same properties and value. A
   Swift program links `ActionUICachedImage` and calls `ActionUICachedImage.register()`, as on Apple. It shows
   the first frame of an animated image.
+- Web: `ActionUIWeb/add-ons/ActionUICachedImage`, over the browser's own image loading and cache, with the same
+  properties and value; `maxPixelWidth` has no effect there.
 - Windows: a WinUI widget of this add-on (`CachedImage+WinUI.swift`) over AsyncImageCache's `ImageStore`, with the
   same properties and value.
 

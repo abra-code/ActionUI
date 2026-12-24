@@ -1,0 +1,24 @@
+{
+  "type": "VStack",
+  "properties": { "alignment": "leading", "spacing": 12 },
+  "children": [
+    { "type": "Text", "properties": { "text": "Chat between People", "font": "title2" } },
+    { "type": "Text", "properties": { "text": "The same element with the built-in local-p2p transport, which plays the script of a group. Your messages are on the other side, with how far each has come. Click a message with the right button, or hold it, to react, reply, edit or delete, and scroll to the top for older messages.", "foregroundStyle": "secondary", "font": "callout" } },
+    {
+      "type": "Chat",
+      "id": 1702,
+      "properties": {
+        "appearance": { "alignment": "dual", "showRoleLabels": false, "showTimestamps": true, "showAvatars": true, "showDeliveryStatus": true },
+        "roles": {
+          "local": { "label": "You", "tint": "accent" },
+          "remote": { "tint": "secondary" }
+        },
+        "features": { "reactions": true, "editing": true, "deletion": true, "replies": true },
+        "input": { "placeholder": "Message the group" },
+        "remoteImages": "on-click",
+        "attachActionID": "chatAttach",
+        "frame": { "maxWidth": 640, "minHeight": 520, "maxHeight": 520 }
+      }
+    }
+  ]
+}

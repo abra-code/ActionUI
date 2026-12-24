@@ -50,6 +50,9 @@ export function setSizeClass(sizeClass) {
 function applyClass(node, compact) {
     node.classList?.toggle("aui-size-compact", compact);
     node.classList?.toggle("aui-size-regular", !compact);
+    // The same for the documents of RichText (richtext.css), which would follow the screen and not a class the host chose.
+    node.classList?.toggle("rt-size-compact", compact);
+    node.classList?.toggle("rt-size-regular", !compact);
 }
 
 function watch() {
@@ -86,7 +89,7 @@ export function unmarkSizeClass(node) {
         return;
     }
     marked.delete(node);
-    node.classList?.remove("aui-size-compact", "aui-size-regular");
+    node.classList?.remove("aui-size-compact", "aui-size-regular", "rt-size-compact", "rt-size-regular");
 }
 
 // Calls `listener` whenever the size class changes (the screen crosses the compact width, or a host chooses a class).

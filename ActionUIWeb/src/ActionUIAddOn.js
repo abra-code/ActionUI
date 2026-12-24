@@ -18,6 +18,12 @@
 // [fillsWidth, fillsHeight], for a view that fills its proposal in SwiftUI (as a List or a TextEditor does). It is
 // called when the view is built, with the validated properties and node null; a container (a node with the class
 // aui-stack) is asked again on each layout pass of its stack, with its node and no properties. Only true counts.
+//
+// A view that applies a base View property itself (rounding its own picture, say) names it in handledBaseModifiers,
+// { <propertyName>: (node, value, logger) => void }: buildView reads the property, the base modifiers skip it, and the
+// function applies a value the host sets later with setElementProperty, or undefined or null to clear it.
+// A view whose own properties the host may change while it is shown names them in liveProperties, with the same kind of
+// function; it checks the value itself, as validateProperties is not run on it.
 
 import { currentConfiguration } from "./Common/Configuration.js";
 
@@ -41,6 +47,9 @@ export { allows, HOST_ORIGIN, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy
 export { wireLink, linkDestination } from "./Views/Link.js";
 export { isOpenedURL, pageBaseURL } from "./Helpers/URLPolicy.js";
 
+// A text file on the page's server that a property names by its path, asked of the trust policy.
+export { readPageFile } from "./Helpers/PageFile.js";
+
 /**
  * Disabled views. A view that builds new content after a disabled state was applied calls
  * syncDisabledControls(node, isViewDisabled(node)) on it, as content added later is not reached otherwise.
@@ -49,5 +58,13 @@ export { isOpenedURL, pageBaseURL } from "./Helpers/URLPolicy.js";
  */
 export { syncDisabledControls, isViewDisabled, observeViewDisabled } from "./Common/ModifierResolver.js";
 
-/** Whether the page draws the phone layout (the compact size class). */
-export { isCompactWidth } from "./Helpers/Modality.js";
+/**
+ * True while a press that has closed a menu or a popover goes on. A view with a long press of its own does nothing then.
+ */
+export { pressIsSwallowed } from "./Helpers/PopoverPlacement.js";
+
+/**
+ * Whether the page draws the phone layout (the compact size class), and a function that calls a listener after each change
+ * and returns a function that ends this.
+ */
+export { isCompactWidth, onCompactWidthChange } from "./Helpers/Modality.js";

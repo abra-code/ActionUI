@@ -1,0 +1,74 @@
+{
+  "type": "VStack",
+  "properties": {
+    "alignment": "leading",
+    "spacing": 12
+  },
+  "children": [
+    {
+      "type": "Text",
+      "properties": {
+        "text": "Diff",
+        "font": "title2"
+      }
+    },
+    {
+      "type": "Text",
+      "properties": {
+        "text": "A line diff of two texts (the ActionUIDiff add-on). The page turns it on with one import. Drag across the rows and copy: the numbers and markers stay out.",
+        "foregroundStyle": "secondary",
+        "font": "callout"
+      }
+    },
+    {
+      "type": "Diff",
+      "id": 1601,
+      "properties": {
+        "oldText": "import SwiftUI\n\nstruct Greeting: View {\n    let name: String\n\n    var body: some View {\n        Text(\"Hello, \\(name)!\")\n    }\n}\n",
+        "newText": "import SwiftUI\n\nstruct Greeting: View {\n    let name: String\n    let isReturning: Bool\n\n    var body: some View {\n        Text(isReturning ? \"Welcome back, \\(name)!\" : \"Hello, \\(name)!\")\n            .font(.title)\n    }\n}\n",
+        "frame": {
+          "maxWidth": 560
+        }
+      }
+    },
+    {
+      "type": "Text",
+      "properties": {
+        "text": "One line changed in thirty; the rest collapse:",
+        "foregroundStyle": "secondary",
+        "font": "callout"
+      }
+    },
+    {
+      "type": "Diff",
+      "id": 1602,
+      "properties": {
+        "oldText": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\n",
+        "newText": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nthe fifteenth line\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\n",
+        "contextLines": 2,
+        "frame": {
+          "maxWidth": 560
+        }
+      }
+    },
+    {
+      "type": "Text",
+      "properties": {
+        "text": "The same text twice:",
+        "foregroundStyle": "secondary",
+        "font": "callout"
+      }
+    },
+    {
+      "type": "Diff",
+      "id": 1603,
+      "properties": {
+        "oldText": "same\n",
+        "newText": "same\n",
+        "frame": {
+          "maxWidth": 560
+        }
+      }
+    }
+  ]
+}

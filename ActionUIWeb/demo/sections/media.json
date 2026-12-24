@@ -27,6 +27,17 @@
       ]
     },
     { "type": "Divider" },
+    { "type": "Text", "properties": { "text": "CachedImage (the ActionUICachedImage add-on; the page turns it on with one import). It reserves a box of the image's shape before it loads. One fills its box, one fits in a wider one, and one has no image:", "foregroundStyle": "secondary", "font": "callout" } },
+    {
+      "type": "HStack",
+      "properties": { "spacing": 12, "alignment": "top" },
+      "children": [
+        { "type": "CachedImage", "id": 430, "properties": { "url": "abracadabra.png", "intrinsicSize": { "width": 1, "height": 1 }, "cornerRadius": 12, "accessibilityLabel": "The Abracadabra icon", "frame": { "width": 120, "height": 120 } } },
+        { "type": "CachedImage", "id": 431, "properties": { "url": "abracadabra.png", "intrinsicSize": { "width": 2, "height": 1 }, "contentMode": "fit", "cornerRadius": 12, "frame": { "width": 240, "height": 120 } } },
+        { "type": "CachedImage", "id": 432, "properties": { "cornerRadius": 12, "frame": { "width": 160, "height": 120 } } }
+      ]
+    },
+    { "type": "Divider" },
     { "type": "Text", "properties": { "text": "VideoPlayer (a native <video> with transport controls; bound its height with a frame):", "foregroundStyle": "secondary", "font": "callout" } },
     {
       "type": "VideoPlayer",
