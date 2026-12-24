@@ -256,7 +256,8 @@ On a touch screen at the regular size (a tablet, or a laptop with a touch screen
   list - fill/stroke/text/image, paths, gradients, transforms, clips, shadow/blur,
   layers - the same drawing rendering on SwiftUI and Compose),
   GeometryReader (a greedy box that fills its frame and reports its measured size to
-  the host as `states["size"]`, read via `getElementState`),
+  the host as `states["size"]`, read via `getElementState`; its `sizeChangeActionID`
+  fires with the first size, then once a change has settled),
   AdaptiveView (shows the first of its `layouts` whose conditions hold for the space it
   is given; its value is the name of the layout shown, and an element with one id in
   several layouts keeps its value, rows and states),

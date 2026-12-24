@@ -62,6 +62,7 @@ export class ActionUIModel {
         this.rootNode = null;           // the window's root DOM node (the id registry)
         this.overlayNode = null;        // the layer beside it for sheets, popovers, menus, alerts, toasts
         this.hostChanges = new Map();   // viewID -> Set of what the host set: "value", "state:<key>" (switchLayout)
+        this.sentSizes = new Map();     // viewID -> [width, height] its sizeChangeActionID was last fired with (GeometryReader.js)
         this.unshownContent = new Set(); // { carrier, content } nodes of sheets and covers (addUnshownContent)
         this.buildFn = null;            // (element, parentType?, environment?) => HTMLElement, the registry recursion
         this.rootElementId = null;      // guards against removing the root
@@ -848,6 +849,7 @@ export class ActionUIModel {
         this.unbindElement(id);
         this.propertyOverrides.delete(id);
         this.origins.delete(id);
+        this.sentSizes.delete(id);
     }
 
     // Drops the records of an element's view, which was removed, for an element that stays (switchLayout).
@@ -880,6 +882,7 @@ export class ActionUIModel {
         this.overlayNode = null;
         this.unshownContent.clear();
         this.hostChanges.clear();
+        this.sentSizes.clear();
         this.buildFn = null;
         this.rootElementId = null;
     }

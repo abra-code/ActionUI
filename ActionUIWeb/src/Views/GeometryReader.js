@@ -7,9 +7,17 @@
 // defines (Documentation/Schemas/GeometryReader.md): a greedy container holding a
 // single `content` child, aligned within the box (default topLeading), that
 // reports its measured size to the host as observable state — `states["size"] =
-// [width, height]`, read on demand via getElementState(id, "size"). No value
-// bridge, no resize action; the host reads the size when it wants to make a
-// responsive decision, with the same call on Apple, Android, and the web.
+// [width, height]`, read on demand via getElementState(id, "size"), with the same call
+// on Apple, Android, and the web. No value bridge.
+//
+// `sizeChangeActionID` tells the host about a new size: once with the first one, then
+// once a change has settled (no other for 0.15 seconds), with the context
+// { width, height }. A size with no area (a hidden view) is no size, and one that comes
+// back before it settles fires nothing. In a template row the action names the container
+// and the row. The size sent is kept with the window's model, so a view built again at
+// the same size (another layout of an AdaptiveView) fires nothing. An on-screen keyboard
+// changes no size here, unless the page asks for that (interactive-widget=resizes-content
+// in its viewport tag).
 //
 // Web specifics:
 //   * Greedy fill is the .aui-shape idiom (flex-grow: var(--aui-view-grow) + align-self:stretch);
@@ -26,6 +34,7 @@
 
 import { register } from "../Common/ActionUIRegistry.js";
 import { markReaderContent } from "../Common/ModifierResolver.js";
+import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 
 // SwiftUI alignments -> CSS place-self (block/vertical + inline/horizontal),
 // the same mapping ZStack uses. GeometryReader's default is topLeading (NOT
@@ -36,6 +45,41 @@ const GR_ALIGN = {
     bottomLeading: "end start", bottom: "end center", bottomTrailing: "end end",
 };
 const GR_VALID = Object.keys(GR_ALIGN);
+
+// How long a size must stay the same before sizeChangeActionID fires, in milliseconds.
+const SETTLES_AFTER = 150;
+
+// Fires `actionID` with the sizes `changed` is told, as described above; `stop` ends it.
+function sizeAction(actionID, element, node, ctx) {
+    const row = ctx.templateContext;
+    let sentInRow = null; // a row's elements have no ids
+    let latest = null;
+    let timer = null;
+    const isSent = () => {
+        const sent = row ? sentInRow : ctx.model.sentSizes.get(element.id);
+        return sent !== undefined && sent !== null && sent[0] === latest[0] && sent[1] === latest[1];
+    };
+    const isFirst = () => (row ? sentInRow === null : !ctx.model.sentSizes.has(element.id));
+    const send = () => {
+        timer = null;
+        // The window may have closed since, or the element been removed.
+        if (latest === null || isSent() || node.isConnected === false) return;
+        if (row) sentInRow = latest; else ctx.model.sentSizes.set(element.id, latest);
+        const [viewID, viewPartID] = row ? [row.parentID, row.rowIndex] : [element.id, 0];
+        ctx.model.dispatchAction(actionID, viewID, viewPartID, { width: latest[0], height: latest[1] }, ctx.origin ?? HOST_ORIGIN);
+    };
+    return {
+        changed: (size) => {
+            if (!(size[0] > 0 && size[1] > 0)) return;
+            latest = [...size];
+            clearTimeout(timer);
+            timer = null;
+            if (isFirst()) queueMicrotask(send); // after the callback that told it, with no wait
+            else if (!isSent()) timer = setTimeout(send, SETTLES_AFTER);
+        },
+        stop: () => { clearTimeout(timer); latest = null; },
+    };
+}
 
 register("GeometryReader", {
     valueType: "none",
@@ -80,11 +124,14 @@ register("GeometryReader", {
 
         // Live measured size (border box, CSS px), returned by the state binding.
         let size = [0, 0];
+        const action = typeof properties.sizeChangeActionID === "string"
+            ? sizeAction(properties.sizeChangeActionID, element, node, ctx) : null;
         const observer = new ResizeObserver((entries) => {
             const box = entries[0]?.borderBoxSize?.[0];
             size = box
                 ? [box.inlineSize, box.blockSize]
                 : [node.clientWidth, node.clientHeight];
+            action?.changed(size);
         });
         observer.observe(node);
 
@@ -97,7 +144,10 @@ register("GeometryReader", {
             });
         }
 
-        node._auiDestroy = () => observer.disconnect();
+        node._auiDestroy = () => {
+            observer.disconnect();
+            action?.stop();
+        };
         return node;
     },
 });
