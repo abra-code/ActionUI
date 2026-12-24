@@ -3,9 +3,10 @@
  Test images for the URL loading tests: PNG bytes and files of a given size, and an http server on
  the loopback address (libsoup's SoupServer, on the main loop) that serves the PNG at
  /image.png (and after a second at /slow.png), text at /text.txt, ActionUI JSON at /view.json, and 404
- for anything else. It counts
- the requests it answers. Redirects: /redirect-stalled to /image.png (relative) with a body that
- never ends, /loop to itself, /to-file to a file URL, /to-never to /never.json.
+ for anything else. It counts the requests it answers. /trickle.bin comes in 100 pieces over a second.
+ Redirects: /redirect-stalled to /image.png (relative) with a body that never ends, /loop to itself,
+ /to-file to a file URL, /to-never to /never.json. HastyServer is a plain socket server that answers
+ before it is asked.
 */
 
 import XCTest
@@ -66,6 +67,26 @@ private let answerSlowly: @convention(c) (gpointer?) -> gboolean = { data in
     return 0   // G_SOURCE_REMOVE
 }
 
+/// The pieces of /trickle.bin still to send.
+nonisolated(unsafe) private var servedPieces = 0
+
+/// Sends the next piece of a /trickle.bin body, then its end.
+private let sendPiece: @convention(c) (gpointer?) -> gboolean = { data in
+    guard let data else { return 0 }
+    let message = OpaquePointer(data)
+    let body = soup_server_message_get_response_body(message)
+    servedPieces -= 1
+    if servedPieces > 0 {
+        soup_message_body_append(body, SOUP_MEMORY_COPY, "piece", 5)
+    } else {
+        soup_message_body_complete(body)
+    }
+    soup_server_message_unpause(message)
+    guard servedPieces == 0 else { return 1 }   // G_SOURCE_CONTINUE
+    g_object_unref(data)
+    return 0
+}
+
 private let handleRequest: @convention(c) (UnsafeMutablePointer<SoupServer>?, OpaquePointer?, UnsafePointer<CChar>?, OpaquePointer?, gpointer?) -> Void = { _, message, path, _, _ in
     guard let message else { return }
     servedRequests += 1
@@ -94,6 +115,11 @@ private let handleRequest: @convention(c) (UnsafeMutablePointer<SoupServer>?, Op
         bytes.withUnsafeBufferPointer { buffer in
             soup_server_message_set_response(message, "application/octet-stream", SOUP_MEMORY_COPY, buffer.baseAddress, gsize(buffer.count))
         }
+    case "/trickle.bin":
+        soup_server_message_set_status(message, 200, nil)
+        soup_message_headers_set_encoding(soup_server_message_get_response_headers(message), SOUP_ENCODING_CHUNKED)
+        servedPieces = 100
+        g_timeout_add(10, sendPiece, g_object_ref(UnsafeMutableRawPointer(message)))
     case "/redirect-stalled":
         // A redirect whose body never ends: a client that reads it before following waits for good.
         soup_server_message_set_status(message, 302, nil)
@@ -150,5 +176,51 @@ final class TestImageServer {
     func stop() {
         soup_server_disconnect(server)
         g_object_unref(UnsafeMutableRawPointer(server))
+    }
+}
+
+/// The connections of HastyServer, kept open until it stops.
+nonisolated(unsafe) private var hastyConnections: [UnsafeMutableRawPointer] = []
+
+private let answerAtOnce: @convention(c) (OpaquePointer?, OpaquePointer?, OpaquePointer?, gpointer?) -> gboolean = { _, connection, _, _ in
+    guard let connection else { return 0 }
+    let answer = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi"
+    g_output_stream_write_all(g_io_stream_get_output_stream(typed(connection)), answer, gsize(answer.utf8.count), nil, nil, nil)
+    hastyConnections.append(g_object_ref(UnsafeMutableRawPointer(connection)))
+    return 1
+}
+
+/// A server on the loopback address that answers each connection before it has a request, so that a
+/// client finds the answer there at its first look.
+@MainActor
+final class HastyServer {
+    private let service: OpaquePointer
+    let base: String
+
+    init() throws {
+        service = OpaquePointer(g_socket_service_new()!)
+        let loopback = g_inet_address_new_loopback(G_SOCKET_FAMILY_IPV4)!
+        let address = g_inet_socket_address_new(loopback, 0)!
+        g_object_unref(UnsafeMutableRawPointer(loopback))
+        defer { g_object_unref(UnsafeMutableRawPointer(address)) }
+        var bound: UnsafeMutablePointer<GSocketAddress>?
+        guard g_socket_listener_add_address(typed(service), address, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, nil, &bound, nil) != 0,
+              let bound else {
+            g_object_unref(UnsafeMutableRawPointer(service))
+            throw XCTSkip("no loopback server")
+        }
+        base = "http://127.0.0.1:\(g_inet_socket_address_get_port(typed(OpaquePointer(bound))))"
+        g_object_unref(UnsafeMutableRawPointer(bound))
+        g_signal_connect_data(UnsafeMutableRawPointer(service), "incoming", unsafeBitCast(answerAtOnce, to: GCallback.self), nil, nil,
+                              GConnectFlags(rawValue: 0))
+        g_socket_service_start(typed(service))
+    }
+
+    func stop() {
+        g_socket_service_stop(typed(service))
+        g_socket_listener_close(typed(service))
+        g_object_unref(UnsafeMutableRawPointer(service))
+        hastyConnections.forEach { g_object_unref($0) }
+        hastyConnections = []
     }
 }

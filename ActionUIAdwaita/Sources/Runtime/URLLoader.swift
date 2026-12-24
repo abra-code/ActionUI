@@ -233,6 +233,10 @@ private final class HTTPLoad {
             var error: UnsafeMutablePointer<GError>?
             let opened = soup_session_send_finish(session, result, &error)
             if let error { g_error_free(error) }
+            guard refusal == nil else {
+                if let opened { g_object_unref(UnsafeMutableRawPointer(opened)) }
+                return finish(nil)
+            }
             let status = soup_message_get_status(message).rawValue
             if let opened, Self.redirectStatuses.contains(UInt32(status)) {
                 // The redirect's own body is dropped unread.
@@ -288,6 +292,7 @@ private final class HTTPLoad {
             if let error { g_error_free(error) }
             guard let piece else { return finish(nil) }
             defer { g_bytes_unref(piece) }
+            guard refusal == nil else { return finish(nil) }
             var size: gsize = 0
             let start = g_bytes_get_data(piece, &size)
             if size == 0 {
@@ -306,14 +311,19 @@ private final class HTTPLoad {
                                         Unmanaged.passRetained(CallbackBox(run)).toOpaque())
     }
 
-    /// Stops the load for `reason`. With a call in flight, cancelling it makes it end with an
-    /// error, which finishes the load; without one (a read has just ended), it finishes here.
+    /// Stops the load for `reason`. With a call in flight, the load finishes when that call ends:
+    /// with an error once it is canceled, or on its own before that. Without one (a read has just
+    /// ended), it finishes here.
     private func stop(_ reason: String, callInFlight: Bool) {
         guard !finished, refusal == nil else { return }
         refusal = reason
-        g_cancellable_cancel(cancellable)
-        if !callInFlight {
-            finish(nil)
+        guard callInFlight else { return finish(nil) }
+        // Not at once: libsoup before 3.6.6 frees a message twice when the cancel comes after it has
+        // read the response's headers and before it has handled them. That step waits in the main
+        // loop at the priority given to soup_session_send_async, so it is over once this runs, at the
+        // next lower one (a higher number).
+        runAfter(milliseconds: 0, priority: G_PRIORITY_DEFAULT + 1) { [self] in
+            if !finished { g_cancellable_cancel(cancellable) }
         }
     }
 

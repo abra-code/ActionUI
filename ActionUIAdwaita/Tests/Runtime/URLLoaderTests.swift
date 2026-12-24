@@ -134,6 +134,44 @@ final class URLLoaderTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 10, "given up after the total time, not the 30 s step timeout")
     }
 
+    // The limit can pass at any step of a load. libsoup before 3.6.6 crashed when it was canceled
+    // between reading a response's headers and handling them.
+    func testLoadsCutOffAtAnyStepAllComplete() throws {
+        let saved = ActionUIConfiguration.current.limits.maximumDownloadTime
+        defer { ActionUIConfiguration.updateForTesting { $0.limits.maximumDownloadTime = saved } }
+        let server = try HastyServer()
+        defer { server.stop() }
+        for round in 0..<400 {
+            ActionUIConfiguration.updateForTesting { $0.limits.maximumDownloadTime = Double(1 + round % 20) / 1000 }
+            var completed = false
+            URLLoader.fetch(server.base + "/") { _ in completed = true }
+            // A pause after each pass of the main loop, so that the limit is as likely to pass at one step
+            // as at another: without it a load is over in less than the timer's millisecond.
+            var passes = 0
+            while !completed, passes < 5000 {
+                g_main_context_iteration(nil, 0)
+                g_usleep(1000)
+                passes += 1
+            }
+            // Once one load is lost, the next ones are lost too: each would wait out its 5000 passes.
+            guard completed else { return XCTFail("round \(round) did not complete") }
+        }
+    }
+
+    // A main loop with something always ready runs nothing of a lower priority, such as the cancel.
+    func testABusyMainLoopDoesNotPutOffTheTimeLimit() throws {
+        let saved = ActionUIConfiguration.current.limits.maximumDownloadTime
+        defer { ActionUIConfiguration.updateForTesting { $0.limits.maximumDownloadTime = saved } }
+        ActionUIConfiguration.updateForTesting { $0.limits.maximumDownloadTime = 0.05 }
+        let server = try TestImageServer(png: [])
+        self.server = server
+        let busy = g_idle_add_full(G_PRIORITY_DEFAULT, { _ in 1 }, nil, nil)
+        defer { g_source_remove(busy) }
+        let start = Date()
+        XCTAssertNil(try fetch(server.base + "/trickle.bin"))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.5, "given up at the limit, not at the end of the body, a second later")
+    }
+
     // Without a time limit a slow load goes on: the server's stall outlasts a 0.3 s limit but not the test.
     func testNoTimeLimitLetsASlowLoadFinish() throws {
         let saved = ActionUIConfiguration.current.limits.maximumDownloadTime

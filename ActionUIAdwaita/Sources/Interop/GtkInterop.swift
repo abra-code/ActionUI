@@ -488,10 +488,11 @@ private let runTimerOnce: @convention(c) (gpointer?) -> gboolean = { data in
 }
 
 /// Runs `run` once on the GLib main loop after `milliseconds`; GLib holds it until the source is
-/// removed. Returns the source id, which g_source_remove cancels. DispatchQueue.main.asyncAfter
+/// removed. A `priority` with a higher number runs after all that is ready at a lower one. Returns
+/// the source id, which g_source_remove cancels. DispatchQueue.main.asyncAfter
 /// works too (MainLoopBridge); there is no Timer or RunLoop in FoundationEssentials.
 @MainActor @discardableResult
-func runAfter(milliseconds: UInt32, _ run: @escaping @MainActor () -> Void) -> guint {
+func runAfter(milliseconds: UInt32, priority: gint = G_PRIORITY_DEFAULT, _ run: @escaping @MainActor () -> Void) -> guint {
     let data = Unmanaged.passRetained(CallbackBox(run as SignalRun)).toOpaque()
-    return g_timeout_add_full(G_PRIORITY_DEFAULT, milliseconds, runTimerOnce, data, releaseObject)
+    return g_timeout_add_full(priority, milliseconds, runTimerOnce, data, releaseObject)
 }
