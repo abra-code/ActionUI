@@ -54,8 +54,12 @@ register("Canvas", {
     },
 
     buildView: (element, properties, ctx) => {
+        // The <canvas> covers a box that is the view: a <canvas> laid out itself keeps the proportions of its buffer, the
+        // size it was last drawn at, so one that filled its place kept its old height when that became narrower.
+        const node = document.createElement("div");
+        node.className = "aui-canvas";
         const canvas = document.createElement("canvas");
-        canvas.className = "aui-canvas";
+        node.appendChild(canvas);
 
         const ops = parseCanvasOperations(properties.operations, ctx.logger);
         const pointsMode = properties.coordinateMode === "points";
@@ -156,13 +160,13 @@ register("Canvas", {
         observer.observe(canvas);
 
         if (typeof properties.actionID === "string") {
-            canvas.addEventListener("click", () => ctx.model.dispatchAction(properties.actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN));
+            node.addEventListener("click", () => ctx.model.dispatchAction(properties.actionID, element.id, 0, null, ctx.origin ?? HOST_ORIGIN));
         }
 
         // Best-effort cleanup if the element is removed (the model has no destroy
         // hook yet; the observer is GC'd with the node, this just stops redraws).
-        canvas._auiDestroy = () => { destroyed = true; observer.disconnect(); };
-        return canvas;
+        node._auiDestroy = () => { destroyed = true; observer.disconnect(); };
+        return node;
     },
 });
 

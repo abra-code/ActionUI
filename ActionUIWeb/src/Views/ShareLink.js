@@ -21,6 +21,8 @@
 //     or insecure origin) the button falls back to copying the item to the
 //     clipboard (navigator.clipboard) and logging - a graceful degrade, not a
 //     crash. A user-cancelled share (AbortError) is swallowed silently.
+//   * setElementProperty can change the item of a ShareLink that has one; an
+//     item that is no valid URL then leaves the one before (Apple shows nothing).
 //   * item validity is "a non-empty String" (the browser handles the URL);
 //     type validation stays verbatim Swift.
 
@@ -63,11 +65,8 @@ register("ShareLink", {
     },
 
     buildView: (element, properties, ctx) => {
-        const item = typeof properties.item === "string" ? properties.item.trim() : "";
-        // Less-trusted content shares only what the trust policy lets it open (web and mail by default).
-        const permitted = item.length === 0 || allows({ capability: "openLink", url: item }, ctx.origin, ctx.logger);
-        if (!permitted) ctx.logger.log(`ShareLink not sharing ${item}: the trust policy refuses it`, "warning");
-        if (item.length === 0 || !isOpenedURL(item) || !permitted) {
+        let item = sharedItem(properties.item, ctx);
+        if (item === null) {
             ctx.logger.log("ShareLink missing valid URL, returning EmptyView", "warning");
             const empty = document.createElement("div");
             empty.className = "aui-empty";
@@ -107,9 +106,32 @@ register("ShareLink", {
         node.appendChild(label);
 
         node.addEventListener("click", () => share(item, subject, message, ctx.logger));
+        node.auiSetSharedItem = (value) => {
+            const next = sharedItem(value, ctx);
+            if (next === null) ctx.logger.log("ShareLink item is not a valid URL; keeping the one before", "warning");
+            else item = next;
+        };
         return node;
     },
+
+    liveProperties: {
+        // A ShareLink with no valid item is an empty view, which has no button to give one to.
+        item: (node, value, logger) => {
+            if (node.auiSetSharedItem) node.auiSetSharedItem(value);
+            else logger.log("ShareLink was made without a valid item; its item cannot be set", "warning");
+        },
+    },
 });
+
+// The URL to share, or null when `value` is none, or is not one this content may share: less-trusted content shares only
+// what the trust policy lets it open (web and mail by default).
+function sharedItem(value, ctx) {
+    const item = typeof value === "string" ? value.trim() : "";
+    if (item.length === 0 || !isOpenedURL(item)) return null;
+    if (allows({ capability: "openLink", url: item }, ctx.origin, ctx.logger)) return item;
+    ctx.logger.log(`ShareLink not sharing ${item}: the trust policy refuses it`, "warning");
+    return null;
+}
 
 // Invokes the Web Share API, falling back to the clipboard when it is unavailable.
 function share(url, subject, message, logger) {

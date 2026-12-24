@@ -64,3 +64,27 @@ test("in a toolbar a ShareLink with no style keeps the toolbar item's look, with
     assert.match(toolbar[1], /border-width: 0;/);
     assert.match(css, /\.aui-sharelink-default\[data-aui-chrome\] \.aui-sharelink-ellipsis \{ display: none; \}/);
 });
+
+test("the host changes the item at run time; one that is no address leaves the one before", async () => {
+    const { applyElementProperty } = await import("../src/Common/ModifierResolver.js");
+    const shared = [];
+    const saved = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { share: async (data) => { shared.push(data.url); } } });
+    try {
+        const logger = makeLogger();
+        const node = build({ item: "https://example.com" });
+        node.dataset.auiType = "ShareLink";
+        applyElementProperty(node, "item", "https://example.com/2", logger);
+        node.fire("click", {});
+        applyElementProperty(node, "item", "javascript:alert(1)", logger);
+        node.fire("click", {});
+        assert.deepEqual(shared, ["https://example.com/2", "https://example.com/2"]);
+        const empty = build({});
+        empty.dataset.auiType = "ShareLink";
+        applyElementProperty(empty, "item", "https://example.com", logger);
+        assert.ok(logger.warned("without a valid item"));
+    } finally {
+        if (saved) Object.defineProperty(globalThis, "navigator", saved);
+        else delete globalThis.navigator;
+    }
+});

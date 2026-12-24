@@ -21,6 +21,7 @@
 //                    ("leading".."bottomTrailing"); leaf-oriented (a node that
 //                    lays out its own children keeps that layout — see applyFrame).
 //   help             String tooltip -> title attribute
+//   keyboardShortcut {key, modifiers} -> a key that triggers the control (KeyboardShortcut.js)
 //   accessibilityLabel, accessibilityHint, accessibilityHidden
 //                    What a screen reader says of the view (AccessibilityModifier.js).
 //   actionID         Handled by individual views (interaction semantics differ
@@ -46,6 +47,7 @@ import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
 import { fromSurfaceWithin } from "../Helpers/PresentationSurfaces.js";
 import { applyIgnoresSafeArea } from "../Helpers/SafeAreaModifier.js";
+import { applyKeyboardShortcut } from "../Helpers/KeyboardShortcut.js";
 
 const NAMED_COLORS = {
     // Standard SwiftUI color names -> CSS custom properties resolved in theme.css,
@@ -536,6 +538,7 @@ const PROPERTY_APPLIERS = {
         setHelp(node, value);
     },
     disabled: (node, value) => applyDisabled(node, value === true),
+    keyboardShortcut: (node, value, logger) => applyKeyboardShortcut(node, value, logger),
     accessibilityLabel: (node, value, logger) => setAccessibilityProperty(node, "accessibilityLabel", value, logger),
     accessibilityHint: (node, value, logger) => setAccessibilityProperty(node, "accessibilityHint", value, logger),
     accessibilityHidden: (node, value, logger) => setAccessibilityProperty(node, "accessibilityHidden", value, logger),
@@ -1925,6 +1928,8 @@ function markClass(node, name) {
 // and the extent itself. A ZStack holding only a Spacer framed maxWidth 50 is capped at 50; with a background, the wrapper
 // had no cap and the parent VStack left it 0 wide (measured on macOS and iOS, zstack-spacer-max-width).
 // What the last sync added is taken off first, so a refresh (refreshExpansion) does not leave a stale mark.
+// The fill classes of a frame's infinite maximum are mirrored too: a decoration's carrier has none left (applyDecorations
+// moved them to the wrapper), a LoadableView's content keeps its own.
 export function syncDecoratedExtent(wrapper) {
     const carrier = wrapper.auiCarrier;
     if (!carrier) return;
@@ -1935,7 +1940,8 @@ export function syncDecoratedExtent(wrapper) {
     const shape = carrier.classList.contains("aui-shape");
     const expandsWidth = shape && !carrier.style.width;
     const expandsHeight = shape && !carrier.style.height;
-    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height", ...Object.values(CAP_CONTENT), "aui-text-share-w", HUGS_CONTENT_W,
+    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-fill-width", "aui-fill-height", "aui-cap-width", "aui-cap-height",
+        ...Object.values(CAP_CONTENT), "aui-text-share-w", HUGS_CONTENT_W,
         ...SPACER_EDGE_CLASS_NAMES];
     for (const name of mirrored) {
         const carried = carrier.classList.contains(name)
@@ -1961,6 +1967,19 @@ export function syncDecoratedExtent(wrapper) {
     // The height cap a stack beside a Text takes as its flex basis in a VStack (aui-cap-content-h) goes with its class.
     wrapper.style.setProperty("--aui-cap-h", carrier.classList.contains(CAP_CONTENT.h) ? carrier.style.getPropertyValue("--aui-cap-h") : "");
     wrapper.auiExtent = carrier.auiExtent;
+}
+
+// `content` is what the LoadableView `node` shows from now on, or null for a message in its place. It is in the layout of
+// the view around it as its content would be there itself, as on Apple, where a LoadableView adds no layout of its own:
+// content that fills its space fills it in a stack too. The views around it were laid out before the content was loaded, so
+// they are marked again.
+export function setLoadedContent(node, content) {
+    if (!content && !node.auiCarrier) return;
+    // Nothing is mirrored from an element with no marks: what the content before gave is taken off.
+    node.auiCarrier = content ?? document.createElement("div");
+    syncDecoratedExtent(node);
+    if (!content) node.auiCarrier = null;
+    refreshExpansion(node);
 }
 
 // After a child is inserted into or removed from `container` at run time: its extent pass runs
@@ -2225,6 +2244,7 @@ export function applyViewModifiers(node, element, properties, ctx) {
     if (!boxed) applyBoxEffects(node, properties);
 
     if (properties.disabled === true) applyDisabled(node, true);
+    if (properties.keyboardShortcut !== undefined) applyKeyboardShortcut(node, properties.keyboardShortcut, logger);
     // textSelection: "enabled" lets the text of the view be selected on a touch screen too, where text is not
     // selectable by default (as a SwiftUI Text); "disabled" turns it off everywhere (theme.css).
     if (properties.textSelection !== undefined) applyTextSelection(node, properties.textSelection);

@@ -80,14 +80,17 @@ register("Button", {
 
         // Leading icon (systemImage / materialName:web; assetImage warns-and-skips)
         // through the shared glyph seam — the same path as Image.
-        const icon = labelIcon(selectLabelIcon(properties, "assetImage", "Button", ctx.logger),
-            properties, "Button", ctx.logger);
         let title = "";
         let label = null;
-        if (icon) {
-            node.classList.add("aui-button-has-icon");
-            node.appendChild(icon);
-        }
+        let icon = null;
+        const setIcon = (source) => {
+            icon?.remove();
+            icon = labelIcon(source, properties, "Button", ctx.logger);
+            node.classList.toggle("aui-button-has-icon", icon !== null);
+            if (icon) node.insertBefore(icon, label);
+        };
+        setIcon(selectLabelIcon(properties, "assetImage", "Button", ctx.logger));
+        node.auiSetIcon = setIcon;
         const setTitle = (text) => {
             title = text;
             if (!label && title) {
@@ -130,4 +133,13 @@ registerElementPropertyApplier("title", (node, value, logger) => {
         return;
     }
     node.auiSetTitle(typeof value === "string" ? value : "");
+});
+
+// setElementProperty "systemImage": so does its symbol (play and pause); no name takes it away.
+registerElementPropertyApplier("systemImage", (node, value, logger) => {
+    if (!node.auiSetIcon) {
+        logger.log("setElementProperty 'systemImage' is supported only for a Button on web; ignored", "warning");
+        return;
+    }
+    node.auiSetIcon(typeof value === "string" && value ? { kind: "system", name: value } : null);
 });

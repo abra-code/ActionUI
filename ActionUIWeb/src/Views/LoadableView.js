@@ -39,9 +39,9 @@ import { currentConfiguration } from "../Common/Configuration.js";
 import { ActionUIElement } from "../Common/ActionUIElement.js";
 import { collectElementIds } from "../Common/ActionUIInsertion.js";
 import { PlatformFilter } from "../Common/PlatformFilter.js";
+import { setLoadedContent } from "../Common/ModifierResolver.js";
 import { resolveLoadableSource, classifyLoadableSource } from "../Helpers/LoadableSource.js";
 import { pageBaseURL } from "../Helpers/URLPolicy.js";
-import { refreshAccessibility } from "../Helpers/AccessibilityModifier.js";
 
 // How many LoadableViews may be nested inside one another (the configuration's maximumNestingDepth).
 function maximumNestingDepth() {
@@ -117,6 +117,7 @@ register("LoadableView", {
             div.className = cls;
             div.textContent = text;
             node.replaceChildren(div);
+            setLoadedContent(node, null);
         };
 
         const load = (source) => {
@@ -219,8 +220,9 @@ register("LoadableView", {
                     // The content is no part of a layout around this view: it is loaded again with it.
                     const inner = { ...ctx, origin, loadedIDSets: [...(ctx.loadedIDSets ?? []), ownIDs], layoutTree: undefined };
                     inner.build = (el) => buildElementView(el, inner);
-                    node.replaceChildren(inner.build(loaded));
-                    refreshAccessibility(node);
+                    const content = inner.build(loaded);
+                    node.replaceChildren(content);
+                    setLoadedContent(node, content);
                     // Fire viewDidLoadActionID once per successfully loaded source.
                     if (typeof properties.viewDidLoadActionID === "string" && lastLoadedSource !== source) {
                         lastLoadedSource = source;
