@@ -51,6 +51,11 @@ enum Gallery {
         return try paintings(from: data)
     }
 
+    /// Some stories put titles in HTML emphasis, <em>The Bath</em>; the tags are left out.
+    static func plainText(_ story: String) -> String {
+        story.replacingOccurrences(of: "</?[A-Za-z]+>", with: "", options: .regularExpression)
+    }
+
     static func paintings(from data: Data) throws -> [Painting] {
         struct Reply: Decodable {
             struct Artwork: Decodable {
@@ -71,7 +76,7 @@ enum Gallery {
                   let story = artwork.short_description, !story.isEmpty else { return nil }
             return Painting(id: artwork.id, title: artwork.title ?? "Untitled",
                             artist: artwork.artist_title ?? "Unknown artist", date: artwork.date_display ?? "",
-                            medium: artwork.medium_display ?? "", story: story, imageID: imageID)
+                            medium: artwork.medium_display ?? "", story: plainText(story), imageID: imageID)
         }
     }
 }
