@@ -41,7 +41,7 @@ import { isNavigationContainer } from "../Common/ActionUIElement.js";
 import { isCompactWidth, onCompactWidthChange } from "./Modality.js";
 import { buildElementView, recordElementID } from "../Common/ActionUIRegistry.js";
 import { applyDisabled } from "../Common/ModifierResolver.js";
-import { applyAccessibility, setOwnName } from "./AccessibilityModifier.js";
+import { applyAccessibility, setHelp, setOwnName } from "./AccessibilityModifier.js";
 import { COLLAPSED_CLASS } from "../Common/Collapse.js";
 
 // Maps a SwiftUI toolbar placement to a web chrome slot. The web is a
@@ -234,6 +234,7 @@ function buildChromeNode(element, ctx) {
         }
         // The help tag, which also names a button that shows only its icon.
         if (typeof props.help === "string") node.title = props.help;
+        setHelp(node, props.help);
         let label = null;
         const setTitle = (text) => {
             title = text;

@@ -179,7 +179,8 @@ internal fun ActionUIViewConstruction.BuildViewWithSafeAreaInset(
             { wholeBackground?.let { ElementContent(it, logger) } },
             { wholeOverlay?.let { ElementContent(it, logger) } },
         ),
-        modifier = modifier.outerPropertiesIf(outer, element.properties, logger, animator),
+        modifier = modifier.outerPropertiesIf(outer, element.properties, logger, animator)
+            .then(disabledHelpModifier(element.properties)),
     ) { slots, constraints ->
         val gap = spacing.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)

@@ -38,7 +38,7 @@ import { HOST_ORIGIN } from "./TrustPolicy.js";
 // A cycle (ActionUIRegistry.js imports this file); getConstruction is only called while views are built.
 import { getConstruction } from "./ActionUIRegistry.js";
 import { StackAxis } from "./StackAxis.js";
-import { refreshAccessibility, setAccessibilityProperty, setTabStop, tabStop } from "../Helpers/AccessibilityModifier.js";
+import { refreshAccessibility, setAccessibilityProperty, setHelp, speakAgain, setTabStop, tabStop } from "../Helpers/AccessibilityModifier.js";
 import { COLLAPSED_CLASS, announceAppeared, syncLeftOut } from "./Collapse.js";
 import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
@@ -371,6 +371,7 @@ const DISABLE_CONTROLS = "button, input, textarea, select, a.aui-link";
 export function applyDisabled(node, on) {
     node.classList.toggle("aui-disabled", on);
     syncDisabledControls(node, on);
+    speakAgain(node); // its help says why it is disabled
 }
 
 // The controls at or under `node` follow a disabled state set on it (its own, or an inherited one: a sheet's or a
@@ -530,6 +531,7 @@ const PROPERTY_APPLIERS = {
     // On the boxes the help tag was wired on (each child's box of a framed Group, wireInteractions).
     help: (node, value) => {
         for (const target of paintTargets(node)) target.title = typeof value === "string" ? value : "";
+        setHelp(node, value);
     },
     disabled: (node, value) => applyDisabled(node, value === true),
     accessibilityLabel: (node, value, logger) => setAccessibilityProperty(node, "accessibilityLabel", value, logger),
@@ -2274,6 +2276,7 @@ export function applyViewModifiers(node, element, properties, ctx) {
 // framed Group.
 function wireInteractions(hit, node, element, properties, ctx) {
     if (typeof properties.help === "string") hit.title = properties.help;
+    setHelp(node, properties.help);
 
     // A view carrying an actionID is tappable as a whole - the way a rich cell wants to
     // be: one target, one a11y element, instead of a small glyph Button inside it.

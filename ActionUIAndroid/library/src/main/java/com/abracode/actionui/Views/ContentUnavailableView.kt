@@ -18,6 +18,7 @@ import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUIImageRegistry
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
+import com.abracode.actionui.Common.ownNameModifier
 import com.abracode.actionui.Helpers.ChromeSymbolIcon
 import com.abracode.actionui.Helpers.LabelIcon
 import com.abracode.actionui.Helpers.booleanProperty
@@ -96,7 +97,7 @@ object ContentUnavailableView : ActionUIViewConstruction {
         }
 
         Column(
-            modifier = modifier.fillMaxWidth().padding(16.dp),
+            modifier = ownNameModifier(props, title, onlyWithHint = true).then(modifier).fillMaxWidth().padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

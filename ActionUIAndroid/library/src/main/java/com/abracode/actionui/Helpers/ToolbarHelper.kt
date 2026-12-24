@@ -41,6 +41,7 @@ import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.LocalActionUIImageRegistry
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Common.itemHint
 import com.abracode.actionui.Views.MenuChild
 import com.abracode.actionui.Views.presentButtonModals
 import kotlinx.serialization.json.JsonPrimitive
@@ -422,7 +423,9 @@ private fun RenderChrome(element: ActionUIElement, logger: ActionUILogger, aroun
             actionID?.let { dispatch.fire(it, viewID = element.id, viewPartID = 0) }
             Unit
         }
-        val button: @Composable (Modifier) -> Unit = { modifier -> ChromeButton(iconSource, title, imageScale, contentDescription, enabled, onClick, modifier, logger, around) }
+        // The help and the hint, as for any view.
+        val item = Modifier.itemHint(props, contentDescription ?: title, logger).then(disabledHelpModifier(props, enabled))
+        val button: @Composable (Modifier) -> Unit = { modifier -> ChromeButton(iconSource, title, imageScale, contentDescription, enabled, onClick, modifier.then(item), logger, around) }
         val builder = if (element.popover != null) ActionUIRegistry.lookup(element.type) else null
         if (builder != null) {
             // The popover anchors to the button, as PopoverHelper does for a Button in the page; the Button's own

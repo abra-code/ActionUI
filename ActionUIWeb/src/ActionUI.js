@@ -24,6 +24,7 @@ import { installLifecycleHooks } from "./Helpers/LifecycleHooks.js";
 import { closePresentedSurfaces } from "./Helpers/PresentationSurfaces.js";
 import { pressIsSwallowed } from "./Helpers/PopoverPlacement.js";
 import { installWrapWidth } from "./Helpers/WrapWidth.js";
+import { showHelpOfDisabledViews } from "./Helpers/DisabledHelp.js";
 import { markSizeClass, unmarkSizeClass, setSizeClass } from "./Helpers/Modality.js";
 import { HOST_ORIGIN, resolvedOrigin, setTrustPolicy, DefaultTrustPolicy, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy.js";
 import { configure, getConfiguration, ConfigurationError, fixConfiguration } from "./Common/Configuration.js";
@@ -416,7 +417,9 @@ export class Window {
         // root view, not in it: inside a root Form or stack they were taken for its rows or children.
         this.overlayNode = document.createElement("div");
         this.overlayNode.className = "aui-window-overlays aui-overlay";
-        listenForTouches(container.ownerDocument ?? (typeof document === "undefined" ? undefined : document));
+        const doc = container.ownerDocument ?? (typeof document === "undefined" ? undefined : document);
+        listenForTouches(doc);
+        showHelpOfDisabledViews(doc);
         // Hand the render context to the model so the insertion API can render
         // inserted subtrees and query the live tree by id. What the host adds itself
         // (insertElement, insertRow, presentModal) is the host's, whatever the window's

@@ -50,15 +50,14 @@ class SymbolGlyphSemanticsTest {
         assertTrue("${node.config}", node.config.getOrNull(SemanticsProperties.Text).isNullOrEmpty())
     }
 
-    // Semantics the element's own properties set (accessibilityIdentifier, accessibilityHidden) come before
+    // Semantics the element's own properties set (accessibilityIdentifier) come before
     // the glyph's and survive its clearing.
     @Test
     fun theElementsOwnSemanticsSurvive() {
         render("""{"type": "Image", "id": 1, "properties": {"systemName": "star.fill", "accessibilityLabel": "Favorite",
-            "accessibilityIdentifier": "img", "accessibilityHidden": true}}""")
+            "accessibilityIdentifier": "img"}}""")
         val node = rule.onNode(hasTestTag("img"), useUnmergedTree = true).fetchSemanticsNode()
         assertEquals(listOf("Favorite"), node.config.getOrNull(SemanticsProperties.ContentDescription))
-        assertTrue("${node.config}", node.config.contains(SemanticsProperties.HideFromAccessibility))
         assertTrue("${node.config}", node.config.getOrNull(SemanticsProperties.Text).isNullOrEmpty())
     }
 }

@@ -299,7 +299,11 @@ private fun ActionUIViewConstruction.BuildWrapped(
         BuildWrapped(effective, wrappers, index + 1, contentModifier, outer = false, animator, searchable)
     }
     when (wrappers.getOrNull(index)) {
-        null -> BuildViewWithDecorations(effective, modifier.outerPropertiesIf(outer, effective.properties, logger, animator), animator)
+        null -> BuildViewWithDecorations(
+            effective,
+            modifier.outerPropertiesIf(outer, effective.properties, logger, animator).then(disabledHelpModifier(effective.properties)),
+            animator,
+        )
         // A hidden searchable element keeps its search field visible: `hidden` goes to the content inside the
         // search wrapper (SearchableHelper.kt), so the popover anchor around the field takes the rest.
         Wrapper.Popover -> if (outer && searchable != null) {

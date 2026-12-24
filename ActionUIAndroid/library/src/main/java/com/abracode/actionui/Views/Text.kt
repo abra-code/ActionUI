@@ -28,6 +28,7 @@ import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.MAX_LAYOUT_SIZE
+import com.abracode.actionui.Common.ownNameModifier
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import com.abracode.actionui.Helpers.LocalActionUITint
 import com.abracode.actionui.Helpers.MAX_LENGTH_DP
@@ -92,7 +93,10 @@ object Text : ActionUIViewConstruction {
             val styled = rememberMarkdown(markdown)
             M3Text(text = styled, modifier = modifier.atLeastOneLine(text, style, measurer))
         } else {
-            M3Text(text = text, modifier = modifier.atLeastOneLine(text, style, measurer))
+            // With neither text nor markdown authored, applyAccessibility does not know that there is a text to read.
+            val authored = element.properties?.let { it.containsKey("text") || it.containsKey("markdown") } == true
+            val named = if (authored) Modifier else ownNameModifier(element.properties, text, onlyWithHint = true)
+            M3Text(text = text, modifier = named.then(modifier).atLeastOneLine(text, style, measurer))
         }
     }
 }

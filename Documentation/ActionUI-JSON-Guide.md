@@ -258,7 +258,7 @@ All elements support these properties (inherited from the base View):
 **Styling:** `foregroundStyle`, `font`, `opacity`, `shadow`, `border`
 **Sizing:** `controlSize` (`"mini"`, `"small"`, `"regular"`, `"large"`, `"extraLarge"`)
 **Behavior:** `hidden`, `collapsed`, `disabled`, `actionID`, `keyboardShortcut`
-**Accessibility:** `accessibilityLabel`, `accessibilityHint`, `accessibilityIdentifier`
+**Accessibility:** `accessibilityLabel`, `accessibilityHint`, `accessibilityHidden`, `accessibilityIdentifier`, `help` (a tooltip; on a disabled control, say why it is disabled)
 
 ## Actions
 

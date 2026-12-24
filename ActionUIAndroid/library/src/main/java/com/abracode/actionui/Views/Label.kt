@@ -14,6 +14,7 @@ import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUIImageRegistry
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
+import com.abracode.actionui.Common.ownNameModifier
 import com.abracode.actionui.Helpers.LabelIcon
 import com.abracode.actionui.Helpers.selectLabelIcon
 import com.abracode.actionui.Helpers.stringProperty
@@ -88,7 +89,8 @@ object Label : ActionUIViewConstruction {
         val iconSource = remember(props, imageRegistry) { selectLabelIcon(props, "imageName", "Label", logger, imageRegistry) }
 
         Row(
-            modifier = modifier,
+            // Read by the title it shows, which the host may have set.
+            modifier = ownNameModifier(props, title, onlyWithHint = true).then(modifier),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(IconGap),
         ) {

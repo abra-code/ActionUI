@@ -236,6 +236,20 @@ final class BaseModifiersTests: XCTestCase {
         XCTAssertNil(BaseModifiers(["actionID": 5]).actionID)
     }
 
+    func testSpokenHintOfADisabledViewHasItsHelp() {
+        func spoken(_ properties: [String: Any]) -> String? { BaseModifiers(properties).spokenHint }
+        XCTAssertNil(spoken([:]))
+        XCTAssertNil(spoken(["accessibilityHint": "", "help": "", "disabled": true]))
+        XCTAssertEqual(spoken(["accessibilityHint": "Sends the form", "help": "Send"]), "Sends the form")
+        XCTAssertEqual(spoken(["help": "Send"]), "Send")
+        XCTAssertEqual(spoken(["accessibilityHint": "", "help": "Send"]), "Send")
+        XCTAssertEqual(spoken(["accessibilityHint": "Sends the form", "help": "Fill in a name first", "disabled": true]),
+                       "Sends the form. Fill in a name first")
+        XCTAssertEqual(spoken(["accessibilityHint": "Sends the form.", "help": "Not now", "disabled": true]), "Sends the form. Not now")
+        XCTAssertEqual(spoken(["accessibilityHint": "Not now", "help": "Not now", "disabled": true]), "Not now")
+        XCTAssertEqual(spoken(["help": "Not now", "disabled": true]), "Not now")
+    }
+
     func testStructuredKeysUseModifierParsing() {
         let mods = BaseModifiers([
             "padding": 10, "frame": ["width": 100], "clipShape": "circle", "offset": ["x": 1],

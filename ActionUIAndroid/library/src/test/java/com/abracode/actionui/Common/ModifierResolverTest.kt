@@ -781,6 +781,19 @@ class ModifierResolverTest {
     }
 
     @Test
+    fun `a disabled view says its help after its hint`() {
+        fun spoken(json: String) = spokenHint(props(json))
+        assertNull(spoken("{}"))
+        assertNull(spoken("""{"accessibilityHint":"","help":"","disabled":true}"""))
+        assertEquals("Sends the form", spoken("""{"accessibilityHint":"Sends the form","help":"Send"}"""))
+        assertEquals("Send", spoken("""{"help":"Send"}"""))
+        assertEquals("Sends the form. Fill in a name first",
+            spoken("""{"accessibilityHint":"Sends the form","help":"Fill in a name first","disabled":true}"""))
+        assertEquals("Sends the form. Not now", spoken("""{"accessibilityHint":"Sends the form.","help":"Not now","disabled":true}"""))
+        assertEquals("Not now", spoken("""{"accessibilityHint":"Not now","help":"Not now","disabled":true}"""))
+    }
+
+    @Test
     fun `accessibilityHidden false is a no-op`() {
         val out = Modifier.applyCommonProperties(props("""{"accessibilityHidden":false}"""))
         assertEquals(0, chainLength(out))

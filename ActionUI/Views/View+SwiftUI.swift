@@ -595,8 +595,9 @@ extension View: ActionUISwiftUIRenderer {
             modifiedView = AnyView(modifiedView).accessibilityLabel(accessibilityLabel)
         }
 
+        // In place of the hint that help gives (above), so it has the help of a disabled view too.
         if let accessibilityHint = mods.accessibilityHint {
-            modifiedView = AnyView(modifiedView).accessibilityHint(accessibilityHint)
+            modifiedView = AnyView(modifiedView).accessibilityHint(mods.spokenHint ?? accessibilityHint)
         }
 
         if let accessibilityHidden = mods.accessibilityHidden {

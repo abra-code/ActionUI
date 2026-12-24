@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
@@ -32,12 +31,12 @@ import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Common.LocalWindowModel
+import com.abracode.actionui.Common.ownNameModifier
 import com.abracode.actionui.Helpers.LocalActionUITint
 import com.abracode.actionui.Helpers.numberProperty
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import com.abracode.actionui.Helpers.LocalActionUILabelsHidden
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Renders a determinate progress bar or an indeterminate spinner.
@@ -160,15 +159,7 @@ object ProgressView : ActionUIViewConstruction {
         // hint the outer modifiers would otherwise have read alone (as Chart does). The title text is not
         // read again, and the Material indicator, its own merge boundary (a second item), is hidden from
         // screen readers.
-        val authored = { key: String ->
-            (props?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
-        }
-        val named = if (title == null || authored("accessibilityLabel") != null) {
-            Modifier
-        } else {
-            val described = listOfNotNull(title, authored("accessibilityHint")).joinToString(". ")
-            Modifier.semantics { contentDescription = described }
-        }
+        val named = ownNameModifier(props, title)
         // labelsHidden hides the title, which still names the item, as SwiftUI's .labelsHidden() (measured
         // on iOS 27 and macOS 27: a titled bar or spinner is then the size of an untitled one).
         val shownTitle = if (LocalActionUILabelsHidden.current) null else title

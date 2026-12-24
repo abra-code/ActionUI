@@ -260,7 +260,7 @@ public final class RenderNode {
 
     /// Gives the element's accessible object (the renderer's accessibleObject) its name for
     /// accessibility tools (accessibilityLabel, else the renderer's default name), hint (else the help
-    /// text, which SwiftUI's help also gives them, as on Linux) and identifier (UI Automation's
+    /// text, which SwiftUI's help also gives them, as on Linux; a disabled element's has both) and identifier (UI Automation's
     /// AutomationId, which test tools find it by), and the element's object the help as its tooltip.
     /// The name is written on every sync while there is one, as on Linux: a control can write its name
     /// itself (an Expander's title) in the renderer's update before this; WinUI skips a write of the
@@ -603,7 +603,7 @@ struct AccessibilityTexts: Equatable {
         func text(_ value: String?) -> String? { value.flatMap { $0.isEmpty ? nil : $0 } }
         label = text(modifiers.accessibilityLabel)
         help = text(modifiers.help)
-        hint = text(modifiers.accessibilityHint) ?? help
+        hint = modifiers.spokenHint
         identifier = text(modifiers.accessibilityIdentifier)
     }
 }

@@ -1,7 +1,6 @@
 package com.abracode.actionui.Helpers
 
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -92,7 +91,7 @@ private fun Modifier.contextMenuLongPress(enabled: Boolean, onLongPress: () -> U
     Modifier
         .pointerInput(Unit) {
             awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
+                val down = awaitLongPressDown(taking = false) ?: return@awaitEachGesture
                 // Not awaitLongPressOrCancellation: it gives up when another handler consumes the press, and
                 // a selectable row's own clickable does. A release or a move past the touch slop first is no
                 // long press.

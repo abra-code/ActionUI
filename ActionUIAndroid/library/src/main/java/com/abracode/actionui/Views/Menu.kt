@@ -44,6 +44,7 @@ import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUIImageRegistry
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Common.itemHint
 import com.abracode.actionui.Helpers.ActionUIButtonStyle
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.effectiveElement
@@ -247,6 +248,7 @@ internal fun MenuChild(authored: ActionUIElement, logger: ActionUILogger, dismis
             val iconSource = remember(props, imageRegistry) { selectLabelIcon(props, "assetImage", "Menu item", logger, imageRegistry) }
             DropdownMenuItem(
                 text = { M3Text(label) },
+                modifier = Modifier.itemHint(props, props?.stringProperty("accessibilityLabel") ?: label, logger),
                 leadingIcon = iconSource?.let { source ->
                     {
                         LabelIcon(

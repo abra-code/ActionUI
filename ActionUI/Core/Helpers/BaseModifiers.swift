@@ -246,6 +246,15 @@ struct BaseModifiers {
     var popoverArrowEdge: EdgeName
     var popoverActionID: String?
 
+    /// What a screen reader says after the view's name: the hint, else the help. A disabled view has both said, the
+    /// help last: it is where the ActionUI JSON says why the view is disabled. Nil when there is nothing to say.
+    var spokenHint: String? {
+        let texts = [accessibilityHint, help].compactMap { $0 }.filter { !$0.isEmpty }
+        guard disabled == true, texts.count == 2, texts[0] != texts[1] else { return texts.first }
+        let endsSentence = texts[0].last.map { ".!?".contains($0) } == true
+        return texts.joined(separator: endsSentence ? " " : ". ")
+    }
+
     // MARK: - Base properties other elements read (not modifiers)
 
     /// The element's action; what fires it depends on the element. A container reads its child's.

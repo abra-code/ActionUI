@@ -38,9 +38,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -543,9 +545,15 @@ private val EllipseShape: Shape = GenericShape { size, _ ->
  *   * `accessibilityHint` -> appended to the description after the label.
  *     TalkBack has no separate hint slot (VoiceOver reads the hint after a
  *     pause), so the hint joins the spoken description - a documented
- *     approximation, not a dropped property.
- *   * `accessibilityHidden: true` -> `hideFromAccessibility()`. `false` is a
- *     no-op, as on Apple.
+ *     approximation, not a dropped property. A description replaces the view's
+ *     own text, so without a label the `title` goes before the hint, and a view
+ *     with a `text` gets the hint as its state description, which is read
+ *     beside that text.
+ *   * `help` is the hint of a view that has none, as SwiftUI's `.help` is, and
+ *     is read after the hint of a disabled view: it says why it is disabled.
+ *   * `accessibilityHidden: true` -> the view and everything in it leaves the
+ *     semantics tree, but for the view's own identifier. `false` is a no-op, as
+ *     on Apple.
  *   * `accessibilityIdentifier` -> the semantics `testTag`, Compose's UI-test
  *     handle (matched by `onNodeWithTag`), the same role the identifier plays
  *     for XCUITest.
@@ -561,8 +569,8 @@ internal fun Modifier.applyAccessibility(
     properties: JsonObject,
     logger: ActionUILogger?
 ): Modifier {
-    val label = properties.accessibilityString("accessibilityLabel", logger)
-    val hint = properties.accessibilityString("accessibilityHint", logger)
+    val label = properties.accessibilityString("accessibilityLabel", logger)?.ifEmpty { null }
+    val hint = spokenHint(properties, logger)
     val identifier = properties.accessibilityString("accessibilityIdentifier", logger)
     val hidden = properties["accessibilityHidden"]?.let { raw ->
         val value = (raw as? JsonPrimitive)?.let { properties.booleanProperty("accessibilityHidden") }
@@ -577,12 +585,62 @@ internal fun Modifier.applyAccessibility(
 
     if (label == null && hint == null && identifier == null && !hidden) return this
 
-    return this.semantics {
-        val description = listOfNotNull(label, hint)
-        if (description.isNotEmpty()) contentDescription = description.joinToString(". ")
-        identifier?.let { testTag = it }
-        if (hidden) hideFromAccessibility()
+    if (hidden) {
+        return this.clearAndSetSemantics {
+            identifier?.let { testTag = it }
+            hideFromAccessibility()
+        }
     }
+    val name = label ?: hint?.let { properties.stringProperty("title")?.ifEmpty { null } }
+    val besideText = name == null && (properties.containsKey("text") || properties.containsKey("markdown"))
+    return this.semantics {
+        if (besideText) {
+            hint?.let { stateDescription = it }
+        } else {
+            joinSentences(name, hint)?.let { contentDescription = it }
+        }
+        identifier?.let { testTag = it }
+    }
+}
+
+/**
+ * What a screen reader says after the view's name: the hint, else the help; both for a disabled view, whose
+ * help says why it is disabled. Null when there is nothing to say.
+ */
+internal fun spokenHint(properties: JsonObject, logger: ActionUILogger? = null): String? {
+    val hint = properties.accessibilityString("accessibilityHint", logger)?.ifEmpty { null }
+    val help = properties.stringProperty("help")?.ifEmpty { null }
+    return if (properties.booleanProperty("disabled") == true && hint != help) joinSentences(hint, help) else hint ?: help
+}
+
+/**
+ * For a view whose [name] is not in its properties (a value set by the host, a chart's marks) or that hides its
+ * title from the semantics: names it by that and what [spokenHint] says. On one node the outermost description
+ * replaces the others, so this goes first in the view's chain, before what [applyAccessibility] added. Nothing
+ * when there is no name or an accessibilityLabel takes its place; and, [onlyWithHint], when the view's own text
+ * is read as it is because there is nothing to say after it.
+ */
+internal fun ownNameModifier(properties: JsonObject?, name: String?, onlyWithHint: Boolean = false): Modifier {
+    if (name.isNullOrEmpty() || !properties?.accessibilityString("accessibilityLabel", null).isNullOrEmpty()) return Modifier
+    val hint = properties?.let { spokenHint(it) }
+    if (onlyWithHint && hint == null) return Modifier
+    return Modifier.semantics { joinSentences(name, hint)?.let { contentDescription = it } }
+}
+
+/**
+ * A bar or menu item, which takes no other semantics from its properties (see [applyAccessibility]), is read
+ * by [name] and what [spokenHint] says; without that, by its own content.
+ */
+internal fun Modifier.itemHint(properties: JsonObject?, name: String?, logger: ActionUILogger?): Modifier {
+    val hint = properties?.let { spokenHint(it, logger) } ?: return this
+    return semantics { joinSentences(name?.ifEmpty { null }, hint)?.let { contentDescription = it } }
+}
+
+/** The texts one after another, with a period between them unless the first ends its own sentence. */
+internal fun joinSentences(first: String?, second: String?): String? = when {
+    first == null || second == null -> first ?: second
+    first.lastOrNull() in listOf('.', '!', '?') -> "$first $second"
+    else -> "$first. $second"
 }
 
 /** A present-but-non-String accessibility property warns and reads as absent. */

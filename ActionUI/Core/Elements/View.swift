@@ -110,10 +110,12 @@
      "controlSize": "regular", // Optional: "mini", "small", "regular", "large", "extraLarge"; defaults to none (system default)
      "labelsHidden": true,  // Optional: Boolean to hide labels on child views (e.g., within Form/LabeledContent); defaults to false
      "disabled": false,     // Optional: Boolean to disable user interaction
-     "help": "Run action",  // Optional: String for help tooltip 
+     "help": "Run action",  // Optional: String for a tooltip under the pointer (none on iOS; on Android, a long press on a disabled view
+                           //   shows it). A screen reader says it for a view with no accessibilityHint, and after the hint of a view
+                           //   whose own "disabled" is true, so a disabled control can say why it is disabled.
      "accessibilityLabel": "View", // Optional: String a screen reader (VoiceOver, TalkBack, Orca, Narrator) says for the view, in place of its own text
      "accessibilityHint": "Base view", // Optional: String a screen reader says after the label: what the view does
-     "accessibilityHidden": false, // Optional: Boolean to hide the view, and all it holds (on Android the view alone, not the views in it), from screen readers; it is still drawn and can be tapped
+     "accessibilityHidden": false, // Optional: Boolean to hide the view, and all it holds, from screen readers; it is still drawn and can be tapped
      "accessibilityIdentifier": "view_1", // Optional: String for UI testing identifier
      "shadow": {           // Optional: Dictionary for shadow styling
        "color": "black",   // Optional: SwiftUI color or hex, defaults to SwiftUI's shadow color, black at 33% opacity

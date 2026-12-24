@@ -2,7 +2,8 @@
 // a view. SwiftUI's modifiers of the same names; ARIA attributes here.
 //
 //   * accessibilityLabel: aria-label. It replaces what the view would say by itself, its text included.
-//   * accessibilityHint: aria-description, read after the name and the role.
+//   * accessibilityHint: aria-description, read after the name and the role. The help of a disabled view, which says why
+//     it is disabled, is read after it.
 //   * accessibilityHidden: aria-hidden on the view and what is drawn around it. A screen reader skips it all, and so does
 //     the Tab key: focus must not land on something that is never announced. A click still works.
 //
@@ -34,9 +35,22 @@ export function applyAccessibility(node, properties, logger) {
         const value = readValue(name, properties[name], logger);
         if (value !== undefined) (spoken ??= {})[name] = value;
     }
-    if (!spoken) return;
-    node.auiSpoken = spoken;
-    show(node);
+    if (spoken) node.auiSpoken = spoken;
+    speakAgain(node);
+}
+
+// The view's `help`: its title attribute, which its caller sets, is read for an enabled view. For a disabled one see
+// describe.
+export function setHelp(node, help) {
+    const text = typeof help === "string" && help !== "" ? help : undefined;
+    if (node.auiHelp === text) return;
+    node.auiHelp = text;
+    speakAgain(node);
+}
+
+// What the view says, or where it goes, may have changed.
+export function speakAgain(node) {
+    if (node.auiSpoken || node.auiHelp || node.auiNamedTargets?.length > 0) show(node);
 }
 
 // One of them set at run time; null, "" or a value of the wrong type clears it.
@@ -64,14 +78,14 @@ export function setOwnName(target, name) {
 // Something was put in or taken out of `from`: a view around it with these properties covers what it holds now.
 export function refreshAccessibility(from) {
     for (let node = from; node; node = node.parentNode) {
-        if (node.auiSpoken) show(node);
+        speakAgain(node);
     }
 }
 
 // The boxes around `node` were taken away (a Section in a List, List.js): what they were given goes on the node itself.
 export function speakWithoutBoxes(node) {
     node.auiSpokenRoot = node;
-    if (node.auiSpoken) show(node);
+    speakAgain(node);
 }
 
 // The tabindex a control has, or would have outside the hidden view it is in; null for none. A view that changes the
@@ -95,12 +109,13 @@ function readValue(name, value, logger) {
 }
 
 function show(node) {
-    const { accessibilityLabel: label, accessibilityHint: hint, accessibilityHidden: hidden } = node.auiSpoken;
+    const { accessibilityLabel: label, accessibilityHint: hint, accessibilityHidden: hidden } = node.auiSpoken ?? {};
+    const reason = node.classList.contains("aui-disabled") ? node.auiHelp : undefined;
     for (const target of node.auiNamedTargets ?? []) unname(target);
     // A view that reads a name of its own out of its content (Chart) takes the label itself.
     node.auiSetSpokenLabel?.(label);
-    const targets = label || hint ? nameTargets(node) : [];
-    for (const target of targets) name(target, node, node.auiSetSpokenLabel ? undefined : label, hint);
+    const targets = label || hint || reason ? nameTargets(node) : [];
+    for (const target of targets) name(target, node, node.auiSetSpokenLabel ? undefined : label, describe(target, hint, reason), !label && !hint);
     node.auiNamedTargets = targets;
     hideFromScreenReaders(node, hidden === true);
 }
@@ -124,11 +139,19 @@ function nameTargets(node) {
     return [node];
 }
 
-function name(target, node, label, hint) {
+// The description: the hint, then why the view is disabled. A title on the target itself is read when there is no other
+// description, so a reason that is there is not said twice.
+function describe(target, hint, reason) {
+    if (!reason || reason === hint) return hint;
+    if (!hint) return target.title === reason ? undefined : reason;
+    return hint + (/[.!?]$/.test(hint) ? " " : ". ") + reason;
+}
+
+function name(target, node, label, hint, keepsRole) {
     target.auiNamed = { own: target.getAttribute("aria-label") ?? null, labeled: Boolean(label), role: false };
     if (label) target.setAttribute("aria-label", label);
     if (hint) target.setAttribute("aria-description", hint);
-    if (target === node && !target.getAttribute("role") && !NAMED_TAGS.has(target.tagName)) {
+    if (!keepsRole && target === node && !target.getAttribute("role") && !NAMED_TAGS.has(target.tagName)) {
         const operable = COLLECTION_TYPES.has(node.dataset.auiType) || node.querySelectorAll(INTERACTIVE).length > 0;
         target.setAttribute("role", operable ? "group" : "img");
         target.auiNamed.role = true;
