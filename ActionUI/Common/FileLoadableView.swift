@@ -8,11 +8,8 @@ import SwiftUI
 // View for synchronous loading: a local file, a bundle resource, or a description already in memory
 @MainActor
 public struct FileLoadableView: SwiftUI.View {
-    // viewDidLoadActionID once per source (Core/Common/ActionUIContentLoader.swift)
-    private static let viewDidLoad = ActionUIContentLoader.ViewDidLoad()
-
-    // Where the description came from, for log messages and viewDidLoad dedup: the file URL, or the
-    // name the caller gave to in-memory data.
+    // Where the description came from, for log messages: the file URL, or the name the caller gave to
+    // in-memory data.
     let source: String
     let windowUUID: String
     let isContentView: Bool
@@ -27,24 +24,30 @@ public struct FileLoadableView: SwiftUI.View {
     /// template row's); nil: looked up by `parentID`.
     public init(fileURL: URL, windowUUID: String, isContentView: Bool, parentID: Int = 0, around: JSONContentOrigin? = nil,
                 viewDidLoadActionID: String? = nil, logger: any ActionUILogger) {
+        self.init(fileURL: fileURL, windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: around,
+                  viewDidLoadActionID: viewDidLoadActionID, shown: nil, logger: logger)
+    }
+
+    /// `shown`: what this LoadableView's view showed last (LoadableNestingGuard keeps it).
+    init(fileURL: URL, windowUUID: String, isContentView: Bool, parentID: Int, around: JSONContentOrigin?,
+         viewDidLoadActionID: String?, shown: ActionUIContentLoader.ShownContent?, logger: any ActionUILogger) {
         let format = ActionUIContentLoader.format(of: fileURL)
         logger.log("Determined format '\(format)' for file URL \(fileURL)", .debug)
-        self.init(source: fileURL.absoluteString, origin: .file(fileURL), format: format, windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: around, viewDidLoadActionID: viewDidLoadActionID, logger: logger) {
+        self.init(source: fileURL.absoluteString, origin: .file(fileURL), format: format, windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: around, viewDidLoadActionID: viewDidLoadActionID, shown: shown, logger: logger) {
             try ActionUIContentLoader.readRegularFile(fileURL)
         }
     }
 
     /// Loads a description the caller already holds in memory, for example one compiled into the
-    /// program. `sourceName` identifies the data in log messages and must differ between different
-    /// descriptions loaded into the same window element. `format` is "json" or "plist".
+    /// program. `sourceName` identifies the data in log messages. `format` is "json" or "plist".
     public init(data: Data, format: String = "json", sourceName: String, windowUUID: String, isContentView: Bool, parentID: Int = 0, viewDidLoadActionID: String? = nil, logger: any ActionUILogger) {
-        self.init(source: sourceName, origin: nil, format: format, windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: nil, viewDidLoadActionID: viewDidLoadActionID, logger: logger) {
+        self.init(source: sourceName, origin: nil, format: format, windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: nil, viewDidLoadActionID: viewDidLoadActionID, shown: nil, logger: logger) {
             data
         }
     }
 
     // `origin`: where the data is read from (JSONContentOrigin), nil for data the host holds.
-    private init(source: String, origin: ActionUIContentLoader.Source?, format: String, windowUUID: String, isContentView: Bool, parentID: Int, around: JSONContentOrigin?, viewDidLoadActionID: String?, logger: any ActionUILogger, loadData: () throws -> Data) {
+    private init(source: String, origin: ActionUIContentLoader.Source?, format: String, windowUUID: String, isContentView: Bool, parentID: Int, around: JSONContentOrigin?, viewDidLoadActionID: String?, shown: ActionUIContentLoader.ShownContent?, logger: any ActionUILogger, loadData: () throws -> Data) {
         self.source = source
         self.windowUUID = windowUUID
         self.isContentView = isContentView
@@ -54,18 +57,25 @@ public struct FileLoadableView: SwiftUI.View {
 
         // Perform synchronous loading in init
         do {
+            // SwiftUI makes this view again whenever it draws the LoadableView again: what that
+            // loaded from this file stays, with the values the app set in it.
+            if !isContentView, let origin,
+               let loaded = try ActionUIContentLoader.contentToShowAgain(from: origin, windowUUID: windowUUID, parentID: parentID, around: around, shown: shown) {
+                self.element = loaded
+                self.error = nil
+                return
+            }
             let data = try loadData()
             self.element = try ActionUIContentLoader.load(data: data, format: format, windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, source: origin, around: around)
+            shown?.showLastLoad(windowUUID: windowUUID, parentID: parentID)
             logger.log("Successfully loaded \(format) for LoadableView from \(source)", .debug)
             self.error = nil
             // Defer fireViewDidLoad to after current body evaluation completes
-            // Uses static dedup so it only fires once per unique source
-            let capturedSource = source
             let capturedWindowUUID = windowUUID
             let capturedParentID = parentID
             let capturedActionID = viewDidLoadActionID
             Task { @MainActor in
-                Self.viewDidLoad.fire(source: capturedSource, windowUUID: capturedWindowUUID, parentID: capturedParentID, actionID: capturedActionID)
+                ActionUIContentLoader.fireViewDidLoad(windowUUID: capturedWindowUUID, parentID: capturedParentID, actionID: capturedActionID)
             }
         } catch {
             self.element = nil
@@ -120,9 +130,11 @@ struct LoadableNestingGuard<Content: SwiftUI.View>: SwiftUI.View {
     @Environment(\.actionUILoadableSources) private var sources
     let source: String
     let logger: any ActionUILogger
-    let content: () -> Content
+    let content: (ActionUIContentLoader.ShownContent) -> Content
+    /// What this view of the LoadableView showed last: SwiftUI keeps it as long as the view.
+    @State private var shown = ActionUIContentLoader.ShownContent()
 
-    init(source: String, logger: any ActionUILogger, @ViewBuilder content: @escaping () -> Content) {
+    init(source: String, logger: any ActionUILogger, @ViewBuilder content: @escaping (ActionUIContentLoader.ShownContent) -> Content) {
         self.source = source
         self.logger = logger
         self.content = content
@@ -134,7 +146,7 @@ struct LoadableNestingGuard<Content: SwiftUI.View>: SwiftUI.View {
                 .foregroundStyle(.red)
                 .onAppear { logger.log("LoadableView: not loading \(source): \(refusal)", .error) }
         } else {
-            content().environment(\.actionUILoadableSources, sources + [source])
+            content(shown).environment(\.actionUILoadableSources, sources + [source])
         }
     }
 }

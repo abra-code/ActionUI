@@ -756,7 +756,30 @@ final class ActionUIContentLoaderTests: XCTestCase {
         XCTAssertEqual(recording.errors, [], "refusals are warnings")
     }
 
-    func testViewDidLoadFiresOncePerSource() throws {
+    /// Less-trusted content that shares an id with other less-trusted content is not shown again once a
+    /// trusted element has that id: it would be drawn with the trusted element's view model.
+    func testLessTrustedContentIsNotShownAgainOnceItsIDIsATrustedElements() throws {
+        let recording = RecordingLogger()
+        ActionUIModel.shared.logger = recording
+        let window = Data(#"{ "id": 1, "type": "VStack", "children": [ { "id": 100, "type": "LoadableView" }, { "id": 101, "type": "LoadableView" } ] }"#.utf8)
+        _ = try ActionUIContentLoader.load(data: window, format: "json", windowUUID: windowUUID, isContentView: true, parentID: 0, source: nil)
+        func load(_ json: String, into parentID: Int, from source: ActionUIContentLoader.Source?) throws {
+            _ = try ActionUIContentLoader.load(data: Data(json.utf8), format: "json", windowUUID: windowUUID, isContentView: false,
+                                                parentID: parentID, source: source)
+        }
+        let first = ActionUIContentLoader.Source.remote(URL(string: "https://one.example/a.json")!)
+        let second = ActionUIContentLoader.Source.remote(URL(string: "https://two.example/b.json")!)
+        try load(#"{ "id": 200, "type": "Text" }"#, into: 100, from: first)
+        try load(#"{ "id": 300, "type": "VStack", "children": [ { "id": 200, "type": "Text" } ] }"#, into: 101, from: second)
+        XCTAssertNotNil(ActionUIContentLoader.loadedContent(from: second, windowUUID: windowUUID, parentID: 101))
+
+        // The host's own content takes the place of the first, with the same id.
+        try load(#"{ "id": 200, "type": "Text" }"#, into: 100, from: nil)
+
+        XCTAssertNil(ActionUIContentLoader.loadedContent(from: second, windowUUID: windowUUID, parentID: 101))
+    }
+
+    func testViewDidLoadFiresOncePerLoad() throws {
         _ = try ActionUIContentLoader.load(data: root, format: "json", windowUUID: windowUUID, isContentView: true, parentID: 0, source: nil)
         var fired: [Int] = []
         ActionUIModel.shared.setDefaultActionHandler { actionID, _, viewID, viewPartID, _ in
@@ -764,18 +787,34 @@ final class ActionUIContentLoaderTests: XCTestCase {
             XCTAssertEqual(viewPartID, 0)
             fired.append(viewID)
         }
-        let viewDidLoad = ActionUIContentLoader.ViewDidLoad()
-        viewDidLoad.fire(source: "a", windowUUID: windowUUID, parentID: 100, actionID: "loaded")
-        viewDidLoad.fire(source: "a", windowUUID: windowUUID, parentID: 100, actionID: "loaded")
-        XCTAssertEqual(fired, [100], "the same source again does not fire")
-        viewDidLoad.fire(source: "b", windowUUID: windowUUID, parentID: 100, actionID: "loaded")
-        viewDidLoad.fire(source: "a", windowUUID: windowUUID, parentID: 100, actionID: "loaded")
+        func load(_ name: String) throws {
+            let content = Data(#"{ "id": 200, "type": "Text", "properties": { "text": "Content" } }"#.utf8)
+            _ = try ActionUIContentLoader.load(data: content, format: "json", windowUUID: windowUUID, isContentView: false, parentID: 100,
+                                                source: .file(URL(fileURLWithPath: "/" + name)))
+        }
+        func fire(_ actionID: String? = "loaded", window: String? = nil, parentID: Int = 100) {
+            ActionUIContentLoader.fireViewDidLoad(windowUUID: window ?? windowUUID, parentID: parentID, actionID: actionID)
+        }
+        fire()
+        XCTAssertEqual(fired, [], "nothing is loaded yet")
+        try load("a.json")
+        fire()
+        fire()
+        XCTAssertEqual(fired, [100], "one load fires once")
+        try load("b.json")
+        fire()
+        try load("a.json")
+        fire()
         XCTAssertEqual(fired, [100, 100, 100], "a different source fires, and so does the first one again")
-        viewDidLoad.fire(source: "c", windowUUID: windowUUID, parentID: 100, actionID: nil)
-        viewDidLoad.fire(source: "c", windowUUID: windowUUID, parentID: 999, actionID: "loaded")
-        viewDidLoad.fire(source: "c", windowUUID: "no-such-window", parentID: 100, actionID: "loaded")
-        XCTAssertEqual(fired.count, 3, "no action, no such element, no such window")
-        viewDidLoad.fire(source: "c", windowUUID: windowUUID, parentID: 100, actionID: "loaded")
-        XCTAssertEqual(fired.count, 4, "a call that did not fire records nothing")
+        try load("a.json")
+        fire()
+        XCTAssertEqual(fired.count, 4, "the same source loaded again fires: its content is new")
+        try load("c.json")
+        fire(nil)
+        fire(parentID: 999)
+        fire(window: "no-such-window")
+        XCTAssertEqual(fired.count, 4, "no action, no such element, no such window")
+        fire()
+        XCTAssertEqual(fired.count, 5, "a call that did not fire records nothing")
     }
 }

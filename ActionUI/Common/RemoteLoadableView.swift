@@ -141,9 +141,6 @@ enum RemoteJSONFetch {
 // View for remote asynchronous loading
 @MainActor
 public struct RemoteLoadableView: SwiftUI.View {
-    // viewDidLoadActionID once per source (Core/Common/ActionUIContentLoader.swift)
-    private static let viewDidLoad = ActionUIContentLoader.ViewDidLoad()
-
     let url: URL
     let windowUUID: String
     let isContentView: Bool
@@ -153,11 +150,21 @@ public struct RemoteLoadableView: SwiftUI.View {
     let viewDidLoadActionID: String?
     let logger: any ActionUILogger
 
+    /// What this LoadableView's view showed last (LoadableNestingGuard keeps it).
+    let shown: ActionUIContentLoader.ShownContent?
+
     @State private var element: ActionUIElement?
     @State private var error: Error?
 
     public init(url: URL, windowUUID: String, isContentView: Bool, parentID: Int = 0, around: JSONContentOrigin? = nil,
                 viewDidLoadActionID: String? = nil, logger: any ActionUILogger) {
+        self.init(url: url, windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: around,
+                  viewDidLoadActionID: viewDidLoadActionID, shown: nil, logger: logger)
+    }
+
+    init(url: URL, windowUUID: String, isContentView: Bool, parentID: Int, around: JSONContentOrigin?,
+         viewDidLoadActionID: String?, shown: ActionUIContentLoader.ShownContent?, logger: any ActionUILogger) {
+        self.shown = shown
         self.around = around
         self.url = url
         self.windowUUID = windowUUID
@@ -171,7 +178,7 @@ public struct RemoteLoadableView: SwiftUI.View {
         if let error = error {
             SwiftUI.Text("Failed to load view: \(error.localizedDescription)")
                 .foregroundStyle(.red)
-        } else if let element = element,
+        } else if let element = element ?? alreadyLoaded,
                   let windowModel = ActionUIModel.shared.windowModels[windowUUID],
                   let viewModel = windowModel.viewModels[element.id] {
             let coreView = ActionUIView(element: element, model: viewModel, windowUUID: windowUUID)
@@ -194,15 +201,29 @@ public struct RemoteLoadableView: SwiftUI.View {
                         let session = ActionUIContentLoader.isNamedByLessTrustedContent(
                             windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: around)
                             ? RemoteJSONFetch.privateSession : URLSession.shared
+                        // Whether the LoadableView still shows this address: an answer that comes after
+                        // the app set another source, or removed the view, must not load over it.
+                        // A template row's is not asked: the rows' LoadableViews share one id.
+                        let isTracked = !isContentView && parentID != 0 && around == nil
+                        if isTracked {
+                            ActionUIModel.shared.windowModels[windowUUID]?.showSource(.remote(url), parentID: parentID)
+                        }
                         do {
                             element = try await ActionUIContentLoader.loadRemote(
                                 url: url, windowUUID: windowUUID, isContentView: isContentView, parentID: parentID, around: around, logger: logger
                             ) { url in
                                 var request = URLRequest(url: url)
                                 request.cachePolicy = .reloadRevalidatingCacheData // Balances freshness and performance
-                                return try await RemoteJSONFetch.data(for: request, limit: limit, session: session)
+                                let fetched = try await RemoteJSONFetch.data(for: request, limit: limit, session: session)
+                                if isTracked, ActionUIModel.shared.windowModels[windowUUID]?.shownSources[parentID] != .remote(self.url) {
+                                    throw CancellationError()
+                                }
+                                return fetched
                             }
-                            Self.viewDidLoad.fire(source: url.absoluteString, windowUUID: windowUUID, parentID: parentID, actionID: viewDidLoadActionID)
+                            shown?.showLastLoad(windowUUID: windowUUID, parentID: parentID)
+                            ActionUIContentLoader.fireViewDidLoad(windowUUID: windowUUID, parentID: parentID, actionID: viewDidLoadActionID)
+                        } catch is CancellationError {
+                            logger.log("Not loading \(url): its LoadableView no longer shows it", .debug)
                         } catch {
                             self.error = error
                             logger.log("Failed to load remote description for LoadableView from \(url): \(error)", .error)
@@ -210,5 +231,11 @@ public struct RemoteLoadableView: SwiftUI.View {
                     }
                 }
         }
+    }
+    /// What the LoadableView already loaded from this address, when SwiftUI makes its view again. Nil
+    /// too when the load budget is used up: the load that follows says so.
+    private var alreadyLoaded: ActionUIElement? {
+        guard !isContentView, let shown else { return nil }
+        return try? ActionUIContentLoader.contentToShowAgain(from: .remote(url), windowUUID: windowUUID, parentID: parentID, around: around, shown: shown)
     }
 }
