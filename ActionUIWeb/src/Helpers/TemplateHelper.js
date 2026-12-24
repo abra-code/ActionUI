@@ -2,7 +2,7 @@
 // Web analog of ActionUI/Core/Helpers/TemplateHelper.swift (and the Android
 // Helpers/TemplateHelper.kt).
 //
-// When a container (List, VStack, the lazy stacks and grids) declares a `template`
+// When a container (List, a stack, a lazy stack or grid, Group, GroupBox, Section, DisclosureGroup) declares a `template`
 // subview instead of `children`, it renders one instance of the template per row in
 // states["content"] ([[String]], set via the rows API). String properties in the
 // template carry 1-based column references substituted per row:
@@ -179,8 +179,8 @@ export function buildTemplateRow(template, row, rowIndex, parentID, ctx) {
 // Wires a container's `template` data-driven mode: one substituted template
 // instance per row in states["content"] (set via the rows API). The container
 // `node` keeps its own layout (flex / grid); the instances are its direct children.
-// Used by VStack and the lazy stacks and grids (List has its own selectable variant in
-// buildDataRows). valueType stays none - the rows live in the "content" state, not
+// Used by every container with a `template` but List, which has its own selectable variant
+// (buildDataRows). valueType stays none - the rows live in the "content" state, not
 // the value. Returns `node`.
 //
 // A rows change is applied with a common-prefix diff (Helpers/RowDiff.js), not a
@@ -188,7 +188,16 @@ export function buildTemplateRow(template, row, rowIndex, parentID, ctx) {
 // whole array) keeps every unchanged prefix instance in place and builds only the
 // new tail; a truncation drops the tail; a prepend / mid-list edit rebuilds from the
 // first change.
-export function renderTemplateRows(node, element, template, ctx) {
+export function renderTemplateRows(node, element, template, ctx, options = {}) {
+    const binding = templateRows(node, element, template, ctx, options);
+    if (element.id > 0) ctx.model.bindState(element.id, binding);
+    return node;
+}
+
+// The state binding of renderTemplateRows, for a view that has states of its own to bind with it (DisclosureGroup).
+// `options.wrap(instance, null)` returns the node to put in `node` for an instance, as buildFlatChildren's does with a
+// child's id (a framed Group's box, a List's row).
+export function templateRows(node, element, template, ctx, options = {}) {
     let rows = [];
     // The instances, tracked rather than read from node.children: a container can also hold overlays (a sheet, an
     // alert, a toast: aui-overlay, when shown without a Window's overlay layer), which a rows change must leave in place.
@@ -198,7 +207,8 @@ export function renderTemplateRows(node, element, template, ctx) {
         const keep = commonRowPrefix(rows, next);
         for (const stale of instances.splice(keep)) stale.remove();
         for (let index = keep; index < next.length; index++) {
-            const instance = buildTemplateRow(template, next[index], index, element.id, ctx);
+            const view = buildTemplateRow(template, next[index], index, element.id, ctx);
+            const instance = options.wrap ? options.wrap(view, null) : view;
             node.appendChild(instance);
             instances.push(instance);
         }
@@ -207,19 +217,16 @@ export function renderTemplateRows(node, element, template, ctx) {
         // after a run-time insert (InsertionHelper): a VStack of rows that fill the width must fill it too.
         refreshExpansion(node);
     };
-    if (element.id > 0) {
-        ctx.model.bindState(element.id, {
-            getState: (key) => (key === "content" ? rows : undefined),
-            setState: (key, value) => { if (key === "content") applyRows(value); },
-            // A user edit of a row-bound control (a Toggle): the control already shows
-            // the new state, so the rows are updated and the instances stay in place.
-            setCell: (rowIndex, column, text) => {
-                if (rowIndex < 0 || rowIndex >= rows.length) return false;
-                rows = rowsWithCell(rows, rowIndex, column, text);
-                return true;
-            },
-        });
-    }
     applyRows([]);
-    return node;
+    return {
+        getState: (key) => (key === "content" ? rows : undefined),
+        setState: (key, value) => { if (key === "content") applyRows(value); },
+        // A user edit of a row-bound control (a Toggle): the control already shows
+        // the new state, so the rows are updated and the instances stay in place.
+        setCell: (rowIndex, column, text) => {
+            if (rowIndex < 0 || rowIndex >= rows.length) return false;
+            rows = rowsWithCell(rows, rowIndex, column, text);
+            return true;
+        },
+    };
 }

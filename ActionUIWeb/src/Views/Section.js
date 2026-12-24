@@ -6,8 +6,7 @@
 // a list-section label (small, secondary), matching the Android titleSmall/
 // onSurfaceVariant rendering; in a Form it is the platform's (theme.css: plain
 // body text on a desktop, iOS's larger semibold header on a phone). SwiftUI's footer is not modeled by this element
-// on any platform. The template/setElementRows data-driven mode is deferred
-// with the insertion API — only `children` renders.
+// on any platform.
 //
 // In a stack, a Section with no header is a Group instead: its children are the stack's own (buildView).
 //
@@ -17,6 +16,7 @@ import { buildElementView, register } from "../Common/ActionUIRegistry.js";
 import { StackAxis } from "../Common/StackAxis.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
+import { renderTemplateRows } from "../Helpers/TemplateHelper.js";
 import { isCompactWidth } from "../Helpers/Modality.js";
 
 // The views that lay out a headerless Section's children as their own.
@@ -26,6 +26,8 @@ const VERTICAL_STACK_TYPES = new Set(["VStack", "LazyVStack"]);
 register("Section", {
     valueType: "none",
     insertableContainers: { children: ContainerShape.FLAT },
+    // The rows of the `template` mode (none until the host sets them).
+    initialStates: () => ({ content: [] }),
 
     // Mirrors Section.swift validateProperties (warning text included verbatim).
     validateProperties: (properties, logger) => {
@@ -38,6 +40,10 @@ register("Section", {
     },
 
     buildView: (element, properties, ctx) => {
+        // A `template` takes precedence over static children; its rows follow the header, as the children do.
+        const template = element.template();
+        const addChildren = (node, childCtx, options) => (template
+            ? renderTemplateRows(node, element, template, childCtx, options) : buildFlatChildren(node, element, childCtx, options));
         // In a stack, a Section with no header lays out its children as the stack's own, as a Group does (measured
         // on macOS and iOS: section-hstack-children); Android's stackSlots reads it the same way. In a Form or a
         // List, or with a header, it is a column of rows.
@@ -60,7 +66,7 @@ register("Section", {
             // stack's own too (as Android's stackSlots flattens them).
             const groupCtx = { ...ctx, parentType: ctx.viewParentType };
             groupCtx.build = (child) => buildElementView(child, groupCtx);
-            buildFlatChildren(node, element, groupCtx);
+            addChildren(node, groupCtx);
             return node;
         }
         // Among a List's children, its children are the List's own rows, each selectable by its id, under its header,
@@ -78,7 +84,13 @@ register("Section", {
                 node.setAttribute("role", "group");
                 node.setAttribute("aria-label", properties.header);
             }
-            buildFlatChildren(node, element, ctx, { wrap: ctx.listRows });
+            // A template's rows have no id to select them by, nor have the rows a row's view gives the List (a Group's
+            // children, id 0 as every element of a template's).
+            if (template) {
+                const listRows = ctx.listRows;
+                ctx.listRows = (view) => listRows(view, null);
+            }
+            addChildren(node, ctx, { wrap: ctx.listRows });
             return node;
         }
         // Anywhere else its children are laid out in it: a Group in it is not rows of a List around it.
@@ -94,7 +106,7 @@ register("Section", {
             node.appendChild(header);
         }
         // The optional header is not a tracked child, so insertions land after it.
-        buildFlatChildren(node, element, ctx);
+        addChildren(node, ctx);
         return node;
     },
 });

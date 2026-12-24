@@ -9,8 +9,7 @@
 // first web element to use it, as DisclosureGroup was on Android. One visual
 // divergence on a desktop width: the native disclosure marker leads the title,
 // whereas SwiftUI's chevron trails it (on a phone theme.css draws iOS's trailing
-// chevron, and in a Form each child is a row of its own). The template/setElementRows
-// data-driven mode is deferred with the insertion API — only `children` renders.
+// chevron, and in a Form each child is a row of its own).
 //
 // Properties: title (String header label, defaults to ""), isExpanded (Boolean
 // initial state, defaults to false), valueChangeActionID (dispatched on each
@@ -19,7 +18,9 @@
 
 import { HOST_ORIGIN } from "../Common/TrustPolicy.js";
 import { register } from "../Common/ActionUIRegistry.js";
-import { StackAxis } from "../Common/StackAxis.js";
+import { COLUMN_ALIGN, StackAxis } from "../Common/StackAxis.js";
+import { markExpansion } from "../Common/ModifierResolver.js";
+import { templateRows } from "../Helpers/TemplateHelper.js";
 
 register("DisclosureGroup", {
     valueType: "none",
@@ -38,8 +39,8 @@ register("DisclosureGroup", {
         return validated;
     },
 
-    // Seeds states["isExpanded"], mirroring the Apple/Android initialStates.
-    initialStates: (element, properties) => ({ isExpanded: properties.isExpanded ?? false }),
+    // Seeds states["isExpanded"], mirroring the Apple/Android initialStates, and the rows of the `template` mode.
+    initialStates: (element, properties) => ({ isExpanded: properties.isExpanded ?? false, content: [] }),
 
     buildView: (element, properties, ctx) => {
         const details = document.createElement("details");
@@ -56,8 +57,23 @@ register("DisclosureGroup", {
         // disclosure-vstack-spacer).
         content.className = "aui-stack aui-vstack aui-default-spacing aui-disclosure-content";
         content.dataset.auiAxis = StackAxis.Vertical;
-        for (const child of element.children()) {
-            content.appendChild(ctx.build(child));
+        // A `template` takes precedence over static children; its rows are in a leading column of their own, 0 apart, as
+        // in DisclosureGroup+SwiftUI.swift.
+        const template = element.template();
+        let rowsBinding = null;
+        if (template) {
+            const column = document.createElement("div");
+            column.className = "aui-stack aui-vstack";
+            column.dataset.auiAxis = StackAxis.Vertical;
+            column.style.gap = "0px";
+            column.style.alignItems = COLUMN_ALIGN.leading;
+            content.appendChild(column);
+            markExpansion(column); // fills the width when a row does
+            rowsBinding = templateRows(column, element, template, ctx);
+        } else {
+            for (const child of element.children()) {
+                content.appendChild(ctx.build(child));
+            }
         }
         details.appendChild(content);
 
@@ -75,12 +91,16 @@ register("DisclosureGroup", {
 
         if (element.id > 0) {
             ctx.model.bindState(element.id, {
-                getState: (key) => (key === "isExpanded" ? details.open : undefined),
+                getState: (key) => (key === "isExpanded" ? details.open : rowsBinding?.getState(key)),
                 setState: (key, value) => {
-                    if (key !== "isExpanded") return; // unowned keys stay in the fallback map
+                    if (key !== "isExpanded") { // unowned keys stay in the fallback map
+                        rowsBinding?.setState(key, value);
+                        return;
+                    }
                     knownOpen = Boolean(value);
                     details.open = knownOpen;
                 },
+                setCell: rowsBinding?.setCell,
             });
         }
         return details;

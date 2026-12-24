@@ -12,18 +12,18 @@
 // each child, as SwiftUI applies them to each child: each child gets its own frame box. Without padding or a frame,
 // that paint is not honored, as the Group node draws nothing; wrap the children in a VStack/HStack to decorate them
 // as a unit. A Group nested in a framed Group gets one box around all its children, where SwiftUI frames each.
-//
-// Deferral: the data-driven `template` / setElementRows mode is deferred with the
-// insertion API, as on the stacks and lazy grids - only `children` renders today.
 
 import { register } from "../Common/ActionUIRegistry.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
+import { renderTemplateRows } from "../Helpers/TemplateHelper.js";
 import { holdsOneView, needsFrameBox, wrapWithFrameBox } from "../Common/ModifierResolver.js";
 
 register("Group", {
     valueType: "none",
     insertableContainers: { children: ContainerShape.FLAT },
+    // The rows of the `template` mode (none until the host sets them).
+    initialStates: () => ({ content: [] }),
 
     // Group.swift declares no properties; validateProperties passes through.
     validateProperties: (properties) => properties,
@@ -37,7 +37,11 @@ register("Group", {
         // Group's place, not as rows of a List around it.
         const listRows = (ctx.viewParentType === "List" || ctx.viewParentType === "Section") && typeof ctx.listRows === "function"
             ? ctx.listRows : null;
+        const template = element.template();
         if (!listRows) ctx.listRows = undefined;
+        // A template's rows have no id to select them by, nor have the rows a row's view gives the List (a Section's
+        // children, id 0 as every element of a template's).
+        else if (template) ctx.listRows = (view) => listRows(view, null);
         const node = document.createElement("div");
         node.className = listRows ? "aui-list-rows aui-list-group" : "aui-group";
         // SwiftUI applies a Group's padding and frame to each child, which then sits in the parent's layout (measured
@@ -47,8 +51,10 @@ register("Group", {
         // (applyViewModifiers, then node.auiWireChild for a child inserted later), as SwiftUI makes each child a target.
         // In a List, the row holds the child's box.
         const framed = needsFrameBox(properties);
+        // A `template` takes precedence over static children; each row's view is a child as far as the above goes.
+        const addChildren = (options) => (template ? renderTemplateRows(node, element, template, ctx, options) : buildFlatChildren(node, element, ctx, options));
         if (!framed && !listRows) {
-            buildFlatChildren(node, element, ctx);
+            addChildren();
             return node;
         }
         const boxed = (child) => {
@@ -69,7 +75,7 @@ register("Group", {
             // In a List the boxes are in the rows (ModifierResolver paints and wires them).
             if (listRows) node.auiChildBoxes = () => [...node.children].flatMap((row) => [...(row.children ?? [])].filter((child) => child.auiBoxOfGroup === node));
         }
-        buildFlatChildren(node, element, ctx, { wrap });
+        addChildren({ wrap });
         return node;
     },
 });

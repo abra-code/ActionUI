@@ -392,7 +392,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         row.classList.toggle("aui-list-row-subselected", sub !== null);
         const isSelected = selectable && row.dataset.auiRowId === selectedId && selectedId !== "" && sub === null;
         row.classList.toggle("aui-list-row-selected", isSelected);
-        if (selectable) row.setAttribute("aria-selected", isSelected || sub !== null ? "true" : "false");
+        if (row.dataset.auiRowId !== undefined) row.setAttribute("aria-selected", isSelected || sub !== null ? "true" : "false");
     };
     // This List's own rows (its children), not those of a List inside one of them, which keeps its own selection.
     // The row above a selected row, or above a row whose DisclosureGroup title is selected, is marked too (theme.css
@@ -449,7 +449,8 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
         row.appendChild(childNode);
         holdsOneView(row, childNode); // an EmptyView, or a collapsed view, is no row
         placeDisclosureRow(childNode);
-        if (selectable) {
+        // A row of a Section's or Group's `template` has no id (null), so there is nothing to select it by.
+        if (selectable && childId !== null) {
             row.dataset.auiRowId = String(childId);
             row.setAttribute("role", "option");
             row.setAttribute("aria-selected", "false");
@@ -485,8 +486,9 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
                 if (toggleDisclosureOnKey(row, event)) return;
                 // Arrow / Home / End move selection+focus to the adjacent row, a Section's rows included. The
                 // rows are read live (insertion can add and reorder them). The rows of a hidden Section are passed
-                // over: they take no focus, and the selection would stop on them.
-                const rows = rowsOf(node).filter((other) => other === row || other.checkVisibility?.({ visibilityProperty: true }) !== false);
+                // over: they take no focus, and the selection would stop on them. So are rows with no id.
+                const rows = rowsOf(node).filter((other) => other.dataset.auiRowId !== undefined
+                    && (other === row || other.checkVisibility?.({ visibilityProperty: true }) !== false));
                 navigateRowsOnKey(event, rows.indexOf(row), rows.length, (target) => {
                     selectRow(rows[target].dataset.auiRowId, true); // string id, like the click path
                     rows[target].focus();
@@ -500,7 +502,7 @@ function buildChildrenRows(node, element, properties, ctx, children, selectable,
     const wrapSectionRow = (childNode, id) => {
         const row = wrapRow(childNode, id);
         // An inserted Section is no row (its rows were styled as it built them): no aria-selected on its group.
-        if (selectable && row.classList.contains("aui-list-row")) styleRow(row);
+        if (selectable && row.dataset.auiRowId !== undefined) styleRow(row);
         return row;
     };
     // A Section among the children wraps its own children as the List's rows, as SwiftUI and the other platforms make
@@ -821,10 +823,11 @@ function onChevron(summary, event) {
 }
 
 // The id of the element a content row stands for: the row's node, or the first node inside a wrapper that holds one
-// (a frame or padding wraps the element's own node).
+// (a frame or padding wraps the element's own node). A row of a DisclosureGroup's `template` (id 0, in the group's
+// column of rows) stands for none, so there is nothing to select it by.
 function firstElementID(node) {
     for (let n = node; n; n = n.children?.[0]) {
-        if (n.auiElementID !== undefined) return n.auiElementID;
+        if (n.auiElementID !== undefined) return n.auiElementID === 0 ? undefined : n.auiElementID;
     }
     return undefined;
 }
