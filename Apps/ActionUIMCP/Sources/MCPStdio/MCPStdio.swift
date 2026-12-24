@@ -448,6 +448,10 @@ public final class MCPServer: @unchecked Sendable {
     private static let structuredContentVersion = "2025-06-18"
     /// Tools never change while the process runs; clients may cache the list this long.
     private static let listCacheMilliseconds = 3_600_000
+    /// The longest input line the reader keeps unless `init` is given another length: 64 MiB.
+    /// A line is one whole message, so this bounds what a client that never ends its line can
+    /// make the server hold.
+    public static let defaultMaxLineBytes = 64 * 1024 * 1024
 
     /// How one request is served: under which revision, and for which client.
     private struct Era {
@@ -465,6 +469,7 @@ public final class MCPServer: @unchecked Sendable {
     private let resources: MCPResources?
     private let parse: @Sendable (String) -> JSONValue?
     private let output: @Sendable (Data) -> Void
+    private let maxLineBytes: Int
     private let writeQueue = DispatchQueue(label: "MCPServer.output")
 
     // Guarded by `lock`.
@@ -479,9 +484,12 @@ public final class MCPServer: @unchecked Sendable {
     ///     `JSONValue.parsedByFoundation` on Apple.
     ///   - output: receives each complete message (JSON plus newline), always on one serial queue.
     ///     Use `reserveStandardOutput()` for the real stdout.
+    ///   - maxLineBytes: the longest line `startReading` keeps, counted in bytes before its newline
+    ///     (a CR there counts); a longer one is dropped whole and answered with an error.
+    ///     `handle(line:)` is not limited.
     public init(name: String, version: String, instructions: String? = nil, tools: [MCPTool],
                 resources: MCPResources? = nil, parse: @escaping @Sendable (String) -> JSONValue?,
-                output: @escaping @Sendable (Data) -> Void) {
+                output: @escaping @Sendable (Data) -> Void, maxLineBytes: Int = MCPServer.defaultMaxLineBytes) {
         self.name = name
         self.version = version
         self.instructions = instructions
@@ -490,6 +498,7 @@ public final class MCPServer: @unchecked Sendable {
         self.toolsByName = Dictionary(tools.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         self.parse = parse
         self.output = output
+        self.maxLineBytes = max(1, maxLineBytes)
     }
 
     /// Moves the protocol channel off file descriptor 1 so nothing else in the process can corrupt
@@ -544,23 +553,44 @@ public final class MCPServer: @unchecked Sendable {
     /// Handles `descriptor`'s lines until it closes. read(2), not readLine: readLine waits holding
     /// the C library's lock on stdin, which exit() takes on Linux, so a process told to end while
     /// its client keeps stdin open would hang.
+    /// A line longer than `maxLineBytes` is not kept: its bytes are dropped as they arrive, and
+    /// at its end the client gets one error, with no id since the message was never read.
     private func readLines(from descriptor: Int32) {
         var chunk = [UInt8](repeating: 0, count: 65_536)
         var line: [UInt8] = []
+        var tooLong = false
+        // Adds a piece of the current line, or drops the line once it is too long.
+        func keep(_ piece: ArraySlice<UInt8>) {
+            if tooLong { return }
+            if piece.count > maxLineBytes - line.count {
+                tooLong = true
+                line = []
+            } else {
+                line.append(contentsOf: piece)
+            }
+        }
+        func endLine() {
+            if tooLong {
+                send(errorResponse(id: .null, code: -32600, message: "invalid request: a message may be at most \(maxLineBytes) bytes on its line"))
+                tooLong = false
+            } else {
+                handle(bytes: line)
+                line.removeAll(keepingCapacity: true)
+            }
+        }
         while true {
             let count = Self.readChunk(descriptor, &chunk)
             if count <= 0 { break }
             var start = 0
             while let newline = chunk[start..<count].firstIndex(of: UInt8(ascii: "\n")) {
-                line.append(contentsOf: chunk[start..<newline])
-                handle(bytes: line)
-                line.removeAll(keepingCapacity: true)
+                keep(chunk[start..<newline])
+                endLine()
                 start = newline + 1
             }
-            line.append(contentsOf: chunk[start..<count])
+            keep(chunk[start..<count])
         }
         // A last line with no newline; a CR before a newline is whitespace to the parser.
-        if !line.isEmpty { handle(bytes: line) }
+        if tooLong || !line.isEmpty { endLine() }
     }
 
     #if !os(Windows)

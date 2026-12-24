@@ -271,6 +271,65 @@ private func line(_ value: JSONValue) -> String { value.serialized() }
     #expect(sink.response(id: 4)?["result"]?["structuredContent"]?["arguments"]?["text"] == .string(long))
 }
 
+/// A line longer than the limit is dropped whole and answered once; the lines around it, and a
+/// line of exactly the limit, are handled as usual.
+@Test func readerDropsALineLongerThanTheLimit() async throws {
+    var ends: [Int32] = [0, 0]
+    #expect(pipe(&ends) == 0)
+    let (reader, writer) = (ends[0], ends[1])
+    let sink = Sink()
+    // More than one read (65,536 bytes) holds, so the limit is crossed by adding reads up.
+    let limit = 100_000
+    let server = MCPServer(name: "test", version: "1", tools: [echoTool], parse: parseJSON, output: { sink.append($0) },
+                           maxLineBytes: limit)
+    let finished = Gate()
+    server.startReading(from: reader) { Task { await finished.open() } }
+    // Written from a queue of its own: the pipe holds less than the long lines, so the writes wait for the reader.
+    let written = Gate()
+    func echo(_ id: Int, _ text: String) -> String {
+        line(["jsonrpc": "2.0", "id": .int(id), "method": "tools/call", "params": ["name": "echo", "arguments": ["text": .string(text)]]])
+    }
+    let frame = echo(2, "").utf8.count
+    let exact = String(repeating: "e", count: limit - frame)
+    let over = String(repeating: "o", count: limit - frame + 1)
+    let ping = { (id: Int) in line(["jsonrpc": "2.0", "id": .int(id), "method": "ping"]) }
+    var input = ping(1) + "\n"
+    input += echo(2, exact) + "\n"                                    // exactly the limit
+    input += echo(3, over) + "\n"                                     // one byte more
+    input += ping(4) + "\n"
+    // Crossed at most one read past the limit, so a rest shorter than the limit always follows: it must be dropped
+    // too, not put before the next line.
+    input += echo(5, String(repeating: "x", count: 190_000)) + "\r\n"
+    input += ping(6) + "\n"
+    input += String(repeating: "y", count: limit + 1)                  // a last line with no newline
+    #expect(echo(2, exact).utf8.count == limit)
+    let bytes = Array(input.utf8)
+    DispatchQueue(label: "test.writer").async {
+        var rest = bytes[...]
+        while !rest.isEmpty {
+            let count = rest.withUnsafeBytes { write(writer, $0.baseAddress, $0.count) }
+            if count <= 0 { break }
+            rest = rest.dropFirst(count)
+        }
+        closeDescriptor(writer)
+        Task { await written.open() }
+    }
+    await written.wait()
+    await finished.wait()
+    closeDescriptor(reader)
+    await server.waitUntilIdle()
+    server.flush()
+    for id in [1, 4, 6] {
+        #expect(sink.response(id: .int(id))?["result"] == [:])
+    }
+    #expect(sink.response(id: 2)?["result"]?["structuredContent"]?["arguments"]?["text"] == .string(exact))
+    #expect(sink.response(id: 3) == nil && sink.response(id: 5) == nil)
+    let refused = sink.messages.filter { $0["id"] == .null && $0["error"]?["code"] == .int(-32600) }
+    #expect(refused.count == 3)
+    #expect(refused.first?["error"]?["message"]?.string?.contains("at most \(limit) bytes") == true)
+    #expect(sink.messages.count == 7)
+}
+
 @Test func serializedWritesCompactJSONWithSortedKeys() {
     let value: JSONValue = ["b": [1, 2.5, -0.25, 1e-07, 3.0, true, nil], "a": "x/y", "c": [:], "d": []]
     #expect(value.serialized() == #"{"a":"x/y","b":[1,2.5,-0.25,1e-07,3,true,null],"c":{},"d":[]}"#)
