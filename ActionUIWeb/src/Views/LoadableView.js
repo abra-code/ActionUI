@@ -9,8 +9,8 @@
 // can swap it with setString(id) to load different JSON.
 //
 // Web specifics. The browser has no app bundle or synchronous filesystem, so every
-// source kind resolves to a `fetch` relative to the host page (see
-// Helpers/LoadableSource.js): a spinner shows while in flight, then the parsed
+// source kind resolves to a `fetch` relative to the host page, or for a path in a JSON
+// file, to that file's folder (see Helpers/LoadableSource.js): a spinner shows while in flight, then the parsed
 // sub-tree replaces it (or an error/deferred message on failure). The loaded JSON
 // goes through the same PlatformFilter.WEB normalization and ActionUIElement parse
 // the window root uses; building it through ctx.build registers every loaded id's
@@ -40,6 +40,7 @@ import { ActionUIElement } from "../Common/ActionUIElement.js";
 import { collectElementIds } from "../Common/ActionUIInsertion.js";
 import { PlatformFilter } from "../Common/PlatformFilter.js";
 import { resolveLoadableSource, classifyLoadableSource } from "../Helpers/LoadableSource.js";
+import { resolvingRelativePaths } from "../Helpers/RelativePaths.js";
 import { pageBaseURL } from "../Helpers/URLPolicy.js";
 import { refreshAccessibility } from "../Helpers/AccessibilityModifier.js";
 
@@ -164,9 +165,11 @@ register("LoadableView", {
             // Where the content comes from, decided once fetched, by the address it finally came
             // from (after redirects); no more trusted than the content around this view.
             let origin = null;
+            let finalAddress = address;
             fetchWithTimeLimit(classified.fetchURL)
                 .then((response) => {
                     if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    if (response.url) finalAddress = response.url;
                     origin = resolvedOrigin(classified, ctx.origin ?? HOST_ORIGIN, element.id, ctx.logger, response.url || null);
                     // The policy was asked about `address`; the content comes from where a redirect
                     // led, so it is asked again about that, before the content is read.
@@ -196,7 +199,8 @@ register("LoadableView", {
                     }
                     loadedAddressOf.set(node, address);
                     const raw = parseLenientJSON(text);
-                    const normalized = PlatformFilter.WEB.withLogger(ctx.logger).filter(raw);
+                    const filtered = PlatformFilter.WEB.withLogger(ctx.logger).filter(raw);
+                    const normalized = resolvingRelativePaths(filtered, finalAddress);
                     const loaded = ActionUIElement.fromObject(normalized, ctx.logger);
                     if (!loaded) {
                         renderMessage("Failed to parse description", "aui-loadable-error");

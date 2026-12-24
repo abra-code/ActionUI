@@ -29,6 +29,7 @@ import { markSizeClass, unmarkSizeClass, setSizeClass } from "./Helpers/Modality
 import { HOST_ORIGIN, resolvedOrigin, setTrustPolicy, DefaultTrustPolicy, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy.js";
 import { configure, getConfiguration, ConfigurationError, fixConfiguration } from "./Common/Configuration.js";
 import { fetchWithTimeLimit, jsonRefusal, readJSONText } from "./Helpers/JSONLimits.js";
+import { resolvingRelativePaths } from "./Helpers/RelativePaths.js";
 import { parseLenientJSON } from "./Helpers/LenientJSON.js";
 
 // Register all built-in view types (side-effect imports).
@@ -357,6 +358,12 @@ export class Window {
     // a ConsoleLogger. The same instance is used for parsing and handed to the
     // Window, so every message flows through one sink.
     static fromJSON(json, uuid, logger = new ConsoleLogger(), origin = HOST_ORIGIN) {
+        return Window.#fromDescription(json, uuid, logger, origin, null);
+    }
+
+    // `address`, when the JSON is a file's: where it came from, which its relative paths start
+    // from (Helpers/RelativePaths.js); else null.
+    static #fromDescription(json, uuid, logger, origin, address) {
         let raw;
         if (typeof json === "string") {
             const refusal = jsonRefusal(json);
@@ -375,7 +382,8 @@ export class Window {
         }
         // Resolve `<key>:<platform>` overrides for the web runtime (e.g.
         // "font:web") before building the tree, dropping other platforms' keys.
-        const normalized = PlatformFilter.WEB.withLogger(logger).filter(raw);
+        const filtered = PlatformFilter.WEB.withLogger(logger).filter(raw);
+        const normalized = address === null ? filtered : resolvingRelativePaths(filtered, address);
         const root = ActionUIElement.fromObject(normalized, logger);
         if (!root) throw new Error("ActionUI: failed to parse window JSON");
         return new Window(root, uuid, logger, origin);
@@ -383,13 +391,14 @@ export class Window {
 
     // The ActionUI JSON at `url` (read up to the configuration's size limit), its origin classified
     // as a LoadableView's source is: from the page's origin it is a resource, from a trusted origin
-    // trusted, from another origin less trusted (unless the trust policy says otherwise).
+    // trusted, from another origin less trusted (unless the trust policy says otherwise). Relative
+    // file paths in a file of the page's server start from its folder.
     static async fromURL(url, uuid, logger) {
         const response = await fetchWithTimeLimit(url);
         if (!response.ok) throw new Error(`ActionUI: failed to load ${url}: ${response.status}`);
         // Judged by where it finally came from (after redirects), resolved against the page.
         const origin = resolvedOrigin({ kind: "remote", fetchURL: url }, null, null, logger ?? null, response.url || null) ?? HOST_ORIGIN;
-        return Window.fromJSON(await readJSONText(response), uuid, logger, origin);
+        return Window.#fromDescription(await readJSONText(response), uuid, logger ?? new ConsoleLogger(), origin, response.url || url);
     }
 
     // Where element viewID's content came from ({ source, path or url, trust, parentID }), or

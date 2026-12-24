@@ -13,7 +13,8 @@
 // to a `fetch(url)` relative to the host page. So classify carries a `fetchURL` —
 // the remote URL as-is, the path (with any `file://` stripped), or the bundle name
 // with `.json` appended when it has no extension — alongside the `kind` (kept for
-// parity/diagnostics) and `format`.
+// parity/diagnostics) and `format`. A relative path in a JSON file was already made to start
+// from that file's folder when the file was loaded (RelativePaths.js).
 
 import { pageBaseURL } from "./URLPolicy.js";
 

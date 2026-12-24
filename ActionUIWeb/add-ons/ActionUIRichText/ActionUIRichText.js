@@ -9,7 +9,7 @@
 // only. Links open as a Link opens: the trust policy decides, and a disabled view around the document stops them.
 // Fenced code is colored by its language unless syntaxHighlighting is false, as on Apple.
 // Images load as remoteImages says (automatic, or held behind a click with on-click, or never fetched with never),
-// with relative paths found against baseURL, itself resolved against the page. Find: states["search"] paints every
+// with relative paths found against baseURL, itself from the JSON file's folder, else the page's. Find: states["search"] paints every
 // match of a query and scrolls to the current one; with showFindBar a find bar sits above the document, and
 // Command-F (Control-F off a Mac), Command-G, Shift-Command-G and Escape act while the focus is in the element, as
 // on Apple, Linux and Windows. Command-A (Control-A off a Mac) while the focus is in the element selects the
