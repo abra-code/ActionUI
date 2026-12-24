@@ -239,6 +239,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIWindowSendWheel(ActionUIWinUIObject *window
 // the window takes any of it). `window` is brought to the front as actionUIWinUIWindowSendDrag brings it.
 ACTIONUI_WINUI_API bool actionUIWinUIWindowSendPointerMove(ActionUIWinUIObject *window, ActionUIWinUIObject *element,
                                                            double x, double y);
+// The texts of the tooltips open in the tree `element` is in, for tests: one a line, empty when none is open. The
+// caller frees it (actionUIWinUIFreeString). NULL on failure.
+ACTIONUI_WINUI_API char *actionUIWinUIElementCopyOpenToolTips(ActionUIWinUIObject *element);
 
 // MARK: - Text
 
@@ -1235,6 +1238,12 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetAccessibilityHint(ActionUIWinUIOb
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetAccessibilityIdentifier(ActionUIWinUIObject *element, const char *identifier);
 // The tooltip `element` shows when the pointer rests on it (UTF-8; NULL or empty: none).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetToolTip(ActionUIWinUIObject *element, const char *text);
+// The tooltip `element` shows while it is disabled (UTF-8; NULL or empty: none): WinUI shows none on a disabled
+// control, which the pointer goes through. One of the two at a time: an element that has this one should not have
+// actionUIWinUIElementSetToolTip's. It opens when a mouse or a pen rests on the element's area, as WinUI's do, and
+// takes no click. Of nested elements that have one, the innermost shows. Not while the element is covered or not
+// hit-testable (hidden).
+ACTIONUI_WINUI_API bool actionUIWinUIElementSetDisabledToolTip(ActionUIWinUIObject *element, const char *text);
 
 // A keyboard accelerator for `element`, replacing the one this set before: `key`, a Windows virtual key
 // (0: none), with `modifiers` (VirtualKeyModifiers: Control 1, Menu (Alt) 2, Shift 4), handled wherever

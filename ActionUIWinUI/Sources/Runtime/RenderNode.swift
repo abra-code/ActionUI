@@ -83,6 +83,8 @@ public final class RenderNode {
     private var paintTrigger: AnyHashable?
     /// The states last applied to the WinUI object (applyStates).
     private var appliedEnabled: Bool?
+    /// The tooltip last applied, while enabled and while disabled (applyToolTip).
+    private var appliedToolTip: (enabled: String?, disabled: String?) = (nil, nil)
     private var appliedAccessibilityHidden: Bool?
     /// True after the first sync.
     private(set) var hasSynced = false
@@ -276,11 +278,9 @@ public final class RenderNode {
         // pointer is not reused meanwhile.
         if target.pointer != appliedAccessibleTarget?.pointer {
             // A new accessible object has none of them yet (the shortcut is applied after this, to the same object);
-            // the tooltip stays on the view.
+            // the tooltip is on the view (applyToolTip).
             appliedAccessibleTarget = target
-            var none = AccessibilityTexts()
-            none.help = appliedAccessibility.help
-            appliedAccessibility = none
+            appliedAccessibility = AccessibilityTexts()
             appliedShortcut = nil
         }
         var texts = texts
@@ -296,8 +296,21 @@ public final class RenderNode {
         if texts.identifier != applied.identifier, !actionUIWinUIElementSetAccessibilityIdentifier(target.pointer, texts.identifier) {
             logger.log("RenderNode: \(WinUIError.last("giving an element its accessibility identifier"))", .error)
         }
-        if texts.help != applied.help, !actionUIWinUIElementSetToolTip(view.pointer, texts.help) {
+        applyToolTip(texts.help, to: view)
+    }
+
+    /// The help as the object's tooltip, only when it or the disabled state changed: WinUI's own on an enabled
+    /// element; on a disabled one, where WinUI shows none over a control, the shim's.
+    private func applyToolTip(_ help: String?, to view: WinUIObject) {
+        let wanted = (enabled: isDisabled ? nil : help, disabled: isDisabled && !isHidden ? help : nil)
+        let applied = appliedToolTip
+        appliedToolTip = wanted
+        let logger = ActionUIModel.shared.logger
+        if wanted.enabled != applied.enabled, !actionUIWinUIElementSetToolTip(view.pointer, wanted.enabled) {
             logger.log("RenderNode: \(WinUIError.last("giving an element its tooltip"))", .error)
+        }
+        if wanted.disabled != applied.disabled, !actionUIWinUIElementSetDisabledToolTip(view.pointer, wanted.disabled) {
+            logger.log("RenderNode: \(WinUIError.last("giving a disabled element its tooltip"))", .error)
         }
     }
 

@@ -811,7 +811,10 @@ bool actionUIWinUIElementSetToolTip(ActionUIWinUIObject *element, const char *te
         if (text == nullptr || text[0] == '\0') {
             typed.ClearValue(muxc::ToolTipService::ToolTipProperty());
         } else {
-            muxc::ToolTipService::SetToolTip(typed, winrt::box_value(toHString(text)));
+            // A ToolTip, not the text alone: Hover.cpp holds it back while a disabled control inside shows its own.
+            muxc::ToolTip toolTip;
+            toolTip.Content(winrt::box_value(toHString(text)));
+            muxc::ToolTipService::SetToolTip(typed, toolTip);
         }
         return true;
     });
