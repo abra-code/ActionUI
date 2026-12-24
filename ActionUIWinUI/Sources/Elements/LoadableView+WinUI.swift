@@ -10,7 +10,7 @@
    or a file URL. An http or https URL loads without blocking the window (Windows' HTTP client,
    actionUIWinUIFetchURL), a spinning ring showing meanwhile, as SwiftUI's RemoteLoadableView shows a
    ProgressView.
- - viewDidLoadActionID fires once per source, after the sub-view has loaded (Core's ViewDidLoad).
+ - viewDidLoadActionID fires once per load, after the sub-view has loaded (Core's fireViewDidLoad).
  - What cannot be loaded shows a message in its place, as on Apple: "No valid source provided" for no
    source, the source's error (an invalid URL, a name not found), or "Failed to load view: ..." in
    the theme's critical (error) color for a file or URL that did not load or parse.
@@ -82,9 +82,6 @@ import Dispatch
 }
 
 extension LoadableView: ActionUIWinUIRenderer {
-    /// viewDidLoadActionID once per source, for every LoadableView on Windows.
-    private static let viewDidLoad = ActionUIContentLoader.ViewDidLoad()
-
     static func expansion(_ node: RenderNode) -> Expansion { StackViews.childrenExpansion(node) }
 
     static func compression(_ node: RenderNode) -> Expansion { StackViews.childrenCompression(node) }
@@ -188,10 +185,9 @@ extension LoadableView: ActionUIWinUIRenderer {
                 state.loadedFolder = url.deletingLastPathComponent()
                 logger.log("Successfully loaded \(format) for LoadableView from \(url.absoluteString)", .debug)
                 // After this sync, as SwiftUI fires it after the body that loaded.
-                let fired = url.absoluteString
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
-                        viewDidLoad.fire(source: fired, windowUUID: windowUUID, parentID: parentID, actionID: actionID)
+                        ActionUIContentLoader.fireViewDidLoad(windowUUID: windowUUID, parentID: parentID, actionID: actionID)
                     }
                 }
             } catch {
@@ -256,8 +252,8 @@ extension LoadableView: ActionUIWinUIRenderer {
                 state.element = try ActionUIContentLoader.load(data: data, format: format, windowUUID: node.windowModel.windowUUID,
                                                                isContentView: false, parentID: node.element.id, source: .remote(finalURL))
                 logger.log("Successfully loaded \(format) for LoadableView from remote \(url)", .debug)
-                viewDidLoad.fire(source: url.absoluteString, windowUUID: node.windowModel.windowUUID, parentID: node.element.id,
-                                 actionID: box.actionID)
+                ActionUIContentLoader.fireViewDidLoad(windowUUID: node.windowModel.windowUUID, parentID: node.element.id,
+                                                      actionID: box.actionID)
             } catch {
                 logger.log("Failed to load remote description for LoadableView from \(url.absoluteString): \(error)", .error)
                 state.status = message("Failed to load view: \(failureText(error))", error: true)

@@ -8,7 +8,7 @@
  - A file (a path, or a file URL) loads while the LoadableView updates, as SwiftUI's
    FileLoadableView loads in its init; an http or https URL loads without blocking the window
    (URLLoader), a spinner showing meanwhile, as SwiftUI's RemoteLoadableView shows a ProgressView.
- - viewDidLoadActionID fires once per source, after the sub-view has loaded (Core's ViewDidLoad).
+ - viewDidLoadActionID fires once per load, after the sub-view has loaded (Core's fireViewDidLoad).
  - What cannot be loaded shows a message in its place, as on Apple: "No valid source provided"
    for no source, the source's error (an invalid URL), or "Failed to load view: ..." in the error
    color for a file or URL that did not load or parse.
@@ -52,9 +52,6 @@ private let loadableStateKey = AttachKey<LoadableState>("actionui-loadable-state
 }
 
 extension LoadableView: ActionUIAdwaitaRenderer {
-    /// viewDidLoadActionID once per source, for every LoadableView on GTK.
-    private static let viewDidLoad = ActionUIContentLoader.ViewDidLoad()
-
     static func makeWidget(_ node: RenderNode) -> WidgetPointer {
         let widget = ZStackLayout.makeStack()
         attach(LoadableState(), to: widget, key: loadableStateKey)
@@ -121,9 +118,8 @@ extension LoadableView: ActionUIAdwaitaRenderer {
                 logger.log("Successfully loaded \(format) for LoadableView from \(url.absoluteString)", .debug)
                 showStatus(nil, widget, state)
                 // After this sync, as SwiftUI fires it after the body that loaded.
-                let fired = url.absoluteString
                 _ = runAfter(milliseconds: 0) {
-                    viewDidLoad.fire(source: fired, windowUUID: windowUUID, parentID: parentID, actionID: actionID)
+                    ActionUIContentLoader.fireViewDidLoad(windowUUID: windowUUID, parentID: parentID, actionID: actionID)
                 }
             } catch {
                 logger.log("Failed to load description for LoadableView from \(url.absoluteString): \(error)", .error)
@@ -154,7 +150,7 @@ extension LoadableView: ActionUIAdwaitaRenderer {
                 case .success(let element):
                     state.element = element
                     showStatus(nil, widget, state)
-                    viewDidLoad.fire(source: url.absoluteString, windowUUID: windowUUID, parentID: parentID, actionID: actionID)
+                    ActionUIContentLoader.fireViewDidLoad(windowUUID: windowUUID, parentID: parentID, actionID: actionID)
                 case .failure(let error):
                     logger.log("Failed to load remote description for LoadableView from \(url.absoluteString): \(error)", .error)
                     showStatus(message("Failed to load view: \(failureText(error, url))", error: true), widget, state)

@@ -366,14 +366,11 @@ final class LoadableViewTests: XCTestCase {
         return ActionUIModel.shared.windowModels[windowUUID]!
     }
 
-    /// The viewDidLoad tracking FileLoadableView and RemoteLoadableView use, one per test.
-    private let viewDidLoad = ActionUIContentLoader.ViewDidLoad()
-
     /// Fires viewDidLoad as FileLoadableView/RemoteLoadableView do after a load, without
     /// instantiating SwiftUI views. An empty actionID stands for a LoadableView without one.
-    private func simulateFireViewDidLoad(parentID: Int, source: String, actionID: String) {
-        viewDidLoad.fire(source: source, windowUUID: windowUUID, parentID: parentID,
-                         actionID: actionID.isEmpty ? nil : actionID)
+    private func simulateFireViewDidLoad(parentID: Int, actionID: String) {
+        ActionUIContentLoader.fireViewDidLoad(windowUUID: windowUUID, parentID: parentID,
+                                              actionID: actionID.isEmpty ? nil : actionID)
     }
 
     func testViewDidLoadActionIDPropertyIsStored() throws {
@@ -398,14 +395,14 @@ final class LoadableViewTests: XCTestCase {
         }
 
         // Simulate fireViewDidLoad
-        simulateFireViewDidLoad(parentID: parentID, source: "file:///tmp/panel.json", actionID: "params.loaded")
+        simulateFireViewDidLoad(parentID: parentID, actionID: "params.loaded")
 
         XCTAssertEqual(firedActions.count, 1, "Action should fire once")
         XCTAssertEqual(firedActions[0].0, "params.loaded", "Action ID should match")
         XCTAssertEqual(firedActions[0].1, parentID, "View ID should be the LoadableView's ID")
     }
 
-    func testViewDidLoadDoesNotReFireForSameSource() throws {
+    func testViewDidLoadDoesNotReFireForSameLoad() throws {
         let windowModel = try loadRootWithViewDidLoadAction()
         let parentID = 100
 
@@ -418,12 +415,12 @@ final class LoadableViewTests: XCTestCase {
         }
 
         // First call should fire
-        simulateFireViewDidLoad(parentID: parentID, source: "file:///tmp/panel.json", actionID: "params.loaded")
+        simulateFireViewDidLoad(parentID: parentID, actionID: "params.loaded")
         XCTAssertEqual(fireCount, 1, "Should fire on first call")
 
-        // Second call with same source should not fire (simulates SwiftUI body rebuild)
-        simulateFireViewDidLoad(parentID: parentID, source: "file:///tmp/panel.json", actionID: "params.loaded")
-        XCTAssertEqual(fireCount, 1, "Should not re-fire for the same source")
+        // Second call for the same load should not fire (simulates SwiftUI body rebuild)
+        simulateFireViewDidLoad(parentID: parentID, actionID: "params.loaded")
+        XCTAssertEqual(fireCount, 1, "Should not re-fire for the same load")
     }
 
     func testViewDidLoadFiresAgainForNewSource() throws {
@@ -438,12 +435,12 @@ final class LoadableViewTests: XCTestCase {
         // First source
         let subData1 = subViewJSON(rootID: 200, childIDs: [201])
         _ = try windowModel.loadSubViewDescription(from: subData1, format: "json", parentID: parentID)
-        simulateFireViewDidLoad(parentID: parentID, source: "file:///tmp/brightness.json", actionID: "params.loaded")
+        simulateFireViewDidLoad(parentID: parentID, actionID: "params.loaded")
 
         // Replace with new source
         let subData2 = subViewJSON(rootID: 300, childIDs: [301])
         _ = try windowModel.loadSubViewDescription(from: subData2, format: "json", parentID: parentID)
-        simulateFireViewDidLoad(parentID: parentID, source: "file:///tmp/contrast.json", actionID: "params.loaded")
+        simulateFireViewDidLoad(parentID: parentID, actionID: "params.loaded")
 
         XCTAssertEqual(firedSources.count, 2, "Should fire for each new source")
     }
@@ -462,7 +459,7 @@ final class LoadableViewTests: XCTestCase {
         }
 
         // Empty actionID should not fire (mirrors nil viewDidLoadActionID in real code)
-        simulateFireViewDidLoad(parentID: parentID, source: "file:///tmp/panel.json", actionID: "")
+        simulateFireViewDidLoad(parentID: parentID, actionID: "")
         XCTAssertEqual(fireCount, 0, "Should not fire when actionID is empty")
     }
 
@@ -478,7 +475,7 @@ final class LoadableViewTests: XCTestCase {
             fireCount += 1
         }
 
-        simulateFireViewDidLoad(parentID: parentID, source: "file:///tmp/panel.json", actionID: "params.loaded")
+        simulateFireViewDidLoad(parentID: parentID, actionID: "params.loaded")
         XCTAssertEqual(fireCount, 1)
 
         // Full window reload should clear all ViewModels
