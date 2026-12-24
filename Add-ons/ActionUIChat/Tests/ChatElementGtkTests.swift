@@ -39,14 +39,24 @@ private struct KeptChat: ActionUIAdwaitaElement {
     }
 }
 
+/// Takes a message and never answers.
+private final class SilentTransport: ChatTransport, @unchecked Sendable {
+    let events = AsyncStream<ChatEvent> { _ in }
+    func start() async {}
+    func send(_ command: ChatCommand) async {}
+    func stop() async {}
+}
+
 @MainActor
 final class ChatElementGtkTests: XCTestCase {
     private typealias Widget = UnsafeMutablePointer<GtkWidget>
     private let windowUUID = "chat-element"
     private var stepsRun = false
+    private var sent = 0
+    private var sessions = 0
 
     private let document = """
-        {"type": "VStack", "properties": {"spacing": 0}, "children": [
+        {"type": "VStack", "id": 9, "properties": {"spacing": 0}, "children": [
             {"type": "Text", "properties": {"text": "A saved conversation", "padding": 12}},
             {"type": "Chat", "id": 1, "properties": {
                 "readOnly": true, "roles": {"local": {"label": "Me", "tint": "accent"}, "agent": {"label": "Agent", "tint": "secondary"}}
@@ -63,8 +73,38 @@ final class ChatElementGtkTests: XCTestCase {
         return "{\"type\": \"message\", \"message\": {\"id\": \"\(id)\", \"role\": \"\(role)\", \"text\": \(quoted), \"isStreaming\": false}}"
     }
 
-    private var chat: Widget? {
-        (KeptChat.nodes[1]?.state as? ChatElementState).map { Widget($0.view.widget) }
+    private var chat: Widget? { view(1) }
+
+    private func view(_ id: Int) -> Widget? {
+        (KeptChat.nodes[id]?.state as? ChatElementState).map { Widget($0.view.widget) }
+    }
+
+    /// The widgets of a class below a widget.
+    private func all(_ type: GType, below widget: Widget?) -> [Widget] {
+        guard let widget else { return [] }
+        if g_type_check_instance_is_a(UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GTypeInstance.self), type) != 0 {
+            return [widget]
+        }
+        var result: [Widget] = []
+        var child = gtk_widget_get_first_child(widget)
+        while let current = child {
+            result += all(type, below: current)
+            child = gtk_widget_get_next_sibling(current)
+        }
+        return result
+    }
+
+    /// The composer's field, the one text that can be edited.
+    private var field: Widget? {
+        all(gtk_text_view_get_type(), below: view(2)).first {
+            gtk_text_view_get_editable(UnsafeMutableRawPointer($0).assumingMemoryBound(to: GtkTextView.self)) != 0
+        }
+    }
+
+    private func button(_ title: String) -> Widget? {
+        all(gtk_button_get_type(), below: view(2)).first {
+            gtk_widget_get_tooltip_text($0).map { String(cString: $0) } == title && gtk_widget_get_visible($0) != 0
+        }
     }
 
     /// Every label's text below a widget.
@@ -118,6 +158,16 @@ final class ChatElementGtkTests: XCTestCase {
         XCTAssertEqual(Chat.hostOnlyStates, ["config"])
         ActionUIRegistry.shared.register(KeptChat.self, as: "Chat")
 
+        ActionUIModel.shared.registerActionHandler(for: "sent") { [self] _, _, _, _, _ in
+            sent += 1
+        }
+        ActionUIChatCore.registerTransport("element-test") { [self] _, _ in
+            MainActor.assumeIsolated {
+                sessions += 1
+            }
+            return SilentTransport()
+        }
+
         let answer = """
             The view follows the end by the adjustment's two signals:
 
@@ -170,6 +220,33 @@ final class ChatElementGtkTests: XCTestCase {
                 XCTAssertEqual(labels(chat).first, "You", "a property set later shows")
                 XCTAssertGreaterThan(below, 1, "and the reader stays where they are")
                 picture("chat-dark-green")
+                XCTAssertTrue(all(gtk_button_get_type(), below: chat).allSatisfy { gtk_widget_get_tooltip_text($0).map { String(cString: $0) } != "Send" },
+                              "a viewer has no composer")
+
+                // A second one, into the window that shows already.
+                adw_style_manager_set_color_scheme(adw_style_manager_get_default(), ADW_COLOR_SCHEME_FORCE_LIGHT)
+                ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "hidden", value: true)
+                try! ActionUIModel.shared.insertElement(windowUUID: windowUUID, parentID: 9, json: """
+                    {"type": "Chat", "id": 2, "properties": {"sendActionID": "sent", "input": {"placeholder": "Ask anything"}}}
+                    """)
+                XCTAssertTrue(ActionUIModel.shared.setElementState(windowUUID: windowUUID, viewID: 2, key: "config",
+                                                                   value: ["protocol": "element-test", "transport": [:] as [String: Any]] as [String: Any]))
+            },
+            { [self] in
+                XCTAssertEqual(sessions, 1)
+                XCTAssertNotNil(field)
+                XCTAssertNotEqual(gtk_widget_is_sensitive(field), 0)
+                gtk_widget_grab_focus(field)
+                let buffer = field.flatMap { gtk_text_view_get_buffer(UnsafeMutableRawPointer($0).assumingMemoryBound(to: GtkTextView.self)) }
+                gtk_text_buffer_insert_interactive_at_cursor(buffer, "How is the weather?\nAnd tomorrow?", -1, 1)
+                gtk_widget_activate(button("Send"))
+            },
+            { [self] in
+                XCTAssertEqual(sent, 1, "the action of a sent message")
+                XCTAssertNotNil(button("Stop"), "until there is an answer")
+                XCTAssertNil(button("Send"))
+                XCTAssertEqual(labels(view(2)).filter { $0 == "You" }.count, 1)
+                picture("composer-light")
                 stepsRun = true
             },
         ]

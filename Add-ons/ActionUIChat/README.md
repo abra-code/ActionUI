@@ -164,12 +164,16 @@ Abracode.framework) register without the Swift runtime; the caller forward-decla
 
 ## On Linux
 
-`ActionUIChatCore` builds on Linux over ChatView's GTK view, `ChatGtkView`. It shows the transcript, live, with its end followed: messages, system notices and errors.
-Thoughts, tool calls, images and files show one short line each. There is no composer, no find bar and no permission
-card yet, `"alignment": "dual"` is drawn as `"single"`, and the `openai-sse` and `acp-remote` modules are not in the
-Linux package. So it serves as a
-viewer of a conversation in `states["content"]`, with items added through `states["append"]`. A link opens when the
-trust policy allows it, as in a `Text`.
+`ActionUIChatCore` builds on Linux over ChatView's GTK view, `ChatGtkView`. It shows the transcript, with its
+end followed, and the composer. Messages, system notices and errors are drawn in full; thoughts, tool calls,
+images and files show one short line each. A link opens when the trust policy allows it, as in a `Text`.
+
+Return sends, Shift+Return makes a new line, and Escape stops an answer. With `"submitOn": "modifier-return"`
+Control+Return sends.
+
+There is no find bar yet, and no permission card: an answer that waits for a permission can only be stopped.
+`"alignment": "dual"` is drawn as `"single"`. The `openai-sse` and `acp-remote` modules are not in the Linux
+package; a host can register a transport of its own.
 
 It needs a ChatView release after 0.6.9, the first one with the GTK view.
 

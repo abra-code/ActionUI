@@ -355,7 +355,13 @@ JSON schema and usage documentation for `Chat` (ActionUIChat add-on).
 
 ## On Linux
 
-The element takes the same properties and states, and draws the transcript, live, with its end followed: messages, system notices and errors.
-Thoughts, tool calls, images and files show one short line each. There is no composer, no find bar and no permission
-card yet, `"alignment": "dual"` is drawn as `"single"`, and the `openai-sse` and `acp-remote` modules are not in the
-Linux package.
+The element takes the same properties and states, and draws the transcript, with its end followed, and the
+composer. Messages, system notices and errors are drawn in full; thoughts, tool calls, images and files show
+one short line each.
+
+Return sends, Shift+Return makes a new line, and Escape stops an answer. With `"submitOn": "modifier-return"`
+Control+Return sends.
+
+There is no find bar yet, and no permission card: an answer that waits for a permission can only be stopped.
+`"alignment": "dual"` is drawn as `"single"`, and the `openai-sse` and `acp-remote` modules are not in the Linux
+package.

@@ -25,7 +25,7 @@
 // the strong reference from register() is what pulls the module's archive in at link time.
 //
 // On Linux the package has ActionUIChatCore only: the GTK element (Chat+Adwaita.swift) over the same ChatView package,
-// whose GTK view draws the conversation, so far without a composer. It links ActionUI's ActionUIStatic product: one
+// whose GTK view draws the conversation. It links ActionUI's ActionUIStatic product: one
 // process has one Swift runtime. It has no Documentation target there: Bundle.module needs full Foundation, and with
 // it ICU's data, which the Linux build leaves out.
 
