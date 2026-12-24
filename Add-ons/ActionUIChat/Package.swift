@@ -43,8 +43,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
-        // 0.7.0 is the first release with the GTK view.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.7.0"),
+        // 0.8.2 adds allowsLocalImage (0.7.0 the GTK view).
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.2"),
     ],
     targets: [
         .target(
@@ -180,7 +180,9 @@ let package = Package(
         // RichText 0.4.0.
         //
         // 0.7.0 requires RichText 0.6.3. The one before required 0.6.2.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.7.0"),
+        //
+        // 0.8.2 adds allowsLocalImage: the element asks the trust policy before a picture from a local file shows.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.2"),
         // DO NOT COMMIT: local path dependency so an unreleased ChatView can be built
         // .package(path: "../../../ChatView"),
     ],

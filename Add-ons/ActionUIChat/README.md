@@ -111,9 +111,11 @@ ActionUISwift.setElementState(windowUUID: windowUUID, viewID: 80, key: "config",
   walk the hits, Escape closes. `false` removes the bar and the shortcut; a runtime
   `setElementState("search", "<term>")` still highlights every hit and scrolls to the first without
   taking the keyboard focus, and `""` dismisses.
-- `remoteImages` (default `"automatic"`): when images in message Markdown are fetched from the network.
+- `remoteImages` (default `"automatic"`): when the pictures of the conversation load, from the web or from a
+  local file: images in message Markdown, image messages and avatars. In JSON the app does not trust, a local
+  file also has to be one the trust policy lets it read.
   `"on-click"` shows a placeholder naming the image's host until the reader clicks it; `"never"` does
-  not fetch. Set one of them for a model or an agent, whose Markdown can use an image URL to send data
+  not load them. Set one of them for a model or an agent, whose Markdown can use an image URL to send data
   out the moment a message renders. An unrecognized value counts as `"on-click"`.
 
 The element manages its own transcript model internally (a `ChatStore`), so it exposes no single scalar

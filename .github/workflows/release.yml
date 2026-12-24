@@ -17,8 +17,8 @@
 #     server staged as for its installer, actionui-mcp-<mcp version>-macos-unsigned.zip. The signed and notarized
 #     macOS files are made on a Mac with release-macos.sh and a Developer ID, and the MCP installer documents.
 #   Android: the demo apps as debug-signed APKs, installable for trying them (the add-on demo with AsyncImageCache
-#     and RichText checked out beside, at the revisions Add-ons/ActionUIRichText/Package.resolved pins, and DiffView
-#     and ChatView at the revisions their checkout steps name).
+#     and RichText checked out beside, at the revisions Add-ons/ActionUIRichText/Package.resolved pins, ChatView at the
+#     one Add-ons/ActionUIChat/Package.resolved pins, and DiffView at the one its checkout step names).
 # Every file comes with a .sha256 file. Each part is kept as an artifact of the run, release-<version>-<platform>,
 # and everything with a SHA256SUMS file as release-<version>-all.
 # The ref is a tag such as 0.9.0 (the version alone, no "v"), which must be ActionUIVersion.swift's version; a
@@ -363,13 +363,15 @@ jobs:
         run: |
           image="$(/usr/bin/jq -r '.pins[] | select(.identity == "asyncimagecache") | .state.revision' ActionUI/Add-ons/ActionUIRichText/Package.resolved)"
           text="$(/usr/bin/jq -r '.pins[] | select(.identity == "richtext") | .state.revision' ActionUI/Add-ons/ActionUIRichText/Package.resolved)"
-          if [ -z "$image" ] || [ "$image" = null ] || [ -z "$text" ] || [ "$text" = null ]; then
-            echo "::error::cannot read AsyncImageCache's ('$image') or RichText's ('$text') pinned revision"
+          chat="$(/usr/bin/jq -r '.pins[] | select(.identity == "chatview") | .state.revision' ActionUI/Add-ons/ActionUIChat/Package.resolved)"
+          if [ -z "$image" ] || [ "$image" = null ] || [ -z "$text" ] || [ "$text" = null ] || [ -z "$chat" ] || [ "$chat" = null ]; then
+            echo "::error::cannot read the pinned revision of AsyncImageCache ('$image'), RichText ('$text') or ChatView ('$chat')"
             exit 1
           fi
           {
             echo "asyncimagecache=$image"
             echo "richtext=$text"
+            echo "chatview=$chat"
           } >> "$GITHUB_OUTPUT"
 
       - name: Check out AsyncImageCache
@@ -398,13 +400,12 @@ jobs:
           path: DiffView
           persist-credentials: false
 
-      # The Chat add-on needs ChatView's `enabled` parameter, which is newer than the release in Package.resolved.
       # Without this checkout the build leaves the Chat add-on out of the demo and still succeeds.
       - name: Check out ChatView
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: abra-code/ChatView
-          ref: 1ddc46c9f290f8c04d66d740cc43547972f5c91d
+          ref: ${{ steps.pins.outputs.chatview }}
           path: ChatView
           persist-credentials: false
 
