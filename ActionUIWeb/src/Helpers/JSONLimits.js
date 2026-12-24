@@ -15,8 +15,8 @@ export function maximumJSONSize() {
 }
 
 // The refusal for ActionUI JSON larger than the cap, in whole megabytes as the other platforms say it.
-function tooLarge() {
-    return `Larger than ${Math.floor(maximumJSONSize() / (1024 * 1024))} MB`;
+function tooLarge(limit = maximumJSONSize()) {
+    return `Larger than ${Math.floor(limit / (1024 * 1024))} MB`;
 }
 
 // The configuration's load budget: { loads, seconds }.
@@ -104,23 +104,31 @@ const timeLimitOf = new WeakMap();
 
 // The body of `response` as text, read up to the size cap: a larger body is refused (an
 // Error) without reading the rest, as reading more only costs memory.
-export async function readJSONText(response) {
+export function readJSONText(response) {
+    return readText(response, maximumJSONSize(), false);
+}
+
+// The body of `response` as text, read up to `limit` bytes in the same way. Bytes that are not UTF-8 are refused too.
+export function readUTF8Text(response, limit) {
+    return readText(response, limit, true);
+}
+
+async function readText(response, limit, refusesOtherBytes) {
     try {
-        return await readCappedText(response);
+        return await readCappedText(response, limit, refusesOtherBytes);
     } catch (error) {
         if (error?.name === "TimeoutError" && timeLimitOf.has(response)) throw tookTooLong(timeLimitOf.get(response));
         throw error;
     }
 }
 
-async function readCappedText(response) {
-    const limit = maximumJSONSize();
+async function readCappedText(response, limit, refusesOtherBytes) {
     const declared = Number(response.headers?.get?.("content-length"));
-    if (Number.isFinite(declared) && declared > limit) throw new Error(tooLarge());
+    if (Number.isFinite(declared) && declared > limit) throw new Error(tooLarge(limit));
     const reader = response.body?.getReader?.();
     if (!reader) {
         const text = await response.text();
-        if (utf8LongerThan(text, limit)) throw new Error(tooLarge());
+        if (utf8LongerThan(text, limit)) throw new Error(tooLarge(limit));
         return text;
     }
     const chunks = [];
@@ -131,7 +139,7 @@ async function readCappedText(response) {
         size += value.byteLength;
         if (size > limit) {
             reader.cancel?.().catch?.(() => {});
-            throw new Error(tooLarge());
+            throw new Error(tooLarge(limit));
         }
         chunks.push(value);
     }
@@ -141,7 +149,12 @@ async function readCappedText(response) {
         bytes.set(chunk, offset);
         offset += chunk.byteLength;
     }
-    return new TextDecoder().decode(bytes);
+    if (!refusesOtherBytes) return new TextDecoder().decode(bytes);
+    try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+        throw new Error("Not UTF-8 text");
+    }
 }
 
 // A window's load budget: at most `loads` loads in any `seconds`, the configuration's unless a

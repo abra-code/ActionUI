@@ -47,6 +47,9 @@ export { allows, HOST_ORIGIN, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy
 export { wireLink, linkDestination } from "./Views/Link.js";
 export { isOpenedURL, pageBaseURL } from "./Helpers/URLPolicy.js";
 
+// A text file on the page's server that a property names by its path, asked of the trust policy.
+export { readPageFile } from "./Helpers/PageFile.js";
+
 /**
  * Disabled views. A view that builds new content after a disabled state was applied calls
  * syncDisabledControls(node, isViewDisabled(node)) on it, as content added later is not reached otherwise.
