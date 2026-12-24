@@ -7,6 +7,7 @@
 import { register } from "../Common/ActionUIRegistry.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
+import { renderTemplateRows } from "../Helpers/TemplateHelper.js";
 
 // SwiftUI ZStack alignments → CSS `place-self` (block/vertical + inline/horizontal).
 const Z_ALIGN = {
@@ -19,6 +20,8 @@ const Z_VALID = Object.keys(Z_ALIGN);
 register("ZStack", {
     valueType: "none",
     insertableContainers: { children: ContainerShape.FLAT },
+    // The rows of the `template` mode (none until the host sets them).
+    initialStates: () => ({ content: [] }),
 
     // Mirrors ZStack.swift validateProperties (warning text included verbatim).
     validateProperties: (properties, logger) => {
@@ -47,6 +50,9 @@ register("ZStack", {
         // it, as in SwiftUI, and inserted children get it too. Not a custom property: a ZStack
         // child would read its own value instead of its parent's. Default: center.
         node.style.placeItems = Z_ALIGN[properties.alignment] ?? "center center";
+        // A `template` takes precedence over static children.
+        const template = element.template();
+        if (template) return renderTemplateRows(node, element, template, ctx);
         buildFlatChildren(node, element, ctx);
         return node;
     },

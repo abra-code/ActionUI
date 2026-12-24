@@ -104,6 +104,8 @@ export function applyPresentationModifiers(node, element, properties, ctx) {
                 if (key in setters) { setters[key](value); return; }
                 prior?.setState(key, value);
             },
+            // A row-bound Toggle in the element's `template` rows writes its cell through the element's own binding.
+            setCell: prior?.setCell,
         });
     }
 }

@@ -3,9 +3,7 @@
 //
 // A titled, visually grouped container: an optional `title` label above a rounded
 // card holding the content column - the default SwiftUI GroupBoxStyle shape
-// (Android renders the same as an OutlinedCard). The template/
-// setElementRows data-driven mode is deferred with the insertion API -
-// only `children` renders.
+// (Android renders the same as an OutlinedCard).
 //
 // Properties: title (String shown above the content; absent/non-string omits it).
 
@@ -13,11 +11,14 @@ import { register } from "../Common/ActionUIRegistry.js";
 import { StackAxis } from "../Common/StackAxis.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
+import { renderTemplateRows } from "../Helpers/TemplateHelper.js";
 import { markExpansion, groupBoxCardInset } from "../Common/ModifierResolver.js";
 
 register("GroupBox", {
     valueType: "none",
     insertableContainers: { children: ContainerShape.FLAT },
+    // The rows of the `template` mode (none until the host sets them).
+    initialStates: () => ({ content: [] }),
 
     // Mirrors GroupBox.swift validateProperties (warning text included verbatim).
     validateProperties: (properties, logger) => {
@@ -49,8 +50,10 @@ register("GroupBox", {
         const card = document.createElement("div");
         card.className = "aui-stack aui-vstack aui-default-spacing aui-groupbox-card";
         card.dataset.auiAxis = StackAxis.Vertical;
-        // Insertions land in the card.
-        buildFlatChildren(card, element, ctx);
+        // Insertions, and the rows of a `template` (which takes precedence over static children), land in the card.
+        const template = element.template();
+        if (template) renderTemplateRows(card, element, template, ctx);
+        else buildFlatChildren(card, element, ctx);
         // The card expands where its children do; the GroupBox then expands where the card does
         // (buildElementView marks the GroupBox itself).
         markExpansion(card, groupBoxCardInset(titled)); // the card's padding

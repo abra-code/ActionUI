@@ -237,7 +237,8 @@ On a touch screen at the regular size (a tablet, or a laptop with a touch screen
   Menu (a pull-down of action items, with sections and dividers),
   List (a row collection; all three modes - heterogeneous children, homogeneous
   itemType, and the data-driven template repeater with `$1`/`$2` column
-  references - with selection),
+  references - with selection; the stacks, lazy stacks and grids, Group, GroupBox,
+  Section and DisclosureGroup take a template too),
   Table (a multi-column data table driven by the rows API, with column resizing),
   NavigationStack + NavigationLink (a push/pop destination stack) and
   NavigationSplitView (a sidebar | (content) | detail layout - static panes, or a

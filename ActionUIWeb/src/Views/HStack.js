@@ -8,6 +8,7 @@ import { register } from "../Common/ActionUIRegistry.js";
 import { ROW_ALIGN, StackAxis } from "../Common/StackAxis.js";
 import { ContainerShape } from "../Common/ActionUIInsertion.js";
 import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
+import { renderTemplateRows } from "../Helpers/TemplateHelper.js";
 
 // Mirrors HStack.swift validateProperties (warning text included verbatim).
 function validateProperties(properties, logger) {
@@ -32,6 +33,8 @@ function validateProperties(properties, logger) {
 register("HStack", {
     valueType: "none",
     insertableContainers: { children: ContainerShape.FLAT },
+    // The rows of the `template` mode (none until the host sets them).
+    initialStates: () => ({ content: [] }),
     validateProperties,
     buildView: (element, properties, ctx) => {
         const node = document.createElement("div");
@@ -46,6 +49,9 @@ register("HStack", {
         }
         // SwiftUI HStack default alignment is .center.
         node.style.alignItems = ROW_ALIGN[properties.alignment] ?? "center";
+        // A `template` takes precedence over static children.
+        const template = element.template();
+        if (template) return renderTemplateRows(node, element, template, ctx);
         buildFlatChildren(node, element, ctx);
         return node;
     },
