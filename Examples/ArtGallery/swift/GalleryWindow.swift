@@ -1,6 +1,6 @@
-// One window of the gallery: what its actions do and what its elements show. The same file is in every app, whatever
-// the system: it reaches the UI only through ActionUISwift, by the ids in ../shared. The host (../apple, ../windows)
-// makes the window and loads ArtGallery.json into it.
+// One window of the gallery: what its actions do and what its elements show. The same file is in every app written in
+// Swift, whatever the system: it reaches the UI only through ActionUISwift, by the ids in ../shared. The host (../apple,
+// ../windows, ../linux) makes the window and loads ArtGallery.json into it.
 //
 // ArtGallery.json is the shell (navigation, toolbar, loading and error states), and it loads Wall.json and
 // Painting.json, the two screens. Each screen has a wide and a narrow arrangement and picks one by its own size, so

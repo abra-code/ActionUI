@@ -6,3 +6,10 @@ apple/*.xcodeproj/project.xcworkspace/xcuserdata/
 .build/
 out/
 Package.resolved
+
+# Android build artifacts
+android/.gradle/
+android/.kotlin/
+android/build/
+android/artgallery/build/
+android/local.properties

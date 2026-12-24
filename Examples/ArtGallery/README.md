@@ -1,6 +1,6 @@
 # Art Gallery (ActionUI Example)
 
-A wall of framed paintings from the Art Institute of Chicago. Open one and the room goes dark: the picture, its story, the next and previous painting, and a slideshow. It runs on iPhone, iPad, Mac, Windows and Linux, and follows the size of its window.
+A wall of framed paintings from the Art Institute of Chicago. Open one and the room goes dark: the picture, its story, the next and previous painting, and a slideshow. It runs on iPhone, iPad, Mac, Android, Windows and Linux, and follows the size of its window.
 
 ## The one idea: two layouts, one app
 
@@ -22,15 +22,16 @@ Both layouts use the same ids. The same id in two layouts is one element, so the
 | folder | what | used by |
 |---|---|---|
 | `shared/` | the UI: three JSON files | every app, unchanged |
-| `swift/` | `Gallery.swift` gets the paintings, `GalleryWindow.swift` handles the actions and fills in the elements | every app, unchanged |
+| `swift/` | `Gallery.swift` gets the paintings, `GalleryWindow.swift` handles the actions and fills in the elements | iPhone, iPad, Mac, Windows and Linux, unchanged |
 | `apple/` | the SwiftUI app around them | iPhone, iPad, Mac |
 | `windows/` | the WinUI app around them, and its build script | Windows |
 | `linux/` | the GNOME app around them, and its build script | Linux |
+| `android/` | the Android app, with the same two parts in Kotlin: `Gallery.kt` and `GalleryWindow.kt` | Android |
 | `Package.swift` | the Swift package that builds the Windows and the Linux app | Windows, Linux |
 
 The shared Swift code reaches the UI only through `ActionUISwift`, by id, so it does not know which system draws it.
 
-A key that ends in a platform's name applies only there. The JSON has three: `navigationTitle:macos` titles the Mac's window, and `title:windows` and `title:linux` empty three toolbar titles, because these systems show a toolbar button's title beside its symbol and a narrow window has no room for four of them. Their `accessibilityLabel` still names them for a screen reader.
+A key that ends in a platform's name applies only there. The JSON has four: `navigationTitle:macos` titles the Mac's window, and `title:android`, `title:windows` and `title:linux` empty three toolbar titles, because these systems show a toolbar button's title beside its symbol and a narrow window has no room for four of them. Their `accessibilityLabel` still names them for a screen reader.
 
 ## Ids
 
@@ -52,7 +53,7 @@ A key that ends in a platform's name applies only there. The JSON has three: `na
 | `gallery.load` | Try Again |
 | `wall.loaded`, `painting.loaded` | the screen has been loaded and can be filled |
 | `painting.open`, `strip.open` | a picture is tapped; the row index says which |
-| `painting.previous`, `painting.next`, `painting.slideshow` | the toolbar; also the arrow keys and the space bar |
+| `painting.previous`, `painting.next`, `painting.slideshow` | the toolbar; also the arrow keys and the space bar, except on Android |
 
 ## The paintings
 
@@ -61,6 +62,17 @@ They come from the [Art Institute of Chicago's public API](https://api.artic.edu
 ## Run on iPhone, iPad and Mac
 
 Open `apple/ArtGallery.xcodeproj` and pick the `ArtGallery_iOS` or `ArtGallery_macOS` scheme. The iOS scheme's tests walk through the gallery in a simulator, upright and on its side.
+
+## Run on Android
+
+Open `android/` in Android Studio, or install the app on a connected device or a running emulator from the command line:
+
+```sh
+cd Examples/ArtGallery/android
+./gradlew :artgallery:installDebug
+```
+
+It needs the Android SDK, and builds ActionUI's Android library from the repository. The app gives its own name in its requests (`http.agent` in `MainActivity.kt`), because the museum's server refuses Android's anonymous one.
 
 ## Run on Windows
 
