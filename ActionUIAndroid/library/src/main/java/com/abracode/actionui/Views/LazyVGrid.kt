@@ -24,7 +24,6 @@ import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
-import com.abracode.actionui.Common.paddingAlong
 import com.abracode.actionui.Common.parseColumnAlignment
 import com.abracode.actionui.Common.scrollingPadding
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
@@ -124,10 +123,10 @@ object LazyVGrid : ActionUIViewConstruction {
         // letterboxed every full-screen grid at 320dp with dead space beneath it.
         // The padding along the axis it scrolls is part of what scrolls (scrollingPadding).
         val contentPadding = scrollingPadding(props, ScrollAxis.Vertical)
-        val paddingExtent = props?.let { paddingAlong(it, horizontal = false) } ?: 0f
+        val paddingExtent = contentPadding.calculateTopPadding() + contentPadding.calculateBottomPadding()
         val hasExplicitHeight = (props?.get("frame") as? JsonObject)?.get("height") != null
         val sized = if (hasExplicitHeight) modifier
-            else modifier.boundHeightIfUnbounded(DEFAULT_MAIN_EXTENT + paddingExtent.dp)
+            else modifier.boundHeightIfUnbounded(DEFAULT_MAIN_EXTENT + paddingExtent)
         // It ALSO needs a bounded WIDTH. Under a horizontally-scrollable (or
         // both-axis) ScrollView the proposed width is infinite, which Compose
         // crashes on ("...width should be bound by parent"). Bound it to the grid's

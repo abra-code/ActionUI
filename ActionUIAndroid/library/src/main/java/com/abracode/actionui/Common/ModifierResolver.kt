@@ -48,6 +48,8 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.abracode.actionui.Helpers.ElementAnimator
@@ -924,7 +926,7 @@ private fun Modifier.applyClipShape(properties: JsonObject, logger: ActionUILogg
     return this.clip(shape)
 }
 
-/** The four edges of a `padding`. */
+/** The four edges of a `padding`, which may be negative. */
 private class PaddingEdges(val start: Dp, val top: Dp, val end: Dp, val bottom: Dp)
 
 /** `padding` - uniform `Number`, EdgeInsets `{top,leading,bottom,trailing}`, or `"default"`; null without padding. */
@@ -946,21 +948,48 @@ private fun paddingEdges(properties: JsonObject): PaddingEdges? {
 private fun Modifier.applyPadding(properties: JsonObject, scrolls: ScrollAxis?): Modifier {
     val edges = paddingEdges(properties) ?: return this
     return when (scrolls) {
-        ScrollAxis.Horizontal -> this.padding(top = edges.top, bottom = edges.bottom)
-        ScrollAxis.Vertical -> this.padding(start = edges.start, end = edges.end)
-        else -> this.padding(start = edges.start, top = edges.top, end = edges.end, bottom = edges.bottom)
+        ScrollAxis.Horizontal -> this.edgePadding(edges.start.coerceAtMost(0.dp), edges.top, edges.end.coerceAtMost(0.dp), edges.bottom)
+        ScrollAxis.Vertical -> this.edgePadding(edges.start, edges.top.coerceAtMost(0.dp), edges.end, edges.bottom.coerceAtMost(0.dp))
+        else -> this.edgePadding(edges.start, edges.top, edges.end, edges.bottom)
+    }
+}
+
+/**
+ * Compose's `padding`, with negative edges as in SwiftUI (Compose throws "Padding must be non-negative"): the content
+ * is offered that much more room, takes that much less in its parent, and reaches past the edge (measured on iOS,
+ * NegativePaddingTest).
+ */
+private fun Modifier.edgePadding(start: Dp, top: Dp, end: Dp, bottom: Dp): Modifier {
+    if (minOf(start, top, end, bottom) >= 0.dp) return this.padding(start = start, top = top, end = end, bottom = bottom)
+    return layout { measurable, constraints ->
+        val across = start.roundToPx() + end.roundToPx()
+        val down = top.roundToPx() + bottom.roundToPx()
+        val less = { size: Int, padding: Int -> if (size == Constraints.Infinity) size else (size - padding).coerceAtLeast(0) }
+        // No minimum stays none: a view that may be as small as it likes is not made to fill the added room. A
+        // maximum of 0 grows as any other does: a frame 0 wide with a padding of -10 offers its content 20.
+        val least = { size: Int, padding: Int -> if (size == 0) 0 else less(size, padding) }
+        val placeable = measurable.measure(
+            Constraints.fitPrioritizingWidth(
+                least(constraints.minWidth, across), less(constraints.maxWidth, across),
+                least(constraints.minHeight, down), less(constraints.maxHeight, down),
+            ),
+        )
+        layout(constraints.constrainWidth(placeable.width + across), constraints.constrainHeight(placeable.height + down)) {
+            placeable.placeRelative(start.roundToPx(), top.roundToPx())
+        }
     }
 }
 
 /**
  * The `padding` of a `Lazy*` container along the axis it scrolls, for its list to scroll with the items. On Apple the
  * ScrollView around the container scrolls it with its padding, so an item goes on to the ScrollView's edge; as padding
- * around the list, which is what scrolls here, it cut the items off at the padding.
+ * around the list, which is what scrolls here, it cut the items off at the padding. A list takes no negative padding of
+ * its content, so a negative edge stays around the list ([applyPadding]).
  */
 internal fun scrollingPadding(properties: JsonObject?, axis: ScrollAxis): PaddingValues {
     val edges = properties?.let(::paddingEdges) ?: return PaddingValues(0.dp)
-    return if (axis == ScrollAxis.Horizontal) PaddingValues(start = edges.start, end = edges.end)
-    else PaddingValues(top = edges.top, bottom = edges.bottom)
+    return if (axis == ScrollAxis.Horizontal) PaddingValues(start = edges.start.coerceAtLeast(0.dp), end = edges.end.coerceAtLeast(0.dp))
+    else PaddingValues(top = edges.top.coerceAtLeast(0.dp), bottom = edges.bottom.coerceAtLeast(0.dp))
 }
 
 /** How much room the `padding` takes along an axis (dp), both edges; 0 without padding. */
