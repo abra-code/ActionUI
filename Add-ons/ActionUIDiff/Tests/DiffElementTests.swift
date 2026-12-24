@@ -50,6 +50,31 @@ final class DiffInputResolutionTests: XCTestCase {
         XCTAssertTrue(logger.warnings.isEmpty, "text with no file is the common case; no warning")
     }
 
+    func testTextOverTheLimitIsNotShown() {
+        let logger = RecordingLogger()
+        let atLimit = String(repeating: "a", count: Diff.maximumInputBytes)
+        XCTAssertEqual(Diff.resolveInput(text: atLimit, file: nil, side: "old", logger: logger, readsFile: { _ in true }), .text(atLimit))
+        XCTAssertTrue(logger.warnings.isEmpty, "text at the limit is shown")
+
+        XCTAssertEqual(Diff.resolveInput(text: atLimit + "a", file: nil, side: "old", logger: logger, readsFile: { _ in true }),
+                       .unreadable(path: "oldText (over 4 MB)"))
+        XCTAssertTrue(logger.warnings.contains { $0.contains("old") && $0.contains("over 4 MB") }, "text over the limit must warn")
+
+        // The limit counts bytes of UTF-8, as a file's does, not characters.
+        let wide = String(repeating: "\u{e9}", count: Diff.maximumInputBytes / 2 + 1)
+        XCTAssertEqual(Diff.resolveInput(text: wide, file: nil, side: "new", logger: logger, readsFile: { _ in true }),
+                       .unreadable(path: "newText (over 4 MB)"))
+
+        // The text still wins over the file: a file is not read in its place.
+        var asked = false
+        let both = Diff.resolveInput(text: atLimit + "a", file: "/some/path.swift", side: "new", logger: logger, readsFile: { _ in
+            asked = true
+            return true
+        })
+        XCTAssertEqual(both, .unreadable(path: "newText (over 4 MB)"))
+        XCTAssertFalse(asked, "the file is not read when the text is set")
+    }
+
     func testTildeExpansionResolvesToHome() {
         let logger = RecordingLogger()
         // The file does not exist, but the tilde must still expand to the home directory before

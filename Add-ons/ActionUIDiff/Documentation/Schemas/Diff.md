@@ -42,7 +42,8 @@ JSON schema and usage documentation for `Diff` (ActionUIDiff add-on).
 // Per side, the text property WINS over the file property: if both "oldText" and "oldFile" are set the
 // text is used and a warning is logged (same for the new side). A file path is tilde-expanded and read
 // as UTF-8; a file that is missing, over 4 MB, or not valid UTF-8 renders an inline "Cannot read
-// <path>" note instead of a misleading diff. A side with NEITHER text nor file is empty text - a
+// <path>" note instead of a misleading diff, and text over 4 MB renders "Cannot read oldText (over
+// 4 MB)" (or newText). A side with NEITHER text nor file is empty text - a
 // legitimate new-file (all additions) or deleted-file (all removals) diff.
 //
 // Baseline View properties (padding, hidden, foregroundStyle, font, background, frame, opacity,

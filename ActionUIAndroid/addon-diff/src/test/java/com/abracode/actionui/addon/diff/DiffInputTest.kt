@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -99,6 +100,37 @@ class DiffInputTest {
     @Test fun aTextSideAsksNothing() {
         val side = runBlocking { loadDiffSide(DiffSource.Text("a"), "old", logger) { error("asked about $it") } }
         assertEquals(DiffSide.Text("a"), side)
+    }
+
+    @Test fun textOverTheLimitIsNotShown() {
+        fun loadText(text: String, side: String) = runBlocking { loadDiffSide(DiffSource.Text(text), side, logger) { error("asked about $it") } }
+        val atLimit = "a".repeat(MAX_DIFF_FILE_BYTES)
+        assertTrue(loadText(atLimit, "old") is DiffSide.Text)
+        assertTrue(warnings.isEmpty())
+        assertEquals(DiffSide.Unreadable("oldText (over 4 MB)"), loadText(atLimit + "a", "old"))
+        assertTrue(warnings.any { it.contains("old") && it.contains("over 4 MB") })
+        // Bytes of UTF-8, as a file's size, not characters.
+        assertEquals(DiffSide.Unreadable("newText (over 4 MB)"), loadText("\u00e9".repeat(MAX_DIFF_FILE_BYTES / 2 + 1), "new"))
+        assertTrue(loadText("\u00e9".repeat(MAX_DIFF_FILE_BYTES / 2), "new") is DiffSide.Text)
+    }
+
+    @Test fun theLengthInUTF8IsCountedWithoutEncoding() {
+        val pair = String(Character.toChars(0x1F600))
+        // A surrogate without its pair counts as U+FFFD (3 bytes), as in the Swift element.
+        val cases = listOf("" to 0, "abc" to 3, "\u00e9" to 2, "\u20ac" to 3, pair to 4, "a\u00e9\u20ac${pair}z" to 11,
+                           "\ud83d" to 3, "\ude00a" to 4, "\ud83d\ud83d\ude00" to 7)
+        for ((text, bytes) in cases) {
+            // Past the two short cuts: the units are counted one by one when the limit is under three times the length.
+            assertTrue(text, text.fitsInUTF8(bytes))
+            if (bytes > 0) assertFalse(text, text.fitsInUTF8(bytes - 1))
+        }
+        val mixed = "a\u00e9\u20ac".repeat(1000) + pair
+        val size = mixed.toByteArray(Charsets.UTF_8).size
+        assertEquals(6004, size)
+        assertTrue(mixed.fitsInUTF8(size))
+        assertFalse(mixed.fitsInUTF8(size - 1))
+        assertTrue(mixed.fitsInUTF8(mixed.length * 3))
+        assertFalse(mixed.fitsInUTF8(mixed.length - 1))
     }
 
     @Test fun aFileIsReadAsUTF8WithoutItsByteOrderMark() {

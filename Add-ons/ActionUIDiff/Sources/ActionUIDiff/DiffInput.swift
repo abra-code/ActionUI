@@ -21,14 +21,25 @@ import WinSDK
 
 extension Diff {
 
-    /// One side's resolved text, or a path the wrapper could not read.
+    /// One side's resolved text, or what the wrapper could not read: a file's path, or the name
+    /// of a text property that is too long (`tooLongText`).
     enum ResolvedInput: Equatable {
         case text(String)
         case unreadable(path: String)
     }
 
+    /// The most bytes of UTF-8 one side may have, as a file or as text given inline.
+    static let maximumInputBytes = 4_194_304
+
+    /// What stands in the "Cannot read ..." note for a side whose inline text is too long.
+    static func tooLongText(side: String) -> String {
+        return "\(side)Text (over 4 MB)"
+    }
+
     /// Resolves one side of the diff from its text and file properties.
     /// - text wins over file: if `text` is a string it is used (warning if `file` is also set).
+    ///   Text over 4 MB yields `.unreadable`, as a file of that size does: the limit is on what
+    ///   is drawn, wherever it came from.
     /// - otherwise `file` is tilde-expanded and read as UTF-8; missing, not a regular file, over
     ///   4 MB, or non-UTF-8 yields `.unreadable`. Only a regular file: a device or a named pipe
     ///   reports a size of 0, passes the cap, and would never finish (or never start) reading on the
@@ -41,6 +52,10 @@ extension Diff {
         if let text = text as? String {
             if file is String {
                 logger.log("Diff \(side): both text and file set; using text", .warning)
+            }
+            guard text.utf8.count <= maximumInputBytes else {
+                logger.log("Diff \(side): the text is over 4 MB; rendering a note", .warning)
+                return .unreadable(path: tooLongText(side: side))
             }
             return .text(text)
         }
@@ -60,7 +75,7 @@ extension Diff {
             return .unreadable(path: expanded)
         }
 
-        guard let size = fileSize(atPath: expanded), size <= 4_194_304 else {
+        guard let size = fileSize(atPath: expanded), size <= maximumInputBytes else {
             logger.log("Diff \(side): cannot read '\(expanded)' (missing, not a regular file, or over 4 MB); rendering a note", .warning)
             return .unreadable(path: expanded)
         }

@@ -19,7 +19,7 @@ import java.nio.charset.CharacterCodingException
 // the messages are those of the Swift element (Add-ons/ActionUIDiff/Sources/ActionUIDiff/DiffInput.swift). No UI, so
 // they are unit-tested without a view.
 
-/** The largest file a side reads, in bytes. */
+/** The largest file a side reads, and the longest text given inline, in bytes of UTF-8. */
 internal const val MAX_DIFF_FILE_BYTES = 4_194_304
 
 /** Where one side of the diff comes from. */
@@ -28,7 +28,7 @@ internal sealed interface DiffSource {
     data class FilePath(val path: String) : DiffSource
 }
 
-/** One side's text, or the path that could not be read, as the JSON names it. */
+/** One side's text, or the path that could not be read, as the JSON names it (for text that is too long, its property). */
 internal sealed interface DiffSide {
     data class Text(val text: String) : DiffSide
     data class Unreadable(val path: String) : DiffSide
@@ -102,7 +102,14 @@ internal suspend fun loadDiffSide(
     readsFile: (String) -> Boolean,
 ): DiffSide {
     val path = when (source) {
-        is DiffSource.Text -> return DiffSide.Text(source.text)
+        is DiffSource.Text -> {
+            // The limit is on what is drawn, wherever it came from.
+            if (!source.text.fitsInUTF8(MAX_DIFF_FILE_BYTES)) {
+                logger.log("Diff $side: the text is over 4 MB; rendering a note", LoggerLevel.warning)
+                return DiffSide.Unreadable("${side}Text (over 4 MB)")
+            }
+            return DiffSide.Text(source.text)
+        }
         is DiffSource.FilePath -> source.path
     }
     val opened = if (path.isBlank()) null else withContext(Dispatchers.IO) { realPath(path) }
@@ -123,6 +130,30 @@ internal suspend fun loadDiffSide(
             DiffSide.Unreadable(path)
         }
     }
+}
+
+/** Whether the text is at most [maximumSize] bytes as UTF-8. Counted without encoding it; stops once it is past. */
+internal fun String.fitsInUTF8(maximumSize: Int): Boolean {
+    // A UTF-16 unit is at least one byte of UTF-8 and at most three.
+    if (length > maximumSize) return false
+    if (length <= maximumSize / 3) return true
+    var bytes = 0L
+    var index = 0
+    while (index < length) {
+        val unit = this[index]
+        bytes += when {
+            unit.code < 0x80 -> 1
+            unit.code < 0x800 -> 2
+            unit.isHighSurrogate() && index + 1 < length && this[index + 1].isLowSurrogate() -> {
+                index += 1
+                4
+            }
+            else -> 3   // also a surrogate without its pair, which is written as U+FFFD
+        }
+        if (bytes > maximumSize) return false
+        index += 1
+    }
+    return true
 }
 
 /** The absolute path [path] leads to, or null when the system cannot tell. */

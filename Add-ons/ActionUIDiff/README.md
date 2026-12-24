@@ -34,7 +34,8 @@ A `Diff` element, usable from JSON like any built-in:
 Each side is either an inline string (`oldText` / `newText`) or a file read from disk (`oldFile` /
 `newFile`, absolute path, tilde-expanded, UTF-8). The text property wins over the file property for a
 side; a missing / oversized (over 4 MB) / non-UTF-8 file renders an inline "Cannot read <path>" note
-instead of a misleading diff; a side with neither is an empty side (a new-file or deleted-file diff).
+instead of a misleading diff, and so does inline text over 4 MB ("Cannot read oldText (over 4 MB)");
+a side with neither is an empty side (a new-file or deleted-file diff).
 `contextLines` (default 3) and `maxRenderedLines` (default 300) tune the rendering.
 
 - macOS / iOS / visionOS: `DiffView.DiffView` (a SwiftUI view).
