@@ -3,6 +3,7 @@ package com.abracode.actionui.Views
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,7 +24,9 @@ import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
+import com.abracode.actionui.Common.paddingAlong
 import com.abracode.actionui.Common.parseColumnAlignment
+import com.abracode.actionui.Common.scrollingPadding
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.LazyGridCell
 import com.abracode.actionui.Helpers.LazyGridLine
@@ -119,9 +122,12 @@ object LazyVGrid : ActionUIViewConstruction {
         // grow to their parent and let an enclosing ScrollView handle the overflow).
         // This used to be an unconditional `.height(DEFAULT_MAIN_EXTENT)`, which
         // letterboxed every full-screen grid at 320dp with dead space beneath it.
+        // The padding along the axis it scrolls is part of what scrolls (scrollingPadding).
+        val contentPadding = scrollingPadding(props, ScrollAxis.Vertical)
+        val paddingExtent = props?.let { paddingAlong(it, horizontal = false) } ?: 0f
         val hasExplicitHeight = (props?.get("frame") as? JsonObject)?.get("height") != null
         val sized = if (hasExplicitHeight) modifier
-            else modifier.boundHeightIfUnbounded(DEFAULT_MAIN_EXTENT)
+            else modifier.boundHeightIfUnbounded(DEFAULT_MAIN_EXTENT + paddingExtent.dp)
         // It ALSO needs a bounded WIDTH. Under a horizontally-scrollable (or
         // both-axis) ScrollView the proposed width is infinite, which Compose
         // crashes on ("...width should be bound by parent"). Bound it to the grid's
@@ -151,7 +157,7 @@ object LazyVGrid : ActionUIViewConstruction {
         // Box that reserves the bounded viewport but carries no scrollable/pointer node, so
         // hit-testing falls through to a visible sibling behind it in an overlapping ZStack.
         if (!LocalActionUIInputEnabled.current) {
-            Box(gridModifier)
+            Box(gridModifier.padding(contentPadding))
             return
         }
 
@@ -162,7 +168,12 @@ object LazyVGrid : ActionUIViewConstruction {
         // reports a list of its lines, so TalkBack announced "list, 67 items" for 200 cells.
         val semantics = Modifier.semantics { collectionInfo = CollectionInfo(rowCount = -1, columnCount = -1) }
         CompositionLocalProvider(LocalStackAxis provides StackAxis.Vertical) {
-            LazyColumn(state = listState, modifier = gridModifier.then(semantics), verticalArrangement = verticalArrangement) {
+            LazyColumn(
+                state = listState,
+                modifier = gridModifier.then(semantics),
+                contentPadding = contentPadding,
+                verticalArrangement = verticalArrangement,
+            ) {
                 if (template != null) {
                     // A template whose root is a Group: each of its children takes a cell of its own for each row
                     // (measured on macOS, TemplateStackRowsTests); one cell per row drew them on top of each other.

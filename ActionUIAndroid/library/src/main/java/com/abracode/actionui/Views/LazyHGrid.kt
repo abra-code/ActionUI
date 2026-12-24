@@ -2,6 +2,7 @@ package com.abracode.actionui.Views
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -22,7 +23,9 @@ import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
+import com.abracode.actionui.Common.paddingAlong
 import com.abracode.actionui.Common.parseRowAlignment
+import com.abracode.actionui.Common.scrollingPadding
 import com.abracode.actionui.Helpers.LazyGridCell
 import com.abracode.actionui.Helpers.LazyGridLine
 import com.abracode.actionui.Helpers.gridCellFill
@@ -100,9 +103,12 @@ object LazyHGrid : ActionUIViewConstruction {
         // The default extent applies ONLY to an unbounded parent (see LazyVGrid): a
         // bounded one passes its constraint through, so the grid fills the width it
         // is given rather than being letterboxed at 320dp.
+        // The padding along the axis it scrolls is part of what scrolls (scrollingPadding).
+        val contentPadding = scrollingPadding(props, ScrollAxis.Horizontal)
+        val paddingExtent = props?.let { paddingAlong(it, horizontal = true) } ?: 0f
         val hasExplicitWidth = (props?.get("frame") as? JsonObject)?.get("width") != null
         val sized = if (hasExplicitWidth) modifier
-            else modifier.boundWidthIfUnbounded(DEFAULT_MAIN_EXTENT)
+            else modifier.boundWidthIfUnbounded(DEFAULT_MAIN_EXTENT + paddingExtent.dp)
         // It ALSO needs a bounded HEIGHT (cross axis). Under a vertically-scrollable
         // (or both-axis) ScrollView the proposed height is infinite, which Compose
         // crashes on; bound it to the grid's natural row-track height. A no-op under
@@ -131,7 +137,7 @@ object LazyHGrid : ActionUIViewConstruction {
         // Box that reserves the bounded viewport but carries no scrollable/pointer node, so
         // hit-testing falls through to a visible sibling behind it in an overlapping ZStack.
         if (!LocalActionUIInputEnabled.current) {
-            Box(gridModifier)
+            Box(gridModifier.padding(contentPadding))
             return
         }
 
@@ -142,7 +148,12 @@ object LazyHGrid : ActionUIViewConstruction {
         // columns (see LazyVGrid).
         val semantics = Modifier.semantics { collectionInfo = CollectionInfo(rowCount = -1, columnCount = -1) }
         CompositionLocalProvider(LocalStackAxis provides StackAxis.Horizontal) {
-            LazyRow(state = listState, modifier = gridModifier.then(semantics), horizontalArrangement = horizontalArrangement) {
+            LazyRow(
+                state = listState,
+                modifier = gridModifier.then(semantics),
+                contentPadding = contentPadding,
+                horizontalArrangement = horizontalArrangement,
+            ) {
                 if (template != null) {
                     // A template whose root is a Group: each of its children takes a cell of its own for each row
                     // (as in LazyVGrid).

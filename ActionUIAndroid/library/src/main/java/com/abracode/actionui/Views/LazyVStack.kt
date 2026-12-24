@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -21,7 +22,9 @@ import com.abracode.actionui.Common.ContainerShape
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalStackAxis
 import com.abracode.actionui.Common.StackAxis
+import com.abracode.actionui.Common.paddingAlong
 import com.abracode.actionui.Common.parseColumnAlignment
+import com.abracode.actionui.Common.scrollingPadding
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
 import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
@@ -98,11 +101,14 @@ object LazyVStack : ActionUIViewConstruction {
         // The default extent applies ONLY to an unbounded parent (see LazyVGrid): a
         // bounded one passes its constraint through, so the stack fills the space it
         // is given rather than being letterboxed at 320dp.
+        // The padding along the axis it scrolls is part of what scrolls (scrollingPadding).
+        val contentPadding = scrollingPadding(props, ScrollAxis.Vertical)
+        val paddingExtent = props?.let { paddingAlong(it, horizontal = false) } ?: 0f
         val hasExplicitHeight = (props?.get("frame") as? JsonObject)?.get("height") != null
         // Across its axis it takes all the room it is given, as SwiftUI's LazyVStack (measured on
         // iOS: its children sit at its alignment within that width); a LazyColumn wraps its widest child.
         val listModifier = (if (hasExplicitHeight) modifier
-            else modifier.boundHeightIfUnbounded(DEFAULT_MAIN_EXTENT)).fillMaxWidth()
+            else modifier.boundHeightIfUnbounded(DEFAULT_MAIN_EXTENT + paddingExtent.dp)).fillMaxWidth()
 
         // Template (data-driven) mode wins over children, as on Apple. The rows
         // are read here (composable scope) so the lazy DSL below stays plain.
@@ -129,7 +135,7 @@ object LazyVStack : ActionUIViewConstruction {
         // Box that reserves the bounded viewport but carries no scrollable/pointer node, so
         // hit-testing falls through to a visible sibling behind it in an overlapping ZStack.
         if (!LocalActionUIInputEnabled.current) {
-            Box(listModifier)
+            Box(listModifier.padding(contentPadding))
             return
         }
 
@@ -137,6 +143,7 @@ object LazyVStack : ActionUIViewConstruction {
             LazyColumn(
                 state = listState,
                 modifier = listModifier,
+                contentPadding = contentPadding,
                 verticalArrangement = spacing
                     ?.let { Arrangement.spacedBy(it.dp) }
                     ?: Arrangement.Top,

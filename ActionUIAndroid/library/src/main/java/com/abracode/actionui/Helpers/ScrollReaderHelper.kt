@@ -175,7 +175,8 @@ internal class LazyScrollHandle(
     fun indexOf(id: Int): Int? = resolveIndex(id)
 
     suspend fun scrollToIndex(index: Int, anchor: ScrollAnchor) {
-        state.animateScrollToItem(index)
+        // Past the list's padding, which scrolls with the items (scrollingPadding), to the viewport's edge.
+        state.animateScrollToItem(index, state.layoutInfo.beforeContentPadding)
         // A horizontal run always centers (UnitPoint x = 0.5 across the set).
         val effective = if (vertical) anchor else ScrollAnchor.Center
         if (effective == ScrollAnchor.Top) return

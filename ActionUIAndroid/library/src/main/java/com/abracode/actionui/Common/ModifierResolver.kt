@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,7 +63,9 @@ import com.abracode.actionui.Helpers.parseColor
 import com.abracode.actionui.Helpers.resolveColorOrSemantic
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.primitiveOrNull
+import com.abracode.actionui.Views.ScrollAxis
 import com.abracode.actionui.Views.scalesToItsFrame
+import com.abracode.actionui.Views.selfScrollingAxis
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -326,7 +329,7 @@ fun Modifier.applyInnerProperties(
     }
 
     // ---- Padding (innermost, as SwiftUI's: inside the frame) ----
-    m = m.applyPadding(properties)
+    m = m.applyPadding(properties, scrolls = selfScrollingAxis(element?.type))
     return m
 }
 
@@ -921,32 +924,49 @@ private fun Modifier.applyClipShape(properties: JsonObject, logger: ActionUILogg
     return this.clip(shape)
 }
 
-/** `padding` - uniform `Number`, EdgeInsets `{top,leading,bottom,trailing}`, or `"default"`. */
-private fun Modifier.applyPadding(properties: JsonObject): Modifier {
+/** The four edges of a `padding`. */
+private class PaddingEdges(val start: Dp, val top: Dp, val end: Dp, val bottom: Dp)
+
+/** `padding` - uniform `Number`, EdgeInsets `{top,leading,bottom,trailing}`, or `"default"`; null without padding. */
+private fun paddingEdges(properties: JsonObject): PaddingEdges? {
     (properties["padding"] as? JsonObject)?.let { insets ->
-        return this.padding(
-            start = (insets.lengthProperty("leading") ?: 0.0).toFloat().dp,
-            top = (insets.lengthProperty("top") ?: 0.0).toFloat().dp,
-            end = (insets.lengthProperty("trailing") ?: 0.0).toFloat().dp,
-            bottom = (insets.lengthProperty("bottom") ?: 0.0).toFloat().dp
-        )
+        val edge = { key: String -> (insets.lengthProperty(key) ?: 0.0).toFloat().dp }
+        return PaddingEdges(edge("leading"), edge("top"), edge("trailing"), edge("bottom"))
     }
-    properties.dpProperty("padding")?.let { return this.padding(it) }
-    if (properties.stringProperty("padding")?.lowercase() == "default") {
-        return this.padding(DEFAULT_PADDING)
-    }
-    return this
+    val all = properties.dpProperty("padding")
+        ?: DEFAULT_PADDING.takeIf { properties.stringProperty("padding")?.lowercase() == "default" }
+        ?: return null
+    return PaddingEdges(all, all, all, all)
 }
 
-/** The `padding` along an axis (dp), both edges, as [applyPadding] applies it; 0 without padding. */
-internal fun paddingAlong(properties: JsonObject, horizontal: Boolean): Float {
-    (properties["padding"] as? JsonObject)?.let { insets ->
-        val edges = if (horizontal) listOf("leading", "trailing") else listOf("top", "bottom")
-        return edges.sumOf { insets.lengthProperty(it) ?: 0.0 }.toFloat()
+/**
+ * Applies the `padding`, all of it but what a container that scrolls itself along [scrolls] (a `Lazy*` one) takes
+ * into its content ([scrollingPadding]).
+ */
+private fun Modifier.applyPadding(properties: JsonObject, scrolls: ScrollAxis?): Modifier {
+    val edges = paddingEdges(properties) ?: return this
+    return when (scrolls) {
+        ScrollAxis.Horizontal -> this.padding(top = edges.top, bottom = edges.bottom)
+        ScrollAxis.Vertical -> this.padding(start = edges.start, end = edges.end)
+        else -> this.padding(start = edges.start, top = edges.top, end = edges.end, bottom = edges.bottom)
     }
-    properties.dpProperty("padding")?.let { return 2 * it.value }
-    if (properties.stringProperty("padding")?.lowercase() == "default") return 2 * DEFAULT_PADDING.value
-    return 0f
+}
+
+/**
+ * The `padding` of a `Lazy*` container along the axis it scrolls, for its list to scroll with the items. On Apple the
+ * ScrollView around the container scrolls it with its padding, so an item goes on to the ScrollView's edge; as padding
+ * around the list, which is what scrolls here, it cut the items off at the padding.
+ */
+internal fun scrollingPadding(properties: JsonObject?, axis: ScrollAxis): PaddingValues {
+    val edges = properties?.let(::paddingEdges) ?: return PaddingValues(0.dp)
+    return if (axis == ScrollAxis.Horizontal) PaddingValues(start = edges.start, end = edges.end)
+    else PaddingValues(top = edges.top, bottom = edges.bottom)
+}
+
+/** How much room the `padding` takes along an axis (dp), both edges; 0 without padding. */
+internal fun paddingAlong(properties: JsonObject, horizontal: Boolean): Float {
+    val edges = paddingEdges(properties) ?: return 0f
+    return if (horizontal) edges.start.value + edges.end.value else edges.top.value + edges.bottom.value
 }
 
 /**
