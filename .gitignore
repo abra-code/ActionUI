@@ -51,3 +51,16 @@ ActionUIWinUI/Shim/src/generated/
 ActionUIWeb/assets/fonts/
 ActionUIWeb/assets/licenses/
 ActionUIWeb/assets/symbols/sf_to_fluent.map
+
+# Signing keys, certificates, provisioning profiles and environment files are never committed.
+# (Not "*.key": Keynote documents share that extension.)
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.p8
+*.jks
+*.keystore
+*.mobileprovision
+*.provisionprofile

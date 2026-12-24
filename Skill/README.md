@@ -33,6 +33,8 @@ Skill/
 
 The Python verifier in `Tools/verifier/` and the human reference material in `Documentation/` are the same across all flavors; only the SKILL.md prose layer differs.
 
+The content under `master/` becomes instructions an agent follows, the verifier is a program it runs on the user's machine, and the bundled documents are what it takes as fact. A change to any of them is reviewed as code is.
+
 ## Flavors
 
 | Flavor    | Target                                     | Levels | SwiftUI knowledge | Script execution | Tables |
