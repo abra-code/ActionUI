@@ -12,13 +12,20 @@
 import CAdwaita
 
 nonisolated(unsafe) private var geometryLayoutType: GType = 0
-private let geometryStateKey = AttachKey<GeometryState>("actionui-geometry")
+let geometryStateKey = AttachKey<GeometryState>("actionui-geometry")
 
-/// A GeometryReader's alignment and the size it last reported, attached to its container.
-@MainActor private final class GeometryState {
+/// How a container laid out by GeometryReader.layoutType() places its content, attached to it. An
+/// AdaptiveView has one too.
+@MainActor final class GeometryState {
     var horizontal = StackSolver.Alignment.start
     var vertical = StackSolver.Alignment.start
+    /// Whether content larger than the container keeps its alignment, and so overflows on both sides
+    /// when centered; else it starts at the top leading corner.
+    var alignsOverflow = false
+    /// Told of each allocation, while GTK lays out: it may not change widgets.
+    var allocated: (Int, Int) -> Void = { _, _ in }
     weak var node: RenderNode?
+    /// The size a GeometryReader last reported.
     var reported: [Double]?
 }
 
@@ -27,6 +34,7 @@ extension GeometryReader: ActionUIAdwaitaRenderer {
         let widget = makeContainer(layoutType: layoutType())
         let state = GeometryState()
         state.node = node
+        state.allocated = { [unowned state] in report(state, width: $0, height: $1) }
         attach(state, to: widget, key: geometryStateKey)
         gtk_widget_set_hexpand(widget, 1)
         gtk_widget_set_vexpand(widget, 1)
@@ -98,14 +106,15 @@ extension GeometryReader: ActionUIAdwaitaRenderer {
 
     private static func allocate(_ widget: WidgetPointer, width: Int, height: Int) {
         guard let state = attached(on: widget, key: geometryStateKey) else { return }
-        report(state, width: width, height: height)
+        state.allocated(width, height)
         guard let content = layoutChildren(widget).first else { return }
         let contentWidth = contentSize(content, GTK_ORIENTATION_HORIZONTAL, available: width)
         let contentHeight = contentSize(content, GTK_ORIENTATION_VERTICAL, available: height, forSize: contentWidth)
         // Content larger than the reader starts at its top leading corner whatever the alignment
         // (measured: geometry-overflow-center), as SwiftUI aligns it in a frame at least its size.
-        var origin = graphene_point_t(x: Float(max(0, StackSolver.alignedOffset(size: contentWidth, block: width, alignment: state.horizontal))),
-                                      y: Float(max(0, StackSolver.alignedOffset(size: contentHeight, block: height, alignment: state.vertical))))
+        let smallest = state.alignsOverflow ? Int.min : 0
+        var origin = graphene_point_t(x: Float(max(smallest, StackSolver.alignedOffset(size: contentWidth, block: width, alignment: state.horizontal))),
+                                      y: Float(max(smallest, StackSolver.alignedOffset(size: contentHeight, block: height, alignment: state.vertical))))
         gtk_widget_allocate(content, Int32(clamping: contentWidth), Int32(clamping: contentHeight), -1, gsk_transform_translate(nil, &origin))
     }
 

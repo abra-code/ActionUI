@@ -5,7 +5,7 @@ import SwiftUI
 extension AdaptiveView: ActionUISwiftUIRenderer {
     static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ _: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         guard model.templateContext == nil else {
-            logger.log("An AdaptiveView in a template shows nothing: put the element with the template in its layouts instead", .warning)
+            logger.log(templateWarning, .warning)
             return SwiftUI.EmptyView()
         }
         // Another view model (a LoadableView that loaded again) is another view: the size is reported

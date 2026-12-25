@@ -3,7 +3,7 @@
  Tests for a screen's navigationTitle (ScreenTitle): the root's own first, else the first in its
  views depth first; not from a nested navigation container, a sheet or a toolbar; a stack page and
  a split view column titled from a view inside them, a changed title titling them again; a view
- inserted at run time; of a TabView the selected tab.
+ inserted at run time; of a TabView the selected tab; of an AdaptiveView the layout shown.
 */
 
 import XCTest
@@ -128,5 +128,20 @@ final class ScreenTitleTests: XCTestCase {
             """#)
         let parts = try XCTUnwrap(attached(on: split.widget, key: splitViewPartsKey))
         XCTAssertEqual(swiftString(adw_window_title_get_title(OpaquePointer(parts.sidebar.title))), "Folders")
+    }
+
+    func testAnAdaptiveViewsLayoutShownTitlesThePage() throws {
+        let stack = try render(#"""
+            {"type": "NavigationStack", "id": 1, "content": {"type": "AdaptiveView", "id": 2, "layouts": [
+              {"name": "wide", "when": {"minWidth": 600}, "content": {"type": "Text", "id": 3, "properties": {"text": "w", "navigationTitle": "Wide"}}},
+              {"name": "narrow", "content": {"type": "Text", "id": 4, "properties": {"text": "n", "navigationTitle": "Narrow"}}}]}}
+            """#)
+        let state = try XCTUnwrap(attached(on: stack.widget, key: navigationStackStateKey))
+        // Outside a window the layout follows an allocation on the next turn of the main loop.
+        for (width, title) in [(800, "Wide"), (500, "Narrow")] {
+            gtk_widget_allocate(stack.outerWidget, Int32(width), 300, -1, nil)
+            AdwaitaTestHost.drainMainLoop()
+            XCTAssertEqual(swiftString(adw_navigation_page_get_title(state.rootPage.typed())), title, "\(width)")
+        }
     }
 }

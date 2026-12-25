@@ -10,6 +10,7 @@ import CLinkedAddOns
 extension ActionUIRegistry {
     // The GTK renderers of the built-in element types; the others render as the placeholder.
     static let builtInAdwaitaRenderers: [String: any ActionUIAdwaitaRenderer.Type] = [
+        "AdaptiveView": AdaptiveView.self,
         "AsyncImage": AsyncImage.self,
         "Button": Button.self,
         "Canvas": Canvas.self,

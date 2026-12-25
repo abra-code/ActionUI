@@ -16,7 +16,7 @@ Put `minWidth`/`minHeight` and `idealWidth`/`idealHeight` on the root view's `fr
 
 ### One layout for wide, another for narrow
 
-`AdaptiveView` shows the first layout whose `when` holds for the space it is given, else the last one: a resized window, a turned phone. Do not choose layouts by platform. It fills the space, so put it at the root or in place of a pane, with any `ScrollView` inside the layouts. The same id in two layouts is one element, so the app fills it once. Its value is the name of the layout shown. Apple platforms only so far.
+`AdaptiveView` shows the first layout whose `when` holds for the space it is given, else the last one: a resized window, a turned phone. Do not choose layouts by platform. It fills the space, so put it at the root or in place of a pane, with any `ScrollView` inside the layouts. The same id in two layouts is one element, so the app fills it once. Its value is the name of the layout shown. Apple platforms and Linux only so far.
 
 ```json
 { "type": "AdaptiveView", "layouts": [

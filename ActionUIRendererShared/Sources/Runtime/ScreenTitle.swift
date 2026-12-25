@@ -6,10 +6,11 @@
  so an inner title wins over an outer one and an earlier view's over a later one's. A view's views
  are its content, children and grid rows (with those inserted at run time), then its label,
  background and overlay (SwiftUI takes titles from these too, measured); of a TabView only the
- selected tab. The search does not enter a nested navigation container (only its own title
- counts; its views' titles are its own screens'), a destination, a sheet or popover, a toolbar,
- or a template (its instances are not in the window's view models). An empty title counts as none,
- and so does a title the trust policy refuses (less-trusted content's: .windowTitle).
+ selected tab; of an AdaptiveView only the layout shown. The search does not enter a nested
+ navigation container (only its own title counts; its views' titles are its own screens'), a
+ destination, a sheet or popover, a toolbar, or a template (its instances are not in the window's
+ view models). An empty title counts as none, and so does a title the trust policy refuses
+ (less-trusted content's: .windowTitle).
  Read from the view models, so a changed title titles the screen again; on a screen with no title
  at all, that reads every view, about 1 ms for 2000 views (measured in a debug build).
 */
@@ -42,10 +43,18 @@ enum ScreenTitle {
         return title
     }
 
-    /// The element's views on its screen, in order: with the views inserted or removed at run time,
-    /// and of a TabView only the selected tab, as SwiftUI titles the screen from the tab it shows.
+    /// The element's views on its screen, in order: with the views inserted or removed at run time;
+    /// of a TabView only the selected tab, as SwiftUI titles the screen from the tab it shows, and of an
+    /// AdaptiveView the layout it shows.
     private static func screenChildren(_ element: any ActionUIElementBase, _ windowModel: WindowModel) -> [any ActionUIElementBase] {
         let model = windowModel.viewModels[element.id]
+        var children: [any ActionUIElementBase] = []
+        if element.type == "AdaptiveView", let model {
+            // Its value changes with the layout (WindowModel.useLayout): the read titles the screen
+            // again then.
+            _ = model.value
+            children += AdaptiveView.content(of: element, model: model).map { [$0] } ?? []
+        }
         let subviews = (model.map { ActionUIRegistry.shared.applyDynamicSubviews(to: element, model: $0) } ?? element).subviews
         if element.type == "TabView" {
             // As TabView+Adwaita.swift selects: the value indexes the tabs with content; out of
@@ -54,7 +63,6 @@ enum ScreenTitle {
             let selected = model.flatMap { TabView.initialValue($0) as? Int } ?? 0
             return tabs.indices.contains(selected) ? [tabs[selected]] : Array(tabs.prefix(1))
         }
-        var children: [any ActionUIElementBase] = []
         for key in screenKeys {
             switch subviews?[key] {
             case let one as any ActionUIElementBase:

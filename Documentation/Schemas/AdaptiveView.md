@@ -2,7 +2,7 @@
 
 JSON schema and usage documentation for `AdaptiveView`.
 
-Drawn on Apple platforms. The other platforms do not draw it yet.
+Drawn on Apple platforms and Linux. The other platforms do not draw it yet.
 
 ```jsonc
 // Sources/Views/AdaptiveView.swift

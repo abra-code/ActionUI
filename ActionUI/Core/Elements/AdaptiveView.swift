@@ -77,6 +77,8 @@ struct AdaptiveView: ActionUIElementSpec {
     static var insertableContainers: [String: ContainerShape]? = nil
     static var initialStates: (ViewModel) -> [String: Any] = { model in model.states }
 
+    static let templateWarning = "An AdaptiveView in a template shows nothing: put the element with the template in its layouts instead"
+
     /// The element's layouts, in order.
     static func layouts(of element: any ActionUIElementBase) -> [AdaptiveLayout] {
         element.subviews?[ActionUISubviewContainers.layoutsKey] as? [AdaptiveLayout] ?? []
@@ -92,12 +94,16 @@ struct AdaptiveView: ActionUIElementSpec {
     /// The renderer gave the element `width` x `height` points: chooses the layout for that size. True when
     /// it is another one: the renderer then replaces the view, and calls layoutChanged when the old one is
     /// gone. Not to be called while a view renders. A size with no area (a closed pane, a view not laid
-    /// out yet) changes nothing.
-    static func sizeChanged(width: Double, height: Double, element: any ActionUIElementBase, model: ViewModel, windowUUID: String) -> Bool {
+    /// out yet) changes nothing. `leaving` runs before a change, while the view models still describe the
+    /// old layout: a renderer that keeps its views takes the old ones out there.
+    static func sizeChanged(width: Double, height: Double, element: any ActionUIElementBase, model: ViewModel, windowUUID: String,
+                            leaving: () -> Void = {}) -> Bool {
         guard width > 0, height > 0,
               let windowModel = ActionUIModel.shared.windowModels[windowUUID],
               windowModel.viewModels[element.id] === model,
-              let index = AdaptiveLayout.index(in: layouts(of: element), width: width, height: height) else { return false }
+              let index = AdaptiveLayout.index(in: layouts(of: element), width: width, height: height),
+              index != model.layoutInUse else { return false }
+        leaving()
         return windowModel.useLayout(index, of: element, model: model)
     }
 
