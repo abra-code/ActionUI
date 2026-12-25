@@ -213,6 +213,12 @@ final class StackLayout {
     /// for another length its desired size would change (a wrapped Text's height), which
     /// invalidates the stack's measure, and the stack, measured again, would never settle.
     private var measuredLengths: [ObjectIdentifier: (length: Int, offer: Double)] = [:]
+    /// The length along the axis each compressible child that expands was last measured for in a
+    /// measure pass bounded along the axis. Arrange measures it for that again, although the stack
+    /// may be arranged longer than it was offered (as wide as a wider child beside it in a column) and
+    /// then gives the child more: measured for its new share it would ask for another size, and the
+    /// stack, measured again for the first offer, would never settle.
+    private var measuredShares: [ObjectIdentifier: Double] = [:]
     /// The size across the children were measured for in the last measure pass. Arrange measures
     /// them for it again, not for its own size across: a child whose desired size follows the
     /// offer (a Color, a shape, a Divider) would ask for another size, which invalidates the
@@ -258,6 +264,7 @@ final class StackLayout {
         if isMeasurePass {
             compressedMinimums = [:]
             measuredLengths = [:]
+            measuredShares = [:]
             measuredCrossOffer = crossOffer
         }
         for (index, item) in items.enumerated() {
@@ -359,11 +366,18 @@ final class StackLayout {
             // more than its ideal, and measured for that, a child with a frame's finite maximum
             // would ask for another size and the layout would never finish.
             let unbounded = !mainOffer.isFinite || (!isMeasurePass && unboundedLengths != nil)
-            let desired = item.view.measureRequested(size(main: unbounded ? .infinity : Double(sizes[index]), cross: measureCross))
+            let key = ObjectIdentifier(item.view)
+            var offer = unbounded ? .infinity : Double(sizes[index])
+            if isMeasurePass, mainOffer.isFinite {
+                measuredShares[key] = offer
+            } else if !unbounded, let share = measuredShares[key] {
+                offer = share
+            }
+            let desired = item.view.measureRequested(size(main: offer, cross: measureCross))
             if !mainOffer.isFinite {
                 sizes[index] = StackSolver.length(main(desired), rounding: .up)
                 if isMeasurePass {
-                    compressedMinimums[ObjectIdentifier(item.view)] = sizes[index]
+                    compressedMinimums[key] = sizes[index]
                 }
             }
             crossSizes[index] = crossSize(desired, expandsAcross: expands(item).cross, cap: caps(item).cross, crossOffer: itemCrossOffer)

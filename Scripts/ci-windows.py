@@ -527,6 +527,9 @@ PREVIEW_OPTIONS = {
     "FitImageInColumn": ["1260", "320", "--set-value", "9", "{test_files_url}/Images/sample_image.png", "--delay", "1500",
                          "--expect-log", "AsyncImage 9 loaded", "--expect-height", "2", "150", "--expect-height", "5", "150",
                          "--expect-height", "9", "150"],
+    # A row offered 355 and laid out as wide as the 356 beside it settles: its cells keep the widths they were measured
+    # at (WinUI ended the program with "Layout cycle detected"), and so does one whose pictures are in two rows in it.
+    "RowWiderThanOffered": ["460", "380", "--delay", "1500", "--expect-width", "13", "30", "--expect-width", "19", "31"],
     "FrameSqueeze": ["--expect-content-frame", "1", "6", "32", "--expect-content-frame", "2", "4", "32",
                      "--expect-content-frame", "3", "-10", "32", "--expect-content-frame", "4", "-10", "32"],
     "NavigationToolbars": ["--invoke", "6", "--invoke", "31", "--invoke", "12", "--wait", "--invoke", "24",
