@@ -18,13 +18,14 @@
    report the renderer's own changes: the day or time it set is remembered and its report skipped.
  - A day clicked off in the calendar (CalendarView lets the selected day be clicked again to clear it)
    shows the value's day again: a DatePicker always has a date.
+ - Accessibility tools read the day's control as the element, or the time's where there is no day: named after the
+   title, also when labelsHidden hides it. With both, the time's has the same name and hint.
  - labelsHidden hides the title. The title keeps its color when the DatePicker is disabled, as a Picker's.
 
  Not yet: a change of displayedComponents or of the graphical style keeps the controls made first (they
  are chosen when the element is made); the field's and the time's own formats follow Windows' locale
  settings, where macOS writes the date in numbers; a value more than a hundred years from today with
- no range is moved by WinUI's own limits and stored as a pick; an accessible name from the title;
- controlSize.
+ no range is moved by WinUI's own limits and stored as a pick; controlSize.
 */
 
 #if canImport(FoundationEssentials)
@@ -65,6 +66,15 @@ struct LocalDay: Equatable {
 }
 
 extension DatePicker: ActionUIWinUIRenderer {
+    static func accessibleObject(_ view: WinUIObject, _ node: RenderNode) -> WinUIObject {
+        guard let state = node.state as? DatePickerState else { return view }
+        return state.dayControl ?? state.timeControl ?? view
+    }
+
+    static func defaultAccessibleName(_ node: RenderNode) -> String? {
+        Props(node.properties).title
+    }
+
     static func makeView(_ node: RenderNode) throws(WinUIError) -> WinUIObject {
         // Chosen at creation, untracked (see the header).
         let props = UntrackedReads.perform { Props(node.properties) }
@@ -147,6 +157,9 @@ extension DatePicker: ActionUIWinUIRenderer {
             if !actionUIWinUIElementSetEnabled(control.pointer, enabled) {
                 ActionUIModel.shared.logger.log("DatePicker: \(WinUIError.last("enabling a control"))", .error)
             }
+        }
+        if state.dayControl != nil, let timeControl = state.timeControl {
+            node.applyAccessibilityNameAndHint(to: timeControl)
         }
         let range = dateRange(props)
         if let dayControl = state.dayControl, state.shownRange != .some(range) {

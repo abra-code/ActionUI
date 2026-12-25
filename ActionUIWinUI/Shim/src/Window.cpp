@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <map>
@@ -1319,6 +1321,31 @@ bool actionUIWinUIWindowSendPointerMove(ActionUIWinUIObject *window, ActionUIWin
         std::vector<std::vector<INPUT>> batches{{inputAt(x, y, 0)}};
         return sendInputBatches("window send pointer move", batches, nullptr);
     });
+}
+
+char *actionUIWinUIElementCopyOpenToolTips(ActionUIWinUIObject *element) {
+    char *result = nullptr;
+    guarded("element copy open tool tips", [&]() {
+        mux::XamlRoot root = objectAs<mux::UIElement>(element, L"UIElement").XamlRoot();
+        if (root == nullptr) {
+            return fail("element copy open tool tips", "the element is in no window");
+        }
+        std::string texts;
+        for (auto const &popup : mux::Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(root)) {
+            muxc::ToolTip toolTip = popup.Child().try_as<muxc::ToolTip>();
+            if (toolTip == nullptr) {
+                continue;
+            }
+            texts += (texts.empty() ? "" : "\n") + winrt::to_string(winrt::unbox_value_or<winrt::hstring>(toolTip.Content(), L"?"));
+        }
+        result = static_cast<char *>(malloc(texts.size() + 1));
+        if (result == nullptr) {
+            return fail("element copy open tool tips", "out of memory");
+        }
+        memcpy(result, texts.c_str(), texts.size() + 1);
+        return true;
+    });
+    return result;
 }
 
 bool actionUIWinUIShareLink(ActionUIWinUIObject *element, const char *url, const char *title, const char *text) {

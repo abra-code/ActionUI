@@ -184,7 +184,9 @@ PREVIEW_OPTIONS = {
                     "--on-action", "typed.changed", "9", "The editor's text changed"],
     "DatePickers": ["--forbid-action", "day.changed", "--forbid-action", "time.changed",
                     "--forbid-action", "both.changed", "--forbid-action", "calendar.changed",
-                    "--forbid-action", "outside.changed"],
+                    "--forbid-action", "outside.changed",
+                    "--expect-automation", "2", "name", "Day", "--expect-automation", "4", "name", "Both",
+                    "--expect-automation", "5", "name", "Calendar"],
     # Times in the system's zone (LocalTime's offset from Windows' zone data): on a machine in US Eastern time the PNG
     # shows 1:30 AM for both 05:30Z and 06:30Z on 2026-11-01 (before and after the clocks go back), 2:30 PM for
     # "14:30", and Jul 4, 6:00 PM for 22:00Z that day; in GMT they would read 5:30, 6:30 and 10:00 PM. Nothing fires.
@@ -404,6 +406,16 @@ PREVIEW_OPTIONS = {
                       "--expect-automation", "3", "help", "Turns on alerts", "--expect-automation", "4", "name", "Plain name",
                       "--expect-automation", "7", "name", "Wireless network", "--expect-automation", "7", "id", "wifi-toggle",
                       "--expect-automation", "2", "accelerator", "Ctrl+S"],
+    # A disabled element says its hint and then its help, an enabled one its hint alone, also when that changes. The
+    # tooltips are in REAL_INPUT_EXPECTATIONS.
+    "DisabledHelp": ["620", "900", "--expect-automation", "3", "help", "Why 3",
+                     "--expect-automation", "8", "help", "Why 8", "--expect-automation", "10", "help", "Why 10",
+                     "--expect-automation", "18", "help", "Sends the form. Why 18",
+                     "--expect-automation", "19", "help", "Sends the form",
+                     "--set-property", "19", "disabled", "true", "--delay", "300",
+                     "--expect-automation", "19", "help", "Sends the form. Why 19",
+                     "--set-property", "19", "disabled", "false", "--delay", "300",
+                     "--expect-automation", "19", "help", "Sends the form"],
     "Shares": [],
     # JSON from a server: a WebView shows the "Blocked" page for a file: address and reads no script file.
     # --allow-user-scripts: a host policy that lets it run user scripts, so only their files are refused. A script's
@@ -878,10 +890,23 @@ def windows_arch():
 # Real mouse input (--drag, and the --expect-width checks that follow one) needs the preview's window in
 # front. On the Arm64 runner a system window (Windows.UI.Core.CoreWindow, in another program) stays in
 # front and Windows refuses to bring another one there, so those options run on x64 only.
-REAL_INPUT_OPTIONS = {"--drag": 5, "--wheel": 5, "--mouse-back": 3, "--key": 3, "--expect-width": 2}
+REAL_INPUT_OPTIONS = {"--drag": 5, "--wheel": 5, "--mouse-back": 3, "--key": 3, "--expect-width": 2,
+                      "--hover": 3, "--expect-tooltip": 2}
 # What runs only where real input runs (x64), after a test file's other options: what its --drag must cause, and
 # steps of real input with their checks.
 REAL_INPUT_EXPECTATIONS = {
+    # The mouse rests on disabled controls: each shows its help (one tooltip), a Button without one that of the disabled
+    # stack around it; none over the window's empty part, on a hidden one, or once the control is enabled and the mouse
+    # has not come again; and a changed help shows at once.
+    "DisabledHelp": ["--hover", "3", "12", "12", "--delay", "1800", "--expect-tooltip", "1", "Why 3",
+                     "--set-property", "3", "help", "Now 3", "--delay", "300", "--expect-tooltip", "1", "Now 3",
+                     "--set-property", "3", "disabled", "false", "--delay", "300", "--expect-tooltip", "1", "-",
+                     "--hover", "5", "300", "12", "--delay", "1800", "--expect-tooltip", "1", "Why 5",
+                     "--hover", "1", "400", "20", "--delay", "300", "--expect-tooltip", "1", "-",
+                     "--hover", "16", "12", "12", "--delay", "1800", "--expect-tooltip", "1", "Why 15",
+                     "--hover", "17", "12", "12", "--delay", "1800", "--expect-tooltip", "1", "Why 17",
+                     "--set-property", "18", "hidden", "true", "--hover", "18", "12", "12",
+                     "--delay", "1800", "--expect-tooltip", "1", "-"],
     # Going back with the mouse's back button and Alt+Left, after the file's options leave stack 1 on an inline
     # screen, stack 20 on [30] and stack 40 on [51]: the back button over stack 1's page and then over stack 40's
     # page pops them, and Alt+Left then pops stack 20, the only stack left that can go back (stack 1's inline screen

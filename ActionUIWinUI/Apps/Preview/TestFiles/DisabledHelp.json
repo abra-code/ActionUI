@@ -1,0 +1,293 @@
+{
+ "type": "VStack",
+ "id": 1,
+ "properties": {
+  "alignment": "leading",
+  "padding": 16,
+  "spacing": 10
+ },
+ "children": [
+  {
+   "type": "Button",
+   "id": 2,
+   "properties": {
+    "title": "Enabled",
+    "help": "Why 2"
+   }
+  },
+  {
+   "type": "Button",
+   "id": 3,
+   "properties": {
+    "title": "Button 3",
+    "help": "Why 3",
+    "disabled": true
+   }
+  },
+  {
+   "type": "Button",
+   "id": 4,
+   "properties": {
+    "title": "Button 4",
+    "frame": {
+     "width": 200,
+     "height": 40
+    },
+    "padding": 8,
+    "help": "Why 4",
+    "disabled": true
+   }
+  },
+  {
+   "type": "TextField",
+   "id": 5,
+   "properties": {
+    "placeholder": "TextField 5",
+    "value": "Text",
+    "help": "Why 5",
+    "disabled": true
+   }
+  },
+  {
+   "type": "Toggle",
+   "id": 6,
+   "properties": {
+    "title": "Toggle 6",
+    "help": "Why 6",
+    "disabled": true
+   }
+  },
+  {
+   "type": "Picker",
+   "id": 7,
+   "properties": {
+    "title": "Picker 7",
+    "options": [
+     "Small",
+     "Large"
+    ],
+    "help": "Why 7",
+    "disabled": true
+   }
+  },
+  {
+   "type": "DatePicker",
+   "id": 8,
+   "properties": {
+    "title": "DatePicker 8",
+    "selectedDate": "2024-07-16",
+    "help": "Why 8",
+    "disabled": true
+   }
+  },
+  {
+   "type": "Slider",
+   "id": 9,
+   "properties": {
+    "value": 0.5,
+    "help": "Why 9",
+    "disabled": true
+   }
+  },
+  {
+   "type": "Stepper",
+   "id": 10,
+   "properties": {
+    "label": "Stepper 10",
+    "value": 5,
+    "help": "Why 10",
+    "disabled": true
+   }
+  },
+  {
+   "type": "ColorPicker",
+   "id": 11,
+   "properties": {
+    "title": "ColorPicker 11",
+    "selectedColor": "#FF6A00",
+    "help": "Why 11",
+    "disabled": true
+   }
+  },
+  {
+   "type": "Form",
+   "id": 12,
+   "properties": {},
+   "children": [
+    {
+     "type": "Toggle",
+     "id": 13,
+     "properties": {
+      "title": "Toggle 13",
+      "help": "Why 13",
+      "disabled": true
+     }
+    }
+   ]
+  },
+  {
+   "type": "Text",
+   "id": 14,
+   "properties": {
+    "text": "Text 14",
+    "help": "Why 14",
+    "disabled": true
+   }
+  },
+  {
+   "type": "VStack",
+   "id": 15,
+   "properties": {
+    "padding": 8,
+    "spacing": 6,
+    "alignment": "leading",
+    "help": "Why 15",
+    "disabled": true
+   },
+   "children": [
+    {
+     "type": "Button",
+     "id": 16,
+     "properties": {
+      "title": "Without its own"
+     }
+    },
+    {
+     "type": "Button",
+     "id": 17,
+     "properties": {
+      "title": "Button 17",
+      "help": "Why 17",
+      "disabled": true
+     }
+    }
+   ]
+  },
+  {
+   "type": "Button",
+   "id": 18,
+   "properties": {
+    "title": "Button 18",
+    "accessibilityHint": "Sends the form",
+    "help": "Why 18",
+    "disabled": true
+   }
+  },
+  {
+   "type": "Button",
+   "id": 19,
+   "properties": {
+    "title": "Hint and help, enabled",
+    "accessibilityHint": "Sends the form",
+    "help": "Why 19"
+   }
+  },
+  {
+   "type": "HStack",
+   "id": 20,
+   "properties": {
+    "spacing": 16
+   },
+   "children": [
+    {
+     "type": "Button",
+     "id": 21,
+     "properties": {
+      "title": "Sheet"
+     },
+     "sheet": {
+      "type": "VStack",
+      "id": 30,
+      "properties": {
+       "padding": 20,
+       "spacing": 12
+      },
+      "children": [
+       {
+        "type": "Text",
+        "id": 31,
+        "properties": {
+         "text": "A sheet"
+        }
+       },
+       {
+        "type": "Button",
+        "id": 32,
+        "properties": {
+         "title": "Button 32",
+         "help": "Why 32",
+         "disabled": true
+        }
+       }
+      ]
+     }
+    },
+    {
+     "type": "Button",
+     "id": 22,
+     "properties": {
+      "title": "Popover",
+      "popoverArrowEdge": "bottom"
+     },
+     "popover": {
+      "type": "VStack",
+      "id": 40,
+      "properties": {
+       "padding": 20,
+       "spacing": 12
+      },
+      "children": [
+       {
+        "type": "Text",
+        "id": 41,
+        "properties": {
+         "text": "A popover"
+        }
+       },
+       {
+        "type": "Button",
+        "id": 42,
+        "properties": {
+         "title": "Button 42",
+         "help": "Why 42",
+         "disabled": true
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "toolbar": [
+  {
+   "type": "ToolbarItem",
+   "id": 50,
+   "content": {
+    "type": "Button",
+    "id": 51,
+    "properties": {
+     "title": "Button 51",
+     "help": "Why 51",
+     "disabled": true
+    }
+   }
+  },
+  {
+   "type": "ToolbarItem",
+   "id": 52,
+   "properties": {
+    "placement": "secondaryAction"
+   },
+   "content": {
+    "type": "Button",
+    "id": 53,
+    "properties": {
+     "title": "Button 53",
+     "help": "Why 53",
+     "disabled": true
+    }
+   }
+  }
+ ]
+}

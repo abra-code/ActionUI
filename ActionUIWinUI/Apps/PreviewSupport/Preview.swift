@@ -24,6 +24,8 @@
 //   --expect-row-name ID ROW NAME  fails unless accessibility tools name List ID's row ROW (from 0) NAME
 //   --drag ID X1 Y1 X2 Y2    drags with the real mouse from (X1, Y1) to (X2, Y2) in element ID's
 //                            coordinates, as a user does (it moves the pointer of whoever runs it)
+//   --hover ID X Y           moves the real mouse to (X, Y) in element ID's coordinates and leaves it there, as a user
+//                            does; a tooltip opens a while later (--delay)
 //   --wheel ID X Y DX DY     turns the real mouse wheel over (X, Y) in element ID's coordinates, DY
 //                            notches toward the bottom (a wheel turned toward the user) and the tilt
 //                            wheel DX notches toward the right, as a user does (it moves the pointer)
@@ -64,6 +66,8 @@
 //   --expect-automation ID FIELD TEXT  fails unless an accessibility tool reads TEXT as element ID's
 //                            FIELD ("name", "help", "id" or "accelerator", its keyboard shortcut),
 //                            through its UI Automation peer
+//   --expect-tooltip ID TEXT  fails unless one tooltip is open in the window or popup element ID is in and says
+//                            TEXT ("-": none is open)
 //   --delay MS               waits MS milliseconds before the next operation (or the rendering): a
 //                            LoadableView's remote description loading
 //   --wait-for-state ID KEY VALUE MS  waits until element ID's state KEY reads VALUE (as --expect-state),
@@ -137,14 +141,14 @@ final class Preview {
 
     enum Operation {
         case invoke(Int), invokeRow(Int, Int), invokePart(Int, Int), selectPart(Int, Int), toggle(Int), setText(Int, String), scroll(Int, Double, Double), scrollRow(Int, Int), expectRowName(Int, Int, String), invokeMenuItem(Int, Int), toggleMenuItem(Int, Int),
-             drag(Int, Double, Double, Double, Double), wheel(Int, Double, Double, Double, Double), mouseBack(Int, Double, Double), key(Int, Int32, UInt32), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), delay(Int), expectState(Int, String, String), expectBrush(Int, ActionUIWinUIBrushProperty, String), expectAutomation(Int, String, String),
+             drag(Int, Double, Double, Double, Double), hover(Int, Double, Double), expectToolTip(Int, String), wheel(Int, Double, Double, Double, Double), mouseBack(Int, Double, Double), key(Int, Int32, UInt32), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), delay(Int), expectState(Int, String, String), expectBrush(Int, ActionUIWinUIBrushProperty, String), expectAutomation(Int, String, String),
              setProperty(Int, String, String), setValue(Int, String), addRow(Int, String), addRows(Int, Int, String), setPath(Int, [Int]), setState(Int, String, String), wait, theme(ActionUIWinUITheme),
              waitForState(Int, String, String, Int), waitForLog(String, Int), waitForAction(String, Int)
 
         var viewID: Int {
             switch self {
             case .invoke(let id), .invokeRow(let id, _), .invokePart(let id, _), .selectPart(let id, _), .toggle(let id), .setText(let id, _), .scroll(let id, _, _), .scrollRow(let id, _), .expectRowName(let id, _, _), .invokeMenuItem(let id, _), .toggleMenuItem(let id, _), .setProperty(let id, _, _), .setValue(let id, _),
-                 .drag(let id, _, _, _, _), .wheel(let id, _, _, _, _), .mouseBack(let id, _, _), .key(let id, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectState(let id, _, _), .expectBrush(let id, _, _), .expectAutomation(let id, _, _),
+                 .drag(let id, _, _, _, _), .hover(let id, _, _), .expectToolTip(let id, _), .wheel(let id, _, _, _, _), .mouseBack(let id, _, _), .key(let id, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectState(let id, _, _), .expectBrush(let id, _, _), .expectAutomation(let id, _, _),
                  .addRow(let id, _), .addRows(let id, _, _), .setPath(let id, _), .setState(let id, _, _), .waitForState(let id, _, _, _):
                 return id
             case .wait, .delay, .theme, .waitForLog, .waitForAction:
@@ -167,9 +171,9 @@ final class Preview {
         /// input as the UI thread takes it), so an operation on screen after it waits.
         var showsLater: Bool {
             switch self {
-            case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .wheel, .mouseBack, .key, .delay, .theme,
+            case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .hover, .wheel, .mouseBack, .key, .delay, .theme,
                  .waitForState, .waitForLog, .waitForAction: true
-            case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectState, .expectBrush, .expectAutomation: false
+            case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectState, .expectBrush, .expectAutomation, .expectToolTip: false
             }
         }
 
@@ -177,7 +181,7 @@ final class Preview {
         /// drag does both: it reads where the element is now, and its input reaches the screen later.
         var operatesOnScreen: Bool {
             switch self {
-            case .drag, .wheel, .mouseBack, .key:
+            case .drag, .hover, .wheel, .mouseBack, .key:
                 return true
             default:
                 break
@@ -483,6 +487,24 @@ final class Preview {
             case .drag(_, let fromX, let fromY, let toX, let toY):
                 worked = window.map { actionUIWinUIWindowSendDrag($0.pointer, view.pointer, fromX, fromY, toX, toY) } ?? false
                 what = "dragged from (\(fromX), \(fromY)) to (\(toX), \(toY)) in"
+            case .hover(_, let x, let y):
+                worked = window.map { actionUIWinUIWindowSendPointerMove($0.pointer, view.pointer, x, y) } ?? false
+                what = "moved the pointer to (\(x), \(y)) in"
+            case .expectToolTip(_, let expected):
+                guard let copy = actionUIWinUIElementCopyOpenToolTips(view.pointer) else {
+                    say("element \(viewID): \(WinUIError.last("reading the open tooltips"))")
+                    invocationsWorked = false
+                    continue
+                }
+                let shown = String(cString: copy)
+                actionUIWinUIFreeString(copy)
+                guard shown == (expected == "-" ? "" : expected) else {
+                    say("element \(viewID): the open tooltip is \"\(shown)\", not \"\(expected)\"")
+                    invocationsWorked = false
+                    continue
+                }
+                worked = true
+                what = "found the open tooltip \"\(shown)\" with"
             case .wheel(_, let x, let y, let notchesX, let notchesY):
                 worked = window.map { actionUIWinUIWindowSendWheel($0.pointer, view.pointer, x, y, notchesX, notchesY) } ?? false
                 what = "turned the wheel (\(notchesX), \(notchesY)) notches at (\(x), \(y)) in"
@@ -850,7 +872,7 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
 
     let arguments = CommandLine.arguments
 
-    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --delay MS | --wait-for-state ID KEY VALUE MS | --wait-for-log TEXT MS | --wait-for-action ACTION MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--close-key LETTER] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
+    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --hover ID X Y | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --expect-tooltip ID TEXT | --delay MS | --wait-for-state ID KEY VALUE MS | --wait-for-log TEXT MS | --wait-for-action ACTION MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--close-key LETTER] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
     guard arguments.count >= 3 else {
         print(usage)
         exit(64)
@@ -918,6 +940,13 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
                   let toX = Double(arguments[index + 4]), let toY = Double(arguments[index + 5]) {
             preview.invocations.append(.drag(viewID, fromX, fromY, toX, toY))
             index += 6
+        } else if option == "--hover", index + 3 < arguments.count, let viewID = Int(arguments[index + 1]),
+                  let x = Double(arguments[index + 2]), let y = Double(arguments[index + 3]) {
+            preview.invocations.append(.hover(viewID, x, y))
+            index += 4
+        } else if option == "--expect-tooltip", index + 2 < arguments.count, let viewID = Int(arguments[index + 1]) {
+            preview.invocations.append(.expectToolTip(viewID, arguments[index + 2]))
+            index += 3
         } else if option == "--wheel", index + 5 < arguments.count, let viewID = Int(arguments[index + 1]),
                   let x = Double(arguments[index + 2]), let y = Double(arguments[index + 3]),
                   let notchesX = Double(arguments[index + 4]), let notchesY = Double(arguments[index + 5]) {
