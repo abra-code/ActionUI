@@ -63,6 +63,18 @@ function serve(files) {
 }
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 
+test("the files of a JSON file's Diff are read from its folder", async () => {
+    const { Window } = await import("../src/ActionUI.js");
+    const json = JSON.stringify({ type: "Diff", id: 5, properties: { oldFile: "a.txt", newFile: "new/b.txt" } });
+    const requests = serve({ "ui/home.json": json, "ui/a.txt": "keep\nold\n", "ui/new/b.txt": "keep\nnew\n" });
+    const logger = makeLogger();
+    const window = (await Window.fromURL("ui/home.json", undefined, logger)).present(document.createElement("div"));
+    await settled();
+    assert.deepEqual(requests, ["ui/home.json", `${PAGE}ui/a.txt`, `${PAGE}ui/new/b.txt`]);
+    assert.deepEqual(drawn(window.rootNode), ["1|1||keep", "2||-|old", "|2|+|new"]);
+    assert.deepEqual(logger.messages.filter((entry) => entry.level === "warning"), []);
+});
+
 test("files are read from the page's server; the element waits for both", async () => {
     let release;
     const requests = serve({ "a.txt": "keep\nold\n", "b.txt": () => new Promise((resolve) => { release = () => resolve(new Response("keep\nnew\n")); }) });

@@ -4,8 +4,9 @@
 //     import "./actionui/add-ons/ActionUIDiff/ActionUIDiff.js";
 //
 //   oldText, newText    the two sides; a side with neither a text nor a file is empty.
-//   oldFile, newFile    a path read against the page and fetched from its server, UTF-8 and up to 4 MB, if the trust
-//                       policy allows it. The element says which file it cannot read. A side's text wins over its file.
+//   oldFile, newFile    a path from the folder of the JSON file, else read against the page, and fetched from the page's
+//                       server, UTF-8 and up to 4 MB, if the trust policy allows it. The element says which file it
+//                       cannot read. A side's text wins over its file.
 //   contextLines        unchanged lines kept around each change (3); the rest collapse to "N unchanged lines".
 //   maxRenderedLines    the lines drawn before a note says how many more there are (300).
 //

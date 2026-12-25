@@ -8,8 +8,9 @@
 //                 map, rendered through the Material Symbols web font.
 //   materialName  Material Symbol name → rendered directly via the font's
 //                 ligature (no lookup table needed on web).
-//   assetName / resourceName / filePath  → <img src> (resolved as a URL; an
-//                 absolute filePath only loads if reachable as a URL).
+//   assetName / resourceName / filePath  → <img src> (resolved as a URL: a
+//                 name against the page, a relative filePath from the folder
+//                 of its JSON file, Helpers/RelativePaths.js).
 // Scaling, as in SwiftUI: a raster image keeps its own size unless "resizable"
 //   is true. Resizable alone stretches it to fill its box (object-fit: fill);
 //   contentMode "fit"/"fill" keeps its aspect ratio (contain/cover) and has no
