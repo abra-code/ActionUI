@@ -1,5 +1,6 @@
 package com.abracode.actionui.Common
 
+import com.abracode.actionui.Views.AdaptiveView
 import com.abracode.actionui.Views.AsyncImage
 import com.abracode.actionui.Views.Button
 import com.abracode.actionui.Views.Canvas
@@ -77,6 +78,7 @@ object ActionUIRegistry {
         register("LazyHGrid", LazyHGrid)
         register("Grid", Grid)
         register("GeometryReader", GeometryReader)
+        register("AdaptiveView", AdaptiveView)
         register("Button", Button)
         register("Divider", Divider)
         register("Spacer", Spacer)

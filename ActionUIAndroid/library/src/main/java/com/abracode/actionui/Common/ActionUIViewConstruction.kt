@@ -60,6 +60,13 @@ interface ActionUIViewConstruction {
         get() = ActionUIValueType.NONE
 
     /**
+     * Whether the host can only read the value (an AdaptiveView's, the name of the layout shown). The Android
+     * analog of Swift's `valueIsReadOnly`.
+     */
+    val valueIsReadOnly: Boolean
+        get() = false
+
+    /**
      * Whether the element takes all the room it is offered, in width and height, as a List does. A stack then gives it
      * what its other children leave. For an add-on; the stacks know the built-in elements (StackFlexibility.kt).
      */

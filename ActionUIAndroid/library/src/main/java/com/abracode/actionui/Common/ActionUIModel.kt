@@ -551,6 +551,13 @@ object ActionUIModel {
         return viewModel
     }
 
+    /** Whether the element's value is only for reading ([ActionUIViewConstruction.valueIsReadOnly]), with a warning. */
+    private fun valueIsReadOnly(viewModel: ViewModel, viewID: Int): Boolean {
+        if (ActionUIRegistry.lookup(viewModel.elementType)?.valueIsReadOnly != true) return false
+        logger.log("Not setting the value of viewID $viewID: the value of ${viewModel.elementType} is read-only", LoggerLevel.warning)
+        return true
+    }
+
     /**
      * Returns the current value of the element [viewID] in [windowUUID], or null
      * if the element is unknown. [viewPartID] is accepted for parity with the
@@ -568,6 +575,7 @@ object ActionUIModel {
      */
     fun setElementValue(windowUUID: String = "", viewID: Int, viewPartID: Int = 0, value: Any) {
         val viewModel = viewModel(windowUUID, viewID) ?: return
+        if (valueIsReadOnly(viewModel, viewID)) return
         viewModel.mutationToken += 1
         viewModel.value = value
         endRefreshTargeting(windowUUID, viewID)
@@ -585,6 +593,7 @@ object ActionUIModel {
      */
     fun appendElementText(windowUUID: String = "", viewID: Int, text: String): Boolean {
         val viewModel = viewModel(windowUUID, viewID) ?: return false
+        if (valueIsReadOnly(viewModel, viewID)) return false
         val current = viewModel.value
         val newValue: String = when {
             current is String -> current + text
@@ -880,6 +889,7 @@ object ActionUIModel {
             propertyName == "frame" -> normalizingInfinity(json)
             else -> json
         }
+        viewModel.placement?.hostProperties?.add(propertyName)
         if (propertyName == COLLAPSED_KEY) windowModels[windowUUID]?.changesCollapsed = true
         viewModel.elementType.takeIf { it.isNotEmpty() }?.let(ActionUIRegistry::lookup)?.didSetProperty(propertyName, viewModel, logger)
         logger.log("Set property '$propertyName' for viewID: $viewID, windowUUID: $windowUUID", LoggerLevel.debug)

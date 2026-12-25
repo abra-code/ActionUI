@@ -189,6 +189,7 @@ private fun collectInlineDestinations(element: ActionUIElement, into: MutableMap
     }
     element.children?.forEach { collectInlineDestinations(it, into) }
     element.content?.let { collectInlineDestinations(it, into) }
+    element.layouts?.forEach { layout -> layout.content?.let { collectInlineDestinations(it, into) } }
 }
 
 /** The destination ids currently on the back stack, root-to-top (empty at root). */

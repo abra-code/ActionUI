@@ -5,7 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.abracode.actionui.Helpers.DISMISS_ACTION_KEYS
+import com.abracode.actionui.Helpers.PRESENTATION_FLAGS
+import com.abracode.actionui.Helpers.SHEET_VISIBLE_STATE_KEY
 import com.abracode.actionui.Helpers.isNavigationContainer
+import com.abracode.actionui.Helpers.stringProperty
 
 /**
  * Owns the runtime state for a single window: its root [element] and the pool of
@@ -69,6 +73,12 @@ class WindowModel(
      * removes that element's model.
      */
     private val loadedSubViewIDs: MutableMap<Int, Set<Int>> = mutableMapOf()
+
+    /**
+     * Whether an id is in several layouts of an AdaptiveView: a search of the tree for one then goes on after
+     * the first it finds.
+     */
+    private var hasElementsInSeveralPlaces = false
 
     /**
      * Whether [id] belongs to a subtree inserted at runtime (via [insertElement] /
@@ -143,6 +153,7 @@ class WindowModel(
         element = root
         viewModels.clear()
         loadedSubViewIDs.clear()
+        hasElementsInSeveralPlaces = false
         populateViewModels(root, into = viewModels, origin = origin)
         logger.log(
             "Loaded description for windowUUID: $windowUUID, element id: ${root.id}, " +
@@ -303,9 +314,14 @@ class WindowModel(
      * `isExpanded`) from the registered builder. Only elements with a positive
      * `id` register (see the in-body comment); the value/state API is only
      * meaningful for elements that carry a positive, unique id, as on the
-     * Apple side.
+     * Apple side. [path]: the layouts of AdaptiveViews that the element is in.
      */
-    private fun populateViewModels(element: ActionUIElement, into: MutableMap<Int, ViewModel>, origin: JSONContentOrigin? = null) {
+    private fun populateViewModels(
+        element: ActionUIElement,
+        into: MutableMap<Int, ViewModel>,
+        origin: JSONContentOrigin? = null,
+        path: LayoutPath = emptyList(),
+    ) {
         // Only positive ids register - Apple's documented contract ("non-zero
         // positive integer for runtime programmatic interaction"). Elements
         // without an id default to 0 and would all collide on one map key,
@@ -313,24 +329,11 @@ class WindowModel(
         // bind to the same ViewModel and read the last element's seeded value
         // (three id-less AsyncImages all loading the last one's url). Id-less
         // controls instead take their local-state fallback path.
-        if (element.id > 0) {
-            // Two elements of one ActionUI JSON with one id: both are drawn with one state.
-            if (into.containsKey(element.id)) {
-                logger.log("Duplicate id ${element.id} in window $windowUUID: its elements share one state", LoggerLevel.error)
-            }
-            val viewModel = ViewModel()
+        if (element.hasViewModel) {
+            val viewModel = makeViewModel(element)
             viewModel.origin = origin
-            viewModel.elementType = element.type
-            viewModel.authoredProperties = element.properties
-            val builder = ActionUIRegistry.lookup(element.type)
-            if (builder != null) {
-                if (builder.valueType != ActionUIValueType.NONE) {
-                    viewModel.value = builder.initialValue(element)
-                }
-                viewModel.states.putAll(builder.initialStates(element))
-                builder.didPopulate(viewModel, logger)
-            }
-            into[element.id] = viewModel
+            if (path.isNotEmpty()) viewModel.placement = LayoutPlacement(path)
+            register(viewModel, element.id, into)
         }
 
         // A `toolbar` on a navigation container is the deprecated spelling of
@@ -359,7 +362,162 @@ class WindowModel(
             )
         }
 
-        element.subElements().forEach { populateViewModels(it, into, origin) }
+        for (child in element.subElements(layouts = false)) populateViewModels(child, into, origin, path)
+        // The layouts of an AdaptiveView may have ids in common, so they are walked together.
+        if (!element.layouts.isNullOrEmpty()) {
+            for ((id, viewModel) in populateLayouts(element, origin, path)) register(viewModel, id, into)
+        }
+    }
+
+    private fun register(viewModel: ViewModel, id: Int, into: MutableMap<Int, ViewModel>) {
+        // Two elements of one ActionUI JSON with one id: both are drawn with one state.
+        if (into.containsKey(id)) {
+            logger.log("Duplicate id $id in window $windowUUID: its elements share one state", LoggerLevel.error)
+        }
+        into[id] = viewModel
+    }
+
+    /** A view model as the element's JSON starts it. */
+    private fun makeViewModel(element: ActionUIElement): ViewModel {
+        val viewModel = ViewModel()
+        viewModel.elementType = element.type
+        viewModel.authoredProperties = element.properties
+        val builder = ActionUIRegistry.lookup(element.type)
+        if (builder != null) {
+            if (builder.valueType != ActionUIValueType.NONE) {
+                viewModel.value = builder.initialValue(element)
+            }
+            viewModel.states.putAll(builder.initialStates(element))
+            builder.didPopulate(viewModel, logger)
+        }
+        return viewModel
+    }
+
+    // MARK: - The layouts of an AdaptiveView (Swift's LayoutPlacement.swift)
+
+    /** The view models of the elements in an AdaptiveView's layouts, one for each id. */
+    private fun populateLayouts(element: ActionUIElement, origin: JSONContentOrigin?, path: LayoutPath): Map<Int, ViewModel> {
+        val models = mutableMapOf<Int, ViewModel>()
+        element.layouts.orEmpty().forEachIndexed { index, layout ->
+            val content = layout.content ?: return@forEachIndexed
+            val layoutModels = mutableMapOf<Int, ViewModel>()
+            populateViewModels(content, into = layoutModels, origin = origin, path = path + LayoutStep(element.id, index))
+            for ((id, viewModel) in layoutModels) {
+                val first = models[id]
+                if (first == null) models[id] = viewModel else share(first, viewModel, id)
+            }
+        }
+        return models
+    }
+
+    /** [other] was made for the same id in a later layout: the first one stands for both. */
+    private fun share(viewModel: ViewModel, other: ViewModel, id: Int) {
+        if (!canShareValue(viewModel.elementType, other.elementType)) {
+            logger.log(
+                "Id $id in window $windowUUID is a ${viewModel.elementType} in one layout of an AdaptiveView and a " +
+                    "${other.elementType} in another: their values differ in kind, so they cannot share an id",
+                LoggerLevel.error,
+            )
+        }
+        viewModel.placement?.isShared = true
+        hasElementsInSeveralPlaces = true
+        // A state only one of them starts with.
+        for ((key, state) in other.states) if (key !in viewModel.states) viewModel.states[key] = state
+    }
+
+    /**
+     * Whether elements of the two types can be one element: a row of pictures in one layout and a column in
+     * another, a Table and a List. Not when both have a value, of different kinds.
+     */
+    private fun canShareValue(type: String, other: String): Boolean {
+        if (type == other) return true
+        val (one, two) = listOf(type, other).map { ActionUIRegistry.lookup(it)?.valueType ?: ActionUIValueType.NONE }
+        return one == two || one == ActionUIValueType.NONE || two == ActionUIValueType.NONE
+    }
+
+    /**
+     * Shows layout [index] of the AdaptiveView [element] from now on. False when it is shown already. It
+     * changes view models, so it is not for a composition; a layout pass may call it. An open sheet, cover or
+     * popover of an element that only the layout left has closes for good: [onDismiss] gets its dismiss action
+     * and the element's id.
+     */
+    internal fun useLayout(
+        index: Int,
+        element: ActionUIElement,
+        viewModel: ViewModel,
+        onDismiss: (actionID: String, viewID: Int) -> Unit = { _, _ -> },
+    ): Boolean {
+        val layout = element.layouts?.getOrNull(index) ?: return false
+        if (viewModel.layoutInUse == index) return false
+        closePresentations(element, viewModel, index, onDismiss)
+        layout.content?.let { place(it, viewModel.placement?.path.orEmpty() + LayoutStep(element.id, index)) }
+        viewModel.layoutInUse = index
+        viewModel.value = layout.name
+        logger.log("AdaptiveView ${element.id} in window $windowUUID shows layout '${layout.name}'", LoggerLevel.debug)
+        return true
+    }
+
+    /** Marks as closed what elements of the layout shown present, when layout [next] of [element] has no such element. */
+    private fun closePresentations(
+        element: ActionUIElement,
+        viewModel: ViewModel,
+        next: Int,
+        onDismiss: (actionID: String, viewID: Int) -> Unit,
+    ) {
+        val path = viewModel.placement?.path.orEmpty()
+        fun walk(index: Int?, scope: LayoutScope, visit: (ActionUIElement) -> Unit) {
+            val content = index?.let { element.layouts?.getOrNull(it)?.content } ?: return
+            fun visitAll(placed: PlacedElement) {
+                visit(placed.element)
+                placedChildren(placed, scope).forEach { visitAll(it.placed) }
+            }
+            visitAll(PlacedElement(content, path + LayoutStep(element.id, index)))
+        }
+        val open = mutableListOf<ActionUIElement>()
+        walk(viewModel.layoutInUse, LayoutScope.IN_USE) { one ->
+            val states = viewModels[one.id]?.states
+            if (states != null && PRESENTATION_FLAGS.any { states[it] == true }) open.add(one)
+        }
+        if (open.isEmpty()) return
+        val staying = mutableSetOf<Int>()
+        walk(next, LayoutScope.ALL) { staying.add(it.id) }
+        for (one in open) {
+            if (one.id in staying) continue
+            val states = viewModels.getValue(one.id).states
+            for (flag in PRESENTATION_FLAGS) {
+                if (states[flag] != true) continue
+                states[flag] = false
+                val isDeclared = if (flag == SHEET_VISIBLE_STATE_KEY) one.sheet != null else one.fullScreenCover != null
+                val actionID = DISMISS_ACTION_KEYS[flag]?.takeIf { isDeclared }?.let { one.properties?.stringProperty(it) }
+                if (actionID != null) onDismiss(actionID, one.id)
+            }
+        }
+    }
+
+    /** The layout with [element] in it is shown: the element and those below it get its properties. */
+    private fun place(element: ActionUIElement, path: LayoutPath) {
+        val viewModel = viewModels[element.id]
+        val placement = viewModel?.placement
+        if (placement != null && placement.path != path) {
+            placement.path = path
+            if (placement.isShared) describe(viewModel, placement, element)
+        }
+        for (child in placedChildren(PlacedElement(element, path), LayoutScope.IN_USE)) place(child.placed.element, child.placed.path)
+    }
+
+    /**
+     * The view model of an element in several layouts, brought to the JSON of the one now shown. What the host
+     * or the user changed stays: the value, the properties set, the rows and states.
+     */
+    private fun describe(viewModel: ViewModel, placement: LayoutPlacement, element: ActionUIElement) {
+        val fresh = makeViewModel(element)
+        val takesValue = placement.valueIsFromJSON || !canShareValue(viewModel.elementType, fresh.elementType)
+        if (element.type == "AdaptiveView") {
+            // It has other layouts here. The one with the name shown so far goes on.
+            viewModel.layoutInUse = element.layouts.orEmpty().indexOfFirst { it.name == viewModel.value }.takeIf { it >= 0 }
+        }
+        viewModel.redescribe(fresh, placement.dynamicSubviews[placement.path], takesValue)
+        if (takesValue) placement.valueIsFromJSON = true
     }
 
     // MARK: - Runtime structural mutations (insertElement / insertRow / removeElement)
@@ -384,22 +542,23 @@ class WindowModel(
         container: String,
         position: InsertPosition,
     ): Int {
-        val parent = locateElement(parentID) ?: throw InsertError.ParentNotFound(parentID)
-        if (!viewModels.containsKey(parentID)) throw InsertError.ParentNotFound(parentID)
-        val current = effectiveFlatContainer(parent, container).toMutableList()
-        val index = resolveFlatIndex(current, position, container)
+        val parents = locateElements(parentID)
+        if (parents.isEmpty() || !viewModels.containsKey(parentID)) throw InsertError.ParentNotFound(parentID)
+        val containers = parents.map { effectiveFlatContainer(it, container) }
+        val indices = insertionIndices(containers) { resolveFlatIndex(it, position, container) }
 
         val newIDs = collectAllElementIDs(newElement)
         val conflicts = newIDs.intersect(viewModels.keys)
         if (conflicts.isNotEmpty()) throw InsertError.IdConflict(conflicts.sorted())
 
-        current.add(index, newElement)
-        setDynamicContainer(parentID, container, current.toList())
+        parents.forEachIndexed { place, parent ->
+            setDynamicContainer(parent, container, containers[place].toMutableList().apply { add(indices[place], newElement) }.toList())
+        }
 
-        populateViewModels(newElement, into = viewModels)
+        populateViewModels(newElement, into = viewModels, path = parents.first().path)
         dynamicallyInsertedIDs.getOrPut(parentID) { mutableSetOf() }.addAll(newIDs)
         logger.log(
-            "Inserted element id ${newElement.id} into parent $parentID.$container at index $index",
+            "Inserted element id ${newElement.id} into parent $parentID.$container at index ${indices.first()}",
             LoggerLevel.debug,
         )
         return newElement.id
@@ -419,23 +578,24 @@ class WindowModel(
         if (position is InsertPosition.Before || position is InsertPosition.After) {
             throw InsertError.UnsupportedPositionForRowContainer(container)
         }
-        val parent = locateElement(parentID) ?: throw InsertError.ParentNotFound(parentID)
-        if (!viewModels.containsKey(parentID)) throw InsertError.ParentNotFound(parentID)
-        val current = effectiveRowsContainer(parent, container).map { it.toList() }.toMutableList()
-        val index = resolveRowIndex(current, position)
+        val parents = locateElements(parentID)
+        if (parents.isEmpty() || !viewModels.containsKey(parentID)) throw InsertError.ParentNotFound(parentID)
+        val containers = parents.map { effectiveRowsContainer(it) }
+        val indices = insertionIndices(containers) { resolveRowIndex(it, position) }
 
         val newIDs = mutableSetOf<Int>()
         for (cell in cells) newIDs.addAll(collectAllElementIDs(cell))
         val conflicts = newIDs.intersect(viewModels.keys)
         if (conflicts.isNotEmpty()) throw InsertError.IdConflict(conflicts.sorted())
 
-        current.add(index, cells.toList())
-        setDynamicContainer(parentID, container, current.map { it.toList() })
+        parents.forEachIndexed { place, parent ->
+            setDynamicContainer(parent, container, containers[place].toMutableList().apply { add(indices[place], cells.toList()) }.toList())
+        }
 
-        for (cell in cells) populateViewModels(cell, into = viewModels)
+        for (cell in cells) populateViewModels(cell, into = viewModels, path = parents.first().path)
         dynamicallyInsertedIDs.getOrPut(parentID) { mutableSetOf() }.addAll(newIDs)
         logger.log(
-            "Inserted row of ${cells.size} cells into parent $parentID.$container at row $index",
+            "Inserted row of ${cells.size} cells into parent $parentID.$container at row ${indices.first()}",
             LoggerLevel.debug,
         )
         return cells.map { it.id }
@@ -452,77 +612,132 @@ class WindowModel(
     fun removeElement(viewID: Int) {
         if (viewID == element?.id) throw InsertError.RootRemovalForbidden(viewID)
         if (!viewModels.containsKey(viewID)) throw InsertError.ViewNotFound(viewID)
-        val location = locateParent(viewID) ?: throw InsertError.ViewNotFound(viewID)
-        if (!viewModels.containsKey(location.parentID)) throw InsertError.ParentNotFound(location.parentID)
-
-        when (location.shape) {
-            ContainerShape.FLAT -> {
-                val current = effectiveFlatContainer(location.parent, location.container).toMutableList()
-                val idx = current.indexOfFirst { it.id == viewID }
-                if (idx >= 0) {
-                    current.removeAt(idx)
-                    setDynamicContainer(location.parentID, location.container, current.toList())
-                }
-            }
-            ContainerShape.ROWS -> {
-                val current = effectiveRowsContainer(location.parent, location.container)
-                    .map { it.toMutableList() }.toMutableList()
-                val r = location.rowIndex
-                val c = location.colIndex
-                if (r != null && c != null && r < current.size && c < current[r].size && current[r][c].id == viewID) {
-                    current[r].removeAt(c)
-                    setDynamicContainer(location.parentID, location.container, current.map { it.toList() })
-                }
-            }
+        // From every layout it is in, or not at all.
+        val locations = locateParents(viewID)
+        if (locations.isEmpty()) throw InsertError.ViewNotFound(viewID)
+        for (location in locations) {
+            val parentID = location.parent.element.id
+            if (!viewModels.containsKey(parentID)) throw InsertError.ParentNotFound(parentID)
         }
+
+        // The subtree as it is now, not as loaded: elements inserted inside it go with it, and an
+        // element removed from it earlier may have had its id reused elsewhere, which must stay.
+        val descendantIDs = mutableSetOf<Int>()
+        for (location in locations) descendantIDs += collectEffectiveElementIDs(location.removed)
+        for (location in locations) removeChild(viewID, location)
+        // An element of the subtree that another layout has elsewhere stays.
+        if (hasElementsInSeveralPlaces) element?.let { descendantIDs -= collectEffectiveElementIDs(PlacedElement(it, emptyList())) }
 
         // A LoadableView inside the removed subtree takes the content it loaded along,
         // and its ownership record goes too, as on Apple: a record left behind would let
         // a later LoadableView with the same id remove models that now belong to others.
-        // The subtree as it is now, not as loaded: elements inserted inside it go with it, and an
-        // element removed from it earlier may have had its id reused elsewhere, which must stay.
-        val descendantIDs = collectEffectiveElementIDs(location.removedElement).toMutableSet()
         for (id in descendantIDs.toList()) descendantIDs += collectAndRemoveSubViewIDs(id)
         for (id in descendantIDs) viewModels.remove(id)
         transitionPlayedIDs.removeAll(descendantIDs)
-        dynamicallyInsertedIDs[location.parentID]?.removeAll(descendantIDs)
-        if (dynamicallyInsertedIDs[location.parentID]?.isEmpty() == true) {
-            dynamicallyInsertedIDs.remove(location.parentID)
+        for (location in locations) {
+            val parentID = location.parent.element.id
+            dynamicallyInsertedIDs[parentID]?.removeAll(descendantIDs)
+            if (dynamicallyInsertedIDs[parentID]?.isEmpty() == true) dynamicallyInsertedIDs.remove(parentID)
         }
         for (id in descendantIDs) dynamicallyInsertedIDs.remove(id)
         logger.log(
-            "Removed element id $viewID from parent ${location.parentID}.${location.container}; " +
+            "Removed element id $viewID from parent ${locations.first().parent.element.id}.${locations.first().container}; " +
                 "cleaned ${descendantIDs.size} view model(s)",
             LoggerLevel.debug,
         )
     }
 
-    // MARK: - Effective-tree helpers
-
-    /** Writes a container override into the parent's [ViewModel.dynamicSubviews]. */
-    private fun setDynamicContainer(parentID: Int, container: String, value: Any) {
-        viewModels[parentID]?.dynamicSubviews?.put(container, value)
+    private fun removeChild(viewID: Int, location: ParentLocation) {
+        when (location.shape) {
+            ContainerShape.FLAT -> {
+                val current = effectiveFlatContainer(location.parent, location.container)
+                setDynamicContainer(location.parent, location.container, current.filterNot { it.id == viewID })
+            }
+            ContainerShape.ROWS -> {
+                val current = effectiveRowsContainer(location.parent)
+                setDynamicContainer(location.parent, location.container, current.map { row -> row.filterNot { it.id == viewID } })
+            }
+        }
     }
 
     /**
-     * The live contents of a flat [container] of [parent]: the
-     * [ViewModel.dynamicSubviews] override if present, else the authored field.
+     * Where to insert in each of a parent's places, whose containers are [containers]: the index [resolve]
+     * finds, or the end where the position means nothing (a sibling only another layout has). Throws when it
+     * means nothing in all of them, as for the place shown.
      */
-    private fun effectiveFlatContainer(parent: ActionUIElement, container: String): List<ActionUIElement> {
+    private fun <T> insertionIndices(containers: List<List<T>>, resolve: (List<T>) -> Int): List<Int> {
+        val results = containers.map { runCatching { resolve(it) } }
+        if (results.none { it.isSuccess }) throw results.first().exceptionOrNull()!!
+        return results.mapIndexed { place, result -> result.getOrElse { containers[place].size } }
+    }
+
+    // MARK: - Effective-tree helpers
+
+    /** An element in the tree, and the layouts of AdaptiveViews it is in there. */
+    private data class PlacedElement(val element: ActionUIElement, val path: LayoutPath)
+
+    /** A child as it is found in its parent. [shape] null: it cannot be removed from there. */
+    private data class PlacedChild(val placed: PlacedElement, val container: String, val shape: ContainerShape?)
+
+    /** Which layouts of an AdaptiveView a walk of the tree goes into. */
+    private enum class LayoutScope { ALL, IN_USE }
+
+    /** The runtime structural mutations of an element ([ViewModel.dynamicSubviews]) in one of its places. */
+    private fun dynamicSubviews(parent: PlacedElement): Map<String, Any>? {
+        val viewModel = viewModels[parent.element.id] ?: return null
+        val placement = viewModel.placement
+        return if (placement?.isShared == true) placement.dynamicSubviews[parent.path] else viewModel.dynamicSubviews
+    }
+
+    /** Writes a container override of [parent], and into its [ViewModel.dynamicSubviews] for the place shown. */
+    private fun setDynamicContainer(parent: PlacedElement, container: String, value: Any) {
+        val viewModel = viewModels[parent.element.id] ?: return
+        val placement = viewModel.placement
+        if (placement?.isShared == true) {
+            placement.dynamicSubviews[parent.path] = placement.dynamicSubviews[parent.path].orEmpty() + (container to value)
+            // The view model describes one of the places, the one shown.
+            if (placement.path != parent.path) return
+        }
+        viewModel.dynamicSubviews[container] = value
+    }
+
+    /**
+     * The live contents of a flat [container] of [parent]: the runtime override if present, else the
+     * authored field.
+     */
+    private fun effectiveFlatContainer(parent: PlacedElement, container: String): List<ActionUIElement> {
         @Suppress("UNCHECKED_CAST")
-        (viewModels[parent.id]?.dynamicSubviews?.get(container) as? List<ActionUIElement>)?.let { return it }
+        (dynamicSubviews(parent)?.get(container) as? List<ActionUIElement>)?.let { return it }
         return when (container) {
-            "children" -> parent.children.orEmpty()
-            "destinations" -> parent.destinations.orEmpty()
+            "children" -> parent.element.children.orEmpty()
+            "destinations" -> parent.element.destinations.orEmpty()
             else -> emptyList()
         }
     }
 
     /** The live `rows` contents of [parent]: the override if present, else authored. */
-    private fun effectiveRowsContainer(parent: ActionUIElement, container: String): List<List<ActionUIElement>> {
+    private fun effectiveRowsContainer(parent: PlacedElement): List<List<ActionUIElement>> {
         @Suppress("UNCHECKED_CAST")
-        (viewModels[parent.id]?.dynamicSubviews?.get(container) as? List<List<ActionUIElement>>)?.let { return it }
-        return parent.rows.orEmpty()
+        (dynamicSubviews(parent)?.get("rows") as? List<List<ActionUIElement>>)?.let { return it }
+        return parent.element.rows.orEmpty()
+    }
+
+    /** The element's children in the effective tree, and of the layouts in [scope] for an AdaptiveView. */
+    private fun placedChildren(parent: PlacedElement, scope: LayoutScope): List<PlacedChild> = buildList {
+        fun add(child: ActionUIElement, container: String, shape: ContainerShape?) =
+            add(PlacedChild(PlacedElement(child, parent.path), container, shape))
+        for (container in listOf("children", "destinations")) {
+            for (child in effectiveFlatContainer(parent, container)) add(child, container, ContainerShape.FLAT)
+        }
+        for (row in effectiveRowsContainer(parent)) for (child in row) add(child, "rows", ContainerShape.ROWS)
+        for (child in nonInsertableSubElements(parent.element)) add(child, "", null)
+        val shown = viewModels[parent.element.id]?.layoutInUse
+        parent.element.layouts.orEmpty().forEachIndexed { index, layout ->
+            val content = layout.content
+            if (content != null && (scope == LayoutScope.ALL || shown == index)) {
+                add(PlacedChild(PlacedElement(content, parent.path + LayoutStep(parent.element.id, index)), "layouts", null))
+            }
+        }
     }
 
     private fun resolveFlatIndex(arr: List<ActionUIElement>, position: InsertPosition, container: String): Int =
@@ -568,7 +783,7 @@ class WindowModel(
      * `WindowModel.subtreeIDs(of:)`.
      */
     internal fun subtreeIDs(viewID: Int): Set<Int>? =
-        locateElement(viewID)?.let { collectAllElementIDs(it) }
+        locateElements(viewID).takeIf { it.isNotEmpty() }?.flatMapTo(mutableSetOf()) { collectAllElementIDs(it.element) }
 
     /**
      * Every positive element id within [element]'s subtree (itself + descendants
@@ -578,7 +793,7 @@ class WindowModel(
     private fun collectAllElementIDs(element: ActionUIElement): Set<Int> {
         val ids = mutableSetOf<Int>()
         fun walk(e: ActionUIElement) {
-            if (e.id > 0) ids.add(e.id)
+            if (e.hasViewModel) ids.add(e.id)
             e.subElements().forEach { walk(it) }
         }
         walk(element)
@@ -586,20 +801,17 @@ class WindowModel(
     }
 
     /**
-     * Every positive element id within [element]'s subtree in the effective tree (each
-     * container's override, else the authored one): the subtree as it is on screen now. Used for
+     * The ids of the elements with a view model within [placed]'s subtree in the effective tree (each
+     * container's override, else the authored one), the subtree as it is now, in every layout. Used for
      * cascade cleanup on removal. Mirrors Swift's `collectEffectiveElementIDs(in:)`.
      */
-    private fun collectEffectiveElementIDs(element: ActionUIElement): Set<Int> {
+    private fun collectEffectiveElementIDs(placed: PlacedElement): Set<Int> {
         val ids = mutableSetOf<Int>()
-        fun walk(e: ActionUIElement) {
-            if (e.id > 0) ids.add(e.id)
-            effectiveFlatContainer(e, "children").forEach { walk(it) }
-            effectiveFlatContainer(e, "destinations").forEach { walk(it) }
-            effectiveRowsContainer(e, "rows").forEach { row -> row.forEach { walk(it) } }
-            nonInsertableSubElements(e).forEach { walk(it) }
+        fun walk(p: PlacedElement) {
+            if (p.element.hasViewModel) ids.add(p.element.id)
+            for (child in placedChildren(p, LayoutScope.ALL)) walk(child.placed)
         }
-        walk(element)
+        walk(placed)
         return ids
     }
 
@@ -628,70 +840,62 @@ class WindowModel(
         e.safeAreaInset?.let { add(it) }
     }
 
-    /** Finds an element by id in the effective tree (override-aware), or null. */
-    private fun locateElement(id: Int): ActionUIElement? {
-        val root = element ?: return null
-        return locateElementHelper(root, id)
-    }
-
-    private fun locateElementHelper(element: ActionUIElement, id: Int): ActionUIElement? {
-        if (element.id == id) return element
-        for (child in effectiveFlatContainer(element, "children")) {
-            locateElementHelper(child, id)?.let { return it }
+    /**
+     * Every place of the element with [id] in the effective tree: one, unless several layouts of an
+     * AdaptiveView have it. The place its view model describes, the one shown, comes first.
+     */
+    private fun locateElements(id: Int): List<PlacedElement> {
+        val root = element ?: return emptyList()
+        val places = mutableListOf<PlacedElement>()
+        // True to stop.
+        fun walk(placed: PlacedElement): Boolean {
+            if (placed.element.id == id) {
+                places.add(placed)
+                return !hasElementsInSeveralPlaces
+            }
+            return placedChildren(placed, LayoutScope.ALL).any { walk(it.placed) }
         }
-        for (child in effectiveFlatContainer(element, "destinations")) {
-            locateElementHelper(child, id)?.let { return it }
-        }
-        for (row in effectiveRowsContainer(element, "rows")) {
-            for (child in row) locateElementHelper(child, id)?.let { return it }
-        }
-        for (child in nonInsertableSubElements(element)) {
-            locateElementHelper(child, id)?.let { return it }
-        }
-        return null
+        walk(PlacedElement(root, emptyList()))
+        return shownFirst(places, id) { it.path }
     }
 
     /** Where a child lives in the effective tree: its owning flat / rows container. */
     private data class ParentLocation(
-        val parent: ActionUIElement,
-        val parentID: Int,
+        val parent: PlacedElement,
         val container: String,
         val shape: ContainerShape,
-        val rowIndex: Int?,
-        val colIndex: Int?,
-        val removedElement: ActionUIElement,
+        val removed: PlacedElement,
     )
 
-    private fun locateParent(childID: Int): ParentLocation? {
-        val root = element ?: return null
-        return locateParentHelper(root, childID)
+    /**
+     * The parent of the element with [id] in each of its places, the one shown first. Empty when it is not in
+     * the tree, or when it cannot be removed from one of them (a single-element or toolbar member).
+     */
+    private fun locateParents(id: Int): List<ParentLocation> {
+        val root = element ?: return emptyList()
+        val locations = mutableListOf<ParentLocation>()
+        var isFixed = false
+        // True to stop.
+        fun walk(parent: PlacedElement): Boolean {
+            val children = placedChildren(parent, LayoutScope.ALL)
+            val child = children.firstOrNull { it.placed.element.id == id }
+            if (child != null) {
+                if (child.shape == null) {
+                    isFixed = true
+                    return true
+                }
+                locations.add(ParentLocation(parent, child.container, child.shape, child.placed))
+                if (!hasElementsInSeveralPlaces) return true
+            }
+            return children.any { it.placed.element.id != id && walk(it.placed) }
+        }
+        walk(PlacedElement(root, emptyList()))
+        return if (isFixed) emptyList() else shownFirst(locations, id) { it.removed.path }
     }
 
-    private fun locateParentHelper(element: ActionUIElement, childID: Int): ParentLocation? {
-        for (container in listOf("children", "destinations")) {
-            val list = effectiveFlatContainer(element, container)
-            list.firstOrNull { it.id == childID }?.let {
-                return ParentLocation(element, element.id, container, ContainerShape.FLAT, null, null, it)
-            }
-            for (child in list) locateParentHelper(child, childID)?.let { return it }
-        }
-        val rows = effectiveRowsContainer(element, "rows")
-        for (r in rows.indices) {
-            for (c in rows[r].indices) {
-                if (rows[r][c].id == childID) {
-                    return ParentLocation(element, element.id, "rows", ContainerShape.ROWS, r, c, rows[r][c])
-                }
-            }
-        }
-        for (row in rows) {
-            for (child in row) locateParentHelper(child, childID)?.let { return it }
-        }
-        for (child in nonInsertableSubElements(element)) {
-            // A single-element / toolbar member is not removable via removeElement.
-            if (child.id == childID) return null
-            locateParentHelper(child, childID)?.let { return it }
-        }
-        return null
+    private fun <Place> shownFirst(places: List<Place>, id: Int, path: (Place) -> LayoutPath): List<Place> {
+        val shown = viewModels[id]?.placement?.path ?: return places
+        return places.sortedByDescending { path(it) == shown }
     }
 }
 

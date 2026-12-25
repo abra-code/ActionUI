@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -72,7 +74,11 @@ import com.abracode.actionui.Common.ViewModel
  */
 @Composable
 fun ElementModalsHost(root: ActionUIElement) {
-    val carriers = remember(root) { collectModalCarriers(root) }
+    val windowModel = LocalWindowModel.current
+    // Again when an AdaptiveView shows another layout.
+    val carriers by remember(root, windowModel) {
+        derivedStateOf { collectModalCarriers(root) { windowModel?.viewModels?.get(it.id)?.layoutInUse } }
+    }
     if (carriers.isEmpty()) return
     // A less-trusted window JSON (from a server, or from a file outside the app's
     // resources) presents no sheet or cover of its own over the window.
@@ -85,7 +91,8 @@ fun ElementModalsHost(root: ActionUIElement) {
         }
         return
     }
-    carriers.forEach { ElementModal(it) }
+    // By id: a carrier in two layouts of an AdaptiveView is one, and its open sheet stays open.
+    carriers.forEach { carrier -> key(carrier.id) { ElementModal(carrier) } }
 }
 
 /** The `states` key gating an element-level sheet; Apple's `SheetHelper.swift` key. */
@@ -94,16 +101,29 @@ const val SHEET_VISIBLE_STATE_KEY = "sheetVisible"
 /** The `states` key gating an element-level full-screen cover (Apple parity). */
 const val FULL_SCREEN_COVER_VISIBLE_STATE_KEY = "fullScreenCoverVisible"
 
+/** The property with the action of a dismissal, by the `states` key. A popover has none. */
+internal val DISMISS_ACTION_KEYS = mapOf(
+    SHEET_VISIBLE_STATE_KEY to "sheetOnDismissActionID",
+    FULL_SCREEN_COVER_VISIBLE_STATE_KEY to "fullScreenCoverOnDismissActionID",
+)
+
 /**
  * Walks the JSON and returns every element carrying a `sheet` or
  * `fullScreenCover` subview, in tree order. Traverses [subElements], so modal
  * content is itself walked (a sheet may open from inside a sheet) while
- * `template` stays excluded by design.
+ * `template` stays excluded by design. Of an AdaptiveView, only the layout in use counts, by its place,
+ * which [layoutInUse] tells.
  */
-internal fun collectModalCarriers(root: ActionUIElement): List<ActionUIElement> = buildList {
+internal fun collectModalCarriers(
+    root: ActionUIElement,
+    layoutInUse: (ActionUIElement) -> Int? = { null },
+): List<ActionUIElement> = buildList {
     fun walk(element: ActionUIElement) {
         if (element.sheet != null || element.fullScreenCover != null) add(element)
-        element.subElements().forEach { walk(it) }
+        element.subElements(layouts = false).forEach { walk(it) }
+        if (!element.layouts.isNullOrEmpty()) {
+            layoutInUse(element)?.let { element.layouts.getOrNull(it)?.content }?.let { walk(it) }
+        }
     }
     walk(root)
 }
@@ -136,7 +156,7 @@ internal fun ElementModalContent(element: ActionUIElement, carrierModel: ViewMod
 
     element.sheet?.let { sheetElement ->
         val visible = carrierModel.states[SHEET_VISIBLE_STATE_KEY] as? Boolean ?: false
-        FireOnDismiss(visible, element, "sheetOnDismissActionID", row)
+        FireOnDismiss(visible, element, SHEET_VISIBLE_STATE_KEY, row)
         if (visible) {
             // Open at the content's height: a short sheet stays short, and a long one is not cut at half height.
             ModalBottomSheet(
@@ -152,7 +172,7 @@ internal fun ElementModalContent(element: ActionUIElement, carrierModel: ViewMod
 
     element.fullScreenCover?.let { coverElement ->
         val visible = carrierModel.states[FULL_SCREEN_COVER_VISIBLE_STATE_KEY] as? Boolean ?: false
-        FireOnDismiss(visible, element, "fullScreenCoverOnDismissActionID", row)
+        FireOnDismiss(visible, element, FULL_SCREEN_COVER_VISIBLE_STATE_KEY, row)
         if (visible) {
             Dialog(
                 onDismissRequest = { carrierModel.states[FULL_SCREEN_COVER_VISIBLE_STATE_KEY] = false },
@@ -173,10 +193,12 @@ internal fun ElementModalContent(element: ActionUIElement, carrierModel: ViewMod
  * Watching the transition (rather than hooking only `onDismissRequest`) makes a
  * host-side `setElementState(..., false)` report too, like SwiftUI `onDismiss`.
  * In a template row it names the container and the row, as the row's actionID does.
+ * A sheet that closes because an AdaptiveView leaves its layout is gone from here before that:
+ * [com.abracode.actionui.Common.WindowModel.useLayout] reports it.
  */
 @Composable
-private fun FireOnDismiss(visible: Boolean, element: ActionUIElement, propertyKey: String, row: TemplateContext?) {
-    val actionID = element.properties?.stringProperty(propertyKey)
+private fun FireOnDismiss(visible: Boolean, element: ActionUIElement, stateKey: String, row: TemplateContext?) {
+    val actionID = element.properties?.stringProperty(DISMISS_ACTION_KEYS.getValue(stateKey))
     val dispatch = rememberActionDispatch()
     var wasVisible by remember { mutableStateOf(visible) }
     LaunchedEffect(visible) {

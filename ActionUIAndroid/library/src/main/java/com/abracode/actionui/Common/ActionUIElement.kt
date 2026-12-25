@@ -79,6 +79,9 @@ import kotlinx.serialization.json.JsonObject
  *     above it ([overlay]) - never affecting its layout size. Registered (in
  *     [subElements]) so decoration content (e.g. a badge `Button`) gets
  *     [ViewModel]s and is host-addressable.
+ *   * [layouts] - an `AdaptiveView`'s arrangements, each with a view ([AdaptiveLayout]).
+ *     Registered (in [subElements]); the same id in two of them is one element, with one
+ *     [ViewModel].
  *
  * Any traversal of the element tree (id registration, etc.) should iterate
  * [subElements] so it automatically covers every named container as more are
@@ -119,6 +122,8 @@ interface ActionUIElementBase {
     val safeAreaInset: ActionUIElement?
     // label: a Menu's trigger view, shown instead of its title (SwiftUI `Menu { } label: { }`).
     val label: ActionUIElement?
+    // layouts: the arrangements an AdaptiveView chooses from by its size.
+    val layouts: List<AdaptiveLayout>?
 }
 
 @Serializable
@@ -145,8 +150,17 @@ data class ActionUIElement(
     override val contextMenuPreview: ActionUIElement? = null,
     override val swipeActions: List<ActionUIElement>? = null,
     override val safeAreaInset: ActionUIElement? = null,
-    override val label: ActionUIElement? = null
+    override val label: ActionUIElement? = null,
+    @Serializable(with = AdaptiveLayoutsSerializer::class)
+    override val layouts: List<AdaptiveLayout>? = null
 ) : ActionUIElementBase
+
+/**
+ * Whether the element gets a [ViewModel] when its window loads. Only a positive id can be read and set by the
+ * host; an AdaptiveView needs its view model in any case, for the layout it shows.
+ */
+internal val ActionUIElement.hasViewModel: Boolean
+    get() = id > 0 || (id < 0 && type == "AdaptiveView")
 
 /**
  * This element with every contained element that has no `type` left out, at any depth: from the
@@ -207,6 +221,11 @@ fun ActionUIElement.droppingUntypedElements(logger: ActionUILogger?): ActionUIEl
         swipeActions = list(swipeActions),
         safeAreaInset = one(safeAreaInset),
         label = one(label),
+        // Only an AdaptiveView's: an add-on's element may have a key of that name too.
+        layouts = layouts?.takeIf { type == "AdaptiveView" }?.map { layout ->
+            layout.logIssues(logger)
+            layout.copy(content = one(layout.content))
+        },
     )
 }
 
@@ -226,7 +245,10 @@ internal const val SKIPPED_UNTYPED_ELEMENT =
  * without change. The [template] container is intentionally **not** included:
  * its instances are rendered per row and never registered in the window pool.
  */
-fun ActionUIElement.subElements(): List<ActionUIElement> = buildList {
+fun ActionUIElement.subElements(): List<ActionUIElement> = subElements(layouts = true)
+
+/** [subElements], and whether with the views in an AdaptiveView's layouts. */
+internal fun ActionUIElement.subElements(layouts: Boolean): List<ActionUIElement> = buildList {
     children?.let { addAll(it) }
     content?.let { add(it) }
     destination?.let { add(it) }
@@ -246,4 +268,5 @@ fun ActionUIElement.subElements(): List<ActionUIElement> = buildList {
     swipeActions?.let { addAll(it) }
     safeAreaInset?.let { add(it) }
     label?.let { add(it) }
+    if (layouts) this@subElements.layouts?.forEach { layout -> layout.content?.let { add(it) } }
 }

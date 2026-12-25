@@ -81,7 +81,38 @@ class ViewModel {
      * Compose snapshot state so reads inside composition subscribe and host-side
      * writes through [ActionUIModel.setElementValue] trigger recomposition.
      */
-    var value: Any? by mutableStateOf(null)
+    var value: Any?
+        get() = storedValue
+        set(newValue) {
+            storedValue = newValue
+            placement?.valueIsFromJSON = false
+        }
+
+    private var storedValue: Any? by mutableStateOf(null)
+
+    /** For an element in an AdaptiveView's layouts (see [LayoutPlacement]). */
+    internal var placement: LayoutPlacement? = null
+
+    /**
+     * An AdaptiveView's: the layout it shows, by its place in `layouts`; null before the first size.
+     * Set by [WindowModel.useLayout], with the value.
+     */
+    internal var layoutInUse: Int? by mutableStateOf(null)
+
+    /**
+     * Describes the element as another layout of an AdaptiveView has it ([WindowModel.useLayout]), [fresh]
+     * being a view model as that layout's JSON starts it. The host's properties, the states and the rows stay.
+     */
+    internal fun redescribe(fresh: ViewModel, dynamicSubviews: Map<String, Any>?, takingValue: Boolean) {
+        elementType = fresh.elementType
+        authoredProperties = fresh.authoredProperties
+        val hostProperties = placement?.hostProperties.orEmpty()
+        propertyOverrides.keys.retainAll { it in hostProperties }
+        for ((name, override) in fresh.propertyOverrides) if (name !in hostProperties) propertyOverrides[name] = override
+        this.dynamicSubviews.clear()
+        dynamicSubviews?.let { this.dynamicSubviews.putAll(it) }
+        if (takingValue) storedValue = fresh.value
+    }
 
     /**
      * View-specific state keyed by name (e.g. a future ProgressView's

@@ -37,7 +37,7 @@ internal val LocalRowCarrier = staticCompositionLocalOf<RowCarrier?> { null }
 
 private class RowCarrierHolder(val model: ViewModel, var row: List<String>)
 
-private val PRESENTATION_FLAGS = listOf(SHEET_VISIBLE_STATE_KEY, FULL_SCREEN_COVER_VISIBLE_STATE_KEY, POPOVER_VISIBLE_STATE_KEY)
+internal val PRESENTATION_FLAGS = listOf(SHEET_VISIBLE_STATE_KEY, FULL_SCREEN_COVER_VISIBLE_STATE_KEY, POPOVER_VISIBLE_STATE_KEY)
 
 /** Whether [element] carries a sheet, full-screen cover or popover. */
 internal fun ActionUIElement.carriesModal(): Boolean = sheet != null || fullScreenCover != null || popover != null

@@ -44,3 +44,4 @@ ACTIONUI_FORMAT_RECORD=1 swift test --filter LinkParityTests
 `adaptive-layout-cases.json` holds an AdaptiveView's `layouts` and, for each size, the name of the layout it must show. Written by hand: nothing is recorded.
 
 - Apple, Linux and Windows (the choice is in Core): `ActionUITests/Core/AdaptiveLayoutTests.swift`.
+- Android: `ActionUIAndroid/library/src/test/java/com/abracode/actionui/Common/AdaptiveLayoutTest.kt`.

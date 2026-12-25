@@ -229,7 +229,7 @@ private fun JsonObject?.string(key: String): String? = (this?.get(key) as? JsonP
 /** Views that take all the room they are offered, in width and height. */
 private val EXPANDS_BOTH = setOf(
     "Color", "Rectangle", "RoundedRectangle", "Circle", "Ellipse", "Capsule", "ShapeView",
-    "Canvas", "Chart", "GeometryReader", "List", "Table", "Form", "Map", "WebView", "VideoPlayer",
+    "Canvas", "Chart", "GeometryReader", "AdaptiveView", "List", "Table", "Form", "Map", "WebView", "VideoPlayer",
     "TextEditor", "TabView", "NavigationStack", "NavigationSplitView",
 )
 

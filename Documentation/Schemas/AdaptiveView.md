@@ -2,7 +2,9 @@
 
 JSON schema and usage documentation for `AdaptiveView`.
 
-Drawn on Apple platforms and Linux. The other platforms do not draw it yet.
+Drawn on Apple platforms, Linux and Android. The other platforms do not draw it yet.
+
+On Android, turning the phone restarts the activity. A window shown with `ActionUI.Render` then starts anew, without what was typed in it, unless the activity handles the change itself (`android:configChanges`) or the app keeps an `ActionUI.LoadedWindow`.
 
 ```jsonc
 // Sources/Views/AdaptiveView.swift
