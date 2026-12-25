@@ -7,13 +7,18 @@
    as nothing along a scroll axis, so two of them share the space (StackLayout.Item.compressible),
    and asked for its ideal size it asks for its content's;
  - along a scroll axis the content has its own size, at the start (top, leading); across, it is
-   offered the ScrollView's size and placed in it as in any box (centered).
+   offered the ScrollView's size and placed in it as in any box (centered);
+ - one that scrolls horizontally can be made less tall in a stack when its content can (a row of
+   pictures that scale to fit), as SwiftUI offers the content the height there is.
  showsIndicators false keeps scrolling without scroll bars. WinUI shows its scroll bars only while
  the pointer is over the view, as macOS and libadwaita draw overlay scrollers.
 
  A ScrollViewReader around it scrolls it to an element (ScrollViewReader+WinUI.swift).
 
- Not yet: onRefreshActionID (pull to refresh, which desktops do not have).
+ Not yet: onRefreshActionID (pull to refresh, which desktops do not have); one that scrolls vertically
+ made narrower than its content's ideal width by a row around it; the smallest height of a horizontal
+ one's content (the ScrollViewer answers no more than it is offered, so a column with too little room
+ makes it less tall than, say, a caption under a picture, which is then cut).
 */
 
 import CWinUI
@@ -37,9 +42,16 @@ extension ScrollView: ActionUIWinUIRenderer {
     }
 
     /// Along its scroll axes a stack can make it smaller than its content, down to its padding and
-    /// its frame's minimum.
+    /// its frame's minimum. One that scrolls horizontally also less tall, when its content can be: the
+    /// content's node marks this one dirty when that changes (a picture that finished loading).
     static func compression(_ node: RenderNode) -> Expansion {
-        scrollAxes(Props(node.properties).axis)
+        let axis = Props(node.properties).axis
+        var compression = scrollAxes(axis)
+        if axis == .horizontal, let content = node.orderedChildren.first, !content.takesNoPlace,
+           content.compression.contains(.vertical) {
+            compression.insert(.vertical)
+        }
+        return compression
     }
 
     static func expansion(_ node: RenderNode) -> Expansion {

@@ -17,7 +17,9 @@
  - A row whose data changes is made again; rows added at the end are added, rows removed from the end
    removed: the same keeping as the eager template form (TemplateRows), by index.
  - The stack expands across its axis only and cannot be made smaller (LazyStacks.isLazy): the rows
-   made at a moment do not decide its layout.
+   made at a moment do not decide its layout. The exception is a LazyHStack whose rows can be made
+   less tall (pictures that scale to fit): it can be too, as in SwiftUI, from the first such row on
+   (fitsHeight).
 */
 
 import CWinUI
@@ -62,6 +64,17 @@ final class LazyRows: RepeaterSource {
     private var spacing = -1.0
     /// The rows made: each one's index, instance and cell.
     private(set) var made: [(index: Int, instance: RenderNode, cell: LazyRowCell)] = []
+    /// Whether a LazyHStack's rows can be made less tall than they ask for: set by the first row made
+    /// that can, and kept while the template is the same, so the layout does not depend on which rows
+    /// are in view. A row's node marks the stack's dirty when it changes (a picture that finished
+    /// loading), which then reads this.
+    var fitsHeight: Bool {
+        if !foundRowThatFits, axis == .horizontal, made.contains(where: { $0.instance.compression.contains(.vertical) }) {
+            foundRowThatFits = true
+        }
+        return foundRowThatFits
+    }
+    private var foundRowThatFits = false
 
     init(node: RenderNode, axis: StackLayout.Axis) throws(WinUIError) {
         self.node = node
@@ -73,6 +86,9 @@ final class LazyRows: RepeaterSource {
     /// rows' alignment the stack's.
     func update(template: (any ActionUIElementBase)?, rows content: [[String]], spacing: Double,
                 alignment: StackSolver.Alignment) {
+        if template?.id != self.template?.id {
+            foundRowThatFits = false
+        }
         self.template = template
         if spacing != self.spacing {
             if actionUIWinUIRepeaterSetSpacing(repeater.pointer, spacing) {
@@ -127,6 +143,12 @@ final class LazyRows: RepeaterSource {
         do {
             let cell = try LazyRowCell(content: box, instance: instance, rows: self)
             made.append((index, instance, cell))
+            // The stack's compression reads the rows made (fitsHeight) in its node's sync. A row's node marks
+            // it dirty only when its own compression changes after it was made, not for a row made able to
+            // be less tall (a template that is a resizable Image).
+            if axis == .horizontal, !foundRowThatFits, instance.compression.contains(.vertical) {
+                SyncScheduler.shared.markDirty(node)
+            }
             return cell.panel.object.pointer
         } catch {
             ActionUIModel.shared.logger.log("LazyRows: \(error)", .error)
@@ -151,6 +173,7 @@ final class LazyRowCell {
     private unowned let instance: RenderNode
     private unowned let rows: LazyRows
     private var measured = ActionUIWinUISize(width: 0, height: 0)
+    private var hasMeasured = false
 
     init(content: WinUIObject, instance: RenderNode, rows: LazyRows) throws(WinUIError) {
         panel = try LayoutPanel()
@@ -159,6 +182,11 @@ final class LazyRowCell {
         self.rows = rows
         try panel.append(content)
         panel.measure = { [unowned self] available in
+            // A column asks a row that can be made less tall for its smallest height by offering it none, in every
+            // layout pass, before it offers the real one. The ScrollView between them answers that, not the row: measured
+            // for no height, its picture would have no width, and the repeater would make many more rows and let them go.
+            if hasMeasured, self.rows.axis == .horizontal, available.height == 0 { return measured }
+            hasMeasured = true
             measured = self.content.measureRequested(available)
             return measured
         }

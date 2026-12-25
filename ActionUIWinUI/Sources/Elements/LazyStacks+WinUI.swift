@@ -62,7 +62,8 @@ extension LazyHStack: ActionUIWinUIRenderer {
     }
 
     static func compression(_ node: RenderNode) -> Expansion {
-        LazyStacks.isLazy(node) ? [] : StackViews.childrenCompression(node)
+        guard let rows = node.state as? LazyRows else { return StackViews.childrenCompression(node) }
+        return rows.fitsHeight ? .vertical : []
     }
 
     static func update(_ view: WinUIObject, _ node: RenderNode) {
@@ -83,8 +84,8 @@ extension LazyHStack: ActionUIWinUIRenderer {
 /// The template form both lazy stacks share.
 @MainActor enum LazyStacks {
     /// Whether the stack shows its rows lazily (LazyRows). Its expansion is then only across its
-    /// axis, and it cannot be made smaller: the rows made at a moment (those in view) do not decide
-    /// how it is laid out.
+    /// axis, and it cannot be made smaller, but for a LazyHStack's height (LazyRows.fitsHeight): the
+    /// rows made at a moment (those in view) do not decide how it is laid out.
     static func isLazy(_ node: RenderNode) -> Bool {
         node.state is LazyRows
     }

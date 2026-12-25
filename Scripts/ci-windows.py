@@ -527,6 +527,20 @@ PREVIEW_OPTIONS = {
     "FitImageInColumn": ["1260", "320", "--set-value", "9", "{test_files_url}/Images/sample_image.png", "--delay", "1500",
                          "--expect-log", "AsyncImage 9 loaded", "--expect-height", "2", "150", "--expect-height", "5", "150",
                          "--expect-height", "9", "150"],
+    # A row of pictures in a horizontal ScrollView takes the height a column has left (100 less the title's 30), as in
+    # SwiftUI; rows of a fixed height keep it (180).
+    "RowsFitHeight": ["1180", "240", "--add-row", "4", "{test_files_url}/Images/sample_image.png|One",
+                      "--add-row", "4", "{test_files_url}/Images/sample_image.png|Two",
+                      "--add-row", "4", "{test_files_url}/Images/sample_image.png|Three", "--delay", "1500",
+                      "--expect-height", "3", "70", "--expect-height", "13", "70", "--expect-height", "15", "70",
+                      "--expect-height", "23", "180", "--max-instances", "4", "3"],
+    # A LazyHStack in no ScrollView fits the height its column leaves, and less when that shrinks (170, then 70); a
+    # LazyHStack whose template is a picture fits too.
+    "LazyRowsFitHeight": ["860", "260", "--add-row", "4", "{test_files_url}/Images/sample_image.png|One",
+                          "--add-row", "4", "{test_files_url}/Images/sample_image.png|Two",
+                          "--add-row", "34", "One", "--add-row", "34", "Two", "--add-row", "34", "Three", "--delay", "1500",
+                          "--expect-height", "4", "170",
+                          "--set-property", "5", "collapsed", "false", "--delay", "800", "--expect-height", "4", "70", "--expect-height", "33", "70"],
     # A row offered 355 and laid out as wide as the 356 beside it settles: its cells keep the widths they were measured
     # at (WinUI ended the program with "Layout cycle detected"), and so does one whose pictures are in two rows in it.
     "RowWiderThanOffered": ["460", "380", "--delay", "1500", "--expect-width", "13", "30", "--expect-width", "19", "31"],

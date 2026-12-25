@@ -1,0 +1,47 @@
+{
+  "type": "HStack",
+  "properties": { "spacing": 20, "alignment": "top" },
+  "children": [
+    {
+      "type": "VStack",
+      "id": 1,
+      "properties": { "spacing": 0, "alignment": "leading", "frame": { "width": 400, "height": 200 } },
+      "children": [
+        { "type": "Color", "id": 5, "properties": { "color": "#FF9500", "collapsed": true, "frame": { "height": 100 } } },
+        { "type": "Text", "id": 2, "properties": { "text": "Rows in no ScrollView fit what the column leaves", "frame": { "height": 30 } } },
+        {
+          "type": "LazyHStack",
+          "id": 4,
+          "properties": { "spacing": 12 },
+          "template": {
+            "type": "VStack",
+            "properties": { "spacing": 0 },
+            "children": [
+              { "type": "AsyncImage", "properties": { "url": "$1", "contentMode": "fit", "frame": { "minWidth": 40, "maxHeight": 560 } } },
+              { "type": "Text", "properties": { "text": "$2", "foregroundStyle": "black", "frame": { "height": 20 } } }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "VStack",
+      "id": 31,
+      "properties": { "spacing": 0, "alignment": "leading", "frame": { "width": 400, "height": 100 } },
+      "children": [
+        { "type": "Text", "id": 32, "properties": { "text": "Rows that are pictures themselves", "frame": { "height": 30 } } },
+        {
+          "type": "ScrollView",
+          "id": 33,
+          "properties": { "axis": "horizontal", "background": "#EEEEEE" },
+          "content": {
+            "type": "LazyHStack",
+            "id": 34,
+            "properties": { "spacing": 12 },
+            "template": { "type": "Image", "properties": { "filePath": "Images/sample_image.png", "resizable": true, "contentMode": "fit", "frame": { "maxHeight": 560 } } }
+          }
+        }
+      ]
+    }
+  ]
+}

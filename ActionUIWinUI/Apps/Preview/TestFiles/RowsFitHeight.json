@@ -1,0 +1,76 @@
+{
+  "type": "HStack",
+  "properties": { "spacing": 20, "alignment": "top" },
+  "children": [
+    {
+      "type": "VStack",
+      "id": 1,
+      "properties": { "spacing": 0, "alignment": "leading", "frame": { "width": 400, "height": 100 } },
+      "children": [
+        { "type": "Text", "id": 2, "properties": { "text": "Rows made as they come into view: the pictures fit the 70 left", "frame": { "height": 30 } } },
+        {
+          "type": "ScrollView",
+          "id": 3,
+          "properties": { "axis": "horizontal", "background": "#EEEEEE", "frame": { "maxWidth": "infinity", "maxHeight": "infinity" } },
+          "content": {
+            "type": "LazyHStack",
+            "id": 4,
+            "properties": { "spacing": 12 },
+            "template": {
+              "type": "VStack",
+              "properties": { "spacing": 0 },
+              "children": [
+                { "type": "AsyncImage", "properties": { "url": "$1", "contentMode": "fit", "frame": { "minWidth": 40, "maxHeight": 560 } } },
+                { "type": "Text", "properties": { "text": "$2", "foregroundStyle": "black", "frame": { "height": 20 } } }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "VStack",
+      "id": 11,
+      "properties": { "spacing": 0, "alignment": "leading", "frame": { "width": 400, "height": 100 } },
+      "children": [
+        { "type": "Text", "id": 12, "properties": { "text": "The same in an HStack", "frame": { "height": 30 } } },
+        {
+          "type": "ScrollView",
+          "id": 13,
+          "properties": { "axis": "horizontal", "background": "#EEEEEE", "frame": { "maxWidth": "infinity", "maxHeight": "infinity" } },
+          "content": {
+            "type": "HStack",
+            "id": 14,
+            "properties": { "spacing": 12 },
+            "children": [
+              { "type": "Image", "id": 15, "properties": { "filePath": "Images/sample_image.png", "resizable": true, "contentMode": "fit", "frame": { "maxHeight": 560 } } },
+              { "type": "Image", "id": 16, "properties": { "filePath": "Images/sample_image.png", "resizable": true, "contentMode": "fit", "frame": { "maxHeight": 560 } } }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "VStack",
+      "id": 21,
+      "properties": { "spacing": 0, "alignment": "leading", "frame": { "width": 300, "height": 100 } },
+      "children": [
+        { "type": "Text", "id": 22, "properties": { "text": "Rows of a fixed height keep it", "frame": { "height": 30 } } },
+        {
+          "type": "ScrollView",
+          "id": 23,
+          "properties": { "axis": "horizontal", "background": "#EEEEEE" },
+          "content": {
+            "type": "HStack",
+            "id": 24,
+            "properties": { "spacing": 12 },
+            "children": [
+              { "type": "Color", "id": 25, "properties": { "color": "#FF9500", "frame": { "width": 200, "height": 180 } } },
+              { "type": "Color", "id": 26, "properties": { "color": "#34C759", "frame": { "width": 200, "height": 180 } } }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
