@@ -1,0 +1,8 @@
+{
+  "type": "VStack",
+  "id": 10,
+  "children": [
+    { "type": "Image", "id": 11, "properties": { "filePath": "declares-144-dpi.png" } },
+    { "type": "Image", "id": 12, "properties": { "filePath": "../elsewhere.png" } }
+  ]
+}

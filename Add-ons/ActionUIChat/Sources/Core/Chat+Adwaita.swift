@@ -37,6 +37,10 @@ final class ChatElementState {
         view.allowsLink = { [weak node] url in
             node?.allowsLink(url.absoluteString) ?? false
         }
+        // So does a picture from a local file.
+        view.allowsLocalImage = { [weak node] url in
+            node?.readsLocalFile(url.path) ?? false
+        }
     }
 }
 

@@ -5,8 +5,8 @@
 // folder, named explicitly):
 // - root.json, the window's own ActionUI JSON, is made trusted by the policy, as a host trusts
 //   JSON it chose itself;
-// - less.json, in its first LoadableView, keeps ActionUI's own decision, less trusted; its
-//   Image reads a file there, which reaches the policy's allows with a refusal as the default;
+// - less/less.json, in its first LoadableView, keeps ActionUI's own decision, less trusted; its
+//   Image reads a file outside its own folder, which reaches the policy's allows with a refusal as the default;
 // - trusted.json, in the second, is made trusted by the policy.
 //
 // It needs a window server (macOS) or a display (Linux), so it only runs on request:
@@ -109,13 +109,15 @@ fn write_json_files() -> PathBuf {
     // As JSON strings, quotes included: a Windows path's backslashes must be escaped.
     let quoted = |path: &Path| serde_json::to_string(&path.display().to_string()).expect("a JSON string");
     let file = |name: &str| quoted(&folder.join(name));
-    std::fs::write(folder.join("less.json"), format!(
+    // In a folder of its own: less-trusted JSON reads the files in its own folder by default.
+    std::fs::create_dir_all(folder.join("less")).expect("less folder");
+    std::fs::write(folder.join("less").join("less.json"), format!(
         r#"{{"type": "VStack", "id": 20, "children": [{{"type": "Image", "id": 21, "properties": {{"filePath": {}}}}}]}}"#,
         quoted(&picture))).expect("less.json");
     std::fs::write(folder.join("trusted.json"), r#"{"type": "Text", "id": 30, "properties": {"text": "Trusted by the host"}}"#).expect("trusted.json");
     std::fs::write(folder.join("root.json"), format!(
         r#"{{"type": "VStack", "id": 1, "children": [{{"type": "LoadableView", "id": 3, "properties": {{"filePath": {}}}}}, {{"type": "LoadableView", "id": 4, "properties": {{"filePath": {}}}}}]}}"#,
-        file("less.json"), file("trusted.json"))).expect("root.json");
+        quoted(&folder.join("less").join("less.json")), file("trusted.json"))).expect("root.json");
     folder
 }
 

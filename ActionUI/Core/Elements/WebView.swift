@@ -18,7 +18,7 @@
        {
          "injectionTime": "documentStart", // Required: "documentStart" or "documentEnd"
          "source": "window.myFlag = true;", // One required source — inline JS string
-         // OR "filePath": "/absolute/path/to/script.js"  — absolute path to a .js file on disk
+         // OR "filePath": "/path/to/script.js"  - path to a .js file on disk (a relative one starts from the folder of the JSON file)
          // OR "resourceName": "MyScript.js"              - .js file in the app's main bundle (a name with "/" is not found)
          "forMainFrameOnly": false          // Optional Bool; inject into all frames when false; default false
        }

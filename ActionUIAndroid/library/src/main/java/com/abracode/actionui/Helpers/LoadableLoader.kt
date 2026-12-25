@@ -212,7 +212,7 @@ internal fun loadLocalDescription(
             val path = loadableAssetPath(source.name)
             try {
                 val text = assets.open(path).bufferedReader().use { it.readText() }
-                decodeDescription(text, json, logger)
+                decodeDescription(text, json, logger, JSONLocation.ofAsset(path))
             } catch (e: IOException) {
                 logger.log("LoadableLoader: bundle resource '$path' not found in assets/: ${e.message}", LoggerLevel.error)
                 DescriptionLoad.Failed("Resource '${source.name}' not found")
@@ -226,7 +226,7 @@ internal fun loadLocalDescription(
             // Only a regular file: a device or a named pipe the JSON names would never
             // finish (or never start) reading on the main thread.
             val text = readRegularFileText(source.path)
-            decodeDescription(text, json, logger)
+            decodeDescription(text, json, logger, JSONLocation.ofFile(source.path))
         } catch (e: NotARegularFileException) {
             logger.log("LoadableLoader: not reading '${source.path}': ${e.message}", LoggerLevel.error)
             DescriptionLoad.Failed(e.message ?: "Cannot read file: ${source.path}")
@@ -291,11 +291,15 @@ internal fun utf8LongerThan(text: String, limit: Int): Boolean {
     return false
 }
 
-/** Decodes [text] through the Android [PlatformFilter] (same as the window root). */
+/**
+ * Decodes [text] through the Android [PlatformFilter] (same as the window root). [location]: where the JSON was read
+ * from, which its relative file paths start from; null for no file.
+ */
 internal fun decodeDescription(
     text: String,
     json: Json,
     logger: ActionUILogger,
+    location: JSONLocation? = null,
 ): DescriptionLoad {
     val limit = descriptionMaxBytes
     if (utf8LongerThan(text, limit)) {
@@ -309,7 +313,8 @@ internal fun decodeDescription(
     val element = try {
         val raw = json.parseToJsonElement(text)
         val filtered = PlatformFilter.Android.withLogger(logger).filter(raw)
-        json.decodeFromJsonElement(ActionUIElement.serializer(), filtered).droppingUntypedElements(logger)
+        val resolved = if (location != null) resolvingRelativePaths(filtered, location) else filtered
+        json.decodeFromJsonElement(ActionUIElement.serializer(), resolved).droppingUntypedElements(logger)
     } catch (e: SerializationException) {
         logger.log("LoadableLoader: failed to parse loaded description: ${e.message}", LoggerLevel.error)
         return DescriptionLoad.Failed("Failed to parse description")

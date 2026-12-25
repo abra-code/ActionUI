@@ -82,7 +82,7 @@ import androidx.compose.foundation.layout.Box
  * `canGoBack`, `canGoForward`. Command strings never linger as the value - it
  * is reset to the current URL after the command runs, like the Apple side.
  *
- * **User scripts.** `source` (inline JS) / `filePath` (absolute path) /
+ * **User scripts.** `source` (inline JS) / `filePath` (from the JSON's folder when relative) /
  * `resourceName` (an asset name - the Android analog of Apple's main-bundle
  * lookup). Divergences, both inherent to the platform `WebView`:
  * `documentStart` is approximated by `evaluateJavascript` from

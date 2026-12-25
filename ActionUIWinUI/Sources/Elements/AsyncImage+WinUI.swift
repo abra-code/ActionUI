@@ -10,7 +10,7 @@
    is no URL, the placeholder shows (logged once per text, as on Apple); a URL without a scheme
    ("photo.png") cannot be loaded, as on Apple. A file URL loads only a regular file: a missing file, a
    folder, a device (NUL, COM1) or a pipe shows the placeholder (logged), and is never opened. A file
-   the element's content may not read (less-trusted content, outside the app's resources: the trust
+   the element's content may not read (less-trusted content, neither in the app's resources nor beside its own JSON file: the trust
    policy's .readLocalFile) shows the placeholder too, as on Apple and Linux, its path never touched;
    such content loads only http, https and file addresses (not ms-appx:, ms-appdata:, or a drive path
    such as "C:/pics/a.png", which Windows would read as a local file).

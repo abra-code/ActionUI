@@ -40,7 +40,7 @@
          "systemName": "star.fill",   // Optional – one of these three required
          // "assetName": "myImage",
          // "resourceName": "yourImage.jpg"
-         // "filePath": "/absolute/path/to/logo.png",
+         // "filePath": "/path/to/logo.png",   (a relative one starts from the folder of the JSON file)
          "opacity": 0.8,     // Optional, default 1.0
          "resizingMode": "tile" // Optional ("stretch","tile","original"), default "stretch"
        },

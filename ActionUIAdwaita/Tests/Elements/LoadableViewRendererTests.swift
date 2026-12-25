@@ -193,6 +193,22 @@ final class LoadableViewRendererTests: XCTestCase {
         XCTAssertTrue(LinkTrust.allows("https://example.com", stray))
     }
 
+    func testAnImageBesideItsJSONFileIsReadByARelativePath() throws {
+        let png = try TestImages.file(TestImages.png(width: 4, height: 4), name: "loadable-beside.png")
+        files.append(png)
+        let name = URL(fileURLWithPath: png).lastPathComponent
+        let json = #"{"type": "Image", "id": 40, "properties": {"filePath": "\#(name)"}}"#
+        let path = try TestImages.file(Array(json.utf8), name: "loadable-beside.json")
+        files.append(path)
+        let node = try render(#"{"type": "LoadableView", "id": 1, "properties": {"filePath": "\#(path)"}}"#)
+        let image = try XCTUnwrap(node.childNodes[40])
+        XCTAssertEqual(ActionUIModel.shared.origin(windowUUID: windowUUID, viewID: 40)?.trust, .lessTrusted)
+        guard case .file(let shown) = Image.content(image, Image.Props(image.properties)) else {
+            return XCTFail("the image is not read")
+        }
+        XCTAssertTrue(shown.hasPrefix("/") && shown.hasSuffix("/" + name), shown)
+    }
+
     func testAnImageInRemoteJSONReadsNoLocalFileOutsideTheResources() throws {
         let png = try TestImages.file(TestImages.png(width: 4, height: 4), name: "loadable-reads.png")
         files.append(png)

@@ -328,6 +328,10 @@ PREVIEW_OPTIONS = {
     # beside them (content from a file elsewhere loads no local files).
     "Loadables": ["--configuration", '{"resourceFolder": "{test_files_folder_json}"}', "--delay", "4000", "--expect-action", "child.loaded", "--expect-action", "grandchild.loaded",
                   "--expect-action", "remote.loaded"],
+    # Relative paths in a JSON file start from its folder (the preview runs in the folder above): less-trusted JSON
+    # shows the image beside it, 16 wide, and is refused one elsewhere.
+    "RelativePaths": ["--delay", "1000", "--expect-width", "11", "16",
+                      "--expect-log", "elsewhere.png for element 12: the trust policy refuses it"],
     # A LoadableView's download: a redirect (github.com to raw.githubusercontent.com) is followed; a body past
     # the limit (lowered to 50 bytes here) is refused.
     "FetchRedirects": ["--delay", "6000", "--expect-action", "redirected.loaded"],

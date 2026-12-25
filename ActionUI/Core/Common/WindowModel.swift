@@ -63,10 +63,12 @@ final class WindowModel {
     }
 
     // Load description from JSON or plist data, populating viewModels. `origin` (nil: the host's)
-    // goes on every view model it makes.
-    func loadDescription(from data: Data, format: String, origin: JSONContentOrigin? = nil) throws -> ActionUIElement {
+    // goes on every view model it makes. `file`: the JSON file of content that is the host's own (a WindowGroup of the
+    // app's), whose folder relative paths start from; with an origin, its file is taken.
+    func loadDescription(from data: Data, format: String, origin: JSONContentOrigin? = nil, file: URL? = nil) throws -> ActionUIElement {
         try checkSize(data)
-        let filtered = try applyPlatformFilter(data: data, format: format)
+        let folder = RelativeFilePaths.folder(of: origin) ?? file.flatMap { RelativeFilePaths.folder(ofFile: $0.path) }
+        let filtered = try applyPlatformFilter(data: data, format: format, folder: folder)
         if format == "json" {
             let element = try JSONDecoder(logger: logger).decode(ActionUIElement.self, from: filtered)
             self.element = element
@@ -120,22 +122,23 @@ final class WindowModel {
         return models
     }
 
-    // Applies PlatformFilter to raw JSON or plist data: parse -> filter -> re-serialize.
+    // Applies PlatformFilter to raw JSON or plist data: parse -> filter -> re-serialize. Relative file paths then
+    // start from `folder`, when there is one (RelativeFilePaths).
     // Returns the filtered Data, ready for the typed decoder. Unsupported formats
     // pass through unchanged (caller will fail on its own).
-    private func applyPlatformFilter(data: Data, format: String) throws -> Data {
+    private func applyPlatformFilter(data: Data, format: String, folder: String? = nil) throws -> Data {
         let filter = PlatformFilter(active: PlatformFilter.runtimeActiveSet, logger: logger)
         switch format {
         case "json":
             let parsed = try JSONValue(parsing: data)
-            return Data(try filtered(parsed, by: filter).text().utf8)
+            return Data(try filtered(parsed, by: filter, folder: folder).text().utf8)
         case "plist":
             // A property list holds no null, and ActionUI JSON uses neither its dates nor its
             // data (AnyCodable refuses them too): decoding one throws "Not a JSON value".
             let parsed = try PropertyListDecoder().decode(JSONValue.self, from: data)
             let encoder = PropertyListEncoder()
             encoder.outputFormat = .xml
-            return try encoder.encode(filtered(parsed, by: filter))
+            return try encoder.encode(filtered(parsed, by: filter, folder: folder))
         default:
             return data
         }
@@ -143,8 +146,9 @@ final class WindowModel {
 
     // The JSON with PlatformFilter applied. The filter works on Swift-native values and
     // returns the same kinds, so converting back cannot fail for parsed JSON.
-    private func filtered(_ json: JSONValue, by filter: PlatformFilter) throws -> JSONValue {
-        guard let result = JSONValue(any: filter.filter(json.anyValue)) else {
+    private func filtered(_ json: JSONValue, by filter: PlatformFilter, folder: String?) throws -> JSONValue {
+        let value = filter.filter(json.anyValue)
+        guard let result = JSONValue(any: folder.map { RelativeFilePaths.resolved(value, in: $0) } ?? value) else {
             throw ActionUIError("Platform filter produced a value with no JSON form")
         }
         return result
@@ -183,7 +187,7 @@ final class WindowModel {
         }
 
         // Decode new element
-        let filtered = try applyPlatformFilter(data: data, format: format)
+        let filtered = try applyPlatformFilter(data: data, format: format, folder: RelativeFilePaths.folder(of: origin))
         let subElement: ActionUIElement
         if format == "json" {
             subElement = try JSONDecoder(logger: logger).decode(ActionUIElement.self, from: filtered)

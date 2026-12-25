@@ -41,7 +41,7 @@
    Windows' image decoders (WIC), never decoded. List and Table image cells, Canvas images and
    AsyncImage's file URLs follow the same rule.
  - Less-trusted content (ActionUI JSON from a server or from a file outside the app's resources) reads
-   a local file only inside the app's resources (the trust policy's .readLocalFile, asked before the
+   a local file only inside the app's resources or beside its own JSON file (the trust policy's .readLocalFile, asked before the
    file is touched), as on Apple and Linux: another file shows the photo symbol. List and Table image
    cells and Canvas images follow the same rule.
 

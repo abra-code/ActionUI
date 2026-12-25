@@ -483,6 +483,88 @@ final class ActionUIContentLoaderTests: XCTestCase {
         XCTAssertNil(ActionUIContentLoader.templateIDRefusal(windowUUID: windowUUID, viewID: 100, model: registered, logger: logger))
     }
 
+    func testTheDefaultPolicyLetsALocalJSONFileReadWhatLiesBesideIt() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
+        let own = folder.appendingPathComponent("view")
+        try FileManager.default.createDirectory(at: own.appendingPathComponent("images"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["view/a.png", "view/images/b.png", "secret.png", "viewer.png"] {
+            try Data("x".utf8).write(to: folder.appendingPathComponent(name))
+        }
+        try FileManager.default.createSymbolicLink(at: own.appendingPathComponent("link.png"), withDestinationURL: folder.appendingPathComponent("secret.png"))
+        let origin = ActionUIContentLoader.origin(for: .file(own.appendingPathComponent("view.json")), inside: nil, parentID: 1, resourceFolders: [])
+        XCTAssertEqual(origin.trust, .lessTrusted)
+        func reads(_ name: String, _ origin: JSONContentOrigin) -> Bool {
+            DefaultTrustPolicy().allows(.readLocalFile(folder.path + "/" + name), for: origin)
+        }
+        XCTAssertTrue(reads("view/a.png", origin))
+        for name in ["view/images/b.png", "secret.png", "viewer.png", "view/../secret.png", "view/link.png"] {
+            XCTAssertFalse(reads(name, origin), name)
+        }
+        XCTAssertFalse(DefaultTrustPolicy().allows(.webViewScriptFile(own.path + "/a.js"), for: origin), "a script runs")
+        XCTAssertFalse(DefaultTrustPolicy().allows(.load(.file(own.path + "/other.json")), for: origin))
+        let atRoot = JSONContentOrigin(source: .file("/view.json"), trust: .lessTrusted, parentID: 1)
+        XCTAssertFalse(reads("view/a.png", atRoot), "beside a file in the root would be every file")
+        let remote = JSONContentOrigin(source: .remote(URL(string: "https://example.com/a.json")!), trust: .lessTrusted, parentID: 1)
+        XCTAssertFalse(reads("view/a.png", remote))
+    }
+
+    func testRelativePathsStartFromTheFolderOfTheJSON() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let windowUUID = UUID().uuidString
+        let json = Data("""
+        {"type": "VStack", "id": 1, "children": [
+          {"type": "Image", "id": 2, "properties": {"filePath": "photo.png"}},
+          {"type": "Image", "id": 3, "properties": {"filePath": "/abs/photo.png", "resourceName": "photo.png"}},
+          {"type": "Canvas", "id": 4, "properties": {"operations": [{"type": "image", "filePath": "../logo.png"}, {"type": "layer", "operations": [{"type": "image", "filePath": "in.png"}]}]}},
+          {"type": "List", "id": 5, "template": {"type": "Image", "id": 6, "properties": {"filePath": "$1"}}},
+          {"type": "LoadableView", "id": 7, "properties": {"name": "other"}},
+          {"type": "LoadableView", "id": 8, "properties": {"url": "views/other.json"}},
+          {"type": "WebView", "id": 9, "properties": {"baseURL": "docs/", "userScripts": [{"filePath": "a.js"}]}}]}
+        """.utf8)
+        func properties(_ element: ActionUIElement, _ id: Int) -> [String: Any]? {
+            (element.subviews?["children"] as? [ActionUIElement])?.first { $0.id == id }?.properties
+        }
+        let source = ActionUIContentLoader.Source.file(folder.appendingPathComponent("view.json"))
+        let element = try ActionUIContentLoader.load(data: json, format: "json", windowUUID: windowUUID, isContentView: true, parentID: 0, source: source)
+        defer { ActionUIModel.shared.removeWindow(windowUUID) }
+        XCTAssertEqual(properties(element, 2)?["filePath"] as? String, folder.path + "/photo.png")
+        XCTAssertTrue(ActionUIModel.shared.readsLocalFile(folder.path + "/photo.png", windowUUID: windowUUID, viewID: 2), "beside its JSON")
+        XCTAssertEqual(properties(element, 3)?["filePath"] as? String, "/abs/photo.png")
+        XCTAssertEqual(properties(element, 3)?["resourceName"] as? String, "photo.png", "a bundled resource's name")
+        XCTAssertEqual((properties(element, 4)?["operations"] as? [[String: Any]])?.first?["filePath"] as? String, folder.path + "/../logo.png")
+        let layer = (properties(element, 4)?["operations"] as? [[String: Any]])?.last?["operations"] as? [[String: Any]]
+        XCTAssertEqual(layer?.first?["filePath"] as? String, folder.path + "/in.png")
+        let list = (element.subviews?["children"] as? [ActionUIElement])?.first { $0.id == 5 }
+        XCTAssertEqual((list?.subviews?["template"] as? ActionUIElement)?.properties["filePath"] as? String, "$1", "the row fills it in")
+        XCTAssertEqual(properties(element, 7)?["name"] as? String, "other")
+        XCTAssertEqual(properties(element, 8)?["url"] as? String, folder.path + "/views/other.json")
+        XCTAssertEqual(properties(element, 9)?["baseURL"] as? String, "docs/", "an address")
+        XCTAssertEqual((properties(element, 9)?["userScripts"] as? [[String: Any]])?.first?["filePath"] as? String, folder.path + "/a.js")
+
+        // The host's own text and a server's JSON have no folder.
+        for source in [nil, ActionUIContentLoader.Source.remote(URL(string: "https://example.com/view.json")!)] {
+            let element = try ActionUIContentLoader.load(data: json, format: "json", windowUUID: windowUUID, isContentView: true, parentID: 0, source: source)
+            XCTAssertEqual(properties(element, 2)?["filePath"] as? String, "photo.png")
+        }
+        // The app's own WindowGroup is the host's content, read from a file.
+        let group = try ActionUIModel.shared.loadDescription(from: json, format: "json", windowUUID: windowUUID, file: folder.appendingPathComponent("group.json"))
+        XCTAssertEqual(properties(group, 2)?["filePath"] as? String, folder.path + "/photo.png")
+    }
+
+    func testWhichPathsAreRelative() {
+        for path in ["/a.png", "\\\\server\\a.png", "C:\\a.png", "C:a.png", "file:///a.png", "https://example.com/a.png", "~/a.png", "$1", ""] {
+            XCTAssertEqual(RelativeFilePaths.absolute(path, in: "/views"), path)
+        }
+        XCTAssertEqual(RelativeFilePaths.absolute("a.png", in: "/views"), "/views/a.png")
+        XCTAssertEqual(RelativeFilePaths.absolute("./a:b.png", in: "/"), "/./a:b.png")
+        let richText: [String: Any] = ["type": "RichText", "properties": ["baseURL": "docs/README.md"]]
+        let resolved = RelativeFilePaths.resolved(richText, in: "/views") as? [String: Any]
+        XCTAssertEqual((resolved?["properties"] as? [String: Any])?["baseURL"] as? String, "/views/docs/README.md")
+    }
+
     func testTheDefaultPolicyLetsLessTrustedLinksOpenOnlyWebAndMail() {
         let lessTrusted = JSONContentOrigin(source: .remote(URL(string: "https://example.com/a.json")!), trust: .lessTrusted, parentID: 1)
         let capabilities: [ActionUICapability] = [

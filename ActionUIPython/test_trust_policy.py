@@ -7,8 +7,8 @@ Starts a real NSApplication run loop with one window loaded from a temporary fol
 the app's resources (its subfolder "res", named explicitly):
 - root.json, the window's own ActionUI JSON, is made trusted by the trust callback, as a host trusts
   JSON it chose itself;
-- less.json, in its first LoadableView, keeps ActionUI's own decision, less trusted; its Image
-  reads a file there, which reaches the allows callback with ActionUI's refusal as the default;
+- less/less.json, in its first LoadableView, keeps ActionUI's own decision, less trusted; its Image
+  reads a file outside its own folder, which reaches the allows callback with ActionUI's refusal as the default;
 - trusted.json, in the second, is made trusted by the trust callback;
 - res/raises.json, in the third, is trusted by default (a resource inside trusted content), but
   the trust callback raises for it, so it is less trusted (fails closed; the traceback printed
@@ -50,7 +50,9 @@ folder = tempfile.mkdtemp(prefix="actionui-trust-")
 picture = os.path.join(folder, "pic.png")
 with open(picture, "wb") as f:
     f.write(PNG)
-with open(os.path.join(folder, "less.json"), "w") as f:
+# In a folder of its own: less-trusted JSON reads the files in its own folder by default.
+os.mkdir(os.path.join(folder, "less"))
+with open(os.path.join(folder, "less", "less.json"), "w") as f:
     json.dump({"type": "VStack", "id": 20, "children": [
         {"type": "Image", "id": 21, "properties": {"filePath": picture}}]}, f)
 with open(os.path.join(folder, "trusted.json"), "w") as f:
@@ -62,7 +64,7 @@ with open(os.path.join(resources, "raises.json"), "w") as f:
 root = os.path.join(folder, "root.json")
 with open(root, "w") as f:
     json.dump({"type": "VStack", "id": 1, "children": [
-        {"type": "LoadableView", "id": 3, "properties": {"filePath": os.path.join(folder, "less.json")}},
+        {"type": "LoadableView", "id": 3, "properties": {"filePath": os.path.join(folder, "less", "less.json")}},
         {"type": "LoadableView", "id": 4, "properties": {"filePath": os.path.join(folder, "trusted.json")}},
         {"type": "LoadableView", "id": 5, "properties": {"filePath": os.path.join(resources, "raises.json")}}]}, f)
 

@@ -7,8 +7,8 @@
  * named explicitly):
  * - root.json, the window's own ActionUI JSON, is made trusted by the trust callback, as a host trusts
  *   JSON it chose itself;
- * - less.json, in its first LoadableView, keeps ActionUI's own decision, less trusted; its Image
- *   reads a file there, which reaches the allows callback with ActionUI's refusal as the default;
+ * - less/less.json, in its first LoadableView, keeps ActionUI's own decision, less trusted; its Image
+ *   reads a file outside its own folder, which reaches the allows callback with ActionUI's refusal as the default;
  * - trusted.json, in the second, is made trusted by the trust callback;
  * - res/throws.json, in the third, is trusted by default (a resource inside trusted content), but
  *   the trust callback throws for it, so it is less trusted (fails closed; the error printed for
@@ -54,7 +54,9 @@ function png() {
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'actionui-trust-'));
 const picture = path.join(folder, 'pic.png');
 fs.writeFileSync(picture, png());
-fs.writeFileSync(path.join(folder, 'less.json'), JSON.stringify({ type: 'VStack', id: 20, children: [
+// In a folder of its own: less-trusted JSON reads the files in its own folder by default.
+fs.mkdirSync(path.join(folder, 'less'));
+fs.writeFileSync(path.join(folder, 'less', 'less.json'), JSON.stringify({ type: 'VStack', id: 20, children: [
     { type: 'Image', id: 21, properties: { filePath: picture } }] }));
 fs.writeFileSync(path.join(folder, 'trusted.json'), JSON.stringify({ type: 'Text', id: 30, properties: { text: 'Trusted by the host' } }));
 const resources = path.join(folder, 'res');
@@ -62,7 +64,7 @@ fs.mkdirSync(resources);
 fs.writeFileSync(path.join(resources, 'throws.json'), JSON.stringify({ type: 'Text', id: 50, properties: { text: 'The trust callback throws' } }));
 const root = path.join(folder, 'root.json');
 fs.writeFileSync(root, JSON.stringify({ type: 'VStack', id: 1, children: [
-    { type: 'LoadableView', id: 3, properties: { filePath: path.join(folder, 'less.json') } },
+    { type: 'LoadableView', id: 3, properties: { filePath: path.join(folder, 'less', 'less.json') } },
     { type: 'LoadableView', id: 4, properties: { filePath: path.join(folder, 'trusted.json') } },
     { type: 'LoadableView', id: 5, properties: { filePath: path.join(resources, 'throws.json') } }] }));
 

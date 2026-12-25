@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import com.abracode.actionui.Common.ActionUIElement
+import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.ActionUIViewConstruction
@@ -14,11 +15,14 @@ import com.abracode.actionui.Common.JSONContentOrigin
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalJSONContentOrigin
 import com.abracode.actionui.Common.LocalWindowModel
+import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
 import com.abracode.actionui.Helpers.LocalActionUIInputEnabled
 import com.abracode.chatview.ChatHostEvent
 import com.abracode.chatview.ChatTransportRegistry
 import com.abracode.chatview.ui.ChatView
+import java.net.URI
+import java.net.URISyntaxException
 
 /**
  * The ActionUI `Chat` add-on element for Android: a conversation with an agent or between people, drawn by the ChatView
@@ -60,6 +64,8 @@ object ChatElement : ActionUIViewConstruction {
         val chatLogger = remember(logger) { ChatLoggerAdapter { logger } }
         val properties by rememberUpdatedState(remember(element.properties, chatLogger) { ChatProperties(element.properties, chatLogger) })
 
+        val allowsLocalImage = remember(origin, logger) { { url: String -> showsLocalImage(url, origin, logger) } }
+
         // Another model is another element, also when it is drawn at the same place: the chat starts anew.
         key(viewModel, windowModel, element.id) {
             val states = remember { ChatStates(viewModel, takesConfig = origin.trust == JSONContentOrigin.Trust.TRUSTED, chatLogger) }
@@ -76,9 +82,28 @@ object ChatElement : ActionUIViewConstruction {
                 },
                 modifier = modifier.then(ChatSize(isShown = LocalActionUIInputEnabled.current)),
                 enabled = LocalActionUIEnabled.current,
+                allowsLocalImage = allowsLocalImage,
             )
         }
     }
+}
+
+/**
+ * Whether a chat in content of [origin] may show the picture at [url], a file: or content: address: a file when the trust
+ * policy lets the content read it. A content: address names no path the policy could judge, so only trusted content shows it.
+ */
+internal fun showsLocalImage(url: String, origin: JSONContentOrigin, logger: ActionUILogger): Boolean {
+    if (origin.trust == JSONContentOrigin.Trust.TRUSTED) return true
+    val path = try {
+        URI(url).takeIf { it.scheme.equals("file", ignoreCase = true) }?.path
+    } catch (e: URISyntaxException) {
+        null
+    }
+    if (path == null) {
+        logger.log("Chat not showing $url: less-trusted content shows only files the trust policy allows", LoggerLevel.warning)
+        return false
+    }
+    return ActionUIModel.readsLocalFile(path, origin, logger)
 }
 
 /** What an event hands to the action's handler. */
