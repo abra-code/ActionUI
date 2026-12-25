@@ -113,7 +113,8 @@ ActionUISwift.setElementState(windowUUID: windowUUID, viewID: 80, key: "config",
   taking the keyboard focus, and `""` dismisses.
 - `remoteImages` (default `"automatic"`): when the pictures of the conversation load, from the web or from a
   local file: images in message Markdown, image messages and avatars. In JSON the app does not trust, a local
-  file also has to be one the trust policy lets it read.
+  file also has to be one the trust policy lets it read. So does the local file of a voice message, when the
+  reader plays it, whatever `remoteImages` says.
   `"on-click"` shows a placeholder naming the image's host until the reader clicks it; `"never"` does
   not load them. Set one of them for a model or an agent, whose Markdown can use an image URL to send data
   out the moment a message renders. An unrecognized value counts as `"on-click"`.

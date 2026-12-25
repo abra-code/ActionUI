@@ -214,7 +214,8 @@ JSON schema and usage documentation for `Chat` (ActionUIChat add-on).
  initials disc), delivery status (Sending / Sent / Delivered / Read, and Failed with tap-to-retry), emoji
  reactions, replies (a tappable quoted-excerpt block), message editing and deletion (a tombstone), member
  and call events (centered captions), file and voice-message items (a transfer progress bar / an audio
- player), a typing indicator, and paged history (scroll to the top to load earlier). Each interactive
+ player; in a Chat of JSON the app does not trust, one from a local file plays only with the trust policy's
+ yes), a typing indicator, and paged history (scroll to the top to load earlier). Each interactive
  affordance appears only when the document enables it (the "features" object) AND the active transport
  advertises the matching capability; those conversation actions flow to the transport as commands, and the
  sole new host action ID is "attachActionID" (the composer's attach button). The built-in "local-p2p"
