@@ -238,6 +238,29 @@ final class AdaptiveViewModelTests: XCTestCase {
         XCTAssertEqual(logger.errors + logger.warnings, [])
     }
 
+    /// The sheet and popover of an element only the layout left has close, the sheet's dismiss action is
+    /// returned, and they stay closed when the layout comes back; one of an element both have stays open.
+    func testASheetOnlyTheLayoutLeftHasClosesForGood() throws {
+        func carrier(_ id: Int) -> String {
+            #"{"type": "Button", "id": \#(id), "properties": {"sheetOnDismissActionID": "gone"}, "sheet": {"type": "Text"}, "popover": {"type": "Text"}}"#
+        }
+        try load(wide: #"{"type": "HStack", "children": [\#(carrier(10)), \#(carrier(11)), \#(carrier(12))]}"#, narrow: carrier(11))
+        try resize(width: 700)
+        for id in [10, 11] { model.setElementState(windowUUID: window, viewID: id, key: "sheetVisible", value: true) }
+        model.setElementState(windowUUID: window, viewID: 10, key: "popoverVisible", value: true)
+        var actions: [PresentationDismissal] = []
+        let element = try XCTUnwrap(windowModel.element?.findElement(by: 2) as? ActionUIElement)
+        XCTAssertTrue(AdaptiveView.sizeChanged(width: 300, height: 500, element: element, model: try viewModel(2), windowUUID: window) { actions = $0 })
+        XCTAssertEqual(actions.map(\.viewID), [10])
+        XCTAssertEqual(actions.map(\.actionID), ["gone"])
+        XCTAssertEqual(try viewModel(10).states["sheetVisible"] as? Bool, false)
+        XCTAssertEqual(try viewModel(10).states["popoverVisible"] as? Bool, false)
+        XCTAssertEqual(try viewModel(11).states["sheetVisible"] as? Bool, true)
+        XCTAssertNil(try viewModel(12).states["sheetVisible"])
+        try resize(width: 700)
+        XCTAssertEqual(try viewModel(10).states["sheetVisible"] as? Bool, false, "it does not open again by itself")
+    }
+
     /// The app can be told of a switch and change an element of the new layout at once.
     func testChangesFromTheActionApplyToTheNewLayout() throws {
         model.registerActionHandler(for: "layout") { [model, window] _, _, _, _, _ in

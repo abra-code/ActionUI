@@ -48,7 +48,9 @@ On Android, turning the phone restarts the activity. A window shown with `Action
  // Toggle cannot share an id. An id in one layout only exists all the time: its rows can be set while it is not shown.
  //
  // Another layout is a new view: scroll positions and keyboard focus are not kept. Only the layout shown
- // is built, so a picture or a LoadableView in another one loads nothing.
+ // is built, so a picture or a LoadableView in another one loads nothing. An open sheet, cover or popover
+ // stays open when the next layout has its element too; otherwise it closes, its dismiss action fires, and
+ // it stays closed when its layout is shown again.
  //
  // Not for use in a "template", nor in a ScrollView along the direction it scrolls (there is no end to
  // the space there): put the ScrollView in the layouts.

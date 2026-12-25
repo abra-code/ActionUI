@@ -40,7 +40,9 @@
  // Toggle cannot share an id. An id in one layout only exists all the time: its rows can be set while it is not shown.
  //
  // Another layout is a new view: scroll positions and keyboard focus are not kept. Only the layout shown
- // is built, so a picture or a LoadableView in another one loads nothing.
+ // is built, so a picture or a LoadableView in another one loads nothing. An open sheet, cover or popover
+ // stays open when the next layout has its element too; otherwise it closes, its dismiss action fires, and
+ // it stays closed when its layout is shown again.
  //
  // Not for use in a "template", nor in a ScrollView along the direction it scrolls (there is no end to
  // the space there): put the ScrollView in the layouts.
@@ -95,15 +97,17 @@ struct AdaptiveView: ActionUIElementSpec {
     /// it is another one: the renderer then replaces the view, and calls layoutChanged when the old one is
     /// gone. Not to be called while a view renders. A size with no area (a closed pane, a view not laid
     /// out yet) changes nothing. `leaving` runs before a change, while the view models still describe the
-    /// old layout: a renderer that keeps its views takes the old ones out there.
+    /// old layout: a renderer that keeps its views takes the old ones out there. It gets the dismiss actions
+    /// of the sheets and covers that close because only the old layout has them. SwiftUI fires these itself
+    /// as the views go; another renderer fires them after layoutChanged.
     static func sizeChanged(width: Double, height: Double, element: any ActionUIElementBase, model: ViewModel, windowUUID: String,
-                            leaving: () -> Void = {}) -> Bool {
+                            leaving: ([PresentationDismissal]) -> Void = { _ in }) -> Bool {
         guard width > 0, height > 0,
               let windowModel = ActionUIModel.shared.windowModels[windowUUID],
               windowModel.viewModels[element.id] === model,
               let index = AdaptiveLayout.index(in: layouts(of: element), width: width, height: height),
               index != model.layoutInUse else { return false }
-        leaving()
+        leaving(windowModel.closePresentations(of: element, model: model, next: index))
         return windowModel.useLayout(index, of: element, model: model)
     }
 
@@ -112,6 +116,18 @@ struct AdaptiveView: ActionUIElementSpec {
         if let actionID = Props(model.properties).valueChangeActionID {
             ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: element.id, viewPartID: 0, model: model)
         }
+    }
+}
+
+/// What a sheet or a cover fires when it closes with the layout its element is in.
+@MainActor
+struct PresentationDismissal {
+    let actionID: String
+    let viewID: Int
+    let model: ViewModel
+
+    func fire(windowUUID: String) {
+        ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: viewID, viewPartID: 0, model: model)
     }
 }
 

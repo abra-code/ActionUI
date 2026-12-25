@@ -202,6 +202,37 @@ final class AdaptiveViewRendererTests: XCTestCase {
         XCTAssertFalse(fired.contains("submit"), "\(fired)")
     }
 
+    /// A sheet of an element only the layout left has closes with its action and stays closed; one of an
+    /// element both have stays open and fires nothing.
+    func testSheetsOfTheLayoutLeft() throws {
+        func carrier(_ id: Int) -> String {
+            #"{"type": "Button", "id": \#(id), "properties": {"title": "A", "sheetOnDismissActionID": "gone\#(id)"}, "sheet": {"type": "Text", "properties": {"text": "Sheet"}}}"#
+        }
+        for (id, isShared) in [(10, false), (11, true)] {
+            fired = []
+            let root = try present(adaptive(wide: #"{"type": "HStack", "children": [\#(carrier(10)), \#(carrier(11))]}"#,
+                                            narrow: #"{"type": "HStack", "children": [\#(carrier(11))]}"#), width: 800, height: 300)
+            func isOpen() -> Bool {
+                root.childNodes.values.first?.childNodes[id]?.presentations?.root(.sheet) != nil
+            }
+            XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { value(1) == "wide" }))
+            ActionUIModel.shared.setElementState(windowUUID: windowUUID, viewID: id, key: "sheetVisible", value: true)
+            XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: isOpen))
+            for (width, layout) in [(Int32(500), "narrow"), (800, "wide")] {
+                try resize(width, 300)
+                XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { value(1) == layout }))
+                AdwaitaTestHost.drainMainLoop()
+                XCTAssertEqual(isOpen(), isShared, layout)
+            }
+            XCTAssertEqual(fired.filter { $0.hasPrefix("gone") }, isShared ? [] : ["gone10"])
+            tree?.detach()
+            tree = nil
+            gtk_window_destroy(try XCTUnwrap(window))
+            window = nil
+            AdwaitaTestHost.drainMainLoop()
+        }
+    }
+
     /// Moved to another window, it follows that window's frame clock.
     func testMovedToAnotherWindow() throws {
         let root = try present(adaptive(wide: text(10, "wide"), narrow: text(11, "narrow")), width: 800, height: 300)

@@ -236,6 +236,48 @@ final class AdaptiveViewRenderTests: XCTestCase {
         }
     }
 
+    private func carrier(_ id: Int) -> [String: Any] {
+        ["type": "Button", "id": id, "properties": ["title": "W", "sheetOnDismissActionID": "gone"],
+         "sheet": ["type": "Color", "properties": ["color": "red", "frame": ["width": 100, "height": 60]]]]
+    }
+
+    /// Opens the sheet of 10 in the wide layout, then shows the narrow one and the wide one again: how many
+    /// sheets are open each time, and the dismiss actions.
+    private func sheets(narrow: [String: Any]) throws -> (open: [Int], dismissed: [Int]) {
+        var dismissed: [Int] = []
+        ActionUIModel.shared.registerActionHandler(for: "gone") { _, _, viewID, _, _ in
+            MainActor.assumeIsolated { dismissed.append(viewID) }
+        }
+        try show(adaptive(wide: carrier(10), narrow: narrow), width: 400, height: 200)
+        window?.orderFrontRegardless()
+        spin()
+        ActionUIModel.shared.setElementState(windowUUID: windowUUID, viewID: 10, key: "sheetVisible", value: true)
+        spin(1)
+        var open = [window?.sheets.count ?? 0]
+        for width in [200.0, 400] {
+            resize(width: width, height: 200)
+            spin(1.2)
+            open.append(window?.sheets.count ?? 0)
+        }
+        let result = (open, dismissed)
+        for sheet in window?.sheets ?? [] { window?.endSheet(sheet) }
+        spin()
+        XCTAssertEqual(dismissed.count, result.1.count + (open.last ?? 0), "a sheet really dismissed fires, whatever its element's layouts")
+        return result
+    }
+
+    func testASheetOnlyTheLayoutLeftHasClosesForGood() throws {
+        let result = try sheets(narrow: ["type": "Text", "id": 11])
+        XCTAssertEqual(result.open, [1, 0, 0])
+        XCTAssertEqual(result.dismissed, [10])
+    }
+
+    func testASheetBothLayoutsHaveStays() throws {
+        let result = try sheets(narrow: carrier(10))
+        XCTAssertEqual(result.open, [1, 1, 1])
+        XCTAssertEqual(result.dismissed, [], "it is still open")
+    }
+
     func testNothingInATemplate() throws {
         ActionUIModel.shared.logger = ConsoleLogger(maxLevel: .error)
         try show(["type": "VStack", "id": 1, "template": adaptive(wide: probe("wide"), narrow: probe("narrow"))], width: 200, height: 100)

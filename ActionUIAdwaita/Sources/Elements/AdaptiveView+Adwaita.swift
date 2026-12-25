@@ -70,13 +70,18 @@ private let adaptiveStateKey = AttachKey<AdaptiveState>("actionui-adaptive")
         let element = node.element
         let model = node.model
         let windowUUID = node.windowUUID
+        var dismissActions: [PresentationDismissal] = []
         guard AdaptiveView.sizeChanged(width: Double(size.width), height: Double(size.height), element: element, model: model,
-                                       windowUUID: windowUUID, leaving: { syncContainerChildren(node, widget, []) }) else { return }
+                                       windowUUID: windowUUID, leaving: {
+                                           dismissActions = $0
+                                           syncContainerChildren(node, widget, [])
+                                       }) else { return }
         // The change marked the node; its new widgets are made now, not after the paint.
         SyncScheduler.shared.flush()
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 AdaptiveView.layoutChanged(element: element, model: model, windowUUID: windowUUID)
+                for action in dismissActions { action.fire(windowUUID: windowUUID) }
             }
         }
     }

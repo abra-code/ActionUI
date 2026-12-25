@@ -23,10 +23,12 @@ struct SheetModifierView<Content: SwiftUI.View>: SwiftUI.View {
     let windowUUID: String
     let elementID: Int
     let onDismissActionID: String?
+    @State private var layout = PresentingLayout()
 
     var body: some SwiftUI.View {
         let _ = sheetModel?.trackAllChanges()
         let _ = parentModel.trackAllChanges()
+        let _ = layout.note(parentModel)
         let isPresented = Binding<Bool>(
             get: { parentModel.states["sheetVisible"] as? Bool ?? false },
             set: { parentModel.states["sheetVisible"] = $0 }
@@ -34,7 +36,7 @@ struct SheetModifierView<Content: SwiftUI.View>: SwiftUI.View {
         content
             .modifier(RowPresentationReset(row: row, holder: parentModel, flag: "sheetVisible"))
             .sheet(isPresented: isPresented, onDismiss: {
-                if let actionID = onDismissActionID {
+                if let actionID = onDismissActionID, !parentModel.staysPresented("sheetVisible", from: layout.path) {
                     ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: row?.parentID ?? elementID, viewPartID: row?.rowIndex ?? 0, model: actionModel)
                 }
             }) {
@@ -67,16 +69,18 @@ struct FullScreenCoverModifierView<Content: SwiftUI.View>: SwiftUI.View {
     let windowUUID: String
     let elementID: Int
     let onDismissActionID: String?
+    @State private var layout = PresentingLayout()
 
     var body: some SwiftUI.View {
         let _ = coverModel?.trackAllChanges()
         let _ = parentModel.trackAllChanges()
+        let _ = layout.note(parentModel)
         let isPresented = Binding<Bool>(
             get: { parentModel.states["fullScreenCoverVisible"] as? Bool ?? false },
             set: { parentModel.states["fullScreenCoverVisible"] = $0 }
         )
         let dismissAction = {
-            if let actionID = onDismissActionID {
+            if let actionID = onDismissActionID, !parentModel.staysPresented("fullScreenCoverVisible", from: layout.path) {
                 ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: row?.parentID ?? elementID, viewPartID: row?.rowIndex ?? 0, model: actionModel)
             }
         }
@@ -97,6 +101,20 @@ struct FullScreenCoverModifierView<Content: SwiftUI.View>: SwiftUI.View {
                 coverContent
             }
 #endif
+    }
+}
+
+/// The layout of an AdaptiveView that a presenting view was first drawn in. SwiftUI evaluates the view once
+/// more after the switch to another layout, before it goes, and the model then has the new layout's path.
+@MainActor
+private final class PresentingLayout {
+    private(set) var path: LayoutPath?
+    private var isNoted = false
+
+    func note(_ model: ViewModel) {
+        guard !isNoted else { return }
+        isNoted = true
+        path = model.placement?.path
     }
 }
 

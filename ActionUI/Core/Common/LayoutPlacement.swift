@@ -56,6 +56,16 @@ final class LayoutPlacement {
     }
 }
 
+extension ViewModel {
+    /// Whether what `flag` presents ("sheetVisible") only moves with its element to another layout of an
+    /// AdaptiveView: `path` is the layout of the view that presented it. SwiftUI reports a dismissal then too,
+    /// as it replaces that view, but nobody dismissed anything: the flag is still set, and the view of the new
+    /// layout presents it.
+    func staysPresented(_ flag: String, from path: LayoutPath?) -> Bool {
+        placement?.path != path && states[flag] as? Bool == true
+    }
+}
+
 extension WindowModel {
     /// The view models of the elements in an AdaptiveView's layouts, one for each id.
     func populateLayouts(of element: any ActionUIElementBase, path: LayoutPath) -> [Int: ViewModel] {
@@ -108,6 +118,48 @@ extension WindowModel {
         model.value = layouts[index].name
         logger.log("AdaptiveView \(element.id) in window \(windowUUID) shows layout '\(layouts[index].name)'", .debug)
         return true
+    }
+
+    /// Before layout `next` of the AdaptiveView `element` is shown: marks as closed the open sheets, covers
+    /// and popovers of elements that only the layout shown now has, so they do not open again by themselves
+    /// when it comes back. The dismiss actions of those are returned. An element that the next layout has too
+    /// keeps its open sheet.
+    func closePresentations(of element: any ActionUIElementBase, model: ViewModel, next: Int) -> [PresentationDismissal] {
+        let layouts = AdaptiveView.layouts(of: element)
+        func visit(_ index: Int, _ scope: LayoutScope, _ body: (ActionUIElement) -> Void) {
+            guard layouts.indices.contains(index), let content = layouts[index].content else { return }
+            func walk(_ placed: PlacedElement) {
+                body(placed.element)
+                for child in placedChildren(of: placed, layout: scope) { walk(child.placed) }
+            }
+            let step = LayoutStep(adaptiveViewID: element.id, layout: index)
+            walk(PlacedElement(element: content, path: (model.placement?.path ?? []) + [step]))
+        }
+        guard let shown = model.layoutInUse else { return [] }
+        var open: [(element: ActionUIElement, flags: [String])] = []
+        visit(shown, .inUse) { one in
+            guard let states = viewModels[one.id]?.states else { return }
+            let flags = ["sheet", "fullScreenCover", "popover"].filter { states["\($0)Visible"] as? Bool == true }
+            if !flags.isEmpty { open.append((one, flags)) }
+        }
+        guard !open.isEmpty else { return [] }
+        var staying: Set<Int> = []
+        visit(next, .all) { staying.insert($0.id) }
+
+        var actions: [PresentationDismissal] = []
+        for (one, flags) in open where !staying.contains(one.id) {
+            guard let model = viewModels[one.id] else { continue }
+            let modifiers = BaseModifiers(model.properties)
+            for flag in flags {
+                model.states["\(flag)Visible"] = false
+                let actionID = flag == "sheet" ? modifiers.sheetOnDismissActionID
+                    : flag == "fullScreenCover" ? modifiers.fullScreenCoverOnDismissActionID : nil
+                if let actionID, !actionID.isEmpty, one.subviews?[flag] != nil {
+                    actions.append(PresentationDismissal(actionID: actionID, viewID: one.id, model: model))
+                }
+            }
+        }
+        return actions
     }
 
     /// The layout with `element` in it is shown: the element and those below it get its properties.
