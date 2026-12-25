@@ -48,6 +48,25 @@ final class GeometryReaderRendererTests: XCTestCase {
         XCTAssertEqual(node.model.states["size"] as? [Double], [200, 120])
     }
 
+    func testTheActionFiresForTheFirstSizeAndOnceAChangeHasSettled() throws {
+        var widths: [Double?] = []
+        ActionUIModel.shared.registerActionHandler(for: "geometry.resized") { _, _, _, _, context in
+            widths.append((context as? [String: Double])?["width"])
+        }
+        defer { ActionUIModel.shared.unregisterActionHandler(for: "geometry.resized") }
+        let node = try render(#"{"type": "GeometryReader", "id": 1, "properties": {"sizeChangeActionID": "geometry.resized"}, "content": {"type": "Text"}}"#)
+        gtk_widget_allocate(node.outerWidget, 400, 300, -1, nil)
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { !widths.isEmpty }))
+        XCTAssertEqual(widths, [400])
+        for width in [380, 360, 200] as [Int32] {
+            gtk_widget_allocate(node.outerWidget, width, 300, -1, nil)
+            AdwaitaTestHost.drainMainLoop()
+        }
+        XCTAssertEqual(widths, [400])
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { widths.count > 1 }))
+        XCTAssertEqual(widths, [400, 200])
+    }
+
     func testItExpandsFromAMinimumOfZero() throws {
         let node = try render(reader)
         var minimum: Int32 = -1

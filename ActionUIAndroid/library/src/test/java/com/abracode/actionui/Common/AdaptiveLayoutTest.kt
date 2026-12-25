@@ -1,10 +1,11 @@
 package com.abracode.actionui.Common
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.Density
 import com.abracode.actionui.Helpers.DescriptionLoad
+import com.abracode.actionui.Helpers.RoomWithoutKeyboard
 import com.abracode.actionui.Helpers.decodeDescription
-import com.abracode.actionui.Views.RoomWithoutKeyboard
-import com.abracode.actionui.Views.keyboardHeight
+import com.abracode.actionui.Helpers.keyboardHeight
 import com.abracode.actionui.Views.lengthInDp
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -101,18 +102,19 @@ class AdaptiveLayoutTest {
 
     @Test
     fun `the keyboard adds no more height than it took`() {
-        val room = RoomWithoutKeyboard()
+        val noInsets = WindowInsets(0, 0, 0, 0)
+        val room = RoomWithoutKeyboard(noInsets, noInsets)
         assertEquals("shown with the keyboard up", 1000, room.height(width = 500, height = 700, keyboard = 300))
         assertEquals(1000, room.height(width = 500, height = 1000, keyboard = 0))
         assertEquals("it lost the height", 1000, room.height(width = 500, height = 700, keyboard = 300))
         assertEquals("half of it, the keyboard is on its way", 1000, room.height(width = 500, height = 850, keyboard = 150))
         assertEquals("turned with the keyboard up", 600, room.height(width = 1000, height = 300, keyboard = 300))
 
-        val fixed = RoomWithoutKeyboard()
+        val fixed = RoomWithoutKeyboard(noInsets, noInsets)
         assertEquals(340, fixed.height(width = 500, height = 340, keyboard = 0))
         assertEquals("a fixed height loses nothing", 340, fixed.height(width = 500, height = 340, keyboard = 300))
 
-        val pane = RoomWithoutKeyboard()
+        val pane = RoomWithoutKeyboard(noInsets, noInsets)
         assertEquals(1000, pane.height(width = 500, height = 1000, keyboard = 0))
         assertEquals("closed", 0, pane.height(width = 500, height = 0, keyboard = 0))
         assertEquals("a closed pane is not the room", 1000, pane.height(width = 500, height = 700, keyboard = 300))

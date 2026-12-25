@@ -8,9 +8,10 @@
      "type": "Text", "properties": { "text": "Content" }
    },
    "properties": {
-     "alignment": "center"  // Optional: Content alignment — "topLeading" (SwiftUI default), "center", "top",
+     "alignment": "center", // Optional: Content alignment — "topLeading" (SwiftUI default), "center", "top",
                              //   "bottom", "leading", "trailing", "topTrailing", "bottomLeading", "bottomTrailing".
                              //   GeometryReader's SwiftUI default is topLeading; set "center" to center content.
+     "sizeChangeActionID": "reader.resized"  // Optional: Fired with the first size, then when the size has changed and settled
    }
  }
 
@@ -24,6 +25,14 @@
  //   states["size"]  [Double, Double]   Container width and height as [width, height].
  //                                      Updated when the container's size changes.
  //                                      Read via getElementState(windowUUID:, viewID:, key: "size").
+ //
+ // sizeChangeActionID tells the client about a new size, whatever its cause: a window resized, a phone
+ // turned, a sidebar shown. It fires once with the first size, then once a change has settled (no other
+ // for 0.15 seconds), so a window being dragged does not send an action for each frame; states["size"]
+ // follows every change. The action's context is {"width": W, "height": H}, in points.
+ // The on-screen keyboard does not count: a size that it alone changed fires nothing, and the width and
+ // height are those without it.
+ // In a "template" the action comes from the container that has it, with the row's index as viewPartID.
  //
  // Platform behavior: Identical on iOS and macOS — always greedy, always topLeading default.
  // As a subview of HStack/VStack, GeometryReader consumes all remaining flexible space,
@@ -50,8 +59,10 @@ extension GeometryReader {
 
         /// A name that is not one of the nine, or no string, is topLeading (GeometryReader's own default).
         var alignment = Alignment.topLeading
+        var sizeChangeActionID: String?
 
         init(_ properties: [String: Any]) {
+            sizeChangeActionID = properties["sizeChangeActionID"] as? String
             alignment = (properties["alignment"] as? String).flatMap(Alignment.init(rawValue:)) ?? .topLeading
         }
     }
@@ -70,5 +81,60 @@ struct GeometryReader: ActionUIElementSpec {
             states["size"] = [0.0, 0.0] as [Double]
         }
         return states
+    }
+
+    /// How long a size must stay the same before sizeChangeActionID fires.
+    static let settleNanoseconds: UInt64 = 150_000_000
+
+    /// The renderer gave the element `width` x `height` points, not counting the on-screen keyboard: fires
+    /// sizeChangeActionID, later, if the size stays. May be called during a layout pass, and with the same
+    /// size again. A size with no area (a closed pane, a view not laid out yet) is no size.
+    /// `rowReports` is for a renderer that makes a row's view model again at each render of its container: the
+    /// row's reports, kept with its view.
+    static func sizeChanged(width: Double, height: Double, element: any ActionUIElementBase, model: ViewModel, windowUUID: String, rowReports: SizeReports? = nil) {
+        guard width > 0, height > 0, Props(model.properties).sizeChangeActionID != nil else { return }
+        let reports = rowReports ?? model.elementCache as? SizeReports ?? SizeReports()
+        if rowReports == nil { model.elementCache = reports }
+        let size = [width, height]
+        guard size != reports.latest else { return }
+        reports.latest = size
+        // The first size waits for the end of the layout pass only, and takes along any other of that pass.
+        let isFirst = reports.sent == nil
+        if isFirst, reports.pending != nil { return }
+        reports.pending?.cancel()
+        let id = element.id
+        // The container may have rendered again since: the row is still there while its reports are.
+        let rowModel = rowReports == nil ? nil : model
+        reports.pending = Task { @MainActor [weak model, weak reports] in
+            if !isFirst {
+                do { try await Task.sleep(nanoseconds: settleNanoseconds) } catch { return }
+            }
+            guard let model = rowModel ?? model, let reports, !Task.isCancelled else { return }
+            reports.pending = nil
+            guard let size = reports.latest, size != reports.sent else { return }
+            reports.sent = size
+            send(size, elementID: id, model: model, windowUUID: windowUUID)
+        }
+    }
+
+    private static func send(_ size: [Double], elementID: Int, model: ViewModel, windowUUID: String) {
+        // The window may have closed since, or the element been removed.
+        guard let actionID = Props(model.properties).sizeChangeActionID,
+              let windowModel = ActionUIModel.shared.windowModels[windowUUID],
+              model.templateContext != nil || windowModel.viewModels[elementID] === model else { return }
+        let context: [String: Any] = ["width": size[0], "height": size[1]]
+        if let row = model.templateContext {
+            ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: row.parentID, viewPartID: row.rowIndex, context: context, model: model)
+        } else {
+            ActionUIModel.shared.actionHandler(actionID, windowUUID: windowUUID, viewID: elementID, viewPartID: 0, context: context, model: model)
+        }
+    }
+
+    /// What sizeChangeActionID was last fired with, and what it waits to be fired with. Kept with the view
+    /// model, so an element drawn again (another tab, another layout) at the same size fires nothing.
+    @MainActor final class SizeReports {
+        fileprivate var latest: [Double]?
+        fileprivate var sent: [Double]?
+        fileprivate var pending: Task<Void, Never>?
     }
 }

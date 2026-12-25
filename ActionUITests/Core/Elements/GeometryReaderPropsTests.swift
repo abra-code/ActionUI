@@ -26,4 +26,10 @@ final class GeometryReaderPropsTests: XCTestCase {
         XCTAssertEqual(GeometryReader.Props(["alignment": ""]).alignment, .topLeading)
         XCTAssertEqual(GeometryReader.Props(["alignment": 5]).alignment, .topLeading)
     }
+
+    func testSizeChangeActionID() {
+        XCTAssertNil(GeometryReader.Props([:]).sizeChangeActionID)
+        XCTAssertNil(GeometryReader.Props(["sizeChangeActionID": 5]).sizeChangeActionID)
+        XCTAssertEqual(GeometryReader.Props(["sizeChangeActionID": "resized"]).sizeChangeActionID, "resized")
+    }
 }

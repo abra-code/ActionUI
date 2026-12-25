@@ -1,11 +1,18 @@
 package com.abracode.actionui.Views
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.abracode.actionui.Common.ActionUIElement
@@ -15,10 +22,19 @@ import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Common.ViewModel
 import com.abracode.actionui.Common.fillOfferedOrIdeal
 import com.abracode.actionui.Common.parseAlignment
 import com.abracode.actionui.Helpers.BuildViewWithModifiers
+import com.abracode.actionui.Helpers.LocalTemplateContext
 import com.abracode.actionui.Helpers.ProvideTextStyleEnvironment
+import com.abracode.actionui.Helpers.RoomWithoutKeyboard
+import com.abracode.actionui.Helpers.rememberActionDispatch
+import com.abracode.actionui.Helpers.rememberRoomWithoutKeyboard
+import com.abracode.actionui.Helpers.stringProperty
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -47,6 +63,8 @@ import kotlinx.serialization.json.contentOrNull
  *     SwiftUI names resolved by [parseAlignment]; defaults to `topLeading`,
  *     SwiftUI GeometryReader's native default (not `center` like most
  *     containers).
+ *   * `sizeChangeActionID` - fired with the first size, then once a change has settled ([SizeReport]). Its
+ *     context is `{"width": W, "height": H}` in dp, without the on-screen keyboard.
  *
  * Sample JSON:
  * ```
@@ -69,6 +87,7 @@ object GeometryReader : ActionUIViewConstruction {
         // still renders (and stays greedy), it just has nowhere to report.
         val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
         val density = LocalDensity.current.density
+        val report = element.properties?.stringProperty("sizeChangeActionID")?.let { rememberSizeReport(it, element, viewModel) }
 
         // The box renders even with no content, like Swift's EmptyView
         // fallback: an empty GeometryReader still occupies and reports space.
@@ -88,6 +107,7 @@ object GeometryReader : ActionUIViewConstruction {
                 }
             },
             modifier = modifier
+                .then(report?.room?.modifier ?: Modifier)
                 .fillOfferedOrIdeal()
                 .onSizeChanged { size ->
                     val reported = geometrySizeState(size.width, size.height, density)
@@ -100,6 +120,7 @@ object GeometryReader : ActionUIViewConstruction {
             // DropdownMenu) measures this policy with an unbounded axis, which layout() refuses.
             val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
             val height = if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight
+            report?.measured(width, height, this)
             val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
             layout(width, height) {
                 placeables.forEach { p ->
@@ -120,6 +141,47 @@ object GeometryReader : ActionUIViewConstruction {
             }
         }
     }
+}
+
+/** How long a size must stay the same before `sizeChangeActionID` fires, in milliseconds. */
+internal const val SIZE_SETTLES_AFTER = 150L
+
+/**
+ * What `sizeChangeActionID` is to be fired with: the size of the last layout pass, the on-screen keyboard not counted.
+ */
+private class SizeReport(val room: RoomWithoutKeyboard) {
+    var latest by mutableStateOf<List<Double>?>(null)
+        private set
+
+    /** A size with no area (a closed pane) is no size. */
+    fun measured(width: Int, height: Int, density: Density) {
+        val fullHeight = room.height(width, height, density)
+        if (width > 0 && height > 0) latest = geometrySizeState(width, fullHeight, density.density)
+    }
+}
+
+/**
+ * Fires [actionID] with the first size after its layout pass, then with the last one of a run of changes. The size
+ * sent is kept in [viewModel], so an element composed again at the same size fires nothing. In a template row the
+ * action names the container and the row.
+ */
+@Composable
+private fun rememberSizeReport(actionID: String, element: ActionUIElement, viewModel: ViewModel?): SizeReport {
+    val room = rememberRoomWithoutKeyboard()
+    val report = remember(room) { SizeReport(room) }
+    val row = LocalTemplateContext.current
+    val dispatch = rememberActionDispatch()
+    val model = viewModel ?: remember(element.id, row?.rowIndex) { ViewModel() }
+    LaunchedEffect(report, model, actionID, dispatch) {
+        snapshotFlow { report.latest }.filterNotNull().collectLatest { size ->
+            if (size == model.sentSize) return@collectLatest
+            if (model.sentSize != null) delay(SIZE_SETTLES_AFTER)
+            model.sentSize = size
+            dispatch.fire(actionID, viewID = row?.parentID ?: element.id, viewPartID = row?.rowIndex ?: 0,
+                context = mapOf("width" to size[0], "height" to size[1]))
+        }
+    }
+    return report
 }
 
 /**

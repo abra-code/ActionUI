@@ -23,6 +23,7 @@ Handlers get `(actionID, viewID, viewPartID, context)`. Use the key the control 
 
 - `actionID`: Button, Toggle, Picker, Stepper, ColorPicker, TabView, List and Table (selection), Menu items, and `VStack`/`HStack`/`ZStack` (a tap on the whole box).
 - `valueChangeActionID`: Slider, DatePicker, TextEditor, DisclosureGroup (expanded or collapsed), and a Chart's selection.
+- `sizeChangeActionID`: GeometryReader, on the first size and then once a change has settled, with `{"width", "height"}` as context. To arrange things differently by size, use AdaptiveView, which needs no action.
 - TextField and SecureField: `actionID` on submit (Return), `valueChangeActionID` on every edit.
 - Tab, Link and NavigationLink fire no action of their own.
 - Also: `onAppearActionID`, `onDisappearActionID`, `onHoverActionID`, `doubleClickActionID` (List, Table), and drops: `onDropTypes` (UTType ids, required) with `onDropActionID`.

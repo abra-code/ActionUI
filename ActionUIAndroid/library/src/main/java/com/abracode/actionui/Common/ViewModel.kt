@@ -99,6 +99,9 @@ class ViewModel {
      */
     internal var layoutInUse: Int? by mutableStateOf(null)
 
+    /** A GeometryReader's: the `[width, height]` its `sizeChangeActionID` was last fired with. */
+    internal var sentSize: List<Double>? = null
+
     /**
      * Describes the element as another layout of an AdaptiveView has it ([WindowModel.useLayout]), [fresh]
      * being a view model as that layout's JSON starts it. The host's properties, the states and the rows stay.

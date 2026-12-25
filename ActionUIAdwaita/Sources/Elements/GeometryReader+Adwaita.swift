@@ -118,16 +118,18 @@ extension GeometryReader: ActionUIAdwaitaRenderer {
         gtk_widget_allocate(content, Int32(clamping: contentWidth), Int32(clamping: contentHeight), -1, gsk_transform_translate(nil, &origin))
     }
 
-    /// Writes the size to states["size"] after this layout, when it changed: a write during the
-    /// layout would sync the window while GTK lays it out.
+    /// Reports the size to sizeChangeActionID and writes it to states["size"] after this layout, when it
+    /// changed: a write during the layout would sync the window while GTK lays it out.
     private static func report(_ state: GeometryState, width: Int, height: Int) {
         let size = [Double(width), Double(height)]
         guard size != state.reported else { return }
         state.reported = size
         _ = runAfter(milliseconds: 0) { [weak state] in
-            guard let state, let node = state.node, state.reported == size,
-                  node.model.states["size"] as? [Double] != size else { return }
-            node.model.states["size"] = size
+            guard let state, let node = state.node, state.reported == size else { return }
+            sizeChanged(width: size[0], height: size[1], element: node.element, model: node.model, windowUUID: node.windowUUID)
+            if node.model.states["size"] as? [Double] != size {
+                node.model.states["size"] = size
+            }
         }
     }
 }

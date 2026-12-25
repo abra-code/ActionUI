@@ -8,7 +8,7 @@ extension GeometryReader: ActionUISwiftUIRenderer {
         let props = Props(properties)
         let alignment = resolveAlignment(props.alignment)
 
-        return GeometryReaderContainer(model: model, alignment: alignment) {
+        let container = GeometryReaderContainer(element: element, model: model, windowUUID: windowUUID, alignment: alignment) {
             if let windowModel = ActionUIModel.shared.windowModels[windowUUID],
                let childModel = windowModel.viewModels[content.id] {
                 ActionUIView(element: content, model: childModel, windowUUID: windowUUID)
@@ -16,6 +16,11 @@ extension GeometryReader: ActionUISwiftUIRenderer {
                 SwiftUI.EmptyView()
             }
         }
+        // A row's view model is made again at each render of its container: the row keeps its view.
+        guard model.templateContext == nil else { return container }
+        // Another view model (a LoadableView that loaded again) is another view: the size is reported only
+        // when it changes or a view appears, and the new model has none yet.
+        return container.id(ObjectIdentifier(model))
     }
 
     /// Resolves an alignment string to SwiftUI.Alignment.
@@ -35,11 +40,14 @@ extension GeometryReader: ActionUISwiftUIRenderer {
     }
 
     /// Wrapper view that uses SwiftUI.GeometryReader and reports size changes
-    /// back to the ViewModel's states["size"].
+    /// back to the ViewModel's states["size"], and to sizeChangeActionID.
     private struct GeometryReaderContainer<Content: SwiftUI.View>: SwiftUI.View {
+        let element: any ActionUIElementBase
         let model: ViewModel
+        let windowUUID: String
         let alignment: SwiftUI.Alignment
         @ViewBuilder let content: Content
+        @SwiftUI.State private var rowReports = SizeReports()
 
         var body: some SwiftUI.View {
             let _ = model.trackAllChanges()
@@ -66,6 +74,15 @@ extension GeometryReader: ActionUISwiftUIRenderer {
                             }
                         }
                     }
+            }
+            .background {
+                // The size for sizeChangeActionID is measured under the on-screen keyboard too, as AdaptiveView's.
+                SwiftUI.Color.clear
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                        GeometryReader.sizeChanged(width: size.width, height: size.height, element: element, model: model, windowUUID: windowUUID,
+                                                   rowReports: model.templateContext == nil ? nil : rowReports)
+                    }
+                    .ignoresSafeArea(.keyboard)
             }
         }
     }
