@@ -24,6 +24,7 @@
 // color); the subview form (an object) is the decoration view, and the two can
 // coexist (the color paints in front of the background view, per Apple).
 
+import { AdaptiveLayout } from "./AdaptiveLayout.js";
 import { parseLenientJSON } from "../Helpers/LenientJSON.js";
 
 let negativeIDCounter = -1;
@@ -69,6 +70,9 @@ export class ActionUIElement {
         this.type = type;
         this.properties = properties;
         this.subviews = subviews; // null or { children: [ActionUIElement], content: ActionUIElement }
+        // Where the host's own element came from, for one it inserted in a layout of an AdaptiveView, which is built
+        // again with that layout (Common/LayoutTree.js); undefined: from where the elements around it did.
+        this.origin = undefined;
     }
 
     static fromObject(raw, logger) {
@@ -150,6 +154,24 @@ export class ActionUIElement {
                 subviews = subviews ?? {};
                 subviews[key] = rows;
             }
+        }
+        // An AdaptiveView's layouts. They may have ids in common, one element drawn in several ways, so each is counted
+        // apart: an id twice in one of them, or in one and outside, is still a duplicate.
+        if (raw.type === "AdaptiveView" && Array.isArray(raw.layouts)) {
+            const outside = seenIDs;
+            const inside = new Set();
+            const layouts = raw.layouts.map((layout) => {
+                seenIDs = new Set(outside);
+                try {
+                    return AdaptiveLayout.fromObject(layout, (content) => ActionUIElement.fromObject(content, logger), logger);
+                } finally {
+                    for (const one of seenIDs) inside.add(one);
+                    seenIDs = outside;
+                }
+            });
+            for (const one of inside) outside.add(one);
+            subviews = subviews ?? {};
+            subviews.layouts = layouts;
         }
         // The two ways a toolbar key can be authored where nothing will read it. Reported
         // here because fromObject visits every element exactly once, on EVERY parse path -

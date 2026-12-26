@@ -26,6 +26,7 @@
 //     inlineLarge): large modes render the title on its own large row beneath the
 //     action bar; automatic/inline keep it compact inline (titleDisplayMode).
 
+import { applyKeyboardShortcut } from "./KeyboardShortcut.js";
 import { allows } from "../Common/TrustPolicy.js";
 import { selectLabelIcon, labelIcon, sfSymbolGlyph } from "./SymbolIcon.js";
 import { makeFloatingPanel } from "./PopoverPlacement.js";
@@ -226,16 +227,21 @@ function buildChromeNode(element, ctx) {
         // A Button with its own borderedProminent style is an accent capsule standing apart on a phone (theme.css). A style
         // set on the view that owns the toolbar does not reach it, as on iOS 27.2 (Nav.styledInheritProbe).
         if (props.buttonStyle === "borderedProminent") node.classList.add("aui-toolbar-button-prominent");
-        const icon = labelIcon(selectLabelIcon(props, "assetImage", "ToolbarItem", ctx.logger), props, "ToolbarItem", ctx.logger);
         let title = "";
-        if (icon) {
-            node.classList.add("aui-toolbar-button-has-icon");
-            node.appendChild(icon);
-        }
+        let label = null;
+        let icon = null;
+        const setIcon = (source) => {
+            icon?.remove();
+            icon = labelIcon(source, props, "ToolbarItem", ctx.logger);
+            node.classList.toggle("aui-toolbar-button-has-icon", icon !== null);
+            if (icon) node.insertBefore(icon, label);
+            setOwnName(node, icon ? title : "");
+        };
+        setIcon(selectLabelIcon(props, "assetImage", "ToolbarItem", ctx.logger));
+        node.auiSetIcon = setIcon;
         // The help tag, which also names a button that shows only its icon.
         if (typeof props.help === "string") node.title = props.help;
         setHelp(node, props.help);
-        let label = null;
         const setTitle = (text) => {
             title = text;
             label?.remove();
@@ -252,6 +258,8 @@ function buildChromeNode(element, ctx) {
         // A disabled Button is drawn dimmed and takes no click or focus, as everywhere else. It is built here, past the
         // view modifiers, so its own `disabled` is applied here, as the `disabled` applier does, which can then clear it.
         if (props.disabled === true) applyDisabled(node, true);
+        // And its key, for the same reason.
+        if (props.keyboardShortcut !== undefined) applyKeyboardShortcut(node, props.keyboardShortcut, ctx.logger);
         applyAccessibility(node, props, ctx.logger);
         if (typeof props.actionID === "string") {
             node.addEventListener("click", () => ctx.model.dispatchAction(props.actionID, element.id, 0, { title }, ctx.origin));

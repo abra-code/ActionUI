@@ -104,6 +104,8 @@ export function applyPresentationModifiers(node, element, properties, ctx) {
                 if (key in setters) { setters[key](value); return; }
                 prior?.setState(key, value);
             },
+            // A row-bound Toggle in the element's `template` rows writes its cell through the element's own binding.
+            setCell: prior?.setCell,
         });
     }
 }
@@ -218,6 +220,18 @@ function wireDialogPresentation(node, element, contentElement, style, key, onDis
     // is going away (Window.dismiss), its model no longer dispatches by then.
     const requestClose = () => { if (dialog && dialog.open) { dialog.close(); dismissed(); } };
 
+    // Closes it without its dismiss action, for a layout switch that opens it again from the same element in the new
+    // layout (ActionUIModel.switchLayout).
+    (node.auiPresentations ??= []).push({
+        key,
+        isOpen: () => open,
+        leave() {
+            open = false;
+            dialog.close();
+            dialog.remove();
+        },
+    });
+
     getters[key] = () => open;
     setters[key] = (value) => { if (value) show(); else requestClose(); };
 
@@ -258,6 +272,15 @@ function wirePopoverPresentation(node, element, contentElement, properties, ctx,
         panel.classList.toggle("aui-popover-sheet", isCompactWidth());
         controller.show();
     };
+
+    (node.auiPresentations ??= []).push({
+        key: "popoverVisible",
+        isOpen: () => controller.open,
+        leave() {
+            controller.close();
+            panel.remove();
+        },
+    });
 
     getters.popoverVisible = () => controller.open;
     setters.popoverVisible = (value) => { if (value) show(); else controller.close(); };

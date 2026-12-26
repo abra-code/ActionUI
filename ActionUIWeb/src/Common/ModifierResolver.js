@@ -21,6 +21,7 @@
 //                    ("leading".."bottomTrailing"); leaf-oriented (a node that
 //                    lays out its own children keeps that layout — see applyFrame).
 //   help             String tooltip -> title attribute
+//   keyboardShortcut {key, modifiers} -> a key that triggers the control (KeyboardShortcut.js)
 //   accessibilityLabel, accessibilityHint, accessibilityHidden
 //                    What a screen reader says of the view (AccessibilityModifier.js).
 //   actionID         Handled by individual views (interaction semantics differ
@@ -46,6 +47,7 @@ import { isCompactWidth, onCompactWidthChange } from "../Helpers/Modality.js";
 import { applyContextMenu } from "../Helpers/ContextMenuModifier.js";
 import { fromSurfaceWithin } from "../Helpers/PresentationSurfaces.js";
 import { applyIgnoresSafeArea } from "../Helpers/SafeAreaModifier.js";
+import { applyKeyboardShortcut } from "../Helpers/KeyboardShortcut.js";
 
 const NAMED_COLORS = {
     // Standard SwiftUI color names -> CSS custom properties resolved in theme.css,
@@ -185,16 +187,46 @@ export function resolveColor(value, logger) {
 const DEFAULT_PADDING = 16;
 
 function applyPadding(node, padding, logger) {
-    if (typeof padding === "number") {
-        node.style.padding = `${padding}px`;
-    } else if (padding === "default") {
-        node.style.padding = `${DEFAULT_PADDING}px`;
-    } else if (typeof padding === "object" && padding !== null) {
-        const { top = 0, bottom = 0, leading = 0, trailing = 0 } = padding;
-        node.style.padding = `${top}px ${trailing}px ${bottom}px ${leading}px`;
-    } else {
-        logger.log(`Invalid padding ${JSON.stringify(padding)}`, "warning");
+    const edges = paddingEdges(padding)?.map((edge) => `${Math.max(edge, 0)}px`);
+    if (!edges) logger.log(`Invalid padding ${JSON.stringify(padding)}`, "warning");
+    else node.style.padding = typeof padding === "object" ? edges.join(" ") : edges[0];
+}
+
+// The top, trailing, bottom and leading edge of a padding property, in points; null when it is none of its forms.
+function paddingEdges(padding) {
+    if (typeof padding === "number") return [padding, padding, padding, padding];
+    if (padding === "default") return [DEFAULT_PADDING, DEFAULT_PADDING, DEFAULT_PADDING, DEFAULT_PADDING];
+    if (typeof padding !== "object" || padding === null) return null;
+    return [padding.top, padding.trailing, padding.bottom, padding.leading].map((edge) => Number(edge) || 0);
+}
+
+// The negative edges of a padding, which CSS padding does not take, as margins of the box's `content`: it is offered that
+// much more room, takes that much less in the box and reaches past its edge, as in SwiftUI (padding-negative-*).
+function applyNegativePadding(content, padding) {
+    const edges = (paddingEdges(padding) ?? []).map((edge) => Math.min(edge, 0));
+    if (!edges.some((edge) => edge < 0)) return;
+    content.classList.add("aui-negative-padding");
+    ["marginTop", "marginRight", "marginBottom", "marginLeft"].forEach((margin, i) => {
+        // An element that reaches into the safe area has margins of its own (ignoresSafeArea).
+        const own = content.style[margin];
+        if (edges[i] < 0) content.style[margin] = own ? `calc(${own} + ${edges[i]}px)` : `${edges[i]}px`;
+    });
+    const [top, trailing, bottom, leading] = edges;
+    // What a content of 100% of the box adds to it (theme.css).
+    content.style.setProperty("--aui-more-w", `${-leading - trailing}px`);
+    content.style.setProperty("--aui-more-h", `${-top - bottom}px`);
+    // A cap set before it was in the box (its frame's, its extent pass's) reaches the added room too; a later extent
+    // pass writes it so (capLength).
+    for (const [name, a] of [["maxWidth", "w"], ["maxHeight", "h"]]) {
+        const cap = /^min\((.+), 100%\)$/.exec(content.style[name] ?? "");
+        if (cap) content.style[name] = `min(${cap[1]}, 100% + var(--aui-more-${a}))`;
     }
+}
+
+// The max size of a capped view: its cap, at most the box it is in, plus the room a negative padding adds to it.
+function capLength(node, value, a) {
+    const more = node.classList?.contains("aui-negative-padding") ? ` + var(--aui-more-${a})` : "";
+    return `min(${value}px, 100%${more})`;
 }
 
 // Frame -> CSS, following the SwiftUI frame contract. The browser viewport is the proposed
@@ -536,6 +568,7 @@ const PROPERTY_APPLIERS = {
         setHelp(node, value);
     },
     disabled: (node, value) => applyDisabled(node, value === true),
+    keyboardShortcut: (node, value, logger) => applyKeyboardShortcut(node, value, logger),
     accessibilityLabel: (node, value, logger) => setAccessibilityProperty(node, "accessibilityLabel", value, logger),
     accessibilityHint: (node, value, logger) => setAccessibilityProperty(node, "accessibilityHint", value, logger),
     accessibilityHidden: (node, value, logger) => setAccessibilityProperty(node, "accessibilityHidden", value, logger),
@@ -648,6 +681,7 @@ export function finishFrameBox(box, content, node, properties) {
     // A control that fills its proposal in SwiftUI (a TextField's width, a List) fills its box:
     // it was marked so at build time (markGreedy).
     box.auiBoxPass = { content, properties };
+    applyNegativePadding(content, properties.padding);
     markBoxExtent(box);
     box.appendChild(content);
     return box;
@@ -668,10 +702,7 @@ function markBoxExtent(box) {
     // The box's extent per axis, as SwiftUI's frame and padding give it: the frame's own size or
     // cap where it sets one; else the content's cap or fixed size plus the padding, at least the
     // frame's minimum; else it expands where the content does.
-    // A negative side makes CSS drop the whole padding declaration, so none is drawn.
-    const pad = paddingIsDrawn(properties.padding)
-        ? { w: horizontalPadding(properties.padding), h: verticalPadding(properties.padding) }
-        : { w: 0, h: 0 };
+    const pad = { w: horizontalPadding(properties.padding), h: verticalPadding(properties.padding) };
     for (const a of ["w", "h"]) {
         const fixed = a === "w" ? frame.width : frame.height;
         const maximum = a === "w" ? frame.maxWidth : frame.maxHeight;
@@ -712,7 +743,7 @@ function markBoxExtent(box) {
             if (a === "w" && content.classList.contains("aui-text-share-w")) markClass(box, "aui-text-share-w");
             if (a === "w" && content.classList.contains(HUGS_CONTENT_W)) markClass(box, HUGS_CONTENT_W);
         } else if (known?.kind === "fixed" && typeof minimum !== "number") {
-            box.auiExtent = { ...(box.auiExtent ?? {}), [a]: { kind: "fixed", value: known.value + pad[a] } };
+            box.auiExtent = { ...(box.auiExtent ?? {}), [a]: { kind: "fixed", value: Math.max(known.value + pad[a], 0) } };
         }
     }
 }
@@ -728,7 +759,7 @@ function markBoxExtent(box) {
 // List it fills both), which this list cannot see, so it is taken as filling, its usual content.
 // A Form fills the width on a phone only (greedyAxes).
 const GREEDY_BOTH = new Set(["List", "Table", "MapEmbed", "Map", "WebView", "VideoPlayer", "Canvas", "Chart", "GeometryReader",
-    "TabView", "NavigationStack", "NavigationSplitView", "TextEditor"]);
+    "AdaptiveView", "TabView", "NavigationStack", "NavigationSplitView", "TextEditor"]);
 const GREEDY_WIDTH = new Set(["TextField", "SecureField", "Slider", "DisclosureGroup", "LazyVGrid", "LazyVStack"]);
 const GREEDY_HEIGHT = new Set(["LazyHGrid", "LazyHStack"]);
 
@@ -1797,7 +1828,7 @@ function stackRange(child, a) {
     const c = child.classList;
     if (c?.contains("aui-shape") && !child.style[a === "w" ? "width" : "height"]) return [0, Infinity];
     const pass = child.auiBoxPass;
-    if (!pass || (pass.properties.padding !== undefined && paddingIsDrawn(pass.properties.padding))) return null;
+    if (!pass || pass.properties.padding !== undefined) return null;
     const frame = typeof pass.properties.frame === "object" && pass.properties.frame !== null ? pass.properties.frame : {};
     const [fixed, min, max] = a === "w" ? [frame.width, frame.minWidth, frame.maxWidth] : [frame.height, frame.minHeight, frame.maxHeight];
     if (typeof fixed === "number") return [fixed, fixed];
@@ -1860,10 +1891,10 @@ function setExtent(node, a, kind, value) {
     if (kind !== "cap") return;
     markClass(node, a === "w" ? "aui-cap-width" : "aui-cap-height");
     if (a === "w") {
-        node.style.maxWidth = `min(${value}px, 100%)`;
+        node.style.maxWidth = capLength(node, value, a);
         node.auiMarks.maxWidth = true;
     } else {
-        node.style.maxHeight = `min(${value}px, 100%)`;
+        node.style.maxHeight = capLength(node, value, a);
         // The cap itself, as a frame's (applyFrame): in a desktop Form titled row the stack takes it (theme.css).
         node.style.setProperty("--aui-frame-max-h", `${value}px`);
         node.auiMarks.maxHeight = true;
@@ -1925,6 +1956,8 @@ function markClass(node, name) {
 // and the extent itself. A ZStack holding only a Spacer framed maxWidth 50 is capped at 50; with a background, the wrapper
 // had no cap and the parent VStack left it 0 wide (measured on macOS and iOS, zstack-spacer-max-width).
 // What the last sync added is taken off first, so a refresh (refreshExpansion) does not leave a stale mark.
+// The fill classes of a frame's infinite maximum are mirrored too: a decoration's carrier has none left (applyDecorations
+// moved them to the wrapper), a LoadableView's content keeps its own.
 export function syncDecoratedExtent(wrapper) {
     const carrier = wrapper.auiCarrier;
     if (!carrier) return;
@@ -1935,7 +1968,8 @@ export function syncDecoratedExtent(wrapper) {
     const shape = carrier.classList.contains("aui-shape");
     const expandsWidth = shape && !carrier.style.width;
     const expandsHeight = shape && !carrier.style.height;
-    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-cap-width", "aui-cap-height", ...Object.values(CAP_CONTENT), "aui-text-share-w", HUGS_CONTENT_W,
+    const mirrored = ["aui-expands-w", "aui-expands-h", "aui-fill-width", "aui-fill-height", "aui-cap-width", "aui-cap-height",
+        ...Object.values(CAP_CONTENT), "aui-text-share-w", HUGS_CONTENT_W,
         ...SPACER_EDGE_CLASS_NAMES];
     for (const name of mirrored) {
         const carried = carrier.classList.contains(name)
@@ -1963,6 +1997,19 @@ export function syncDecoratedExtent(wrapper) {
     wrapper.auiExtent = carrier.auiExtent;
 }
 
+// `content` is what the LoadableView `node` shows from now on, or null for a message in its place. It is in the layout of
+// the view around it as its content would be there itself, as on Apple, where a LoadableView adds no layout of its own:
+// content that fills its space fills it in a stack too. The views around it were laid out before the content was loaded, so
+// they are marked again.
+export function setLoadedContent(node, content) {
+    if (!content && !node.auiCarrier) return;
+    // Nothing is mirrored from an element with no marks: what the content before gave is taken off.
+    node.auiCarrier = content ?? document.createElement("div");
+    syncDecoratedExtent(node);
+    if (!content) node.auiCarrier = null;
+    refreshExpansion(node);
+}
+
 // After a child is inserted into or removed from `container` at run time: its extent pass runs
 // again, and each ancestor's, stack or frame box, up the tree, as the marks made at build time
 // no longer hold (a Text inserted beside a capped Color makes its stack unbounded again).
@@ -1982,40 +2029,19 @@ export function refreshExpansion(container) {
 
 // The leading plus trailing padding of a padding property, in points.
 function horizontalPadding(padding) {
-    if (typeof padding === "number") return 2 * padding;
-    if (padding === "default") return 2 * DEFAULT_PADDING;
-    if (typeof padding === "object" && padding !== null) {
-        return (Number(padding.leading) || 0) + (Number(padding.trailing) || 0);
-    }
-    return 0;
+    const [, trailing, , leading] = paddingEdges(padding) ?? [0, 0, 0, 0];
+    return leading + trailing;
 }
 
-// False when a side of a padding property is negative: CSS drops the whole padding declaration
-// applyPadding writes, so the box draws none of it.
-function paddingIsDrawn(padding) {
-    if (typeof padding === "number") return padding >= 0;
-    if (typeof padding === "object" && padding !== null) {
-        return !Object.values(padding).some((side) => Number(side) < 0);
-    }
-    return true;
-}
-
-// The top (or bottom) padding of a padding property, in points.
+// The padding of a padding property on its top or its bottom edge, in points.
 function paddingOnEdge(padding, top) {
-    if (typeof padding === "number") return padding;
-    if (padding === "default") return DEFAULT_PADDING;
-    if (typeof padding === "object" && padding !== null) return Number(top ? padding.top : padding.bottom) || 0;
-    return 0;
+    return (paddingEdges(padding) ?? [0, 0, 0, 0])[top ? 0 : 2];
 }
 
 // The top plus bottom padding of a padding property, in points.
 function verticalPadding(padding) {
-    if (typeof padding === "number") return 2 * padding;
-    if (padding === "default") return 2 * DEFAULT_PADDING;
-    if (typeof padding === "object" && padding !== null) {
-        return (Number(padding.top) || 0) + (Number(padding.bottom) || 0);
-    }
-    return 0;
+    const [top, , bottom] = paddingEdges(padding) ?? [0, 0, 0, 0];
+    return top + bottom;
 }
 
 // Background, corner radius, clip shape and border, on the frame box when there is one, else on the element.
@@ -2225,6 +2251,7 @@ export function applyViewModifiers(node, element, properties, ctx) {
     if (!boxed) applyBoxEffects(node, properties);
 
     if (properties.disabled === true) applyDisabled(node, true);
+    if (properties.keyboardShortcut !== undefined) applyKeyboardShortcut(node, properties.keyboardShortcut, logger);
     // textSelection: "enabled" lets the text of the view be selected on a touch screen too, where text is not
     // selectable by default (as a SwiftUI Text); "disabled" turns it off everywhere (theme.css).
     if (properties.textSelection !== undefined) applyTextSelection(node, properties.textSelection);

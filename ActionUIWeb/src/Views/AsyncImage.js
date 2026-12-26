@@ -28,6 +28,7 @@
 import { register } from "../Common/ActionUIRegistry.js";
 import { registerElementPropertyApplier } from "../Common/ModifierResolver.js";
 import { sfSymbolGlyph } from "../Helpers/SymbolIcon.js";
+import { followHeight } from "../Helpers/WidthForHeight.js";
 
 const CONTENT_MODES = ["fit", "fill"];
 const DEFAULT_PLACEHOLDER = "photo";
@@ -104,6 +105,8 @@ registerElementPropertyApplier("placeholder", (node, value, logger) => {
 // (shown while loading and on failure) plus, when there is a URL, an <img> that
 // reveals itself on load and falls back to the placeholder on error.
 function render(node, url, config, ctx) {
+    node.auiEndFollowHeight?.();
+    node.auiEndFollowHeight = null;
     node.replaceChildren();
     node.dataset.auiUrl = typeof url === "string" ? url : "";
 
@@ -129,6 +132,8 @@ function render(node, url, config, ctx) {
     img.addEventListener("load", () => {
         placeholder.remove();
         img.hidden = false;
+        // An image replaced while it loaded (another url, another placeholder) still loads: it is not followed.
+        if (config.resizable && config.contentMode === "fit" && img.parentNode === node) node.auiEndFollowHeight = followHeight(node, img);
     });
     img.addEventListener("error", () => {
         // Phase .failure: keep the placeholder, drop the broken <img>.

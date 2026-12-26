@@ -239,7 +239,8 @@ On a touch screen at the regular size (a tablet, or a laptop with a touch screen
   Menu (a pull-down of action items, with sections and dividers),
   List (a row collection; all three modes - heterogeneous children, homogeneous
   itemType, and the data-driven template repeater with `$1`/`$2` column
-  references - with selection),
+  references - with selection; the stacks, lazy stacks and grids, Group, GroupBox,
+  Section and DisclosureGroup take a template too),
   Table (a multi-column data table driven by the rows API, with column resizing),
   NavigationStack + NavigationLink (a push/pop destination stack) and
   NavigationSplitView (a sidebar | (content) | detail layout - static panes, or a
@@ -258,7 +259,11 @@ On a touch screen at the regular size (a tablet, or a laptop with a touch screen
   list - fill/stroke/text/image, paths, gradients, transforms, clips, shadow/blur,
   layers - the same drawing rendering on SwiftUI and Compose),
   GeometryReader (a greedy box that fills its frame and reports its measured size to
-  the host as `states["size"]`, read via `getElementState`),
+  the host as `states["size"]`, read via `getElementState`; its `sizeChangeActionID`
+  fires with the first size, then once a change has settled),
+  AdaptiveView (shows the first of its `layouts` whose conditions hold for the space it
+  is given; its value is the name of the layout shown, and an element with one id in
+  several layouts keeps its value, rows and states),
   Map (a pluggable provider, the Android "link one module" model: the
   dependency-free default `src/Views/MapEmbed.js` is an OpenStreetMap embed + a
   platform-aware "Open in Maps" handoff, and importing `providers/map-maplibre.js`

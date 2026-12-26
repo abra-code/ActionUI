@@ -97,6 +97,11 @@ export function buildElementView(element, ctx) {
         placeholder.textContent = `⚠ ${element.type}`;
         return placeholder;
     }
+    if (element.origin !== undefined && element.origin !== ctx.origin) {
+        const ownCtx = { ...ctx, origin: element.origin };
+        ownCtx.build = (child) => buildElementView(child, ownCtx);
+        ctx = ownCtx;
+    }
 
     const ownProperties = withValidFrame(construction.validateProperties(element.properties, ctx.logger), ctx.logger, element);
     const properties = baseModifierProperties(ownProperties, construction.handledBaseModifiers);

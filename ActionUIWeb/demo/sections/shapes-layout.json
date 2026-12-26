@@ -158,6 +158,45 @@
           { "type": "Button", "properties": { "title": "Read my size", "systemImage": "ruler", "buttonStyle": "bordered", "actionID": "readGeometrySize" } }
         ]
       }
+    },
+    { "type": "Divider" },
+    { "type": "Text", "properties": { "text": "AdaptiveView (the first of its layouts whose conditions hold for the space it is given). Make the window narrow or wide; what you type is one TextField with one id in both layouts:", "foregroundStyle": "secondary", "font": "callout" } },
+    {
+      "type": "AdaptiveView",
+      "properties": { "background": "#8E8E9322", "cornerRadius": 12, "frame": { "maxWidth": "infinity", "minHeight": 200, "maxHeight": 200 } },
+      "layouts": [
+        {
+          "name": "wide",
+          "when": { "minWidth": 560 },
+          "content": {
+            "type": "HStack",
+            "properties": { "spacing": 24, "padding": 16 },
+            "children": [
+              { "type": "Image", "properties": { "systemName": "photo.artframe", "font": { "size": 96 }, "foregroundStyle": "brown" } },
+              {
+                "type": "VStack",
+                "properties": { "alignment": "leading", "spacing": 8 },
+                "children": [
+                  { "type": "Text", "properties": { "text": "Side by side", "font": "title2" } },
+                  { "type": "TextField", "id": 411, "properties": { "prompt": "Type here, then resize", "frame": { "width": 240 } } }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "narrow",
+          "content": {
+            "type": "VStack",
+            "properties": { "spacing": 8, "padding": 16 },
+            "children": [
+              { "type": "Image", "properties": { "systemName": "photo.artframe", "font": { "size": 56 }, "foregroundStyle": "brown" } },
+              { "type": "Text", "properties": { "text": "One below the other", "font": "headline" } },
+              { "type": "TextField", "id": 411, "properties": { "prompt": "Type here, then resize" } }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

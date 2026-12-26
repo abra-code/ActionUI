@@ -395,6 +395,11 @@
    view sets flex-grow:0 inline), the same discipline the shapes use. */
 .aui-geometry-reader { display: grid; flex-grow: var(--aui-view-grow, 1000000); align-self: stretch; min-width: 0; min-height: 0; }
 .aui-geometry-reader > * { grid-area: 1 / 1; }
+/* An AdaptiveView's size never depends on its layout, or two layouts could take turns for ever: a parent sized by its
+   content gets SwiftUI's ideal length, 10. The layout is centered, a larger one too: the one cell keeps the view's size,
+   or it would grow with the layout and start at the top leading corner. It is 100% and not minmax(0, 1fr), with which
+   WebKit counts the layout's width in the view's all the same (measured in Safari's engine on macOS 27). */
+.aui-adaptive { grid-template: 100% / 100%; contain: size; contain-intrinsic-size: 10px; }
 /* In a stack a GeometryReader takes an equal share, as a Color does (flex-basis 0, not its content's size), unless
    it has its own size there; in a ScrollView it takes its ideal length, 10, along the axis, its content drawn from
    the top leading corner (measured on macOS: geometry-in-vstack-shares, geometry-in-hstack-shares,
@@ -438,6 +443,10 @@
    centered. */
 .aui-frame-box > .aui-cap-width, .aui-zstack > .aui-cap-width, .aui-zstack > .aui-group > .aui-cap-width { width: 100%; }
 .aui-frame-box > .aui-cap-height, .aui-zstack > .aui-cap-height, .aui-zstack > .aui-group > .aui-cap-height { height: 100%; }
+/* A negative padding offers the content more than its box has (applyNegativePadding), a control whose own rule sets a
+   width or a max width of 100% (Slider, ProgressView, Canvas, Table, ScrollView, TextEditor) too. */
+.aui-frame-box > .aui-negative-padding:is(.aui-cap-width, .aui-expands-w) { width: calc(100% + var(--aui-more-w)); max-width: none; }
+.aui-frame-box > .aui-negative-padding:is(.aui-cap-height, .aui-expands-h) { height: calc(100% + var(--aui-more-h)); max-height: none; }
 /* A resizable image fills its frame (its <img> is 100% of the image node), so the node takes
    the box's size; a non-resizable one keeps its intrinsic size inside the stretched node. */
 .aui-frame-box > .aui-image, .aui-frame-box > .aui-async-image { place-self: stretch; }
@@ -3192,6 +3201,20 @@
     border-radius: var(--aui-control-radius);
 }
 .aui-nav-stack-back:focus-visible { outline: none; box-shadow: var(--aui-focus-ring); }
+/* On a desktop the back button is in the bar of the screen, before its leading items, as in a macOS toolbar; a screen
+   with no bar keeps the back button's own. */
+:where(.aui-size-regular) .aui-nav-stack-pane:has(> .aui-nav-stack-bar + .aui-nav-stack-body > .aui-toolbar-host > .aui-toolbar-top) { position: relative; }
+:where(.aui-size-regular) .aui-nav-stack-pane > .aui-nav-stack-bar:has(+ .aui-nav-stack-body > .aui-toolbar-host > .aui-toolbar-top) {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+:where(.aui-size-regular) .aui-nav-stack-bar + .aui-nav-stack-body > .aui-toolbar-host > .aui-toolbar-top { min-height: 28px; }
+:where(.aui-size-regular) .aui-nav-stack-bar + .aui-nav-stack-body > .aui-toolbar-host > .aui-toolbar-top > .aui-toolbar-leading { margin-inline-start: 72px; }
 
 /* A link row: full-width tap target, leading icon + title + trailing chevron. A link outside a List row (and outside a
    phone Form row) is drawn as a Button instead (NavigationLink.js), by the Button rules, with no chevron. The font reset
@@ -3726,7 +3749,11 @@
 /* A dynamic include: JSON for a sub-view fetched and rendered inline. A plain block
    wrapper (so baseline modifiers on the element still apply); the
    spinner/error/deferred placeholders show while loading or on failure. */
-.aui-loadable { display: block; }
+/* It has its content's place in the layout around it (setLoadedContent, ModifierResolver.js), and the content fills it:
+   where that fills an axis, the one track is the size the view gets, not its content's. */
+.aui-loadable { display: grid; align-content: start; }
+.aui-loadable:is(.aui-expands-w, .aui-fill-width) { grid-template-columns: minmax(0, 1fr); }
+.aui-loadable:is(.aui-expands-h, .aui-fill-height) { grid-template-rows: minmax(0, 1fr); }
 .aui-loadable-loading { color: var(--aui-color-secondary); padding: 12px; }
 .aui-loadable-error { color: var(--aui-color-red); padding: 12px; }
 .aui-loadable-deferred { color: var(--aui-color-secondary); padding: 12px; }
@@ -4361,6 +4388,7 @@
 }
 /* A padding on a control is not drawn inside a group, as on macOS (the frame box sets it inline). */
 .aui-controlgroup > .aui-frame-box { padding: 0 !important; }
+.aui-controlgroup > .aui-frame-box > .aui-negative-padding { margin: 0 !important; }
 /* The color alone, not the background image: a Button right in the group carries the line before it (below). */
 .aui-controlgroup.aui-controlgroup :is(.aui-button, .aui-menu-trigger) {
     color: inherit;
@@ -5262,14 +5290,18 @@
 }
 
 /* Canvas: a native <canvas> driving the shared draw-command list. The backing
-   store is sized to the box * devicePixelRatio in JS; here it is just a block of
-   the frame's size (default 300x150 like the HTML element when no frame is given).
-   border-radius (the cornerRadius modifier) clips the canvas - it is replaced
-   content, so rounded corners apply to the drawing. */
+   store is sized to the box * devicePixelRatio in JS.
+   The drawing covers the view's box and never gives it a size; with no size offered the view is 10, SwiftUI's ideal
+   length. The drawing stays in the flow, in the one cell of a grid: a positioned one was painted over the view's
+   border (an outline, on the view or on its frame box; WebKit 27.3). */
 .aui-canvas {
-    display: block;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     max-width: 100%;
+    contain: size;
+    contain-intrinsic-size: 10px;
 }
+.aui-canvas > canvas { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
 
 /* Map: greedy like SwiftUI's Map / AVKit's player - fills the frame the parent
    offers (bound the height with a frame in a scroll column). The default provider

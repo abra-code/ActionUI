@@ -21,6 +21,7 @@
 // foregroundStyle tints symbols (handled by ModifierResolver). Runtime value
 //   (setString) re-renders the source with simple "mixed" heuristics.
 
+import { followHeight } from "../Helpers/WidthForHeight.js";
 import { register } from "../Common/ActionUIRegistry.js";
 import { materialNameGlyph, sfSymbolGlyph } from "../Helpers/SymbolIcon.js";
 
@@ -107,6 +108,8 @@ function looksLikePath(value) {
 // holds the active source keys (static props, or a runtime override); `props`
 // holds styling knobs (contentMode, imageScale, material axes).
 function render(node, source, props, ctx) {
+    node.auiEndFollowHeight?.();
+    node.auiEndFollowHeight = null;
     node.replaceChildren();
 
     const rasterKey = RASTER_KEYS.find((k) => typeof source[k] === "string");
@@ -119,6 +122,7 @@ function render(node, source, props, ctx) {
             img.style.objectFit = mode === "fill" ? "cover" : mode === "fit" ? "contain" : "fill";
             img.style.width = "100%";
             img.style.height = "100%";
+            if (mode === "fit") node.auiEndFollowHeight = followHeight(node, img);
         }
         node.appendChild(img);
         return;

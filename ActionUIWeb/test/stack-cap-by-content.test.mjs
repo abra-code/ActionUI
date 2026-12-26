@@ -39,6 +39,15 @@ test("a VStack of a Text and a Color capped in width is capped at that width", (
     assert.equal(stack.style.maxWidth, "min(100px, 100%)");
 });
 
+// A negative padding offers the stack more than its box has (applyNegativePadding): its cap is not held to the box.
+test("a capped VStack with a negative padding may reach past its box up to its cap", () => {
+    const box = build({ type: "VStack", id: 1, properties: { padding: { leading: -10, trailing: -30 } }, children: [text(2), capped(3, { maxWidth: 100 })] });
+    const stack = box.auiBoxPass.content;
+    assert.ok(stack.classList.contains("aui-cap-width"));
+    assert.equal(stack.style.maxWidth, "min(100px, 100% + var(--aui-more-w))");
+    assert.equal(stack.style.getPropertyValue("--aui-more-w"), "40px");
+});
+
 // A Text or a Button taller than the cap keeps its height in SwiftUI, and WebKit lets max-height win over a floor, so
 // the cap is no max-height: in a VStack it is the stack's flex basis, and its content its floor.
 test("an HStack of a Text and a Color capped in height takes the cap as its basis in a VStack, its content as the floor", () => {
