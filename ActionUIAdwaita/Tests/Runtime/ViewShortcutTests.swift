@@ -4,7 +4,8 @@
  element's widget with the accelerator the menu commands use (command as Ctrl, an empty list the
  bare key); its action activates the widget, so a Button fires its action; a changed shortcut
  replaces the controller and a removed one takes it away; a bare-Return button is the window's
- default widget, so Return in a text field presses it.
+ default widget, so Return in a text field presses it; a bare arrow or space comes before GTK's own
+ use of it, unless the focused control uses the key.
 */
 
 import XCTest
@@ -134,6 +135,105 @@ final class ViewShortcutTests: XCTestCase {
             if let found = descendant(of: child.pointer, type: type) { return found }
         }
         return nil
+    }
+
+    /// GTK moves the focus with a bare arrow, and a focused button takes the space, before the bubble
+    /// phase reaches the window's shortcuts (seen with real keys), so these are in the capture phase.
+    func testABareArrowOrSpaceLeavesTheKeyToAControlThatUsesIt() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "children": [
+              {"type": "TextField", "id": 2, "properties": {"placeholder": "Name"}},
+              {"type": "Slider", "id": 3, "properties": {"range": {"min": 0, "max": 10}}},
+              {"type": "Button", "id": 4, "properties": {"title": "Other"}},
+              {"type": "Button", "id": 5, "properties": {"title": "Next", "actionID": "test.save", "keyboardShortcut": {"key": "rightArrow", "modifiers": []}}},
+              {"type": "Button", "id": 6, "properties": {"title": "Play", "actionID": "test.save", "keyboardShortcut": {"key": "space", "modifiers": []}}},
+              {"type": "Button", "id": 7, "properties": {"title": "Save", "actionID": "test.save", "keyboardShortcut": {"key": "s", "modifiers": []}}}]}
+            """#)
+        let window = try XCTUnwrap(gtkWindow)
+        func widget(_ id: Int) throws -> WidgetPointer { try XCTUnwrap(root.childNodes[id]).widget }
+        func controller(_ id: Int) throws -> OpaquePointer {
+            try XCTUnwrap(attached(on: UnsafeMutableRawPointer(try widget(id)), key: ViewShortcut.installedKey)).controller
+        }
+        /// Whether the shortcut of view `id` takes its key.
+        func takesKey(_ id: Int) throws -> Bool {
+            let shortcut = try XCTUnwrap(g_list_model_get_item(try controller(id), 0))
+            defer { g_object_unref(shortcut) }
+            let action = try XCTUnwrap(gtk_shortcut_get_action(OpaquePointer(shortcut)))
+            return gtk_shortcut_action_activate(action, GtkShortcutActionFlags(0), try widget(id), nil) != 0
+        }
+        XCTAssertEqual(gtk_event_controller_get_propagation_phase(try controller(5)), GTK_PHASE_CAPTURE)
+        XCTAssertEqual(gtk_event_controller_get_propagation_phase(try controller(6)), GTK_PHASE_CAPTURE)
+        XCTAssertEqual(gtk_event_controller_get_propagation_phase(try controller(7)), GTK_PHASE_BUBBLE, "a letter: typed first")
+
+        gtk_window_set_focus(window, nil)
+        XCTAssertTrue(try takesKey(5), "nothing focused")
+        XCTAssertTrue(try takesKey(6), "nothing focused")
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { fired.count == 2 }), "fired: \(fired)")
+
+        gtk_window_set_focus(window, try XCTUnwrap(Self.descendant(of: try widget(2), type: gtk_text_get_type())))
+        XCTAssertFalse(try takesKey(5), "a text field moves its cursor")
+        XCTAssertFalse(try takesKey(6), "a text field types the space")
+        gtk_window_set_focus(window, try XCTUnwrap(Self.descendant(of: try widget(3), type: gtk_scale_get_type())))
+        XCTAssertFalse(try takesKey(5), "a slider moves")
+
+        gtk_window_set_focus(window, try widget(4))
+        gtk_window_set_focus_visible(window, 0)
+        XCTAssertTrue(try takesKey(5), "a button uses no arrow")
+        XCTAssertTrue(try takesKey(6), "a button clicked with the mouse")
+        // GTK takes a second press during a button's press animation as the same one.
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { fired.count == 4 }), "fired: \(fired)")
+        gtk_window_set_focus_visible(window, 1)
+        XCTAssertTrue(try takesKey(5), "a button uses no arrow")
+        XCTAssertFalse(try takesKey(6), "a button reached with the keyboard is pressed by the space")
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { fired.count == 5 }), "fired: \(fired)")
+    }
+
+    /// A focused check box or switch uses no arrow and takes the space only from the keyboard, as a
+    /// button; a radio button in a group keeps the arrows, which move to the next one.
+    func testACheckBoxOrSwitchLeavesTheArrowsToTheShortcut() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "children": [
+              {"type": "Toggle", "id": 2, "properties": {"title": "Loop"}},
+              {"type": "Toggle", "id": 3, "properties": {"title": "Shuffle", "style": "switch"}},
+              {"type": "Picker", "id": 4, "properties": {"title": "Size", "options": ["S", "M", "L"], "pickerStyle": "radioGroup"}},
+              {"type": "Button", "id": 5, "properties": {"title": "Next", "actionID": "test.save", "keyboardShortcut": {"key": "rightArrow", "modifiers": []}}},
+              {"type": "Button", "id": 6, "properties": {"title": "Play", "actionID": "test.save", "keyboardShortcut": {"key": "space", "modifiers": []}}}]}
+            """#)
+        let window = try XCTUnwrap(gtkWindow)
+        func widget(_ id: Int) throws -> WidgetPointer { try XCTUnwrap(root.childNodes[id]).widget }
+        func usesKey(space: Bool, focus: WidgetPointer) -> Bool {
+            gtk_window_set_focus(window, focus)
+            return ViewShortcut.focusUsesKey(isSpace: space, shortcutOn: (try? widget(space ? 6 : 5)) ?? focus)
+        }
+        let check = try XCTUnwrap(Self.descendant(of: try widget(2), type: gtk_check_button_get_type()))
+        let toggle = try XCTUnwrap(Self.descendant(of: try widget(3), type: gtk_switch_get_type()))
+        let radio = try XCTUnwrap(Self.descendant(of: try widget(4), type: gtk_check_button_get_type()))
+        gtk_window_set_focus_visible(window, 0)
+        for (name, focus) in [("check box", check), ("switch", toggle)] {
+            XCTAssertFalse(usesKey(space: false, focus: focus), "\(name): no arrow")
+            XCTAssertFalse(usesKey(space: true, focus: focus), "\(name): clicked with the mouse")
+        }
+        XCTAssertTrue(usesKey(space: false, focus: radio), "a radio button moves with the arrows")
+        gtk_window_set_focus_visible(window, 1)
+        XCTAssertTrue(usesKey(space: true, focus: check), "a check box reached with the keyboard is toggled by the space")
+    }
+
+    /// The arrows move a list's rows also while a button in a row has the focus.
+    func testAButtonInAListRowLeavesTheArrowsToTheList() throws {
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "children": [
+              {"type": "List", "id": 2, "properties": {"frame": {"height": 200}}, "children": [
+                {"type": "Button", "id": 3, "properties": {"title": "In the row", "actionID": "test.save"}}]},
+              {"type": "Button", "id": 4, "properties": {"title": "Next", "actionID": "test.save", "keyboardShortcut": {"key": "downArrow", "modifiers": []}}}]}
+            """#)
+        let window = try XCTUnwrap(gtkWindow)
+        let next = try XCTUnwrap(root.childNodes[4]).widget!
+        let list = try XCTUnwrap(root.childNodes[2]).widget!
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { Self.descendant(of: list, type: gtk_button_get_type()) != nil }), "no row made")
+        gtk_window_set_focus(window, try XCTUnwrap(Self.descendant(of: list, type: gtk_button_get_type())))
+        gtk_window_set_focus_visible(window, 0)
+        XCTAssertTrue(ViewShortcut.focusUsesKey(isSpace: false, shortcutOn: next), "the arrows are the list's")
+        XCTAssertFalse(ViewShortcut.focusUsesKey(isSpace: true, shortcutOn: next), "clicked with the mouse")
     }
 
     func testCoreShortcutsMapLikeMenuShortcuts() {

@@ -15,6 +15,12 @@
  A button whose shortcut is the bare Return is also its window's default widget, as macOS makes
  it the default button: Return in a text field that leaves Return to the window (one without an
  action of its own) presses it too.
+
+ A bare arrow, Home, End, Page Up, Page Down or space needs more: GTK's window moves the focus with
+ the arrows, and a focused button takes the space, before the window's shortcuts see them. Such a
+ shortcut is handled on the way down to the focus (the capture phase), and leaves the key alone when
+ the focused control uses it itself (focusUsesKey): typing in a text field, moving a slider, a list
+ or a menu goes first, as on macOS.
 */
 
 import CAdwaita
@@ -56,9 +62,24 @@ enum ViewShortcut {
         // The managed scope: the window handles the key wherever its focus is.
         let controller = gtk_shortcut_controller_new()!
         gtk_shortcut_controller_set_scope(controller, GTK_SHORTCUT_SCOPE_MANAGED)
-        // gtk_activate_action_get is the shared action without a reference; the shortcut takes one.
-        let action = gtk_activate_action_get()!
-        g_object_ref(UnsafeMutableRawPointer(action))
+        let action: OpaquePointer
+        if accelerator == "space" || navigationKeys.contains(accelerator) {
+            // The phase is set before the widget has the controller: the window takes it up there.
+            gtk_event_controller_set_propagation_phase(controller, GTK_PHASE_CAPTURE)
+            let isSpace = UnsafeMutableRawPointer(bitPattern: accelerator == "space" ? 1 : 0)
+            action = gtk_callback_action_new({ widget, _, isSpace in
+                guard let widget else { return 0 }
+                return MainActor.assumeIsolated {
+                    // Not handled: the key goes on to the focused control.
+                    if ViewShortcut.focusUsesKey(isSpace: isSpace != nil, shortcutOn: widget) { return 0 }
+                    return gtk_widget_activate(widget)
+                }
+            }, isSpace, nil)!
+        } else {
+            // gtk_activate_action_get is the shared action without a reference; the shortcut takes one.
+            action = gtk_activate_action_get()!
+            g_object_ref(UnsafeMutableRawPointer(action))
+        }
         gtk_shortcut_controller_add_shortcut(controller, gtk_shortcut_new(trigger, action))
         gtk_widget_add_controller(widget, controller)
         let record = Installed(controller: controller, accelerator: accelerator)
@@ -73,6 +94,31 @@ enum ViewShortcut {
                 makeDefault(widget)
             }
         }
+    }
+
+    /// The bare keys, as AppCommands.accelerator names them, that move the focus or a control's value.
+    private static let navigationKeys: Set<String> = ["Left", "Right", "Up", "Down", "Home", "End", "Page_Up", "Page_Down"]
+
+    /// Whether the focused control of `widget`'s window uses a navigation key, or the space, itself,
+    /// so a shortcut on `widget` leaves it the key. A button uses none of the navigation keys, and the
+    /// space only when the window shows the focus (the user moved it there with the keyboard): a click
+    /// leaves the focus on a button too. In a list's or table's row a button leaves the list its arrows.
+    /// A dialog keeps its keys from the views under it.
+    static func focusUsesKey(isSpace: Bool, shortcutOn widget: WidgetPointer) -> Bool {
+        guard let window = rootWindow(widget), let focus = gtk_window_get_focus(window) else { return false }
+        let dialog = adw_dialog_get_type()
+        guard gtk_widget_get_ancestor(focus, dialog) == gtk_widget_get_ancestor(widget, dialog) else { return true }
+        let focused = Gtk.Widget(focus)
+        if focused.isA(gtk_window_get_type()) { return false }
+        // A check box (a check button outside a radio group) and a switch use the keys as a button
+        // does; a radio button in a group moves to the next one with the arrows.
+        let isCheckBox = focused.isA(gtk_check_button_get_type())
+            && gtk_accessible_get_accessible_role(OpaquePointer(focus)) == GTK_ACCESSIBLE_ROLE_CHECKBOX
+        guard focused.isA(gtk_button_get_type()) || focused.isA(gtk_switch_get_type()) || isCheckBox else { return true }
+        if isSpace { return gtk_window_get_focus_visible(window) != 0 }
+        // In a row of a list or table, the arrows move to another row.
+        let listTypes = [gtk_list_view_get_type(), gtk_column_view_get_type(), gtk_list_box_get_type()]
+        return listTypes.contains { gtk_widget_get_ancestor(focus, $0) != nil }
     }
 
     private static func makeDefault(_ widget: WidgetPointer) {
