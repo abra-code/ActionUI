@@ -377,5 +377,10 @@ The options do nothing for a moment after the card has come or the window has go
 An agent's plan is over the transcript, as `surfaces.plan` says. Its slash commands show over the composer while the
 text may become one. The last line has the options of the session, how much of its context is in use, and the cost.
 
-There is no find bar yet. `"alignment": "dual"` is drawn as `"single"`. The protocols are `local`, `openai-sse` and `acp-remote`; `acp` starts
-a program and is macOS only.
+With `"alignment": "dual"` a chat between people shows as bubbles, as on Apple platforms, with
+pictures, files and their captions. The menu of a message opens with
+a right click, a long press, or the Menu key. A voice message cannot be played yet.
+
+Control+F opens the find bar over the transcript, and Control+G goes on to the next match. `"showFindBar": false` turns off both.
+
+The protocols are `local`, `openai-sse` and `acp-remote`; `acp` starts a program and is macOS only.

@@ -196,14 +196,18 @@ options do nothing for a moment after the card has come or the window has got th
 An agent's plan is over the transcript, as `surfaces.plan` says. Its slash commands show over the composer while the text
 may become one. The last line has the options of the session, how much of its context is in use, and the cost.
 
-There is no find bar yet. `"alignment": "dual"` is drawn as `"single"`.
+With `"alignment": "dual"` a chat between people shows as bubbles, with days, names, avatars, times, delivery states,
+reactions and quotes, and pictures and files have their captions. The menu of a message (a right click, a long press, or the Menu key) has the quick reactions,
+Reply, Edit, Copy and Delete, as far as the server can do them. A voice message cannot be played yet.
+
+Control+F opens the find bar over the transcript, and Control+G goes on to the next match.
 
 The modules are the same as on Apple platforms, without `ActionUIChatDocumentation`, and `openai-sse` and
 `acp-remote` work. `acp` starts a program and is macOS only. The two network transports use libsoup 3: building them
 needs its development package (`libsoup-3.0-dev` on Debian and Ubuntu), and `https` and `wss` need glib-networking
 when they run. `ActionUIChatCore` alone needs neither.
 
-It needs ChatView 0.8.4. `libActionUI.so`, for programs in other languages, has the
+It needs ChatView 0.8.5. `libActionUI.so`, for programs in other languages, has the
 element with every transport there is on Linux, and registers it by itself.
 
 ## On Android

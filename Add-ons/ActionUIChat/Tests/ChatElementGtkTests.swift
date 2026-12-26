@@ -185,7 +185,12 @@ final class ChatElementGtkTests: XCTestCase {
     /// The text of every label below a widget, without what is hidden.
     private func labels(_ widget: Widget?) -> [String] {
         guard let widget, gtk_widget_get_visible(widget) != 0 else { return [] }
-        if g_type_check_instance_is_a(UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GTypeInstance.self), gtk_label_get_type()) != 0 {
+        let instance = UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GTypeInstance.self)
+        // A closed search bar has labels that count as visible.
+        if g_type_check_instance_is_a(instance, gtk_search_bar_get_type()) != 0, gtk_search_bar_get_search_mode(OpaquePointer(widget)) == 0 {
+            return []
+        }
+        if g_type_check_instance_is_a(instance, gtk_label_get_type()) != 0 {
             return [String(cString: gtk_label_get_text(OpaquePointer(widget)))]
         }
         var result: [String] = []
@@ -218,8 +223,8 @@ final class ChatElementGtkTests: XCTestCase {
         return gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment) - gtk_adjustment_get_value(adjustment)
     }
 
-    private func setState(_ key: String, _ value: String) {
-        XCTAssertTrue(ActionUIModel.shared.setElementState(windowUUID: windowUUID, viewID: 1, key: key, value: value))
+    private func setState(_ key: String, _ value: String, _ id: Int = 1) {
+        XCTAssertTrue(ActionUIModel.shared.setElementState(windowUUID: windowUUID, viewID: id, key: key, value: value))
     }
 
     private func picture(_ name: String) {
@@ -412,6 +417,17 @@ final class ChatElementGtkTests: XCTestCase {
             { [self] in
                 XCTAssertNil(option("Reject", 5), "the card goes with the answer")
                 XCTAssertTrue(texts(5).contains("The answer was once."), "\(texts(5))")
+                insertChat(6, replacing: 5, config: #"{"protocol": "element-test", "transport": {}}"#, properties: #"{"appearance": {"alignment": "dual"}}"#)
+            },
+            { [self] in
+                setState("content", content([message("1", "remote", "Shall I bring the tent?"), message("2", "local", "The tent, please.")]), 6)
+                setState("search", "tent", 6)
+                awaited = { [self] in labels(view(6)).contains("1 of 2") }
+            },
+            { [self] in
+                XCTAssertTrue(labels(view(6)).contains("1 of 2"), "the find bar, for what the host searches: \(labels(view(6)))")
+                XCTAssertFalse(labels(view(6)).contains("You"), "a chat between people has bubbles, and no name over the user's own")
+                picture("people-dark")
                 stepsRun = true
             },
         ]

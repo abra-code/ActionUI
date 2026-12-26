@@ -43,9 +43,10 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
+        // 0.8.5 draws a chat between people on Linux, and has a find bar there.
         // 0.8.4 does without the full Foundation on Linux, whose Unicode data would add 30 MB to a program, and draws
         // pictures and the changes of a file. 0.8.3 requires RichText 0.6.6.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.4"),
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.5"),
     ],
     targets: [
         .target(
@@ -187,8 +188,8 @@ let package = Package(
         // 0.8.3 adds allowsLocalAudio, the same for the local file of a voice message, and requires RichText 0.6.6,
         // with which a refused picture does not show from the image cache either.
         //
-        // 0.8.4 is for Linux (see above) and the same as 0.8.3 here.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.4"),
+        // 0.8.4 and 0.8.5 are for Linux (see above) and the same as 0.8.3 here.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.5"),
         // DO NOT COMMIT: local path dependency so an unreleased ChatView can be built
         // .package(path: "../../../ChatView"),
     ],

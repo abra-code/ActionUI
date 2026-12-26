@@ -3,9 +3,10 @@
  The Chat element on Linux, the counterpart of Chat.swift: the same JSON and states (the sample and the properties are
  in Chat.swift) over the ChatView package's GTK view, ChatGtkView.
 
- Drawn so far are the transcript (messages, thoughts, tool calls, pictures, notices and errors, and one quiet line for
+ The view has the transcript (messages, thoughts, tool calls, pictures, notices and errors, and one quiet line for
  an item of another kind) with a row for an answer that takes long, the plan of an agent, the card for a permission it
- asks for, its slash commands, the composer, and the line with the options and the use of the session. There is no find bar yet, and "alignment": "dual" is drawn as "single". The
+ asks for, its slash commands, the composer, the line with the options and the use of the session, and the find bar.
+ With "alignment": "dual" it draws a chat between people as bubbles. A voice message is not played yet. The
  transports are those of the other platforms but "acp", which starts a program.
 
  The element's widget is a box holding the view, which is made in the first update, when the properties can be read.
