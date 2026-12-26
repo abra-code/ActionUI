@@ -1,0 +1,223 @@
+{
+ "type": "VStack",
+ "id": 100,
+ "properties": {
+  "alignment": "leading",
+  "padding": 16,
+  "spacing": 12
+ },
+ "children": [
+  {
+   "type": "Text",
+   "id": 2,
+   "properties": {
+    "text": "No layout yet"
+   }
+  },
+  {
+   "type": "AdaptiveView",
+   "id": 1,
+   "properties": {
+    "frame": {
+     "width": 440,
+     "height": 200
+    },
+    "background": "fill.secondary",
+    "valueChangeActionID": "layout.changed"
+   },
+   "layouts": [
+    {
+     "name": "wide",
+     "when": {
+      "minWidth": 400
+     },
+     "content": {
+      "type": "HStack",
+      "properties": {
+       "spacing": 16,
+       "padding": 8,
+       "onDisappearActionID": "wide.gone"
+      },
+      "children": [
+       {
+        "type": "VStack",
+        "properties": {
+         "alignment": "leading",
+         "spacing": 8
+        },
+        "children": [
+         {
+          "type": "Text",
+          "id": 10,
+          "properties": {
+           "text": "Side by side",
+           "font": "title3"
+          }
+         },
+         {
+          "type": "TextField",
+          "id": 11,
+          "properties": {
+           "frame": {
+            "width": 160
+           }
+          }
+         }
+        ]
+       },
+       {
+        "type": "AdaptiveView",
+        "id": 20,
+        "properties": {
+         "background": "blue"
+        },
+        "layouts": [
+         {
+          "name": "tall",
+          "when": {
+           "minHeight": 150
+          },
+          "content": {
+           "type": "Text",
+           "id": 21,
+           "properties": {
+            "text": "Inner tall",
+            "foregroundStyle": "white"
+           }
+          }
+         },
+         {
+          "name": "flat",
+          "content": {
+           "type": "Text",
+           "id": 22,
+           "properties": {
+            "text": "Inner flat",
+            "foregroundStyle": "white"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "narrow",
+     "content": {
+      "type": "VStack",
+      "properties": {
+       "spacing": 8,
+       "onDisappearActionID": "narrow.gone"
+      },
+      "children": [
+       {
+        "type": "Text",
+        "id": 10,
+        "properties": {
+         "text": "One below the other"
+        }
+       },
+       {
+        "type": "TextField",
+        "id": 11,
+        "properties": {
+         "frame": {
+          "width": 200
+         }
+        }
+       },
+       {
+        "type": "Button",
+        "id": 12,
+        "properties": {
+         "title": "Details",
+         "sheetOnDismissActionID": "sheet.gone"
+        },
+        "sheet": {
+         "type": "Text",
+         "properties": {
+          "text": "Only in the narrow layout",
+          "padding": 20
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "AdaptiveView",
+   "id": 30,
+   "properties": {
+    "frame": {
+     "width": 120,
+     "height": 40
+    },
+    "clipShape": "rectangle"
+   },
+   "layouts": [
+    {
+     "name": "only",
+     "content": {
+      "type": "HStack",
+      "properties": {
+       "spacing": 0
+      },
+      "children": [
+       {
+        "type": "Rectangle",
+        "properties": {
+         "foregroundStyle": "red",
+         "frame": {
+          "width": 80,
+          "height": 40
+         }
+        }
+       },
+       {
+        "type": "Rectangle",
+        "properties": {
+         "foregroundStyle": "green",
+         "frame": {
+          "width": 80,
+          "height": 40
+         }
+        }
+       },
+       {
+        "type": "Rectangle",
+        "properties": {
+         "foregroundStyle": "blue",
+         "frame": {
+          "width": 80,
+          "height": 40
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "VStack",
+   "id": 40,
+   "template": {
+    "type": "AdaptiveView",
+    "layouts": [
+     {
+      "name": "row",
+      "content": {
+       "type": "Text",
+       "properties": {
+        "text": "$1"
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

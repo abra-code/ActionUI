@@ -39,6 +39,9 @@
 //   --expect-content-frame ID Y H  the top and the height of the element's own object inside its box (from the
 //                            top of its frame, padding included), not of the box: a control in a smaller
 //                            frame keeps its height and is centered (Y negative when it overflows)
+//   --expect-layout ID W H NAME  gives AdaptiveView ID a frame of W x H and has WinUI lay the window out,
+//                            then fails unless the layout named NAME is already shown and laid out in it: no
+//                            frame is drawn in between, so none can show another layout
 //   --invoke-menu-item ID N  the same as --invoke with the Nth item (from 0) of Menu ID's menu (separators
 //                            and headers count), as a click on it does
 //   --toggle-menu-item ID N  the same with UI Automation's Toggle (a Toggle's check item turns over)
@@ -141,14 +144,14 @@ final class Preview {
 
     enum Operation {
         case invoke(Int), invokeRow(Int, Int), invokePart(Int, Int), selectPart(Int, Int), toggle(Int), setText(Int, String), scroll(Int, Double, Double), scrollRow(Int, Int), expectRowName(Int, Int, String), invokeMenuItem(Int, Int), toggleMenuItem(Int, Int),
-             drag(Int, Double, Double, Double, Double), hover(Int, Double, Double), expectToolTip(Int, String), wheel(Int, Double, Double, Double, Double), mouseBack(Int, Double, Double), key(Int, Int32, UInt32), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), delay(Int), expectState(Int, String, String), expectBrush(Int, ActionUIWinUIBrushProperty, String), expectAutomation(Int, String, String),
+             drag(Int, Double, Double, Double, Double), hover(Int, Double, Double), expectToolTip(Int, String), wheel(Int, Double, Double, Double, Double), mouseBack(Int, Double, Double), key(Int, Int32, UInt32), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), expectLayout(Int, Int, Int, String), delay(Int), expectState(Int, String, String), expectBrush(Int, ActionUIWinUIBrushProperty, String), expectAutomation(Int, String, String),
              setProperty(Int, String, String), setValue(Int, String), addRow(Int, String), addRows(Int, Int, String), setPath(Int, [Int]), setState(Int, String, String), wait, theme(ActionUIWinUITheme),
              waitForState(Int, String, String, Int), waitForLog(String, Int), waitForAction(String, Int)
 
         var viewID: Int {
             switch self {
             case .invoke(let id), .invokeRow(let id, _), .invokePart(let id, _), .selectPart(let id, _), .toggle(let id), .setText(let id, _), .scroll(let id, _, _), .scrollRow(let id, _), .expectRowName(let id, _, _), .invokeMenuItem(let id, _), .toggleMenuItem(let id, _), .setProperty(let id, _, _), .setValue(let id, _),
-                 .drag(let id, _, _, _, _), .hover(let id, _, _), .expectToolTip(let id, _), .wheel(let id, _, _, _, _), .mouseBack(let id, _, _), .key(let id, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectState(let id, _, _), .expectBrush(let id, _, _), .expectAutomation(let id, _, _),
+                 .drag(let id, _, _, _, _), .hover(let id, _, _), .expectToolTip(let id, _), .wheel(let id, _, _, _, _), .mouseBack(let id, _, _), .key(let id, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectLayout(let id, _, _, _), .expectState(let id, _, _), .expectBrush(let id, _, _), .expectAutomation(let id, _, _),
                  .addRow(let id, _), .addRows(let id, _, _), .setPath(let id, _), .setState(let id, _, _), .waitForState(let id, _, _, _):
                 return id
             case .wait, .delay, .theme, .waitForLog, .waitForAction:
@@ -173,7 +176,7 @@ final class Preview {
             switch self {
             case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .hover, .wheel, .mouseBack, .key, .delay, .theme,
                  .waitForState, .waitForLog, .waitForAction: true
-            case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectState, .expectBrush, .expectAutomation, .expectToolTip: false
+            case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectLayout, .expectState, .expectBrush, .expectAutomation, .expectToolTip: false
             }
         }
 
@@ -438,6 +441,27 @@ final class Preview {
                 }
                 worked = true
                 what = "found state \(key) \"\(shown)\" in"
+            case .expectLayout(_, let width, let height, let expected):
+                ActionUIModel.shared.setElementProperty(windowUUID: "preview", viewID: viewID, propertyName: "frame",
+                                                        value: ["width": width, "height": height])
+                SyncScheduler.shared.flush()
+                guard let content = tree?.view, actionUIWinUIElementUpdateLayout(content.pointer) else {
+                    worked = false
+                    what = "laying out \(width) x \(height)"
+                    break
+                }
+                let shown = node.model.value as? String ?? "(none)"
+                var laidOut = ActionUIWinUIRect(x: 0, y: 0, width: 0, height: 0)
+                if let child = node.orderedChildren.first?.outerView {
+                    laidOut = child.layoutFrame
+                }
+                guard shown == expected, laidOut.width > 0, laidOut.height > 0 else {
+                    say("element \(viewID): \(width) x \(height) shows the layout \"\(shown)\", its content \(laidOut.width) x \(laidOut.height), not \"\(expected)\"")
+                    invocationsWorked = false
+                    continue
+                }
+                worked = true
+                what = "found the layout \"\(shown)\" for \(width) x \(height) in"
             case .expectBrush(_, let property, let expected):
                 var color = ActionUIWinUIColor()
                 guard actionUIWinUIElementBrushColor(view.pointer, property, &color) else {
@@ -972,6 +996,10 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
                   let y = Double(arguments[index + 2]), let height = Double(arguments[index + 3]) {
             preview.invocations.append(.expectContentFrame(viewID, y, height))
             index += 4
+        } else if option == "--expect-layout", index + 4 < arguments.count, let viewID = Int(arguments[index + 1]),
+                  let width = Int(arguments[index + 2]), let height = Int(arguments[index + 3]) {
+            preview.invocations.append(.expectLayout(viewID, width, height, arguments[index + 4]))
+            index += 5
         } else if option == "--invoke-menu-item", index + 2 < arguments.count, let viewID = Int(arguments[index + 1]),
                   let item = Int(arguments[index + 2]) {
             preview.invocations.append(.invokeMenuItem(viewID, item))

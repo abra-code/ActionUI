@@ -323,7 +323,25 @@ PREVIEW_OPTIONS = {
                        "--set-property", "5", "foregroundStyle", "blue", "--set-property", "4", "foregroundStyle", "blue",
                        "--set-property", "6", "foregroundStyle", "blue", "--set-property", "7", "foregroundStyle", "secondary",
                        "--delay", "1500"],
-    "GeometryReaders": [],
+    # A Text in a reader that shares a row (17) is laid out in the reader's width, on one line, not in its ideal one.
+    "GeometryReaders": ["--expect-height", "17", "19"],
+    # The layout for each size is there as soon as WinUI has laid the window out, one inside another too (element 20,
+    # in the wide layout of 1); what was typed in one layout shows in the other; a layout larger than its AdaptiveView
+    # is centered on it (element 30: the PNG shows the middle of its content); one in a template shows nothing. A sheet of
+    # an element that only the layout left has (12) closes with its action.
+    "AdaptiveViews": ["--expect-automation", "10", "name", "Side by side", "--expect-automation", "21", "name", "Inner tall",
+                      "--expect-height", "21", "19", "--add-row", "40", "never shown",
+                      "--set-text", "11", "typed", "--delay", "300", "--expect-layout", "1", "300", "200", "narrow",
+                      "--expect-automation", "10", "name", "One below the other",
+                      "--expect-width", "1", "300",
+                      "--delay", "300", "--expect-action", "layout.changed", "--set-state", "12", "sheetVisible", "true", "--delay", "800",
+                      "--expect-layout", "1", "440", "120", "wide", "--expect-automation", "10", "name", "Side by side",
+                      "--expect-automation", "22", "name", "Inner flat",
+                      "--expect-layout", "1", "440", "200", "wide", "--expect-automation", "21", "name", "Inner tall",
+                      "--delay", "800", "--expect-action", "sheet.gone",
+                      "--on-action", "layout.changed", "2", "A layout was chosen",
+                      "--expect-action", "wide.gone", "--expect-action", "narrow.gone",
+                      "--expect-log", "An AdaptiveView in a template shows nothing"],
     # The test files folder as the app's resources, so the files it loads are the app's own and load the files
     # beside them (content from a file elsewhere loads no local files).
     "Loadables": ["--configuration", '{"resourceFolder": "{test_files_folder_json}"}', "--delay", "4000", "--expect-action", "child.loaded", "--expect-action", "grandchild.loaded",

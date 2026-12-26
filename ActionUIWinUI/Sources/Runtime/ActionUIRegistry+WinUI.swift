@@ -10,6 +10,7 @@ import CLinkedAddOns
 extension ActionUIRegistry {
     // The WinUI renderers of the built-in element types; the others render as the placeholder.
     static let builtInWinUIRenderers: [String: any ActionUIWinUIRenderer.Type] = [
+        "AdaptiveView": AdaptiveView.self,
         "AsyncImage": AsyncImage.self,
         "Button": Button.self,
         "Canvas": Canvas.self,

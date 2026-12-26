@@ -106,6 +106,35 @@
    ]
   },
   {
+   "type": "HStack",
+   "id": 14,
+   "properties": {
+    "frame": {
+     "height": 40
+    }
+   },
+   "children": [
+    {
+     "type": "Text",
+     "id": 15,
+     "properties": {
+      "text": "A text in one:"
+     }
+    },
+    {
+     "type": "GeometryReader",
+     "id": 16,
+     "content": {
+      "type": "Text",
+      "id": 17,
+      "properties": {
+       "text": "It has the whole width of its reader"
+      }
+     }
+    }
+   ]
+  },
+  {
    "type": "Text",
    "id": 13,
    "properties": {
