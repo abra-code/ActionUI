@@ -19,6 +19,9 @@
    width; a grid's line as tall as its tallest cell for the tracks' widths); the length of a line
    let go is remembered for that width; a line never made is estimated at the average of the lines
    known. The container is as long as all of them with the spacing between.
+ - A LazyHStack's row that holds a picture scaled to fit is as wide as the stack's height makes it
+   (WidthForHeight), so its lengths are remembered for that height. GTK asks a LazyHStack its width
+   without a height, so it answers for the height it has, and is measured again when that changes.
  - Anchoring: making lines changes the known lengths and the estimate, so the lines above the
    visible part may become longer or shorter. The scroll position moves by the same amount, so the
    line at the top of the visible part stays where it is; GTK does not do this itself. A change of
@@ -90,6 +93,12 @@ final class LazyRows {
     /// The line at the top of the visible part before a change of width or of a grid's tracks, and
     /// how far into it the visible part started, to be put back by the next refresh.
     private var pendingAnchor: (index: Int, inside: Int)?
+    /// A LazyHStack with a row, made now or before, whose width depends on the stack's height
+    /// (WidthForHeight): its lines are measured for the height.
+    private var followsHeight = false
+    /// Such a stack was given another height than its width was measured for: the next refresh has
+    /// it measured again (GTK forbids asking for that during allocation).
+    private var needsMeasure = false
 
     private init(widget: WidgetPointer, node: RenderNode, axis: StackAxis, grid: LazyGridState?) {
         self.widget = widget
@@ -222,6 +231,11 @@ final class LazyRows {
         refreshPending = false
         guard let node, node.isAttached, template != nil else { return }
         follow(nearestScroller())
+        // In a scrolled window or not: a LazyHStack's width is for its new height.
+        if needsMeasure {
+            needsMeasure = false
+            gtk_widget_queue_resize(widget)
+        }
         guard let adjustment else {
             var added = false
             for index in rows.indices where made[index] == nil {
@@ -469,9 +483,13 @@ final class LazyRows {
     }
 
     /// What a line's length along the axis depends on across it: a LazyVStack's row's height depends
-    /// on its width and a grid's line on its tracks' sizes; a LazyHStack's column's width on nothing.
+    /// on its width and a grid's line on its tracks' sizes; a LazyHStack's column's width on its
+    /// height when a picture in it does (followsHeight), else on nothing.
     private func lengthKey(_ cross: Int) -> Int {
-        axis == .vertical || grid != nil ? cross : -1
+        if axis == .horizontal, grid == nil, !followsHeight {
+            followsHeight = made.values.contains { WidthForHeight.follows($0.outerWidget) }
+        }
+        return axis == .vertical || grid != nil || followsHeight ? cross : -1
     }
 
     /// A stack's row's size across a stack `cross` across (-1: not given): what a stack's child
@@ -491,8 +509,11 @@ final class LazyRows {
     }
 
     /// A stack's row's natural length along the axis in a stack `cross` across (a LazyVStack's
-    /// row's height for the width it gets there).
+    /// row's height for the width it gets there, a LazyHStack's column's width for its height).
     private func length(of row: WidgetPointer, cross: Int) -> Int {
+        if axis == .horizontal, cross >= 0 {
+            return WidthForHeight.width(row, height: cross)
+        }
         let forSize = axis == .vertical ? crossSize(of: row, cross: cross) : -1
         let size = Gtk.Widget(row).measure(mainOrientation, forSize: forSize)
         return max(size.natural, size.minimum)
@@ -636,8 +657,8 @@ final class LazyRows {
     private func measure(_ orientation: GtkOrientation, forSize: Int) -> (minimum: Int, natural: Int) {
         if orientation == mainOrientation {
             // A LazyVStack's height and a grid's line length are for a size across; a LazyHStack's
-            // width is for none.
-            let cross = lengthKey(forSize)
+            // width is for the height it has, when its rows' widths depend on it.
+            let cross = lengthKey(axis == .horizontal && grid == nil && forSize < 0 ? allocatedCross : forSize)
             let length = offsets(cross: cross).last ?? 0
             return (length, length)
         }
@@ -669,6 +690,7 @@ final class LazyRows {
             }
             known = [:]
             knownCross = key
+            needsMeasure = followsHeight
         }
         let starts = offsets(cross: cross)
         for line in madeLines.sorted() {

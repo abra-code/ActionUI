@@ -178,6 +178,69 @@ final class LazyRowsRendererTests: XCTestCase {
         print("[lazy rows] LazyHStack: \(columns.made.count) of 500 made, columns \(first.index) to \(last.index) shown at \(value)")
     }
 
+    /// A column holding a picture scaled to fit is as wide as the stack's height makes the picture,
+    /// not as wide as its image, and follows the height when it changes; a column of text keeps its
+    /// width. SwiftUI's rule: 80 high less 10 of padding on each side leaves 60, so 120 wide, 140 with the padding.
+    func testAColumnWithAFittedPictureIsAsWideAsItsHeightMakesIt() throws {
+        let path = NSTemporaryDirectory() + "actionui-lazy-picture-\(ProcessInfo.processInfo.processIdentifier).png"
+        let bytes = [UInt8](repeating: 0x80, count: 400 * 200 * 4)
+        let data = g_bytes_new(bytes, gsize(bytes.count))
+        defer { g_bytes_unref(data) }
+        let texture = try XCTUnwrap(gdk_memory_texture_new(400, 200, GDK_MEMORY_R8G8B8A8, data, 400 * 4))
+        defer { g_object_unref(UnsafeMutableRawPointer(texture)) }
+        XCTAssertNotEqual(gdk_texture_save_to_png(texture, path), 0, "could not write \(path)")
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let root = try present(#"""
+            {"type": "ScrollView", "id": 1, "properties": {"axis": "horizontal", "frame": {"width": 400, "height": 80}}, "content":
+              {"type": "LazyHStack", "id": 2, "properties": {"spacing": 10}, "template":
+                {"type": "VStack", "id": 3, "properties": {"spacing": 0, "padding": 10}, "children": [
+                  {"type": "Image", "id": 4, "properties": {"filePath": "$1", "resizable": true, "contentMode": "fit"}}]}}}
+            """#)
+        setRows(2, [[path], [path], [path]])
+        let columns = try lazyRows(2, in: root)
+        func frames() -> [[Int]] {
+            columns.made.sorted { $0.key < $1.key }.map { _, row in
+                var bounds = graphene_rect_t()
+                _ = gtk_widget_compute_bounds(row.outerWidget, gtk_widget_get_parent(row.outerWidget), &bounds)
+                return [Int(bounds.origin.x), Int(bounds.size.width), Int(bounds.size.height)]
+            }
+        }
+        XCTAssertEqual(frames(), [[0, 140, 80], [150, 140, 80], [300, 140, 80]])
+        let horizontal = try adjustment(1, in: root, vertical: false)
+        XCTAssertEqual(gtk_adjustment_get_upper(horizontal), 440)
+
+        // Taller: the columns widen, and the scrolled content with them.
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "frame", value: ["width": 400, "height": 120])
+        settle()
+        XCTAssertEqual(frames(), [[0, 220, 120], [230, 220, 120], [460, 220, 120]])
+        XCTAssertEqual(gtk_adjustment_get_upper(horizontal), 680)
+    }
+
+    /// Outside a scrolled window too, a column holding a fitted picture follows a new height, and
+    /// the stack's width with it.
+    func testOutsideAScrollViewAColumnWithAFittedPictureFollowsTheHeight() throws {
+        let path = NSTemporaryDirectory() + "actionui-lazy-picture-outside-\(ProcessInfo.processInfo.processIdentifier).png"
+        let bytes = [UInt8](repeating: 0x80, count: 400 * 200 * 4)
+        let data = g_bytes_new(bytes, gsize(bytes.count))
+        defer { g_bytes_unref(data) }
+        let texture = try XCTUnwrap(gdk_memory_texture_new(400, 200, GDK_MEMORY_R8G8B8A8, data, 400 * 4))
+        defer { g_object_unref(UnsafeMutableRawPointer(texture)) }
+        XCTAssertNotEqual(gdk_texture_save_to_png(texture, path), 0, "could not write \(path)")
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let root = try present(#"""
+            {"type": "VStack", "id": 1, "properties": {"alignment": "leading"}, "children": [
+              {"type": "LazyHStack", "id": 2, "properties": {"spacing": 10, "frame": {"height": 80}}, "template":
+                {"type": "Image", "id": 3, "properties": {"filePath": "$1", "resizable": true, "contentMode": "fit"}}}]}
+            """#)
+        setRows(2, [[path], [path]])
+        let stack = try XCTUnwrap(node(2, in: root)).widget!
+        XCTAssertEqual(gtk_widget_get_width(stack), 330, "two columns 160 wide and the spacing")
+
+        ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 2, propertyName: "frame", value: ["height": 120])
+        settle()
+        XCTAssertEqual(gtk_widget_get_width(stack), 490, "two columns 240 wide and the spacing")
+    }
+
     func testOutsideAScrollViewEveryRowIsMade() throws {
         let root = try render(#"""
             {"type": "VStack", "id": 1, "children": [

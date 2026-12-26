@@ -1141,6 +1141,11 @@ enum ModifierBox {
         return orientation == GTK_ORIENTATION_HORIZONTAL ? FittedWidth.width(element, given: offered) : offered
     }
 
+    /// Whether a safe area inset view shares the box with its content (WidthForHeight).
+    static func hasInsetView(_ box: WidgetPointer) -> Bool {
+        insetView(box) != nil
+    }
+
     /// The box's width when its parent gives it `width` (FittedWidth): without a frame across or
     /// a safe area inset view, its padding and its element's fitted width; else `width`.
     static func fittedWidth(_ box: WidgetPointer, given width: Int) -> Int {
