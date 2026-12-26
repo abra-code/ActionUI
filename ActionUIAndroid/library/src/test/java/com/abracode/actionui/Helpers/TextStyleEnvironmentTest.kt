@@ -1,6 +1,11 @@
 package com.abracode.actionui.Helpers
 
 import androidx.compose.ui.text.font.FontFamily
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.Json
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.abracode.actionui.Common.ActionUILogger
@@ -141,5 +146,13 @@ class TextStyleEnvironmentTest {
         assertNull(resolveTextSelection("sometimes", logger))
         assertEquals(1, logger.warnings.size)
         assertTrue(logger.warnings.single().contains("sometimes"))
+    }
+
+    @Test
+    fun `a font given by its size has lines of its own size, whatever style is around it`() {
+        val font = Json.parseToJsonElement("""{ "size": 30 }""") as JsonObject
+        val merged = TextStyle(fontSize = 16.sp, lineHeight = 24.sp).merge(resolveFontDictionary(font, null))
+        assertEquals(30.sp, merged.fontSize)
+        assertEquals(1.2.em, merged.lineHeight)
     }
 }

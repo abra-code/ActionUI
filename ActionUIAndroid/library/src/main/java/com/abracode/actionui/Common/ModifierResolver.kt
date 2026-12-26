@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +48,8 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.abracode.actionui.Helpers.ElementAnimator
@@ -62,6 +65,9 @@ import com.abracode.actionui.Helpers.parseColor
 import com.abracode.actionui.Helpers.resolveColorOrSemantic
 import com.abracode.actionui.Helpers.stringProperty
 import com.abracode.actionui.Helpers.primitiveOrNull
+import com.abracode.actionui.Views.ScrollAxis
+import com.abracode.actionui.Views.scalesToItsFrame
+import com.abracode.actionui.Views.selfScrollingAxis
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -325,7 +331,7 @@ fun Modifier.applyInnerProperties(
     }
 
     // ---- Padding (innermost, as SwiftUI's: inside the frame) ----
-    m = m.applyPadding(properties)
+    m = m.applyPadding(properties, scrolls = selfScrollingAxis(element?.type))
     return m
 }
 
@@ -753,6 +759,9 @@ private fun Modifier.applyFrameSizing(frame: JsonObject, logger: ActionUILogger?
  * that has none), or for a LoadableView, an add-on's element or a labeled control
  * (FRAME_KEEPS_SIZE), a flexible frame
  * without `alignment` does not wrap.
+ *
+ * A picture that scales (scalesToItsFrame) is handed the whole frame, and aligns itself in it: wrapped, it was
+ * never larger than its file, where SwiftUI's grows to its frame.
  */
 private fun Modifier.applyFrameContentAlignment(
     frame: JsonObject,
@@ -760,6 +769,7 @@ private fun Modifier.applyFrameContentAlignment(
     element: ActionUIElement? = null,
     stackHorizontal: Boolean? = null,
 ): Modifier {
+    if (element != null && scalesToItsFrame(element)) return this
     // A Divider's orientation follows the stack it is in (Divider.kt): in an HStack it is a vertical line, which
     // fills its frame's height only and is centered across, as SwiftUI's is. Asked with no stack, it filled the
     // frame's width and was drawn at its leading edge. Other content keeps the stack-less question.
@@ -916,32 +926,76 @@ private fun Modifier.applyClipShape(properties: JsonObject, logger: ActionUILogg
     return this.clip(shape)
 }
 
-/** `padding` - uniform `Number`, EdgeInsets `{top,leading,bottom,trailing}`, or `"default"`. */
-private fun Modifier.applyPadding(properties: JsonObject): Modifier {
+/** The four edges of a `padding`, which may be negative. */
+private class PaddingEdges(val start: Dp, val top: Dp, val end: Dp, val bottom: Dp)
+
+/** `padding` - uniform `Number`, EdgeInsets `{top,leading,bottom,trailing}`, or `"default"`; null without padding. */
+private fun paddingEdges(properties: JsonObject): PaddingEdges? {
     (properties["padding"] as? JsonObject)?.let { insets ->
-        return this.padding(
-            start = (insets.lengthProperty("leading") ?: 0.0).toFloat().dp,
-            top = (insets.lengthProperty("top") ?: 0.0).toFloat().dp,
-            end = (insets.lengthProperty("trailing") ?: 0.0).toFloat().dp,
-            bottom = (insets.lengthProperty("bottom") ?: 0.0).toFloat().dp
-        )
+        val edge = { key: String -> (insets.lengthProperty(key) ?: 0.0).toFloat().dp }
+        return PaddingEdges(edge("leading"), edge("top"), edge("trailing"), edge("bottom"))
     }
-    properties.dpProperty("padding")?.let { return this.padding(it) }
-    if (properties.stringProperty("padding")?.lowercase() == "default") {
-        return this.padding(DEFAULT_PADDING)
-    }
-    return this
+    val all = properties.dpProperty("padding")
+        ?: DEFAULT_PADDING.takeIf { properties.stringProperty("padding")?.lowercase() == "default" }
+        ?: return null
+    return PaddingEdges(all, all, all, all)
 }
 
-/** The `padding` along an axis (dp), both edges, as [applyPadding] applies it; 0 without padding. */
-internal fun paddingAlong(properties: JsonObject, horizontal: Boolean): Float {
-    (properties["padding"] as? JsonObject)?.let { insets ->
-        val edges = if (horizontal) listOf("leading", "trailing") else listOf("top", "bottom")
-        return edges.sumOf { insets.lengthProperty(it) ?: 0.0 }.toFloat()
+/**
+ * Applies the `padding`, all of it but what a container that scrolls itself along [scrolls] (a `Lazy*` one) takes
+ * into its content ([scrollingPadding]).
+ */
+private fun Modifier.applyPadding(properties: JsonObject, scrolls: ScrollAxis?): Modifier {
+    val edges = paddingEdges(properties) ?: return this
+    return when (scrolls) {
+        ScrollAxis.Horizontal -> this.edgePadding(edges.start.coerceAtMost(0.dp), edges.top, edges.end.coerceAtMost(0.dp), edges.bottom)
+        ScrollAxis.Vertical -> this.edgePadding(edges.start, edges.top.coerceAtMost(0.dp), edges.end, edges.bottom.coerceAtMost(0.dp))
+        else -> this.edgePadding(edges.start, edges.top, edges.end, edges.bottom)
     }
-    properties.dpProperty("padding")?.let { return 2 * it.value }
-    if (properties.stringProperty("padding")?.lowercase() == "default") return 2 * DEFAULT_PADDING.value
-    return 0f
+}
+
+/**
+ * Compose's `padding`, with negative edges as in SwiftUI (Compose throws "Padding must be non-negative"): the content
+ * is offered that much more room, takes that much less in its parent, and reaches past the edge (measured on iOS,
+ * NegativePaddingTest).
+ */
+private fun Modifier.edgePadding(start: Dp, top: Dp, end: Dp, bottom: Dp): Modifier {
+    if (minOf(start, top, end, bottom) >= 0.dp) return this.padding(start = start, top = top, end = end, bottom = bottom)
+    return layout { measurable, constraints ->
+        val across = start.roundToPx() + end.roundToPx()
+        val down = top.roundToPx() + bottom.roundToPx()
+        val less = { size: Int, padding: Int -> if (size == Constraints.Infinity) size else (size - padding).coerceAtLeast(0) }
+        // No minimum stays none: a view that may be as small as it likes is not made to fill the added room. A
+        // maximum of 0 grows as any other does: a frame 0 wide with a padding of -10 offers its content 20.
+        val least = { size: Int, padding: Int -> if (size == 0) 0 else less(size, padding) }
+        val placeable = measurable.measure(
+            Constraints.fitPrioritizingWidth(
+                least(constraints.minWidth, across), less(constraints.maxWidth, across),
+                least(constraints.minHeight, down), less(constraints.maxHeight, down),
+            ),
+        )
+        layout(constraints.constrainWidth(placeable.width + across), constraints.constrainHeight(placeable.height + down)) {
+            placeable.placeRelative(start.roundToPx(), top.roundToPx())
+        }
+    }
+}
+
+/**
+ * The `padding` of a `Lazy*` container along the axis it scrolls, for its list to scroll with the items. On Apple the
+ * ScrollView around the container scrolls it with its padding, so an item goes on to the ScrollView's edge; as padding
+ * around the list, which is what scrolls here, it cut the items off at the padding. A list takes no negative padding of
+ * its content, so a negative edge stays around the list ([applyPadding]).
+ */
+internal fun scrollingPadding(properties: JsonObject?, axis: ScrollAxis): PaddingValues {
+    val edges = properties?.let(::paddingEdges) ?: return PaddingValues(0.dp)
+    return if (axis == ScrollAxis.Horizontal) PaddingValues(start = edges.start.coerceAtLeast(0.dp), end = edges.end.coerceAtLeast(0.dp))
+    else PaddingValues(top = edges.top.coerceAtLeast(0.dp), bottom = edges.bottom.coerceAtLeast(0.dp))
+}
+
+/** How much room the `padding` takes along an axis (dp), both edges; 0 without padding. */
+internal fun paddingAlong(properties: JsonObject, horizontal: Boolean): Float {
+    val edges = paddingEdges(properties) ?: return 0f
+    return if (horizontal) edges.start.value + edges.end.value else edges.top.value + edges.bottom.value
 }
 
 /**

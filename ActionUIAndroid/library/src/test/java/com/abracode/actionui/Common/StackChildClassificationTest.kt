@@ -148,12 +148,21 @@ class StackChildClassificationTest {
         val ideal = element("""{"type":"HStack","children":[
             {"type":"Color","properties":{"frame":{"minWidth":38,"idealWidth":51,"maxWidth":51}}}]}""")
         assertTrue("ideal sizes are measured, not capped", stackCap(ideal, horizontal = true) == null)
-        val padded = element("""{"type":"HStack","properties":{"padding":10},"children":[
-            {"type":"Color","properties":{"frame":{"maxWidth":50}}}]}""")
-        assertTrue(stackCap(padded, horizontal = true) == null)
         val templated = element("""{"type":"HStack","template":{"type":"Color","properties":{"frame":{"maxWidth":50}}},"children":[
             {"type":"Color","properties":{"frame":{"maxWidth":50}}}]}""")
         assertTrue("a template's rows replace the children", stackCap(templated, horizontal = true) == null)
+    }
+
+    @Test
+    fun `a stack's own padding is part of its cap and of its minimum`() {
+        // SwiftUI: LayoutParity's vstack-padded-capped-stack-leaves-room.
+        val padded = element("""{"type":"VStack","properties":{"padding":10},"children":[
+            {"type":"Color","properties":{"frame":{"minHeight":30,"maxHeight":500}}}]}""")
+        val data = stackChildDataFor(padded, horizontal = false)
+        assertTrue(data.fill && data.minMainDp == 50f && data.maxMainDp == 520f)
+        val oneSide = element("""{"type":"HStack","properties":{"padding":{"leading":7}},"children":[
+            {"type":"Color","properties":{"frame":{"maxWidth":50}}}]}""")
+        assertTrue(stackCap(oneSide, horizontal = true) == 57f)
     }
 
     @Test

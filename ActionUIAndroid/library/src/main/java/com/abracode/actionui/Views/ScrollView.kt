@@ -1,5 +1,7 @@
 package com.abracode.actionui.Views
 
+import androidx.compose.foundation.clipScrollableContainer
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -143,6 +145,9 @@ object ScrollView : ActionUIViewConstruction {
             if (fillsHorizontally) scrollModifier = scrollModifier.fillMaxWidth()
             if (applied.vertical) scrollModifier = scrollModifier.verticalScroll(verticalState)
             if (applied.horizontal) scrollModifier = scrollModifier.horizontalScroll(horizontalState)
+            // A Lazy child clips its items to its own box, which a negative padding makes larger than this viewport.
+            if (deferred == ScrollAxis.Vertical && fillsVertically) scrollModifier = scrollModifier.clipScrollableContainer(Orientation.Vertical)
+            if (deferred == ScrollAxis.Horizontal && fillsHorizontally) scrollModifier = scrollModifier.clipScrollableContainer(Orientation.Horizontal)
 
             // Pull-to-refresh wraps the scroll Box when onRefreshActionID is set; otherwise
             // this renders the Box unchanged (see RefreshableScrollContainer).
