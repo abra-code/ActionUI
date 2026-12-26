@@ -1,5 +1,5 @@
 {
-  "originHash" : "346ab4c02619c5069205e593474a0c0deb89a2b98ffc093b9a0ef6bb86cb6bec",
+  "originHash" : "8e628089b6789a87ddc98f47bbf53808c19f6101c140b272f45049e8d4db6e05",
   "pins" : [
     {
       "identity" : "asyncimagecache",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "c170df2f8705ffff3d4aa1d4c6edaa56a3a195c3",
         "version" : "0.2.8"
+      }
+    },
+    {
+      "identity" : "chatview",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/abra-code/ChatView",
+      "state" : {
+        "revision" : "44cf17aa5eca1a95051556cebb9b42169145023a",
+        "version" : "0.8.4"
       }
     },
     {

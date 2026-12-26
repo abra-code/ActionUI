@@ -56,6 +56,7 @@
             "<(lib_dir)/LICENSE-RichText.txt",
             "<(lib_dir)/LICENSE-AsyncImageCache.txt",
             "<(lib_dir)/LICENSE-DiffView.txt",
+            "<(lib_dir)/LICENSE-ChatView.txt",
             "<(lib_dir)/LICENSE-Swift.txt"
           ]
         }]

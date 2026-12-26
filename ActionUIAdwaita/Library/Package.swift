@@ -23,6 +23,7 @@ let package = Package(
         .package(path: "../../Add-ons/ActionUIRichText"),
         .package(path: "../../Add-ons/ActionUICachedImage"),
         .package(path: "../../Add-ons/ActionUIDiff"),
+        .package(path: "../../Add-ons/ActionUIChat"),
         .package(path: "../../Add-ons/ActionUIHostSurface"),
     ],
     targets: [
@@ -36,6 +37,7 @@ let package = Package(
                 .product(name: "ActionUIRichText", package: "ActionUIRichText"),
                 .product(name: "ActionUICachedImage", package: "ActionUICachedImage"),
                 .product(name: "ActionUIDiff", package: "ActionUIDiff"),
+                .product(name: "ActionUIChat", package: "ActionUIChat"),
                 .product(name: "ActionUIHostSurface", package: "ActionUIHostSurface"),
             ]
         ),

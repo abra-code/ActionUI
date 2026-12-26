@@ -17,6 +17,7 @@ let package = Package(
         .package(path: "../../Add-ons/ActionUIRichText"),
         .package(path: "../../Add-ons/ActionUICachedImage"),
         .package(path: "../../Add-ons/ActionUIDiff"),
+        .package(path: "../../Add-ons/ActionUIChat"),
     ],
     targets: [
         .executableTarget(
@@ -30,6 +31,7 @@ let package = Package(
                 .product(name: "ActionUIRichText", package: "ActionUIRichText"),
                 .product(name: "ActionUICachedImage", package: "ActionUICachedImage"),
                 .product(name: "ActionUIDiff", package: "ActionUIDiff"),
+                .product(name: "ActionUIChat", package: "ActionUIChat"),
             ]
         ),
         // The program, run as it is, built next to the test program. The tests need a display and skip themselves

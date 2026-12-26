@@ -1,8 +1,8 @@
 """The add-ons in libActionUI.so, seen from Python through its C functions only.
 
 A program in another language cannot call an add-on's register(), so the library must register its add-ons itself.
-The document shows RichText, CachedImage and Diff, which must draw, and QuickLook, which has no renderer on Linux: it
-must log the warning the other three must not, which shows the warning would have been seen. The exit status is 0 when so.
+The document shows RichText, CachedImage, Diff and Chat, which must draw, and QuickLook, which has no renderer on Linux: it
+must log the warning the others must not, which shows the warning would have been seen. The exit status is 0 when so.
 
 Usage: python3 add_ons.py <libActionUI.so> <add_ons.json>
 """
@@ -12,6 +12,7 @@ import sys
 
 WINDOW = b"add-ons"
 RICH_TEXT = 2
+CHAT = 6
 MISSING = "is not available on Linux yet"
 
 LOGGER = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_int)
@@ -53,6 +54,7 @@ def main():
         # ctypes swallows an exception raised in a callback, so without the finally the application would not end.
         try:
             states["rich text"] = search_state(RICH_TEXT)
+            states["chat"] = search_state(CHAT)
         finally:
             lib.actionUIAppTerminate()
         return 0
@@ -79,11 +81,13 @@ def main():
     failures = []
     if not any("QuickLook" in line for line in missing):
         failures.append("QuickLook logged no warning, so the log proves nothing")
-    for name in ("RichText", "CachedImage", "Diff"):
+    for name in ("RichText", "CachedImage", "Diff", "Chat"):
         if any(name in line for line in missing):
             failures.append("%s is not registered" % name)
     if states.get("rich text") != "":
         failures.append("RichText's spec did not seed its search state: %r" % states.get("rich text"))
+    if states.get("chat") != "":
+        failures.append("Chat's spec did not seed its search state: %r" % states.get("chat"))
     for failure in failures:
         print("python:", failure)
     if not failures:

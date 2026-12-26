@@ -182,16 +182,19 @@ Abracode.framework) register without the Swift runtime; the caller forward-decla
 
 The add-on builds on Linux over ChatView's GTK view, `ChatGtkView`. It shows the transcript, with its
 end followed, and the composer. Messages, system notices and errors are drawn in full; thoughts and tool calls are
-folded under a line of their own, as on Apple platforms; images and files show one short line each. A tool call that
-changes a file names it and says that the changes are not shown: the view does not use DiffView yet. A link opens when the trust policy allows it, as in a `Text`.
+folded under a line of their own, as on Apple platforms. A tool call that changes a file shows the changes, drawn by
+DiffView. A picture that is a message of its own shows under its sender, at most 280 points wide, and follows
+`remoteImages`; its caption is not drawn. A file shows one short line. A link opens when the trust policy allows it, as in a `Text`.
 
 Return sends, Shift+Return makes a new line, and Escape stops an answer. With `"submitOn": "modifier-return"`
 Control+Return sends. With an `attachActionID` there is a button for it beside the field.
 
 An agent's request for a permission shows in a card above the composer, with the options the agent offers. The
-tool call it is about unfolds and is shown at length, and the card says so when not all of it is in view; for a
-call that changes a file it always does. The options do nothing for a moment after the card has come or the window
-has got the focus back.
+tool call it is about unfolds and is shown at length, and the card says so when not all of it is in view. The
+options do nothing for a moment after the card has come or the window has got the focus back.
+
+An agent's plan is over the transcript, as `surfaces.plan` says. Its slash commands show over the composer while the text
+may become one. The last line has the options of the session, how much of its context is in use, and the cost.
 
 There is no find bar yet. `"alignment": "dual"` is drawn as `"single"`.
 
@@ -200,7 +203,8 @@ The modules are the same as on Apple platforms, without `ActionUIChatDocumentati
 needs its development package (`libsoup-3.0-dev` on Debian and Ubuntu), and `https` and `wss` need glib-networking
 when they run. `ActionUIChatCore` alone needs neither.
 
-It needs ChatView 0.7.0, the first release with the GTK view.
+It needs ChatView 0.8.4. `libActionUI.so`, for programs in other languages, has the
+element with every transport there is on Linux, and registers it by itself.
 
 ## On Android
 

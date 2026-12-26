@@ -7,6 +7,7 @@
 */
 
 import ActionUICachedImage
+import ActionUIChat
 import ActionUIDiff
 import ActionUIHostSurface
 import ActionUIRichText
@@ -16,6 +17,7 @@ import ActionUIRichText
         ActionUIRichText.register()
         ActionUICachedImage.register()
         ActionUIDiff.register()
+        ActionUIChat.register()
         ActionUIHostSurface.register()
     }
 }

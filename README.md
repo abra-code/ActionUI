@@ -55,7 +55,7 @@ This produces a fully native form — a SwiftUI form on Apple, a GTK form on Lin
 - **AI-first design** — predictable JSON schema that LLMs generate reliably - for agent skill information see [Skill/README.md](Skill/README.md)
 - **Apple platforms** — macOS, iOS, iPadOS, watchOS, tvOS, visionOS
 - **Multiple language adapters** — Swift, Objective-C, C, C++, Python, JavaScript, Rust
-- **Linux** - native GNOME interfaces (GTK 4 and libadwaita) from the same JSON and the same C interface: every core element type, and the RichText, CachedImage, Diff and HostSurface add-ons; Python, Node.js and Rust programs too (see [ActionUIAdwaita](ActionUIAdwaita/README.md) for what differs)
+- **Linux** - native GNOME interfaces (GTK 4 and libadwaita) from the same JSON and the same C interface: every core element type, and the RichText, CachedImage, Diff, Chat and HostSurface add-ons; Python, Node.js and Rust programs too (see [ActionUIAdwaita](ActionUIAdwaita/README.md) for what differs)
 - **Windows** - native Windows 11 interfaces (WinUI 3), x64 and Arm64, from the same JSON and the same C interface: the core element types, and the RichText, CachedImage, Diff and HostSurface add-ons; C, Swift, Python, Node.js and Rust programs too (see [ActionUIWinUI](ActionUIWinUI/README.md) for what differs)
 
 ## Example Apps using ActionUI

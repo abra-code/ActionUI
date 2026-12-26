@@ -1,8 +1,9 @@
 // Apps/ActionUIViewer/Sources/ActionUIViewerLinux/main.swift
 /*
  ActionUIViewer: opens ActionUI JSON in a window on Linux, through AdwaitaApplication,
- with the add-ons that work on Linux (RichText, CachedImage, Diff, HostSurface). No client draws
- into a HostSurface here: it keeps its place in the layout and shows nothing.
+ with the add-ons that work on Linux (RichText, CachedImage, Diff, Chat, HostSurface). No client draws
+ into a HostSurface here: it keeps its place in the layout and shows nothing. A Chat shows its transcript,
+ but only a host sets its protocol (states["config"]) and the viewer sets none, so it cannot send.
 
  Usage: ActionUIViewer <file.json> [--dark] [--screenshot <file.png>] [--rows <id> <rows.json>]...
 
@@ -26,6 +27,7 @@ import Glibc
 import ActionUI
 import ActionUIAdwaitaApplication
 import ActionUICachedImage
+import ActionUIChat
 import ActionUIDiff
 import ActionUIRichText
 import ActionUIHostSurface
@@ -114,6 +116,7 @@ MainActor.assumeIsolated {
     ActionUIRichText.register()
     ActionUICachedImage.register()
     ActionUIDiff.register()
+    ActionUIChat.register()
     ActionUIHostSurface.register()
     let app = AdwaitaApplication.shared
     app.name = "ActionUI Viewer"

@@ -19,7 +19,7 @@
  - Exit status: 64 for bad arguments, 66 when there are no JSON files or no JSON file Name, 65 when
    the JSON opened with --open cannot be loaded (its window shows the error).
  The JSON files' actions run the test app's own handlers (ActionUISwiftTestApp/DemoHandlers.swift).
- The add-ons that work on Linux (RichText, CachedImage, Diff) are linked and registered.
+ The add-ons that work on Linux (RichText, CachedImage, Diff, Chat) are linked and registered.
  The Mac app's menu commands (DefaultWindow.json's) are in each window's primary menu.
  The element type the Linux renderer does not have yet (Map) shows a placeholder in those JSON files.
 */
@@ -31,6 +31,7 @@ import Glibc
 import ActionUI
 import ActionUIAdwaitaApplication
 import ActionUICachedImage
+import ActionUIChat
 import ActionUIDemoHandlers
 import ActionUIDiff
 import ActionUIRichText
@@ -102,6 +103,7 @@ MainActor.assumeIsolated {
     ActionUIRichText.register()
     ActionUICachedImage.register()
     ActionUIDiff.register()
+    ActionUIChat.register()
     let app = AdwaitaApplication.shared
     app.name = "ActionUI Demo"
     app.applicationID = "com.abracode.actionui.demo"
@@ -155,6 +157,12 @@ MainActor.assumeIsolated {
                 let path = URL(fileURLWithPath: folder).appendingPathComponent(file).path
                 ActionUISwift.setElementProperty(windowUUID: windowUUID, viewID: 81, propertyName: property, value: path)
             }
+        }
+        // A Chat has no protocol until the host sets one: the agent of these is a script, as in the add-ons' test app.
+        if let (viewID, reply) = ["Chat": (80, "echo"), "Chat.modifierReturn": (81, "echo"),
+                                    "Chat.markdown": (82, "markdown"), "Chat.agentic": (83, "agentic")][windowUUID] {
+            ActionUISwift.setElementState(windowUUID: windowUUID, viewID: viewID, key: "config",
+                                          value: ["protocol": "local", "transport": ["reply": reply]])
         }
         // ActionUI JSON that could not be loaded shows its error in its window; the run fails.
         if windowUUID == openName, !app.showsContent(windowUUID) {

@@ -182,9 +182,9 @@ final class ChatElementGtkTests: XCTestCase {
         awaited = { [self] in button("Send", id) != nil && field(id).map { gtk_widget_is_sensitive($0) != 0 } == true }
     }
 
-    /// Every label's text below a widget.
+    /// The text of every label below a widget, without what is hidden.
     private func labels(_ widget: Widget?) -> [String] {
-        guard let widget else { return [] }
+        guard let widget, gtk_widget_get_visible(widget) != 0 else { return [] }
         if g_type_check_instance_is_a(UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GTypeInstance.self), gtk_label_get_type()) != 0 {
             return [String(cString: gtk_label_get_text(OpaquePointer(widget)))]
         }
@@ -324,7 +324,7 @@ final class ChatElementGtkTests: XCTestCase {
             { [self] in
                 let shown = labels(chat)
                 XCTAssertTrue(shown.contains("Output"), "\(shown)")
-                XCTAssertTrue(shown.contains("The changes to this file are not shown here."), "\(shown)")
+                XCTAssertTrue(shown.contains("-") && shown.contains("+"), "the lines that an edit changes: \(shown)")
                 picture("tools-dark")
                 adw_style_manager_set_color_scheme(adw_style_manager_get_default(), ADW_COLOR_SCHEME_FORCE_LIGHT)
             },

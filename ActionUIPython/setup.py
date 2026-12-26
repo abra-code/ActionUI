@@ -62,8 +62,8 @@ self-contained, needing only the system's GTK 4, libadwaita and libsoup 3. The
 library's licenses go beside it, as libActionUI-LICENSE.txt,
 libActionUI-LICENSE-MaterialSymbols.txt and libActionUI-LICENSE-FluentSystemIcons.txt
 (the Material Symbols and Fluent System Icons icons in the library),
-libActionUI-LICENSE-RichText.txt, libActionUI-LICENSE-AsyncImageCache.txt and
-libActionUI-LICENSE-DiffView.txt (the packages linked into it), and
+libActionUI-LICENSE-RichText.txt, libActionUI-LICENSE-AsyncImageCache.txt,
+libActionUI-LICENSE-DiffView.txt and libActionUI-LICENSE-ChatView.txt (the packages linked into it), and
 libActionUI-LICENSE-Swift.txt (the Swift runtime linked into it).
 
 On Windows
@@ -266,6 +266,7 @@ class build_ext_with_library(build_ext):
         ('LICENSE-RichText.txt', 'libActionUI-LICENSE-RichText.txt'),
         ('LICENSE-AsyncImageCache.txt', 'libActionUI-LICENSE-AsyncImageCache.txt'),
         ('LICENSE-DiffView.txt', 'libActionUI-LICENSE-DiffView.txt'),
+        ('LICENSE-ChatView.txt', 'libActionUI-LICENSE-ChatView.txt'),
         ('LICENSE-Swift.txt', 'libActionUI-LICENSE-Swift.txt'),
     ]
 

@@ -11,7 +11,7 @@
 #     Info.plist          the app's ID, name and icon (ActionUIAdwaita/DemoBundle, copied)
 #     ActionUIDemo.svg    the app's icon (ActionUIAdwaita/DemoBundle)
 #     LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt   ActionUI's license, and its symbol icons'
-#     LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt   the packages the add-ons link
+#     LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt, LICENSE-ChatView.txt   the packages the add-ons link
 #     LICENSE-Swift.txt   the Swift runtime, Foundation and Dispatch linked into the program (Licenses/, copied)
 #
 # The program finds its documents in the folder it runs from. The bundle is self-contained: the
@@ -78,7 +78,7 @@ if [ ! -d "$scratch/checkouts" ]; then
     scratch="$(/usr/bin/dirname "$scratch")"
 fi
 checkouts="$scratch/checkouts"
-for dependency in RichText AsyncImageCache DiffView; do
+for dependency in RichText AsyncImageCache DiffView ChatView; do
     if [ ! -f "$checkouts/$dependency/LICENSE" ]; then
         printf 'make-linux-demo-bundle: no license of %s in %s; give the products folder swift build made, so that the packages it checked out are found\n' "$dependency" "$checkouts" >&2
         exit 1
@@ -162,7 +162,7 @@ if [ "$status" -ne 0 ]; then
 fi
 
 # The documents of the add-ons that work on Linux: the others show only a placeholder here.
-for document in RichText.json RichText.remoteImages.json CachedImage.json Diff.json DiffSampleOld.txt DiffSampleNew.txt; do
+for document in RichText.json RichText.remoteImages.json CachedImage.json Diff.json Chat.json Chat.markdown.json Chat.modifierReturn.json Chat.agentic.json Chat.remoteImages.json DiffSampleOld.txt DiffSampleNew.txt; do
     /bin/cp "$add_on_resources/$document" "$bundle/"
     status=$?
     if [ "$status" -ne 0 ]; then
@@ -231,8 +231,8 @@ if [ "$status" -ne 0 ]; then
     exit 1
 fi
 
-# The add-ons link RichText, AsyncImageCache and DiffView: their licenses go with the program too.
-for dependency in RichText AsyncImageCache DiffView; do
+# The add-ons link RichText, AsyncImageCache, DiffView and ChatView: their licenses go with the program too.
+for dependency in RichText AsyncImageCache DiffView ChatView; do
     /bin/cp "$checkouts/$dependency/LICENSE" "$bundle/LICENSE-$dependency.txt"
     status=$?
     if [ "$status" -ne 0 ]; then

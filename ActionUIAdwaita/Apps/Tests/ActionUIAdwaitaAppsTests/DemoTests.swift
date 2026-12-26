@@ -86,6 +86,23 @@ final class DemoTests: XCTestCase {
         XCTAssertNotEqual(FileManager.default.contents(atPath: text), FileManager.default.contents(atPath: empty), "the JSON made no difference: the add-on is not registered")
     }
 
+    /// Without the add-on, both JSON files show the same placeholder.
+    func testChatIsThere() throws {
+        let empty = screenshotPath("chat-empty")
+        let message = screenshotPath("chat-message")
+        for (items, screenshot) in [("", empty), (#"{"type": "message", "message": {"id": "m1", "role": "agent", "text": "Hello"}}"#, message)] {
+            let folder = NSTemporaryDirectory() + "actionui-demo-chat-\(ProcessInfo.processInfo.processIdentifier)-\(items.count)"
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            files.append(folder)
+            let json = #"{"type": "Chat", "id": 1, "properties": {"readOnly": true, "content": {"version": 1, "items": ["# + items
+                + #"]}, "frame": {"width": 320, "height": 200}}}"#
+            try Data(json.utf8).write(to: URL(fileURLWithPath: folder).appendingPathComponent("Sample.json"))
+            XCTAssertEqual(try runDemo(["--resources", folder, "--open", "Sample", "--screenshot", screenshot]), 0)
+        }
+        XCTAssertNotNil(FileManager.default.contents(atPath: message))
+        XCTAssertNotEqual(FileManager.default.contents(atPath: message), FileManager.default.contents(atPath: empty), "the JSON made no difference: the add-on is not registered")
+    }
+
     func testAnUnknownJSONFileNoJSONFilesAndBadArgumentsStopIt() throws {
         XCTAssertEqual(try runDemo(["--resources", resources, "--open", "NoSuchSample"]), 66)
         XCTAssertEqual(try runDemo(["--resources", NSTemporaryDirectory() + "actionui-demo-empty-\(ProcessInfo.processInfo.processIdentifier)"]), 66)

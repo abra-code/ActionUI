@@ -13,7 +13,7 @@
 #     LICENSE.txt
 #     LICENSE-MaterialSymbols.txt                the license of the symbol icons in the library
 #     LICENSE-FluentSystemIcons.txt              the license of the Fluent ones among them
-#     LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt   the licenses of the packages linked into it
+#     LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt, LICENSE-ChatView.txt   the licenses of the packages linked into it
 #     LICENSE-Swift.txt                          the Swift runtime, Foundation and Dispatch linked into the library
 #   actionui-<version>-linux-<arch>.tar.gz       the folder, packed
 #
@@ -26,7 +26,8 @@
 # the system's GTK 4, libadwaita and libsoup 3 (and WebKitGTK 6.0 for WebView and libshumate for Map, each loaded when first needed).
 # Build it with
 #   swift build -c release --static-swift-stdlib --package-path ActionUIAdwaita/Library --product ActionUI
-# A library linked to a toolchain's Swift runtime is refused. The copy is stripped of its symbols
+# A library linked to a toolchain's Swift runtime is refused, as is one carrying ICU's data (a file importing
+# Foundation brings it). The copy is stripped of its symbols
 # (llvm-objcopy from the Swift toolchain, else the system's objcopy or strip; left as it is, with a
 # note, when none is found).
 #
@@ -117,6 +118,13 @@ case "$linked" in
         ;;
 esac
 
+# No ICU data, 30 MB of it: one file importing Foundation, in ActionUI or in a package an add-on brings, links it.
+icu_mentions="$(/usr/bin/grep -c icudt "$library")"
+if [ "$icu_mentions" != 0 ]; then
+    printf 'make-linux-library-package: %s contains ICU data (icudt): a file imports Foundation\n' "$library" >&2
+    exit 1
+fi
+
 # With its symbol icons: a build without Scripts/prepare-linux-symbols.sh shows none.
 if [ ! -x /usr/bin/gresource ]; then
     printf 'make-linux-library-package: no /usr/bin/gresource to check the symbol icons with (install libglib2.0-bin)\n' >&2
@@ -179,9 +187,9 @@ copy_into_package "$repo/Add-ons/ActionUIHostSurface/Sources/CActionUIHostSurfac
 copy_into_package "$repo/LICENSE.txt" "$package/LICENSE.txt" || exit 1
 copy_into_package "$repo/Licenses/LICENSE-Swift.txt" "$package/LICENSE-Swift.txt" || exit 1
 
-# The library carries RichText, AsyncImageCache and DiffView (Apache 2.0), through the add-ons: their licenses go with it,
+# The library carries RichText, AsyncImageCache, DiffView and ChatView (Apache 2.0), through the add-ons: their licenses go with it,
 # from the versions it was built with.
-for dependency in RichText AsyncImageCache DiffView; do
+for dependency in RichText AsyncImageCache DiffView ChatView; do
     copy_into_package "$checkouts/$dependency/LICENSE" "$package/LICENSE-$dependency.txt" || exit 1
 done
 
