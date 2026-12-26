@@ -37,6 +37,12 @@ public enum ActionUIChatCore {
     public static func register() {
         ChatTransportRegistry.shared.logger = ChatLoggerAdapter(base: ActionUIModel.shared.logger)
         ActionUIRegistry.shared.register(Chat.self)   // JSON token: "Chat"
+        #if os(Linux)
+        // A program that has set its own dates before this keeps them.
+        if ChatDateHost.current == nil {
+            ChatDateHost.current = .gLib
+        }
+        #endif
     }
 
     /// Registers a transport factory under a protocol name (the element's
