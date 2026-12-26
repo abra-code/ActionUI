@@ -55,18 +55,21 @@ needs full Foundation, and with it ICU's data, which the Linux build leaves out.
   Quick Look pane; `QLPreviewView` on macOS, `QLPreviewController` on iOS/visionOS). Shipped as a
   Swift package (`Package.swift`) and, optionally, a standalone static-library xcodegen project. Owns
   `Schemas/QuickLook.json`.
-- **`ActionUICachedImage/`** - a `CachedImage` element, on Linux and Windows too: a cached, off-main image view backed by the
+- **`ActionUICachedImage/`** - a `CachedImage` element, on Linux, Windows, Android and the web too: a cached, off-main image view backed by the
   [AsyncImageCache](https://github.com/abra-code/AsyncImageCache) github package (fetch/decode/
   downscale off the main thread, a two-tier memory + on-disk cache, and size-known-upfront layout
   with no reflow on hydration). Owns `Schemas/CachedImage.json`.
-- **`ActionUIRichText/`** - a `RichText` element, on Linux and Windows too: a rich-text display view backed by the
+- **`ActionUIRichText/`** - a `RichText` element, on Linux, Windows, Android and the web too: a rich-text display view backed by the
   [RichText](https://github.com/abra-code/RichText) github package. It renders a whole Markdown
   document (headings, code blocks, quotes, lists, GFM tables, inline styling, links) into one native
   text view, selectable and copyable as a single unit (table-aware copy). RichText pulls AsyncImageCache
   transitively. Owns `Schemas/RichText.json`.
-- **`ActionUIDiff/`** - a `Diff` element, on Linux, Windows and Android too: a unified line diff of two texts or files, backed by the
-  [DiffView](https://github.com/abra-code/DiffView) github package (a SwiftUI view on Apple, GTK widgets on Linux, a Compose view on Android).
-  Owns `Schemas/Diff.json`.
+- **`ActionUIDiff/`** - a `Diff` element, on Linux, Windows, Android and the web too: a unified line diff of two texts or files, backed by the
+  [DiffView](https://github.com/abra-code/DiffView) github package (a SwiftUI view on Apple, GTK widgets on Linux, a Compose view on Android,
+  plain JavaScript on the web; on Windows the add-on draws DiffView's rows itself). Owns `Schemas/Diff.json`.
+- **`ActionUIChat/`** - a `Chat` element, on Linux, Android and the web too, not on Windows yet: a conversation with an AI agent or
+  between people, over the [ChatView](https://github.com/abra-code/ChatView) github package. Its transports are modules of their own.
+  Its README says what each platform shows. Owns `Schemas/Chat.json`.
 - **`ActionUIHostSurface/`** - a `HostSurface` element, on macOS, iOS, Linux, Windows and Android: a rectangle whose pixels the client
   program draws with its own renderer (Metal, wgpu, ...) into a `CAMetalLayer` (on Linux it presents finished
   frames, or draws into a GL area), bound by a surface name through

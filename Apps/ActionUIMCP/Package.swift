@@ -86,8 +86,8 @@ Package(
         .package(path: "../../Add-ons/ActionUICachedImage"),
         .package(path: "../../Add-ons/ActionUIRichText"),
         // The diff behind the Diff element, for saving a diff (ShowSaving.swift).
-        // 0.3.2 is the latest tag, the version every ActionUI package pins.
-        .package(url: "https://github.com/abra-code/DiffView", from: "0.3.2"),
+        // 0.5.0 is the version every ActionUI package pins. It adds the Android and web views; the Swift code is that of 0.3.2.
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
     ],
     targets: [
         .target(
@@ -152,8 +152,8 @@ Package(
         .package(path: "../../Add-ons/ActionUIDiff"),
         .package(path: "../../Add-ons/ActionUIRichText"),
         // The diff behind the Diff element, for saving a diff (ShowSaving.swift).
-        // 0.3.2 is the latest tag, the version every ActionUI package pins.
-        .package(url: "https://github.com/abra-code/DiffView", from: "0.3.2"),
+        // 0.5.0 is the version every ActionUI package pins. It adds the Android and web views; the Swift code is that of 0.3.2.
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
     ],
     targets: [
         .target(
@@ -208,8 +208,8 @@ Package(
         .package(path: "../../Add-ons/ActionUIDiff"),
         .package(path: "../../Add-ons/ActionUIRichText"),
         // The diff behind the Diff element, for saving a diff (ShowSaving.swift).
-        // 0.3.2 is the latest tag, the version every ActionUI package pins.
-        .package(url: "https://github.com/abra-code/DiffView", from: "0.3.2"),
+        // 0.5.0 is the version every ActionUI package pins. It adds the Android and web views; the Swift code is that of 0.3.2.
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
     ],
     targets: [
         .target(

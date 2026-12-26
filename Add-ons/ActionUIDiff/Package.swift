@@ -34,8 +34,8 @@ let package = Package(
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
         // 0.2.0 is its first version with the GTK view.
-        // 0.3.2 is the latest tag, the version every ActionUI package pins.
-        .package(url: "https://github.com/abra-code/DiffView", from: "0.3.2"),
+        // 0.5.0 is the version every ActionUI package pins. It adds the Android and web views; the Swift code is that of 0.3.2.
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
     ],
     targets: [
         .target(
@@ -71,7 +71,7 @@ let package = Package(
         .package(path: "../.."),   // the ActionUI package at the repo root
         // 0.3.1 is its first version that builds on Windows with DiffPresentation public, which this element draws from;
         // 0.3.2 splits a text with Windows line endings (CRLF) into its lines there.
-        .package(url: "https://github.com/abra-code/DiffView", from: "0.3.2"),
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
     ],
     targets: [
         .target(
@@ -105,8 +105,8 @@ let package = Package(
         .package(path: "../.."),   // the ActionUI package at the repo root
         // The standalone diff-viewer component in its own repo (github.com/abra-code),
         // consumed as a versioned release.
-        // 0.3.2 is the latest tag, the version every ActionUI package pins.
-        .package(url: "https://github.com/abra-code/DiffView", from: "0.3.2"),
+        // 0.5.0 is the version every ActionUI package pins. It adds the Android and web views; the Swift code is that of 0.3.2.
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
     ],
     targets: [
         .target(
