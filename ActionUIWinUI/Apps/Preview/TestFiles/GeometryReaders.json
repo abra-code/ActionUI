@@ -124,6 +124,9 @@
     {
      "type": "GeometryReader",
      "id": 16,
+     "properties": {
+      "sizeChangeActionID": "reader.first"
+     },
      "content": {
       "type": "Text",
       "id": 17,

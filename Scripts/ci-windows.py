@@ -324,7 +324,10 @@ PREVIEW_OPTIONS = {
                        "--set-property", "6", "foregroundStyle", "blue", "--set-property", "7", "foregroundStyle", "secondary",
                        "--delay", "1500"],
     # A Text in a reader that shares a row (17) is laid out in the reader's width, on one line, not in its ideal one.
-    "GeometryReaders": ["--expect-height", "17", "19"],
+    # Reader 16 fires with its first size, and again when the Text beside it gets shorter.
+    "GeometryReaders": ["--expect-height", "17", "19", "--wait-for-action", "reader.first", "3000",
+                        "--set-property", "16", "sizeChangeActionID", "reader.again", "--set-value", "15", "In one:",
+                        "--wait-for-action", "reader.again", "3000"],
     # The layout for each size is there as soon as WinUI has laid the window out, one inside another too (element 20,
     # in the wide layout of 1); what was typed in one layout shows in the other; a layout larger than its AdaptiveView
     # is centered on it (element 30: the PNG shows the middle of its content); one in a template shows nothing. A sheet of

@@ -6,7 +6,8 @@
  content its whole size, which the content takes (all of it, up to its cap, where it expands; what it
  asks for elsewhere), and places the content at its alignment (top leading unless set; content larger
  than the reader starts at its top leading corner in that axis). Its size goes to states["size"] as
- [width, height] after each layout that changes it, as SwiftUI reports it on appear and on change.
+ [width, height] after each layout that changes it, as SwiftUI reports it on appear and on change, and
+ to sizeChangeActionID (its first size, then each one that settles).
 */
 
 import Dispatch
@@ -125,17 +126,17 @@ import CWinUI
     }
 }
 
-/// Writes a GeometryReader's size to its states["size"].
+/// Reports a GeometryReader's size to its sizeChangeActionID and its states["size"].
 @MainActor private final class SizeReport {
     weak var node: RenderNode?
-    /// The size last written (or waiting to be).
+    /// The size last reported (or waiting to be).
     private var reported: [Double]?
 
     init(node: RenderNode) {
         self.node = node
     }
 
-    /// Writes the size after this layout, when it changed: a write during the layout would sync the
+    /// Reports the size after this layout, when it changed: a write during the layout would sync the
     /// window while WinUI lays it out.
     func arranged(width: Int, height: Int) {
         let size = [Double(width), Double(height)]
@@ -143,9 +144,11 @@ import CWinUI
         reported = size
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, let node = self.node, node.isAttached, self.reported == size,
-                      node.model.states["size"] as? [Double] != size else { return }
-                node.model.states["size"] = size
+                guard let self, let node = self.node, node.isAttached, self.reported == size else { return }
+                GeometryReader.sizeChanged(width: size[0], height: size[1], element: node.element, model: node.model, windowUUID: node.windowModel.windowUUID)
+                if node.model.states["size"] as? [Double] != size {
+                    node.model.states["size"] = size
+                }
             }
         }
     }
