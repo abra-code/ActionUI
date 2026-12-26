@@ -138,6 +138,10 @@
               "id": 30,
               "properties": {
                 "title": "Previous",
+                "title:windows": "",
+                "title:linux": "",
+                "title:android": "",
+                "accessibilityLabel": "Previous",
                 "systemImage": "chevron.left",
                 "actionID": "painting.previous",
                 "help": "Previous",
@@ -152,6 +156,10 @@
               "id": 31,
               "properties": {
                 "title": "Next",
+                "title:windows": "",
+                "title:linux": "",
+                "title:android": "",
+                "accessibilityLabel": "Next",
                 "systemImage": "chevron.right",
                 "actionID": "painting.next",
                 "help": "Next",
@@ -166,6 +174,10 @@
               "id": 32,
               "properties": {
                 "title": "Slideshow",
+                "title:windows": "",
+                "title:linux": "",
+                "title:android": "",
+                "accessibilityLabel": "Slideshow",
                 "systemImage": "play.fill",
                 "actionID": "painting.slideshow",
                 "help": "Slideshow",

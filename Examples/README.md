@@ -1,6 +1,6 @@
 # ActionUI Examples
 
-Small, self-contained apps that exercise ActionUI end to end on **iOS/macOS, Android, and Web** from one shared JSON UI. Unlike the per-component demos in the test apps, each example here is a *complete little application*: it loads a JSON skeleton, registers action handlers, and supplies real logic in a thin native host.
+Small, self-contained apps that exercise ActionUI end to end on **iOS/macOS, Android, and Web** (and Windows and Linux, where an example says so) from one shared JSON UI. Unlike the per-component demos in the test apps, each example here is a *complete little application*: it loads a JSON skeleton, registers action handlers, and supplies real logic in a thin native host.
 
 This folder is a living set, not a fixed syllabus. Only examples worth keeping for teaching value or visual polish are intended to ship; others may appear, change, or be removed without notice. Each example's own README is the source of truth for that app.
 
@@ -11,7 +11,7 @@ This folder is a living set, not a fixed syllabus. Only examples worth keeping f
 | [Temperature Converter](TemperatureConverter/) | The canonical first loop: load JSON, handle actionIDs, read inputs by id, write outputs by id. Same JSON on all three hosts. |
 | [Tip & Bill Splitter](TipBillSplitter/) | Same loop with Slider + Stepper + currency formatting, and a **non-SwiftUI Apple shell** (AppKit on macOS, UIKit on iOS) hosting ActionUI's SwiftUI tree. |
 | [Shopping List](ShoppingList/) | All app logic in Rust, as a guest of ActionUI's SwiftUI App shell (ActionUISwiftUIApplication): the Swift side is the App struct alone. A list, a text field, a sheet, lifecycle events and saved preferences, on iOS, macOS and Android (the guest shells). |
-| [Art Gallery](ArtGallery/) | One UI at every window size: a shared shell, with a wide and a narrow arrangement of each screen, picked by the window's size. Live pictures from a museum's public API. iPhone, iPad and Mac so far. |
+| [Art Gallery](ArtGallery/) | One UI at every window size: a shared shell, with a wide and a narrow arrangement of each screen, picked by the window's size. Live pictures from a museum's public API. iPhone, iPad, Mac, Android, Windows, Linux and the web, from the same JSON; all but Android and the web from the same Swift code. |
 
 Start with Temperature Converter. Use Tip & Bill Splitter when you care about hosting ActionUI inside a classic AppKit/UIKit app.
 
@@ -24,6 +24,9 @@ Start with Temperature Converter. Use Tip & Bill Splitter when you care about ho
   apple/                 # host + XcodeGen project.yml (+ committed .xcodeproj)
   android/               # Compose host + Gradle project (composite-builds ActionUIAndroid)
   web/                   # DOM host (no build step); symlinks to shared/ and ActionUIWeb
+  windows/               # WinUI host + build.py (Art Gallery; its Package.swift is in <App>/)
+  linux/                 # GNOME host + build.py (Art Gallery; the same Package.swift)
+  swift/                 # app code that the Swift hosts share (Art Gallery)
   package_web_app.sh     # emits a self-contained, symlink-free web build into out/
   .gitignore             # out/, Android build artifacts, Xcode userdata
 ```

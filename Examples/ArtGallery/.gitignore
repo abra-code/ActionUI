@@ -1,3 +1,15 @@
 # Xcode user-specific state (the generated .xcodeproj itself IS committed)
 apple/*.xcodeproj/xcuserdata/
 apple/*.xcodeproj/project.xcworkspace/xcuserdata/
+
+# The Windows and Linux builds
+.build/
+out/
+Package.resolved
+
+# Android build artifacts
+android/.gradle/
+android/.kotlin/
+android/build/
+android/artgallery/build/
+android/local.properties
