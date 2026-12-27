@@ -18,6 +18,7 @@
 		62CDD50ACCD8CC25B6EF9912 /* RichText.json in Resources */ = {isa = PBXBuildFile; fileRef = 8C4E595F1F40E2EF85F9F588 /* RichText.json */; };
 		6FAD8BC583363B512D7B2A5F /* Chat.modifierReturn.json in Resources */ = {isa = PBXBuildFile; fileRef = A41917B00EFFD131F2A59F2E /* Chat.modifierReturn.json */; };
 		73890C5557037BFA40BC861E /* DiffSampleOld.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6E3A7F5032206F645C7C5B3E /* DiffSampleOld.txt */; };
+		7E8CC0E5919C0B0C42607FBC /* QuickLook.files.json in Resources */ = {isa = PBXBuildFile; fileRef = EF902A1A798435E94D45ECE1 /* QuickLook.files.json */; };
 		83B9824A3A0074F857939B99 /* QuickLook.compact.json in Resources */ = {isa = PBXBuildFile; fileRef = 24E1185D08DCAB9BB46E1875 /* QuickLook.compact.json */; };
 		900BCA3C6391EA20BA82A006 /* Chat.agentic.json in Resources */ = {isa = PBXBuildFile; fileRef = DBD652148424E7DF98811E1C /* Chat.agentic.json */; };
 		93C5AF13A6E5A6966E44C2A3 /* ActionUIQuickLook in Frameworks */ = {isa = PBXBuildFile; productRef = D6899CD42E63CD8C6B2A0584 /* ActionUIQuickLook */; };
@@ -31,6 +32,8 @@
 		CE2ACAF1AC12B27551EF4254 /* ActionUISwiftAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = D8B3E1190CB450E4B9CED0B7 /* ActionUISwiftAdapter */; };
 		D4828D7844C2AC0434113C1F /* ActionUIChat in Frameworks */ = {isa = PBXBuildFile; productRef = FAD0DCDC1A4C02C7A925C85E /* ActionUIChat */; };
 		EB39E2EBB3ED5C4BA0BC4C54 /* Sample.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 1BF48B38F26ADAC280C871E5 /* Sample.pdf */; };
+		EDE4E6E1F0F772F86CFD92EA /* QuickLookSample.md in Resources */ = {isa = PBXBuildFile; fileRef = F9EAC080257B7EB9140795E7 /* QuickLookSample.md */; };
+		EF8B5BA685CFB4017B281ACE /* QuickLookSample.csv in Resources */ = {isa = PBXBuildFile; fileRef = E2AF503E12F3368849B3C7DB /* QuickLookSample.csv */; };
 		F20935A9D9B61680F9F9D8A8 /* RichText.remoteImages.json in Resources */ = {isa = PBXBuildFile; fileRef = AD08C15AE806040A14627830 /* RichText.remoteImages.json */; };
 		F8FEB15EA16ACF004C1DB7B7 /* ActionUI in Frameworks */ = {isa = PBXBuildFile; productRef = 2B9635CB1742700A0529909B /* ActionUI */; };
 /* End PBXBuildFile section */
@@ -62,6 +65,9 @@
 		CF7ABC737BFB52F77899E3A0 /* QuickLook.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = QuickLook.json; sourceTree = "<group>"; };
 		DA0FBEB4C890493D3B817FB3 /* ActionUIDiff */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ActionUIDiff; path = ../ActionUIDiff; sourceTree = SOURCE_ROOT; };
 		DBD652148424E7DF98811E1C /* Chat.agentic.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Chat.agentic.json; sourceTree = "<group>"; };
+		E2AF503E12F3368849B3C7DB /* QuickLookSample.csv */ = {isa = PBXFileReference; path = QuickLookSample.csv; sourceTree = "<group>"; };
+		EF902A1A798435E94D45ECE1 /* QuickLook.files.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = QuickLook.files.json; sourceTree = "<group>"; };
+		F9EAC080257B7EB9140795E7 /* QuickLookSample.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = QuickLookSample.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -106,8 +112,11 @@
 				6E3A7F5032206F645C7C5B3E /* DiffSampleOld.txt */,
 				77A5390B5A6392A60AAA52D7 /* HostSurface.json */,
 				24E1185D08DCAB9BB46E1875 /* QuickLook.compact.json */,
+				EF902A1A798435E94D45ECE1 /* QuickLook.files.json */,
 				CF7ABC737BFB52F77899E3A0 /* QuickLook.json */,
 				223E54E78FAC92B933EC8448 /* QuickLook.showsChrome.json */,
+				E2AF503E12F3368849B3C7DB /* QuickLookSample.csv */,
+				F9EAC080257B7EB9140795E7 /* QuickLookSample.md */,
 				8C4E595F1F40E2EF85F9F588 /* RichText.json */,
 				AD08C15AE806040A14627830 /* RichText.remoteImages.json */,
 				1BF48B38F26ADAC280C871E5 /* Sample.pdf */,
@@ -233,8 +242,11 @@
 				73890C5557037BFA40BC861E /* DiffSampleOld.txt in Resources */,
 				B3162432E6C80BD45F5F9150 /* HostSurface.json in Resources */,
 				83B9824A3A0074F857939B99 /* QuickLook.compact.json in Resources */,
+				7E8CC0E5919C0B0C42607FBC /* QuickLook.files.json in Resources */,
 				2958C8147CD88342247317CF /* QuickLook.json in Resources */,
 				30EB5A5E9B5EF9A2EDB048CC /* QuickLook.showsChrome.json in Resources */,
+				EF8B5BA685CFB4017B281ACE /* QuickLookSample.csv in Resources */,
+				EDE4E6E1F0F772F86CFD92EA /* QuickLookSample.md in Resources */,
 				62CDD50ACCD8CC25B6EF9912 /* RichText.json in Resources */,
 				F20935A9D9B61680F9F9D8A8 /* RichText.remoteImages.json in Resources */,
 				EB39E2EBB3ED5C4BA0BC4C54 /* Sample.pdf in Resources */,

@@ -19,7 +19,7 @@
  - Exit status: 64 for bad arguments, 66 when there are no JSON files or no JSON file Name, 65 when
    the JSON opened with --open cannot be loaded (its window shows the error).
  The JSON files' actions run the test app's own handlers (ActionUISwiftTestApp/DemoHandlers.swift).
- The add-ons that work on Linux (RichText, CachedImage, Diff, Chat) are linked and registered.
+ The add-ons that work on Linux (RichText, CachedImage, Diff, QuickLook, Chat) are linked and registered.
  The Mac app's menu commands (DefaultWindow.json's) are in each window's primary menu.
  The element type the Linux renderer does not have yet (Map) shows a placeholder in those JSON files.
 */
@@ -34,6 +34,7 @@ import ActionUICachedImage
 import ActionUIChat
 import ActionUIDemoHandlers
 import ActionUIDiff
+import ActionUIQuickLook
 import ActionUIRichText
 import ActionUISwiftAdapter
 
@@ -103,6 +104,7 @@ MainActor.assumeIsolated {
     ActionUIRichText.register()
     ActionUICachedImage.register()
     ActionUIDiff.register()
+    ActionUIQuickLook.register()
     ActionUIChat.register()
     let app = AdwaitaApplication.shared
     app.name = "ActionUI Demo"

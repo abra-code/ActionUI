@@ -47,6 +47,12 @@ public class ActionUIRegistry {
         self.logger = logger
     }
     
+    /// Whether an element of this type can be shown: a built-in, or one that an add-on has registered. For an add-on that
+    /// shows another add-on's element when the app has it.
+    public func isRegistered(_ typeName: String) -> Bool {
+        specs[typeName] != nil
+    }
+
     // Fills the spec table with the portable built-in element types
     // (Core/Elements/BuiltInElements.swift), then lets the renderer half add its own built-ins
     // (loadRendererBuiltIns: its renderer table, any element types it still keeps to itself, and

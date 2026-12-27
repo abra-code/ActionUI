@@ -8,15 +8,19 @@
 
 /* Begin PBXBuildFile section */
 		23924F9E3F64429FFDADA487 /* ActionUIQuickLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0EB3A4103EC8DFF6BF5FCB /* ActionUIQuickLook.swift */; };
+		76AD3525904345AE820D6FA8 /* QuickLook+Adwaita.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20BC4F45CCF27448DBCE17FD /* QuickLook+Adwaita.swift */; };
 		AAD38E4E1360D00D3723387E /* QuickLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D26A8500A616057BF5FDD14 /* QuickLook.swift */; };
 		D964E2B6A97D8C5E1BEAE67E /* QuickLookRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A32DDE8D4BABCDD36E63B0D /* QuickLookRepresentable.swift */; };
+		DD4490BEFAF00F17336F3528 /* QuickLookContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34BF212EBFB30CB68155892 /* QuickLookContent.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		1A32DDE8D4BABCDD36E63B0D /* QuickLookRepresentable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookRepresentable.swift; sourceTree = "<group>"; };
+		20BC4F45CCF27448DBCE17FD /* QuickLook+Adwaita.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuickLook+Adwaita.swift"; sourceTree = "<group>"; };
 		6D26A8500A616057BF5FDD14 /* QuickLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLook.swift; sourceTree = "<group>"; };
 		7F61D43AD9E7527C8D773FD9 /* libActionUIQuickLook.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libActionUIQuickLook.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF0EB3A4103EC8DFF6BF5FCB /* ActionUIQuickLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionUIQuickLook.swift; sourceTree = "<group>"; };
+		D34BF212EBFB30CB68155892 /* QuickLookContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookContent.swift; sourceTree = "<group>"; };
 		E30845DCB3FA790EB8502682 /* ActionUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ActionUI; path = ../..; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -51,6 +55,8 @@
 			children = (
 				AF0EB3A4103EC8DFF6BF5FCB /* ActionUIQuickLook.swift */,
 				6D26A8500A616057BF5FDD14 /* QuickLook.swift */,
+				20BC4F45CCF27448DBCE17FD /* QuickLook+Adwaita.swift */,
+				D34BF212EBFB30CB68155892 /* QuickLookContent.swift */,
 				1A32DDE8D4BABCDD36E63B0D /* QuickLookRepresentable.swift */,
 			);
 			path = Sources;
@@ -136,7 +142,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				23924F9E3F64429FFDADA487 /* ActionUIQuickLook.swift in Sources */,
+				76AD3525904345AE820D6FA8 /* QuickLook+Adwaita.swift in Sources */,
 				AAD38E4E1360D00D3723387E /* QuickLook.swift in Sources */,
+				DD4490BEFAF00F17336F3528 /* QuickLookContent.swift in Sources */,
 				D964E2B6A97D8C5E1BEAE67E /* QuickLookRepresentable.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -146,7 +154,7 @@
 /* Begin PBXTargetDependency section */
 		89463BDC51AE6E909B1ABAA2 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_AC0E42C3-ADA1-42AE-92E1-168E6546D093" /* ActionUI */;
+			productRef = "TEMP_B73F3FA1-A85B-4AFF-BF46-879506B2B63C" /* ActionUI */;
 		};
 /* End PBXTargetDependency section */
 
@@ -333,7 +341,7 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		"TEMP_AC0E42C3-ADA1-42AE-92E1-168E6546D093" /* ActionUI */ = {
+		"TEMP_B73F3FA1-A85B-4AFF-BF46-879506B2B63C" /* ActionUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ActionUI;
 		};

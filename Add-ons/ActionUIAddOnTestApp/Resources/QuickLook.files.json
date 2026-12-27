@@ -1,0 +1,27 @@
+{
+  "type": "VStack",
+  "properties": { "spacing": 8, "padding": 12 },
+  "children": [
+    { "type": "Text", "properties": { "text": "QuickLook - Markdown and a table, beside this file:", "font": "headline" } },
+    {
+      "type": "QuickLook",
+      "id": 73,
+      "properties": {
+        "filePath": "QuickLookSample.md",
+        "showsChrome": true,
+        "valueChangeActionID": "ql.changed",
+        "frame": { "maxWidth": "infinity", "maxHeight": "infinity" }
+      }
+    },
+    {
+      "type": "QuickLook",
+      "id": 74,
+      "properties": {
+        "filePath": "QuickLookSample.csv",
+        "showsChrome": true,
+        "valueChangeActionID": "ql.changed",
+        "frame": { "maxWidth": "infinity", "maxHeight": "infinity" }
+      }
+    }
+  ]
+}

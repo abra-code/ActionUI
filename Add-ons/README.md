@@ -59,7 +59,8 @@ needs full Foundation, and with it ICU's data, which the Linux build leaves out.
 ## Layout
 
 - **`ActionUIQuickLook/`** - the first add-on: a `QuickLook` element (an embedded in-process
-  Quick Look pane; `QLPreviewView` on macOS, `QLPreviewController` on iOS/visionOS). Shipped as a
+  Quick Look pane; `QLPreviewView` on macOS, `QLPreviewController` on iOS/visionOS). On Linux it shows
+  the file with ActionUI's own elements. Shipped as a
   Swift package (`Package.swift`) and, optionally, a standalone static-library xcodegen project. Owns
   `Schemas/QuickLook.json`.
 - **`ActionUICachedImage/`** - a `CachedImage` element, on Linux, Windows, Android and the web too: a cached, off-main image view backed by the

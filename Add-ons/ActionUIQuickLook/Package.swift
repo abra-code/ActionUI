@@ -9,16 +9,53 @@
 // link: false. The host links this product + ActionUI and calls ActionUIQuickLook.register().
 
 // The product FilePreviews says how a file is shown. It is plain Swift without ActionUI, for the element where the system
-// has no Quick Look, and for actionui-mcp. Linux and Windows have only that product yet.
+// has no Quick Look, and for actionui-mcp. Windows has only that product yet.
+//
+// On Linux the add-on is the GTK element (QuickLook+Adwaita.swift), which shows a file with ActionUI's own elements. It links
+// ActionUI's ActionUIStatic product: one process has one Swift runtime. It has no Documentation target there: Bundle.module
+// needs full Foundation, and with it ICU's data, which the Linux build leaves out.
 
 import PackageDescription
 
 let filePreviews: [Target] = [
     .target(name: "FilePreviews", path: "FilePreviews"),
-    .testTarget(name: "FilePreviewsTests", dependencies: ["FilePreviews"], path: "Tests"),
+    .testTarget(name: "FilePreviewsTests", dependencies: ["FilePreviews"], path: "Tests/FilePreviewsTests"),
 ]
 
-#if os(Linux) || os(Windows)
+#if os(Linux)
+let package = Package(
+    name: "ActionUIQuickLook",
+    products: [
+        .library(name: "ActionUIQuickLook", targets: ["ActionUIQuickLook"]),
+        .library(name: "FilePreviews", targets: ["FilePreviews"]),
+    ],
+    dependencies: [
+        .package(path: "../.."),   // the ActionUI package at the repo root
+    ],
+    targets: [
+        .target(
+            name: "ActionUIQuickLook",
+            dependencies: [
+                "FilePreviews",
+                .product(name: "ActionUIStatic", package: "ActionUI"),
+                .product(name: "CAdwaita", package: "ActionUI"),
+            ],
+            path: "Sources",
+            // The SwiftUI element.
+            exclude: ["QuickLook.swift", "QuickLookRepresentable.swift"]
+        ),
+        .testTarget(
+            name: "QuickLookTests",
+            dependencies: [
+                "ActionUIQuickLook",
+                .product(name: "ActionUIAdwaitaApplication", package: "ActionUI"),
+                .product(name: "CAdwaita", package: "ActionUI"),
+            ],
+            path: "Tests/QuickLookTests"
+        ),
+    ] + filePreviews
+)
+#elseif os(Windows)
 let package = Package(
     name: "ActionUIQuickLook",
     products: [

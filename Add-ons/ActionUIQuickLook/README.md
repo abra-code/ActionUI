@@ -21,6 +21,7 @@ A `QuickLook` element, usable from JSON like any built-in:
 - macOS: `QLPreviewView` (NSViewRepresentable).
 - iOS / visionOS: `QLPreviewController` (UIViewControllerRepresentable, inline child).
 - tvOS / watchOS: a graceful "not available" label.
+- Linux: ActionUI's own elements, see "On Linux".
 
 The element value is the source file path, so the host drives it with the existing
 `setElementValue` path; `valueChangeActionID` fires after the previewed item reloads. (Quick Look
@@ -57,6 +58,30 @@ alongside ActionUI:
 
 SPM builds ActionUI once and the host links it; this product only references ActionUI's symbols,
 so the add-on never embeds ActionUI. See `Add-ons/ActionUIAddOnTestApp` for a host that links it.
+
+## On Linux
+
+GNOME has no Quick Look that a program can put in its window, so the element shows the file with ActionUI's own elements:
+
+| File | Shown with |
+| --- | --- |
+| Picture | `Image` |
+| Sound, video | `VideoPlayer` |
+| HTML | `WebView` |
+| Markdown | `RichText`, when the app has registered that add-on; else its text |
+| CSV, TSV | `Table` |
+| Other text | `TextEditor`, read-only |
+
+Any other file, a PDF or an Office document too, has its icon, name, kind and size, and a button that opens it in its own app.
+`FilePreviews` (below) decides by the type and the content of the file. "showsChrome" shows a header with the name and "Open";
+"previewStyle" is ignored.
+
+- The pictures of a Markdown file from the web wait for a click, so a preview tells no server that the file was opened.
+- As on Apple, the trust policy is asked whether the JSON may read the file. In less-trusted content an HTML file is shown
+  without its scripts, because a script in a local page could find out which other files there are.
+
+A Swift program links `ActionUIQuickLook` and calls `ActionUIQuickLook.register()`, as on Apple. `libActionUI.so`, the viewer
+and the demo have the element. The tests are in `Tests/QuickLookTests`; the one with a window needs a graphical session.
 
 ## FilePreviews: how a file is shown
 
@@ -109,6 +134,7 @@ automatically:
 - `Sources/ActionUIQuickLook.swift` - Swift `register()` entry point + plain C `ActionUIQuickLook_register()` (for ObjC/C++ hosts).
 - `Sources/QuickLook.swift` - the `ActionUIViewConstruction` element type (with the documented head comment).
 - `Sources/QuickLookRepresentable.swift` - the macOS / iOS native backings + coordinator.
+- `Sources/QuickLook+Adwaita.swift` - the element on Linux; `Sources/QuickLookContent.swift` - which ActionUI element shows a file there.
 - `Documentation/Schemas/QuickLook.md` - element schema doc; `Documentation/Elements/QuickLook.json` - insert template.
 - `Documentation/ActionUIQuickLookDocumentation.swift` - `Bundle.module` accessor for the docs product.
 - `Schemas/QuickLook.json` - verifier schema (auto-discovered).
