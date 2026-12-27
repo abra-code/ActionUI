@@ -975,6 +975,89 @@ func checkChatPeople(_ checks: ViewChecks) async {
     checks.check(transcript.rows.isEmpty && transcript.rowsAreInOrder, "another alignment has no rows until its entries come")
 }
 
+/// Reactions and quotes, in a chat between people.
+@MainActor
+func checkChatAnswers(_ checks: ViewChecks) async {
+    let configuration = ChatConfiguration(dictionary: ["readOnly": true, "appearance": ["alignment": "dual"]], logger: ConsoleChatLogger())
+    let people = [Participant(id: "me", name: "Me", isSelf: true), Participant(id: "ann", name: "Ann Lee")]
+    func said(_ number: Int, _ text: String, _ reactions: [Reaction]? = nil, replyTo: ReplyRef? = nil) -> ChatItem {
+        let isOwn = number % 2 == 1
+        return .message(ChatMessage(id: "\(number)", role: isOwn ? .local : .remote, text: text, isStreaming: false,
+                                    senderID: isOwn ? "me" : "ann", reactions: reactions, replyTo: replyTo))
+    }
+    let reply = ReplyRef(itemID: "0", excerpt: "Message 0\nwith more lines\nthan two\nof them", senderName: "Ann Lee")
+    var items = (0..<20).map { said($0, "Message \($0)") }
+    items[16] = said(16, "A longer message with reactions", [Reaction(emoji: "\u{1F44D}", count: 3, mine: true),
+                                                             Reaction(emoji: "\u{2764}\u{FE0F}", count: 1, mine: false)])
+    items[17] = said(17, "Ok", (0..<12).map { Reaction(emoji: String(UnicodeScalar(0x1F600 + $0)!), count: 2, mine: false) })
+    items[19] = said(19, "Yes", replyTo: reply)
+    guard let view = makeView(checks, Host([]), configuration) else { return }
+    let transcript = view.transcript
+    var reacted: [String] = []
+    transcript.onReact = { reacted.append($0 + " " + $1) }
+    await checks.show(view.object, width: 420, height: 480)
+    await checks.pause(200)
+    func show(reactions: Bool = true) {
+        transcript.show(entries: ChatWinUIPlace.entries(items, people, configuration, showsReactions: reactions))
+    }
+    show()
+    await checks.wait("every message has a row") { transcript.rows.count == items.count }
+    await checks.pause(300)
+    guard transcript.rows.count == items.count, let bubble = transcript.rows[16].bubble, let own = transcript.rows[17].bubble,
+          let answer = transcript.rows[19].bubble, let reactions = bubble.reactions, let many = own.reactions, let quote = answer.quote else {
+        checks.check(false, "they have their reactions and the quote")
+        return
+    }
+    await checks.render(view.object, "chat-answers")
+    // The mark is under the reactions, whose box hides it.
+    own.highlight()
+    checks.check(own.mark != nil, "a bubble with reactions is marked")
+    await checks.pause(100)
+    await checks.render(view.object, "chat-answer-mark")
+    func frame(_ object: OpaquePointer) -> ActionUIWinUIRect {
+        var bounds = ActionUIWinUIRect(x: 0, y: 0, width: 0, height: 0)
+        _ = actionUIWinUIElementBoundsIn(object, transcript.scroll.pointer, &bounds)
+        return bounds
+    }
+    func frame(_ object: ShimObject) -> ActionUIWinUIRect { frame(object.pointer) }
+    let (badge, box) = (frame(reactions.object), frame(bubble.box))
+    checks.check(reactions.chips.count == 2 && badge.height > 14 && badge.height < 32, "a chip for each emoji: \(badge)")
+    checks.check(abs(badge.x + badge.width - box.x - box.width - 10) < 1 && abs(badge.y + badge.height - box.y - 6) < 1,
+                 "at the inner corner, a little over it: \(badge), \(box)")
+    let (ownBadge, ownBox) = (frame(many.object), frame(own.box))
+    checks.check(ownBadge.x >= 12 && abs(ownBadge.x + ownBadge.width - ownBox.x - ownBox.width) < 1 && ownBadge.height > 40,
+                 "many have more lines, and stay in the row: \(ownBadge), \(ownBox)")
+    checks.check(actionUIWinUIAutomationInvoke(reactions.chips[0].button.pointer) && reacted == ["16 \u{1F44D}"], "a click is told: \(reacted)")
+
+    // A chip that stays keeps the keyboard. One that goes gives it to the conversation.
+    let (thumb, heart) = (reactions.chips[0], reactions.chips[1])
+    checks.check(actionUIWinUIElementFocusAsTab(heart.button), "a chip takes the keyboard")
+    items[16] = said(16, "A longer message with reactions", [Reaction(emoji: "\u{2764}\u{FE0F}", count: 2, mine: true)])
+    show()
+    checks.check(bubble.reactions?.chips.count == 1 && bubble.reactions?.chips.first?.button === heart.button, "one stays")
+    checks.check(actionUIWinUIElementContainsFocus(heart.button.pointer) && !actionUIWinUIElementContainsFocus(thumb.button.pointer), "with the keyboard")
+    show(reactions: false)
+    checks.check(bubble.reactions == nil && transcript.hasFocus, "without them the conversation has it")
+
+    // The quote.
+    let height = frame(quote.object).height
+    checks.check(height > 40 && height < 60, "a quote has the name and two lines: \(height)")
+    checks.check(frame(quote.object).y < (answer.markdown?.body).map { frame($0.object).y } ?? 0, "over the text")
+    checks.check(actionUIWinUIAutomationInvoke(quote.object.pointer), "it is clicked")
+    checks.check(!transcript.isFollowing, "the end is not followed then")
+    checks.check(transcript.rows[0].bubble?.mark != nil, "its message is marked")
+    await checks.wait("and in view") { frame(transcript.rows[0].object).y >= 0 }
+    await checks.pause(100)
+    await checks.render(view.object, "chat-answer-goes-to")
+    await checks.wait("the mark goes") { transcript.rows[0].bubble?.mark == nil }
+    checks.check(!transcript.showItem("gone"), "a message that is not there is not shown")
+    guard case .message(var message) = items[19] else { return }
+    message.deleted = true
+    items[19] = .message(message)
+    show()
+    checks.check(answer.quote == nil && answer.deleted != nil, "a deleted one has no quote")
+}
+
 /// Gives an element the keyboard as the Tab key does. A click on it does not.
 @MainActor
 private func actionUIWinUIElementFocusAsTab(_ object: ShimObject) -> Bool {

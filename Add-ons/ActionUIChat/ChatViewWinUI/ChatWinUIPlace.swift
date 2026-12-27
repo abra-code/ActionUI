@@ -30,9 +30,11 @@ struct ChatWinUIPlace: Equatable {
     var avatarURL: String?
     /// Under a message.
     var time: String?
+    var reactions: [Reaction] = []
 
     /// The entries of a conversation. What agents do has no place in one between people.
-    static func entries(_ items: [ChatItem], _ participants: [Participant], _ configuration: ChatConfiguration) -> [ChatWinUIRowEntry] {
+    static func entries(_ items: [ChatItem], _ participants: [Participant], _ configuration: ChatConfiguration,
+                        showsReactions: Bool = false) -> [ChatWinUIRowEntry] {
         let senders = ChatSenders(participants, configuration)
         return DualRowContext.rows(items, senders).compactMap { row in
             var time: String?
@@ -48,7 +50,7 @@ struct ChatWinUIPlace: Equatable {
                 isSelf: row.isSelf, isFirstInRun: row.info.isFirstInRun, isLastInRun: row.info.isLastInRun,
                 day: row.info.startsNewDay ? row.timestamp.map(ChatDateFormat.daySeparator) : nil, sender: row.senderName,
                 showsSender: !row.isSelf && row.info.isFirstInRun && senders.showsNames && row.senderName?.isEmpty == false,
-                avatarURL: row.avatarURL, time: time))
+                avatarURL: row.avatarURL, time: time, reactions: showsReactions ? row.item.reactions : []))
         }
     }
 }

@@ -97,6 +97,10 @@ final class ChatWinUITranscript {
     var onResend: @MainActor (String) -> Void = { _ in }
     /// Gets the id of a file whose transfer is to end.
     var onCancel: @MainActor (String) -> Void = { _ in }
+    /// Gets the id of what a reaction is for, and the emoji.
+    var onReact: @MainActor (String, String) -> Void = { _, _ in }
+    /// Gets the id of a message that is quoted, for `showItem`.
+    var onOpenQuote: @MainActor (String) -> Void = { _ in }
 
     /// Coming this near to the end, going down, starts the following again.
     private static let nearEnd = 24.0
@@ -228,6 +232,24 @@ final class ChatWinUITranscript {
         sizesChanged()
     }
 
+    /// Brings an item into view, in the middle, and marks it. Says whether there is one.
+    @discardableResult
+    func showItem(_ id: String) -> Bool {
+        guard let row = rows.first(where: { $0.item.id == id }), let frame = column.frame(of: row.object) else {
+            return false
+        }
+        row.bubble?.highlight()
+        guard frame.y < offset || frame.y + frame.height > offset + page else {
+            return true
+        }
+        (unfolding, kept) = (nil, nil)
+        let place = min(max(frame.y - max(page - frame.height, 0) / 2, 0), max(extent - page, 0))
+        // Else the next message would take the reader back to the end.
+        setFollowing(extent - page - place <= Self.nearEnd)
+        go(to: place)
+        return true
+    }
+
     // MARK: - Keyboard
 
     /// With the keyboard here, the arrows and the page keys scroll.
@@ -306,6 +328,8 @@ final class ChatWinUITranscript {
             row.bubble?.parkFocus = { [weak self] in self?.takeFocus() }
             row.bubble?.onResend = { [weak self] in self?.onResend($0) }
             row.bubble?.onCancel = { [weak self] in self?.onCancel($0) }
+            row.bubble?.onReact = { [weak self] in self?.onReact($0, $1) }
+            row.bubble?.onOpenQuote = { [weak self] in self?.onOpenQuote($0) }
             row.toolCard?.onToggle = { [weak self] in self?.onViewChanged() }
             if case .toolCall(let call) = entry.item {
                 row.toolCard?.setRequest(requests[call.id] ?? .init())

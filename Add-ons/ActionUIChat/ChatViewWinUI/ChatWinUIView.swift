@@ -9,8 +9,7 @@
  of another kind. A chat between people (alignment "dual") has bubbles at both sides.
  The composer is under it, unless the configuration says readOnly. Between the two an agent's request for a
  permission stands while it waits. The plan of the agent is over the transcript, the slash commands that a draft may become
- are over the composer, and the state of the session is in a line under it. Not yet: find, and the reactions, the quotes and the
- menu of a message.
+ are over the composer, and the state of the session is in a line under it. Not yet: find, and the menu of a message.
 
  The session starts when the object first shows in a window and stops when it leaves the window.
 
@@ -130,6 +129,8 @@ public final class ChatWinUIView {
         transcript.onFollowingChanged = { [store] in store.setPinnedToBottom($0) }
         transcript.onResend = { [store] in store.resendMessage(itemID: $0) }
         transcript.onCancel = { [store] in store.cancelFileTransfer(itemID: $0) }
+        transcript.onReact = { [store] in store.toggleReaction(itemID: $0, emoji: $1) }
+        transcript.onOpenQuote = { [weak transcript, store] in transcript?.showItem(store.currentID($0)) }
         if let composer {
             composer.parkFocus = { [weak transcript] in transcript?.takeFocus() }
             composer.isFocusParked = { [weak transcript] in transcript?.hasFocus ?? false }
@@ -230,7 +231,8 @@ public final class ChatWinUIView {
         }
         if parts.contains(.items) {
             transcript.show(entries: read(.items) {
-                configuration.alignment == .dual ? ChatWinUIPlace.entries(store.items, store.participants, configuration)
+                configuration.alignment == .dual ? ChatWinUIPlace.entries(store.items, store.participants, configuration,
+                                                                               showsReactions: store.canReact)
                     : store.items.map { ChatWinUIRowEntry(item: $0) }
             })
         }
