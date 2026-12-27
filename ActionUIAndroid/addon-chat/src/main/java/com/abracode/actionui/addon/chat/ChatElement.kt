@@ -30,8 +30,8 @@ import java.net.URISyntaxException
  * `Add-ons/ActionUIChat`, whose `Chat.swift` and README describe them.
  *
  * Linking this module is all a client does: [ChatProvider] registers the element when the app starts. The transports
- * `local` and `local-p2p` are built in, and `acp-remote` is in the module `addon-chat-acp`. An app can add its own with
- * [ChatTransportRegistry.register].
+ * `local` and `local-p2p` are built in, `acp-remote` is in the module `addon-chat-acp` and `openai-sse` in
+ * `addon-chat-openai`. An app can add its own with [ChatTransportRegistry.register].
  *
  * The transport is not in the JSON. The host sets it when the element is there, and the chat is inert until then:
  * ```
