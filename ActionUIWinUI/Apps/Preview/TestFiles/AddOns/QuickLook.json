@@ -1,0 +1,27 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "spacing": 8, "alignment": "leading", "padding": 16 },
+  "children": [
+    { "type": "Text", "id": 2, "properties": { "text": "QuickLook: each file with ActionUI's elements, or its icon, kind and size" } },
+    {
+      "type": "HStack",
+      "id": 3,
+      "properties": { "spacing": 8 },
+      "children": [
+        { "type": "QuickLook", "id": 4, "properties": { "showsChrome": true, "valueChangeActionID": "quicklook.shown" } },
+        { "type": "QuickLook", "id": 5, "properties": { "showsChrome": true } }
+      ]
+    },
+    {
+      "type": "HStack",
+      "id": 6,
+      "properties": { "spacing": 8, "frame": { "height": 220 } },
+      "children": [
+        { "type": "QuickLook", "id": 7 },
+        { "type": "QuickLook", "id": 8 },
+        { "type": "QuickLook", "id": 9, "properties": { "showsChrome": true } }
+      ]
+    }
+  ]
+}

@@ -1011,6 +1011,20 @@ ADD_ON_PREVIEW_OPTIONS = {
     # not open and takes no room. No failure line.
     "RichTextFindBar": ["520", "420", "--set-state", "2", "search", "ready", "--delay", "500", "--expect-width", "2", "496",
                         "--forbid-log", "creating the element RichText", "--forbid-log", "RichText: "],
+    # The QuickLook add-on's element: a Markdown file (with RichText) and a CSV file (a Table) under a header; without one a
+    # JSON file (its text) and a program (its icon, kind and size, and no "Open"); and a file that is not there. Each takes the
+    # size it is offered, and the action comes once for each source.
+    "QuickLook": ["900", "640",
+                  "--set-value", "4", "{test_files_url}/QuickLook.json",
+                  "--set-value", "4", "{test_files_url}/../../../../../Add-ons/ActionUIAddOnTestApp/Resources/QuickLookSample.md",
+                  "--set-value", "5", "{test_files_url}/../../../../../Add-ons/ActionUIAddOnTestApp/Resources/QuickLookSample.csv",
+                  "--set-value", "7", "{test_files_url}/QuickLook.json",
+                  "--set-value", "8", "file:///C:/Windows/notepad.exe",
+                  "--set-value", "9", "C:/no-such-folder/missing.txt",
+                  "--delay", "1500", "--expect-action", "quicklook.shown",
+                  "--expect-no-part", "8", "0", "--expect-width", "4", "430", "--expect-height", "7", "220",
+                  "--forbid-log", "QuickLook is not available on Windows yet", "--forbid-log", "creating the element QuickLook",
+                  "--forbid-log", "QuickLook: "],
     # A Diff in JSON from a server reads no file on a share or a device, whatever form the path has: the add-on asks
     # the trust policy about the full path Windows opens (two slashes become backslashes, NUL is \\.\NUL), so each
     # refusal names that path. The share (actionui-canary, CANARY_SHARE) is the one check_share_reads shares and
@@ -1743,7 +1757,7 @@ def copy_demo_resources(folder):
     # placeholder.
     add_on_resources = REPO_DIR / "Add-ons" / "ActionUIAddOnTestApp" / "Resources"
     for file in ["RichText.json", "RichText.remoteImages.json", "CachedImage.json", "Diff.json", "DiffSampleOld.txt",
-                 "DiffSampleNew.txt", "HostSurface.json"]:
+                 "DiffSampleNew.txt", "QuickLook.files.json", "QuickLookSample.md", "QuickLookSample.csv", "HostSurface.json"]:
         shutil.copy2(add_on_resources / file, resources / file)
     # The first image of each image set, named after its asset (Image assetName, Button assetImage).
     assets = folder / "Assets"

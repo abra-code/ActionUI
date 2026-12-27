@@ -9,10 +9,10 @@
 // link: false. The host links this product + ActionUI and calls ActionUIQuickLook.register().
 
 // The product FilePreviews says how a file is shown. It is plain Swift without ActionUI, for the element where the system
-// has no Quick Look, and for actionui-mcp. Windows has only that product yet.
+// has no Quick Look, and for actionui-mcp.
 //
-// On Linux the add-on is the GTK element (QuickLook+Adwaita.swift), which shows a file with ActionUI's own elements. It links
-// ActionUI's ActionUIStatic product: one process has one Swift runtime. It has no Documentation target there: Bundle.module
+// On Linux the add-on is the GTK element (QuickLook+Adwaita.swift) and on Windows the WinUI one (QuickLook+WinUI.swift), which
+// show a file with ActionUI's own elements. They link ActionUI's ActionUIStatic product: one process has one Swift runtime. It has no Documentation target there: Bundle.module
 // needs full Foundation, and with it ICU's data, which the Linux build leaves out.
 
 import PackageDescription
@@ -41,8 +41,8 @@ let package = Package(
                 .product(name: "CAdwaita", package: "ActionUI"),
             ],
             path: "Sources",
-            // The SwiftUI element.
-            exclude: ["QuickLook.swift", "QuickLookRepresentable.swift"]
+            // The SwiftUI element and the WinUI one.
+            exclude: ["QuickLook.swift", "QuickLookRepresentable.swift", "QuickLook+WinUI.swift"]
         ),
         .testTarget(
             name: "QuickLookTests",
@@ -59,9 +59,25 @@ let package = Package(
 let package = Package(
     name: "ActionUIQuickLook",
     products: [
+        .library(name: "ActionUIQuickLook", targets: ["ActionUIQuickLook"]),
         .library(name: "FilePreviews", targets: ["FilePreviews"]),
     ],
-    targets: filePreviews
+    dependencies: [
+        .package(path: "../.."),   // the ActionUI package at the repo root
+    ],
+    targets: [
+        .target(
+            name: "ActionUIQuickLook",
+            dependencies: [
+                "FilePreviews",
+                .product(name: "ActionUIStatic", package: "ActionUI"),
+                .product(name: "CWinUI", package: "ActionUI"),
+            ],
+            path: "Sources",
+            // The SwiftUI element and the GTK one.
+            exclude: ["QuickLook.swift", "QuickLookRepresentable.swift", "QuickLook+Adwaita.swift"]
+        ),
+    ] + filePreviews
 )
 #else
 let package = Package(

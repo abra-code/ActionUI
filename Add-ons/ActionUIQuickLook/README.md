@@ -21,7 +21,7 @@ A `QuickLook` element, usable from JSON like any built-in:
 - macOS: `QLPreviewView` (NSViewRepresentable).
 - iOS / visionOS: `QLPreviewController` (UIViewControllerRepresentable, inline child).
 - tvOS / watchOS: a graceful "not available" label.
-- Linux: ActionUI's own elements, see "On Linux".
+- Linux, Windows: ActionUI's own elements, see "On Linux and Windows".
 
 The element value is the source file path, so the host drives it with the existing
 `setElementValue` path; `valueChangeActionID` fires after the previewed item reloads. (Quick Look
@@ -59,15 +59,15 @@ alongside ActionUI:
 SPM builds ActionUI once and the host links it; this product only references ActionUI's symbols,
 so the add-on never embeds ActionUI. See `Add-ons/ActionUIAddOnTestApp` for a host that links it.
 
-## On Linux
+## On Linux and Windows
 
-GNOME has no Quick Look that a program can put in its window, so the element shows the file with ActionUI's own elements:
+They have no Quick Look that a program can put in its window, so the element shows the file with ActionUI's own elements:
 
 | File | Shown with |
 | --- | --- |
 | Picture | `Image` |
 | Sound, video | `VideoPlayer` |
-| HTML, PDF | `WebView`, which needs WebKitGTK (package `libwebkitgtk-6.0-4`) |
+| HTML, PDF | `WebView`, which on Linux needs WebKitGTK (package `libwebkitgtk-6.0-4`) |
 | Markdown | `RichText`, when the app has registered that add-on; else its text |
 | CSV, TSV | `Table` |
 | Other text | `TextEditor`, read-only |
@@ -82,7 +82,12 @@ ignored.
   without its scripts, because a script in a local page could find out which other files there are. A PDF is shown there too.
 
 A Swift program links `ActionUIQuickLook` and calls `ActionUIQuickLook.register()`, as on Apple. `libActionUI.so`, the viewer
-and the demo have the element. The tests are in `Tests/QuickLookTests`; the one with a window needs a graphical session.
+and the demo have the element there, `ActionUI.dll` and the demo on Windows. The tests on Linux are in `Tests/QuickLookTests`;
+the one with a window needs a graphical session. On Windows `Scripts/ci-windows.py` renders
+`ActionUIWinUI/Apps/Preview/TestFiles/AddOns/QuickLook.json`.
+
+On Windows a file that would run when opened (a program, a script, an installer, a shortcut) has no "Open" button. Windows
+has no complete list of such types, so a type that a program installed by the user runs can be missing.
 
 ## FilePreviews: how a file is shown
 
@@ -135,7 +140,8 @@ automatically:
 - `Sources/ActionUIQuickLook.swift` - Swift `register()` entry point + plain C `ActionUIQuickLook_register()` (for ObjC/C++ hosts).
 - `Sources/QuickLook.swift` - the `ActionUIViewConstruction` element type (with the documented head comment).
 - `Sources/QuickLookRepresentable.swift` - the macOS / iOS native backings + coordinator.
-- `Sources/QuickLook+Adwaita.swift` - the element on Linux; `Sources/QuickLookContent.swift` - which ActionUI element shows a file there.
+- `Sources/QuickLook+Adwaita.swift` - the element on Linux; `Sources/QuickLook+WinUI.swift` - on Windows;
+  `Sources/QuickLookContent.swift` - which ActionUI element shows a file on both.
 - `Documentation/Schemas/QuickLook.md` - element schema doc; `Documentation/Elements/QuickLook.json` - insert template.
 - `Documentation/ActionUIQuickLookDocumentation.swift` - `Bundle.module` accessor for the docs product.
 - `Schemas/QuickLook.json` - verifier schema (auto-discovered).

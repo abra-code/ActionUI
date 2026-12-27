@@ -1680,6 +1680,24 @@ ACTIONUI_WINUI_API bool actionUIWinUIImageSetData(ActionUIWinUIObject *image, co
 // NULL clears the image. False for an object that is no ImageSource.
 ACTIONUI_WINUI_API bool actionUIWinUIImageSetSource(ActionUIWinUIObject *image, void *imageSource);
 
+// MARK: - Files
+
+// What Windows calls a file of the type that `name`'s extension has ("Text Document"), in the user's language: a new
+// UTF-8 string the caller frees with actionUIWinUIFreeString; NULL on failure. From the name alone: no file is opened.
+ACTIONUI_WINUI_API char *actionUIWinUICopyFileKind(const char *name);
+// `bytes` as Windows writes a file's size ("12.5 KB"), in the user's format: a new string as above.
+ACTIONUI_WINUI_API char *actionUIWinUICopyByteSize(int64_t bytes);
+// Shows the icon that files of the type of `name`'s extension have in `image` (no file is opened), at the image's
+// stretch. `large` (NULL: not told): whether the type has a large icon, sharp up to 256 pixels; else it is one for 48.
+ACTIONUI_WINUI_API bool actionUIWinUIImageShowFileIcon(ActionUIWinUIObject *image, const char *name, bool *large);
+// Whether opening the file at `path` can run what is in it (a program, a script, an installer, a shortcut), by the type of
+// its name. Windows has no complete list of such types: a program that the user installed can run others.
+ACTIONUI_WINUI_API bool actionUIWinUIFileIsProgram(const char *path);
+// Opens the file at `path` (a full path) in the app that the user has for it, or in the one that they choose when Windows
+// asks. Refuses a program (actionUIWinUIFileIsProgram). It opens on its own time: true says only that it was asked to. UI
+// thread.
+ACTIONUI_WINUI_API bool actionUIWinUIOpenFile(const char *path);
+
 // MARK: - Frames drawn elsewhere (Frames.cpp)
 
 // Shows `pixels` in `image`: `width` x `height`, premultiplied BGRA, rows `width * 4` bytes apart, top row

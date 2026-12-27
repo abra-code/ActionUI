@@ -8,7 +8,7 @@
      "filePath": "/path/to/file.pdf",     // Optional: Local path to preview (a relative one starts from the folder of the JSON file); seeds the element value
      "previewStyle": "normal",            // Optional: macOS only; "normal" or "compact"; default "normal"; ignored elsewhere
      "showsChrome": false,                // Optional: Bool; show preview chrome - a nav bar (title + share/actions) on
-                                          //           iOS, or a header (file name + share/open) on macOS, (file name + open) on Linux; default false
+                                          //           iOS, or a header (file name + share/open) on macOS, (file name + open) on Linux and Windows; default false
      "valueChangeActionID": "ql.changed"  // Optional: Fired after the previewed item changes (a reload is dispatched)
    }
  }
@@ -18,7 +18,7 @@
    macOS          - QLPreviewView (NSViewRepresentable).
    iOS / visionOS - QLPreviewController (UIViewControllerRepresentable, inline child).
    tvOS / watchOS - a graceful "not available" label.
-   Linux          - ActionUI's own elements, as there is no Quick Look: Image (pictures), VideoPlayer (sound and video),
+   Linux, Windows - ActionUI's own elements, as there is no Quick Look: Image (pictures), VideoPlayer (sound and video),
                     WebView (HTML, PDF), RichText (Markdown, when the app has that add-on, else its text), Table (CSV and
                     TSV), TextEditor (other text). Any other file has its icon, name, kind and size, with a
                     button that opens it in its own app.
