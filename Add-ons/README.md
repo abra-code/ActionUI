@@ -42,6 +42,7 @@ An element can show ActionUI's own elements in its widget: `RenderNode.makeConte
 `node.showContent(_:rows:file:in:)`, called in `update` when the content changes, fills it from a description with the keys of
 an element's JSON. The content may do what the element itself may, by the trust policy. The view models of the content go
 when it is replaced and when the element goes. `RenderNode.webViewNeeds` says what is missing when a WebView cannot show a page.
+On Windows the place is the node's own: `node.makeContentView()`, called in `makeView`, and `node.showContent(_:rows:file:)`.
 
 An add-on's Linux target depends on the `ActionUIStatic` product: one process has one Swift runtime,
 so everything written in Swift links into one binary. Programs in other languages cannot call

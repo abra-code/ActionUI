@@ -136,6 +136,11 @@ PREVIEW_OPTIONS = {
                "--expect-automation", "3", "name", "add-on: registered",
                "--expect-automation", "5", "name", "add-on: linked",
                "--expect-log", "NoSuchAddOn is not available on Windows yet; showing a placeholder"],
+    # An add-on's element that shows ActionUI's elements (RenderNode.showContent): it is as tall as its content, a text, then
+    # the table that replaces it; and in the rows of a template each row has its own content (30 and 50 tall, and 4 between).
+    "AddOnContents": ["420", "380", "--expect-height", "3", "40", "--set-value", "3", "1", "--wait", "--expect-height", "3", "150",
+                      "--add-row", "5", "0", "--add-row", "5", "1", "--wait", "--expect-height", "5", "84",
+                      "--forbid-log", "ContentProbe"],
     # Chart 16 is named by its marks' accessibilityLabel and accessibilityValue, read through UI Automation.
     "Charts": ["--expect-automation", "16", "name",
                "Swift, 42 projects; Kotlin, 31 projects; JavaScript, 27 projects; Rust, 12 projects"],

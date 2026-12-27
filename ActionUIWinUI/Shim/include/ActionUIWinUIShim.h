@@ -1983,6 +1983,9 @@ typedef struct ActionUIWinUIWebViewState {
 // and storage are shared with no other web view and never written to disk.
 // NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool privateData);
+// The web view's pages run no scripts of their own, for good. Before the first navigation: a page already shown keeps
+// running its own.
+ACTIONUI_WINUI_API bool actionUIWinUIWebViewDisableScripts(ActionUIWinUIObject *webView);
 ACTIONUI_WINUI_API bool actionUIWinUIWebViewSetUserAgent(ActionUIWinUIObject *webView, const char *userAgent);
 // Runs `source` (JavaScript) in every document from then on: as it is created, before its own scripts,
 // or when it has been parsed (`atDocumentEnd`, its DOMContentLoaded, as the browser runs a page's own

@@ -1,0 +1,46 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "spacing": 8, "alignment": "leading", "padding": 16 },
+  "children": [
+    { "type": "Text", "id": 2, "properties": { "text": "Elements of ActionUI in an add-on's element" } },
+    {
+      "type": "ContentProbe",
+      "id": 3,
+      "properties": {
+        "contents": [
+          { "element": { "type": "Text", "properties": { "text": "never seen: replaced by the table", "frame": { "height": 40 } } } },
+          {
+            "element": { "type": "Table", "properties": { "columns": ["Name", "Size"], "widths": [200, 100], "frame": { "height": 150 } } },
+            "rows": [["report.pdf", "120 KB"], ["notes.md", "3 KB"]]
+          }
+        ]
+      }
+    },
+    { "type": "Text", "id": 4, "properties": { "text": "In the rows of a template:" } },
+    {
+      "type": "VStack",
+      "id": 5,
+      "properties": { "spacing": 4, "alignment": "leading" },
+      "template": {
+        "type": "ContentProbe",
+        "properties": {
+          "place": "$1",
+          "contents": [
+            { "element": { "type": "Text", "properties": { "text": "The first row's content", "frame": { "height": 30 } } } },
+            {
+              "element": {
+                "type": "HStack",
+                "properties": { "spacing": 6, "frame": { "height": 50 } },
+                "children": [
+                  { "type": "Image", "properties": { "systemName": "doc.text" } },
+                  { "type": "Text", "properties": { "text": "The second row's, of two elements" } }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

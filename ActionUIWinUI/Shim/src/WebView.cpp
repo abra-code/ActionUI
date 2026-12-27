@@ -82,6 +82,8 @@ struct WebViewData {
     winrt::Windows::Storage::Streams::IRandomAccessStream baseDocument{nullptr};
     // Its pages are less-trusted content's (actionUIWinUIWebViewCreateWithOptions).
     bool restricted = false;
+    // Its pages run no scripts (actionUIWinUIWebViewDisableScripts).
+    bool withoutScripts = false;
 };
 
 // Whether the web view's decider lets it go to `uri` for `kind`; true without a decider. Fails closed:
@@ -499,9 +501,14 @@ ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool
             webcore::CoreWebView2 core = sender.CoreWebView2();
             data->core = core;
             // Before the steps that waited (the first navigation among them).
-            if (data->restricted) {
+            if (data->restricted || data->withoutScripts) {
                 try {
-                    restrictPage(data);
+                    if (data->withoutScripts) {
+                        core.Settings().IsScriptEnabled(false);
+                    }
+                    if (data->restricted) {
+                        restrictPage(data);
+                    }
                 } catch (winrt::hresult_error const &error) {
                     // An unrestricted page is no page at all: the start is reported as failed.
                     data->failure = "the less-trusted page's limits could not be set: " + winrt::to_string(error.message());
@@ -665,6 +672,17 @@ ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool
             }
         });
         return toObject(view);
+    });
+}
+
+bool actionUIWinUIWebViewDisableScripts(ActionUIWinUIObject *webView) {
+    return guarded("web view disable scripts", [&]() {
+        std::shared_ptr<WebViewData> data = dataOf(webView);
+        data->withoutScripts = true;
+        if (data->core != nullptr) {
+            data->core.Settings().IsScriptEnabled(false);
+        }
+        return true;
     });
 }
 

@@ -124,6 +124,7 @@ private enum AddOnRenderer<Element: ActionUIWinUIElement>: ActionUIWinUIRenderer
 
     static func update(_ view: WinUIObject, _ node: RenderNode) {
         Element.update(view.pointer, node)
+        node.placeContent()
     }
 
     static func expansion(_ node: RenderNode) -> Expansion {
