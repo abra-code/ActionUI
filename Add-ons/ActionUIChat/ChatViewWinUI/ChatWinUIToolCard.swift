@@ -80,7 +80,7 @@ final class ChatWinUIToolCard {
             rebuildLine(hasDetail: hasDetail)
         }
         let name = ChatVisibleText.visible(new.title)
-        let line = String(String.UnicodeScalarView(name.unicodeScalars.map { Character($0).isNewline ? " " : $0 }))
+        let line = ChatWinUIStyle.line(new.title)
         let most: UInt32 = request.isAtLength ? 0 : look.compactToolCalls ? 1 : 2
         header.show(request.isAtLength ? name : line, lines: most, status: new.status)
         guard let disclosure else {
@@ -239,7 +239,7 @@ final class ChatWinUIToolCard {
     }
 
     /// The picture of a state.
-    private static func sign(_ status: ToolCallModel.Status) -> ShimObject? {
+    static func sign(_ status: ToolCallModel.Status) -> ShimObject? {
         switch status {
         case .pending:
             return ChatWinUIStyle.symbol("clock", size: 14, brush: ChatWinUIStyle.secondary)

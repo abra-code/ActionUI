@@ -22,7 +22,10 @@ final class ChatWinUIColumn {
     let object: ShimObject
     private let layout = Layout()
 
-    init(spacing: Double = 0, padding: Double = 0) throws(ChatWinUIFailure) {
+    /// `top` is the padding over the first child, where it is another one.
+    init(spacing: Double = 0, padding: Double = 0, top: Double? = nil, minWidth: Double = 0) throws(ChatWinUIFailure) {
+        layout.top = top ?? padding
+        layout.minWidth = minWidth
         layout.spacing = spacing
         layout.padding = padding
         guard let panel = makePanel(layout) else {
@@ -75,6 +78,8 @@ final class ChatWinUIColumn {
         var items: [Item] = []
         var spacing = 0.0
         var padding = 0.0
+        var top = 0.0
+        var minWidth = 0.0
         var frames: [ActionUIWinUIRect] = []
         private var sizes: [ActionUIWinUISize] = []
 
@@ -84,13 +89,13 @@ final class ChatWinUIColumn {
             let width = sizes.map(\.width).max() ?? 0
             let heights = sizes.map(\.height).filter { $0 > 0 }
             let height = heights.reduce(0, +) + spacing * Double(max(heights.count - 1, 0))
-            return ActionUIWinUISize(width: width + 2 * padding, height: height + 2 * padding)
+            return ActionUIWinUISize(width: max(width + 2 * padding, minWidth), height: height + top + padding)
         }
 
         func arrange(_ size: ActionUIWinUISize) {
             guard sizes.count == items.count else { return }
             let inner = max(size.width - 2 * padding, 0)
-            var y = padding
+            var y = top
             var placed: [ActionUIWinUIRect] = []
             placed.reserveCapacity(items.count)
             for (item, wanted) in zip(items, sizes) {
@@ -138,7 +143,8 @@ final class ChatWinUILine: WinUIPanelLayout {
 
     func measure(_ available: ActionUIWinUISize) -> ActionUIWinUISize {
         let parts = parts
-        let free = ActionUIWinUISize(width: .infinity, height: .infinity)
+        // Not wider than the line: a text is cut there.
+        let free = ActionUIWinUISize(width: available.width, height: .infinity)
         sizes = parts.map { $0 === text ? ActionUIWinUISize(width: 0, height: 0) : actionUIWinUIElementMeasure($0.pointer, free) }
         let used = sizes.reduce(0) { $0 + $1.width } + spacing * Double(parts.count - 1)
         let rest = ActionUIWinUISize(width: max(available.width - used, 0), height: .infinity)
@@ -163,36 +169,42 @@ final class ChatWinUILine: WinUIPanelLayout {
 /// The transcript, and under it the composer as high as it wants to be.
 @MainActor
 final class ChatWinUIStack: WinUIPanelLayout {
+    private let head: ShimObject
     private let main: ShimObject
     private let foot: ShimObject
+    private var headHeight = 0.0
     private var footHeight = 0.0
 
-    static func make(_ main: ShimObject, foot: ShimObject) throws(ChatWinUIFailure) -> ShimObject {
-        guard let panel = makePanel(ChatWinUIStack(main, foot)) else {
+    static func make(_ main: ShimObject, head: ShimObject, foot: ShimObject) throws(ChatWinUIFailure) -> ShimObject {
+        guard let panel = makePanel(ChatWinUIStack(main, head, foot)) else {
             throw ChatWinUIFailure(description: "making the chat's place failed: \(lastShimError())")
         }
-        _ = actionUIWinUIPanelInsertChild(panel.pointer, 0, main.pointer)
-        _ = actionUIWinUIPanelInsertChild(panel.pointer, 1, foot.pointer)
+        for (index, part) in [head, main, foot].enumerated() {
+            _ = actionUIWinUIPanelInsertChild(panel.pointer, Int32(index), part.pointer)
+        }
         return panel
     }
 
-    private init(_ main: ShimObject, _ foot: ShimObject) {
+    private init(_ main: ShimObject, _ head: ShimObject, _ foot: ShimObject) {
+        self.head = head
         self.main = main
         self.foot = foot
     }
 
     func measure(_ available: ActionUIWinUISize) -> ActionUIWinUISize {
-        let below = actionUIWinUIElementMeasure(foot.pointer, ActionUIWinUISize(width: available.width, height: .infinity))
-        footHeight = below.height
-        let above = actionUIWinUIElementMeasure(main.pointer, ActionUIWinUISize(width: available.width,
-                                                                                height: max(available.height - footHeight, 0)))
-        return ActionUIWinUISize(width: max(above.width, below.width), height: above.height + footHeight)
+        let free = ActionUIWinUISize(width: available.width, height: .infinity)
+        let (above, below) = (actionUIWinUIElementMeasure(head.pointer, free), actionUIWinUIElementMeasure(foot.pointer, free))
+        (headHeight, footHeight) = (above.height, below.height)
+        let rest = max(available.height - headHeight - footHeight, 0)
+        let middle = actionUIWinUIElementMeasure(main.pointer, ActionUIWinUISize(width: available.width, height: rest))
+        return ActionUIWinUISize(width: max(above.width, middle.width, below.width), height: headHeight + middle.height + footHeight)
     }
 
     func arrange(_ size: ActionUIWinUISize) {
-        let top = max(size.height - footHeight, 0)
-        _ = actionUIWinUIElementArrange(main.pointer, ActionUIWinUIRect(x: 0, y: 0, width: size.width, height: top))
-        _ = actionUIWinUIElementArrange(foot.pointer, ActionUIWinUIRect(x: 0, y: top, width: size.width, height: footHeight))
+        let end = max(size.height - footHeight, headHeight)
+        _ = actionUIWinUIElementArrange(head.pointer, ActionUIWinUIRect(x: 0, y: 0, width: size.width, height: headHeight))
+        _ = actionUIWinUIElementArrange(main.pointer, ActionUIWinUIRect(x: 0, y: headHeight, width: size.width, height: end - headHeight))
+        _ = actionUIWinUIElementArrange(foot.pointer, ActionUIWinUIRect(x: 0, y: end, width: size.width, height: footHeight))
     }
 }
 

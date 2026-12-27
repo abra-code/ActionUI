@@ -254,6 +254,8 @@ ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetWraps(ActionUIWinUIObject *text
 // Whether a text that does not fit its width is cut short with an ellipsis (a character boundary), as
 // a macOS Table cell's; a new TextBlock is not.
 ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetTrimmed(ActionUIWinUIObject *textBlock, bool trimmed);
+// Whether `textBlock`'s text has a line through it.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetStrikethrough(ActionUIWinUIObject *textBlock, bool strikethrough);
 // The most lines a text that wraps may have (0: no most); actionUIWinUITextBlockSetTrimmed cuts the last one short.
 ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetMaxLines(ActionUIWinUIObject *textBlock, uint32_t lines);
 // Whether the user can select `textBlock`'s text with the pointer and copy it (its context menu, Ctrl+C).
@@ -1588,7 +1590,7 @@ ACTIONUI_WINUI_API bool actionUIWinUIFlyoutSetKeptInWindow(ActionUIWinUIObject *
 // it or Escape closes it.
 ACTIONUI_WINUI_API bool actionUIWinUIFlyoutShow(ActionUIWinUIObject *flyout, ActionUIWinUIObject *anchor,
                                                 ActionUIWinUIFlyoutPlacement placement);
-// Closes `flyout` (Closed follows).
+// Closes `flyout` (Closed follows), or a menu (a MenuFlyout). Does nothing to one that is not open.
 ACTIONUI_WINUI_API bool actionUIWinUIFlyoutHide(ActionUIWinUIObject *flyout);
 // Closed: `flyout` closed, by the user (a click outside, Escape) or by actionUIWinUIFlyoutHide.
 ACTIONUI_WINUI_API bool actionUIWinUIFlyoutOnClosed(ActionUIWinUIObject *flyout, ActionUIWinUICallback handler, void *context,

@@ -2,7 +2,8 @@
 /*
  The transcript's rows. A message is a tinted card with its role above it, its Markdown drawn by RichText in one text that
  can be selected. A thought is folded under a line of its own. A notice is a centered caption, an error a red one with an
- icon. A tool call has a card of its own (ChatWinUIToolCard), and so has a picture (ChatWinUIPicture). Every other kind is a caption that says what it is.
+ icon. A tool call has a card of its own (ChatWinUIToolCard), and so has a picture (ChatWinUIPicture). Every other kind is a
+ caption that says what it is.
 */
 
 #if os(Windows)

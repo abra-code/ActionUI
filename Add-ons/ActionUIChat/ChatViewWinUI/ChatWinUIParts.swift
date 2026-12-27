@@ -13,6 +13,7 @@
 import CWinUI
 import Dispatch
 import WinUISupport
+@_spi(ChatViewHost) import ChatView
 
 /// WinUI made no object.
 struct ChatWinUIFailure: Error, CustomStringConvertible {
@@ -120,6 +121,19 @@ enum ChatWinUIStyle {
     static let primary = "TextFillColorPrimaryBrush"
     static let secondary = "TextFillColorSecondaryBrush"
     static let error = "SystemFillColorCriticalBrush"
+
+    /// A text of an agent in one line, with what cannot be seen made visible.
+    static func line(_ text: String) -> String {
+        String(String.UnicodeScalarView(ChatVisibleText.visible(text).unicodeScalars.map { Character($0).isNewline ? " " : $0 }))
+    }
+
+    /// A small text in one line, cut short where there is no room.
+    static func oneLine(_ text: String, brush: String = secondary) throws(ChatWinUIFailure) -> ShimObject {
+        let label = try caption(line(text), brush: brush)
+        _ = actionUIWinUITextBlockSetWraps(label.pointer, false)
+        _ = actionUIWinUITextBlockSetTrimmed(label.pointer, true)
+        return label
+    }
 
     /// A text that wraps, in the size of a caption.
     static func caption(_ text: String, brush: String = secondary, isCentered: Bool = false) throws(ChatWinUIFailure) -> ShimObject {

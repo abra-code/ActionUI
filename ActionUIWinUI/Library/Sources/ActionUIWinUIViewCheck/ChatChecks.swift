@@ -253,6 +253,8 @@ private final class Partner: ChatTransport, @unchecked Sendable {
             say.yield(.messageEnd(itemID: "answer", stopReason: "cancelled"))
         } else if case .permissionResponse(let id, let option) = command {
             await MainActor.run { answers.append("\(id): \(option ?? "none")") }
+        } else if case .setConfigOption(let id, let value) = command {
+            await MainActor.run { answers.append("\(id) = \(value)") }
         }
     }
 
@@ -640,12 +642,13 @@ func checkChatPictures(_ checks: ViewChecks) async {
         checks.check(false, "each has a picture: \(pictures.count)")
         return
     }
+    await checks.wait("the first has its place") { actionUIWinUIElementLayoutFrame(pictures[0].object.pointer).height > 0 }
     let before = actionUIWinUIElementLayoutFrame(pictures[0].object.pointer)
     await checks.wait("the first is shown") { pictures[0].state == .shown }
     await checks.pause(200)
     let after = actionUIWinUIElementLayoutFrame(pictures[0].object.pointer)
     checks.check(abs(after.width - 280) < 1 && abs(after.height - 187) < 1, "in the sender's shape: \(after)")
-    checks.check(before.height == 0 || abs(before.height - after.height) < 1, "which had its place before: \(before)")
+    checks.check(abs(before.height - after.height) < 1, "which had its place before: \(before)")
     await checks.wait("a file that is not there fails") { pictures[1].state == .failed }
     checks.check(pictures[2].state == .failed, "an address of another kind is never read")
     checks.check(pictures[1].noteLines == ["No file (unavailable)"], "it says so, with its name: \(pictures[1].noteLines)")
@@ -703,4 +706,109 @@ func checkChatWaiting(_ checks: ViewChecks) async {
     Partner.current?.say.yield(.messageDelta(itemID: "answer", text: "Hi."))
     await checks.wait("it goes when the answer comes") { !view.transcript.isWaiting }
     checks.check(view.transcript.rowsAreInOrder, "and the rows are in order")
+}
+
+@MainActor
+func checkChatSession(_ checks: ViewChecks) async {
+    ChatTransportRegistry.shared.register("view-check") { _, _ in Partner() }
+    let host = Host(conversation(6), config: ["protocol": "view-check"])
+    Partner.current = nil
+    guard let view = makeView(checks, host), let composer = view.composer else { return }
+    await checks.show(view.object, width: 520, height: 480)
+    await checks.wait("it is connected") { Partner.current != nil && actionUIWinUIElementIsEnabled(composer.field.pointer) }
+    guard let partner = Partner.current else { return }
+    func height(_ part: ShimObject) -> Double { actionUIWinUIElementLayoutFrame(part.pointer).height }
+    checks.check(view.plan == nil && actionUIWinUIElementIsCollapsed(view.status.object.pointer), "without a session there is no plan and no line")
+
+    // The plan.
+    func plan(_ done: Int, of count: Int) -> [PlanEntry] {
+        (0..<count).map { PlanEntry(id: $0, content: "Step \($0 + 1)", priority: nil, status: $0 < done ? .completed : $0 == done ? .inProgress : .pending) }
+    }
+    partner.say.yield(.plan(plan(1, of: 4)))
+    await checks.wait("the plan shows") { view.plan?.rows.count == 4 }
+    guard let panel = view.plan else { return }
+    checks.check(panel.disclosure.title == "Plan (1/4)", "with how much is done: \(panel.disclosure.title)")
+    await checks.pause(200)
+    checks.check(view.transcript.isAtEnd, "the conversation is still at its end")
+    let rows = panel.rows.map(\.object)
+    partner.say.yield(.plan(plan(2, of: 4)))
+    await checks.wait("a step is done") { panel.disclosure.title == "Plan (2/4)" }
+    checks.check(panel.rows[0].object === rows[0] && panel.rows[3].object === rows[3], "the other steps keep their rows")
+    checks.check(panel.rows[1].object !== rows[1] && panel.rows.count == 4, "and what has changed has a new one")
+
+    // The options of the session, and what it has used.
+    func mode(_ value: String) -> SessionConfigOption {
+        .init(id: "mode", name: "Mode", category: "mode", currentValue: value, options: [.init(value: "ask", name: "Ask", description: nil),
+                                                                                        .init(value: "build", name: "Build", description: nil)])
+    }
+    let model = SessionConfigOption(id: "model", name: "Model", category: "model", currentValue: "one",
+                                    options: [.init(value: "one", name: "One", description: nil)])
+    partner.say.yield(.configOptionsChanged([mode("ask"), model]))
+    partner.say.yield(.usage(UsageInfo(used: 2400, size: 200_000, costAmount: 0.0123, costCurrency: "USD")))
+    await checks.wait("two options show") { view.status.options.count == 2 && !actionUIWinUIElementIsCollapsed(view.status.object.pointer) }
+    let menu = view.status.options[0]
+    checks.check(menu.isMenu && menu.items.count == 2 && !view.status.options[1].isMenu, "one has a choice, and one has none")
+    await checks.pause(200)
+    await checks.render(view.object, "chat-session")
+    checks.check(actionUIWinUIAutomationToggle(menu.items[1].object.pointer), "another mode is chosen")
+    await checks.wait("the agent is asked for it") { partner.answers == ["mode = build"] }
+    partner.say.yield(.configOptionsChanged([mode("build"), model]))
+    await checks.pause(200)
+    checks.check(view.status.options.first === menu, "the answer keeps the menu")
+
+    // A change of the line keeps the keyboard on an option, and its menu open.
+    // As Tab gives it: a click does not.
+    _ = actionUIWinUIElementSetFocusOnClick(menu.object.pointer, true)
+    checks.check(actionUIWinUIElementFocus(menu.object.pointer), "the menu takes the keyboard")
+    _ = actionUIWinUIElementSetFocusOnClick(menu.object.pointer, false)
+    partner.say.yield(.configOptionsChanged([mode("ask"), model]))
+    await checks.wait("the agent changes the mode") { view.store.configOptions.first?.currentValue == "ask" }
+    await checks.pause(200)
+    checks.check(actionUIWinUIElementHasFocus(menu.object.pointer), "the menu keeps the keyboard")
+    checks.check(actionUIWinUIAutomationToggle(menu.object.pointer), "the menu is opened")
+    await checks.wait("its items show") { actionUIWinUIElementIsInWindow(menu.items[0].object.pointer) }
+    let other = SessionConfigOption(id: "model", name: "Model", category: "model", currentValue: "two",
+                                    options: [.init(value: "two", name: "Two", description: nil)])
+    partner.say.yield(.configOptionsChanged([mode("ask"), other]))
+    await checks.wait("the other option changes") { view.store.configOptions.last?.currentValue == "two" }
+    await checks.pause(200)
+    checks.check(actionUIWinUIElementIsInWindow(menu.items[0].object.pointer), "the menu is still open")
+    var more = mode("ask")
+    more = .init(id: more.id, name: more.name, category: more.category, currentValue: more.currentValue,
+                 options: [.init(value: "plan", name: "Plan", description: nil)] + more.options)
+    partner.say.yield(.configOptionsChanged([more, other]))
+    await checks.wait("it has a new choice") { menu.items.count == 3 }
+    await checks.pause(500)
+    checks.check(!actionUIWinUIElementIsInWindow(menu.items[0].object.pointer), "an open menu closes before its choices change")
+    partner.say.yield(.configOptionsChanged([mode("build"), other]))
+    await checks.wait("and has the old ones again") { menu.items.count == 2 }
+
+    // The commands.
+    partner.say.yield(.commandsAvailable((1...7).map { SlashCommand(name: "command\($0)", description: "Does thing number \($0)") }
+                                         + [SlashCommand(name: "help", description: "Says\nwhat there is")]))
+    checks.check(actionUIWinUIAutomationSetValue(composer.field.pointer, "/"), "a slash is written")
+    await checks.wait("the first commands show") { view.commands.rows.count == 5 }
+    await checks.pause(200)
+    checks.check(height(view.commands.moreLabel) > 0 && height(view.commands.object) > 5 * 24, "with a word that there are more")
+    await checks.render(view.object, "chat-commands")
+    checks.check(actionUIWinUIAutomationSetValue(composer.field.pointer, "/he"), "two letters more")
+    await checks.wait("one is left") { view.commands.rows.count == 1 }
+    await checks.pause(100)
+    checks.check(actionUIWinUIElementLayoutFrame(view.commands.rows[0].pointer).width <= 520, "as wide as the chat")
+    checks.check(height(view.commands.rows[0]) < 40, "in one line: \(height(view.commands.rows[0]))")
+    checks.check(height(view.commands.object) < 50, "and the word is gone: \(height(view.commands.object))")
+    checks.check(actionUIWinUIAutomationInvoke(view.commands.rows[0].pointer), "it is chosen")
+    checks.check(composer.text == "/help " && actionUIWinUIElementHasFocus(composer.field.pointer), "it is in the field: \(composer.text)")
+    await checks.wait("and the list goes") { actionUIWinUIElementIsCollapsed(view.commands.object.pointer) }
+
+    // A long plan scrolls. An empty one goes.
+    partner.say.yield(.plan(plan(3, of: 40)))
+    await checks.wait("a long plan is cut") { view.plan?.list?.isCut == true }
+    await checks.pause(100)
+    checks.check(height(panel.object) < 200, "it leaves room for the conversation: \(height(panel.object))")
+    await checks.render(view.object, "chat-plan-long")
+    checks.check(actionUIWinUIAutomationInvoke(panel.disclosure.button.pointer), "it is folded")
+    await checks.wait("only its line is left") { panel.list == nil && height(panel.object) < 60 }
+    partner.say.yield(.plan([]))
+    await checks.wait("an empty plan goes") { view.plan == nil }
 }

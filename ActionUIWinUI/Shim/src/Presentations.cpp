@@ -171,7 +171,7 @@ bool actionUIWinUIFlyoutShow(ActionUIWinUIObject *flyout, ActionUIWinUIObject *a
 
 bool actionUIWinUIFlyoutHide(ActionUIWinUIObject *flyout) {
     return guarded("flyout hide", [&]() {
-        objectAs<muxc::Flyout>(flyout, L"Flyout").Hide();
+        objectAs<muxc::Primitives::FlyoutBase>(flyout, L"FlyoutBase").Hide();
         return true;
     });
 }

@@ -6,8 +6,9 @@
  The card is made not to be answered by accident, or without knowing what it is about:
    - It says so when what would be allowed is not all to be seen: cut, folded, scrolled away, or not there at all.
    - The options do nothing in the first moment, nor when the call has just changed, nor while another window has the
-     keyboard or the card is hidden and just after. One that is pressed in that time does nothing when it is let go either. A double click would allow the next request too, and one meant for something else would land
-     on a card that has just come in under the pointer.
+     keyboard or the card is hidden and just after. One that is pressed in that time does nothing when it is let go either.
+     A double click would allow the next request too, and one meant for something else would land on a card that has just
+     come in under the pointer.
    - The keyboard never comes to an option by itself: the card of the next request is another one.
 */
 
@@ -359,7 +360,7 @@ final class ChatWinUIBoundedHeight {
     }
 }
 
-/// Parts side by side, in as many lines as they need.
+/// Parts side by side, in as many lines as they need. The last ones can be at the other end, when one line is enough.
 @MainActor
 final class ChatWinUIFlow {
     let object: ShimObject
@@ -373,19 +374,32 @@ final class ChatWinUIFlow {
         object = panel
     }
 
-    /// Shows these in place of those before.
-    func show(_ parts: [ShimObject]) {
-        for index in layout.parts.indices.reversed() {
+    /// Shows these in place of those before. A part that stays is not taken out, so it keeps the keyboard and its open menu.
+    func show(_ parts: [ShimObject], atEnd: Int = 0) {
+        layout.atEnd = atEnd
+        for index in layout.parts.indices.reversed() where !parts.contains(where: { $0 === layout.parts[index] }) {
             _ = actionUIWinUIPanelRemoveChild(object.pointer, Int32(index))
+            layout.parts.remove(at: index)
         }
-        layout.parts = parts
         for (index, part) in parts.enumerated() {
+            if index < layout.parts.count, layout.parts[index] === part {
+                continue
+            }
+            if let old = layout.parts.firstIndex(where: { $0 === part }) {
+                _ = actionUIWinUIPanelRemoveChild(object.pointer, Int32(old))
+                layout.parts.remove(at: old)
+            }
             _ = actionUIWinUIPanelInsertChild(object.pointer, Int32(index), part.pointer)
+            layout.parts.insert(part, at: index)
         }
+        // The number at the other end can change alone.
+        _ = actionUIWinUIElementInvalidateMeasure(object.pointer)
     }
 
     private final class Layout: WinUIPanelLayout {
         var parts: [ShimObject] = []
+        /// How many of them are at the other end.
+        var atEnd = 0
         private let spacing: Double
         private var sizes: [ActionUIWinUISize] = []
 
@@ -402,23 +416,46 @@ final class ChatWinUIFlow {
 
         func arrange(_ size: ActionUIWinUISize) {
             guard sizes.count == parts.count else { return }
-            for (part, frame) in zip(parts, frames(in: size.width)) {
+            let frames = frames(in: size.width)
+            // All in one line: what is left of it goes before the last ones.
+            let rest = lines(in: size.width).count == 1 ? max(size.width - (frames.last.map { $0.x + $0.width } ?? 0), 0) : 0
+            for (index, part) in parts.enumerated() {
+                var frame = frames[index]
+                frame.x += index >= parts.count - atEnd ? rest : 0
                 _ = actionUIWinUIElementArrange(part.pointer, frame)
             }
         }
 
-        private func frames(in width: Double) -> [ActionUIWinUIRect] {
-            var (x, y, line) = (0.0, 0.0, 0.0)
-            return sizes.map { size in
-                if x > 0, x + size.width > width + 0.5 {
-                    (x, y, line) = (0, y + line + spacing, 0)
+        /// The lines that the parts take, each with the numbers of its parts, and as high as its highest one.
+        private func lines(in width: Double) -> [(parts: Range<Int>, height: Double)] {
+            var lines: [(parts: Range<Int>, height: Double)] = []
+            var x = 0.0
+            for (index, size) in sizes.enumerated() {
+                if let last = lines.last, x + size.width <= width + 0.5 {
+                    lines[lines.count - 1] = (last.parts.lowerBound..<index + 1, max(last.height, size.height))
+                } else {
+                    lines.append((index..<index + 1, size.height))
+                    x = 0
                 }
-                defer {
-                    x += size.width + spacing
-                    line = max(line, size.height)
-                }
-                return ActionUIWinUIRect(x: x, y: y, width: size.width, height: size.height)
+                x += size.width + spacing
             }
+            return lines
+        }
+
+        /// Each part in the middle of its line's height: a text and a button side by side have one middle.
+        private func frames(in width: Double) -> [ActionUIWinUIRect] {
+            var frames: [ActionUIWinUIRect] = []
+            var y = 0.0
+            for line in lines(in: width) {
+                var x = 0.0
+                for size in sizes[line.parts] {
+                    let top = y + ((line.height - size.height) / 2).rounded(.down)
+                    frames.append(ActionUIWinUIRect(x: x, y: top, width: size.width, height: size.height))
+                    x += size.width + spacing
+                }
+                y += line.height + spacing
+            }
+            return frames
         }
     }
 }

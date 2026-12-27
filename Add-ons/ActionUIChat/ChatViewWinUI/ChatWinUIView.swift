@@ -6,8 +6,9 @@
  the Chat element (Sources/Core/Chat+WinUI.swift) and other programs use it alike.
 
  So far it shows a conversation in one column: messages, thoughts, notices and errors, and one quiet line for each item of
- another kind. The composer is under it, unless the configuration says readOnly. Between the
- two an agent's request for a permission stands while it waits. Not yet: a plan, find, and a chat between people.
+ another kind. The composer is under it, unless the configuration says readOnly. Between the two an agent's request for a
+ permission stands while it waits. The plan of the agent is over the transcript, the slash commands that a draft may become
+ are over the composer, and the state of the session is in a line under it. Not yet: find, and a chat between people.
 
  The session starts when the object first shows in a window and stops when it leaves the window.
 
@@ -38,8 +39,10 @@ public final class ChatWinUIView {
             transcript.look = ChatWinUIRowLook(configuration)
             if let composer {
                 composer.configuration = configuration
-                if isObserving {
-                    mark(.composer)
+            }
+            if isObserving {
+                for part in [Part.composer, .plan, .commands, .status] {
+                    mark(part)
                 }
             }
         }
@@ -63,6 +66,12 @@ public final class ChatWinUIView {
     let composer: ChatWinUIComposer?
     /// The oldest permission request that waits, between the transcript and the composer.
     private(set) var permission: ChatWinUIPermissionCard?
+    /// The agent's plan, while there is one.
+    private(set) var plan: ChatWinUIPlanPanel?
+    let commands: ChatWinUICommandMenu
+    let status: ChatWinUIStatusLine
+    /// What is over the transcript.
+    private let head: ChatWinUIColumn
     /// What is under the transcript.
     private let foot: ChatWinUIColumn
     private let context: ChatWinUIContext
@@ -77,7 +86,7 @@ public final class ChatWinUIView {
     }
 
     private enum Part: Hashable {
-        case items, generation, permission, composer, waiting
+        case items, generation, permission, composer, waiting, plan, commands, status
     }
     private var marked: Set<Part> = []
     private var updatePending = false
@@ -101,12 +110,17 @@ public final class ChatWinUIView {
         do throws(ChatWinUIFailure) {
             context = ChatWinUIContext(log: log, openLink: { link.open($0) })
             transcript = try ChatWinUITranscript(look: ChatWinUIRowLook(configuration), context: context)
+            head = try ChatWinUIColumn()
             foot = try ChatWinUIColumn()
+            commands = try ChatWinUICommandMenu(context: context)
+            status = try ChatWinUIStatusLine(context: context)
             composer = configuration.readOnly ? nil : try ChatWinUIComposer(store: store, configuration: configuration)
             if let composer {
+                foot.append(commands.object)
                 foot.append(composer.object)
             }
-            root = try ChatWinUIStack.make(transcript.object, foot: foot.object)
+            foot.append(status.object)
+            root = try ChatWinUIStack.make(transcript.object, head: head.object, foot: foot.object)
         } catch {
             log("Chat: \(error)", .error)
             return nil
@@ -116,6 +130,11 @@ public final class ChatWinUIView {
             composer.parkFocus = { [weak transcript] in transcript?.takeFocus() }
             composer.isFocusParked = { [weak transcript] in transcript?.hasFocus ?? false }
         }
+        commands.onChoose = { [weak composer] in composer?.replaceText(SlashCommandMenu.draft($0)) }
+        commands.parkFocus = { [weak self] in self?.parkFocus() }
+        status.onChoose = { [store] in store.setConfigOption($0, value: $1) }
+        status.parkFocus = { [weak self] in self?.parkFocus() }
+        root.on(actionUIWinUIElementOnSizeChanged) { [weak self] in self?.setLimits() }
         transcript.onViewChanged = { [weak self] in
             if let self, permission != nil {
                 mark(.permission)
@@ -170,7 +189,7 @@ public final class ChatWinUIView {
         }
         if !isObserving {
             isObserving = true
-            marked = [.items, .generation, .permission, .composer, .waiting]
+            marked = [.items, .generation, .permission, .composer, .waiting, .plan, .commands, .status]
             update()
         }
     }
@@ -208,6 +227,18 @@ public final class ChatWinUIView {
         if parts.contains(.items) {
             transcript.show(read(.items) { store.items })
         }
+        if parts.contains(.plan) {
+            showPlan(read(.plan) { store.plan })
+        }
+        if composer != nil, parts.contains(.commands) {
+            commands.show(read(.commands) {
+                let now = ChatWinUIComposer.State(store, configuration)
+                return now.isPaused ? [] : SlashCommandMenu.matches(draft: now.draft, commands: store.availableCommands)
+            })
+        }
+        if parts.contains(.status) {
+            status.show(read(.status) { ChatWinUIStatusLine.State(store, configuration) })
+        }
         if parts.contains(.waiting) {
             showWaiting(read(.waiting) { store.awaitingReply && !store.isStreaming })
         }
@@ -217,6 +248,41 @@ public final class ChatWinUIView {
         }
         if let composer, parts.contains(.composer) {
             composer.show(read(.composer) { ChatWinUIComposer.State(store, configuration) })
+        }
+    }
+
+    // MARK: - The parts around the transcript
+
+    /// A quarter of the view for the plan and two fifths for the commands: a permission card can take two fifths too.
+    private func setLimits() {
+        let height = actionUIWinUIElementLayoutFrame(object).height
+        plan?.limit = max(60, (height / 4).rounded())
+        commands.list.limit = max(60, (height * 2 / 5).rounded())
+    }
+
+    private func showPlan(_ entries: [PlanEntry]) {
+        guard !entries.isEmpty, configuration.surfaces.plan != .hidden else {
+            if let plan {
+                if actionUIWinUIElementContainsFocus(plan.object.pointer) {
+                    parkFocus()
+                }
+                head.remove(plan.object)
+                self.plan = nil
+            }
+            return
+        }
+        if let plan {
+            plan.show(entries)
+            return
+        }
+        do throws(ChatWinUIFailure) {
+            let panel = try ChatWinUIPlanPanel(isOpen: configuration.surfaces.plan != .collapsed, limit: 60, context: context)
+            panel.show(entries)
+            plan = panel
+            setLimits()
+            head.append(panel.object)
+        } catch {
+            context.log("Chat: \(error)", .error)
         }
     }
 

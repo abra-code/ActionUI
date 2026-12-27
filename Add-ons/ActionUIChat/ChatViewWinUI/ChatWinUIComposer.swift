@@ -282,6 +282,17 @@ final class ChatWinUIComposer {
         updateSend()
     }
 
+    /// Puts a text in place of the draft, and the keyboard after it.
+    func replaceText(_ text: String) {
+        guard !live.isPaused else {
+            return
+        }
+        store.draft = text
+        setText(text)
+        updateSend()
+        _ = actionUIWinUIElementFocus(field.pointer)
+    }
+
     private func setText(_ text: String) {
         // As the field reads it. A draft with "\r\n" is not taken for a change of the user's later, and stays the host's.
         let text = Self.lines(text)
