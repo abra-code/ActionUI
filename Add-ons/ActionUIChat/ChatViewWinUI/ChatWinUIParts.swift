@@ -108,6 +108,7 @@ enum ChatWinUIStyle {
     /// Between the rows, and around all of them.
     static let spacing = 12.0
 
+    static let primary = "TextFillColorPrimaryBrush"
     static let secondary = "TextFillColorSecondaryBrush"
     static let error = "SystemFillColorCriticalBrush"
 
@@ -146,7 +147,7 @@ enum ChatWinUIStyle {
         }
         let brush = switch name {
         case "accent": "AccentFillColorDefaultBrush"
-        case "primary": "TextFillColorPrimaryBrush"
+        case "primary": primary
         default: secondary
         }
         _ = actionUIWinUIElementSetBrush(card.pointer, ActionUIWinUIBrushBackground, nil, "\(brush)@\(opacity)")

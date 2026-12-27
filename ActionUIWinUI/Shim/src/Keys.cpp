@@ -9,7 +9,9 @@
 
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Core.h>  // CorePhysicalKeyStatus
+#include <winrt/Microsoft.UI.Xaml.Documents.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>  // VisualTreeHelper
 
 namespace actionui_winui {
 
@@ -127,6 +129,31 @@ bool actionUIWinUIElementHasFocus(ActionUIWinUIObject *element) {
         return true;
     });
     return read && focused;
+}
+
+bool actionUIWinUIElementContainsFocus(ActionUIWinUIObject *element) {
+    bool contains = false;
+    bool read = guarded("element contains focus", [&]() {
+        mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
+        mux::XamlRoot root = typed.XamlRoot();
+        if (root == nullptr) {
+            return true;  // in no window
+        }
+        mux::DependencyObject current = mux::Input::FocusManager::GetFocusedElement(root).try_as<mux::DependencyObject>();
+        // A link in a text is no element: the text that shows it is.
+        if (auto text = current != nullptr ? current.try_as<mux::Documents::TextElement>() : nullptr) {
+            current = text.ElementStart().VisualParent();
+        }
+        for (int depth = 0; current != nullptr && depth < 512; ++depth) {
+            if (current == typed) {
+                contains = true;
+                break;
+            }
+            current = mux::Media::VisualTreeHelper::GetParent(current);
+        }
+        return true;
+    });
+    return read && contains;
 }
 
 bool actionUIWinUIElementGiveUpFocus(ActionUIWinUIObject *element) {

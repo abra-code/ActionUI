@@ -26,6 +26,7 @@ let checks = ViewChecks(resultsFolder: CommandLine.arguments[1], groups: [
     ("Chat following", checkChatFollowing),
     ("Chat unfolding", checkChatUnfolding),
     ("Chat composer", checkChatComposer),
+    ("Chat tool calls", checkChatToolCalls),
     ("Chat release", checkChatRelease),
 ])
 guard actionUIWinUIInitialize() else {

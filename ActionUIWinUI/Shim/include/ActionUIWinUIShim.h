@@ -254,6 +254,8 @@ ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetWraps(ActionUIWinUIObject *text
 // Whether a text that does not fit its width is cut short with an ellipsis (a character boundary), as
 // a macOS Table cell's; a new TextBlock is not.
 ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetTrimmed(ActionUIWinUIObject *textBlock, bool trimmed);
+// The most lines a text that wraps may have (0: no most); actionUIWinUITextBlockSetTrimmed cuts the last one short.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetMaxLines(ActionUIWinUIObject *textBlock, uint32_t lines);
 // Whether the user can select `textBlock`'s text with the pointer and copy it (its context menu, Ctrl+C).
 ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetSelectable(ActionUIWinUIObject *textBlock, bool selectable);
 typedef enum ActionUIWinUITextAlignment {
@@ -310,6 +312,8 @@ ACTIONUI_WINUI_API bool actionUIWinUIButtonSetTitle(ActionUIWinUIObject *button,
 // shows nothing. The content's text and icons take the button's text color, which changes with its
 // state (pointer over, pressed, disabled).
 ACTIONUI_WINUI_API bool actionUIWinUIButtonSetContent(ActionUIWinUIObject *button, ActionUIWinUIObject *content);
+// Whether the content is as wide as a button that is wider than it, or in its middle (WinUI's own).
+ACTIONUI_WINUI_API bool actionUIWinUIButtonSetContentFills(ActionUIWinUIObject *button, bool fills);
 
 // How a button is drawn (SwiftUI's buttonStyle).
 typedef enum ActionUIWinUIButtonStyle {
@@ -580,6 +584,9 @@ ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIProgressCreate(ActionUIWinU
 // Shows `value` out of `total` (determinate; fails unless 0 <= value <= total and total > 0), or an
 // unknown progress (not determinate: value and total are ignored).
 ACTIONUI_WINUI_API bool actionUIWinUIProgressSet(ActionUIWinUIObject *progress, bool determinate, double value, double total);
+
+// Makes a ring `size` wide and high, at least 16. Fails for a bar.
+ACTIONUI_WINUI_API bool actionUIWinUIProgressSetRingSize(ActionUIWinUIObject *progress, double size);
 
 // MARK: - Gauge drawings (a Gauge's forms WinUI has no control for)
 
@@ -990,6 +997,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetSystemFocusVisuals(ActionUIWinUIO
 ACTIONUI_WINUI_API bool actionUIWinUIElementFocus(ActionUIWinUIObject *element);
 // Whether `element` itself has keyboard focus. False on failure.
 ACTIONUI_WINUI_API bool actionUIWinUIElementHasFocus(ActionUIWinUIObject *element);
+// Whether `element` or something in it has keyboard focus, also a link in a text. When a part with the focus is
+// removed, WinUI gives the focus to another element, so ask before that. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIElementContainsFocus(ActionUIWinUIObject *element);
 // Moves keyboard focus on from `element` when it has it (to the next element that takes it, as Tab would),
 // so it takes no more keys; nothing when it does not have it.
 ACTIONUI_WINUI_API bool actionUIWinUIElementGiveUpFocus(ActionUIWinUIObject *element);

@@ -182,6 +182,7 @@ final class ChatWinUITranscript {
         look.pictures.allowsLocalImage = { [weak self] url in self?.allowsLocalImage?(url) ?? true }
         do throws(ChatWinUIFailure) {
             let row = try ChatWinUIRow(item, look: look, context: context)
+            row.toolCard?.parkFocus = { [weak self] in self?.takeFocus() }
             row.onOpen = { [weak self, weak row] in
                 if let self, let row {
                     keepTopInView(of: row)
@@ -201,6 +202,10 @@ final class ChatWinUITranscript {
         }
         if kept?.row === row {
             kept = nil
+        }
+        // WinUI would give the keyboard to another control, and scroll there.
+        if actionUIWinUIElementContainsFocus(row.object.pointer) {
+            takeFocus()
         }
         column.remove(row.object)
     }

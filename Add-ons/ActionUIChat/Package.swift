@@ -107,10 +107,12 @@ let package = Package(
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
         .package(path: "../ActionUIRichText"),   // its view for WinUI draws the Markdown
+        .package(path: "../ActionUIDiff"),   // and this one's the changes of a tool call
         // 0.8.6 has the interface for a view outside the package, and the network transports on Windows.
         .package(url: "https://github.com/abra-code/ChatView", from: "0.8.6"),
-        // The version is ChatView's to say.
+        // The versions are ChatView's to say.
         .package(url: "https://github.com/abra-code/RichText", from: "0.6.6"),
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
     ],
     targets: [
         // ChatView's view for WinUI, without ActionUI: it must not depend on ActionUIStatic.
@@ -122,6 +124,8 @@ let package = Package(
                 .product(name: "RichTextWinUI", package: "ActionUIRichText"),
                 .product(name: "ChatView", package: "ChatView"),
                 .product(name: "RichText", package: "RichText"),
+                .product(name: "DiffViewWinUI", package: "ActionUIDiff"),
+                .product(name: "DiffView", package: "DiffView"),
             ],
             path: "ChatViewWinUI"
         ),

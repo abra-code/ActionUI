@@ -37,6 +37,13 @@ bool actionUIWinUITextBlockSetTrimmed(ActionUIWinUIObject *textBlock, bool trimm
     });
 }
 
+bool actionUIWinUITextBlockSetMaxLines(ActionUIWinUIObject *textBlock, uint32_t lines) {
+    return guarded("text block set max lines", [&]() {
+        objectAs<muxc::TextBlock>(textBlock, L"TextBlock").MaxLines(static_cast<int32_t>(lines));
+        return true;
+    });
+}
+
 bool actionUIWinUITextBlockSetSelectable(ActionUIWinUIObject *textBlock, bool selectable) {
     return guarded("text block set selectable", [&]() {
         muxc::TextBlock typed = objectAs<muxc::TextBlock>(textBlock, L"TextBlock");

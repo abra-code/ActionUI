@@ -106,50 +106,56 @@ final class ChatWinUIColumn {
     }
 }
 
-/// Small parts and then a text side by side, their middles in one line. The text gets the room that is left.
+/// Small parts, then a text, and at the other end one more part, if there is one, their middles in one line. The text gets the
+/// room that is left.
 @MainActor
 final class ChatWinUILine: WinUIPanelLayout {
     private let lead: [ShimObject]
     private let text: ShimObject
+    private let trail: ShimObject?
     private let spacing: Double
     private var sizes: [ActionUIWinUISize] = []
+    private var parts: [ShimObject] { lead + [text] + (trail.map { [$0] } ?? []) }
 
-    static func make(_ lead: [ShimObject], _ text: ShimObject, spacing: Double = 6) throws(ChatWinUIFailure) -> ShimObject {
-        guard let panel = makePanel(ChatWinUILine(lead, text, spacing: spacing)) else {
+    static func make(_ lead: [ShimObject], _ text: ShimObject, trail: ShimObject? = nil,
+                     spacing: Double = 6) throws(ChatWinUIFailure) -> ShimObject {
+        let line = ChatWinUILine(lead, text, trail, spacing: spacing)
+        guard let panel = makePanel(line) else {
             throw ChatWinUIFailure(description: "making a line failed: \(lastShimError())")
         }
-        for (index, part) in (lead + [text]).enumerated() {
+        for (index, part) in line.parts.enumerated() {
             _ = actionUIWinUIPanelInsertChild(panel.pointer, Int32(index), part.pointer)
         }
         return panel
     }
 
-    private init(_ lead: [ShimObject], _ text: ShimObject, spacing: Double) {
+    private init(_ lead: [ShimObject], _ text: ShimObject, _ trail: ShimObject?, spacing: Double) {
         self.lead = lead
         self.text = text
+        self.trail = trail
         self.spacing = spacing
     }
 
     func measure(_ available: ActionUIWinUISize) -> ActionUIWinUISize {
-        var used = 0.0
-        sizes = lead.map { part in
-            let size = actionUIWinUIElementMeasure(part.pointer, ActionUIWinUISize(width: .infinity, height: .infinity))
-            used += size.width + spacing
-            return size
-        }
-        let rest = actionUIWinUIElementMeasure(text.pointer, ActionUIWinUISize(width: max(available.width - used, 0), height: .infinity))
-        sizes.append(rest)
-        return ActionUIWinUISize(width: used + rest.width, height: sizes.map(\.height).max() ?? 0)
+        let parts = parts
+        let free = ActionUIWinUISize(width: .infinity, height: .infinity)
+        sizes = parts.map { $0 === text ? ActionUIWinUISize(width: 0, height: 0) : actionUIWinUIElementMeasure($0.pointer, free) }
+        let used = sizes.reduce(0) { $0 + $1.width } + spacing * Double(parts.count - 1)
+        let rest = ActionUIWinUISize(width: max(available.width - used, 0), height: .infinity)
+        sizes[lead.count] = actionUIWinUIElementMeasure(text.pointer, rest)
+        return ActionUIWinUISize(width: used + sizes[lead.count].width, height: sizes.map(\.height).max() ?? 0)
     }
 
     func arrange(_ size: ActionUIWinUISize) {
-        guard sizes.count == lead.count + 1 else { return }
+        let parts = parts
+        guard sizes.count == parts.count else { return }
+        let end = trail == nil ? size.width : size.width - sizes[parts.count - 1].width - spacing
         var x = 0.0
-        for (part, wanted) in zip(lead + [text], sizes) {
-            let width = part === text ? max(size.width - x, 0) : wanted.width
+        for (part, wanted) in zip(parts, sizes) {
+            let width = part === text ? max(end - x, 0) : wanted.width
             _ = actionUIWinUIElementArrange(part.pointer, ActionUIWinUIRect(x: x, y: ((size.height - wanted.height) / 2).rounded(.down),
                                                                             width: width, height: wanted.height))
-            x += wanted.width + spacing
+            x += width + spacing
         }
     }
 }

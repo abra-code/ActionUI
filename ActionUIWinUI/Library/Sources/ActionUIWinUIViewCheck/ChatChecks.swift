@@ -393,3 +393,104 @@ func checkChatRelease(_ checks: ViewChecks) async {
     checks.check(weakTranscript == nil, "and its transcript")
     checks.check(weakRow == nil, "and its rows")
 }
+
+private func call(_ status: ToolCallModel.Status, text: String = "", diff: ToolCallDiff? = nil, input: String? = nil,
+                  output: String? = nil, title: String = "Edit the notes", kind: ToolCallModel.Kind = .edit) -> ToolCallModel {
+    ToolCallModel(id: "call", title: title, kind: kind, status: status, contentText: text, diff: diff, rawInput: input,
+                  rawOutput: output)
+}
+
+@MainActor
+func checkChatToolCalls(_ checks: ViewChecks) async {
+    let before = conversation(10)
+    let host = Host(before + [.toolCall(call(.inProgress)), message("last", "Done.")])
+    guard let view = makeView(checks, host) else { return }
+    let transcript = view.transcript
+    func show(_ call: ToolCallModel) {
+        transcript.show(before + [.toolCall(call), message("last", "Done.")])
+    }
+    await checks.show(view.object, width: 420, height: 360)
+    await checks.wait("the end shows") { transcript.rows.count == 12 && transcript.isAtEnd }
+    guard let row = transcript.rows.first(where: { $0.item.id == "call" }), let card = row.toolCard else {
+        checks.check(false, "a tool call has a card")
+        return
+    }
+    checks.check(card.disclosure == nil, "without details there is nothing to unfold")
+    await checks.render(view.object, "chat-tool-running")
+
+    let diff = ToolCallDiff(path: "notes.txt", oldText: "One\nTwo\n", newText: "One\nThree\n")
+    show(call(.inProgress, text: "It changes **one** line.", diff: diff, input: "{ \"line\": 2 }"))
+    checks.check(row.toolCard === card && transcript.rows.contains { $0 === row }, "a change keeps the card")
+    guard let disclosure = card.disclosure else {
+        checks.check(false, "with details it can be unfolded")
+        return
+    }
+    checks.check(!card.isOpen && card.detailObjects.isEmpty, "it is folded")
+    checks.check(disclosure.title == "Edit the notes, Running", "its name has the state: \(disclosure.title)")
+    await checks.pause(200)
+    let (line, folded) = (actionUIWinUIElementLayoutFrame(disclosure.button.pointer), actionUIWinUIElementLayoutFrame(card.object.pointer))
+    checks.check(line.width > folded.width - 24, "the line is as wide as the card: \(line.width), \(folded.width)")
+
+    checks.check(actionUIWinUIAutomationInvoke(disclosure.button.pointer), "it is clicked")
+    await checks.wait("three parts show") { card.detailObjects.count == 3 }
+    await checks.pause(400)
+    let bottom = transcript.top(row) + actionUIWinUIElementLayoutFrame(row.object.pointer).height
+    checks.check(transcript.top(row) >= 0 && bottom <= transcript.state.viewportHeight, "all of it is in view: \(transcript.top(row)), \(bottom)")
+    await checks.render(view.object, "chat-tool-open")
+    let parts = card.detailObjects
+    show(call(.completed, text: "It changes **one** line.", diff: diff, input: "{ \"line\": 2 }", output: "ok"))
+    checks.check(card.detailObjects.count == 4, "an output comes under them")
+    checks.check(zip(parts, card.detailObjects).allSatisfy { $0 === $1 }, "and the others are left alone")
+    checks.check(disclosure.title == "Edit the notes, Completed", "it is completed: \(disclosure.title)")
+    show(call(.failed, output: "no"))
+    checks.check(card.detailObjects.count == 1 && card.isOpen, "parts that are gone go")
+    await checks.pause(200)
+    await checks.render(view.object, "chat-tool-failed")
+
+    // All details go, and come again.
+    checks.check(actionUIWinUIElementFocus(card.disclosure?.button.pointer), "the line has the keyboard")
+    show(call(.failed))
+    checks.check(card.disclosure == nil, "without details the line stands alone")
+    show(call(.failed, output: "no"))
+    checks.check(card.isOpen && card.detailObjects.count == 1, "it is unfolded again with new ones")
+    let long = Array(repeating: "A long title", count: 40).joined(separator: "\n")
+    show(call(.completed, title: long))
+    await checks.pause(200)
+    let height = actionUIWinUIElementLayoutFrame(card.object.pointer).height
+    checks.check(height < 80, "a long title has two lines: \(height)")
+    show(call(.completed, output: long, title: long))
+    card.disclosure?.isOpen = false
+    checks.check(actionUIWinUIAutomationInvoke(card.disclosure?.button.pointer), "a long output is unfolded")
+    await checks.pause(400)
+    checks.check(abs(transcript.top(row) - 12) < 1, "its beginning is at the top: \(transcript.top(row))")
+    await checks.render(view.object, "chat-tool-long")
+    show(call(.completed, title: long))
+    card.setRequest(.init(isAtLength: true, isWaiting: false))
+    await checks.wait("all of them when it is asked about") { actionUIWinUIElementLayoutFrame(card.object.pointer).height > 400 }
+
+    // Another kind makes the line anew. It stays unfolded, and the old line is let go.
+    card.setRequest(.init())
+    show(call(.completed, output: "ok"))
+    card.open()
+    weak let old = card.disclosure
+    show(call(.completed, output: "ok", kind: .execute))
+    checks.check(old == nil && card.disclosure != nil, "another kind has a new line, and the old one goes")
+    checks.check(card.isOpen && card.detailObjects.count == 1, "which is unfolded: \(card.detailObjects.count)")
+
+    // The keyboard is on a link in the details, and they go.
+    show(call(.completed, text: "See [this](https://example.com).", output: "ok"))
+    await checks.pause(200)
+    func focusLink() {
+        checks.check(actionUIWinUIElementFocus(card.disclosure?.button.pointer), "the line has the keyboard")
+        checks.check(actionUIWinUIElementGiveUpFocus(card.disclosure?.button.pointer), "it goes on")
+        checks.check(card.detailObjects.first.map { actionUIWinUIElementContainsFocus($0.pointer) } == true, "to the link")
+    }
+    focusLink()
+    show(call(.completed, output: "ok"))
+    checks.check(actionUIWinUIElementHasFocus(card.disclosure?.button.pointer), "it is on the line when the link goes")
+    show(call(.completed, text: "See [this](https://example.com)."))
+    await checks.pause(200)
+    focusLink()
+    transcript.show(before)
+    checks.check(transcript.hasFocus, "and in the transcript when the card goes")
+}
