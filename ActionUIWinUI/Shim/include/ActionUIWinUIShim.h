@@ -1154,6 +1154,16 @@ ACTIONUI_WINUI_API bool actionUIWinUIRichTextBlockSetHighlights(ActionUIWinUIObj
                                                                 const int32_t *lengths, int32_t count, int32_t current,
                                                                 ActionUIWinUIColor matchColor,
                                                                 ActionUIWinUIColor currentColor);
+// Where the line is that has the character at a highlight's `position`, and where on it the character begins: a rectangle
+// without a width, in points from the block's top-left corner. False when the block has no such character or no layout yet.
+ACTIONUI_WINUI_API bool actionUIWinUIRichTextBlockPositionBounds(ActionUIWinUIObject *block, int32_t position,
+                                                                 ActionUIWinUIRect *bounds);
+// The same two for a TextBlock, whose positions are the UTF-16 code units of its text.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetHighlights(ActionUIWinUIObject *textBlock, const int32_t *starts,
+                                                            const int32_t *lengths, int32_t count, int32_t current,
+                                                            ActionUIWinUIColor matchColor, ActionUIWinUIColor currentColor);
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockPositionBounds(ActionUIWinUIObject *textBlock, int32_t position,
+                                                             ActionUIWinUIRect *bounds);
 
 // MARK: - Color button (a ColorPicker)
 

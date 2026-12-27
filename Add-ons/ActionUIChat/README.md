@@ -220,8 +220,11 @@ message of its own shows under its sender and follows `remoteImages`. A file sho
 An agent's request for a permission, its plan, its slash commands and the options of the session show as on Linux, and the
 keys are the same.
 
-Not there yet: `"alignment": "dual"` shows a chat between people as rows, without reactions, quotes and the menu of a
-message, and there is no find bar.
+With `"alignment": "dual"` a chat between people shows as bubbles, with everything that it has on Linux, also the menu of a
+message. A voice message cannot be played yet.
+
+Control+F opens the find bar over the transcript. Control+G or F3 goes on to the next match, and with Shift to the one
+before.
 
 `local`, `local-p2p`, `openai-sse` and `acp-remote` work, and `acp` is macOS only. The network transports use Windows' own
 HTTP library, so nothing has to be installed. `ActionUI.dll`, for programs in other languages, has the element with all of

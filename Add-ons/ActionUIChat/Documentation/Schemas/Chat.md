@@ -390,7 +390,10 @@ The protocols are `local`, `openai-sse` and `acp-remote`; `acp` starts a program
 The element takes the same properties and states, and works as on Linux, drawn with WinUI controls. Return sends,
 Shift+Return makes a new line, and Escape stops an answer. With `"submitOn": "modifier-return"` Control+Return sends.
 
-Not there yet: `"alignment": "dual"` shows a chat between people as rows, without reactions, quotes and the menu of a
-message, and `showFindBar` does nothing.
+With `"alignment": "dual"` a chat between people shows as bubbles, as on Linux, with the same menu of a message. A voice
+message cannot be played yet.
+
+Control+F opens the find bar over the transcript. Control+G or F3 goes on to the next match, and with Shift to the one
+before. `"showFindBar": false` turns all of them off.
 
 The protocols are `local`, `openai-sse` and `acp-remote`. `acp` starts a program and is macOS only.

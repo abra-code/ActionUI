@@ -33,6 +33,11 @@ final class ChatWinUIToolCard {
     /// Takes the keyboard from a line that goes.
     var parkFocus: @MainActor () -> Void = {}
 
+    /// What a search has found in its texts, folded or not.
+    var found: [ChatSearchField: ChatWinUIFound] = [:] {
+        didSet { mark() }
+    }
+
     private(set) var request = Request()
     private let look: ChatWinUIRowLook
     private let context: ChatWinUIContext
@@ -83,6 +88,7 @@ final class ChatWinUIToolCard {
         let line = ChatWinUIStyle.line(new.title)
         let most: UInt32 = request.isAtLength ? 0 : look.compactToolCalls ? 1 : 2
         header.show(request.isAtLength ? name : line, lines: most, status: new.status)
+        header.foundTitle.mark(found[.title])
         guard let disclosure else {
             return
         }
@@ -136,6 +142,7 @@ final class ChatWinUIToolCard {
     private final class Header {
         let line: ShimObject
         private let title: ShimObject
+        var foundTitle: ChatWinUIFoundLabel { ChatWinUIFoundLabel(label: title) }
         private let place: ChatWinUIColumn
         private var sign: ShimObject?
         private var shownStatus: ToolCallModel.Status?
@@ -288,6 +295,15 @@ final class ChatWinUIToolCard {
         case changes(path: String, old: String, new: String, lines: Int)
         case code(title: String, text: String)
 
+        /// The part of the call that a search looks through.
+        var field: ChatSearchField? {
+            switch self {
+            case .markdown: .body
+            case .changes: nil
+            case .code(let title, _): title == "Input" ? .input : .output
+            }
+        }
+
         /// Whether the view of this part can take the other's text.
         func isLike(_ other: Part) -> Bool {
             switch (self, other) {
@@ -303,11 +319,13 @@ final class ChatWinUIToolCard {
     private struct ShownPart {
         private(set) var part: Part
         let object: ShimObject
+        /// Its text, when it is searched.
+        let text: RichTextWinUIView?
         /// It keeps the view of the part, and puts a part that `isLike` this one into it.
         private let draw: @MainActor (Part) -> Void
 
-        init(_ part: Part, _ object: ShimObject, draw: @escaping @MainActor (Part) -> Void) {
-            (self.part, self.object, self.draw) = (part, object, draw)
+        init(_ part: Part, _ object: ShimObject, text: RichTextWinUIView? = nil, draw: @escaping @MainActor (Part) -> Void) {
+            (self.part, self.object, self.text, self.draw) = (part, object, text, draw)
             draw(part)
         }
 
@@ -362,6 +380,26 @@ final class ChatWinUIToolCard {
             }
         }
         removeParts(from: parts.count)
+        mark()
+    }
+
+    // MARK: - Find
+
+    private func mark() {
+        header.foundTitle.mark(found[.title])
+        for part in shown {
+            part.text?.mark(part.part.field.flatMap { found[$0] })
+        }
+    }
+
+    /// Whether there is a drawn text for what a search has found in `field`.
+    func hasText(of field: ChatSearchField) -> Bool {
+        field == .title || shown.contains { $0.part.field == field }
+    }
+
+    /// Where the match is that the reader is on. None when its text is not shown.
+    func place(of field: ChatSearchField, _ range: Range<Int>) -> ChatWinUIFoundPlace? {
+        field == .title ? header.foundTitle.place(of: range) : shown.first { $0.part.field == field }?.text?.foundPlace
     }
 
     private func removeParts(from index: Int) {
@@ -379,7 +417,7 @@ final class ChatWinUIToolCard {
         switch part {
         case .markdown:
             let (text, object) = try makeText()
-            return ShownPart(part, object) { part in
+            return ShownPart(part, object, text: text) { part in
                 if case .markdown(let markdown) = part {
                     text.show(ChatVisibleText.document(markdown: markdown))
                 }
@@ -404,7 +442,7 @@ final class ChatWinUIToolCard {
             box.append(object)
             // No space below the block: that is the box's.
             let theme = RichTextTheme(baseFontSize: ChatWinUIStyle.captionSize, blockSpacing: 2, syntaxHighlighting: false)
-            return ShownPart(part, box.object) { part in
+            return ShownPart(part, box.object, text: text) { part in
                 if case .code(_, let code) = part {
                     text.show(RichTextDocument(blocks: [.codeBlock(language: nil, code: code)]), theme: theme)
                 }

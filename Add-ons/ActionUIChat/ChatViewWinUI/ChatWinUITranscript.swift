@@ -88,6 +88,15 @@ final class ChatWinUITranscript {
     }
     private var kept: Kept?
 
+    /// A match that is brought into view, until the layout of its row has settled or the reader scrolls. The time begins when
+    /// there is a layout.
+    private struct Sought {
+        let row: ChatWinUIRow
+        let field: ChatSearchField
+        var start: UInt64?
+    }
+    private var sought: Sought?
+
     /// In a chat between people each row knows its distance from the one before.
     private static func spacing(_ look: ChatWinUIRowLook) -> Double {
         look.isDual ? 0 : ChatWinUIStyle.spacing
@@ -229,7 +238,7 @@ final class ChatWinUITranscript {
             return
         }
         unfolding = Unfolding(row: row, extent: extent, height: height, lastHeight: height)
-        kept = nil
+        (kept, sought) = (nil, nil)
         row.toolCard?.open()
         // Now, and again with each layout of what has unfolded.
         sizesChanged()
@@ -261,7 +270,7 @@ final class ChatWinUITranscript {
         guard frame.y < offset || frame.y + frame.height > offset + page else {
             return true
         }
-        (unfolding, kept) = (nil, nil)
+        (unfolding, kept, sought) = (nil, nil, nil)
         let place = min(max(frame.y - max(page - frame.height, 0) / 2, 0), max(extent - page, 0))
         // Else the next message would take the reader back to the end.
         setFollowing(extent - page - place <= Self.nearEnd)
@@ -335,6 +344,7 @@ final class ChatWinUITranscript {
             row.isPlaced = true
         }
         rows.replaceSubrange(start..<oldEnd, with: shown)
+        mark(shown)
     }
 
     private func makeRow(_ entry: ChatWinUIRowEntry) -> ChatWinUIRow? {
@@ -375,6 +385,9 @@ final class ChatWinUITranscript {
         if kept?.row === row {
             kept = nil
         }
+        if sought?.row === row {
+            sought = nil
+        }
         // WinUI would give the keyboard to another control, and scroll there.
         if actionUIWinUIElementContainsFocus(row.object.pointer) {
             takeFocus()
@@ -393,12 +406,81 @@ final class ChatWinUITranscript {
             && zip(rows.indices, rows).allSatisfy { column.child(at: $0) === $1.object }
     }
 
+    // MARK: - Find
+
+    /// What a search has found, which the rows mark.
+    var find: ChatFindState? {
+        didSet {
+            if find?.hits != oldValue?.hits || find?.currentIndex != oldValue?.currentIndex {
+                mark(rows, always: false)
+            }
+        }
+    }
+
+    /// A row that is new or has taken a new item is marked `always`, as its text can be another one. Else only a row whose
+    /// marks have changed is: each step to the next match changes two rows, and a row of plain text paints its marks anew.
+    private func mark(_ rows: [ChatWinUIRow], always: Bool = true) {
+        for row in rows {
+            let found = find?.found(in: row.item.id) ?? [:]
+            if always || found != row.found {
+                row.found = found
+            }
+        }
+    }
+
+    /// Unfolds what has the match the reader is on, and brings the match into view.
+    func showFound() {
+        guard let hit = find?.current, let row = rows.first(where: { $0.item.id == hit.itemID }) else {
+            sought = nil
+            return
+        }
+        row.openFound(in: hit.field)
+        (unfolding, kept) = (nil, nil)
+        sought = Sought(row: row, field: hit.field)
+        // Now, and again with each layout of what has unfolded.
+        placeSought()
+    }
+
+    private func isOver(_ sought: Sought) -> Bool {
+        sought.start.map { GetTickCount64() - $0 >= 1000 } ?? false
+    }
+
+    /// A match in view stays where it is, and else it comes to the middle.
+    private func placeSought() {
+        guard let now = sought else {
+            return
+        }
+        guard !isOver(now) else {
+            sought = nil
+            return
+        }
+        var bounds = ActionUIWinUIRect(x: 0, y: 0, width: 0, height: 0)
+        guard page > 0, let place = now.row.place(of: now.field),
+              actionUIWinUIElementBoundsIn(place.object, column.object.pointer, &bounds), bounds.height > 0 else {
+            return
+        }
+        sought?.start = now.start ?? GetTickCount64()
+        let top = bounds.y + place.top
+        let from = asked.last ?? offset
+        var new = from
+        if top < from + ChatWinUIStyle.spacing || top + place.height > from + page - ChatWinUIStyle.spacing {
+            new = min(max(top - max(page - place.height, 0) / 2, 0), max(extent - page, 0))
+        }
+        // Else the next message would take the reader back to the end. A match that stays in view changes nothing later, when
+        // an answer grows.
+        if now.start == nil || new != from {
+            setFollowing(extent - page - new <= Self.nearEnd)
+        }
+        go(to: new)
+    }
+
     // MARK: - Following the end
 
     /// Goes to the end and stays there.
     func follow() {
         unfolding = nil
         kept = nil
+        sought = nil
         setFollowing(true)
         goToEnd()
     }
@@ -434,7 +516,7 @@ final class ChatWinUITranscript {
                 unfolding = nil
             }
         }
-        guard !isFollowing, unfolding == nil, kept?.isOver ?? true else {
+        guard !isFollowing, unfolding == nil, sought.map({ isOver($0) }) ?? true, kept?.isOver ?? true else {
             return
         }
         kept = nil
@@ -457,6 +539,7 @@ final class ChatWinUITranscript {
         if let unfolding {
             place(unfolding)
         }
+        placeSought()
         if isFollowing {
             kept = nil
             goToEnd()
@@ -504,6 +587,7 @@ final class ChatWinUITranscript {
         asked = []
         unfolding = nil
         kept = nil
+        sought = nil
         if moved < 0 {
             setFollowing(false)
         } else if end - offset <= Self.nearEnd {

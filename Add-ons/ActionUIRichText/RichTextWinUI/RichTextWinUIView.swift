@@ -213,6 +213,9 @@ public final class RichTextWinUIView {
     public func show(_ document: RichTextDocument, theme: RichTextTheme = .default) {
         guard !isShown || document != self.document || theme != self.theme else { return }
         isShown = true
+        if document != self.document {
+            find.mark([], current: nil)
+        }
         self.document = document
         self.theme = theme
         rebuild()
@@ -327,6 +330,25 @@ public final class RichTextWinUIView {
             // Without the focus: the reader is typing in the host's field, which is what sent this.
             find.present(focus: false)
         }
+    }
+
+    /// The colors of the find's matches, and of the one the reader is on.
+    public static var foundColor: ActionUIWinUIColor { RichTextWinUIFind.matchColor }
+    public static var currentFoundColor: ActionUIWinUIColor { RichTextWinUIFind.currentColor }
+
+    /// Marks what the host has found, in the colors of the view's own find: UTF-16 ranges of the document's `renderedText`,
+    /// and which of them the reader is on. Another document has none. While the view's own find has a term, its matches
+    /// show instead.
+    public func highlight(_ ranges: [Range<Int>], current: Int? = nil) {
+        find.mark(ranges, current: current)
+    }
+
+    /// The line of the match that the reader is on, and where on it the match begins: a rectangle without a width, in the
+    /// coordinates of `accessibleObject`. None without such a match, and before the layout.
+    public var currentHighlightBounds: ActionUIWinUIRect? {
+        guard let position = find.currentPosition?.lowerBound else { return nil }
+        var bounds = ActionUIWinUIRect(x: 0, y: 0, width: 0, height: 0)
+        return actionUIWinUIRichTextBlockPositionBounds(block.pointer, Int32(clamping: position), &bounds) ? bounds : nil
     }
 
     /// On, the bar shows while the find is presented, and the view takes the find keys. Off, the bar

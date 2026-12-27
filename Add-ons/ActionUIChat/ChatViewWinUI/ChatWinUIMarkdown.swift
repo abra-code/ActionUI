@@ -36,6 +36,10 @@ final class ChatWinUIMarkdown {
     private(set) var shownText: String?
     /// What a screen reader says after the text: who speaks, where no label shows it.
     var hint: String?
+    /// What a search has found in the text.
+    var found: ChatWinUIFound? {
+        didSet { body?.mark(found) }
+    }
     private let pace = ChatWinUIPace()
 
     /// Puts what it shows into `column`.
@@ -101,6 +105,7 @@ final class ChatWinUIMarkdown {
         let document = RichTextDocument(markdown: markdown)
         if let body {
             body.show(document)
+            body.mark(found)
             return
         }
         // It has logged what went wrong.
@@ -111,6 +116,7 @@ final class ChatWinUIMarkdown {
         made.localImages = { [pictures] in pictures.mode(for: $0) }
         made.openLink = context.openLink
         made.show(document)
+        made.mark(found)
         if let hint {
             _ = actionUIWinUIElementSetAccessibilityHint(made.accessibleObject, hint)
         }

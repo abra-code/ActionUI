@@ -89,7 +89,7 @@ final class ChatWinUIRow {
     /// Told when a folded part of it unfolds, before the layout that makes the row higher.
     var onOpen: @MainActor () -> Void = {} {
         didSet {
-            thoughtCard?.disclosure.onOpen = onOpen
+            thoughtCard?.onOpen = onOpen
             toolCard?.onOpen = onOpen
         }
     }
@@ -160,6 +160,73 @@ final class ChatWinUIRow {
         return true
     }
 
+    // MARK: - Find
+
+    /// What a search has found in its texts.
+    var found: [ChatSearchField: ChatWinUIFound] = [:] {
+        didSet {
+            // Also the same again: a text can be another one.
+            if !found.isEmpty || !oldValue.isEmpty {
+                mark()
+            }
+        }
+    }
+
+    private func mark() {
+        switch content {
+        case .message(let card): card.markdown.found = found[.body]
+        case .thought(let card): card.found = found[.body]
+        case .tool(let card): card.found = found
+        case .picture: break
+        case .bubble(let bubble):
+            bubble.markdown?.found = found[.body]
+            bubble.file?.found = found[.fileName]
+        case .caption(let label):
+            let place = foundLabel(label)
+            place.label.mark(found[place.field])
+        }
+    }
+
+    private static let fileTitle = "File: "
+
+    private func foundLabel(_ label: ShimObject) -> (label: ChatWinUIFoundLabel, field: ChatSearchField) {
+        if case .file = item {
+            return (ChatWinUIFoundLabel(label: label, offset: Self.fileTitle.utf16.count), .fileName)
+        }
+        return (ChatWinUIFoundLabel(label: label), .caption)
+    }
+
+    /// Unfolds the part that has the match the reader is on.
+    func openFound(in field: ChatSearchField) {
+        switch content {
+        case .thought(let card): card.open()
+        case .tool(let card) where field != .title: card.open()
+        default: break
+        }
+    }
+
+    /// Where the match is that the reader is on: the top of its text when the match is not drawn, or of the row when the text is
+    /// not. None while there is no text yet.
+    func place(of field: ChatSearchField) -> ChatWinUIFoundPlace? {
+        guard let range = found[field]?.currentRange else {
+            return top
+        }
+        switch content {
+        case .message(let card): return card.markdown.body?.foundPlace
+        case .thought(let card): return card.markdown?.body?.foundPlace
+        case .tool(let card): return card.hasText(of: field) ? card.place(of: field, range) : top
+        case .picture: return top
+        case .bubble(let bubble):
+            return field == .fileName ? bubble.file?.place(of: range) : bubble.markdown?.body?.foundPlace
+        case .caption(let label):
+            // The caption of a file is not drawn here, only its name.
+            let place = foundLabel(label)
+            return place.field == field ? place.label.place(of: range) : top
+        }
+    }
+
+    private var top: ChatWinUIFoundPlace { ChatWinUIFoundPlace(object: object.pointer, top: 0, height: 0) }
+
     private func update(_ new: ChatItem, _ place: ChatWinUIPlace?) -> Bool {
         switch content {
         case .bubble(let bubble):
@@ -208,7 +275,7 @@ final class ChatWinUIRow {
         case .callEvent(let event):
             return CallEventText.caption(event)
         case .file(let file):
-            return "File: \(file.name)"
+            return fileTitle + file.name
         }
     }
 }
@@ -267,6 +334,13 @@ final class ChatWinUIThoughtCard {
     private var thought: ChatMessage
     /// While it is unfolded.
     private(set) var markdown: ChatWinUIMarkdown?
+    /// What a search has found in it, folded or not.
+    var found: ChatWinUIFound? {
+        didSet { markdown?.found = found }
+    }
+    /// Told when the user unfolds it, before the layout that makes the row higher.
+    var onOpen: @MainActor () -> Void = {}
+    private var isOpening = false
 
     init(_ thought: ChatMessage, look: ChatWinUIRowLook, context: ChatWinUIContext) throws(ChatWinUIFailure) {
         self.thought = thought
@@ -277,15 +351,28 @@ final class ChatWinUIThoughtCard {
             _ = actionUIWinUIElementSetOpacity(column.object.pointer, 0.75)
             if let self {
                 let markdown = ChatWinUIMarkdown(in: column, pictures: look.pictures, context: context)
+                markdown.found = found
                 markdown.show(self.thought)
                 self.markdown = markdown
             }
             return column.object
         }
+        disclosure.onOpen = { [weak self] in
+            if let self, !isOpening {
+                onOpen()
+            }
+        }
         disclosure.onFold = { [weak self] in self?.markdown = nil }
         disclosure.onFailure = { context.log("Chat: \($0)", .error) }
         update(thought)
         disclosure.isOpen = look.opensThoughts
+    }
+
+    /// Unfolds it, but not for the user: the place in the transcript is not kept for it.
+    func open() {
+        isOpening = true
+        disclosure.isOpen = true
+        isOpening = false
     }
 
     func update(_ new: ChatMessage) {

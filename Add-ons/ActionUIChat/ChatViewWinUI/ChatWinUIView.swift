@@ -9,7 +9,7 @@
  of another kind. A chat between people (alignment "dual") has bubbles at both sides.
  The composer is under it, unless the configuration says readOnly. Between the two an agent's request for a
  permission stands while it waits. The plan of the agent is over the transcript, the slash commands that a draft may become
- are over the composer, and the state of the session is in a line under it. Not yet: find.
+ are over the composer, and the state of the session is in a line under it. The bar that searches the conversation is at the top.
 
  The session starts when the object first shows in a window and stops when it leaves the window.
 
@@ -42,7 +42,7 @@ public final class ChatWinUIView {
                 composer.configuration = configuration
             }
             if isObserving {
-                for part in [Part.items, .typing, .composer, .plan, .commands, .status] {
+                for part in [Part.items, .typing, .composer, .plan, .commands, .status, .find] {
                     mark(part)
                 }
             }
@@ -71,6 +71,8 @@ public final class ChatWinUIView {
     private(set) var plan: ChatWinUIPlanPanel?
     let commands: ChatWinUICommandMenu
     let status: ChatWinUIStatusLine
+    let findBar: ChatWinUIFindBar
+    private var shownHit: ChatSearchHit?
     /// What is over the transcript.
     private let head: ChatWinUIColumn
     /// What is under the transcript.
@@ -87,7 +89,7 @@ public final class ChatWinUIView {
     }
 
     private enum Part: Hashable {
-        case items, typing, generation, permission, composer, waiting, plan, commands, status
+        case items, typing, generation, permission, composer, waiting, plan, commands, status, find
     }
     private var marked: Set<Part> = []
     private let question = ChatWinUIQuestion()
@@ -118,6 +120,8 @@ public final class ChatWinUIView {
             foot = try ChatWinUIColumn()
             commands = try ChatWinUICommandMenu(context: context)
             status = try ChatWinUIStatusLine(context: context)
+            findBar = try ChatWinUIFindBar(store: store)
+            head.append(findBar.object)
             composer = configuration.readOnly ? nil : try ChatWinUIComposer(store: store, configuration: configuration)
             if let composer {
                 foot.append(commands.object)
@@ -149,6 +153,7 @@ public final class ChatWinUIView {
         commands.parkFocus = { [weak self] in self?.parkFocus() }
         status.onChoose = { [store] in store.setConfigOption($0, value: $1) }
         status.parkFocus = { [weak self] in self?.parkFocus() }
+        findBar.parkFocus = { [weak self] in self?.parkFocus() }
         root.on(actionUIWinUIElementOnSizeChanged) { [weak self] in self?.setLimits() }
         transcript.onViewChanged = { [weak self] in
             if let self, permission != nil {
@@ -178,16 +183,70 @@ public final class ChatWinUIView {
 
     /// A key that goes down anywhere in the chat, before what has the keyboard gets it. Says whether the chat took it.
     func keyPressed(_ key: ChatWinUIKey) -> Bool {
-        guard let composer else {
-            return false
-        }
         switch key.virtualKey {
         case VK_RETURN:
-            return actionUIWinUIElementHasFocus(composer.field.pointer) && composer.returnPressed(key.modifiers)
+            if let composer, actionUIWinUIElementHasFocus(composer.field.pointer) {
+                return composer.returnPressed(key.modifiers)
+            }
+            return findBar.returnPressed(key.modifiers)
         case VK_ESCAPE:
-            return composer.escapePressed(isHeld: key.isHeld)
+            return escapePressed(isHeld: key.isHeld)
+        default:
+            return findKeyPressed(key)
+        }
+    }
+
+    /// Escape ends the search when the keyboard is in its bar. Elsewhere it ends what the composer does first.
+    private func escapePressed(isHeld: Bool) -> Bool {
+        if isHeld {
+            return closedFindWithEscape || composer?.escapePressed(isHeld: true) ?? false
+        }
+        closedFindWithEscape = false
+        if !findBar.hasFocus, composer?.escapePressed(isHeld: false) ?? false {
+            return true
+        }
+        guard store.find.isPresented, findBar.takesEscape else {
+            return false
+        }
+        closedFindWithEscape = true
+        store.dismissFind()
+        return true
+    }
+    private var closedFindWithEscape = false
+
+    /// Ctrl+F opens the bar. While it is open, F3 or Ctrl+G goes to the next match, with Shift to the one before. Else a key is
+    /// left to the window.
+    private func findKeyPressed(_ key: ChatWinUIKey) -> Bool {
+        let (control, shift) = (UInt32(ActionUIWinUIModifierControl), UInt32(ActionUIWinUIModifierShift))
+        let held = key.modifiers & ~UInt32(ActionUIWinUIModifierCapsLock)
+        guard configuration.showFindBar else {
+            return false
+        }
+        switch (key.virtualKey, held) {
+        case (0x46, control):   // F
+            store.presentFind()
+        case (VK_F3, 0), (0x47, control):   // G
+            guard store.find.isPresented else {
+                return false
+            }
+            store.findNext()
+        case (VK_F3, shift), (0x47, control | shift):
+            guard store.find.isPresented else {
+                return false
+            }
+            store.findPrevious()
         default:
             return false
+        }
+        return true
+    }
+
+    private func showFind(_ find: ChatFindState) {
+        findBar.show(find, hasScopes: configuration.alignment != .dual)
+        transcript.find = find
+        if find.current != shownHit {
+            shownHit = find.current
+            transcript.showFound()
         }
     }
 
@@ -296,7 +355,7 @@ public final class ChatWinUIView {
         }
         if !isObserving {
             isObserving = true
-            marked = [.items, .typing, .generation, .permission, .composer, .waiting, .plan, .commands, .status]
+            marked = [.items, .typing, .generation, .permission, .composer, .waiting, .plan, .commands, .status, .find]
             update()
         }
     }
@@ -343,6 +402,10 @@ public final class ChatWinUIView {
         if parts.contains(.items) {
             checkTask()
             transcript.updateMenus()
+        }
+        // After the rows, which it marks.
+        if parts.contains(.find) {
+            showFind(read(.find) { store.find })
         }
         if parts.contains(.typing) {
             transcript.typing = read(.typing) { configuration.alignment == .dual ? store.typingParticipants.map(\.name) : [] }

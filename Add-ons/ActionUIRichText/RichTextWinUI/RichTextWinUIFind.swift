@@ -57,6 +57,10 @@ final class RichTextWinUIFind {
     /// Runs after any change of the matches, the current match or the presentation (the bar follows it).
     var onChange: [@MainActor () -> Void] = []
 
+    /// What the host has found (RichTextWinUIView.highlight), in the searched text, and which of it is current. Painted while
+    /// there is no query here.
+    private var marks: (ranges: [Range<Int>], current: Int?) = ([], nil)
+
     private let block: OpaquePointer
     private let log: WinUIProblemLog
     /// The searched text, and where each of its pieces is among the highlighter's positions.
@@ -127,6 +131,44 @@ final class RichTextWinUIFind {
         recompute()
     }
 
+    /// Whether the query has nothing to search for.
+    private var isBlank: Bool {
+        !query.unicodeScalars.contains { !$0.properties.isWhitespace && $0 != "\u{200B}" }
+    }
+
+    func mark(_ ranges: [Range<Int>], current: Int?) {
+        guard ranges != marks.ranges || current != marks.current else { return }
+        marks = (ranges, current)
+        if isBlank {
+            paint()
+        }
+    }
+
+    /// The marks in the highlighter's positions, without those that have none.
+    private func markPositions() -> (ranges: [Range<Int>], current: Int?) {
+        guard !marks.ranges.isEmpty else { return ([], nil) }
+        readTextIfNeeded()
+        var shown: (ranges: [Range<Int>], current: Int?) = ([], nil)
+        for (index, range) in marks.ranges.enumerated() {
+            guard let place = positions(range) else { continue }
+            if index == marks.current {
+                shown.current = shown.ranges.count
+            }
+            shown.ranges.append(place)
+        }
+        return shown
+    }
+
+    private var painted: (ranges: [Range<Int>], current: Int?) {
+        isBlank ? markPositions() : (ranges: ranges, current: currentIndex)
+    }
+
+    /// Where the painted match is that the reader is on, in the highlighter's positions.
+    var currentPosition: Range<Int>? {
+        let (ranges, current) = painted
+        return current.flatMap { ranges.indices.contains($0) ? ranges[$0] : nil }
+    }
+
     private func step(by delta: Int) {
         guard !ranges.isEmpty else { return }
         let count = ranges.count
@@ -138,10 +180,9 @@ final class RichTextWinUIFind {
     private func recompute() {
         let previous = currentIndex.flatMap { ranges.indices.contains($0) ? ranges[$0] : nil }
         // No query, no reading: most views never search.
-        let blank = !query.unicodeScalars.contains(where: { !$0.properties.isWhitespace && $0 != "\u{200B}" })
-        if !blank, textIsStale {
-            readText()
-            textIsStale = false
+        let blank = isBlank
+        if !blank {
+            readTextIfNeeded()
         }
         ranges = blank ? [] : RichTextSearch.ranges(in: text, query: query, options: options).compactMap(positions)
         if ranges.isEmpty {
@@ -155,7 +196,7 @@ final class RichTextWinUIFind {
     }
 
     private func changed() {
-        if !ranges.isEmpty || hasHighlights {
+        if !ranges.isEmpty || hasHighlights || !marks.ranges.isEmpty {
             paint()
         }
         for run in onChange {
@@ -164,6 +205,8 @@ final class RichTextWinUIFind {
     }
 
     private func paint() {
+        let (ranges, currentIndex) = painted
+        guard !ranges.isEmpty || hasHighlights else { return }
         hasHighlights = !ranges.isEmpty
         let starts = ranges.map { Int32(clamping: $0.lowerBound) }
         let lengths = ranges.map { Int32(clamping: $0.count) }
@@ -181,6 +224,13 @@ final class RichTextWinUIFind {
     }
 
     // MARK: - The block's text
+
+    private func readTextIfNeeded() {
+        if textIsStale {
+            readText()
+            textIsStale = false
+        }
+    }
 
     /// Reads the block's text into `text` and `pieces`: a newline between paragraphs, which no text position holds.
     private func readText() {

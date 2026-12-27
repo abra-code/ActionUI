@@ -1199,6 +1199,155 @@ func checkChatMenu(_ checks: ViewChecks) async {
     checks.check(agreed == 0, "which is no yes")
 }
 
+/// What a search finds is marked in each kind of row, and comes into view.
+@MainActor
+func checkChatFind(_ checks: ViewChecks) async {
+    let long = (0..<120).map { $0 == 90 ? "Paragraph with the needle." : "Paragraph \($0)." }.joined(separator: "\n\n")
+    let table = "| A | B |\n|---|---|\n| one | a needle |"
+    let first = [message("1", "A **nee**dle\n\nand a needle")]
+    let items: [ChatItem] = first + (0..<12).map { message("m\($0)", "Text \($0)\n\nMore") } + [
+        .system(id: "s", text: "The needle of the system"), .error(id: "e", text: "No needle"),
+        .thought(ChatMessage(id: "h", role: .agent, text: "A thought\n\nwith a needle", isStreaming: false)),
+        .toolCall(ToolCallModel(id: "t", title: "Look for the needle", kind: .search, status: .completed, contentText: "",
+                                rawInput: "x\na needle", rawOutput: "needle, needle")),
+        .file(ChatFile(id: "f", role: .remote, name: "needle.txt")), message("long", long), message("table", table), message("end", "The end"),
+    ]
+    ChatTransportRegistry.shared.register("view-check") { _, _ in Partner() }
+    Partner.current = nil
+    // The chat does not keep it.
+    let host = Host(items, config: ["protocol": "view-check"])
+    defer { withExtendedLifetime(host) {} }
+    guard let view = makeView(checks, host) else { return }
+    let (store, transcript) = (view.store, view.transcript)
+    await checks.show(view.object, width: 480, height: 420)
+    await checks.wait("every item has a row") { transcript.rows.count == items.count && transcript.isAtEnd && Partner.current != nil }
+    guard let partner = Partner.current else { return }
+    store.setFindScope(.all)
+    store.setFindQuery("needle")
+    checks.check(store.find.hits.count == 12, "all are found: \(store.find.hits.count)")
+
+    /// Whether the match that the reader is on is in view, and where it is.
+    func place() -> (isInView: Bool, top: Double) {
+        var bounds = ActionUIWinUIRect(x: 0, y: 0, width: 0, height: 0)
+        guard let hit = store.find.current, let row = transcript.rows.first(where: { $0.item.id == hit.itemID }),
+              let place = row.place(of: hit.field), place.height > 0,
+              actionUIWinUIElementBoundsIn(place.object, transcript.scroll.pointer, &bounds) else {
+            return (false, .nan)
+        }
+        let top = bounds.y + place.top
+        return (top >= 0 && top + place.height <= transcript.state.viewportHeight, top)
+    }
+    for index in store.find.hits.indices {
+        let hit = store.find.hits[index]
+        await checks.wait("match \(index) (\(hit.itemID), \(hit.field)) comes into view") { place().isInView }
+        if index == 0 {
+            checks.check(!transcript.isFollowing, "the end is not followed any more")
+            await checks.render(view.object, "chat-find")
+        }
+        if hit.itemID == "t", hit.field == .title {
+            checks.check(transcript.rows.first { $0.toolCard != nil }?.toolCard?.isOpen == false, "the title is seen with the card folded")
+        }
+        if hit.itemID == "long" {
+            await checks.render(view.object, "chat-find-long")
+        }
+        if index + 1 < store.find.hits.count {
+            store.findNext()
+            await checks.pause(60)
+        }
+    }
+    checks.check(transcript.rows.compactMap(\.thoughtCard).allSatisfy(\.disclosure.isOpen), "the thought is unfolded")
+    checks.check(transcript.rows.compactMap(\.toolCard).allSatisfy(\.isOpen), "and the call")
+
+    // What is in view stays where it is.
+    while store.find.current?.itemID != "long" {
+        store.findPrevious()
+    }
+    await checks.pause(1200)
+    let before = place()
+    store.setFindQuery("the needle.")
+    await checks.pause(200)
+    checks.check(store.find.current?.itemID == "long" && before.isInView && abs(place().top - before.top) < 1,
+                 "a longer term moves nothing: \(before), \(place())")
+    // A match that is not drawn, the break between two paragraphs: its text comes into view.
+    var pattern = store.find.options
+    pattern.regularExpression = true
+    store.setFindOptions(pattern)
+    store.setFindQuery("\\nand a needle")
+    await checks.wait("the break is found: \(store.find.hits.count)") { store.find.hits.count == 1 && store.find.current?.itemID == "1" }
+    await checks.wait("its message comes into view: \(transcript.state.offsetY)") { transcript.state.offsetY < 40 }
+    pattern.regularExpression = false
+    store.setFindOptions(pattern)
+    store.setFindQuery("the needle.")
+    await checks.pause(200)
+    // The reader goes on, and a message comes.
+    transcript.readerScrolls(to: 0)
+    await checks.pause(200)
+    partner.say.yield(.messageReceived(ChatMessage(id: "new", role: .agent, text: "The needle. New", isStreaming: false)))
+    await checks.pause(300)
+    checks.check(transcript.state.offsetY < 1, "the reader stays at the top: \(transcript.state.offsetY)")
+    checks.check(transcript.rows.last?.found[.body]?.ranges.count == 1, "the new message is marked")
+    store.dismissFind()
+    await checks.pause(100)
+    checks.check(transcript.rows.allSatisfy(\.found.isEmpty), "without a search nothing is marked")
+}
+
+/// The bar that searches the conversation, and its keys.
+@MainActor
+func checkChatFindBar(_ checks: ViewChecks) async {
+    let items = [message("1", "One word"), message("2", "Two words"), message("3", "Three")]
+    let host = Host(items, config: ["protocol": "local", "transport": [String: Any]()])
+    defer { withExtendedLifetime(host) {} }
+    guard let view = makeView(checks, host), let composer = view.composer else { return }
+    let (store, bar) = (view.store, view.findBar)
+    await checks.show(view.object, width: 480, height: 420)
+    await checks.wait("every item has a row") { view.transcript.rows.count == items.count }
+    let (control, shift) = (UInt32(ActionUIWinUIModifierControl), UInt32(ActionUIWinUIModifierShift))
+    func press(_ key: Int32, _ modifiers: UInt32 = 0, isHeld: Bool = false) -> Bool {
+        view.keyPressed(ChatWinUIKey(virtualKey: key, modifiers: modifiers, isHeld: isHeld))
+    }
+    func text(_ label: ShimObject) -> String {
+        guard let copied = actionUIWinUIElementCopyAutomationText(label.pointer, ActionUIWinUIAutomationName) else { return "" }
+        defer { actionUIWinUIFreeString(copied) }
+        return String(cString: copied)
+    }
+    checks.check(actionUIWinUIElementIsCollapsed(bar.object.pointer), "the bar is closed")
+    checks.check(!press(VK_F3) && !press(0x47, control) && !press(VK_ESCAPE), "its keys are the window's then")
+    checks.check(press(0x46, control), "Ctrl+F is taken")
+    await checks.wait("the bar opens with the keyboard in its field") { actionUIWinUIElementHasFocus(bar.field.pointer) }
+    _ = actionUIWinUITextBoxSetText(bar.field.pointer, "word")
+    await checks.wait("what is typed is found: \(text(bar.count))") { text(bar.count) == "1 of 2" }
+    await checks.render(view.object, "chat-find-bar")
+    checks.check(press(VK_RETURN), "Return is the bar's")
+    await checks.wait("and goes on") { text(bar.count) == "2 of 2" }
+    checks.check(press(VK_RETURN, shift) && press(VK_F3) && press(0x47, control) && press(VK_F3, shift), "the others are too")
+    await checks.wait("one back, two on, one back") { text(bar.count) == "2 of 2" }
+    checks.check(actionUIWinUIAutomationInvoke(bar.next.pointer), "a click goes on")
+    await checks.wait("to the first") { text(bar.count) == "1 of 2" }
+    if let words = bar.checks.first(where: { if case .option(\.wholeWord) = $0.choice { true } else { false } }) {
+        checks.check(actionUIWinUIAutomationToggle(words.item.pointer), "an option is chosen")
+        await checks.wait("and holds") { text(bar.count) == "1 of 1" }
+    }
+    _ = actionUIWinUITextBoxSetText(bar.field.pointer, "nothing")
+    await checks.wait("nothing is found") { text(bar.count) == "No matches" }
+    checks.check(!actionUIWinUIAutomationInvoke(bar.next.pointer), "there is no next one")
+    checks.check(press(VK_ESCAPE), "Escape closes the bar")
+    checks.check(press(VK_ESCAPE, isHeld: true), "and is not the window's while it is held")
+    await checks.wait("it is gone") { actionUIWinUIElementIsCollapsed(bar.object.pointer) }
+    checks.check(!store.find.isPresented && store.find.query.isEmpty && bar.text.isEmpty, "with its term")
+    checks.check(actionUIWinUIElementHasFocus(composer.field.pointer), "the composer has the keyboard")
+    checks.check(!press(VK_ESCAPE), "and Escape is the window's")
+
+    // A host's search takes no keyboard.
+    store.setFindQuery("Three")
+    store.presentFind(focus: false)
+    await checks.wait("the bar shows the host's term") { bar.text == "Three" && text(bar.count) == "1 of 1" }
+    checks.check(actionUIWinUIElementHasFocus(composer.field.pointer), "the user types on")
+    view.configuration = ChatConfiguration(dictionary: ["showFindBar": false], logger: ConsoleChatLogger())
+    store.dismissFind()
+    await checks.pause(100)
+    checks.check(!press(0x46, control) && !store.find.isPresented, "a chat without the bar leaves Ctrl+F to the window")
+}
+
 /// Gives an element the keyboard as the Tab key does. A click on it does not.
 @MainActor
 private func actionUIWinUIElementFocusAsTab(_ object: ShimObject) -> Bool {

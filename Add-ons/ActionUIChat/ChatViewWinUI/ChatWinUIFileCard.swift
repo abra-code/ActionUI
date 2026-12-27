@@ -18,6 +18,20 @@ final class ChatWinUIFileCard {
     private(set) var progress: ShimObject?
     private(set) var cancel: ShimObject?
     private(set) var retry: ShimObject?
+    /// What a search has found in the name, which a voice message does not show.
+    var found: ChatWinUIFound? {
+        didSet { foundLabel.mark(showsName ? found : nil) }
+    }
+    private var foundLabel: ChatWinUIFoundLabel { ChatWinUIFoundLabel(label: name) }
+    /// The name is shown as it is, so the places in it are right: not for a voice message, and not when a character of the
+    /// name is shown by its number.
+    private var showsName = false
+
+    /// The top of the name before the layout, and of the card when the name is not shown.
+    func place(of range: Range<Int>) -> ChatWinUIFoundPlace? {
+        showsName ? foundLabel.place(of: range) : ChatWinUIFoundPlace(object: object.pointer, top: 0, height: 0)
+    }
+
     private(set) var shownName = ""
     private(set) var shownDetail = ""
 
@@ -68,6 +82,11 @@ final class ChatWinUIFileCard {
             shownName = title
             _ = actionUIWinUITextBlockSetText(name.pointer, title)
             _ = actionUIWinUIElementSetToolTip(name.pointer, isVoice ? nil : title)
+        }
+        let showsName = !isVoice && ChatVisibleText.visible(file.name) == file.name
+        if showsName != self.showsName {
+            self.showsName = showsName
+            foundLabel.mark(showsName ? found : nil)
         }
         shownDetail = ChatDualText.fileDetail(file)
         _ = actionUIWinUITextBlockSetText(detail.pointer, shownDetail)
