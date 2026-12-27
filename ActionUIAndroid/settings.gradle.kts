@@ -91,12 +91,14 @@ if (diffViewBuild.exists()) {
 }
 
 // The Chat add-on wraps the ChatView Compose view, consumed the same way. ChatView draws with RichText, DiffView and
-// AsyncImageCache, so it needs their checkouts too. :addon-chat-acp is its transport to an agent on another machine.
+// AsyncImageCache, so it needs their checkouts too. :addon-chat-acp is its transport to an agent on another machine,
+// and :addon-chat-openai the one to a server with the API of OpenAI.
 val chatViewBuild = rootDir.resolve("../../ChatView/android")
 if (chatViewBuild.exists() && diffViewBuild.exists() && richTextBuild.exists() && asyncImageCacheBuild.exists()) {
     includeBuild(chatViewBuild) { name = "chatview" }
     include(":addon-chat")
     include(":addon-chat-acp")
+    include(":addon-chat-openai")
 } else {
     println("[ActionUIAndroid] ChatView not found at $chatViewBuild (or a package it needs is missing); " +
         "skipping :addon-chat (core build unaffected).")

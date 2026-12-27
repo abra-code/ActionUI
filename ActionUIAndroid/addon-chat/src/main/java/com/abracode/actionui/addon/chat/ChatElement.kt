@@ -30,8 +30,8 @@ import java.net.URISyntaxException
  * `Add-ons/ActionUIChat`, whose `Chat.swift` and README describe them.
  *
  * Linking this module is all a client does: [ChatProvider] registers the element when the app starts. The transports
- * `local` and `local-p2p` are built in, and `acp-remote` is in the module `addon-chat-acp`. An app can add its own with
- * [ChatTransportRegistry.register].
+ * `local` and `local-p2p` are built in, `acp-remote` is in the module `addon-chat-acp` and `openai-sse` in
+ * `addon-chat-openai`. An app can add its own with [ChatTransportRegistry.register].
  *
  * The transport is not in the JSON. The host sets it when the element is there, and the chat is inert until then:
  * ```
@@ -64,7 +64,7 @@ object ChatElement : ActionUIViewConstruction {
         val chatLogger = remember(logger) { ChatLoggerAdapter { logger } }
         val properties by rememberUpdatedState(remember(element.properties, chatLogger) { ChatProperties(element.properties, chatLogger) })
 
-        val allowsLocalImage = remember(origin, logger) { { url: String -> showsLocalImage(url, origin, logger) } }
+        val allowsFile = remember(origin, logger) { { url: String -> readsFile(url, origin, logger) } }
 
         // Another model is another element, also when it is drawn at the same place: the chat starts anew.
         key(viewModel, windowModel, element.id) {
@@ -82,17 +82,19 @@ object ChatElement : ActionUIViewConstruction {
                 },
                 modifier = modifier.then(ChatSize(isShown = LocalActionUIInputEnabled.current)),
                 enabled = LocalActionUIEnabled.current,
-                allowsLocalImage = allowsLocalImage,
+                allowsLocalImage = allowsFile,
+                allowsLocalAudio = allowsFile,
             )
         }
     }
 }
 
 /**
- * Whether a chat in content of [origin] may show the picture at [url], a file: or content: address: a file when the trust
- * policy lets the content read it. A content: address names no path the policy could judge, so only trusted content shows it.
+ * Whether a chat in content of [origin] may show the picture or play the voice message at [url], a file: or content: address:
+ * a file when the trust policy lets the content read it. A content: address names no path the policy could judge, so only
+ * trusted content may use it.
  */
-internal fun showsLocalImage(url: String, origin: JSONContentOrigin, logger: ActionUILogger): Boolean {
+internal fun readsFile(url: String, origin: JSONContentOrigin, logger: ActionUILogger): Boolean {
     if (origin.trust == JSONContentOrigin.Trust.TRUSTED) return true
     val path = try {
         URI(url).takeIf { it.scheme.equals("file", ignoreCase = true) }?.path
@@ -100,7 +102,7 @@ internal fun showsLocalImage(url: String, origin: JSONContentOrigin, logger: Act
         null
     }
     if (path == null) {
-        logger.log("Chat not showing $url: less-trusted content shows only files the trust policy allows", LoggerLevel.warning)
+        logger.log("Chat not reading $url: less-trusted content reads only files the trust policy allows", LoggerLevel.warning)
         return false
     }
     return ActionUIModel.readsLocalFile(path, origin, logger)

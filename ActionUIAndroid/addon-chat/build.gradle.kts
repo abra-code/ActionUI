@@ -1,6 +1,7 @@
 // The ActionUI `Chat` add-on element for Android: a thin ActionUIViewConstruction around the ChatView Compose view
 // (com.abracode:chatview), mirroring the Apple add-on `Add-ons/ActionUIChat`. An app links this module and has the
-// element. The transport to an agent on another machine is a module of its own, :addon-chat-acp, as it brings OkHttp.
+// element. The transports to other machines are modules of their own: :addon-chat-acp, which brings OkHttp, and
+// :addon-chat-openai.
 
 plugins {
     alias(libs.plugins.android.library)

@@ -207,7 +207,7 @@ The modules are the same as on Apple platforms, without `ActionUIChatDocumentati
 needs its development package (`libsoup-3.0-dev` on Debian and Ubuntu), and `https` and `wss` need glib-networking
 when they run. `ActionUIChatCore` alone needs neither.
 
-It needs ChatView 0.8.7. `libActionUI.so`, for programs in other languages, has the
+It needs ChatView 0.8.8. `libActionUI.so`, for programs in other languages, has the
 element with every transport there is on Linux, and registers it by itself.
 
 ## On Windows
@@ -237,8 +237,12 @@ there when the app starts, without a call to register it. The build has the modu
 AsyncImageCache are checked out beside ActionUI.
 
 The transports `local` and `local-p2p` are built in. `acp-remote` is in `ActionUIAndroid/addon-chat-acp`, which an app
-links as well if it wants it, as it brings OkHttp. There is no `openai-sse` yet, and `acp` is macOS only. An app can add
-a transport of its own with ChatView's `ChatTransportRegistry`. Voice messages are shown but cannot be played yet.
+links as well if it wants it, as it brings OkHttp. `openai-sse` is in `ActionUIAndroid/addon-chat-openai`, which brings no
+library. Both are there when the app starts, like the element. `acp` is macOS only. An app can add a transport of its own
+with ChatView's `ChatTransportRegistry`.
+
+Android refuses `http` addresses, also of a server on the device itself, unless the app's network security configuration
+allows them.
 
 The element takes the room it is offered and scrolls inside; in a `ScrollView`, which offers no limit, it is 400 dp high
 unless it has a `frame`. The app keeps it above the keyboard, for example with `Modifier.imePadding()` around ActionUI's
