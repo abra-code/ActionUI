@@ -197,6 +197,10 @@ final class RichTextWinUIImageSlot {
         }
         let clickable = hold == .awaitingClick && !inert
         _ = actionUIWinUIPanelSetCursor(panel.pointer, clickable ? ActionUIWinUICursorHand : ActionUIWinUICursorDefault)
+        // One that no longer waits for a click does nothing with a key: the focus moves on, as Tab would move it.
+        if !clickable, actionUIWinUIElementHasFocus(panel.pointer) {
+            _ = actionUIWinUIElementGiveUpFocus(panel.pointer)
+        }
         _ = actionUIWinUIElementSetFocusable(panel.pointer, clickable)
         _ = actionUIWinUIElementInvalidateMeasure(panel.pointer)
     }

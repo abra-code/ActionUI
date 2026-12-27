@@ -3,10 +3,11 @@
  The add-ons in ActionUI.dll. ActionUIModel calls this once, on the main thread, before the first ActionUI JSON
  loads (actionUIRegisterLinkedAddOns), because a program in another language has no register() to call. A new
  add-on is a dependency in Package.swift and a line here, as in ActionUIAdwaita/Library. The add-ons that build
- for Windows so far: Diff, CachedImage, RichText and HostSurface.
+ for Windows so far: Diff, CachedImage, RichText, HostSurface and Chat.
 */
 
 import ActionUICachedImage
+import ActionUIChat
 import ActionUIDiff
 import ActionUIHostSurface
 import ActionUIRichText
@@ -17,5 +18,6 @@ import ActionUIRichText
         ActionUICachedImage.register()
         ActionUIRichText.register()
         ActionUIHostSurface.register()
+        ActionUIChat.register()
     }
 }

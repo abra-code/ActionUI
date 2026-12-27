@@ -65,7 +65,6 @@ extension Chat {
     }
 }
 
-// On Linux: Chat+Adwaita.swift.
 #if canImport(Combine)
 extension ViewModel: @retroactive ChatContentSource {
     public func observeChatContent(_ handler: @escaping (Any?) -> Void) -> AnyCancellable {
@@ -106,6 +105,31 @@ extension ViewModel: @retroactive ChatContentSource {
     /// fires on EVERY states change and a reader who closed the bar must not see it spring back.
     public func observeChatSearch(_ handler: @escaping (Any?) -> Void) -> AnyCancellable {
         statesPublisher.sink { handler($0["search"]) }
+    }
+}
+#else
+// On Linux and Windows, which have no Combine, the same states.
+extension ViewModel: @retroactive ChatContentSource {
+    public func observeChatContent(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
+        observeState("content", handler)
+    }
+    public func observeChatConfig(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
+        observeState("config", handler)
+    }
+    public func observeChatAppend(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
+        observeState("append", handler)
+    }
+    public func observeChatLead(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
+        observeState("lead", handler)
+    }
+    public func observeChatSearch(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
+        observeState("search", handler)
+    }
+
+    /// Hands over one state now and at every change of the states, whichever of them changed.
+    private func observeState(_ name: String, _ handler: @escaping (Any?) -> Void) -> ChatObservation {
+        let observation = observeStates { handler($0[name]) }
+        return ChatObservation { observation.cancel() }
     }
 }
 #endif

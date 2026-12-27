@@ -1006,6 +1006,10 @@ ADD_ON_PREVIEW_OPTIONS = {
     # not open and takes no room. No failure line.
     "RichTextFindBar": ["520", "420", "--set-state", "2", "search", "ready", "--delay", "500", "--expect-width", "2", "496",
                         "--forbid-log", "creating the element RichText", "--forbid-log", "RichText: "],
+    # A read-only Chat: a session's start, a question in a card, a thought that is unfolded, an answer with code, a list
+    # and a link, a notice and a red error. It takes the space it is offered. No failure line.
+    "Chat": ["520", "620", "--delay", "500", "--expect-width", "1", "520", "--expect-height", "1", "620",
+             "--forbid-log", "creating the element Chat", "--forbid-log", "Chat: ", "--forbid-log", "RichText: "],
     # A Diff in JSON from a server reads no file on a share or a device, whatever form the path has: the add-on asks
     # the trust policy about the full path Windows opens (two slashes become backslashes, NUL is \\.\NUL), so each
     # refusal names that path. The share (actionui-canary, CANARY_SHARE) is the one check_share_reads shares and

@@ -1317,6 +1317,10 @@ ACTIONUI_WINUI_API ActionUIWinUIScrollState actionUIWinUIScrollViewerState(Actio
 // Scrolls to the offset (from the content's top left), with WinUI's own animation when `animated`;
 // a new call takes over from a running one.
 ACTIONUI_WINUI_API bool actionUIWinUIScrollViewerChangeView(ActionUIWinUIObject *scroll, double x, double y, bool animated);
+// ViewChanged: the viewer's place has changed (actionUIWinUIScrollViewerState tells it), at each step of a scroll,
+// whoever scrolled: the user, or a call here, some time after the call.
+ACTIONUI_WINUI_API bool actionUIWinUIScrollViewerOnViewChanged(ActionUIWinUIObject *scroll, ActionUIWinUICallback handler,
+                                                               void *context, ActionUIWinUICallback destroyContext);
 // Where `element` lies (its laid-out size) in the coordinates of `ancestor`, an element around it.
 // Fails when `ancestor` is not around `element`.
 ACTIONUI_WINUI_API bool actionUIWinUIElementBoundsIn(ActionUIWinUIObject *element, ActionUIWinUIObject *ancestor,

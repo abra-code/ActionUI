@@ -1,0 +1,327 @@
+// Add-ons/ActionUIChat/ChatViewWinUI/ChatWinUITranscript.swift
+/*
+ The scrolling transcript: one row for each item, and the rule for following its end.
+
+ Every row is built, as in the GTK view: a list that makes only the rows in view guesses the height of the others, and with
+ rows of very different heights its scroll bar and its end are far off.
+
+ Following: while the end is followed, a layout that changes the height of the content or of the window scrolls to the new
+ end. WinUI tells of the new size after the layout and before the drawing, so no frame shows the old place. A scroll up of
+ any size ends the following, and one down that comes near the end starts it again. A part that the reader unfolds while the
+ end is followed stays in view from its beginning, even when the end is then out of view and no longer followed.
+
+ When something comes or goes above what a reader sees who does not follow the end, the rows in view stay where they are.
+
+ The viewer tells of each change of its place, also of those made here, and some time after them. A place asked for here is
+ kept until the viewer tells of it, so it is not taken for the reader's.
+*/
+
+#if os(Windows)
+
+import CWinUI
+import FoundationEssentials
+import WinSDK
+import WinUISupport
+@_spi(ChatViewHost) import ChatView
+
+@MainActor
+final class ChatWinUITranscript {
+    /// The scrolled rows, with the "Jump to latest" button over them.
+    let object: ShimObject
+    let scroll: ShimObject
+    /// The button's box, which has the page's color, as Windows' button lets a text shine through.
+    let jump: ShimObject
+    let jumpButton: ShimObject
+    private let column: ChatWinUIColumn
+    private let context: ChatWinUIContext
+    private(set) var rows: [ChatWinUIRow] = []
+
+    /// How the rows look. A new look makes every row anew.
+    var look: ChatWinUIRowLook {
+        didSet {
+            guard look != oldValue else { return }
+            let items = rows.map(\.item)
+            show([])
+            show(items)
+        }
+    }
+    var allowsLocalImage: (@MainActor (URL) -> Bool)?
+
+    /// Whether the end is followed. It is at first.
+    private(set) var isFollowing = true
+    /// Told each time the following starts or ends.
+    var onFollowingChanged: @MainActor (Bool) -> Void = { _ in }
+
+    /// The place and the sizes the viewer had when it last told of them.
+    private var offset = 0.0
+    private var extent = 0.0
+    private var page = 0.0
+    /// The places asked for that the viewer has not told of yet, the latest last.
+    private var asked: [Double] = []
+
+    /// A row that unfolds, until its layout has settled or the reader scrolls.
+    private struct Unfolding {
+        let row: ChatWinUIRow
+        let start = GetTickCount64()
+        /// The heights of the content and of the row before it unfolds. What else grows meanwhile does not count.
+        let extent: Double
+        let height: Double
+        var lastHeight: Double
+    }
+    private var unfolding: Unfolding?
+
+    /// A row that stays where the reader sees it while the content above it changes, until its layout has settled or the
+    /// reader scrolls.
+    private struct Kept {
+        let row: ChatWinUIRow
+        /// From the place of the viewer down to the row.
+        let offset: Double
+        let start = GetTickCount64()
+        var isOver: Bool { GetTickCount64() - start > 1000 }
+    }
+    private var kept: Kept?
+
+    /// Coming this near to the end, going down, starts the following again.
+    private static let nearEnd = 24.0
+
+    init(look: ChatWinUIRowLook, context: ChatWinUIContext) throws(ChatWinUIFailure) {
+        self.look = look
+        self.context = context
+        column = try ChatWinUIColumn(spacing: ChatWinUIStyle.spacing, padding: ChatWinUIStyle.spacing)
+        scroll = try made(actionUIWinUIScrollViewerCreate(), "the scrolling")
+        _ = actionUIWinUIScrollViewerSetAxes(scroll.pointer, false, true, true)
+        _ = actionUIWinUIScrollViewerSetContent(scroll.pointer, column.object.pointer)
+
+        jumpButton = try made(actionUIWinUIButtonCreate(), "a button")
+        if let symbol = ChatWinUIStyle.symbol("chevron.down", size: 16) {
+            _ = actionUIWinUIButtonSetContent(jumpButton.pointer, symbol.pointer)
+            _ = actionUIWinUIElementSetToolTip(jumpButton.pointer, "Jump to latest")
+        } else {
+            _ = actionUIWinUIButtonSetTitle(jumpButton.pointer, "Jump to latest")
+        }
+        _ = actionUIWinUIElementSetAccessibleName(jumpButton.pointer, "Jump to latest")
+        jump = try made(actionUIWinUIRoundedBoxCreate(jumpButton.pointer), "a button's box")
+        _ = actionUIWinUIRoundedBoxSetCornerRadius(jump.pointer, 4)
+        _ = actionUIWinUIElementSetBrush(jump.pointer, ActionUIWinUIBrushBackground, nil, "SolidBackgroundFillColorBaseBrush")
+        _ = actionUIWinUIElementSetCollapsed(jump.pointer, true)
+        object = try ChatWinUIOverlay.make(scroll, button: jump)
+
+        jumpButton.on(actionUIWinUIButtonOnClick) { [weak self] in self?.follow() }
+        column.object.on(actionUIWinUIElementOnSizeChanged) { [weak self] in self?.sizesChanged() }
+        scroll.on(actionUIWinUIElementOnSizeChanged) { [weak self] in self?.sizesChanged() }
+        scroll.on(actionUIWinUIScrollViewerOnViewChanged) { [weak self] in self?.placeChanged() }
+    }
+
+    // MARK: - Rows
+
+    /// Shows the items. A row whose item is the same is left alone, one with the same id and kind takes the new item,
+    /// and only the others are made or removed.
+    func show(_ items: [ChatItem]) {
+        var start = 0
+        while start < rows.count, start < items.count, rows[start].item == items[start] {
+            start += 1
+        }
+        var oldEnd = rows.count
+        var newEnd = items.count
+        while oldEnd > start, newEnd > start, rows[oldEnd - 1].item == items[newEnd - 1] {
+            oldEnd -= 1
+            newEnd -= 1
+        }
+        guard oldEnd > start || newEnd > start else {
+            return
+        }
+        if start < rows.count, let frame = column.frame(of: rows[start].object), frame.y <= offset {
+            keepPlace()
+        }
+
+        var reusable: [String: ChatWinUIRow] = [:]
+        for row in rows[start..<oldEnd] {
+            // Should two rows have one id, the second is made anew.
+            if reusable[row.item.id] == nil {
+                reusable[row.item.id] = row
+            } else {
+                remove(row)
+            }
+        }
+        // What stays in its order stays in the column. A row that changes its place is made anew, which is rare.
+        var shown: [ChatWinUIRow] = []
+        var lastOld = -1
+        let places = Dictionary(rows[start..<oldEnd].enumerated().map { ($1.item.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for item in items[start..<newEnd] {
+            if let known = reusable[item.id], let place = places[item.id], place > lastOld, known.update(item) {
+                reusable[item.id] = nil
+                lastOld = place
+                shown.append(known)
+            } else if let row = makeRow(item) {
+                shown.append(row)
+            }
+        }
+        for row in reusable.values {
+            remove(row)
+        }
+        for (index, row) in shown.enumerated() where !row.isPlaced {
+            column.insert(row.object, at: start + index, row.place)
+            row.isPlaced = true
+        }
+        rows.replaceSubrange(start..<oldEnd, with: shown)
+    }
+
+    private func makeRow(_ item: ChatItem) -> ChatWinUIRow? {
+        var look = look
+        look.pictures.allowsLocalImage = { [weak self] url in self?.allowsLocalImage?(url) ?? true }
+        do throws(ChatWinUIFailure) {
+            let row = try ChatWinUIRow(item, look: look, context: context)
+            row.onOpen = { [weak self, weak row] in
+                if let self, let row {
+                    keepTopInView(of: row)
+                }
+            }
+            return row
+        } catch {
+            context.log("Chat: \(error)", .error)
+            return nil
+        }
+    }
+
+    private func remove(_ row: ChatWinUIRow) {
+        // Its place goes now, and the next layout would ask for it.
+        if unfolding?.row === row {
+            unfolding = nil
+        }
+        if kept?.row === row {
+            kept = nil
+        }
+        column.remove(row.object)
+    }
+
+    /// Where a row is in the scrolled content.
+    func frame(of row: ChatWinUIRow) -> ActionUIWinUIRect? {
+        column.frame(of: row.object)
+    }
+
+    /// Whether the column has the rows as they are here.
+    var rowsAreInOrder: Bool {
+        column.count == rows.count && zip(rows.indices, rows).allSatisfy { column.child(at: $0) === $1.object }
+    }
+
+    // MARK: - Following the end
+
+    /// Goes to the end and stays there.
+    func follow() {
+        unfolding = nil
+        kept = nil
+        setFollowing(true)
+        goToEnd()
+    }
+
+    private func goToEnd() {
+        go(to: extent - page)
+    }
+
+    private func go(to place: Double) {
+        let place = min(max(place, 0), max(extent - page, 0))
+        guard abs(place - (asked.last ?? offset)) >= 0.5 else {
+            return
+        }
+        if actionUIWinUIScrollViewerScrollTo(scroll.pointer, 0, place) {
+            asked.append(place)
+        }
+    }
+
+    /// For a row that is about to become higher.
+    private func keepTopInView(of row: ChatWinUIRow) {
+        if isFollowing, let height = column.frame(of: row.object)?.height {
+            unfolding = Unfolding(row: row, extent: extent, height: height, lastHeight: height)
+        }
+    }
+
+    /// For a change above what the reader sees. The first row in view stays.
+    private func keepPlace() {
+        guard !isFollowing, unfolding == nil, kept?.isOver ?? true else {
+            return
+        }
+        kept = nil
+        for row in rows {
+            if let frame = column.frame(of: row.object), frame.y + frame.height > offset {
+                kept = Kept(row: row, offset: frame.y - offset)
+                return
+            }
+        }
+    }
+
+    /// After a layout that has changed the height of the content or of the window.
+    private func sizesChanged() {
+        let state = actionUIWinUIScrollViewerState(scroll.pointer)
+        (extent, page) = (state.extentHeight, state.viewportHeight)
+        // A transcript that fits has its end in sight.
+        if extent <= page {
+            setFollowing(true)
+        }
+        if let unfolding {
+            place(unfolding)
+        }
+        if isFollowing {
+            kept = nil
+            goToEnd()
+        } else if let kept {
+            if !kept.isOver, let frame = column.frame(of: kept.row.object) {
+                go(to: frame.y - kept.offset)
+            } else {
+                self.kept = nil
+            }
+        }
+    }
+
+    /// Keeps the beginning of a row that unfolds in view, or the end when that is nearer. In each layout: the height of a
+    /// text can change until it is right.
+    private func place(_ now: Unfolding) {
+        let age = GetTickCount64() - now.start
+        guard let frame = column.frame(of: now.row.object), age < 1000, age < 250 || frame.height != now.lastHeight else {
+            unfolding = nil
+            return
+        }
+        unfolding?.lastHeight = frame.height
+        // As much space above it as above the first row.
+        let top = max(frame.y - ChatWinUIStyle.spacing, 0)
+        setFollowing(now.extent + frame.height - now.height - page <= top)
+        if !isFollowing {
+            go(to: top)
+        }
+    }
+
+    /// The viewer's place has changed.
+    private func placeChanged() {
+        let state = actionUIWinUIScrollViewerState(scroll.pointer)
+        let moved = state.offsetY - offset
+        offset = state.offsetY
+        if let index = asked.lastIndex(where: { abs($0 - offset) < 1 }) {
+            // Asked for here, and all that was asked for before it is past.
+            asked.removeSubrange(...index)
+            return
+        }
+        let end = state.extentHeight - state.viewportHeight
+        // The end of a content that has become shorter is no scroll of the reader's.
+        guard abs(moved) >= 0.5, moved > 0 || offset < end - 1 else {
+            return
+        }
+        asked = []
+        unfolding = nil
+        kept = nil
+        if moved < 0 {
+            setFollowing(false)
+        } else if end - offset <= Self.nearEnd {
+            setFollowing(true)
+        }
+    }
+
+    private func setFollowing(_ following: Bool) {
+        guard following != isFollowing else {
+            return
+        }
+        isFollowing = following
+        _ = actionUIWinUIElementSetCollapsed(jump.pointer, following)
+        onFollowingChanged(following)
+    }
+}
+
+#endif

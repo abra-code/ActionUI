@@ -36,7 +36,9 @@ let package = Package(
         .package(path: "../../Add-ons/ActionUICachedImage"),
         .package(path: "../../Add-ons/ActionUIRichText"),
         .package(path: "../../Add-ons/ActionUIHostSurface"),
-        // For the checks, which make its documents. The version is the RichText add-on's to say.
+        .package(path: "../../Add-ons/ActionUIChat"),
+        // For the checks, which make documents and conversations. The versions are the add-ons' to say.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.6"),
         .package(url: "https://github.com/abra-code/RichText", from: "0.6.6"),
     ],
     targets: [
@@ -62,6 +64,7 @@ let package = Package(
                 .product(name: "ActionUICachedImage", package: "ActionUICachedImage"),
                 .product(name: "ActionUIRichText", package: "ActionUIRichText"),
                 .product(name: "ActionUIHostSurface", package: "ActionUIHostSurface"),
+                .product(name: "ActionUIChat", package: "ActionUIChat"),
             ]
         ),
         // The preview tool with the same add-ons as ActionUI.dll.
@@ -79,6 +82,8 @@ let package = Package(
                 .product(name: "WinUISupport", package: "ActionUI"),
                 .product(name: "RichTextWinUI", package: "ActionUIRichText"),
                 .product(name: "RichText", package: "RichText"),
+                .product(name: "ChatViewWinUI", package: "ActionUIChat"),
+                .product(name: "ChatView", package: "ChatView"),
             ]
         ),
     ]

@@ -29,6 +29,11 @@
 // network need libsoup 3; a host that links ActionUIChatCore alone does not. It links ActionUI's ActionUIStatic product:
 // one process has one Swift runtime. It has no Documentation target there: Bundle.module needs full Foundation, and with
 // it ICU's data, which the Linux build leaves out.
+//
+// On Windows it is as on Linux: the WinUI element (Chat+WinUI.swift) over a view of its own target (ChatViewWinUI), drawn
+// through the shim's C functions (ActionUI's CWinUI product) from the ChatView package's store. The view does not use
+// ActionUI. The network transports use Windows' own HTTP library. ActionUI.dll links the add-on (ActionUIWinUI/Library),
+// and the view's checks are there too (ActionUIWinUIViewCheck).
 
 import PackageDescription
 
@@ -85,6 +90,66 @@ let package = Package(
                 .product(name: "ChatView", package: "ChatView"),
             ],
             path: "Tests"
+        ),
+    ]
+)
+#elseif os(Windows)
+let package = Package(
+    name: "ActionUIChat",
+    products: [
+        .library(name: "ActionUIChat", targets: ["ActionUIChat"]),
+        .library(name: "ActionUIChatCore", targets: ["ActionUIChatCore"]),
+        .library(name: "ActionUIChatACP", targets: ["ActionUIChatACP"]),
+        .library(name: "ActionUIChatOpenAI", targets: ["ActionUIChatOpenAI"]),
+        // The view alone, for a program without ActionUI's elements.
+        .library(name: "ChatViewWinUI", targets: ["ChatViewWinUI"]),
+    ],
+    dependencies: [
+        .package(path: "../.."),   // the ActionUI package at the repo root
+        .package(path: "../ActionUIRichText"),   // its view for WinUI draws the Markdown
+        // 0.8.6 has the interface for a view outside the package, and the network transports on Windows.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.6"),
+        // The version is ChatView's to say.
+        .package(url: "https://github.com/abra-code/RichText", from: "0.6.6"),
+    ],
+    targets: [
+        // ChatView's view for WinUI, without ActionUI: it must not depend on ActionUIStatic.
+        .target(
+            name: "ChatViewWinUI",
+            dependencies: [
+                .product(name: "CWinUI", package: "ActionUI"),
+                .product(name: "WinUISupport", package: "ActionUI"),
+                .product(name: "RichTextWinUI", package: "ActionUIRichText"),
+                .product(name: "ChatView", package: "ChatView"),
+                .product(name: "RichText", package: "RichText"),
+            ],
+            path: "ChatViewWinUI"
+        ),
+        .target(
+            name: "ActionUIChatCore",
+            dependencies: [
+                "ChatViewWinUI",
+                .product(name: "ActionUIStatic", package: "ActionUI"),
+                .product(name: "CWinUI", package: "ActionUI"),
+                .product(name: "ChatView", package: "ChatView"),
+            ],
+            path: "Sources/Core",
+            exclude: ["Chat.swift"]   // the SwiftUI element
+        ),
+        .target(
+            name: "ActionUIChatACP",
+            dependencies: ["ActionUIChatCore", .product(name: "ChatViewACP", package: "ChatView")],
+            path: "Sources/ACP"
+        ),
+        .target(
+            name: "ActionUIChatOpenAI",
+            dependencies: ["ActionUIChatCore", .product(name: "ChatViewOpenAI", package: "ChatView")],
+            path: "Sources/OpenAI"
+        ),
+        .target(
+            name: "ActionUIChat",
+            dependencies: ["ActionUIChatCore", "ActionUIChatACP", "ActionUIChatOpenAI"],
+            path: "Sources/Umbrella"
         ),
     ]
 )

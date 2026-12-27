@@ -1,5 +1,5 @@
 // ActionUIWinUI/Library/Sources/ActionUIWinUIViewCheck/main.swift - ActionUIWinUIViewCheck: checks of the add-ons' views
-// for WinUI (DiffViewWinUI, RichTextWinUI) without ActionUI, as another view or a program uses them. Each group shows a
+// for WinUI (DiffViewWinUI, RichTextWinUI, ChatViewWinUI) without ActionUI, as another view or a program uses them. Each group shows a
 // view in a window the user does not see and looks at what it does. The previews (ActionUIWinUIAddOnPreview) show how the
 // elements over these views look.
 //
@@ -21,6 +21,10 @@ guard CommandLine.arguments.count == 2 else {
 }
 let checks = ViewChecks(resultsFolder: CommandLine.arguments[1], groups: [
     ("RichText local images", checkLocalImages),
+    ("Chat rows", checkChatRows),
+    ("Chat following", checkChatFollowing),
+    ("Chat unfolding", checkChatUnfolding),
+    ("Chat release", checkChatRelease),
 ])
 guard actionUIWinUIInitialize() else {
     print("check: starting the Windows App SDK runtime failed: \(lastShimError())")

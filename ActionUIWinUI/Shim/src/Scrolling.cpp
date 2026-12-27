@@ -148,6 +148,14 @@ bool actionUIWinUIScrollViewerChangeView(ActionUIWinUIObject *scroll, double x, 
     });
 }
 
+bool actionUIWinUIScrollViewerOnViewChanged(ActionUIWinUIObject *scroll, ActionUIWinUICallback handler, void *context,
+                                            ActionUIWinUICallback destroyContext) {
+    return registerHandler("scroll viewer on view changed", handler, context, destroyContext,
+                           [&](std::shared_ptr<EventHandler> const &holder) {
+                               scrollFrom(scroll).ViewChanged([holder](auto &&, auto &&) { holder->fire(); });
+                           });
+}
+
 bool actionUIWinUIElementBoundsIn(ActionUIWinUIObject *element, ActionUIWinUIObject *ancestor, ActionUIWinUIRect *bounds) {
     return guarded("element bounds in", [&]() {
         if (bounds == nullptr) {
