@@ -269,7 +269,18 @@ public class ActionUIModel {
     /// always has one, so a miss cannot make remote content read as the host's. A template row asks
     /// with its container's id.
     public func allows(_ capability: ActionUICapability, windowUUID: String, viewID: Int) -> Bool {
-        trustPolicy.allows(capability, for: origin(windowUUID: windowUUID, viewID: viewID) ?? Self.unknownOrigin)
+        let shownFile = windowModels[windowUUID]?.viewModels[viewID]?.shownFile
+        return trustPolicy.allows(Self.asked(capability, shownFile: shownFile),
+                                  for: origin(windowUUID: windowUUID, viewID: viewID) ?? Self.unknownOrigin)
+    }
+
+    /// What the policy is asked for `capability`: itself, but for a WebView that shows the one file of the add-on's
+    /// element it is in (WindowModel.loadMadeSubView), a read of that file. Less-trusted content may show no local page
+    /// in a WebView, but an element that shows a file may show each file that it may read, whatever draws it.
+    private static func asked(_ capability: ActionUICapability, shownFile: String?) -> ActionUICapability {
+        guard let shownFile, case .webView(let url?) = capability, url.isFileURL, url.host?.isEmpty ?? true,
+              url.path == URL(fileURLWithPath: shownFile).path else { return capability }
+        return .readLocalFile(shownFile)
     }
 
     /// The origin `allows` uses for an element with no view model.

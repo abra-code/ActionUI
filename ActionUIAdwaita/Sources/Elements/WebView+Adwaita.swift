@@ -163,6 +163,11 @@ extension WebView: ActionUIAdwaitaRenderer {
         }
         if !LinkTrust.isTrusted(node) {
             webKit.setFullscreenEnabled(webKit.settings(view), 0)
+            // A local page can load every local file as a picture or a script, and a script can tell a server which
+            // of them there are. So the one file that less-trusted content may show here (showContent) runs none.
+            if node.model.shownFile != nil {
+                webKit.setJavaScriptEnabled(webKit.settings(view), 0)
+            }
         }
         connectBooleanSignal(UnsafeMutableRawPointer(view), "enter-fullscreen") { [weak node] in
             if let node, LinkTrust.isTrusted(node) { return false }

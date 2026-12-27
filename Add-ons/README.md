@@ -38,6 +38,11 @@ base View modifiers around the widget, as it does for a built-in element, less t
 in `handledBaseModifiers`, which it reads in its `properties` and applies itself. The contract covers
 elements that display: firing an action from a user's input is not part of it yet.
 
+An element can show ActionUI's own elements in its widget: `RenderNode.makeContentWidget()` makes the place for them, and
+`node.showContent(_:rows:file:in:)`, called in `update` when the content changes, fills it from a description with the keys of
+an element's JSON. The content may do what the element itself may, by the trust policy. The view models of the content go
+when it is replaced and when the element goes.
+
 An add-on's Linux target depends on the `ActionUIStatic` product: one process has one Swift runtime,
 so everything written in Swift links into one binary. Programs in other languages cannot call
 `register()`, so `libActionUI.so`, built by the package in `ActionUIAdwaita/Library`, links the add-ons

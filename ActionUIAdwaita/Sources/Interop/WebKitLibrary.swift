@@ -139,6 +139,7 @@ final class WebKitLibrary {
     let setConfirmed: SetFlag
     let cancelAuthentication: Release
     let setFullscreenEnabled: SetFlag
+    let setJavaScriptEnabled: SetFlag
 
     private init?(_ library: UnsafeMutableRawPointer) {
         func function<T>(_ name: String, as type: T.Type) -> T? {
@@ -183,7 +184,8 @@ final class WebKitLibrary {
               let dialogType = function("webkit_script_dialog_get_dialog_type", as: DialogType.self),
               let setConfirmed = function("webkit_script_dialog_confirm_set_confirmed", as: SetFlag.self),
               let cancelAuthentication = function("webkit_authentication_request_cancel", as: Release.self),
-              let setFullscreenEnabled = function("webkit_settings_set_enable_fullscreen", as: SetFlag.self) else { return nil }
+              let setFullscreenEnabled = function("webkit_settings_set_enable_fullscreen", as: SetFlag.self),
+              let setJavaScriptEnabled = function("webkit_settings_set_enable_javascript", as: SetFlag.self) else { return nil }
         self.newView = newView
         self.loadURI = loadURI
         self.loadHTML = loadHTML
@@ -224,6 +226,7 @@ final class WebKitLibrary {
         self.setConfirmed = setConfirmed
         self.cancelAuthentication = cancelAuthentication
         self.setFullscreenEnabled = setFullscreenEnabled
+        self.setJavaScriptEnabled = setJavaScriptEnabled
     }
 
     /// The address a request names (a navigation action's, a response's, a download's), "" if none.

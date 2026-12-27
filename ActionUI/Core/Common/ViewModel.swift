@@ -75,6 +75,8 @@ final class ViewModelExtras {
     // here). Not observed: writing it from a view body triggers no update, and it dies with
     // the view model when the element is removed.
     var elementCache: AnyObject?
+    // For the root of content that an add-on's element made: see WindowModel.loadMadeSubView. Not observed.
+    var shownFile: String?
     // For an element in an AdaptiveView's layouts (see LayoutPlacement).
     var placement: LayoutPlacement?
     // An AdaptiveView's: the layout it shows, by its place in "layouts"; nil before the first size.
@@ -221,6 +223,12 @@ public final class ViewModel: Observable {
     var elementCache: AnyObject? {
         get { extras?.elementCache }
         set { requireExtras.elementCache = newValue }
+    }
+
+    // The one file that this WebView shows for the add-on's element it is in; see ViewModelExtras.
+    var shownFile: String? {
+        get { extras?.shownFile }
+        set { requireExtras.shownFile = newValue }
     }
 
     // Where the element is in an AdaptiveView's layouts; nil for an element in none. See ViewModelExtras.
