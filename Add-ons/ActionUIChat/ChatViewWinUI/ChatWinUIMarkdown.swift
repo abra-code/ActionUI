@@ -61,6 +61,9 @@ final class ChatWinUIMarkdown {
         }
     }
 
+    /// In place of the text's own menu. For what is made after this.
+    var menu: ShimObject?
+
     func show(_ text: String) {
         if text != shownText {
             showText(text)
@@ -110,6 +113,9 @@ final class ChatWinUIMarkdown {
         made.show(document)
         if let hint {
             _ = actionUIWinUIElementSetAccessibilityHint(made.accessibleObject, hint)
+        }
+        if let menu {
+            _ = actionUIWinUIElementSetContextMenu(made.accessibleObject, menu.pointer, false)
         }
         column.append(object)
         (body, bodyObject) = (made, object)

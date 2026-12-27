@@ -36,6 +36,7 @@ final class ChatWinUIBubble {
     private(set) var quote: ChatWinUIQuote?
     /// Around it for a second, for a reader who has come to it from a quote.
     private(set) var mark: ShimObject?
+    let menu: ChatWinUIItemMenu
 
     /// Gets the id of a message or a file that is to be sent again.
     var onResend: @MainActor (String) -> Void = { _ in }
@@ -45,6 +46,9 @@ final class ChatWinUIBubble {
     var onReact: @MainActor (String, String) -> Void = { _, _ in }
     /// Gets the id of a message that is quoted.
     var onOpenQuote: @MainActor (String) -> Void = { _ in }
+    /// Says what there is to do with what has an id.
+    var menuEntries: @MainActor (String) -> ChatWinUIItemMenu.Entries = { _ in .init() }
+    var onChoose: @MainActor (String, ChatWinUIItemMenu.Choice) -> Void = { _, _ in }
     /// Takes the keyboard from a part that goes.
     var parkFocus: @MainActor () -> Void = {} {
         didSet {
@@ -86,6 +90,7 @@ final class ChatWinUIBubble {
         role = Self.role(of: item)
         column = try ChatWinUIColumn(spacing: 2)
         under = try ChatWinUIFlow(spacing: 4)
+        menu = try ChatWinUIItemMenu()
         if case .image(let image) = item {
             picture = try ChatWinUIPicture(image.image, policy: look.pictures, context: context)
         } else {
@@ -137,6 +142,18 @@ final class ChatWinUIBubble {
         put(box, at: 0)
         column.append(line)
         column.append(under.object, isSelf ? .end(inset: 4) : .indented(indent + 4))
+        _ = actionUIWinUIElementSetContextMenu(box.pointer, menu.object.pointer, true)
+        menu.entries = { [weak self] in self.map { $0.menuEntries($0.id) } ?? .init() }
+        menu.onReact = { [weak self] emoji in
+            if let self {
+                onReact(id, emoji)
+            }
+        }
+        menu.onChoose = { [weak self] choice in
+            if let self {
+                onChoose(id, choice)
+            }
+        }
         file?.onRetry = { [weak self] in
             if let self {
                 onResend(id)
@@ -297,6 +314,7 @@ final class ChatWinUIBubble {
         if markdown == nil, let texts {
             let made = ChatWinUIMarkdown(in: texts, pictures: look.pictures, context: context)
             made.hint = sender
+            made.menu = menu.object
             markdown = made
         }
         return markdown

@@ -101,6 +101,9 @@ final class ChatWinUITranscript {
     var onReact: @MainActor (String, String) -> Void = { _, _ in }
     /// Gets the id of a message that is quoted, for `showItem`.
     var onOpenQuote: @MainActor (String) -> Void = { _ in }
+    /// Says what there is to do with what has an id.
+    var menuEntries: @MainActor (String) -> ChatWinUIItemMenu.Entries = { _ in .init() }
+    var onChoose: @MainActor (String, ChatWinUIItemMenu.Choice) -> Void = { _, _ in }
 
     /// Coming this near to the end, going down, starts the following again.
     private static let nearEnd = 24.0
@@ -232,6 +235,22 @@ final class ChatWinUITranscript {
         sizesChanged()
     }
 
+    /// Closes a menu that offers what is not possible any more.
+    func updateMenus() {
+        for row in rows {
+            row.bubble?.menu.update()
+        }
+    }
+
+    /// The selected part of its text, or all of it.
+    func copy(_ message: ChatMessage) {
+        if let text = rows.first(where: { $0.item.id == message.id })?.bubble?.markdown?.body,
+           actionUIWinUIRichTextBlockCopySelection(text.accessibleObject) {
+            return
+        }
+        _ = actionUIWinUIClipboardSetText(message.text)
+    }
+
     /// Brings an item into view, in the middle, and marks it. Says whether there is one.
     @discardableResult
     func showItem(_ id: String) -> Bool {
@@ -330,6 +349,8 @@ final class ChatWinUITranscript {
             row.bubble?.onCancel = { [weak self] in self?.onCancel($0) }
             row.bubble?.onReact = { [weak self] in self?.onReact($0, $1) }
             row.bubble?.onOpenQuote = { [weak self] in self?.onOpenQuote($0) }
+            row.bubble?.menuEntries = { [weak self] in self?.menuEntries($0) ?? .init() }
+            row.bubble?.onChoose = { [weak self] in self?.onChoose($0, $1) }
             row.toolCard?.onToggle = { [weak self] in self?.onViewChanged() }
             if case .toolCall(let call) = entry.item {
                 row.toolCard?.setRequest(requests[call.id] ?? .init())

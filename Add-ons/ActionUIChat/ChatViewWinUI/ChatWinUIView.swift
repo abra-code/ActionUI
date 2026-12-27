@@ -9,7 +9,7 @@
  of another kind. A chat between people (alignment "dual") has bubbles at both sides.
  The composer is under it, unless the configuration says readOnly. Between the two an agent's request for a
  permission stands while it waits. The plan of the agent is over the transcript, the slash commands that a draft may become
- are over the composer, and the state of the session is in a line under it. Not yet: find, and the menu of a message.
+ are over the composer, and the state of the session is in a line under it. Not yet: find.
 
  The session starts when the object first shows in a window and stops when it leaves the window.
 
@@ -77,7 +77,7 @@ public final class ChatWinUIView {
     private let foot: ChatWinUIColumn
     private let context: ChatWinUIContext
     private let callCoverage = ToolCallCoverage()
-    private let root: ShimObject
+    let root: ShimObject
     private let link: LinkOpener
 
     /// Shared with the rows, which ask it at each click.
@@ -90,6 +90,9 @@ public final class ChatWinUIView {
         case items, typing, generation, permission, composer, waiting, plan, commands, status
     }
     private var marked: Set<Part> = []
+    private let question = ChatWinUIQuestion()
+    /// Asks before a message is deleted, and runs what it gets when the user agrees. The checks answer by themselves.
+    var askToDelete: @MainActor (@escaping @MainActor () -> Void) -> Void = { _ in }
     private var updatePending = false
     private var isRunning = false
     private var isObserving = false
@@ -129,6 +132,13 @@ public final class ChatWinUIView {
         transcript.onFollowingChanged = { [store] in store.setPinnedToBottom($0) }
         transcript.onResend = { [store] in store.resendMessage(itemID: $0) }
         transcript.onCancel = { [store] in store.cancelFileTransfer(itemID: $0) }
+        transcript.menuEntries = { [weak self] in self?.menuEntries($0) ?? .init() }
+        transcript.onChoose = { [weak self] in self?.choose($1, $0) }
+        askToDelete = { [weak self] delete in
+            if let self, !question.ask("Delete this message?", action: "Delete", over: root, onYes: delete) {
+                context.log("Chat: the question whether to delete a message was not shown: \(lastShimError())", .warning)
+            }
+        }
         transcript.onReact = { [store] in store.toggleReaction(itemID: $0, emoji: $1) }
         transcript.onOpenQuote = { [weak transcript, store] in transcript?.showItem(store.currentID($0)) }
         if let composer {
@@ -181,6 +191,98 @@ public final class ChatWinUIView {
         }
     }
 
+    // MARK: - What the user does with a message
+
+    /// A reply and an edit need the field.
+    private var canWrite: Bool { composer != nil && configuration.inputEnabled }
+    private var canAnswer: Bool { canWrite && store.canReply }
+
+    /// The server can have given a message another id since the menu opened.
+    private func item(_ id: String) -> ChatItem? {
+        let id = store.currentID(id)
+        return store.items.last { $0.id == id }
+    }
+
+    private func menuEntries(_ id: String) -> ChatWinUIItemMenu.Entries {
+        var entries = ChatWinUIItemMenu.Entries()
+        guard configuration.alignment == .dual, let item = item(id) else {
+            return entries
+        }
+        var message: ChatMessage?
+        switch item {
+        case .message(let it) where it.deleted != true: message = it
+        case .image, .file: break
+        default: return entries
+        }
+        entries.ownReactions = store.canReact ? Set(item.reactions.filter(\.mine).map(\.emoji)) : nil
+        if canAnswer {
+            entries.choices.append(.reply)
+        }
+        if let message {
+            let isOwn = ChatSenders(store.participants, configuration).isSelf(role: message.role, senderID: message.senderID)
+            if isOwn, canWrite, store.canEditMessages {
+                entries.choices.append(.edit)
+            }
+            if !message.text.isEmpty {
+                entries.choices.append(.copy)
+            }
+            if isOwn, store.canDeleteMessages {
+                entries.choices.append(.delete)
+            }
+        }
+        return entries
+    }
+
+    private func choose(_ choice: ChatWinUIItemMenu.Choice, _ id: String) {
+        guard let item = item(id), menuEntries(id).choices.contains(choice) else {
+            return
+        }
+        switch choice {
+        case .reply:
+            if let target = ChatReplyTarget(item, ChatSenders(store.participants, configuration)) {
+                // After the menu has given the keyboard back to where it was.
+                onNextTurn { [weak composer] in composer?.reply(to: target) }
+            }
+        case .edit:
+            if case .message(let message) = item {
+                onNextTurn { [weak composer] in composer?.edit(message) }
+            }
+        case .copy:
+            if case .message(let message) = item {
+                transcript.copy(message)
+            }
+        case .delete:
+            // The question can stay open while the message is deleted, or the conversation changes.
+            onNextTurn { [weak self] in
+                self?.askToDelete {
+                    if let self, self.menuEntries(id).choices.contains(.delete) {
+                        self.store.deleteMessage(itemID: id)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The message that is answered or edited can be deleted meanwhile, and another conversation does not have it.
+    private func checkTask() {
+        guard let composer else {
+            return
+        }
+        switch composer.task {
+        case .reply(let target):
+            if canAnswer, let item = item(target.id), ChatReplyTarget(item, ChatSenders(store.participants, configuration)) != nil {
+                return
+            }
+        case .edit(let id):
+            if canWrite, store.canEditMessages, case .message(let message) = item(id), message.deleted != true {
+                return
+            }
+        case nil:
+            return
+        }
+        composer.endTask()
+    }
+
     // MARK: - Session
 
     private func start() {
@@ -204,6 +306,7 @@ public final class ChatWinUIView {
             return
         }
         isRunning = false
+        question.close()
         store.teardown()
     }
 
@@ -236,6 +339,11 @@ public final class ChatWinUIView {
                     : store.items.map { ChatWinUIRowEntry(item: $0) }
             })
         }
+        // What a menu offers can depend on the message and on the connection.
+        if parts.contains(.items) {
+            checkTask()
+            transcript.updateMenus()
+        }
         if parts.contains(.typing) {
             transcript.typing = read(.typing) { configuration.alignment == .dual ? store.typingParticipants.map(\.name) : [] }
         }
@@ -245,6 +353,10 @@ public final class ChatWinUIView {
         if composer != nil, parts.contains(.commands) {
             commands.show(read(.commands) {
                 let now = ChatWinUIComposer.State(store, configuration)
+                // The new text of a message is no command.
+                if case .edit = composer?.task {
+                    return []
+                }
                 return now.isPaused ? [] : SlashCommandMenu.matches(draft: now.draft, commands: store.availableCommands)
             })
         }

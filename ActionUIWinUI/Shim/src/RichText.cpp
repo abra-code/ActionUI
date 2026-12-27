@@ -62,6 +62,17 @@ ActionUIWinUIObject *actionUIWinUIRichTextBlockCreate(void) {
     });
 }
 
+bool actionUIWinUIRichTextBlockCopySelection(ActionUIWinUIObject *block) {
+    return guarded("rich text block copy selection", [&]() {
+        muxc::RichTextBlock typed = objectAs<muxc::RichTextBlock>(block, L"RichTextBlock");
+        if (typed.SelectedText().empty()) {
+            return false;
+        }
+        typed.CopySelectionToClipboard();
+        return true;
+    });
+}
+
 bool actionUIWinUIRichTextBlockClear(ActionUIWinUIObject *block) {
     return guarded("rich text block clear", [&]() {
         objectAs<muxc::RichTextBlock>(block, L"RichTextBlock").Blocks().Clear();

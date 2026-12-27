@@ -395,6 +395,9 @@ ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIMenuCreate(void);
 // reaches it (else only what is drawn in it does).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetContextMenu(ActionUIWinUIObject *element, ActionUIWinUIObject *menu,
                                                          bool hitAnywhere);
+// Opening: `menu` is about to open, so its items can be made now (a MenuFlyout with none does not show).
+ACTIONUI_WINUI_API bool actionUIWinUIMenuOnOpening(ActionUIWinUIObject *menu, ActionUIWinUICallback handler, void *context,
+                                                   ActionUIWinUICallback destroyContext);
 // The button's menu (a MenuFlyout), a new reference; NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIMenuButtonCopyMenu(ActionUIWinUIObject *button);
 // Removes every item of `menu` (a menu, a submenu or a menu bar's menu).
@@ -1067,6 +1070,8 @@ typedef struct ActionUIWinUIColor {
 // A new RichTextBlock: read-only text in paragraphs, wrapping, its whole text selectable as one (the
 // pointer, Ctrl+A, Ctrl+C), with no paragraph yet. NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIRichTextBlockCreate(void);
+// Copies the selected part of the text, as Ctrl+C does. Says whether there was one.
+ACTIONUI_WINUI_API bool actionUIWinUIRichTextBlockCopySelection(ActionUIWinUIObject *block);
 // Removes every paragraph.
 ACTIONUI_WINUI_API bool actionUIWinUIRichTextBlockClear(ActionUIWinUIObject *block);
 // The size of the block's text, in points; 0 or less: the theme's body size.
@@ -1592,6 +1597,8 @@ ACTIONUI_WINUI_API bool actionUIWinUIFlyoutShow(ActionUIWinUIObject *flyout, Act
                                                 ActionUIWinUIFlyoutPlacement placement);
 // Closes `flyout` (Closed follows), or a menu (a MenuFlyout). Does nothing to one that is not open.
 ACTIONUI_WINUI_API bool actionUIWinUIFlyoutHide(ActionUIWinUIObject *flyout);
+// Whether `flyout`, or a menu, is open.
+ACTIONUI_WINUI_API bool actionUIWinUIFlyoutIsOpen(ActionUIWinUIObject *flyout);
 // Closed: `flyout` closed, by the user (a click outside, Escape) or by actionUIWinUIFlyoutHide.
 ACTIONUI_WINUI_API bool actionUIWinUIFlyoutOnClosed(ActionUIWinUIObject *flyout, ActionUIWinUICallback handler, void *context,
                                                     ActionUIWinUICallback destroyContext);

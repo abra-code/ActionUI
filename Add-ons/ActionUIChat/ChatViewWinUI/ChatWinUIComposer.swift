@@ -11,7 +11,11 @@
  and with "modifier-return" only that does; it is the button's key there, so during an answer, when there is no Send, it
  does nothing.
 
- Escape stops the answer. Without an answer it is left to the window, which may close a dialog with it.
+ In a chat between people the text can be for something else than a new message: an answer to one, or another text for one. A
+ bar over the field says so. While a message is edited the draft from before is kept, and it comes back at the end.
+
+ Escape stops the answer. Without an answer it ends a reply or an edit, and else it is left to the window, which may close a
+ dialog with it.
 */
 
 #if os(Windows)
@@ -49,6 +53,13 @@ final class ChatWinUIComposer {
         }
     }
 
+    /// What the text is for, when it is not a new message.
+    enum Task: Equatable {
+        case reply(ChatReplyTarget)
+        /// The id of the message that gets the text.
+        case edit(String)
+    }
+
     enum ReturnKey {
         case send, newLine, nothing
     }
@@ -59,6 +70,10 @@ final class ChatWinUIComposer {
     let stopButton: ShimObject
     let attachButton: ShimObject
     let connectionLine: ShimObject
+    let bar: ChatWinUIComposerBar
+    private(set) var task: Task?
+    /// What the user was writing when the edit began.
+    private var draftBefore: String?
     private let entry: ShimObject
     private let store: ChatStore
 
@@ -95,9 +110,11 @@ final class ChatWinUIComposer {
         attachButton = try Self.button("paperclip", "Attach")
         connectionLine = try ChatWinUIStyle.caption("")
         _ = actionUIWinUIElementSetCollapsed(connectionLine.pointer, true)
+        bar = try ChatWinUIComposerBar()
         entry = try ChatWinUIEntry.make(lead: attachButton, field: field, trail: [stopButton, sendButton])
         let column = try ChatWinUIColumn(spacing: 6, padding: ChatWinUIStyle.padding)
         column.append(connectionLine)
+        column.append(bar.object)
         column.append(entry)
         object = column.object
 
@@ -112,6 +129,7 @@ final class ChatWinUIComposer {
             // Nothing is composed in a field without the keyboard, whether it was told or not.
             compositionEnded()
         }
+        bar.onCancel = { [weak self] in self?.endTask() }
         sendButton.on(actionUIWinUIButtonOnClick) { [weak self] in self?.sendClicked() }
         stopButton.on(actionUIWinUIButtonOnClick) { [weak self] in
             guard let self, live.isAnswering, !live.isOff else {
@@ -184,22 +202,26 @@ final class ChatWinUIComposer {
     }
 
     /// Escape, wherever in the chat the keyboard is. Says whether it was for the chat. `isHeld`: the key repeats. It comes
-    /// again and again then, also after the answer has stopped, and must not close the window.
+    /// again and again then, also after it has done its work here, and must not close the window.
     func escapePressed(isHeld: Bool) -> Bool {
         guard !isComposing else {
             return false
         }
         if isHeld {
-            return stoppedWithEscape
+            return tookEscape
         }
         let now = live
-        stoppedWithEscape = now.isAnswering && !now.isOff
-        if stoppedWithEscape {
+        tookEscape = true
+        if now.isAnswering && !now.isOff {
             store.stop()
+        } else if task != nil {
+            endTask()
+        } else {
+            tookEscape = false
         }
-        return stoppedWithEscape
+        return tookEscape
     }
-    private var stoppedWithEscape = false
+    private var tookEscape = false
 
     // MARK: - Text
 
@@ -276,10 +298,90 @@ final class ChatWinUIComposer {
         guard !now.isPaused, !Self.isBlank(now.draft) else {
             return
         }
-        store.submitDraft()
+        switch task {
+        case .edit(let id):
+            let new = now.draft
+            endTask()
+            store.stopTypingSignal()
+            // The same text again would only be marked as edited.
+            if Self.trimmed(new) != textNow(of: id).map(Self.trimmed) {
+                store.editMessage(itemID: id, newText: new)
+            }
+        case .reply(let target):
+            setTask(nil)
+            store.submitDraft(replyTo: target.id)
+        case nil:
+            store.submitDraft()
+        }
         // At once, before the next key.
         setText(store.draft)
         updateSend()
+    }
+
+    // MARK: - Replying and editing
+
+    /// The next message answers this one.
+    func reply(to target: ChatReplyTarget) {
+        endTask()
+        setTask(.reply(target))
+        takeFocus()
+    }
+
+    /// The field gets the text of a message, and Send changes the message.
+    func edit(_ message: ChatMessage) {
+        endTask()
+        // What was typed a moment ago is in the field only.
+        textChanged()
+        draftBefore = store.draft
+        setTask(.edit(message.id))
+        store.draft = message.text
+        setText(message.text)
+        updateSend()
+        takeFocus()
+    }
+
+    private func textNow(of id: String) -> String? {
+        let id = store.currentID(id)
+        guard case .message(let message) = store.items.last(where: { $0.id == id }) else {
+            return nil
+        }
+        return message.text
+    }
+
+    /// The user goes on with the text from before an edit. That of a reply stays, now as one of a new message.
+    func endTask() {
+        setTask(nil)
+        if let draftBefore {
+            self.draftBefore = nil
+            store.draft = draftBefore
+            setText(draftBefore)
+            updateSend()
+        }
+    }
+
+    private func setTask(_ new: Task?) {
+        if new == nil, actionUIWinUIElementHasFocus(bar.cancel.pointer) {
+            _ = actionUIWinUIElementFocus(field.pointer)
+        }
+        guard new != task else {
+            return
+        }
+        task = new
+        bar.show(new)
+        if new != nil {
+            _ = actionUIWinUIElementAnnounce(field.pointer, bar.text)
+        }
+    }
+
+    private func takeFocus() {
+        if !live.isPaused {
+            _ = actionUIWinUIElementFocus(field.pointer)
+        }
+    }
+
+    private static func trimmed(_ text: String) -> Substring {
+        let start = text.drop(while: \.isWhitespace)
+        return start.lastIndex { !$0.isWhitespace }.map { start[...$0] } ?? ""
     }
 
     /// Puts a text in place of the draft, and the keyboard after it.
@@ -330,7 +432,7 @@ final class ChatWinUIComposer {
             }
         }
 
-        let hadFocus = [field, sendButton, stopButton, attachButton].contains { actionUIWinUIElementHasFocus($0.pointer) }
+        let hadFocus = [field, sendButton, stopButton, attachButton, bar.cancel].contains { actionUIWinUIElementHasFocus($0.pointer) }
         let stopWorks = new.isAnswering && !new.isOff
         if new.isPaused, hadFocus, !(actionUIWinUIElementHasFocus(stopButton.pointer) && stopWorks) {
             // Before WinUI takes it from a control that gets disabled and gives it to the next one.

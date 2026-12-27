@@ -232,7 +232,8 @@ func checkChatUnfolding(_ checks: ViewChecks) async {
 /// A conversation partner that the check speaks for. It says that it is connected, or not.
 private final class Partner: ChatTransport, @unchecked Sendable {
     let events: AsyncStream<ChatEvent>
-    let capabilities = ChatTransportCapabilities(reportsConnectionState: true)
+    let capabilities = ChatTransportCapabilities(reactions: true, editing: true, deletion: true, replies: true,
+                                                 reportsConnectionState: true)
     let say: AsyncStream<ChatEvent>.Continuation
     /// The last one the store has made.
     @MainActor static var current: Partner?
@@ -257,6 +258,14 @@ private final class Partner: ChatTransport, @unchecked Sendable {
             await MainActor.run { answers.append("\(id): \(option ?? "none")") }
         } else if case .setConfigOption(let id, let value) = command {
             await MainActor.run { answers.append("\(id) = \(value)") }
+        } else if case .toggleReaction(let id, let emoji, let add) = command {
+            await MainActor.run { answers.append("\(id) \(add ? "+" : "-") \(emoji)") }
+        } else if case .sendMessage(let text, let id?, _) = command {
+            await MainActor.run { answers.append("\(id) < \(text)") }
+        } else if case .editMessage(let id, let text) = command {
+            await MainActor.run { answers.append("\(id) = \(text)") }
+        } else if case .deleteMessage(let id) = command {
+            await MainActor.run { answers.append("\(id) deleted") }
         }
     }
 
@@ -1056,6 +1065,138 @@ func checkChatAnswers(_ checks: ViewChecks) async {
     items[19] = .message(message)
     show()
     checks.check(answer.quote == nil && answer.deleted != nil, "a deleted one has no quote")
+}
+
+/// The menu of a message: reactions, a reply, an edit and deleting.
+@MainActor
+func checkChatMenu(_ checks: ViewChecks) async {
+    ChatTransportRegistry.shared.register("view-check") { _, _ in Partner() }
+    let settings: [String: Any] = ["protocol": "view-check", "appearance": ["alignment": "dual"],
+                                   "features": ["reactions": true, "editing": true, "deletion": true, "replies": true]]
+    let configuration = ChatConfiguration(dictionary: settings, logger: ConsoleChatLogger())
+    let own = ChatItem.message(ChatMessage(id: "own", role: .local, text: "My message", isStreaming: false,
+                                           reactions: [Reaction(emoji: "\u{1F44D}", count: 1, mine: true)]))
+    let host = Host(conversation(6) + [message("theirs", "Their message", .remote), own], config: settings)
+    Partner.current = nil
+    guard let view = makeView(checks, host, configuration), let composer = view.composer else { return }
+    let transcript = view.transcript
+    await checks.show(view.object, width: 420, height: 520)
+    await checks.wait("it is connected") { Partner.current != nil && actionUIWinUIElementIsEnabled(composer.field.pointer) }
+    guard let partner = Partner.current, let mine = transcript.rows.first(where: { $0.item.id == "own" })?.bubble,
+          let theirs = transcript.rows.first(where: { $0.item.id == "theirs" })?.bubble else {
+        checks.check(false, "both messages have a bubble")
+        return
+    }
+    await checks.pause(200)
+    func open(_ bubble: ChatWinUIBubble) async {
+        checks.check(actionUIWinUIFlyoutShow(bubble.menu.object.pointer, bubble.box.pointer, ActionUIWinUIFlyoutPlacementBottom), "a menu opens")
+        await checks.wait("it is open") { actionUIWinUIFlyoutIsOpen(bubble.menu.object.pointer) && bubble.menu.shown != nil }
+        await checks.pause(200)
+    }
+    /// As a click on it does, which closes the menu too.
+    func choose(_ choice: ChatWinUIItemMenu.Choice, _ bubble: ChatWinUIBubble) async {
+        let item = bubble.menu.choices[choice]
+        checks.check(item.map { actionUIWinUIAutomationInvoke($0.pointer) } == true, "\(choice.rawValue) is chosen")
+        _ = actionUIWinUIFlyoutHide(bubble.menu.object.pointer)
+        await checks.wait("the menu is closed and empty") { bubble.menu.shown == nil }
+    }
+
+    // What there is to do.
+    checks.check(mine.menu.shown == nil && mine.menu.choices.isEmpty, "a closed menu has no entries")
+    await open(theirs)
+    checks.check(theirs.menu.shown?.choices == [.reply, .copy], "a message of others: \(theirs.menu.shown?.choices ?? [])")
+    checks.check(theirs.menu.reactions.count == ChatDualText.quickReactions.count, "with the reactions")
+    checks.check(theirs.menu.reactions.first.map { actionUIWinUIAutomationToggle($0.pointer) } == true, "one is chosen")
+    await checks.wait("it is sent") { partner.answers == ["theirs + \u{1F44D}"] }
+    await choose(.reply, theirs)
+
+    // A reply.
+    await checks.wait("the composer is for a reply") { composer.task != nil }
+    checks.check(actionUIWinUIElementLayoutFrame(composer.bar.object.pointer).height > 20 && !composer.bar.text.isEmpty, "the bar says so: \(composer.bar.text)")
+    await checks.wait("the field has the keyboard") { actionUIWinUIElementHasFocus(composer.field.pointer) }
+    await checks.render(view.object, "chat-reply")
+    composer.replaceText("My answer")
+    composer.submit()
+    await checks.wait("the answer names the message") { partner.answers.last == "theirs < My answer" }
+    checks.check(composer.task == nil && composer.text.isEmpty, "the composer is for new messages again")
+
+    // An edit, and the draft from before.
+    composer.replaceText("A draft")
+    await open(mine)
+    checks.check(mine.menu.shown?.choices == [.reply, .edit, .copy, .delete], "an own message: \(mine.menu.shown?.choices ?? [])")
+    checks.check(mine.menu.shown?.ownReactions == ["\u{1F44D}"], "with the user's reaction")
+    await checks.render(view.object, "chat-menu")
+    await choose(.edit, mine)
+    await checks.wait("the field has the message") { composer.text == "My message" }
+    checks.check(view.keyPressed(ChatWinUIKey(virtualKey: VK_ESCAPE)), "Escape is for the composer")
+    checks.check(composer.task == nil && composer.text == "A draft", "it ends the edit, and the draft is back: \(composer.text)")
+    checks.check(!view.keyPressed(ChatWinUIKey(virtualKey: VK_ESCAPE)), "the next one is for the window")
+    await open(mine)
+    await choose(.edit, mine)
+    await checks.wait("the field has it again") { composer.text == "My message" }
+    composer.submit()
+    checks.check(composer.task == nil && composer.text == "A draft", "the same text is not sent, and the draft is back")
+    await open(mine)
+    await choose(.edit, mine)
+    await checks.wait("and again") { composer.task != nil }
+    composer.replaceText("My new message")
+    composer.submit()
+    await checks.wait("another text is") { partner.answers.last == "own = My new message" }
+    checks.check(partner.answers.count == 3, "each once: \(partner.answers)")
+
+    // Deleting asks first.
+    let ask = view.askToDelete
+    var asked: [@MainActor () -> Void] = []
+    view.askToDelete = { asked.append($0) }
+    await open(mine)
+    await choose(.delete, mine)
+    await checks.wait("the user is asked") { asked.count == 1 }
+    checks.check(partner.answers.count == 3, "nothing is deleted before the answer")
+    asked.first?()
+    await checks.wait("then it is") { partner.answers.last == "own deleted" }
+    view.askToDelete = ask
+
+    // What goes while it is worked on.
+    await open(mine)
+    await choose(.edit, mine)
+    await checks.wait("the message is edited") { composer.task != nil }
+    await open(mine)
+    partner.say.yield(.messageDeleted(itemID: "own"))
+    await checks.wait("a deleted message ends the edit") { composer.task == nil }
+    await checks.wait("and closes its menu") { mine.menu.shown == nil }
+    checks.check(composer.text == "A draft", "the draft is back: \(composer.text)")
+
+    // The server gives a message that was just sent its own id, and the row is made anew.
+    func sentRow() -> ChatWinUIRow? {
+        transcript.rows.last { row in
+            guard case .message(let message) = row.item else {
+                return false
+            }
+            return message.text == "Sent now"
+        }
+    }
+    composer.replaceText("Sent now")
+    composer.submit()
+    await checks.wait("the message has a bubble") { sentRow()?.bubble != nil }
+    if let row = sentRow(), let sent = row.bubble {
+        let localID = row.item.id
+        let sentMenu = sent.menu.object
+        await open(sent)
+        partner.say.yield(.messageIDConfirmed(localID: localID, serverID: "server-sent"))
+        await checks.wait("it has the new id") { sentRow()?.item.id == "server-sent" }
+        checks.check(localID.hasPrefix("user-") && sentRow()?.bubble !== sent, "the row is made anew: \(localID)")
+        await checks.wait("the menu of the row that went is closed") { !actionUIWinUIFlyoutIsOpen(sentMenu.pointer) }
+    } else {
+        checks.check(false, "the message that was sent has a bubble")
+    }
+
+    let question = ChatWinUIQuestion()
+    var agreed = 0
+    checks.check(question.ask("Delete this message?", action: "Delete", over: view.root) { agreed += 1 }, "the question is shown")
+    await checks.pause(300)
+    question.close()
+    await checks.wait("and closed without an answer") { question.dialog == nil }
+    checks.check(agreed == 0, "which is no yes")
 }
 
 /// Gives an element the keyboard as the Tab key does. A click on it does not.

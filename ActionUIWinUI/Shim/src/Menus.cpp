@@ -64,6 +64,13 @@ bool actionUIWinUIElementSetContextMenu(ActionUIWinUIObject *element, ActionUIWi
     });
 }
 
+bool actionUIWinUIMenuOnOpening(ActionUIWinUIObject *menu, ActionUIWinUICallback handler, void *context,
+                                ActionUIWinUICallback destroyContext) {
+    return registerHandler("menu on opening", handler, context, destroyContext, [&](std::shared_ptr<EventHandler> const &holder) {
+        objectAs<muxc::MenuFlyout>(menu, L"MenuFlyout").Opening([holder](auto &&, auto &&) { holder->fire(); });
+    });
+}
+
 ActionUIWinUIObject *actionUIWinUIMenuButtonCopyMenu(ActionUIWinUIObject *button) {
     return guardedObject("menu button copy menu", [&]() -> ActionUIWinUIObject * {
         muxc::MenuFlyout menu = objectAs<muxc::DropDownButton>(button, L"DropDownButton").Flyout().try_as<muxc::MenuFlyout>();
