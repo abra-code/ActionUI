@@ -7,7 +7,7 @@
 
  So far it shows a conversation in one column: messages, thoughts, notices and errors, and one quiet line for each item of
  another kind. The composer is under it, unless the configuration says readOnly. Between the
- two an agent's request for a permission stands while it waits. Not yet: pictures, a plan, find, and a chat between people.
+ two an agent's request for a permission stands while it waits. Not yet: a plan, find, and a chat between people.
 
  The session starts when the object first shows in a window and stops when it leaves the window.
 
@@ -18,6 +18,7 @@
 #if os(Windows)
 
 import CWinUI
+import Dispatch
 import FoundationEssentials
 import Observation
 import WinSDK
@@ -76,7 +77,7 @@ public final class ChatWinUIView {
     }
 
     private enum Part: Hashable {
-        case items, generation, permission, composer
+        case items, generation, permission, composer, waiting
     }
     private var marked: Set<Part> = []
     private var updatePending = false
@@ -169,7 +170,7 @@ public final class ChatWinUIView {
         }
         if !isObserving {
             isObserving = true
-            marked = [.items, .generation, .permission, .composer]
+            marked = [.items, .generation, .permission, .composer, .waiting]
             update()
         }
     }
@@ -207,12 +208,44 @@ public final class ChatWinUIView {
         if parts.contains(.items) {
             transcript.show(read(.items) { store.items })
         }
+        if parts.contains(.waiting) {
+            showWaiting(read(.waiting) { store.awaitingReply && !store.isStreaming })
+        }
         // Before the composer, which gives the keyboard back.
         if parts.contains(.permission) {
             showPermission()
         }
         if let composer, parts.contains(.composer) {
             composer.show(read(.composer) { ChatWinUIComposer.State(store, configuration) })
+        }
+    }
+
+    // MARK: - Waiting
+
+    /// How long an answer is awaited before a row says so, in milliseconds. A ring that flashes is a distraction.
+    var waitingDelay = 2000
+    /// Tells a wait from one that began later. None while nothing is awaited.
+    private var wait: Int?
+    private var waits = 0
+
+    private func showWaiting(_ isWaiting: Bool) {
+        guard isWaiting else {
+            wait = nil
+            transcript.isWaiting = false
+            return
+        }
+        guard wait == nil else {
+            return
+        }
+        waits += 1
+        let now = waits
+        wait = now
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(waitingDelay)) { [weak self] in
+            MainActor.assumeIsolated {
+                if let self, self.wait == now {
+                    self.transcript.isWaiting = true
+                }
+            }
         }
     }
 

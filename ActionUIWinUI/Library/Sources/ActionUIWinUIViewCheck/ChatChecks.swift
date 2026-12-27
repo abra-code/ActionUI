@@ -613,3 +613,94 @@ func checkChatPermission(_ checks: ViewChecks) async {
     let frame = view.permission.map { actionUIWinUIElementLayoutFrame($0.object.pointer) }
     checks.check((frame?.height ?? 1000) < 300, "the card leaves room for the conversation: \(frame?.height ?? 0)")
 }
+
+@MainActor
+func checkChatPictures(_ checks: ViewChecks) async {
+    let files = imageFiles(checks)
+    guard files.count == 2 else { return }
+    defer {
+        for file in files {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+    func item(_ id: String, _ url: URL, _ alt: String, size: ChatSize? = nil) -> ChatItem {
+        .image(ChatImageItem(id: id, role: .agent, image: ChatImage(url: url, alt: alt, pixelSize: size)))
+    }
+    let gone = files[0].deletingLastPathComponent().appendingPathComponent("view-check-no-such-file.gif")
+    let items = [item("loads", files[0], "Red", size: ChatSize(width: 600, height: 400)), item("gone", gone, "No file"),
+                 item("odd", URL(string: "javascript:alert(1)")!, "Odd")]
+
+    // By themselves.
+    let host = Host(items)
+    guard let view = makeView(checks, host) else { return }
+    await checks.show(view.object, width: 420, height: 500)
+    await checks.wait("three rows") { view.transcript.rows.count == 3 }
+    let pictures = view.transcript.rows.compactMap(\.picture)
+    guard pictures.count == 3 else {
+        checks.check(false, "each has a picture: \(pictures.count)")
+        return
+    }
+    let before = actionUIWinUIElementLayoutFrame(pictures[0].object.pointer)
+    await checks.wait("the first is shown") { pictures[0].state == .shown }
+    await checks.pause(200)
+    let after = actionUIWinUIElementLayoutFrame(pictures[0].object.pointer)
+    checks.check(abs(after.width - 280) < 1 && abs(after.height - 187) < 1, "in the sender's shape: \(after)")
+    checks.check(before.height == 0 || abs(before.height - after.height) < 1, "which had its place before: \(before)")
+    await checks.wait("a file that is not there fails") { pictures[1].state == .failed }
+    checks.check(pictures[2].state == .failed, "an address of another kind is never read")
+    checks.check(pictures[1].noteLines == ["No file (unavailable)"], "it says so, with its name: \(pictures[1].noteLines)")
+    await checks.render(view.object, "chat-pictures")
+
+    // With a click, and never.
+    let long = (1...30).map { "Name \($0)" }.joined(separator: "\n")
+    let other = Host([item("held", files[1], long), message("m", "After it.")])
+    guard let held = makeView(checks, other, ChatConfiguration(remoteImages: .onClick)) else { return }
+    await checks.show(held.object, width: 420, height: 400)
+    await checks.wait("two rows") { held.transcript.rows.count == 2 }
+    guard let picture = held.transcript.rows.first?.picture, let button = picture.button else {
+        checks.check(false, "a held picture has a button")
+        return
+    }
+    await checks.pause(200)
+    checks.check(picture.state == .held(.awaitingClick), "it waits for a click: \(picture.state)")
+    let place = actionUIWinUIElementLayoutFrame(picture.object.pointer)
+    checks.check(place.width <= 281 && place.height >= 100 && place.height < 200, "a long name is cut: \(place)")
+    await checks.render(held.object, "chat-picture-held")
+    checks.check(actionUIWinUIElementFocus(button.pointer), "the button has the keyboard")
+    checks.check(actionUIWinUIAutomationInvoke(button.pointer), "it is clicked")
+    await checks.wait("the picture is shown") { picture.state == .shown }
+    checks.check(held.transcript.hasFocus && picture.button == nil, "the button is gone, and the conversation has the keyboard")
+    held.configuration = ChatConfiguration(remoteImages: .never)
+    await checks.wait("a rule for all of them counts at once") { held.transcript.rows.first?.picture?.state == .held(.off) }
+    checks.check(held.transcript.rows.first?.picture?.button == nil, "and then there is nothing to click")
+}
+
+@MainActor
+func checkChatWaiting(_ checks: ViewChecks) async {
+    ChatTransportRegistry.shared.register("view-check") { _, _ in Partner() }
+    let host = Host(conversation(6), config: ["protocol": "view-check"])
+    Partner.current = nil
+    guard let view = makeView(checks, host), let composer = view.composer else { return }
+    view.waitingDelay = 400
+    await checks.show(view.object, width: 420, height: 360)
+    await checks.wait("it is connected") { Partner.current != nil && actionUIWinUIElementIsEnabled(composer.field.pointer) }
+    checks.check(actionUIWinUIAutomationSetValue(composer.field.pointer, "Hello"), "a text is written")
+    await checks.wait("the draft has it") { view.store.draft == "Hello" }
+    composer.submit()
+    await checks.pause(100)
+    checks.check(!view.transcript.isWaiting, "nothing says so at first")
+    await checks.wait("then a row says that an answer is awaited") { view.transcript.isWaiting }
+    await checks.pause(100)
+    checks.check(view.transcript.isAtEnd && view.transcript.rowsAreInOrder, "at the end, and in view")
+    await checks.render(view.object, "chat-waiting")
+    view.transcript.show(view.store.items + [.system(id: "notice", text: "A notice.")])
+    checks.check(view.transcript.isWaiting && view.transcript.rowsAreInOrder, "a row that comes goes before it")
+    let waitingRow = view.transcript.waitingRow
+    view.configuration = ChatConfiguration(showRoleLabels: false)
+    checks.check(view.transcript.waitingRow != nil && view.transcript.waitingRow !== waitingRow && view.transcript.rowsAreInOrder,
+                 "a new look makes it anew, at the end")
+    Partner.current?.say.yield(.messageStart(itemID: "answer", role: .agent))
+    Partner.current?.say.yield(.messageDelta(itemID: "answer", text: "Hi."))
+    await checks.wait("it goes when the answer comes") { !view.transcript.isWaiting }
+    checks.check(view.transcript.rowsAreInOrder, "and the rows are in order")
+}

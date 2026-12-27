@@ -7,7 +7,7 @@ import RichText
 
 /// Two GIF images of 3 by 2 pixels, as files of their own, so nothing else has them in the cache.
 @MainActor
-private func imageFiles(_ checks: ViewChecks) -> [URL] {
+func imageFiles(_ checks: ViewChecks) -> [URL] {
     let gif = Data(base64Encoded: "R0lGODlhAwACAIAAAP8AAAAAACwAAAAAAwACAAACAoRRADs=")!
     return ["one", "two"].compactMap { name in
         let url = URL(fileURLWithPath: checks.resultsFolder).appendingPathComponent("view-check-\(UUID().uuidString)-\(name).gif")

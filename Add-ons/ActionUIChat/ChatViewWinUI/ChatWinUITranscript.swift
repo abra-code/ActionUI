@@ -43,6 +43,11 @@ final class ChatWinUITranscript {
             let items = rows.map(\.item)
             show([])
             show(items)
+            // The waiting row has the agent's label and tint too.
+            if isWaiting {
+                isWaiting = false
+                isWaiting = true
+            }
         }
     }
     var allowsLocalImage: (@MainActor (URL) -> Bool)?
@@ -120,6 +125,29 @@ final class ChatWinUITranscript {
             self?.onViewChanged()
         }
     }
+
+    /// A row at the end that says an answer is awaited.
+    var isWaiting: Bool {
+        get { waitingRow != nil }
+        set {
+            guard newValue != isWaiting else {
+                return
+            }
+            if let row = waitingRow {
+                column.remove(row.object)
+                waitingRow = nil
+                return
+            }
+            do throws(ChatWinUIFailure) {
+                let row = try ChatWinUIWaitingRow(look: look)
+                column.append(row.object)
+                waitingRow = row
+            } catch {
+                context.log("Chat: \(error)", .error)
+            }
+        }
+    }
+    private(set) var waitingRow: ChatWinUIWaitingRow?
 
     // MARK: - Tool calls that are asked about
 
@@ -230,6 +258,7 @@ final class ChatWinUITranscript {
         do throws(ChatWinUIFailure) {
             let row = try ChatWinUIRow(item, look: look, context: context)
             row.toolCard?.parkFocus = { [weak self] in self?.takeFocus() }
+            row.picture?.parkFocus = { [weak self] in self?.takeFocus() }
             row.toolCard?.onToggle = { [weak self] in self?.onViewChanged() }
             if case .toolCall(let call) = item {
                 row.toolCard?.setRequest(requests[call.id] ?? .init())
@@ -268,7 +297,7 @@ final class ChatWinUITranscript {
 
     /// Whether the column has the rows as they are here.
     var rowsAreInOrder: Bool {
-        column.count == rows.count && zip(rows.indices, rows).allSatisfy { column.child(at: $0) === $1.object }
+        column.count == rows.count + (isWaiting ? 1 : 0) && zip(rows.indices, rows).allSatisfy { column.child(at: $0) === $1.object }
     }
 
     // MARK: - Following the end

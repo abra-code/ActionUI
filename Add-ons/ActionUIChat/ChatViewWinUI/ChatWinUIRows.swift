@@ -2,7 +2,7 @@
 /*
  The transcript's rows. A message is a tinted card with its role above it, its Markdown drawn by RichText in one text that
  can be selected. A thought is folded under a line of its own. A notice is a centered caption, an error a red one with an
- icon. A tool call has a card of its own (ChatWinUIToolCard). Every other kind is a caption that says what it is.
+ icon. A tool call has a card of its own (ChatWinUIToolCard), and so has a picture (ChatWinUIPicture). Every other kind is a caption that says what it is.
 */
 
 #if os(Windows)
@@ -46,6 +46,7 @@ final class ChatWinUIRow {
         case message(ChatWinUIMessageCard)
         case thought(ChatWinUIThoughtCard)
         case tool(ChatWinUIToolCard)
+        case picture(ChatWinUIPictureRow)
         case caption(ShimObject)   // its text
     }
     private let content: Content
@@ -60,6 +61,10 @@ final class ChatWinUIRow {
 
     var toolCard: ChatWinUIToolCard? {
         if case .tool(let card) = content { card } else { nil }
+    }
+
+    var picture: ChatWinUIPicture? {
+        if case .picture(let row) = content { row.picture } else { nil }
     }
 
     /// Told when a folded part of it unfolds, before the layout that makes the row higher.
@@ -82,6 +87,9 @@ final class ChatWinUIRow {
         case .toolCall(let call):
             let card = try ChatWinUIToolCard(call, look: look, context: context)
             (content, object) = (.tool(card), card.object)
+        case .image(let image):
+            let row = try ChatWinUIPictureRow(image, look: look, context: context)
+            (content, object) = (.picture(row), row.object)
         case .error(_, let text):
             let label = try ChatWinUIStyle.caption(text, brush: ChatWinUIStyle.error)
             // The icon and the color tell an error from a notice. This says it to those who see neither.
@@ -116,6 +124,10 @@ final class ChatWinUIRow {
                 return false
             }
             card.update(call)
+        case .picture(let row):
+            guard case .image(let image) = new, row.update(image) else {
+                return false
+            }
         case .caption(let label):
             // An error has an icon beside its text, and another name.
             guard let text = Self.caption(new), !new.isError, !item.isError else {
@@ -130,7 +142,7 @@ final class ChatWinUIRow {
     /// The text of a row that is a caption. None for one that has a card.
     static func caption(_ item: ChatItem) -> String? {
         switch item {
-        case .message, .thought, .toolCall:
+        case .message, .thought, .toolCall, .image:
             return nil
         case .system(_, let text), .error(_, let text):
             return text
@@ -142,8 +154,6 @@ final class ChatWinUIRow {
             return CallEventText.caption(event)
         case .file(let file):
             return "File: \(file.name)"
-        case .image(let image):
-            return image.image.alt.isEmpty ? "Picture" : "Picture: \(image.image.alt)"
         }
     }
 }

@@ -113,6 +113,7 @@ let package = Package(
         // The versions are ChatView's to say.
         .package(url: "https://github.com/abra-code/RichText", from: "0.6.6"),
         .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
+        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
     ],
     targets: [
         // ChatView's view for WinUI, without ActionUI: it must not depend on ActionUIStatic.
@@ -126,6 +127,7 @@ let package = Package(
                 .product(name: "RichText", package: "RichText"),
                 .product(name: "DiffViewWinUI", package: "ActionUIDiff"),
                 .product(name: "DiffView", package: "DiffView"),
+                .product(name: "AsyncImageCache", package: "AsyncImageCache"),
             ],
             path: "ChatViewWinUI"
         ),
