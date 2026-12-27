@@ -217,11 +217,13 @@ func checkChatUnfolding(_ checks: ViewChecks) async {
     checks.check(!transcript.isFollowing, "and the end is not followed")
     await checks.render(view.object, "chat-unfolded")
 
-    // Later something above it goes.
-    await checks.pause(1000)
-    transcript.show(Array(items.dropFirst(2)))
-    await checks.pause(200)
-    checks.check(abs(transcript.top(row) - 12) < 1, "it stays there when a row above goes: \(transcript.top(row))")
+    // Once it has settled something above it goes, and later again.
+    for (gone, time) in [(1, 0), (2, 1000)] {
+        await checks.pause(time)
+        transcript.show(Array(items.dropFirst(gone)))
+        await checks.pause(200)
+        checks.check(abs(transcript.top(row) - 12) < 1, "it stays there when a row above goes: \(transcript.top(row))")
+    }
     checks.check(actionUIWinUIAutomationInvoke(thought.disclosure.button.pointer), "it is clicked again")
     await checks.wait("folded, the end is in reach") { !thought.disclosure.isOpen && transcript.state.extentHeight < 2000 }
     checks.check(thought.markdown == nil, "and its text is gone")

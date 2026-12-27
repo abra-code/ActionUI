@@ -333,9 +333,13 @@ final class ChatWinUITranscript {
 
     /// For a change above what the reader sees. The first row in view stays.
     private func keepPlace() {
-        // What has unfolded is in its place by now, and only a layout ends it.
-        if let settled = unfolding, GetTickCount64() - settled.start > 1000 {
-            unfolding = nil
+        // What has unfolded and settled is in its place, and only a layout would end it: by the rule of `place`.
+        if let now = unfolding {
+            let age = GetTickCount64() - now.start
+            let height = column.frame(of: now.row.object)?.height
+            if height == nil || age >= 1000 || age >= 250 && height == now.lastHeight {
+                unfolding = nil
+            }
         }
         guard !isFollowing, unfolding == nil, kept?.isOver ?? true else {
             return
