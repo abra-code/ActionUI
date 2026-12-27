@@ -109,9 +109,56 @@ final class ChatWinUITranscript {
         object = try ChatWinUIOverlay.make(scroll, button: jump)
 
         jumpButton.on(actionUIWinUIButtonOnClick) { [weak self] in self?.follow() }
-        column.object.on(actionUIWinUIElementOnSizeChanged) { [weak self] in self?.sizesChanged() }
-        scroll.on(actionUIWinUIElementOnSizeChanged) { [weak self] in self?.sizesChanged() }
-        scroll.on(actionUIWinUIScrollViewerOnViewChanged) { [weak self] in self?.placeChanged() }
+        for part in [column.object, scroll] {
+            part.on(actionUIWinUIElementOnSizeChanged) { [weak self] in
+                self?.sizesChanged()
+                self?.onViewChanged()
+            }
+        }
+        scroll.on(actionUIWinUIScrollViewerOnViewChanged) { [weak self] in
+            self?.placeChanged()
+            self?.onViewChanged()
+        }
+    }
+
+    // MARK: - Tool calls that are asked about
+
+    private var requests: [String: ChatWinUIToolCard.Request] = [:]
+    /// Told when a tool call has unfolded or folded, or the reader sees another part of the conversation.
+    var onViewChanged: @MainActor () -> Void = {}
+
+    func setRequests(_ new: [String: ChatWinUIToolCard.Request]) {
+        guard new != requests else {
+            return
+        }
+        requests = new
+        for row in rows {
+            row.toolCard?.setRequest(new[row.item.id] ?? .init())
+        }
+    }
+
+    private func callRow(_ id: String) -> ChatWinUIRow? {
+        rows.last { $0.item.id == id && $0.toolCard != nil }
+    }
+
+    /// Whether the card of a call is unfolded, and whether all of its row is in view.
+    func place(ofCall id: String) -> (isOpen: Bool, isInView: Bool) {
+        guard let row = callRow(id), let card = row.toolCard, let frame = column.frame(of: row.object) else {
+            return (false, false)
+        }
+        return (card.isOpen, frame.y >= offset - 1 && frame.y + frame.height <= offset + page + 1)
+    }
+
+    /// Unfolds a call and brings it into view from its beginning.
+    func showCall(_ id: String) {
+        guard let row = callRow(id), let height = column.frame(of: row.object)?.height else {
+            return
+        }
+        unfolding = Unfolding(row: row, extent: extent, height: height, lastHeight: height)
+        kept = nil
+        row.toolCard?.open()
+        // Now, and again with each layout of what has unfolded.
+        sizesChanged()
     }
 
     // MARK: - Keyboard
@@ -183,6 +230,10 @@ final class ChatWinUITranscript {
         do throws(ChatWinUIFailure) {
             let row = try ChatWinUIRow(item, look: look, context: context)
             row.toolCard?.parkFocus = { [weak self] in self?.takeFocus() }
+            row.toolCard?.onToggle = { [weak self] in self?.onViewChanged() }
+            if case .toolCall(let call) = item {
+                row.toolCard?.setRequest(requests[call.id] ?? .init())
+            }
             row.onOpen = { [weak self, weak row] in
                 if let self, let row {
                     keepTopInView(of: row)

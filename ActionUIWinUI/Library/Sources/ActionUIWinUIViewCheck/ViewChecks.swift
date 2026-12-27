@@ -87,6 +87,15 @@ final class ViewChecks {
         await wait("the view is laid out") { actionUIWinUIElementLayoutFrame(content).width > 0 }
     }
 
+    /// Takes `content` out of the window and puts it back in the same turn, as a host does that adds its views again.
+    func putBack(_ content: OpaquePointer) {
+        guard let window else {
+            return
+        }
+        _ = actionUIWinUIWindowSetContent(window.pointer, nil)
+        check(actionUIWinUIWindowSetContent(window.pointer, content), "the content is put back: \(lastShimError())")
+    }
+
     func closeWindow() {
         if let window {
             _ = actionUIWinUIWindowSetContent(window.pointer, nil)

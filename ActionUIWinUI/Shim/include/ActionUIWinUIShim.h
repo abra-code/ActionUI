@@ -312,6 +312,8 @@ ACTIONUI_WINUI_API bool actionUIWinUIButtonSetTitle(ActionUIWinUIObject *button,
 // shows nothing. The content's text and icons take the button's text color, which changes with its
 // state (pointer over, pressed, disabled).
 ACTIONUI_WINUI_API bool actionUIWinUIButtonSetContent(ActionUIWinUIObject *button, ActionUIWinUIObject *content);
+// Whether a button is held down now, with the pointer or a key. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIButtonIsPressed(ActionUIWinUIObject *button);
 // Whether the content is as wide as a button that is wider than it, or in its middle (WinUI's own).
 ACTIONUI_WINUI_API bool actionUIWinUIButtonSetContentFills(ActionUIWinUIObject *button, bool fills);
 
@@ -1242,6 +1244,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetHitTestVisible(ActionUIWinUIObjec
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetCollapsed(ActionUIWinUIObject *element, bool collapsed);
 // Whether `element` itself is collapsed. Its layout frame does not tell: WinUI keeps the last one. False on failure.
 ACTIONUI_WINUI_API bool actionUIWinUIElementIsCollapsed(ActionUIWinUIObject *element);
+// Whether `element` is in a window and neither it nor anything it is in is collapsed. A minimized window is not looked
+// at (actionUIWinUIElementIsHostVisible), nor whether it is scrolled away or covered. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIElementIsShown(ActionUIWinUIObject *element);
 // Whether a control can be used (false: drawn disabled, no pointer or keyboard focus). Does nothing for an
 // element that is not a control (a text block, a panel); WinUI passes a control's state to the controls
 // in its content.
@@ -1363,6 +1368,10 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementUpdateLayout(ActionUIWinUIObject *el
 // collapsed).
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnSizeChanged(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
                                                           ActionUIWinUICallback destroyContext);
+// LayoutUpdated: anything in the window was laid out, also when something that `element` is in was collapsed or shown
+// again, which nothing else tells. It comes often: only read a state in the handler, and change nothing that is laid out.
+ACTIONUI_WINUI_API bool actionUIWinUIElementOnLayoutUpdated(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
+                                                            ActionUIWinUICallback destroyContext);
 // Loaded: `element` was added to the window (again: a tab or a page returning).
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnLoaded(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
                                                      ActionUIWinUICallback destroyContext);

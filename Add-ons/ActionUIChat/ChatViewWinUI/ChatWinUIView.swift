@@ -6,8 +6,8 @@
  the Chat element (Sources/Core/Chat+WinUI.swift) and other programs use it alike.
 
  So far it shows a conversation in one column: messages, thoughts, notices and errors, and one quiet line for each item of
- another kind. The composer is under it, unless the configuration says readOnly. Not yet: tool calls and permissions,
- pictures, a plan, find, and a chat between people.
+ another kind. The composer is under it, unless the configuration says readOnly. Between the
+ two an agent's request for a permission stands while it waits. Not yet: pictures, a plan, find, and a chat between people.
 
  The session starts when the object first shows in a window and stops when it leaves the window.
 
@@ -60,6 +60,12 @@ public final class ChatWinUIView {
     let store: ChatStore
     let transcript: ChatWinUITranscript
     let composer: ChatWinUIComposer?
+    /// The oldest permission request that waits, between the transcript and the composer.
+    private(set) var permission: ChatWinUIPermissionCard?
+    /// What is under the transcript.
+    private let foot: ChatWinUIColumn
+    private let context: ChatWinUIContext
+    private let callCoverage = ToolCallCoverage()
     private let root: ShimObject
     private let link: LinkOpener
 
@@ -70,7 +76,7 @@ public final class ChatWinUIView {
     }
 
     private enum Part: Hashable {
-        case items, generation, composer
+        case items, generation, permission, composer
     }
     private var marked: Set<Part> = []
     private var updatePending = false
@@ -92,14 +98,14 @@ public final class ChatWinUIView {
         let link = LinkOpener()
         self.link = link
         do throws(ChatWinUIFailure) {
-            transcript = try ChatWinUITranscript(look: ChatWinUIRowLook(configuration),
-                                                 context: ChatWinUIContext(log: log, openLink: { link.open($0) }))
+            context = ChatWinUIContext(log: log, openLink: { link.open($0) })
+            transcript = try ChatWinUITranscript(look: ChatWinUIRowLook(configuration), context: context)
+            foot = try ChatWinUIColumn()
             composer = configuration.readOnly ? nil : try ChatWinUIComposer(store: store, configuration: configuration)
             if let composer {
-                root = try ChatWinUIStack.make(transcript.object, foot: composer.object)
-            } else {
-                root = transcript.object
+                foot.append(composer.object)
             }
+            root = try ChatWinUIStack.make(transcript.object, foot: foot.object)
         } catch {
             log("Chat: \(error)", .error)
             return nil
@@ -108,6 +114,11 @@ public final class ChatWinUIView {
         if let composer {
             composer.parkFocus = { [weak transcript] in transcript?.takeFocus() }
             composer.isFocusParked = { [weak transcript] in transcript?.hasFocus ?? false }
+        }
+        transcript.onViewChanged = { [weak self] in
+            if let self, permission != nil {
+                mark(.permission)
+            }
         }
         root.onKeyPreview { [weak self] in self?.keyPressed($0) ?? false }
         root.on(actionUIWinUIElementOnLoaded) { [weak self] in
@@ -158,7 +169,7 @@ public final class ChatWinUIView {
         }
         if !isObserving {
             isObserving = true
-            marked = [.items, .generation, .composer]
+            marked = [.items, .generation, .permission, .composer]
             update()
         }
     }
@@ -196,9 +207,106 @@ public final class ChatWinUIView {
         if parts.contains(.items) {
             transcript.show(read(.items) { store.items })
         }
+        // Before the composer, which gives the keyboard back.
+        if parts.contains(.permission) {
+            showPermission()
+        }
         if let composer, parts.contains(.composer) {
             composer.show(read(.composer) { ChatWinUIComposer.State(store, configuration) })
         }
+    }
+
+    // MARK: - The permission card
+
+    private var askedNow: ChatWinUIPermissionCard.Asked? {
+        store.pendingPermissions.first.map { .init($0, askedCall) }
+    }
+
+    private var askedCall: ToolCallModel? {
+        guard let id = store.pendingPermissions.first?.toolCallID else {
+            return nil
+        }
+        for case .toolCall(let call) in store.items.reversed() where call.id == id {
+            return call
+        }
+        return nil
+    }
+
+    private func showPermission() {
+        let (asked, call, requests) = read(.permission) {
+            let waiting = Set(store.pendingPermissions.compactMap(\.toolCallID))
+            let requests = store.askedToolCalls.union(waiting).map {
+                ($0, ChatWinUIToolCard.Request(isAtLength: store.askedToolCalls.contains($0), isWaiting: waiting.contains($0)))
+            }
+            return (askedNow, askedCall, Dictionary(uniqueKeysWithValues: requests))
+        }
+        transcript.setRequests(requests)
+        guard let asked else {
+            removePermission()
+            return
+        }
+        if let permission, permission.asked.request.id == asked.request.id {
+            permission.update(asked)
+        } else {
+            // Another card for another request, so that the keyboard does not stay on an option.
+            removePermission()
+            addPermission(asked)
+        }
+        let showsDiff = configuration.surfaces.diffs != .hidden
+        var shown: ChatPermissionText.Call?
+        if let call, call.hasDetail(showsDiff: showsDiff) {
+            let place = transcript.place(ofCall: call.id)
+            shown = ChatPermissionText.Call(isOpen: place.isOpen, isWhole: callCoverage.isWhole(call, showsDiff: showsDiff),
+                                            isInView: place.isInView)
+        }
+        permission?.show(shown, limit: max(60, (actionUIWinUIElementLayoutFrame(object).height / 5).rounded()))
+    }
+
+    private func addPermission(_ asked: ChatWinUIPermissionCard.Asked) {
+        let card: ChatWinUIPermissionCard
+        do throws(ChatWinUIFailure) {
+            card = try ChatWinUIPermissionCard(asked, context: context)
+        } catch {
+            context.log("Chat: \(error)", .error)
+            return
+        }
+        card.onChange = { [weak self] in self?.mark(.permission) }
+        card.onShow = { [weak self] in
+            guard let self, let id = permission?.asked.request.toolCallID else {
+                return
+            }
+            // The button goes when all is in view, and the arrow keys scroll what it brought there.
+            permission?.keepFocus()
+            transcript.showCall(id)
+            mark(.permission)
+        }
+        card.onAnswer = { [weak self] option, asked in
+            // A change comes to the card on the next turn. The press was meant for what was on screen.
+            guard let self, askedNow == asked else {
+                return
+            }
+            store.respondToPermission(asked.request.id, optionID: option)
+        }
+        card.parkFocus = { [weak self] in self?.parkFocus() }
+        foot.insert(card.object, at: 0)
+        permission = card
+    }
+
+    private func removePermission() {
+        guard let permission else {
+            return
+        }
+        // Else WinUI gives the keyboard to the next control, which can be an option of the next request.
+        permission.keepFocus()
+        foot.remove(permission.object)
+        self.permission = nil
+    }
+
+    /// Takes the keyboard from a part that goes. The composer gets it when it can take text.
+    private func parkFocus() {
+        composer?.willParkFocus()
+        transcript.takeFocus()
+        mark(.composer)
     }
 
     /// Reads values of the store for one part, which is marked at their next change.

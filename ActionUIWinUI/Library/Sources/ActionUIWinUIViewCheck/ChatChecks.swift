@@ -244,10 +244,15 @@ private final class Partner: ChatTransport, @unchecked Sendable {
         say.yield(.connectionStateChanged(.connected))
     }
 
+    /// The answers to its requests for a permission.
+    @MainActor private(set) var answers: [String] = []
+
     /// It answers nothing by itself, and stops when it is told.
     func send(_ command: ChatCommand) async {
         if case .cancel = command {
             say.yield(.messageEnd(itemID: "answer", stopReason: "cancelled"))
+        } else if case .permissionResponse(let id, let option) = command {
+            await MainActor.run { answers.append("\(id): \(option ?? "none")") }
         }
     }
 
@@ -356,6 +361,11 @@ func checkChatComposer(_ checks: ViewChecks) async {
     composer.compositionStarted()
     checks.check(!press(VK_RETURN) && composer.text == "Composed", "Return is the input method's")
     checks.check(actionUIWinUIAutomationInvoke(composer.sendButton.pointer), "Send is clicked")
+    var hasLeft = false
+    await checks.wait("the field gives the keyboard away") {
+        hasLeft = hasLeft || view.transcript.hasFocus
+        return hasLeft
+    }
     await checks.wait("the text is finished, then sent") { !composer.isComposing && composer.text.isEmpty }
     await checks.wait("once") { view.transcript.rows.filter { $0.card?.markdown.shownText == "Composed" }.count == 1 }
     await checks.wait("and the field has the keyboard again") { actionUIWinUIElementHasFocus(composer.field.pointer) }
@@ -493,4 +503,113 @@ func checkChatToolCalls(_ checks: ViewChecks) async {
     focusLink()
     transcript.show(before)
     checks.check(transcript.hasFocus, "and in the transcript when the card goes")
+}
+
+/// The window of the checks is behind the others, so they say themselves whether it is the active one.
+@MainActor
+private enum CheckedWindow {
+    static var isActive = true
+    static var isPressed = false
+}
+
+@MainActor
+func checkChatPermission(_ checks: ViewChecks) async {
+    typealias Card = ChatWinUIPermissionCard
+    CheckedWindow.isActive = true
+    let ofWindow = Card.isWindowActive
+    Card.isWindowActive = { _ in CheckedWindow.isActive }
+    CheckedWindow.isPressed = false
+    let ofPointer = Card.isPressed
+    Card.isPressed = { _ in CheckedWindow.isPressed }
+    defer { (Card.isWindowActive, Card.isPressed) = (ofWindow, ofPointer) }
+
+    ChatTransportRegistry.shared.register("view-check") { _, _ in Partner() }
+    let host = Host(conversation(4), config: ["protocol": "view-check"])
+    Partner.current = nil
+    guard let view = makeView(checks, host), let composer = view.composer else { return }
+    await checks.show(view.object, width: 420, height: 480)
+    await checks.wait("it is connected") { Partner.current != nil && actionUIWinUIElementIsEnabled(composer.field.pointer) }
+    guard let partner = Partner.current else { return }
+    checks.check(actionUIWinUIElementFocus(composer.field.pointer), "the field has the keyboard")
+
+    let options: [PermissionRequest.Option] = [.init(id: "yes", name: "Allow", kind: .allowOnce), .init(id: "no", name: "Reject", kind: .rejectOnce)]
+    let long = (1...60).map { "Line \($0) of it" }.joined(separator: "\n\n")
+    partner.say.yield(.toolCall(call(.pending, text: long)))
+    partner.say.yield(.permissionRequest(PermissionRequest(id: "first", toolCallID: "call", title: "May I edit the notes?", options: options)))
+    await checks.wait("the card comes") { view.permission?.options.count == 2 }
+    guard let card = view.permission else { return }
+    checks.check(!card.isSettled, "it cannot be answered at once")
+    checks.check(actionUIWinUIAutomationInvoke(card.options[0].pointer), "a click on Allow")
+    await checks.pause(200)
+    checks.check(partner.answers.isEmpty && view.permission === card, "does nothing yet")
+    checks.check(view.transcript.rows.last { $0.toolCard != nil }?.toolCard?.isOpen == true, "what it would allow is unfolded")
+    await checks.wait("a part of it is out of view, and the card says so") {
+        !actionUIWinUIElementIsCollapsed(card.noticeLabel.pointer) && !actionUIWinUIElementIsCollapsed(card.showButton.pointer)
+    }
+    await checks.render(view.object, "chat-permission")
+    checks.check(!card.options.contains { actionUIWinUIElementHasFocus($0.pointer) }, "the keyboard is on no option")
+    await checks.wait("then it can be answered") { card.isSettled }
+
+    // A host that adds its views again: the card leaves the window and comes back in the same turn.
+    checks.putBack(view.object)
+    await checks.wait("a card put back waits again") { !card.isSettled }
+    await checks.wait("and settles") { card.isSettled }
+
+    // The host hides the chat, and shows it again.
+    _ = actionUIWinUIElementSetCollapsed(view.object, true)
+    await checks.wait("a hidden card cannot be answered") { !card.isSettled }
+    await checks.pause(Card.settling + 200)
+    checks.check(!card.isSettled, "however long it is hidden")
+    _ = actionUIWinUIElementSetCollapsed(view.object, false)
+    await checks.pause(200)
+    checks.check(!card.isSettled, "and it waits again when it is back")
+    await checks.wait("then it settles") { card.isSettled }
+
+    // An option is held down from the wait on.
+    CheckedWindow.isPressed = true
+    partner.say.yield(.toolCallUpdate(ToolCallUpdate(id: "call", contentText: "A third text")))
+    await checks.wait("a change begins the wait") { !card.isSettled }
+    await checks.pause(Card.settling * 2)
+    checks.check(!card.isSettled, "it does not end while an option is held down")
+    CheckedWindow.isPressed = false
+    await checks.wait("but after that") { card.isSettled }
+
+    // A change of the call, or another window: the wait begins again.
+    partner.say.yield(.toolCallUpdate(ToolCallUpdate(id: "call", contentText: "Another text")))
+    await checks.wait("a change of the call begins the wait anew") { !card.isSettled }
+    await checks.wait("all of it is in view now") { actionUIWinUIElementIsCollapsed(card.showButton.pointer) }
+    await checks.wait("and it settles again") { card.isSettled }
+    CheckedWindow.isActive = false
+    _ = actionUIWinUIAutomationInvoke(card.options[0].pointer)
+    await checks.pause(100)
+    checks.check(partner.answers.isEmpty, "nothing is answered from behind another window")
+    CheckedWindow.isActive = true
+
+    // The next request has a card of its own, that has to settle too.
+    partner.say.yield(.permissionRequest(PermissionRequest(id: "second", toolCallID: nil, title: "And this?", options: [])))
+    await checks.pause(100)
+    checks.check(view.permission === card, "the oldest one is asked first")
+    // As with the Tab key: a click gives an option no keyboard.
+    _ = actionUIWinUIElementSetFocusOnClick(card.options[1].pointer, true)
+    checks.check(actionUIWinUIElementFocus(card.options[1].pointer), "the keyboard is on Reject")
+    checks.check(actionUIWinUIAutomationInvoke(card.options[1].pointer), "which is clicked")
+    await checks.wait("it is answered") { partner.answers == ["first: no"] }
+    await checks.wait("the next one comes") { view.permission.map { $0 !== card } ?? false }
+    guard let next = view.permission else { return }
+    checks.check(!next.isSettled && next.options.count == 1, "with a wait of its own and a way out")
+    checks.check(!actionUIWinUIElementHasFocus(next.options[0].pointer), "and without the keyboard")
+    await checks.render(view.object, "chat-permission-dismiss")
+    await checks.wait("it settles") { next.isSettled }
+    checks.check(actionUIWinUIAutomationInvoke(next.options[0].pointer), "Dismiss is clicked")
+    await checks.wait("no card is left") { view.permission == nil && partner.answers.count == 2 }
+    await checks.wait("the field has the keyboard again") { actionUIWinUIElementHasFocus(composer.field.pointer) }
+
+    // Many options.
+    let many = (1...30).map { PermissionRequest.Option(id: "\($0)", name: "The option number \($0)", kind: .rejectOnce) }
+    partner.say.yield(.permissionRequest(PermissionRequest(id: "third", toolCallID: nil, title: long, options: many)))
+    await checks.wait("a long question and many options are cut") { view.permission?.question.isCut == true && view.permission?.choices.isCut == true }
+    await checks.pause(100)
+    await checks.render(view.object, "chat-permission-long")
+    let frame = view.permission.map { actionUIWinUIElementLayoutFrame($0.object.pointer) }
+    checks.check((frame?.height ?? 1000) < 300, "the card leaves room for the conversation: \(frame?.height ?? 0)")
 }

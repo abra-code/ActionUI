@@ -211,6 +211,16 @@ bool actionUIWinUIElementIsInWindow(ActionUIWinUIObject *element) {
     return inWindow;
 }
 
+bool actionUIWinUIElementOnLayoutUpdated(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
+                                         ActionUIWinUICallback destroyContext) {
+    return registerHandler("element on layout updated", handler, context, destroyContext,
+                           [&](std::shared_ptr<EventHandler> const &holder) {
+                               objectAs<mux::FrameworkElement>(element, L"FrameworkElement").LayoutUpdated([holder](auto &&, auto &&) {
+                                   holder->fire();
+                               });
+                           });
+}
+
 bool actionUIWinUIElementOnSizeChanged(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
                                        ActionUIWinUICallback destroyContext) {
     return registerHandler("element on size changed", handler, context, destroyContext,

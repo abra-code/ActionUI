@@ -262,7 +262,9 @@ final class ChatWinUIComposer {
             return
         }
         sendsWhenComposed = true
-        if !actionUIWinUIElementFocus(sendButton.pointer) {
+        // Not to the button: it takes no keyboard this way, as a click gives it none.
+        parkFocus()
+        if actionUIWinUIElementHasFocus(field.pointer) {
             compositionEnded()
         }
     }
@@ -292,6 +294,11 @@ final class ChatWinUIComposer {
 
     private static func isBlank(_ text: String) -> Bool {
         text.allSatisfy(\.isWhitespace)
+    }
+
+    /// The keyboard goes from the permission card to where `parkFocus` puts it, and comes back to the field after.
+    func willParkFocus() {
+        expectsFocus = true
     }
 
     // MARK: - Showing

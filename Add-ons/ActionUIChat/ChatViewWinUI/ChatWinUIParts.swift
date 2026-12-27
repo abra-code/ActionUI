@@ -90,6 +90,15 @@ extension ShimObject {
     }
 }
 
+extension ShimObject {
+    /// Runs `action` when the window that the object is in now becomes the active one or stops being it, and at changes of its
+    /// size. Gives the token for actionUIWinUIXamlRootChangedRemove, 0 for none.
+    @MainActor
+    func watchWindow(_ action: @escaping @MainActor () -> Void) -> UInt64 {
+        actionUIWinUIXamlRootChangedAdd(pointer, fireEvent, Unmanaged.passRetained(EventBox(action)).toOpaque(), releaseEvent)
+    }
+}
+
 /// Runs `action` on the next turn of the main queue, which WinUI's thread runs.
 @MainActor
 func onNextTurn(_ action: @escaping @MainActor () -> Void) {

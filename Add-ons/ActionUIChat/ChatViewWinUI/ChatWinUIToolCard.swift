@@ -98,11 +98,11 @@ final class ChatWinUIToolCard {
         guard disclosure.isOpen else {
             return
         }
-        switch new.status {
-        case .pending, .inProgress:
-            // An output can grow in many small steps.
+        // An output can grow in many small steps. What waits for an answer is never older on screen than the wait of the
+        // permission card, which begins anew with each change.
+        if !request.isWaiting, new.status == .pending || new.status == .inProgress {
             pace.run { [weak self] in self?.showDetails() }
-        case .completed, .failed:
+        } else {
             pace.cancel()
             showDetails()
         }

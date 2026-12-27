@@ -261,6 +261,15 @@ bool actionUIWinUIButtonSetTitle(ActionUIWinUIObject *button, const char *title)
     });
 }
 
+bool actionUIWinUIButtonIsPressed(ActionUIWinUIObject *button) {
+    bool pressed = false;
+    bool read = guarded("button is pressed", [&]() {
+        pressed = objectAs<muxc::Primitives::ButtonBase>(button, L"ButtonBase").IsPressed();
+        return true;
+    });
+    return read && pressed;
+}
+
 bool actionUIWinUIButtonSetContentFills(ActionUIWinUIObject *button, bool fills) {
     return guarded("button set content fills", [&]() {
         objectAs<muxc::Primitives::ButtonBase>(button, L"ButtonBase")
