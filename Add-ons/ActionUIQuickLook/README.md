@@ -58,6 +58,13 @@ alongside ActionUI:
 SPM builds ActionUI once and the host links it; this product only references ActionUI's symbols,
 so the add-on never embeds ActionUI. See `Add-ons/ActionUIAddOnTestApp` for a host that links it.
 
+## FilePreviews: how a file is shown
+
+The package has a second product, `FilePreviews`: plain Swift without ActionUI, for macOS, Linux and Windows. It says what a
+preview of a file shows (a picture, sound or video, a page, Markdown, a table, text, or none of these and why), and returns
+the text or the table that it has read. It reads only regular files, and never more than a limit. `actionui-mcp` uses it for
+its file windows. Its tests run with `swift test --filter FilePreviewsTests` in this folder.
+
 ## Standalone static-library build (optional)
 
 `project.yml` builds the add-on as a standalone static library with [xcodegen](https://github.com/yonaskolb/XcodeGen),

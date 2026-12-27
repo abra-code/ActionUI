@@ -4,15 +4,14 @@
 // Licensed under the PolyForm Small Business License 1.0.0
 // https://polyformproject.org/licenses/small-business/1.0.0
 
-// FileViewing+Windows.swift - FileViewing's file reads on Windows: a regular file's size and bytes, never a
-// folder, a device or a pipe (whose read would block), checked again on the open handle, as on POSIX.
+// RegularFile+Windows.swift - the size and the bytes of a regular file on Windows: never a folder, a device or a pipe
+// (whose read would block), checked again on the open handle, as on POSIX.
 
 #if os(Windows)
 
-import FoundationEssentials
 import WinSDK
 
-extension FileViewing {
+extension RegularFile {
     /// SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION (WinBase.h; the second is a macro Swift does not
     /// import): a named pipe's server that the path reaches ("//./pipe/name" passes the absolute-path check)
     /// may learn who connects through this open but cannot act as this user. Ignored for a file on a disk.
@@ -40,7 +39,7 @@ extension FileViewing {
     }
 
     /// The size of the regular file at `path`, following links; nil for anything else.
-    static func regularFileSize(_ path: String) -> Int? {
+    public static func size(_ path: String) -> Int? {
         guard let handle = openForReading(path) else { return nil }
         defer { CloseHandle(handle) }
         return regularSize(handle)
@@ -49,7 +48,7 @@ extension FileViewing {
     /// The bytes of the regular file at `path` when it is at most `limit` bytes long, else nil. The size
     /// checked before may be stale, so this checks the opened file again and stops once it has more than
     /// `limit` bytes.
-    static func readBytes(_ path: String, limit: Int) -> [UInt8]? {
+    public static func bytes(_ path: String, limit: Int) -> [UInt8]? {
         guard let handle = openForReading(path) else { return nil }
         defer { CloseHandle(handle) }
         guard let size = regularSize(handle) else { return nil }

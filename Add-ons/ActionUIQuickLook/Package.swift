@@ -8,8 +8,25 @@
 // against, do not link" relationship the standalone xcodegen project expresses with
 // link: false. The host links this product + ActionUI and calls ActionUIQuickLook.register().
 
+// The product FilePreviews says how a file is shown. It is plain Swift without ActionUI, for the element where the system
+// has no Quick Look, and for actionui-mcp. Linux and Windows have only that product yet.
+
 import PackageDescription
 
+let filePreviews: [Target] = [
+    .target(name: "FilePreviews", path: "FilePreviews"),
+    .testTarget(name: "FilePreviewsTests", dependencies: ["FilePreviews"], path: "Tests"),
+]
+
+#if os(Linux) || os(Windows)
+let package = Package(
+    name: "ActionUIQuickLook",
+    products: [
+        .library(name: "FilePreviews", targets: ["FilePreviews"]),
+    ],
+    targets: filePreviews
+)
+#else
 let package = Package(
     name: "ActionUIQuickLook",
     platforms: [
@@ -22,6 +39,7 @@ let package = Package(
         // Resource-only docs product, mirroring core ActionUIDocumentation. A client that links
         // this gets the add-on's schema doc + insert template copied into its bundle.
         .library(name: "ActionUIQuickLookDocumentation", targets: ["ActionUIQuickLookDocumentation"]),
+        .library(name: "FilePreviews", targets: ["FilePreviews"]),
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
@@ -46,5 +64,6 @@ let package = Package(
                 .copy("Elements"),
             ]
         ),
-    ]
+    ] + filePreviews
 )
+#endif
