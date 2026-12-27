@@ -31,6 +31,8 @@ on:
       - '!.github/workflows/windows.yml'
       - '!.github/workflows/linux.yml'
       - '!.github/workflows/release.yml'
+      # release.yml's scripts
+      - '!.github/scripts/**'
       - '!Scripts/ci-windows.py'
       - '!Scripts/prepare-windows-symbols.py'
       - '!Scripts/ci-linux.sh'
@@ -53,6 +55,8 @@ on:
       - '!.github/workflows/windows.yml'
       - '!.github/workflows/linux.yml'
       - '!.github/workflows/release.yml'
+      # release.yml's scripts
+      - '!.github/scripts/**'
       - '!Scripts/ci-windows.py'
       - '!Scripts/prepare-windows-symbols.py'
       - '!Scripts/ci-linux.sh'
