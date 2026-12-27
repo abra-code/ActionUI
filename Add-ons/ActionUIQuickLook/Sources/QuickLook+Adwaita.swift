@@ -48,6 +48,9 @@ struct QuickLook: ActionUIAdwaitaElement {
         }
     }
 
+    /// Tests replace it.
+    static var webViewNeeds: () -> String? = { RenderNode.webViewNeeds }
+
     private static func named(_ value: Any?) -> String? {
         (value as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
@@ -66,8 +69,12 @@ struct QuickLook: ActionUIAdwaitaElement {
     private static func show(_ path: String?, in view: QuickLookView, _ node: RenderNode) {
         // Asked once for each file, as each question may log a refusal.
         let readable = path.flatMap { node.readsLocalFile($0) ? $0 : nil }
-        var content = readable.flatMap {
-            QuickLookContent(path: $0, showsMarkdown: ActionUIRegistry.shared.isRegistered("RichText"))
+        let preview = readable.flatMap(QuickLookContent.preview)
+        // Without WebKitGTK a page or a PDF is a file like any other, with what is missing named.
+        let lacks = preview.map(QuickLookContent.isInWebView) == true ? webViewNeeds() : nil
+        var content: QuickLookContent?
+        if let readable, let preview, lacks == nil {
+            content = QuickLookContent(preview, path: readable, showsMarkdown: ActionUIRegistry.shared.isRegistered("RichText"))
         }
         do {
             try node.showContent(content?.description, rows: content?.rows, file: content?.file, in: view.content)
@@ -80,7 +87,7 @@ struct QuickLook: ActionUIAdwaitaElement {
         // A source that may not be read looks as one that is not there.
         let information = content == nil ? FileInformation(path: readable) : nil
         view.showName(name, opens: content != nil || information != nil ? readable : nil)
-        view.showInformation(information, name: content == nil ? name : nil)
+        view.showInformation(information, name: content == nil ? name : nil, note: lacks)
     }
 }
 
@@ -135,6 +142,7 @@ final class QuickLookView {
     let icon: Widget
     let name: Widget
     let detail: Widget
+    let note: Widget
     let button: Widget
     private let separator: Widget
 
@@ -185,7 +193,9 @@ final class QuickLookView {
         gtk_widget_add_css_class(name, "heading")
         detail = gtk_label_new(nil)
         gtk_widget_add_css_class(detail, "dim-label")
-        for label in [name, detail] {
+        note = gtk_label_new(nil)
+        gtk_widget_add_css_class(note, "dim-label")
+        for label in [name, detail, note] {
             gtk_label_set_wrap(OpaquePointer(label), 1)
             gtk_label_set_wrap_mode(OpaquePointer(label), PANGO_WRAP_WORD_CHAR)
             gtk_label_set_justify(OpaquePointer(label), GTK_JUSTIFY_CENTER)
@@ -193,7 +203,7 @@ final class QuickLookView {
         button = gtk_button_new_with_label("Open")
         gtk_widget_set_halign(button, GTK_ALIGN_CENTER)
         gtk_widget_set_margin_top(button, 6)
-        Self.append([icon, name, detail, button], to: information)
+        Self.append([icon, name, detail, button, note], to: information)
 
         Self.append([header, separator, Widget(content), information], to: widget)
         for hidden in [header, separator, information] {
@@ -253,8 +263,9 @@ final class QuickLookView {
         gtk_widget_set_visible(Widget(content), shows ? 1 : 0)
     }
 
-    /// Shows what is known about the file `text`, or that it cannot be read; without a name nothing.
-    func showInformation(_ file: FileInformation?, name text: String?) {
+    /// Shows what is known about the file `text`, or that it cannot be read; without a name nothing. `note`: why there is no
+    /// preview, when the user can change that.
+    func showInformation(_ file: FileInformation?, name text: String?, note: String?) {
         gtk_widget_set_visible(information, text == nil ? 0 : 1)
         guard let text else {
             return
@@ -262,6 +273,8 @@ final class QuickLookView {
         gtk_label_set_text(OpaquePointer(name), file == nil ? "Cannot read \(text)" : text)
         gtk_label_set_text(OpaquePointer(detail), [file?.kind, file?.size].compactMap { $0 }.joined(separator: " - "))
         gtk_widget_set_visible(detail, file == nil ? 0 : 1)
+        gtk_label_set_text(OpaquePointer(self.note), note ?? "")
+        gtk_widget_set_visible(self.note, note == nil ? 0 : 1)
         gtk_widget_set_visible(icon, file?.icon == nil ? 0 : 1)
         if let icon = file?.icon?.icon {
             gtk_image_set_from_gicon(OpaquePointer(self.icon), icon)

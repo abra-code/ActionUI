@@ -28,7 +28,7 @@ extension RenderNode {
     ///   - file: the path of the one file that a WebView at the root shows. The element has asked `readsLocalFile` about it.
     ///     Content that may read a file may not always open it in a WebView, and for this one the policy is asked again
     ///     about the read. Every other address in the WebView is judged as usual. In less-trusted content the
-    ///     WebView runs no scripts.
+    ///     WebView runs no scripts of a page.
     /// - Throws: ActionUIError for a description that is no element. The widget then shows nothing.
     public func showContent(_ description: [String: Any]?, rows: [[String]]? = nil, file: String? = nil,
                             in widget: OpaquePointer) throws {
@@ -46,6 +46,12 @@ extension RenderNode {
             throw error
         }
         syncContainerChildren(self, container, [element])
+    }
+
+    /// What a WebView lacks to show a page on this computer, as a sentence for the user; nil when it lacks nothing. For an
+    /// element that has something else to show then. The first call loads WebKitGTK.
+    public static var webViewNeeds: String? {
+        WebKitLibrary.shared == nil ? "WebView needs WebKitGTK (package \(WebKitLibrary.packageName))" : nil
     }
 
     /// The id the window keeps this node's content by.

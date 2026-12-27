@@ -45,24 +45,24 @@ extension RegularFile {
         return regularSize(handle)
     }
 
-    /// The bytes of the regular file at `path` when it is at most `limit` bytes long, else nil. The size
-    /// checked before may be stale, so this checks the opened file again and stops once it has more than
-    /// `limit` bytes.
-    public static func bytes(_ path: String, limit: Int) -> [UInt8]? {
+    /// The first `count` bytes of the regular file at `path`, fewer when it is shorter; nil when it cannot be read. The
+    /// size checked before may be stale, so this checks the opened file again and never reads more than `count` bytes.
+    static func beginning(_ path: String, count: Int) -> [UInt8]? {
         guard let handle = openForReading(path) else { return nil }
         defer { CloseHandle(handle) }
         guard let size = regularSize(handle) else { return nil }
         var bytes: [UInt8] = []
-        bytes.reserveCapacity(min(max(size, 0), limit) + 1)
-        var chunk = [UInt8](repeating: 0, count: 64 * 1024)
-        while bytes.count <= limit {
-            var count: DWORD = 0
-            let read = chunk.withUnsafeMutableBytes { ReadFile(handle, $0.baseAddress, DWORD($0.count), &count, nil) }
+        bytes.reserveCapacity(min(max(size, 0), count))
+        var chunk = [UInt8](repeating: 0, count: min(64 * 1024, count))
+        while bytes.count < count {
+            let wanted = min(chunk.count, count - bytes.count)
+            var got: DWORD = 0
+            let read = chunk.withUnsafeMutableBytes { ReadFile(handle, $0.baseAddress, DWORD(wanted), &got, nil) }
             guard read else { return nil }
-            if count == 0 { break }
-            bytes.append(contentsOf: chunk[..<Int(count)])
+            if got == 0 { break }
+            bytes.append(contentsOf: chunk[..<Int(got)])
         }
-        return bytes.count <= limit ? bytes : nil
+        return bytes
     }
 }
 

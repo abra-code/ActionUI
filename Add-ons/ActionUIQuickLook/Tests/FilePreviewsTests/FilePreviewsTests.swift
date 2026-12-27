@@ -88,6 +88,23 @@ private func preview(_ path: String) -> FilePreview? {
     #endif
 }
 
+@Test func aPDFBeginsLikeOne() throws {
+    let dir = try folder()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let real = try write(Array("%PDF-1.7\n".utf8) + [0, 0xE9], "real.PDF", in: dir)
+    let page = try write("<script></script>", "page.pdf", in: dir)
+    #if os(Linux) || os(Windows)
+    #expect(preview(real) == .pdf)
+    #expect(preview(page) == .text("<script></script>"))
+    #expect(preview(try write("", "empty.pdf", in: dir)) == .text(""))
+    #else
+    #expect(preview(real) == .other(.drawnBySystem) && preview(page) == .other(.drawnBySystem))
+    #endif
+    #expect(RegularFile.beginning(real, count: 4) == Array("%PDF".utf8))
+    #expect(RegularFile.beginning(real, count: 100)?.count == 11, "the whole file")
+    #expect(RegularFile.beginning(dir.path, count: 4) == nil)
+}
+
 @Test func onlyARegularFileHasAPreview() throws {
     let dir = try folder()
     defer { try? FileManager.default.removeItem(at: dir) }
@@ -118,6 +135,8 @@ private func preview(_ path: String) -> FilePreview? {
     let text = try write("12345", "five.txt", in: dir)
     #expect(RegularFile.text(text, limit: 5) == "12345")
     #expect(RegularFile.text(text, limit: 4) == nil, "a file that grew past the limit since its size was checked")
+    #expect(RegularFile.bytes(text, limit: .max)?.count == 5, "no limit")
+    #expect(RegularFile.bytes(text, limit: -1) == nil)
     #if !os(Windows)
     // Windows has no mkfifo.
     let pipe = dir.appendingPathComponent("pipe.txt").path

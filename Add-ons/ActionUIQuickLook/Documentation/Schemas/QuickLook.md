@@ -22,8 +22,8 @@ JSON schema and usage documentation for `QuickLook` (ActionUIQuickLook add-on).
 //   iOS / visionOS - QLPreviewController (UIViewControllerRepresentable, inline child).
 //   tvOS / watchOS - a graceful "not available" label.
 //  Linux          - ActionUI's own elements, as there is no Quick Look: Image (pictures), VideoPlayer (sound and video),
-//                   WebView (HTML), RichText (Markdown, when the app has that add-on, else its text), Table (CSV and
-//                   TSV), TextEditor (other text). Any other file, PDF too, has its icon, name, kind and size, with a
+//                   WebView (HTML, PDF), RichText (Markdown, when the app has that add-on, else its text), Table (CSV and
+//                   TSV), TextEditor (other text). Any other file has its icon, name, kind and size, with a
 //                   button that opens it in its own app.
 // Quick Look previews local files only, so there is no remote "url" property - just "filePath" / the value.
 //

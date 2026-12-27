@@ -165,7 +165,9 @@ extension WebView: ActionUIAdwaitaRenderer {
             webKit.setFullscreenEnabled(webKit.settings(view), 0)
             // A local page can load every local file as a picture or a script, and a script can tell a server which
             // of them there are. So the one file that less-trusted content may show here (showContent) runs none.
-            if node.model.shownFile != nil {
+            // But for a PDF, WebKit's viewer is a script itself, and it runs none of the document's. The type of a
+            // local file comes from its name, so a page named ".pdf" is not shown as a page.
+            if let file = node.model.shownFile, !file.lowercased().hasSuffix(".pdf") {
                 webKit.setJavaScriptEnabled(webKit.settings(view), 0)
             }
         }

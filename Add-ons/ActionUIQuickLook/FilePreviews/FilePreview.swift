@@ -20,6 +20,9 @@ public enum FilePreview: Equatable, Sendable {
     case media
     /// A page or a drawing that a web view draws with its relative images and style sheets.
     case web
+    /// A PDF document, for a web view with a PDF viewer. Not on Apple platforms, where Quick Look draws it
+    /// (`other(.drawnBySystem)`).
+    case pdf
     case markdown(String)
     /// A CSV or TSV file. The first record names the columns.
     case table(columns: [String], rows: [[String]])
@@ -43,6 +46,8 @@ public enum FilePreview: Equatable, Sendable {
     static let markdownExtensions: Set<String> = ["md", "markdown", "mdown", "mkd", "mkdn", "mdwn"]
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "tif", "tiff", "bmp", "webp", "ico", "heic", "heif"]
     static let webExtensions: Set<String> = ["html", "htm", "xhtml", "svg"]
+    /// "%PDF-", with which a PDF file begins.
+    private static let pdfMark = Array("%PDF-".utf8)
     static let delimiters: [String: UInt8] = ["csv": UInt8(ascii: ","), "tsv": UInt8(ascii: "\t"), "tab": UInt8(ascii: "\t")]
     #if os(Linux) || os(Windows)
     static let mediaExtensions: Set<String> = ["mp4", "m4v", "mov", "mp3", "m4a", "wav", "aac", "aiff", "aif", "flac",
@@ -68,6 +73,9 @@ public enum FilePreview: Equatable, Sendable {
             self = .web
         } else if Self.extensionsDrawnBySystem.contains(ext) {
             self = .other(.drawnBySystem)
+        } else if ext == "pdf", RegularFile.beginning(path, count: Self.pdfMark.count) == Self.pdfMark {
+            // Another file of that name is what its content says.
+            self = .pdf
         } else {
             self = Self.text(path, ext: ext, size: size, maxTableRows: maxTableRows)
         }

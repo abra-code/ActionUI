@@ -61,9 +61,13 @@ final class QuickLookGtkTests: XCTestCase {
         try file(name, Array(text.utf8))
     }
 
+    private func content(_ path: String, showsMarkdown: Bool = true) -> QuickLookContent? {
+        QuickLookContent.preview(path).flatMap { QuickLookContent($0, path: path, showsMarkdown: showsMarkdown) }
+    }
+
     func testEachTypeOfFileGetsItsElement() throws {
         func type(_ path: String, showsMarkdown: Bool = true) -> String? {
-            QuickLookContent(path: path, showsMarkdown: showsMarkdown)?.description["type"] as? String
+            content(path, showsMarkdown: showsMarkdown)?.description["type"] as? String
         }
         XCTAssertEqual(type(try file("a.png", "x")), "Image")
         XCTAssertEqual(type(try file("a.mp4", "x")), "VideoPlayer")
@@ -73,10 +77,13 @@ final class QuickLookGtkTests: XCTestCase {
         let markdown = try file("a.md", "# A")
         XCTAssertEqual(type(markdown), "ScrollView")
         XCTAssertEqual(type(markdown, showsMarkdown: false), "TextEditor", "without the add-on that draws it")
-        let page = try XCTUnwrap(QuickLookContent(path: try file("a b.html", "<p>"), showsMarkdown: true))
+        let page = try XCTUnwrap(content(try file("a b.html", "<p>")))
         XCTAssertEqual(page.description["type"] as? String, "WebView")
         XCTAssertEqual(page.file, folder.appendingPathComponent("a b.html").path)
-        let table = try XCTUnwrap(QuickLookContent(path: try file("a.csv", "x,y\n1,2\n"), showsMarkdown: true))
+        let document = try XCTUnwrap(content(try file("a.pdf", "%PDF-1.4")))
+        XCTAssertEqual(document.description["type"] as? String, "WebView")
+        XCTAssertEqual(document.file, folder.appendingPathComponent("a.pdf").path)
+        let table = try XCTUnwrap(content(try file("a.csv", "x,y\n1,2\n")))
         XCTAssertEqual(table.description["type"] as? String, "Table")
         XCTAssertEqual(table.rows, [["1", "2"]])
     }
@@ -123,13 +130,19 @@ final class QuickLookGtkTests: XCTestCase {
         let text = try file("text.txt", "hello")
         let table = try file("table.csv", "x,y\n1,2\n")
         let binary = try file("data.bin", [0, 1, 2, 3])
+        let pdf = try file("report.pdf", "%PDF-1.4")
         let missing = folder.appendingPathComponent("missing.txt").path
         var fired = 0
         var opened: [String] = []
         ActionUIModel.shared.registerActionHandler(for: "changed") { _, _, _, _, _ in fired += 1 }
         let open = QuickLookView.open
         QuickLookView.open = { path, _ in opened.append(path) }
-        defer { QuickLookView.open = open }
+        let webViewNeeds = QuickLook.webViewNeeds
+        QuickLook.webViewNeeds = { "needs a package" }
+        defer {
+            QuickLookView.open = open
+            QuickLook.webViewNeeds = webViewNeeds
+        }
         func show(_ value: String) {
             ActionUIModel.shared.setElementValue(windowUUID: windowUUID, viewID: 1, value: value)
         }
@@ -170,11 +183,19 @@ final class QuickLookGtkTests: XCTestCase {
                 XCTAssertTrue(isVisible(view?.header) && isVisible(view?.headerButton))
                 XCTAssertTrue(isVisible(view?.information))
                 XCTAssertFalse(isVisible(view?.button), "one button to open the file")
+                XCTAssertFalse(isVisible(view?.note))
+                show(pdf)
+            },
+            { [self] in
+                XCTAssertEqual(self.text(view?.name), "report.pdf")
+                XCTAssertTrue(isVisible(view?.icon) && isVisible(view?.headerButton))
+                XCTAssertTrue(isVisible(view?.note))
+                XCTAssertEqual(self.text(view?.note), "needs a package")
                 show(missing)
             },
             { [self] in
                 XCTAssertEqual(self.text(view?.name), "Cannot read missing.txt")
-                XCTAssertFalse(isVisible(view?.button) || isVisible(view?.icon) || isVisible(view?.detail))
+                XCTAssertFalse(isVisible(view?.button) || isVisible(view?.icon) || isVisible(view?.detail) || isVisible(view?.note))
                 XCTAssertTrue(isVisible(view?.header))
                 XCTAssertEqual(self.text(view?.title), "missing.txt")
                 XCTAssertFalse(isVisible(view?.headerButton), "there is nothing to open")
@@ -185,7 +206,7 @@ final class QuickLookGtkTests: XCTestCase {
                 XCTAssertFalse(isVisible(view?.information))
                 XCTAssertEqual(self.text(view?.title), "text.txt")
                 XCTAssertTrue(isVisible(view?.headerButton))
-                XCTAssertEqual(fired, 5)
+                XCTAssertEqual(fired, 6)
             },
         ]
 

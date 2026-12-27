@@ -24,6 +24,15 @@ public enum RegularFile {
         return text.utf8.elementsEqual(bytes) ? text : nil
     }
 
+    /// The bytes of the regular file at `path` when it is at most `limit` bytes long, else nil.
+    public static func bytes(_ path: String, limit: Int) -> [UInt8]? {
+        // One byte more tells a longer file; none when no file can be longer, and nothing below 0.
+        guard limit >= 0, let bytes = beginning(path, count: limit == .max ? limit : limit + 1), bytes.count <= limit else {
+            return nil
+        }
+        return bytes
+    }
+
     #if !os(Windows)
     /// The size of the regular file at `path`, following links; nil for anything else (a folder,
     /// a device or a pipe, which would block a read).
@@ -34,11 +43,11 @@ public enum RegularFile {
         return Int(information.st_size)
     }
 
-    /// The bytes of the regular file at `path` when it is at most `limit` bytes long, else nil.
+    /// The first `count` bytes of the regular file at `path`, fewer when it is shorter; nil when it cannot be read.
     /// The size checked before may be stale: the file can have grown or been replaced since. So
-    /// this stops reading once it has more than `limit` bytes, and opens without blocking and checks again that it
+    /// this never reads more than `count` bytes, and opens without blocking and checks again that it
     /// opened a regular file, so a pipe put in its place is not waited on.
-    public static func bytes(_ path: String, limit: Int) -> [UInt8]? {
+    static func beginning(_ path: String, count: Int) -> [UInt8]? {
         guard !path.utf8.contains(0) else { return nil }
         let descriptor = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else { return nil }
@@ -46,16 +55,17 @@ public enum RegularFile {
         var information = stat()
         guard fstat(descriptor, &information) == 0, information.st_mode & S_IFMT == S_IFREG else { return nil }
         var bytes: [UInt8] = []
-        bytes.reserveCapacity(min(max(Int(information.st_size), 0), limit) + 1)
-        var chunk = [UInt8](repeating: 0, count: 64 * 1024)
-        while bytes.count <= limit {
-            let count = chunk.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
-            if count < 0 && errno == EINTR { continue }
-            guard count >= 0 else { return nil }
-            if count == 0 { break }
-            bytes.append(contentsOf: chunk[..<count])
+        bytes.reserveCapacity(min(max(Int(information.st_size), 0), count))
+        var chunk = [UInt8](repeating: 0, count: min(64 * 1024, count))
+        while bytes.count < count {
+            let wanted = min(chunk.count, count - bytes.count)
+            let got = chunk.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, wanted) }
+            if got < 0 && errno == EINTR { continue }
+            guard got >= 0 else { return nil }
+            if got == 0 { break }
+            bytes.append(contentsOf: chunk[..<got])
         }
-        return bytes.count <= limit ? bytes : nil
+        return bytes
     }
     #endif
 }

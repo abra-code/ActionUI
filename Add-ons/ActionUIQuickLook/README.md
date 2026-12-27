@@ -67,18 +67,19 @@ GNOME has no Quick Look that a program can put in its window, so the element sho
 | --- | --- |
 | Picture | `Image` |
 | Sound, video | `VideoPlayer` |
-| HTML | `WebView` |
+| HTML, PDF | `WebView`, which needs WebKitGTK (package `libwebkitgtk-6.0-4`) |
 | Markdown | `RichText`, when the app has registered that add-on; else its text |
 | CSV, TSV | `Table` |
 | Other text | `TextEditor`, read-only |
 
-Any other file, a PDF or an Office document too, has its icon, name, kind and size, and a button that opens it in its own app.
-`FilePreviews` (below) decides by the type and the content of the file. "showsChrome" shows a header with the name and "Open";
-"previewStyle" is ignored.
+Any other file, an Office document too, has its icon, name, kind and size, and a button that opens it in its own app.
+Without WebKitGTK, a page or a PDF is such a file too, and the element names the missing package. `FilePreviews` (below)
+decides by the type and the content of the file. "showsChrome" shows a header with the name and "Open"; "previewStyle" is
+ignored.
 
 - The pictures of a Markdown file from the web wait for a click, so a preview tells no server that the file was opened.
 - As on Apple, the trust policy is asked whether the JSON may read the file. In less-trusted content an HTML file is shown
-  without its scripts, because a script in a local page could find out which other files there are.
+  without its scripts, because a script in a local page could find out which other files there are. A PDF is shown there too.
 
 A Swift program links `ActionUIQuickLook` and calls `ActionUIQuickLook.register()`, as on Apple. `libActionUI.so`, the viewer
 and the demo have the element. The tests are in `Tests/QuickLookTests`; the one with a window needs a graphical session.
@@ -86,7 +87,7 @@ and the demo have the element. The tests are in `Tests/QuickLookTests`; the one 
 ## FilePreviews: how a file is shown
 
 The package has a second product, `FilePreviews`: plain Swift without ActionUI, for macOS, Linux and Windows. It says what a
-preview of a file shows (a picture, sound or video, a page, Markdown, a table, text, or none of these and why), and returns
+preview of a file shows (a picture, sound or video, a page, a PDF, Markdown, a table, text, or none of these and why), and returns
 the text or the table that it has read. It reads only regular files, and never more than a limit. `actionui-mcp` uses it for
 its file windows. Its tests run with `swift test --filter FilePreviewsTests` in this folder.
 

@@ -161,6 +161,32 @@ final class NodeContentTests: XCTestCase {
         XCTAssertEqual(title(try XCTUnwrap(node.childNodes.values.first)), "script")
     }
 
+    func testInLessTrustedContentOnlyTheViewerForPDFRunsScripts() throws {
+        guard WebKitLibrary.shared != nil else {
+            throw XCTSkip("WebKitGTK 6.0 is not installed (package \(WebKitLibrary.packageName))")
+        }
+        XCTAssertNil(RenderNode.webViewNeeds)
+        func runsScripts(_ node: RenderNode) -> Bool {
+            var value = GValue()
+            g_value_init(&value, g_type_from_name("gboolean"))
+            defer { g_value_unset(&value) }
+            guard let settings = WebKitLibrary.shared?.settings(node.widget) else { return false }
+            g_object_get_property(UnsafeMutableRawPointer(settings).assumingMemoryBound(to: GObject.self), "enable-javascript", &value)
+            return g_value_get_boolean(&value) != 0
+        }
+        let html = "<title>page</title><script>document.title = 'script'</script>"
+        let names = ["document.html", "document.PDF"]
+        let pages = try names.map { try TestImages.file(Array(html.utf8), name: $0) }
+        files += pages
+        XCTAssertFalse(runsScripts(try lessTrusted(showing: pages[0])))
+        // WebKit's viewer for PDF is a script.
+        let other = try lessTrusted(showing: pages[1])
+        XCTAssertTrue(runsScripts(other))
+        XCTAssertFalse(AdwaitaTestHost.runMainLoop(until: {
+            ["page", "script"].contains(other.model.states["title"] as? String ?? "")
+        }, timeoutMilliseconds: 2_000), "it is shown as a page")
+    }
+
     func testAFileThatTheContentMayNotReadIsNotShown() throws {
         let page = try lessTrusted(showing: "/etc/hosts")
         XCTAssertFalse(LinkTrust.allows(.webView(URL(fileURLWithPath: "/etc/hosts")), page))

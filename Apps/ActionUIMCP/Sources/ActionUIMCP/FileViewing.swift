@@ -78,6 +78,8 @@ struct FileViewing {
             return FileViewing(view: .text, root: ["type": "TextEditor", "properties": ["text": text, "readOnly": true, "frame": fill,
                                                                                         "font": ["size": 12, "design": "monospaced"]]],
                                rows: nil)
+        case .pdf:
+            throw MCPToolError("cannot show \(name): \(HostPlatform.systemName) has no previewer for PDF files")
         case .other(let why):
             #if os(Linux) || os(Windows)
             let reason = if case .tooLarge(let limit) = why { "it is larger than \(limit / 1024 / 1024) MB" } else { "it is not UTF-8 text" }

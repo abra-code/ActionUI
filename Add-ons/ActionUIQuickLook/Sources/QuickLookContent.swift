@@ -17,18 +17,26 @@ struct QuickLookContent {
 
     static let maxTableRows = 50_000
 
-    /// Nil for a file that no element shows. `showsMarkdown`: the RichText add-on is there; else Markdown is shown as its text.
-    init?(path: String, showsMarkdown: Bool) {
-        guard let preview = FilePreview(path: path, maxTableRows: Self.maxTableRows) else {
-            return nil
-        }
+    /// What a preview of the file at `path` shows; nil when there is no file.
+    static func preview(_ path: String) -> FilePreview? {
+        FilePreview(path: path, maxTableRows: maxTableRows)
+    }
+
+    /// Whether a WebView shows such a file.
+    static func isInWebView(_ preview: FilePreview) -> Bool {
+        preview == .web || preview == .pdf
+    }
+
+    /// The content for the file at `path`; nil for one that no element shows. `showsMarkdown`: the RichText add-on is there;
+    /// else Markdown is shown as its text.
+    init?(_ preview: FilePreview, path: String, showsMarkdown: Bool) {
         let fill: [String: Any] = ["maxWidth": "infinity", "maxHeight": "infinity"]
         switch preview {
         case .image:
             description = ["type": "Image", "properties": ["filePath": path, "resizable": true, "contentMode": "fit", "frame": fill]]
         case .media:
             description = ["type": "VideoPlayer", "properties": ["url": URL(fileURLWithPath: path).absoluteString, "frame": fill]]
-        case .web:
+        case .web, .pdf:
             description = ["type": "WebView", "properties": ["url": URL(fileURLWithPath: path).absoluteString, "frame": fill]]
             file = path
         case .markdown(let text) where showsMarkdown:
