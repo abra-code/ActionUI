@@ -2,6 +2,8 @@
 
 #include "RunStyle.h"
 
+#include <winrt/Windows.UI.Text.h>  // TextDecorations
+
 using namespace actionui_winui;
 
 extern "C" {
@@ -33,6 +35,22 @@ bool actionUIWinUITextBlockSetTrimmed(ActionUIWinUIObject *textBlock, bool trimm
     return guarded("text block set trimmed", [&]() {
         objectAs<muxc::TextBlock>(textBlock, L"TextBlock")
             .TextTrimming(trimmed ? mux::TextTrimming::CharacterEllipsis : mux::TextTrimming::None);
+        return true;
+    });
+}
+
+bool actionUIWinUITextBlockSetStrikethrough(ActionUIWinUIObject *textBlock, bool strikethrough) {
+    return guarded("text block set strikethrough", [&]() {
+        objectAs<muxc::TextBlock>(textBlock, L"TextBlock")
+            .TextDecorations(strikethrough ? winrt::Windows::UI::Text::TextDecorations::Strikethrough
+                                           : winrt::Windows::UI::Text::TextDecorations::None);
+        return true;
+    });
+}
+
+bool actionUIWinUITextBlockSetMaxLines(ActionUIWinUIObject *textBlock, uint32_t lines) {
+    return guarded("text block set max lines", [&]() {
+        objectAs<muxc::TextBlock>(textBlock, L"TextBlock").MaxLines(static_cast<int32_t>(lines));
         return true;
     });
 }

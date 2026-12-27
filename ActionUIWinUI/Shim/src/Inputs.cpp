@@ -290,6 +290,14 @@ bool actionUIWinUITextBoxSetFieldLines(ActionUIWinUIObject *textBox, uint32_t mi
     });
 }
 
+bool actionUIWinUITextBoxMoveCaretToEnd(ActionUIWinUIObject *textBox) {
+    return guarded("text box move caret to end", [&]() {
+        muxc::TextBox typed = objectAs<muxc::TextBox>(textBox, L"TextBox");
+        typed.Select(static_cast<int32_t>(typed.Text().size()), 0);
+        return true;
+    });
+}
+
 bool actionUIWinUITextBoxSetReadOnly(ActionUIWinUIObject *textBox, bool readOnly) {
     return guarded("text box set read only", [&]() {
         muxc::TextBox typed = objectAs<muxc::TextBox>(textBox, L"TextBox");
@@ -311,6 +319,26 @@ bool actionUIWinUITextBoxOnTextChanged(ActionUIWinUIObject *textBox, ActionUIWin
                                }
                                objectAs<muxc::TextBox>(textBox, L"TextBox or PasswordBox")
                                    .TextChanged([holder](auto &&, auto &&) { holder->fire(); });
+                           });
+}
+
+bool actionUIWinUITextBoxOnCompositionStarted(ActionUIWinUIObject *textBox, ActionUIWinUICallback handler, void *context,
+                                              ActionUIWinUICallback destroyContext) {
+    return registerHandler("text box on composition started", handler, context, destroyContext,
+                           [&](std::shared_ptr<EventHandler> const &holder) {
+                               objectAs<muxc::TextBox>(textBox, L"TextBox").TextCompositionStarted([holder](auto &&, auto &&) {
+                                   holder->fire();
+                               });
+                           });
+}
+
+bool actionUIWinUITextBoxOnCompositionEnded(ActionUIWinUIObject *textBox, ActionUIWinUICallback handler, void *context,
+                                            ActionUIWinUICallback destroyContext) {
+    return registerHandler("text box on composition ended", handler, context, destroyContext,
+                           [&](std::shared_ptr<EventHandler> const &holder) {
+                               objectAs<muxc::TextBox>(textBox, L"TextBox").TextCompositionEnded([holder](auto &&, auto &&) {
+                                   holder->fire();
+                               });
                            });
 }
 
@@ -356,6 +384,16 @@ bool actionUIWinUITextBoxOnSubmit(ActionUIWinUIObject *textBox, ActionUIWinUICal
 }
 
 // MARK: - Automation
+
+bool actionUIWinUIElementAnnounce(ActionUIWinUIObject *element, const char *text) {
+    return guarded("element announce", [&]() {
+        peerFor(objectAs<mux::UIElement>(element, L"UIElement"))
+            .RaiseNotificationEvent(automation::Peers::AutomationNotificationKind::Other,
+                                    automation::Peers::AutomationNotificationProcessing::ImportantMostRecent, toHString(text),
+                                    L"ActionUIAnnouncement");
+        return true;
+    });
+}
 
 bool actionUIWinUIAutomationToggle(ActionUIWinUIObject *element) {
     return guarded("automation toggle", [&]() {

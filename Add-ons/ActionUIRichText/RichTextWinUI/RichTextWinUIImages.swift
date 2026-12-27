@@ -1,18 +1,18 @@
-// Add-ons/ActionUIRichText/Sources/RichText+WinUIImages.swift
+// Add-ons/ActionUIRichText/RichTextWinUI/RichTextWinUIImages.swift
 /*
- One image in the RichText element's text on Windows, as RichTextGtkImageSlot is in the RichText package's GTK view:
+ One image in the view's text, as RichTextGtkImageSlot is in the RichText package's GTK view:
  a panel at the image's place in its paragraph (an inline element of the RichTextBlock), showing a placeholder (a
  rounded box with the alt text, or for a held remote image the host a click would contact) until the image loads
  through AsyncImageCache, then the image at its own size (a point a pixel), scaled down only when its paragraph is
  narrower, never up, as on Apple platforms and Linux.
 
- - Loading follows the element's "remoteImages": an http or https image loads at once ("automatic"), on a click on its
-   placeholder ("on-click"), or never ("never"); data: and local file: images always load (a file: image the trust
-   policy refused has lost its address and shows as an image that cannot load, RichText+LocalImages.swift), and an
-   image whose scheme is not allowed (javascript:, a relative path) never does (RichTextURLPolicy).
+ - Loading follows the view's setRemoteImages: an http or https image loads at once (.automatic), on a click on its
+   placeholder (.onClick), or never (.never); a local file: image as the view's localImages
+   says (at once without it); a file: image on another computer as the stricter of the two says; data: images always
+   load; and an image whose scheme is not allowed (javascript:, a relative path) never does (RichTextURLPolicy).
  - The placeholder's text is the package's (RichTextImagePlaceholder), the same on every renderer. While it waits for
    a click it also takes keyboard focus (Tab, with the system's focus rectangle), and Enter or Space loads it as a click
-   does; the GTK view's placeholder takes no keys. In a disabled or hidden element it looks the same and takes no
+   does; the GTK view's placeholder takes no keys. In an inert view it looks the same and takes no
    click, key or focus, as GTK's insensitive placeholder and SwiftUI's disabled one. Not yet: the placeholder is the
    shim's panel, which has no UI Automation peer, so a screen reader reads its text but may announce nothing while the
    panel itself has focus.
@@ -21,11 +21,11 @@
 
 #if os(Windows)
 
-import ActionUI
 import AsyncImageCache
 import CWinUI
 import FoundationEssentials
 import RichText
+import WinUISupport
 
 @MainActor
 final class RichTextWinUIImageSlot {
@@ -46,7 +46,9 @@ final class RichTextWinUIImageSlot {
     private(set) var loaded: PlatformImage?
     private var approved = false
     private var loading = false
-    /// Whether the element is disabled or hidden: a held image's placeholder looks the same and takes no click,
+    /// A file that may not load: by the host's rule for local images, or on another computer with remote images off.
+    private var isRefused = false
+    /// Whether the view takes no input: a held image's placeholder looks the same and takes no click,
     /// key or focus, as in SwiftUI's disabled view.
     var inert = false {
         didSet {
@@ -61,7 +63,9 @@ final class RichTextWinUIImageSlot {
     private var box: ShimObject?
     private var label: ShimObject?
     private var picture: ShimObject?
-    /// Runs when the slot's size changes (its image arrived): the element lays its text out again.
+    /// Runs when the user has clicked the placeholder and the image may load.
+    var clicked: (() -> Void)?
+    /// Runs when the slot's size changes (its image arrived): the view lays its text out again.
     var sizeChanged: (() -> Void)?
 
     init?(alt: String, url: URL?) {
@@ -74,21 +78,7 @@ final class RichTextWinUIImageSlot {
         }
         self.panel = panel
         Unmanaged<WeakImageSlot>.fromOpaque(context).takeUnretainedValue().slot = self
-        if let box = ShimObject(adopting: actionUIWinUIShapeCreate(ActionUIWinUIShapeRoundedRectangle)) {
-            _ = actionUIWinUIElementSetBrush(box.pointer, ActionUIWinUIBrushFill, nil, RichTextWinUIState.codeFillBrush)
-            _ = actionUIWinUIShapeSetCornerRadius(box.pointer, Self.placeholderCornerRadius)
-            _ = actionUIWinUIPanelInsertChild(panel.pointer, 0, box.pointer)
-            self.box = box
-        }
-        if let label = ShimObject(adopting: actionUIWinUITextBlockCreate()) {
-            // Wrapped, never trimmed: the box grows to the whole text (measure). Trimmed, a long alt text would push
-            // out the last line, the host a click contacts, and could show a host of its own in its place.
-            _ = actionUIWinUITextBlockSetWraps(label.pointer, true)
-            _ = actionUIWinUITextBlockSetAlignment(label.pointer, ActionUIWinUITextCenter)
-            _ = actionUIWinUIElementSetBrush(label.pointer, ActionUIWinUIBrushForeground, nil, RichTextWinUIState.secondaryBrush)
-            _ = actionUIWinUIPanelInsertChild(panel.pointer, Int32(actionUIWinUIPanelChildCount(panel.pointer)), label.pointer)
-            self.label = label
-        }
+        addPlaceholder()
         let tapContext = Unmanaged.passRetained(WeakImageSlot(self)).toOpaque()
         _ = actionUIWinUIElementOnTapped(panel.pointer, imageSlotTapped, tapContext, releaseWeakImageSlot)
         // The keyboard's click: focusable only while it waits for one (refresh).
@@ -98,14 +88,37 @@ final class RichTextWinUIImageSlot {
         refresh()
     }
 
+    private func addPlaceholder() {
+        if let box = ShimObject(adopting: actionUIWinUIShapeCreate(ActionUIWinUIShapeRoundedRectangle)) {
+            _ = actionUIWinUIElementSetBrush(box.pointer, ActionUIWinUIBrushFill, nil, RichTextWinUIView.codeFillBrush)
+            _ = actionUIWinUIShapeSetCornerRadius(box.pointer, Self.placeholderCornerRadius)
+            _ = actionUIWinUIPanelInsertChild(panel.pointer, 0, box.pointer)
+            self.box = box
+        }
+        if let label = ShimObject(adopting: actionUIWinUITextBlockCreate()) {
+            // Wrapped, never trimmed: the box grows to the whole text (measure). Trimmed, a long alt text would push
+            // out the last line, the host a click contacts, and could show a host of its own in its place.
+            _ = actionUIWinUITextBlockSetWraps(label.pointer, true)
+            _ = actionUIWinUITextBlockSetAlignment(label.pointer, ActionUIWinUITextCenter)
+            _ = actionUIWinUIElementSetBrush(label.pointer, ActionUIWinUIBrushForeground, nil, RichTextWinUIView.secondaryBrush)
+            _ = actionUIWinUIPanelInsertChild(panel.pointer, Int32(actionUIWinUIPanelChildCount(panel.pointer)), label.pointer)
+            self.label = label
+        }
+    }
+
     /// The request every lookup and load of this image uses, so they share one cache variant.
     var request: ImageRequest? {
         url.map { ImageRequest(url: $0, targetWidth: Self.decodeMaxWidth) }
     }
 
-    /// Shows the image if it is cached, else loads it or holds it as `policy` says. Called again when the
-    /// element's "remoteImages" changes.
+    /// Shows the image if it is cached, else loads it or holds it as `policy` says, which the view has for this
+    /// image. Called again when the view's rules change. A refused file does not show from the cache either.
     func start(policy: RichTextRemoteImages) {
+        isRefused = policy == .never && url?.scheme?.lowercased() == "file"
+        if isRefused {
+            hide()
+            return
+        }
         guard loaded == nil, !loading else { return }
         guard let url, let request, RichTextURLPolicy.allowsImage(url) else {
             // Not an allowed scheme (javascript:, a relative path, a malformed or refused address): never read.
@@ -113,25 +126,28 @@ final class RichTextWinUIImageSlot {
             refresh()
             return
         }
+        // The cache reads the date of a file, which connects to its computer. So it is not asked before the click.
+        if policy == .onClick, !approved, Self.isOnAnotherComputer(url) {
+            setHold(.awaitingClick)
+            return
+        }
         if let cached = ImageStore.shared.cachedImage(for: request) {
             show(cached)
             return
         }
-        // A click approves the image under "on-click" only; it does not outlive a switch to "never", as on Apple
+        // A click approves the image under .onClick only; it does not outlive a switch to .never, as on Apple
         // platforms and Linux.
-        if RichTextURLPolicy.isRemoteImage(url) {
-            switch policy {
-            case .never:
-                setHold(.off)
+        switch policy {
+        case .never:
+            setHold(.off)
+            return
+        case .onClick:
+            if !approved {
+                setHold(.awaitingClick)
                 return
-            case .onClick:
-                if !approved {
-                    setHold(.awaitingClick)
-                    return
-                }
-            case .automatic:
-                break
             }
+        case .automatic:
+            break
         }
         setHold(.none)
         loading = true
@@ -140,6 +156,7 @@ final class RichTextWinUIImageSlot {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.loading = false
+                guard !self.isRefused else { return }
                 if let image {
                     self.show(image)
                 } else {
@@ -150,16 +167,22 @@ final class RichTextWinUIImageSlot {
         }
     }
 
+    /// Whether the address is of a file on another computer (file://server/share/a.png). RichText counts it as remote.
+    static func isOnAnotherComputer(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "file" && RichTextURLPolicy.isRemoteImage(url)
+    }
+
     /// The placeholder's text now.
     var placeholderText: String {
         RichTextImagePlaceholder.label(alt: alt, url: url, failed: failed, hold: hold, action: "Click")
     }
 
-    /// A click (a tap) on the placeholder: loads a held remote image under "on-click". True when it did.
+    /// A click (a tap) on the placeholder: loads a held image under .onClick. True when it did.
     @discardableResult
     func placeholderClicked() -> Bool {
         guard hold == .awaitingClick, !inert else { return false }
         approved = true
+        clicked?()
         start(policy: .automatic)
         return true
     }
@@ -187,6 +210,10 @@ final class RichTextWinUIImageSlot {
         }
         let clickable = hold == .awaitingClick && !inert
         _ = actionUIWinUIPanelSetCursor(panel.pointer, clickable ? ActionUIWinUICursorHand : ActionUIWinUICursorDefault)
+        // One that no longer waits for a click does nothing with a key: the focus moves on, as Tab would move it.
+        if !clickable, actionUIWinUIElementHasFocus(panel.pointer) {
+            _ = actionUIWinUIElementGiveUpFocus(panel.pointer)
+        }
         _ = actionUIWinUIElementSetFocusable(panel.pointer, clickable)
         _ = actionUIWinUIElementInvalidateMeasure(panel.pointer)
     }
@@ -225,6 +252,21 @@ final class RichTextWinUIImageSlot {
         size = ActionUIWinUISize(width: Double(image.pixelWidth), height: Double(image.pixelHeight))
         _ = actionUIWinUIElementInvalidateMeasure(panel.pointer)
         sizeChanged?()
+    }
+
+    /// The placeholder in place of the image, which the host refuses now.
+    private func hide() {
+        if picture != nil {
+            while actionUIWinUIPanelChildCount(panel.pointer) > 0 {
+                guard actionUIWinUIPanelRemoveChild(panel.pointer, 0) else { break }
+            }
+            picture = nil
+            loaded = nil
+            size = Self.placeholderSize
+            addPlaceholder()
+            sizeChanged?()
+        }
+        setHold(.off)
     }
 
     // MARK: - Layout
@@ -275,7 +317,7 @@ final class RichTextWinUIImageSlot {
     }
 }
 
-/// The panel callbacks' context: the slot, not kept alive by it (the element's state keeps the slots).
+/// The panel callbacks' context: the slot, not kept alive by it (the view keeps the slots).
 @MainActor
 private final class WeakImageSlot {
     weak var slot: RichTextWinUIImageSlot?

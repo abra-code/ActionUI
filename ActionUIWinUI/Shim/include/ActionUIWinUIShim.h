@@ -254,6 +254,10 @@ ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetWraps(ActionUIWinUIObject *text
 // Whether a text that does not fit its width is cut short with an ellipsis (a character boundary), as
 // a macOS Table cell's; a new TextBlock is not.
 ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetTrimmed(ActionUIWinUIObject *textBlock, bool trimmed);
+// Whether `textBlock`'s text has a line through it.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetStrikethrough(ActionUIWinUIObject *textBlock, bool strikethrough);
+// The most lines a text that wraps may have (0: no most); actionUIWinUITextBlockSetTrimmed cuts the last one short.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetMaxLines(ActionUIWinUIObject *textBlock, uint32_t lines);
 // Whether the user can select `textBlock`'s text with the pointer and copy it (its context menu, Ctrl+C).
 ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetSelectable(ActionUIWinUIObject *textBlock, bool selectable);
 typedef enum ActionUIWinUITextAlignment {
@@ -310,6 +314,10 @@ ACTIONUI_WINUI_API bool actionUIWinUIButtonSetTitle(ActionUIWinUIObject *button,
 // shows nothing. The content's text and icons take the button's text color, which changes with its
 // state (pointer over, pressed, disabled).
 ACTIONUI_WINUI_API bool actionUIWinUIButtonSetContent(ActionUIWinUIObject *button, ActionUIWinUIObject *content);
+// Whether a button is held down now, with the pointer or a key. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIButtonIsPressed(ActionUIWinUIObject *button);
+// Whether the content is as wide as a button that is wider than it, or in its middle (WinUI's own).
+ACTIONUI_WINUI_API bool actionUIWinUIButtonSetContentFills(ActionUIWinUIObject *button, bool fills);
 
 // How a button is drawn (SwiftUI's buttonStyle).
 typedef enum ActionUIWinUIButtonStyle {
@@ -387,6 +395,9 @@ ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIMenuCreate(void);
 // reaches it (else only what is drawn in it does).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetContextMenu(ActionUIWinUIObject *element, ActionUIWinUIObject *menu,
                                                          bool hitAnywhere);
+// Opening: `menu` is about to open, so its items can be made now (a MenuFlyout with none does not show).
+ACTIONUI_WINUI_API bool actionUIWinUIMenuOnOpening(ActionUIWinUIObject *menu, ActionUIWinUICallback handler, void *context,
+                                                   ActionUIWinUICallback destroyContext);
 // The button's menu (a MenuFlyout), a new reference; NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIMenuButtonCopyMenu(ActionUIWinUIObject *button);
 // Removes every item of `menu` (a menu, a submenu or a menu bar's menu).
@@ -581,6 +592,9 @@ ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIProgressCreate(ActionUIWinU
 // unknown progress (not determinate: value and total are ignored).
 ACTIONUI_WINUI_API bool actionUIWinUIProgressSet(ActionUIWinUIObject *progress, bool determinate, double value, double total);
 
+// Makes a ring `size` wide and high, at least 16. Fails for a bar.
+ACTIONUI_WINUI_API bool actionUIWinUIProgressSetRingSize(ActionUIWinUIObject *progress, double size);
+
 // MARK: - Gauge drawings (a Gauge's forms WinUI has no control for)
 
 typedef enum ActionUIWinUIGaugeShape {
@@ -690,6 +704,8 @@ ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUITextBoxCreate(void);
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIPasswordBoxCreate(void);
 // Replaces the text, only when it differs (setting it moves the caret).
 ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetText(ActionUIWinUIObject *textBox, const char *text);
+// Puts the caret after the text, with nothing selected. A PasswordBox has no caret to set: fails.
+ACTIONUI_WINUI_API bool actionUIWinUITextBoxMoveCaretToEnd(ActionUIWinUIObject *textBox);
 // The text now, as a new UTF-8 string the caller frees with actionUIWinUIFreeString; NULL on
 // failure.
 ACTIONUI_WINUI_API char *actionUIWinUITextBoxCopyText(ActionUIWinUIObject *textBox);
@@ -705,6 +721,12 @@ ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetMultiline(ActionUIWinUIObject *te
 // (actionUIWinUITextBoxOnSubmit); Shift, Control or Alt with Return starts a new line.
 ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetFieldLines(ActionUIWinUIObject *textBox, uint32_t minLines, uint32_t maxLines,
                                                           double lineHeight);
+// TextCompositionStarted and TextCompositionEnded: an input method has begun to compose text in the box, or is done
+// with it. The box has the composed text already, and reports its changes.
+ACTIONUI_WINUI_API bool actionUIWinUITextBoxOnCompositionStarted(ActionUIWinUIObject *textBox, ActionUIWinUICallback handler,
+                                                                 void *context, ActionUIWinUICallback destroyContext);
+ACTIONUI_WINUI_API bool actionUIWinUITextBoxOnCompositionEnded(ActionUIWinUIObject *textBox, ActionUIWinUICallback handler,
+                                                               void *context, ActionUIWinUICallback destroyContext);
 // Whether the text can only be read, selected and copied (the caret stays, for selecting).
 ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetReadOnly(ActionUIWinUIObject *textBox, bool readOnly);
 // TextChanged: the text changed, by the user and also by actionUIWinUITextBoxSetText (WinUI reports
@@ -982,6 +1004,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetSystemFocusVisuals(ActionUIWinUIO
 ACTIONUI_WINUI_API bool actionUIWinUIElementFocus(ActionUIWinUIObject *element);
 // Whether `element` itself has keyboard focus. False on failure.
 ACTIONUI_WINUI_API bool actionUIWinUIElementHasFocus(ActionUIWinUIObject *element);
+// Whether `element` or something in it has keyboard focus, also a link in a text. When a part with the focus is
+// removed, WinUI gives the focus to another element, so ask before that. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIElementContainsFocus(ActionUIWinUIObject *element);
 // Moves keyboard focus on from `element` when it has it (to the next element that takes it, as Tab would),
 // so it takes no more keys; nothing when it does not have it.
 ACTIONUI_WINUI_API bool actionUIWinUIElementGiveUpFocus(ActionUIWinUIObject *element);
@@ -1023,6 +1048,12 @@ typedef bool (*ActionUIWinUIKeyEventCallback)(void *context, const ActionUIWinUI
 // element is gone (destroyContext then, on the UI thread; at once when this fails).
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnKeyEvents(ActionUIWinUIObject *element, ActionUIWinUIKeyEventCallback handler,
                                                         void *context, ActionUIWinUICallback destroyContext);
+// As actionUIWinUIElementOnKeyEvents, for the keys pressed only, and before what has the focus gets them
+// (PreviewKeyDown): a text box takes Return, the arrows and more for itself, and the element is never told.
+ACTIONUI_WINUI_API bool actionUIWinUIElementOnKeyPreview(ActionUIWinUIObject *element, ActionUIWinUIKeyEventCallback handler,
+                                                         void *context, ActionUIWinUICallback destroyContext);
+// Whether a click on a control gives it the keyboard focus (AllowFocusOnInteraction; true by default).
+ACTIONUI_WINUI_API bool actionUIWinUIElementSetFocusOnClick(ActionUIWinUIObject *element, bool focuses);
 
 // MARK: - Styling
 
@@ -1039,6 +1070,8 @@ typedef struct ActionUIWinUIColor {
 // A new RichTextBlock: read-only text in paragraphs, wrapping, its whole text selectable as one (the
 // pointer, Ctrl+A, Ctrl+C), with no paragraph yet. NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIRichTextBlockCreate(void);
+// Copies the selected part of the text, as Ctrl+C does. Says whether there was one.
+ACTIONUI_WINUI_API bool actionUIWinUIRichTextBlockCopySelection(ActionUIWinUIObject *block);
 // Removes every paragraph.
 ACTIONUI_WINUI_API bool actionUIWinUIRichTextBlockClear(ActionUIWinUIObject *block);
 // The size of the block's text, in points; 0 or less: the theme's body size.
@@ -1121,6 +1154,16 @@ ACTIONUI_WINUI_API bool actionUIWinUIRichTextBlockSetHighlights(ActionUIWinUIObj
                                                                 const int32_t *lengths, int32_t count, int32_t current,
                                                                 ActionUIWinUIColor matchColor,
                                                                 ActionUIWinUIColor currentColor);
+// Where the line is that has the character at a highlight's `position`, and where on it the character begins: a rectangle
+// without a width, in points from the block's top-left corner. False when the block has no such character or no layout yet.
+ACTIONUI_WINUI_API bool actionUIWinUIRichTextBlockPositionBounds(ActionUIWinUIObject *block, int32_t position,
+                                                                 ActionUIWinUIRect *bounds);
+// The same two for a TextBlock, whose positions are the UTF-16 code units of its text.
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockSetHighlights(ActionUIWinUIObject *textBlock, const int32_t *starts,
+                                                            const int32_t *lengths, int32_t count, int32_t current,
+                                                            ActionUIWinUIColor matchColor, ActionUIWinUIColor currentColor);
+ACTIONUI_WINUI_API bool actionUIWinUITextBlockPositionBounds(ActionUIWinUIObject *textBlock, int32_t position,
+                                                             ActionUIWinUIRect *bounds);
 
 // MARK: - Color button (a ColorPicker)
 
@@ -1216,10 +1259,17 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetHitTestVisible(ActionUIWinUIObjec
 // Whether `element` is collapsed (Visibility.Collapsed: not drawn, no keyboard focus, not seen by
 // accessibility tools, and measured as no size), as an element that shows nothing.
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetCollapsed(ActionUIWinUIObject *element, bool collapsed);
+// Whether `element` itself is collapsed. Its layout frame does not tell: WinUI keeps the last one. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIElementIsCollapsed(ActionUIWinUIObject *element);
+// Whether `element` is in a window and neither it nor anything it is in is collapsed. A minimized window is not looked
+// at (actionUIWinUIElementIsHostVisible), nor whether it is scrolled away or covered. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIElementIsShown(ActionUIWinUIObject *element);
 // Whether a control can be used (false: drawn disabled, no pointer or keyboard focus). Does nothing for an
 // element that is not a control (a text block, a panel); WinUI passes a control's state to the controls
 // in its content.
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetEnabled(ActionUIWinUIObject *element, bool enabled);
+// Whether `element` is a control that can be used: neither it nor a control around it is disabled. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIElementIsEnabled(ActionUIWinUIObject *element);
 // A control's padding, the room between its border and its content, in pixels (a Button's is 11, 5,
 // 11, 6 by default); fails for an element that is no Control or a padding that is not a number.
 ACTIONUI_WINUI_API bool actionUIWinUIControlSetPadding(ActionUIWinUIObject *control, double leading, double top, double trailing,
@@ -1233,6 +1283,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetAccessibleName(ActionUIWinUIObjec
 // What accessibility tools read as `element`'s help, after its name (UI Automation's HelpText; UTF-8;
 // NULL or empty: none).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetAccessibilityHint(ActionUIWinUIObject *element, const char *hint);
+// Has a screen reader say `text` (UTF-8) in `element`'s name, whatever has the focus. One that comes soon after takes its
+// place.
+ACTIONUI_WINUI_API bool actionUIWinUIElementAnnounce(ActionUIWinUIObject *element, const char *text);
 // The identifier test and automation tools find `element` by (UI Automation's AutomationId; UTF-8;
 // NULL or empty: none).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetAccessibilityIdentifier(ActionUIWinUIObject *element, const char *identifier);
@@ -1317,6 +1370,10 @@ ACTIONUI_WINUI_API ActionUIWinUIScrollState actionUIWinUIScrollViewerState(Actio
 // Scrolls to the offset (from the content's top left), with WinUI's own animation when `animated`;
 // a new call takes over from a running one.
 ACTIONUI_WINUI_API bool actionUIWinUIScrollViewerChangeView(ActionUIWinUIObject *scroll, double x, double y, bool animated);
+// ViewChanged: the viewer's place has changed (actionUIWinUIScrollViewerState tells it), at each step of a scroll,
+// whoever scrolled: the user, or a call here, some time after the call.
+ACTIONUI_WINUI_API bool actionUIWinUIScrollViewerOnViewChanged(ActionUIWinUIObject *scroll, ActionUIWinUICallback handler,
+                                                               void *context, ActionUIWinUICallback destroyContext);
 // Where `element` lies (its laid-out size) in the coordinates of `ancestor`, an element around it.
 // Fails when `ancestor` is not around `element`.
 ACTIONUI_WINUI_API bool actionUIWinUIElementBoundsIn(ActionUIWinUIObject *element, ActionUIWinUIObject *ancestor,
@@ -1328,6 +1385,10 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementUpdateLayout(ActionUIWinUIObject *el
 // collapsed).
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnSizeChanged(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
                                                           ActionUIWinUICallback destroyContext);
+// LayoutUpdated: anything in the window was laid out, also when something that `element` is in was collapsed or shown
+// again, which nothing else tells. It comes often: only read a state in the handler, and change nothing that is laid out.
+ACTIONUI_WINUI_API bool actionUIWinUIElementOnLayoutUpdated(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
+                                                            ActionUIWinUICallback destroyContext);
 // Loaded: `element` was added to the window (again: a tab or a page returning).
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnLoaded(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
                                                      ActionUIWinUICallback destroyContext);
@@ -1544,8 +1605,10 @@ ACTIONUI_WINUI_API bool actionUIWinUIFlyoutSetKeptInWindow(ActionUIWinUIObject *
 // it or Escape closes it.
 ACTIONUI_WINUI_API bool actionUIWinUIFlyoutShow(ActionUIWinUIObject *flyout, ActionUIWinUIObject *anchor,
                                                 ActionUIWinUIFlyoutPlacement placement);
-// Closes `flyout` (Closed follows).
+// Closes `flyout` (Closed follows), or a menu (a MenuFlyout). Does nothing to one that is not open.
 ACTIONUI_WINUI_API bool actionUIWinUIFlyoutHide(ActionUIWinUIObject *flyout);
+// Whether `flyout`, or a menu, is open.
+ACTIONUI_WINUI_API bool actionUIWinUIFlyoutIsOpen(ActionUIWinUIObject *flyout);
 // Closed: `flyout` closed, by the user (a click outside, Escape) or by actionUIWinUIFlyoutHide.
 ACTIONUI_WINUI_API bool actionUIWinUIFlyoutOnClosed(ActionUIWinUIObject *flyout, ActionUIWinUICallback handler, void *context,
                                                     ActionUIWinUICallback destroyContext);

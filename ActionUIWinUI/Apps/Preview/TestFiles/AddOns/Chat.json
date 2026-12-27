@@ -1,0 +1,24 @@
+{
+  "type": "Chat",
+  "id": 1,
+  "properties": {
+    "readOnly": true,
+    "appearance": { "alignment": "single", "showRoleLabels": true },
+    "roles": {
+      "local": { "label": "You", "tint": "accent" },
+      "agent": { "label": "Assistant", "tint": "secondary" }
+    },
+    "surfaces": { "thoughts": "inline" },
+    "content": {
+      "version": 2,
+      "items": [
+        { "type": "sessionEvent", "sessionEvent": { "id": "0", "kind": "started", "model": "a model", "timestamp": "2026-07-10T15:00:00Z" } },
+        { "type": "message", "message": { "id": "1", "role": "local", "text": "What does **greet** return?", "isStreaming": false } },
+        { "type": "thought", "message": { "id": "2", "role": "agent", "text": "It takes a name and puts it into a sentence.", "isStreaming": false } },
+        { "type": "message", "message": { "id": "3", "role": "agent", "text": "A greeting:\n\n```swift\nfunc greet(_ name: String) -> String {\n    \"Hello, \\(name)!\"\n}\n```\n\n- It takes a name\n- It returns [a text](https://example.com/text)", "isStreaming": false } },
+        { "type": "system", "id": "4", "text": "The session was restored." },
+        { "type": "error", "id": "5", "text": "The connection was lost." }
+      ]
+    }
+  }
+}

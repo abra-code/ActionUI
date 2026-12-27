@@ -29,6 +29,11 @@
 // network need libsoup 3; a host that links ActionUIChatCore alone does not. It links ActionUI's ActionUIStatic product:
 // one process has one Swift runtime. It has no Documentation target there: Bundle.module needs full Foundation, and with
 // it ICU's data, which the Linux build leaves out.
+//
+// On Windows it is as on Linux: the WinUI element (Chat+WinUI.swift) over a view of its own target (ChatViewWinUI), drawn
+// through the shim's C functions (ActionUI's CWinUI product) from the ChatView package's store. The view does not use
+// ActionUI. The network transports use Windows' own HTTP library. ActionUI.dll links the add-on (ActionUIWinUI/Library),
+// and the view's checks are there too (ActionUIWinUIViewCheck).
 
 import PackageDescription
 
@@ -43,10 +48,10 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
-        // 0.8.5 draws a chat between people on Linux, and has a find bar there.
+        // 0.8.7 requires RichText 0.7.1. 0.8.5 draws a chat between people on Linux, and has a find bar there.
         // 0.8.4 does without the full Foundation on Linux, whose Unicode data would add 30 MB to a program, and draws
         // pictures and the changes of a file. 0.8.3 requires RichText 0.6.6.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.5"),
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.7"),
     ],
     targets: [
         .target(
@@ -85,6 +90,73 @@ let package = Package(
                 .product(name: "ChatView", package: "ChatView"),
             ],
             path: "Tests"
+        ),
+    ]
+)
+#elseif os(Windows)
+let package = Package(
+    name: "ActionUIChat",
+    products: [
+        .library(name: "ActionUIChat", targets: ["ActionUIChat"]),
+        .library(name: "ActionUIChatCore", targets: ["ActionUIChatCore"]),
+        .library(name: "ActionUIChatACP", targets: ["ActionUIChatACP"]),
+        .library(name: "ActionUIChatOpenAI", targets: ["ActionUIChatOpenAI"]),
+        // The view alone, for a program without ActionUI's elements.
+        .library(name: "ChatViewWinUI", targets: ["ChatViewWinUI"]),
+    ],
+    dependencies: [
+        .package(path: "../.."),   // the ActionUI package at the repo root
+        .package(path: "../ActionUIRichText"),   // its view for WinUI draws the Markdown
+        .package(path: "../ActionUIDiff"),   // and this one's the changes of a tool call
+        // 0.8.6 has the interface for a view outside the package, and the network transports on Windows. 0.8.7 does not ask
+        // the image cache about a file on another computer before the click.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.7"),
+        // The versions are ChatView's to say.
+        .package(url: "https://github.com/abra-code/RichText", from: "0.7.1"),
+        .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
+        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
+    ],
+    targets: [
+        // ChatView's view for WinUI, without ActionUI: it must not depend on ActionUIStatic.
+        .target(
+            name: "ChatViewWinUI",
+            dependencies: [
+                .product(name: "CWinUI", package: "ActionUI"),
+                .product(name: "WinUISupport", package: "ActionUI"),
+                .product(name: "RichTextWinUI", package: "ActionUIRichText"),
+                .product(name: "ChatView", package: "ChatView"),
+                .product(name: "RichText", package: "RichText"),
+                .product(name: "DiffViewWinUI", package: "ActionUIDiff"),
+                .product(name: "DiffView", package: "DiffView"),
+                .product(name: "AsyncImageCache", package: "AsyncImageCache"),
+            ],
+            path: "ChatViewWinUI"
+        ),
+        .target(
+            name: "ActionUIChatCore",
+            dependencies: [
+                "ChatViewWinUI",
+                .product(name: "ActionUIStatic", package: "ActionUI"),
+                .product(name: "CWinUI", package: "ActionUI"),
+                .product(name: "ChatView", package: "ChatView"),
+            ],
+            path: "Sources/Core",
+            exclude: ["Chat.swift"]   // the SwiftUI element
+        ),
+        .target(
+            name: "ActionUIChatACP",
+            dependencies: ["ActionUIChatCore", .product(name: "ChatViewACP", package: "ChatView")],
+            path: "Sources/ACP"
+        ),
+        .target(
+            name: "ActionUIChatOpenAI",
+            dependencies: ["ActionUIChatCore", .product(name: "ChatViewOpenAI", package: "ChatView")],
+            path: "Sources/OpenAI"
+        ),
+        .target(
+            name: "ActionUIChat",
+            dependencies: ["ActionUIChatCore", "ActionUIChatACP", "ActionUIChatOpenAI"],
+            path: "Sources/Umbrella"
         ),
     ]
 )
@@ -188,8 +260,8 @@ let package = Package(
         // 0.8.3 adds allowsLocalAudio, the same for the local file of a voice message, and requires RichText 0.6.6,
         // with which a refused picture does not show from the image cache either.
         //
-        // 0.8.4 and 0.8.5 are for Linux (see above) and the same as 0.8.3 here.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.5"),
+        // 0.8.4 to 0.8.7 are for Linux and Windows (see above) and the same as 0.8.3 here.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.7"),
         // DO NOT COMMIT: local path dependency so an unreleased ChatView can be built
         // .package(path: "../../../ChatView"),
     ],

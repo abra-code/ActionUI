@@ -1,11 +1,14 @@
 // Apps/ActionUIViewer/Sources/ActionUIViewerWindows/main.swift
 /*
  ActionUIViewer: opens ActionUI JSON in a window on Windows, through WinUIApplication, as
- the Linux program does through AdwaitaApplication. The add-ons are not on Windows yet.
+ the Linux program does through AdwaitaApplication, with the add-ons that work on Windows (RichText,
+ CachedImage, Diff, Chat, HostSurface). No client draws into a HostSurface here: it keeps its place in the
+ layout and shows nothing. A Chat shows its transcript, but only a host sets its protocol (states["config"])
+ and the viewer sets none, so it cannot send.
 
  Usage: ActionUIViewer <ui.json> [--screenshot <file.png>] [--rows <id> <rows.json>]...
 
- The JSON is a path, a file URL, or an http or https URL (the window appears once it loads).
+ The JSON is a path, a file URL, or an http or https URL (it loads into the window, which opens at once).
  - --screenshot: once the window has drawn, saves what it shows below its title bar as a PNG file
    (drawn by WinUI itself) and quits; the exit status says whether it was written.
  - JSON that cannot be loaded shows its error in the window (saved too with --screenshot),
@@ -22,6 +25,11 @@ import Dispatch
 import FoundationEssentials
 import ucrt
 import ActionUI
+import ActionUICachedImage
+import ActionUIChat
+import ActionUIDiff
+import ActionUIHostSurface
+import ActionUIRichText
 import ActionUIWinUIApplication
 
 // Before anything loads a DLL by name: a file named like one in the current folder is never loaded.
@@ -107,40 +115,50 @@ var status: Int32 = 0
 /// application, also while the PNG is being drawn (the completion then never runs).
 var screenshotTried = false
 MainActor.assumeIsolated {
+    ActionUIRichText.register()
+    ActionUICachedImage.register()
+    ActionUIDiff.register()
+    ActionUIChat.register()
+    ActionUIHostSurface.register()
     ActionUIModel.shared.trustPolicy = ViewerTrustPolicy(jsonPath: localJSONPath)
     let app = WinUIApplication.shared
     app.name = "ActionUI Viewer"
-    // When the window is presented, which http or https JSON makes later than the launch. The
-    // handler runs before the JSON loads into the window: what follows waits for the next turn.
-    app.handlers.windowWillPresent = { _ in
-        DispatchQueue.main.async {
+    /// Once the window shows its JSON, or the error that it could not be loaded with.
+    @MainActor func shown() {
+        // JSON that could not be loaded shows its error in the window; the run still fails.
+        if !app.showsContent(windowUUID) {
+            print("ActionUIViewer: \(jsonPath) could not be loaded")
+            status = 65
+        }
+        for (id, rows) in elementRows {
+            ActionUIModel.shared.setElementRows(windowUUID: windowUUID, viewID: id, rows: rows)
+        }
+        guard let screenshotPath else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + screenshotDelay) {
             MainActor.assumeIsolated {
-                // JSON that could not be loaded shows its error in the window; the run still fails.
-                if !app.showsContent(windowUUID) {
-                    print("ActionUIViewer: \(jsonPath) could not be loaded")
-                    status = 65
-                }
-                for (id, rows) in elementRows {
-                    ActionUIModel.shared.setElementRows(windowUUID: windowUUID, viewID: id, rows: rows)
-                }
-                guard let screenshotPath else { return }
-                DispatchQueue.main.asyncAfter(deadline: .now() + screenshotDelay) {
-                    MainActor.assumeIsolated {
-                        app.savePNG(windowUUID: windowUUID, path: screenshotPath) { saved in
-                            screenshotTried = true
-                            if saved {
-                                print("ActionUIViewer: saved \(screenshotPath)")
-                            } else {
-                                print("ActionUIViewer: could not save \(screenshotPath)")
-                                status = 1
-                            }
-                            app.terminate()
-                        }
+                app.savePNG(windowUUID: windowUUID, path: screenshotPath) { saved in
+                    screenshotTried = true
+                    if saved {
+                        print("ActionUIViewer: saved \(screenshotPath)")
+                    } else {
+                        print("ActionUIViewer: could not save \(screenshotPath)")
+                        status = 1
                     }
+                    app.terminate()
                 }
             }
         }
     }
+    /// The handler runs before the JSON loads into the window, and a window from an http or https address opens before its
+    /// JSON is there.
+    @MainActor func waitForJSON() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(localJSONPath == nil ? 20 : 0)) {
+            MainActor.assumeIsolated {
+                app.isLoadingJSON(windowUUID) ? waitForJSON() : shown()
+            }
+        }
+    }
+    app.handlers.windowWillPresent = { _ in waitForJSON() }
     app.presentWindow(url: jsonPath, windowUUID: windowUUID, title: nil)
     let ran = app.run()
     if let screenshotPath, !screenshotTried {

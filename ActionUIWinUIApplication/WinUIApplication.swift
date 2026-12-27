@@ -817,6 +817,13 @@ public final class WinUIApplication {
         windows[windowUUID]?.showsContent ?? false
     }
 
+    /// Whether the window showing `windowUUID` still waits for its JSON from an http or https address. It has opened by
+    /// then, with a spinner; showsContent says afterward whether the JSON could be loaded. False in windowWillPresent,
+    /// which comes just before the load starts.
+    public func isLoadingJSON(_ windowUUID: String) -> Bool {
+        loading[windowUUID] != nil
+    }
+
     /// Whether WinUI has loaded the content of the window showing `windowUUID` into it (false when there is no such
     /// window). A window just presented loads a moment later; until then savePNG has nothing to draw and fails.
     public func windowIsLoaded(_ windowUUID: String) -> Bool {

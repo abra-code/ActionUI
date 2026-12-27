@@ -20,7 +20,7 @@ A `RichText` element, usable from JSON like any built-in:
   Markdown, not RTF; a table's cells stay single lines but for its last column; and in a ScrollView a new
   width shows its height one layout later. A Swift program links `ActionUIRichText` and calls
   `ActionUIRichText.register()`, as on Apple.
-- Windows: one WinUI RichTextBlock (`RichText+WinUI.swift`) over RichText's document model, with the same
+- Windows: one WinUI RichTextBlock, drawn by the add-on's `RichTextWinUI` target, over RichText's document model, with the same
   properties and value; the whole text is selectable and copyable as one.
 
 The RichText package renders a whole Markdown document - headings, paragraphs, code blocks, block

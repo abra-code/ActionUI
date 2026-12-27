@@ -148,6 +148,14 @@ bool actionUIWinUIScrollViewerChangeView(ActionUIWinUIObject *scroll, double x, 
     });
 }
 
+bool actionUIWinUIScrollViewerOnViewChanged(ActionUIWinUIObject *scroll, ActionUIWinUICallback handler, void *context,
+                                            ActionUIWinUICallback destroyContext) {
+    return registerHandler("scroll viewer on view changed", handler, context, destroyContext,
+                           [&](std::shared_ptr<EventHandler> const &holder) {
+                               scrollFrom(scroll).ViewChanged([holder](auto &&, auto &&) { holder->fire(); });
+                           });
+}
+
 bool actionUIWinUIElementBoundsIn(ActionUIWinUIObject *element, ActionUIWinUIObject *ancestor, ActionUIWinUIRect *bounds) {
     return guarded("element bounds in", [&]() {
         if (bounds == nullptr) {
@@ -201,6 +209,16 @@ bool actionUIWinUIElementIsInWindow(ActionUIWinUIObject *element) {
         return true;
     });
     return inWindow;
+}
+
+bool actionUIWinUIElementOnLayoutUpdated(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,
+                                         ActionUIWinUICallback destroyContext) {
+    return registerHandler("element on layout updated", handler, context, destroyContext,
+                           [&](std::shared_ptr<EventHandler> const &holder) {
+                               objectAs<mux::FrameworkElement>(element, L"FrameworkElement").LayoutUpdated([holder](auto &&, auto &&) {
+                                   holder->fire();
+                               });
+                           });
 }
 
 bool actionUIWinUIElementOnSizeChanged(ActionUIWinUIObject *element, ActionUIWinUICallback handler, void *context,

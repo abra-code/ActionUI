@@ -30,6 +30,7 @@ import FoundationEssentials
 import ucrt
 import ActionUI
 import ActionUICachedImage
+import ActionUIChat
 import ActionUIDemoHandlers
 import ActionUIDiff
 import ActionUIHostSurface
@@ -111,6 +112,7 @@ MainActor.assumeIsolated {
     ActionUIRichText.register()
     ActionUICachedImage.register()
     ActionUIDiff.register()
+    ActionUIChat.register()
     ActionUIHostSurface.register()
     // The app side of the HostSurface JSON: draws into its surface.
     HostSurfaceDemoClient.install()
@@ -187,6 +189,12 @@ MainActor.assumeIsolated {
                 let path = URL(fileURLWithPath: folder).appendingPathComponent(file).path
                 ActionUISwift.setElementProperty(windowUUID: windowUUID, viewID: 81, propertyName: property, value: path)
             }
+        }
+        // A Chat has no protocol until the host sets one: the agent of these is a script, as in the add-ons' test app.
+        if let (viewID, reply) = ["Chat": (80, "echo"), "Chat.modifierReturn": (81, "echo"),
+                                  "Chat.markdown": (82, "markdown"), "Chat.agentic": (83, "agentic")][windowUUID] {
+            ActionUISwift.setElementState(windowUUID: windowUUID, viewID: viewID, key: "config",
+                                          value: ["protocol": "local", "transport": ["reply": reply]])
         }
         // ActionUI JSON that could not be loaded shows its error in its window; the run fails.
         if windowUUID == openName, !app.showsContent(windowUUID) {

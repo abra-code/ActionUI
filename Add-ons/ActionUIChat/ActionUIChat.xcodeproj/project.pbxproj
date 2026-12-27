@@ -733,7 +733,7 @@
 			repositoryURL = "https://github.com/abra-code/ChatView";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.8.5;
+				minimumVersion = 0.8.7;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

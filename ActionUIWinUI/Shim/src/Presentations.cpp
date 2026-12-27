@@ -152,7 +152,7 @@ bool actionUIWinUIFlyoutSetKeptInWindow(ActionUIWinUIObject *flyout, bool kept) 
 
 bool actionUIWinUIFlyoutShow(ActionUIWinUIObject *flyout, ActionUIWinUIObject *anchor, ActionUIWinUIFlyoutPlacement placement) {
     return guarded("flyout show", [&]() {
-        muxc::Flyout typed = objectAs<muxc::Flyout>(flyout, L"Flyout");
+        primitives::FlyoutBase typed = objectAs<primitives::FlyoutBase>(flyout, L"FlyoutBase");
         mux::FrameworkElement target = objectAs<mux::FrameworkElement>(anchor, L"FrameworkElement");
         if (target.XamlRoot() == nullptr) {
             return fail("flyout show", "the element is not in a window's content");
@@ -171,15 +171,21 @@ bool actionUIWinUIFlyoutShow(ActionUIWinUIObject *flyout, ActionUIWinUIObject *a
 
 bool actionUIWinUIFlyoutHide(ActionUIWinUIObject *flyout) {
     return guarded("flyout hide", [&]() {
-        objectAs<muxc::Flyout>(flyout, L"Flyout").Hide();
+        objectAs<muxc::Primitives::FlyoutBase>(flyout, L"FlyoutBase").Hide();
         return true;
+    });
+}
+
+bool actionUIWinUIFlyoutIsOpen(ActionUIWinUIObject *flyout) {
+    return guarded("flyout is open", [&]() {
+        return objectAs<muxc::Primitives::FlyoutBase>(flyout, L"FlyoutBase").IsOpen();
     });
 }
 
 bool actionUIWinUIFlyoutOnClosed(ActionUIWinUIObject *flyout, ActionUIWinUICallback handler, void *context,
                                  ActionUIWinUICallback destroyContext) {
     return registerHandler("flyout on closed", handler, context, destroyContext, [&](std::shared_ptr<EventHandler> const &holder) {
-        objectAs<muxc::Flyout>(flyout, L"Flyout").Closed([holder](auto &&, auto &&) { holder->fire(); });
+        objectAs<muxc::Primitives::FlyoutBase>(flyout, L"FlyoutBase").Closed([holder](auto &&, auto &&) { holder->fire(); });
     });
 }
 
