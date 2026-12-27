@@ -7,7 +7,7 @@
 
  Usage: ActionUIViewer <file.json> [--dark] [--screenshot <file.png>] [--rows <id> <rows.json>]...
 
- The JSON is a path, a file URL, or an http or https URL (the window appears once it loads).
+ The JSON is a path, a file URL, or an http or https URL (it loads into the window, which opens at once).
  - --dark: libadwaita's dark style, whatever the desktop's.
  - --screenshot: once the window has drawn, saves it as a PNG file (drawn by the window's own
    renderer, header bar included) and quits; the exit status says whether it was written.
@@ -126,9 +126,9 @@ MainActor.assumeIsolated {
             adw_style_manager_set_color_scheme(adw_style_manager_get_default(), ADW_COLOR_SCHEME_FORCE_DARK)
         }
     }
-    // When the window appears, which an http or https JSON file makes later than the launch.
-    app.handlers.windowWillPresent = { _ in
-        // ActionUI JSON that could not be loaded shows its error in the window; the run still fails.
+    /// Once the window shows its JSON, or the error that it could not be loaded with.
+    @MainActor func shown() {
+        // The run still fails with the error in the window.
         if !app.showsContent(windowUUID) {
             print("ActionUIViewer: \(jsonPath) could not be loaded")
             status = 65
@@ -148,6 +148,15 @@ MainActor.assumeIsolated {
                 app.terminate()
             }
         }
+    }
+    /// A window from an http or https address opens before its JSON is there.
+    @MainActor func waitForJSON() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) {
+            app.isLoadingJSON(windowUUID) ? waitForJSON() : shown()
+        }
+    }
+    app.handlers.windowWillPresent = { _ in
+        localJSONPath == nil ? waitForJSON() : shown()
     }
     app.presentWindow(url: jsonPath, windowUUID: windowUUID, title: nil)
     let runStatus = app.run()

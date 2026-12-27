@@ -312,6 +312,13 @@ public final class AdwaitaApplication {
         windows[windowUUID]?.renderTree?.root != nil
     }
 
+    /// Whether the window showing `windowUUID` still waits for its JSON from an http or https address. It has opened by
+    /// then, with a spinner; showsContent says afterward whether the JSON could be loaded. False in windowWillPresent,
+    /// which comes just before the load starts.
+    public func isLoadingJSON(_ windowUUID: String) -> Bool {
+        remoteLoads[windowUUID] != nil
+    }
+
     /// Saves what the window showing `windowUUID` draws, header bar included, as a PNG file at
     /// `path`, drawn by the window's own renderer: no screen capture, so it needs no permission
     /// and works on a locked screen. False when the window is not on screen and drawn yet, or the

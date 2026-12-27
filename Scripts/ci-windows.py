@@ -1508,7 +1508,8 @@ def check_viewer(shim_out, bin_path, results, summary, env):
     """Builds Apps/ActionUIViewer's Windows program (its own package, as on Linux) with the shim's import
     library, puts the shim's DLL, the bootstrapper, WebView2's Core DLL and the programs' manifest beside it,
     and runs it: a preview test file saved with --screenshot (exit 0, a PNG), and a file that cannot be
-    loaded (exit 65, its error window saved). True when both answered so."""
+    loaded (exit 65, its error window saved), each as a path and from a web server on this computer. True when
+    all answered so."""
     scratch = ["--scratch-path", str(REPO_DIR / ".build" / "ci-windows-viewer"), "--manifest-cache", "none"]
     package = ["--package-path", str(REPO_DIR / "Apps" / "ActionUIViewer")]
     step = run_step("viewer-build", ["swift", "build"] + package + scratch + ["-Xswiftc", f"-L{shim_out}"], results, env)
@@ -1530,9 +1531,15 @@ def check_viewer(shim_out, bin_path, results, summary, env):
                  viewer_bin / "ActionUIViewer.exe.manifest")
     passed = True
     ui_file = REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles" / "Controls.json"
-    for name, path, expected in [("viewer-controls", ui_file, 0), ("viewer-missing", results / "no-such-file.json", 65)]:
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0),
+                                             functools.partial(QuietFiles, directory=str(ui_file.parent)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_port}"
+    runs = [("viewer-controls", ui_file, 0), ("viewer-missing", results / "no-such-file.json", 65),
+            ("viewer-web", f"{address}/{ui_file.name}", 0), ("viewer-web-missing", f"{address}/no-such-file.json", 65)]
+    for name, source, expected in runs:
         png = results / f"{name}.png"
-        step = run_step(name, [viewer, path, "--screenshot", png], results, env, cwd=viewer_bin,
+        step = run_step(name, [viewer, source, "--screenshot", png], results, env, cwd=viewer_bin,
                         timeout=SMOKE_TIMEOUT_SECONDS)
         summary["steps"].append(step)
         answered = step["status"] == expected and png.is_file() and png.stat().st_size > 0
@@ -1540,13 +1547,15 @@ def check_viewer(shim_out, bin_path, results, summary, env):
             # The window says it in a short sentence with the file's name, not the raw error and its path.
             sentence = 'shows: The file "no-such-file.json" was not found.'
             if sentence not in (results / step["log"]).read_text(encoding="utf-8", errors="replace"):
-                summary["findings"].append(f"viewer {path.name}: the window did not show the expected sentence")
+                summary["findings"].append(f"{name}: the window did not show the expected sentence")
                 answered = False
-        summary["findings"].append(f"viewer {path.name}: exit {step['status']}, "
+        summary["findings"].append(f"{name}: exit {step['status']}, "
                                    f"{'a PNG' if png.is_file() else 'no PNG'} ({'as expected' if answered else 'NOT as expected'})")
         # The exit code is the answer, not the step's failure.
         step["status"] = 0 if answered else (step["status"] or 1)
         passed = passed and answered
+    server.shutdown()
+    server.server_close()
     return passed
 
 
@@ -3485,7 +3494,7 @@ def check_drive_reads(preview, folder, share, bin_path, results, summary, env):
 
 
 class QuietFiles(http.server.SimpleHTTPRequestHandler):
-    """Serves a folder's files, logging nothing (check_drive_reads)."""
+    """Serves a folder's files, logging nothing (check_viewer, check_drive_reads)."""
 
     def log_message(self, *args):
         pass
