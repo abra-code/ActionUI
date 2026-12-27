@@ -61,6 +61,21 @@ final class ChatWinUIMarkdown {
         }
     }
 
+    func show(_ text: String) {
+        if text != shownText {
+            showText(text)
+        }
+    }
+
+    /// Takes the text out of its place.
+    func remove() {
+        pace.cancel()
+        for part in [ellipsis, bodyObject].compactMap({ $0 }) {
+            column.remove(part)
+        }
+        (ellipsis, body, bodyObject, shownText) = (nil, nil, nil, nil)
+    }
+
     private func showEllipsis() {
         // A restore can bring the message back with no text yet.
         if let bodyObject {

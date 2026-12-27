@@ -32,6 +32,12 @@ final class ChatWinUIPicture {
     /// Takes the keyboard from the button when it goes.
     var parkFocus: @MainActor () -> Void = {}
 
+    /// Not in a bubble, which cuts it.
+    var hasRoundCorners: Bool {
+        get { layout.radius > 0 }
+        set { layout.radius = newValue ? ChatWinUIStyle.cornerRadius : 0 }
+    }
+
     static let maxWidth = 280.0
     /// For a screen with three pixels to a point, as on Apple platforms.
     private static let decodedWidth = maxWidth * 3
@@ -225,6 +231,7 @@ final class ChatWinUIPicture {
         var note: ShimObject?
         var size = ActionUIWinUISize(width: 0, height: 0)
         private var noteSize = ActionUIWinUISize(width: 0, height: 0)
+        var radius = ChatWinUIStyle.cornerRadius
         private static let inset = 8.0
 
         func measure(_ available: ActionUIWinUISize) -> ActionUIWinUISize {
@@ -245,7 +252,7 @@ final class ChatWinUIPicture {
             if let back {
                 _ = actionUIWinUIElementArrange(back.pointer, ActionUIWinUIRect(x: 0, y: 0, width: size.width, height: size.height))
                 _ = actionUIWinUIElementSetClipShape(back.pointer, ActionUIWinUIClipShapeRoundedRectangle, size.width, size.height,
-                                                     ChatWinUIStyle.cornerRadius, ChatWinUIStyle.cornerRadius)
+                                                     radius, radius)
             }
             if let note {
                 let y = max((size.height - noteSize.height) / 2, 0).rounded()
@@ -287,7 +294,8 @@ final class ChatWinUIWaitingRow {
     let object: ShimObject
 
     init(look: ChatWinUIRowLook) throws(ChatWinUIFailure) {
-        let column = try ChatWinUIColumn(spacing: 6)
+        // In a chat between people the rows have no spacing between them.
+        let column = try ChatWinUIColumn(spacing: 6, top: look.isDual ? 8 : nil)
         object = column.object
         let label = look.labels[.agent] ?? ""
         if look.showsRoleLabels, !label.isEmpty {

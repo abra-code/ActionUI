@@ -36,13 +36,15 @@ final class ChatWinUITranscript {
     private let context: ChatWinUIContext
     private(set) var rows: [ChatWinUIRow] = []
 
-    /// How the rows look. A new look makes every row anew.
+    /// How the rows look. A new look makes every row anew, and one of the other alignment leaves none until the next entries.
     var look: ChatWinUIRowLook {
         didSet {
             guard look != oldValue else { return }
-            let items = rows.map(\.item)
-            show([])
-            show(items)
+            // Entries of the other alignment would only be replaced by the next ones.
+            let entries = look.isDual == oldValue.isDual ? rows.map(\.entry) : []
+            show(entries: [])
+            column.spacing = Self.spacing(look)
+            show(entries: entries)
             // The waiting row has the agent's label and tint too.
             if isWaiting {
                 isWaiting = false
@@ -86,13 +88,23 @@ final class ChatWinUITranscript {
     }
     private var kept: Kept?
 
+    /// In a chat between people each row knows its distance from the one before.
+    private static func spacing(_ look: ChatWinUIRowLook) -> Double {
+        look.isDual ? 0 : ChatWinUIStyle.spacing
+    }
+
+    /// Gets the id of a message or a file that is to be sent again.
+    var onResend: @MainActor (String) -> Void = { _ in }
+    /// Gets the id of a file whose transfer is to end.
+    var onCancel: @MainActor (String) -> Void = { _ in }
+
     /// Coming this near to the end, going down, starts the following again.
     private static let nearEnd = 24.0
 
     init(look: ChatWinUIRowLook, context: ChatWinUIContext) throws(ChatWinUIFailure) {
         self.look = look
         self.context = context
-        column = try ChatWinUIColumn(spacing: ChatWinUIStyle.spacing, padding: ChatWinUIStyle.spacing)
+        column = try ChatWinUIColumn(spacing: Self.spacing(look), padding: ChatWinUIStyle.spacing)
         scroll = try made(actionUIWinUIScrollViewerCreate(), "the scrolling")
         _ = actionUIWinUIScrollViewerSetAxes(scroll.pointer, false, true, true)
         _ = actionUIWinUIScrollViewerSetContent(scroll.pointer, column.object.pointer)
@@ -149,6 +161,33 @@ final class ChatWinUITranscript {
     }
     private(set) var waitingRow: ChatWinUIWaitingRow?
 
+    /// The names of those who are typing, below the last row. A person can have none.
+    var typing: [String?] = [] {
+        didSet {
+            guard typing != oldValue else {
+                return
+            }
+            if typing.isEmpty {
+                if let row = typingRow {
+                    column.remove(row.object)
+                }
+                typingRow = nil
+                return
+            }
+            do throws(ChatWinUIFailure) {
+                if typingRow == nil {
+                    let row = try ChatWinUITypingRow()
+                    column.insert(row.object, at: rows.count)
+                    typingRow = row
+                }
+            } catch {
+                context.log("Chat: \(error)", .error)
+            }
+            typingRow?.show(typing)
+        }
+    }
+    private(set) var typingRow: ChatWinUITypingRow?
+
     // MARK: - Tool calls that are asked about
 
     private var requests: [String: ChatWinUIToolCard.Request] = [:]
@@ -203,13 +242,17 @@ final class ChatWinUITranscript {
     /// Shows the items. A row whose item is the same is left alone, one with the same id and kind takes the new item,
     /// and only the others are made or removed.
     func show(_ items: [ChatItem]) {
+        show(entries: items.map { ChatWinUIRowEntry(item: $0) })
+    }
+
+    func show(entries: [ChatWinUIRowEntry]) {
         var start = 0
-        while start < rows.count, start < items.count, rows[start].item == items[start] {
+        while start < rows.count, start < entries.count, rows[start].entry == entries[start] {
             start += 1
         }
         var oldEnd = rows.count
-        var newEnd = items.count
-        while oldEnd > start, newEnd > start, rows[oldEnd - 1].item == items[newEnd - 1] {
+        var newEnd = entries.count
+        while oldEnd > start, newEnd > start, rows[oldEnd - 1].entry == entries[newEnd - 1] {
             oldEnd -= 1
             newEnd -= 1
         }
@@ -233,12 +276,13 @@ final class ChatWinUITranscript {
         var shown: [ChatWinUIRow] = []
         var lastOld = -1
         let places = Dictionary(rows[start..<oldEnd].enumerated().map { ($1.item.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for item in items[start..<newEnd] {
-            if let known = reusable[item.id], let place = places[item.id], place > lastOld, known.update(item) {
-                reusable[item.id] = nil
+        for entry in entries[start..<newEnd] {
+            let id = entry.item.id
+            if let known = reusable[id], let place = places[id], place > lastOld, known.update(entry) {
+                reusable[id] = nil
                 lastOld = place
                 shown.append(known)
-            } else if let row = makeRow(item) {
+            } else if let row = makeRow(entry) {
                 shown.append(row)
             }
         }
@@ -252,15 +296,18 @@ final class ChatWinUITranscript {
         rows.replaceSubrange(start..<oldEnd, with: shown)
     }
 
-    private func makeRow(_ item: ChatItem) -> ChatWinUIRow? {
+    private func makeRow(_ entry: ChatWinUIRowEntry) -> ChatWinUIRow? {
         var look = look
         look.pictures.allowsLocalImage = { [weak self] url in self?.allowsLocalImage?(url) ?? true }
         do throws(ChatWinUIFailure) {
-            let row = try ChatWinUIRow(item, look: look, context: context)
+            let row = try ChatWinUIRow(entry, look: look, context: context)
             row.toolCard?.parkFocus = { [weak self] in self?.takeFocus() }
             row.picture?.parkFocus = { [weak self] in self?.takeFocus() }
+            row.bubble?.parkFocus = { [weak self] in self?.takeFocus() }
+            row.bubble?.onResend = { [weak self] in self?.onResend($0) }
+            row.bubble?.onCancel = { [weak self] in self?.onCancel($0) }
             row.toolCard?.onToggle = { [weak self] in self?.onViewChanged() }
-            if case .toolCall(let call) = item {
+            if case .toolCall(let call) = entry.item {
                 row.toolCard?.setRequest(requests[call.id] ?? .init())
             }
             row.onOpen = { [weak self, weak row] in
@@ -297,7 +344,8 @@ final class ChatWinUITranscript {
 
     /// Whether the column has the rows as they are here.
     var rowsAreInOrder: Bool {
-        column.count == rows.count + (isWaiting ? 1 : 0) && zip(rows.indices, rows).allSatisfy { column.child(at: $0) === $1.object }
+        column.count == rows.count + (typingRow == nil ? 0 : 1) + (isWaiting ? 1 : 0)
+            && zip(rows.indices, rows).allSatisfy { column.child(at: $0) === $1.object }
     }
 
     // MARK: - Following the end

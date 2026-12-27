@@ -4,6 +4,9 @@
  can be selected. A thought is folded under a line of its own. A notice is a centered caption, an error a red one with an
  icon. A tool call has a card of its own (ChatWinUIToolCard), and so has a picture (ChatWinUIPicture). Every other kind is a
  caption that says what it is.
+
+ In a chat between people what somebody has sent is in a bubble (ChatWinUIBubble), and every other kind is a caption in the
+ middle.
 */
 
 #if os(Windows)
@@ -19,12 +22,19 @@ struct ChatWinUIRowLook: Equatable {
     var labels: [ChatRole: String] = [:]
     var tints: [ChatRole: String] = [:]
     var pictures = ChatPicturePolicy()
+    /// Bubbles at both sides, for a chat between people.
+    var isDual: Bool
+    var showsAvatars: Bool
+    var showsDelivery: Bool
     var opensThoughts: Bool
     var compactToolCalls: Bool
     var showsDiffs: Bool
 
     init(_ configuration: ChatConfiguration) {
         showsRoleLabels = configuration.showRoleLabels
+        isDual = configuration.alignment == .dual
+        showsAvatars = configuration.showAvatars
+        showsDelivery = configuration.showDeliveryStatus
         pictures.remoteImages = configuration.remoteImages
         opensThoughts = configuration.surfaces.thoughts != .collapsed
         compactToolCalls = configuration.surfaces.toolCalls == .collapsed
@@ -39,7 +49,8 @@ struct ChatWinUIRowLook: Equatable {
 @MainActor
 final class ChatWinUIRow {
     let object: ShimObject
-    private(set) var item: ChatItem
+    private(set) var entry: ChatWinUIRowEntry
+    var item: ChatItem { entry.item }
     /// Whether the transcript has put it into its column.
     var isPlaced = false
 
@@ -49,8 +60,15 @@ final class ChatWinUIRow {
         case tool(ChatWinUIToolCard)
         case picture(ChatWinUIPictureRow)
         case caption(ShimObject)   // its text
+        case bubble(ChatWinUIBubble)
     }
     private let content: Content
+    /// Around the content in a chat between people.
+    let placed: ChatWinUIPlacedRow?
+
+    var bubble: ChatWinUIBubble? {
+        if case .bubble(let bubble) = content { bubble } else { nil }
+    }
 
     var card: ChatWinUIMessageCard? {
         if case .message(let card) = content { card } else { nil }
@@ -65,7 +83,7 @@ final class ChatWinUIRow {
     }
 
     var picture: ChatWinUIPicture? {
-        if case .picture(let row) = content { row.picture } else { nil }
+        if case .picture(let row) = content { row.picture } else { bubble?.picture }
     }
 
     /// Told when a folded part of it unfolds, before the layout that makes the row higher.
@@ -76,41 +94,78 @@ final class ChatWinUIRow {
         }
     }
 
-    init(_ item: ChatItem, look: ChatWinUIRowLook, context: ChatWinUIContext) throws(ChatWinUIFailure) {
-        self.item = item
+    init(_ entry: ChatWinUIRowEntry, look: ChatWinUIRowLook, context: ChatWinUIContext) throws(ChatWinUIFailure) {
+        self.entry = entry
+        guard let place = entry.place else {
+            (content, object) = try Self.make(entry.item, look, context)
+            placed = nil
+            return
+        }
+        let body: ShimObject
+        switch entry.item {
+        case .message, .image, .file:
+            let bubble = try ChatWinUIBubble(entry.item, place: place, look: look, context: context)
+            (content, body) = (.bubble(bubble), bubble.object)
+        default:
+            (content, body) = try Self.make(entry.item, look, context)
+        }
+        let placed = try ChatWinUIPlacedRow(body, entry.item.isError ? .center : .fill, onFailure: { context.log("Chat: \($0)", .error) })
+        placed.show(place)
+        self.placed = placed
+        object = placed.object
+    }
+
+    private static func make(_ item: ChatItem, _ look: ChatWinUIRowLook,
+                             _ context: ChatWinUIContext) throws(ChatWinUIFailure) -> (Content, ShimObject) {
         switch item {
         case .message(let message):
             let card = try ChatWinUIMessageCard(message, look: look, context: context)
-            (content, object) = (.message(card), card.object)
+            return (.message(card), card.object)
         case .thought(let thought):
             let card = try ChatWinUIThoughtCard(thought, look: look, context: context)
-            (content, object) = (.thought(card), card.disclosure.object)
+            return (.thought(card), card.disclosure.object)
         case .toolCall(let call):
             let card = try ChatWinUIToolCard(call, look: look, context: context)
-            (content, object) = (.tool(card), card.object)
+            return (.tool(card), card.object)
         case .image(let image):
             let row = try ChatWinUIPictureRow(image, look: look, context: context)
-            (content, object) = (.picture(row), row.object)
+            return (.picture(row), row.object)
         case .error(_, let text):
             let label = try ChatWinUIStyle.caption(text, brush: ChatWinUIStyle.error)
             // The icon and the color tell an error from a notice. This says it to those who see neither.
             _ = actionUIWinUIElementSetAccessibleName(label.pointer, "Error: \(text)")
             let icon = ChatWinUIStyle.symbol("exclamationmark.triangle", size: 16, brush: ChatWinUIStyle.error)
-            (content, object) = (.caption(label), try ChatWinUILine.make(icon.map { [$0] } ?? [], label))
+            return (.caption(label), try ChatWinUILine.make(icon.map { [$0] } ?? [], label))
         default:
             let label = try ChatWinUIStyle.caption(Self.caption(item) ?? "", isCentered: true)
-            (content, object) = (.caption(label), label)
+            return (.caption(label), label)
         }
     }
 
     /// Where the row stands in the transcript.
     var place: ChatWinUIColumn.Place {
-        if case .error = item { .center } else { .fill }
+        // In a chat between people the error is in the middle of its own row.
+        if placed == nil, item.isError { .center } else { .fill }
     }
 
-    /// Takes the item, and says no when it is of another kind and needs a row of its own.
-    func update(_ new: ChatItem) -> Bool {
+    /// Takes the entry, and says no when its item is of another kind and needs a row of its own.
+    func update(_ entry: ChatWinUIRowEntry) -> Bool {
+        guard (entry.place == nil) == (placed == nil), update(entry.item, entry.place) else {
+            return false
+        }
+        if let place = entry.place {
+            placed?.show(place)
+        }
+        self.entry = entry
+        return true
+    }
+
+    private func update(_ new: ChatItem, _ place: ChatWinUIPlace?) -> Bool {
         switch content {
+        case .bubble(let bubble):
+            guard let place, bubble.update(new, place: place) else {
+                return false
+            }
         case .message(let card):
             guard case .message(let message) = new, card.update(message) else {
                 return false
@@ -136,7 +191,6 @@ final class ChatWinUIRow {
             }
             _ = actionUIWinUITextBlockSetText(label.pointer, text)
         }
-        item = new
         return true
     }
 

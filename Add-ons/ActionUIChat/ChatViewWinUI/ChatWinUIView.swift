@@ -5,10 +5,12 @@
  it. It is built only from the shim's C functions (CWinUI), WinUISupport and RichText's view, and knows nothing of ActionUI:
  the Chat element (Sources/Core/Chat+WinUI.swift) and other programs use it alike.
 
- So far it shows a conversation in one column: messages, thoughts, notices and errors, and one quiet line for each item of
- another kind. The composer is under it, unless the configuration says readOnly. Between the two an agent's request for a
+ With an agent it shows a conversation in one column: messages, thoughts, notices and errors, and one quiet line for each item
+ of another kind. A chat between people (alignment "dual") has bubbles at both sides.
+ The composer is under it, unless the configuration says readOnly. Between the two an agent's request for a
  permission stands while it waits. The plan of the agent is over the transcript, the slash commands that a draft may become
- are over the composer, and the state of the session is in a line under it. Not yet: find, and a chat between people.
+ are over the composer, and the state of the session is in a line under it. Not yet: find, and the reactions, the quotes and the
+ menu of a message.
 
  The session starts when the object first shows in a window and stops when it leaves the window.
 
@@ -41,7 +43,7 @@ public final class ChatWinUIView {
                 composer.configuration = configuration
             }
             if isObserving {
-                for part in [Part.composer, .plan, .commands, .status] {
+                for part in [Part.items, .typing, .composer, .plan, .commands, .status] {
                     mark(part)
                 }
             }
@@ -86,7 +88,7 @@ public final class ChatWinUIView {
     }
 
     private enum Part: Hashable {
-        case items, generation, permission, composer, waiting, plan, commands, status
+        case items, typing, generation, permission, composer, waiting, plan, commands, status
     }
     private var marked: Set<Part> = []
     private var updatePending = false
@@ -126,6 +128,8 @@ public final class ChatWinUIView {
             return nil
         }
         transcript.onFollowingChanged = { [store] in store.setPinnedToBottom($0) }
+        transcript.onResend = { [store] in store.resendMessage(itemID: $0) }
+        transcript.onCancel = { [store] in store.cancelFileTransfer(itemID: $0) }
         if let composer {
             composer.parkFocus = { [weak transcript] in transcript?.takeFocus() }
             composer.isFocusParked = { [weak transcript] in transcript?.hasFocus ?? false }
@@ -189,7 +193,7 @@ public final class ChatWinUIView {
         }
         if !isObserving {
             isObserving = true
-            marked = [.items, .generation, .permission, .composer, .waiting, .plan, .commands, .status]
+            marked = [.items, .typing, .generation, .permission, .composer, .waiting, .plan, .commands, .status]
             update()
         }
     }
@@ -225,7 +229,13 @@ public final class ChatWinUIView {
             transcript.follow()
         }
         if parts.contains(.items) {
-            transcript.show(read(.items) { store.items })
+            transcript.show(entries: read(.items) {
+                configuration.alignment == .dual ? ChatWinUIPlace.entries(store.items, store.participants, configuration)
+                    : store.items.map { ChatWinUIRowEntry(item: $0) }
+            })
+        }
+        if parts.contains(.typing) {
+            transcript.typing = read(.typing) { configuration.alignment == .dual ? store.typingParticipants.map(\.name) : [] }
         }
         if parts.contains(.plan) {
             showPlan(read(.plan) { store.plan })

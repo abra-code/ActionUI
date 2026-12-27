@@ -814,3 +814,171 @@ func checkChatSession(_ checks: ViewChecks) async {
     partner.say.yield(.plan([]))
     await checks.wait("an empty plan goes") { view.plan == nil }
 }
+
+/// A chat between people: bubbles at both sides, with what stands around them.
+@MainActor
+func checkChatPeople(_ checks: ViewChecks) async {
+    let files = imageFiles(checks)
+    guard files.count == 2 else { return }
+    defer {
+        for file in files {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+    let configuration = ChatConfiguration(dictionary: ["readOnly": true, "appearance": ["alignment": "dual", "showAvatars": true]],
+                                          logger: ConsoleChatLogger())
+    let people = [Participant(id: "me", name: "Me", isSelf: true), Participant(id: "ann", name: "Ann Lee", avatarURL: files[1].absoluteString),
+                  Participant(id: "bo", name: "Bo")]
+    func said(_ id: String, _ who: String, _ text: String, _ time: String, status: MessageStatus? = nil, deleted: Bool? = nil) -> ChatItem {
+        .message(ChatMessage(id: id, role: who == "me" ? .local : .remote, text: text, isStreaming: false, senderID: who, timestamp: time,
+                             status: status, deleted: deleted))
+    }
+    func sent(_ status: FileTransferStatus, _ progress: Double? = nil) -> ChatItem {
+        var file = ChatFile(id: "file", role: .local, senderID: "me", timestamp: "2026-12-20T10:07:00Z", name: "holiday-plan.pdf", sizeBytes: 123_456)
+        file.transferStatus = status
+        file.progress = progress
+        return .file(file)
+    }
+    let long = "This is a longer answer that does not fit into one line of the bubble, so it has some more."
+    var items: [ChatItem] = [
+        said("1", "ann", "Hello!", "2026-12-20T10:00:00Z"),
+        said("2", "ann", long, "2026-12-20T10:01:00Z"),
+        said("3", "bo", "Hi", "2026-12-20T10:02:00Z"),
+        said("4", "me", "Ok", "2026-12-20T10:03:00Z", status: .failed),
+        said("5", "me", "**All** good", "2026-12-20T10:03:30Z", status: .read),
+        said("6", "bo", "", "2026-12-20T10:04:00Z", deleted: true),
+        .image(ChatImageItem(id: "7", role: .remote, senderID: "ann", timestamp: "2026-12-20T10:05:00Z",
+                             image: ChatImage(url: files[0], alt: "Red", pixelSize: ChatSize(width: 600, height: 400)),
+                             caption: "From the holiday")),
+        sent(.transferring, 0.4),
+        .error(id: "8", text: "The connection was lost."),
+    ]
+    guard let view = makeView(checks, Host([]), configuration) else { return }
+    let transcript = view.transcript
+    var (resent, canceled): ([String], [String]) = ([], [])
+    transcript.onResend = { resent.append($0) }
+    transcript.onCancel = { canceled.append($0) }
+    await checks.show(view.object, width: 520, height: 760)
+    await checks.pause(200)
+    func show() {
+        transcript.show(entries: ChatWinUIPlace.entries(items, people, configuration))
+    }
+    show()
+    await checks.wait("every item has a row") { transcript.rows.count == items.count }
+    guard transcript.rows.count == items.count else { return }
+    let bubbles = transcript.rows.map(\.bubble)
+    guard let first = bubbles[0], let second = bubbles[1], let own = bubbles[3], let last = bubbles[4], let deleted = bubbles[5],
+          let picture = bubbles[6], let file = bubbles[7] else {
+        checks.check(false, "what people have sent is in bubbles")
+        return
+    }
+    checks.check(bubbles[8] == nil, "an error is not")
+    await checks.wait("the picture and the sender's picture are shown") {
+        picture.picture?.state == .shown && second.avatar?.showsPicture == true
+    }
+    await checks.pause(200)
+    /// In the window, as they are drawn.
+    func frame(_ object: ShimObject?) -> ActionUIWinUIRect {
+        var bounds = ActionUIWinUIRect(x: 0, y: 0, width: 0, height: 0)
+        if let object {
+            _ = actionUIWinUIElementBoundsIn(object.pointer, transcript.scroll.pointer, &bounds)
+        }
+        return bounds
+    }
+    let width = actionUIWinUIElementLayoutFrame(transcript.scroll.pointer).width
+    // The sides, and the room.
+    checks.check(abs(frame(first.box).x - (12 + ChatWinUIBubble.gutter)) < 1, "others are at the start, beside the avatar: \(frame(first.box))")
+    checks.check(abs(frame(own.box).x + frame(own.box).width - (width - 12)) < 1, "the user is at the end: \(frame(own.box)), \(width)")
+    checks.check(frame(own.box).width < 80, "a short message has a small bubble: \(frame(own.box).width)")
+    checks.check(frame(second.box).width <= (width - 24) * 0.75 + 1 && frame(second.box).height > 45,
+                 "a long one leaves the other side free: \(frame(second.box))")
+    // What stands around them.
+    checks.check(transcript.rows.allSatisfy { $0.placed != nil && $0.placed?.day == nil }, "one day needs no line")
+    checks.check(first.name != nil && second.name == nil && bubbles[2]?.name != nil && own.name == nil, "a name is over the first of a run")
+    checks.check(first.avatar == nil && second.avatar != nil && bubbles[2]?.avatar?.showsPicture == false, "an avatar is beside the last")
+    let (avatar, bubble) = (frame(second.avatar?.object), frame(second.box))
+    checks.check(abs(avatar.width - 28) < 1 && abs(avatar.y + avatar.height - bubble.y - bubble.height) < 1,
+                 "at its lower edge: \(avatar), \(bubble)")
+    checks.check(first.time == nil && second.time != nil && last.time != nil, "the time is under the last")
+    checks.check(own.delivery != nil && last.delivery != nil && second.delivery == nil, "the state is under the user's own")
+    checks.check(deleted.deleted != nil && deleted.markdown == nil, "a deleted message says so")
+    checks.check(picture.markdown?.shownText == "From the holiday" && frame(picture.box).width <= 281,
+                 "a picture has its caption: \(frame(picture.box))")
+    checks.check(file.file?.shownName == "holiday-plan.pdf" && file.file?.shownDetail.contains("40%") == true,
+                 "a file says what it is: \(file.file?.shownDetail ?? "")")
+    await checks.render(view.object, "chat-people")
+
+    // The buttons.
+    checks.check(own.delivery.map { actionUIWinUIAutomationInvoke($0.pointer) } == true && resent == ["4"],
+                 "a failed message is sent again: \(resent)")
+    checks.check(file.file?.cancel.map { actionUIWinUIAutomationInvoke($0.pointer) } == true && canceled == ["file"],
+                 "a transfer is ended: \(canceled)")
+
+    // The changes. A row that stays keeps its bubble.
+    let button = own.delivery
+    items[7] = sent(.transferring, 0.8)
+    let cancel = file.file?.cancel
+    show()
+    checks.check(transcript.rows[7].bubble === file && file.file?.cancel === cancel, "the button stays while the number changes")
+    checks.check(file.file?.shownDetail.contains("80%") == true, "the number is new")
+    if let cancel {
+        checks.check(actionUIWinUIElementFocusAsTab(cancel), "the button takes the keyboard")
+    }
+    items[7] = sent(.failed)
+    show()
+    checks.check(file.file?.cancel == nil && file.file?.retry != nil, "a failed one can be tried again")
+    checks.check(transcript.hasFocus, "the conversation has the keyboard when the button goes")
+    checks.check(file.file?.retry.map { actionUIWinUIAutomationInvoke($0.pointer) } == true && resent == ["4", "file"], "it is: \(resent)")
+    items[3] = said("4", "me", "Ok", "2026-12-20T10:03:00Z", status: .sent)
+    show()
+    checks.check(transcript.rows[3].bubble === own && own.delivery == nil && button != nil, "the state goes from one that is not the last")
+    // Within the minute of a run.
+    items.insert(said("0", "ann", "Good morning", "2026-12-20T09:59:30Z"), at: 0)
+    show()
+    checks.check(transcript.rows[1].bubble === first && first.name == nil && transcript.rows[0].bubble?.name != nil,
+                 "the name goes to the new first one")
+    items.insert(said("before", "bo", "See you tomorrow", "2026-12-18T12:00:00Z"), at: 0)
+    show()
+    checks.check(transcript.rows[0].placed?.day == nil && transcript.rows[1].placed?.day != nil, "a day is over its first message")
+    checks.check(transcript.rowsAreInOrder, "the rows are in order")
+
+    // Somebody is typing.
+    transcript.typing = ["Ann Lee"]
+    checks.check(transcript.typingRow != nil && transcript.rowsAreInOrder, "a row says who is typing")
+    items.append(said("9", "ann", "Bye", "2026-12-21T10:00:00Z"))
+    show()
+    checks.check(transcript.rowsAreInOrder && transcript.rows.last?.placed?.day != nil, "it stays the last one")
+    await checks.pause(300)
+    checks.check(transcript.isAtEnd, "and the end is followed")
+    await checks.render(view.object, "chat-people-typing")
+    transcript.typing = []
+    checks.check(transcript.typingRow == nil && transcript.rowsAreInOrder, "it goes")
+
+    // A deleted message that comes back keeps its bubble.
+    guard let gone = transcript.rows.first(where: { $0.item.id == "6" })?.bubble else {
+        checks.check(false, "the deleted message has a bubble")
+        return
+    }
+    items[items.firstIndex { $0.id == "6" } ?? 0] = said("6", "bo", "Back", "2026-12-20T10:04:00Z")
+    show()
+    checks.check(transcript.rows.first { $0.item.id == "6" }?.bubble === gone && gone.deleted == nil && gone.markdown?.shownText == "Back",
+                 "a message that comes back has its text again")
+
+    // The waiting row has room over it, as the rows have no spacing.
+    transcript.isWaiting = true
+    await checks.pause(300)
+    await checks.render(view.object, "chat-people-waiting")
+    transcript.isWaiting = false
+
+    // Rows of the other alignment would only be replaced by the next entries.
+    transcript.look = ChatWinUIRowLook(ChatConfiguration(dictionary: ["readOnly": true], logger: ConsoleChatLogger()))
+    checks.check(transcript.rows.isEmpty && transcript.rowsAreInOrder, "another alignment has no rows until its entries come")
+}
+
+/// Gives an element the keyboard as the Tab key does. A click on it does not.
+@MainActor
+private func actionUIWinUIElementFocusAsTab(_ object: ShimObject) -> Bool {
+    _ = actionUIWinUIElementSetFocusOnClick(object.pointer, true)
+    defer { _ = actionUIWinUIElementSetFocusOnClick(object.pointer, false) }
+    return actionUIWinUIElementFocus(object.pointer)
+}

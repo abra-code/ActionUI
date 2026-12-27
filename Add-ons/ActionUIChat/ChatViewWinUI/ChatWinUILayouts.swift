@@ -17,14 +17,26 @@ final class ChatWinUIColumn {
         case fill
         /// As wide as it wants to be, at the start or in the middle.
         case start, center
+        /// As wide as it wants to be, this far from the start or from the end.
+        case indented(Double)
+        case end(inset: Double)
+
+        var inset: Double {
+            switch self {
+            case .indented(let inset), .end(let inset): inset
+            case .fill, .start, .center: 0
+            }
+        }
     }
 
     let object: ShimObject
     private let layout = Layout()
 
-    /// `top` is the padding over the first child, where it is another one.
-    init(spacing: Double = 0, padding: Double = 0, top: Double? = nil, minWidth: Double = 0) throws(ChatWinUIFailure) {
+    /// `top` and `bottom` are the padding over the first child and under the last one, where it is another one.
+    init(spacing: Double = 0, padding: Double = 0, top: Double? = nil, bottom: Double? = nil,
+         minWidth: Double = 0) throws(ChatWinUIFailure) {
         layout.top = top ?? padding
+        layout.bottom = bottom ?? padding
         layout.minWidth = minWidth
         layout.spacing = spacing
         layout.padding = padding
@@ -35,6 +47,27 @@ final class ChatWinUIColumn {
     }
 
     var count: Int { layout.items.count }
+
+    /// The padding over the first child.
+    var top: Double {
+        get { layout.top }
+        set {
+            if newValue != layout.top {
+                layout.top = newValue
+                _ = actionUIWinUIElementInvalidateMeasure(object.pointer)
+            }
+        }
+    }
+
+    var spacing: Double {
+        get { layout.spacing }
+        set {
+            if newValue != layout.spacing {
+                layout.spacing = newValue
+                _ = actionUIWinUIElementInvalidateMeasure(object.pointer)
+            }
+        }
+    }
 
     func append(_ child: ShimObject, _ place: Place = .fill) {
         insert(child, at: count, place)
@@ -79,17 +112,20 @@ final class ChatWinUIColumn {
         var spacing = 0.0
         var padding = 0.0
         var top = 0.0
+        var bottom = 0.0
         var minWidth = 0.0
         var frames: [ActionUIWinUIRect] = []
         private var sizes: [ActionUIWinUISize] = []
 
         func measure(_ available: ActionUIWinUISize) -> ActionUIWinUISize {
-            let offered = ActionUIWinUISize(width: max(available.width - 2 * padding, 0), height: .infinity)
-            sizes = items.map { actionUIWinUIElementMeasure($0.object.pointer, offered) }
-            let width = sizes.map(\.width).max() ?? 0
+            let inner = available.width - 2 * padding
+            sizes = items.map {
+                actionUIWinUIElementMeasure($0.object.pointer, ActionUIWinUISize(width: max(inner - $0.place.inset, 0), height: .infinity))
+            }
+            let width = zip(items, sizes).map { $0.place.inset + $1.width }.max() ?? 0
             let heights = sizes.map(\.height).filter { $0 > 0 }
             let height = heights.reduce(0, +) + spacing * Double(max(heights.count - 1, 0))
-            return ActionUIWinUISize(width: max(width + 2 * padding, minWidth), height: height + top + padding)
+            return ActionUIWinUISize(width: max(width + 2 * padding, minWidth), height: height + top + bottom)
         }
 
         func arrange(_ size: ActionUIWinUISize) {
@@ -99,8 +135,18 @@ final class ChatWinUIColumn {
             var placed: [ActionUIWinUIRect] = []
             placed.reserveCapacity(items.count)
             for (item, wanted) in zip(items, sizes) {
-                let width = item.place == .fill ? inner : min(wanted.width, inner)
-                let x = item.place == .center ? ((inner - width) / 2).rounded(.down) : 0
+                let width: Double
+                if case .fill = item.place {
+                    width = inner
+                } else {
+                    width = min(wanted.width, max(inner - item.place.inset, 0))
+                }
+                let x = switch item.place {
+                case .fill, .start: 0.0
+                case .center: ((inner - width) / 2).rounded(.down)
+                case .indented(let inset): inset
+                case .end(let inset): inner - inset - width
+                }
                 let frame = ActionUIWinUIRect(x: padding + x, y: y, width: width, height: wanted.height)
                 _ = actionUIWinUIElementArrange(item.object.pointer, frame)
                 placed.append(frame)
