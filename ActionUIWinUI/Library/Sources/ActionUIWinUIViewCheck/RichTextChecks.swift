@@ -101,3 +101,25 @@ func checkLocalImages(_ checks: ViewChecks) async {
     await checks.show(free.object)
     await checks.wait("local images load without a rule") { free.images.count == 2 && free.images.allSatisfy { $0.loaded != nil } }
 }
+
+/// A code block's card is in the view also where the text begins or ends with it.
+@MainActor
+func checkCodeCards(_ checks: ViewChecks) async {
+    guard let view = RichTextWinUIView(log: { message, _ in checks.check(false, "no problem: \(message)") }) else {
+        checks.check(false, "the view is made")
+        return
+    }
+    await checks.show(view.object)
+    for (text, cards) in [("```\nlet a = 1\n```", 1), ("```\nlet a = 1\n```\n\nText\n\n> ```\n> let b = 2\n> ```", 2)] {
+        view.show(RichTextDocument(markdown: text))
+        await checks.pause(200)
+        let height = actionUIWinUIElementLayoutFrame(view.object).height
+        let frames = view.shapes.map { actionUIWinUIElementLayoutFrame($0.pointer) }.filter { $0.width > 100 }
+        checks.check(frames.count == cards, "\(cards) with a card: \(frames.count)")
+        checks.check(frames.allSatisfy { $0.height > 20 && $0.y >= 0 && $0.y + $0.height <= height + 0.5 }, "in the view: \(frames), \(height)")
+        let wanted = actionUIWinUIElementMeasure(view.object, ActionUIWinUISize(width: 400, height: .infinity)).height
+        let end = frames.map { $0.y + $0.height }.max() ?? 0
+        checks.check(abs(wanted - end) < 1, "and the view ends with the last one: \(wanted), \(end)")
+    }
+    await checks.render(view.object, "rich-text-code-cards")
+}

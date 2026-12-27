@@ -108,7 +108,7 @@ public final class RichTextWinUIView {
     /// Opens a clicked link, whose scheme RichText's policy took (http, https, mailto, tel). Nil: a click does nothing.
     public var openLink: (@MainActor (String) -> Void)?
     /// The shapes behind the text, one per decoration, the panel's first children.
-    private var shapes: [ShimObject] = []
+    private(set) var shapes: [ShimObject] = []
     private var decorations: [RichTextDecoration] = []
     /// Each inline code's lines, measured once per arrange for its three shapes.
     private var inlineLines: [RichTextInlineKey: [ActionUIWinUIRect]] = [:]
@@ -136,6 +136,9 @@ public final class RichTextWinUIView {
     private var barShown = false
     /// The bar's height as the last measure found it (0 while it does not show).
     private var barHeight = 0.0
+
+    /// The room for a code card's edge above the first paragraph and below the last one: WinUI leaves those margins out.
+    private var edges = (top: 0.0, bottom: 0.0)
 
     /// The fill behind code (cards and inline code) and the color of quote bars and rules: theme brushes, as the
     /// GTK renderer derives them from the text color.
@@ -282,6 +285,7 @@ public final class RichTextWinUIView {
         tablePlacings = 0
         tablesSettledAt = nil
         images = builder.images
+        edges = builder.edges
         for image in images {
             image.sizeChanged = { [weak self] in self?.imageArrived() }
             image.inert = inert
@@ -431,13 +435,14 @@ public final class RichTextWinUIView {
             }
         }
         barHeight = barSize.height
-        let textHeight = available.height.isFinite ? max(0, available.height - barSize.height) : available.height
+        let around = barSize.height + edges.top + edges.bottom
+        let textHeight = available.height.isFinite ? max(0, available.height - around) : available.height
         // The text's size; what holds the view stretches it, if it does.
         let size = actionUIWinUIElementMeasure(block.pointer, ActionUIWinUISize(width: available.width, height: textHeight))
         for shape in shapes {
             _ = actionUIWinUIElementMeasure(shape.pointer, ActionUIWinUISize(width: 0, height: 0))
         }
-        return ActionUIWinUISize(width: max(size.width, barSize.width), height: size.height + barSize.height)
+        return ActionUIWinUISize(width: max(size.width, barSize.width), height: size.height + around)
     }
 
     /// The find bar at the top while it shows, the text below it, then each shape where its paragraphs are, now that
@@ -448,8 +453,9 @@ public final class RichTextWinUIView {
             top = barShown ? barHeight : 0
             _ = actionUIWinUIElementArrange(bar.panel.pointer, ActionUIWinUIRect(x: 0, y: 0, width: size.width, height: top))
         }
+        top += edges.top
         _ = actionUIWinUIElementArrange(block.pointer, ActionUIWinUIRect(x: 0, y: top, width: size.width,
-                                                                         height: max(0, size.height - top)))
+                                                                         height: max(0, size.height - top - edges.bottom)))
         // The text is laid out anew: its inline code is measured again.
         inlineLines = [:]
         placeTables(width: size.width)
@@ -678,6 +684,14 @@ struct RichTextWinUIBuilder {
     private(set) var images: [RichTextWinUIImageSlot] = []
     /// The paragraphs added so far: the next one's index.
     private var paragraphCount = 0
+    /// The room a code card needs above the first paragraph and below the last one.
+    var edges: (top: Double, bottom: Double) {
+        func room(_ index: Int) -> Double {
+            let isCode = decorations.contains { if case .codeCard(index, _) = $0 { true } else { false } }
+            return isCode ? RichTextWinUIView.codeVerticalInset : 0
+        }
+        return (room(0), room(paragraphCount - 1))
+    }
     /// Where the bar of the innermost quote being walked stands; nil outside quotes.
     private var quoteBarX: Double?
     /// Whether the block's theme is dark (the syntax colors' lighter shades): read once per build.
