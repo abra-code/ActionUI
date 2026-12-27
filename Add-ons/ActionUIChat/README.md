@@ -210,6 +210,23 @@ when they run. `ActionUIChatCore` alone needs neither.
 It needs ChatView 0.8.7. `libActionUI.so`, for programs in other languages, has the
 element with every transport there is on Linux, and registers it by itself.
 
+## On Windows
+
+The add-on draws the element itself with WinUI controls, over ChatView's conversation (`ChatViewWinUI`). It shows the
+transcript, with its end followed, and the composer. Messages are drawn as Markdown, and thoughts and tool calls are folded
+under a line of their own, as on Apple platforms. A tool call that changes a file shows the changes. A picture that is a
+message of its own shows under its sender and follows `remoteImages`. A file shows one short line.
+
+An agent's request for a permission, its plan, its slash commands and the options of the session show as on Linux, and the
+keys are the same.
+
+Not there yet: `"alignment": "dual"` shows a chat between people as rows, without reactions, quotes and the menu of a
+message, and there is no find bar.
+
+`local`, `local-p2p`, `openai-sse` and `acp-remote` work, and `acp` is macOS only. The network transports use Windows' own
+HTTP library, so nothing has to be installed. `ActionUI.dll`, for programs in other languages, has the element with all of
+them, and registers it by itself.
+
 ## On Android
 
 `ActionUIAndroid/addon-chat` draws the element with ChatView's Compose view. An app links the module, and the element is

@@ -1614,6 +1614,8 @@ def check_demo(shim_out, bin_path, results, summary, env, msvc, licenses):
         ("demo-richtext-empty", ["--resources", samples["demo-richtext-empty"], "--open", "Sample"], 0, True),
         ("demo-richtext-text", ["--resources", samples["demo-richtext-text"], "--open", "Sample"], 0, True),
         ("demo-diff", ["--open", "Diff"], 0, True),
+        ("demo-chat", ["--open", "Chat"], 0, True),
+        ("demo-chat-agentic", ["--open", "Chat.agentic"], 0, True),
         # The demo's HostSurface client draws into the surface (a color and no trail at first).
         ("demo-hostsurface", ["--open", "HostSurface"], 0, True),
         # listStyle and the row styling: the rows' background, lines, insets and the card.
@@ -1675,7 +1677,7 @@ def make_demo_package(demo, bin_path, summary, msvc, licenses):
                           the top level, Windows' counterpart of the asset catalog
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
           LICENSE-WebView2.txt, LICENSE-WindowsAppSDK.txt, LICENSE-CppWinRT.txt, LICENSE-Swift.txt (third_party_licenses),
-          LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
+          LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt, LICENSE-ChatView.txt
           SHA256SUMS.txt  every other file's SHA-256
         actionui-demo-windows-<arch>.zip and .zip.sha256
 
@@ -1700,7 +1702,7 @@ def make_demo_package(demo, bin_path, summary, msvc, licenses):
                         f"{', '.join(unknown)}")
         return None
     checkouts = REPO_DIR / ".build" / "ci-windows-demo" / "checkouts"
-    absent = [name for name in MCP_LINKED_PACKAGES if not (checkouts / name / "LICENSE").is_file()]
+    absent = [name for name in ADD_ON_LINKED_PACKAGES if not (checkouts / name / "LICENSE").is_file()]
     if absent:
         findings.append(f"demo package: no license of {', '.join(absent)} in {checkouts}")
         return None
@@ -1720,7 +1722,7 @@ def make_demo_package(demo, bin_path, summary, msvc, licenses):
     shutil.copy2(REPO_DIR / "LICENSE.txt", package / "LICENSE.txt")
     if not copy_licenses(licenses, package, "demo package", findings):
         return None
-    for linked in MCP_LINKED_PACKAGES:
+    for linked in ADD_ON_LINKED_PACKAGES:
         # The text only: SwiftPM's checkouts are read-only, and a read-only copy could not be replaced.
         shutil.copyfile(checkouts / linked / "LICENSE", package / f"LICENSE-{linked}.txt")
     if not write_symbol_licenses(package, "demo package", summary):
@@ -1742,7 +1744,8 @@ def copy_demo_resources(folder):
     # placeholder.
     add_on_resources = REPO_DIR / "Add-ons" / "ActionUIAddOnTestApp" / "Resources"
     for file in ["RichText.json", "RichText.remoteImages.json", "CachedImage.json", "Diff.json", "DiffSampleOld.txt",
-                 "DiffSampleNew.txt", "HostSurface.json"]:
+                 "DiffSampleNew.txt", "HostSurface.json", "Chat.json", "Chat.markdown.json", "Chat.modifierReturn.json",
+                 "Chat.agentic.json", "Chat.remoteImages.json"]:
         shutil.copy2(add_on_resources / file, resources / file)
     # The first image of each image set, named after its asset (Image assetName, Button assetImage).
     assets = folder / "Assets"
@@ -2174,7 +2177,7 @@ def make_library_package(bin_path, results, summary, msvc, licenses):
                      ActionUIHostSurface/ActionUIHostSurface.h
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in
           the shim), LICENSE-WebView2.txt, LICENSE-WindowsAppSDK.txt, LICENSE-CppWinRT.txt, LICENSE-Swift.txt
-          (third_party_licenses), LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt (the
+          (third_party_licenses), LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt, LICENSE-ChatView.txt (the
           packages the add-ons in ActionUI.dll link)
           SHA256SUMS.txt: every other file's SHA-256
 
@@ -2215,10 +2218,10 @@ def make_library_package(bin_path, results, summary, msvc, licenses):
         shutil.copy2(source, package / destination)
     if not copy_licenses(licenses, package, "library package", summary["findings"]):
         return None
-    # ActionUI.dll links the add-ons, and with them RichText, AsyncImageCache and DiffView: their licenses, from the
-    # versions the library was built with.
+    # ActionUI.dll links the add-ons, and with them RichText, AsyncImageCache, DiffView and ChatView: their licenses, from
+    # the versions the library was built with.
     checkouts = REPO_DIR / ".build" / "ci-windows-library" / "checkouts"
-    linked = [(checkouts / name / "LICENSE", f"LICENSE-{name}.txt") for name in MCP_LINKED_PACKAGES]
+    linked = [(checkouts / name / "LICENSE", f"LICENSE-{name}.txt") for name in ADD_ON_LINKED_PACKAGES]
     if not copy_licenses(linked, package, "library package", summary["findings"]):
         return None
     if not write_symbol_licenses(package, "library package", summary):
@@ -2838,6 +2841,8 @@ def check_mcp(shim_out, results, summary, env):
 # in, and the licenses of the packages they link.
 MCP_ADD_ONS = ["ActionUICachedImage", "ActionUIDiff", "ActionUIRichText"]
 MCP_LINKED_PACKAGES = ["RichText", "AsyncImageCache", "DiffView"]
+# What the demo, the viewer and ActionUI.dll link, which have every add-on that works on Windows.
+ADD_ON_LINKED_PACKAGES = MCP_LINKED_PACKAGES + ["ChatView"]
 
 
 def copy_mcp_docs(source, target):
@@ -3135,7 +3140,7 @@ def make_actionui_package(shim_out, results, summary, msvc, env, licenses):
           share/actionui/schemas/add-ons/<AddOn>/   the add-ons' schemas, each add-on's JSON being checkable
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
           LICENSE-WebView2.txt, LICENSE-WindowsAppSDK.txt, LICENSE-CppWinRT.txt, LICENSE-Swift.txt,
-          LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
+          LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt, LICENSE-ChatView.txt
           README.txt, Install.cmd, Install.ps1, Uninstall.ps1, ActionUIInstall.psm1, install.json   the installer
                                         (add_installer): bin on the user's PATH, the demo in the Start menu
           SHA256SUMS.txt                every other file's SHA-256
@@ -3196,7 +3201,7 @@ def make_actionui_package(shim_out, results, summary, msvc, env, licenses):
             dlls.setdefault(WEBVIEW2_CORE.lower(), shim_out / WEBVIEW2_CORE)
         if what == "demo":
             licenses_from = REPO_DIR / ".build" / scratch_name / "checkouts"
-    absent = [name for name in MCP_LINKED_PACKAGES if not (licenses_from / name / "LICENSE").is_file()]
+    absent = [name for name in ADD_ON_LINKED_PACKAGES if not (licenses_from / name / "LICENSE").is_file()]
     if absent:
         findings.append(f"ActionUI package: no license of {', '.join(absent)} in {licenses_from}")
         return None
@@ -3230,7 +3235,7 @@ def make_actionui_package(shim_out, results, summary, msvc, env, licenses):
     shutil.copy2(REPO_DIR / "LICENSE.txt", package / "LICENSE.txt")
     if not copy_licenses(licenses, package, "ActionUI package", findings):
         return None
-    for linked in MCP_LINKED_PACKAGES:
+    for linked in ADD_ON_LINKED_PACKAGES:
         # The text only: SwiftPM's checkouts are read-only, and a read-only copy could not be replaced.
         shutil.copyfile(licenses_from / linked / "LICENSE", package / f"LICENSE-{linked}.txt")
     if not write_symbol_licenses(package, "ActionUI package", summary):
