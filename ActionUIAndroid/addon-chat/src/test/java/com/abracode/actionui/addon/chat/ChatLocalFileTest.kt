@@ -13,8 +13,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Which pictures on this device a chat shows: any in trusted content, else what the trust policy lets it read. */
-class ChatLocalImageTest {
+/** Which files on this device a chat shows or plays: any in trusted content, else what the trust policy lets it read. */
+class ChatLocalFileTest {
     private val remote = JSONContentOrigin(JSONContentOrigin.Source.Remote("https://example.com/v.json"), JSONContentOrigin.Trust.LESS_TRUSTED, 3)
     private val messages = mutableListOf<String>()
     private val logger = object : ActionUILogger {
@@ -35,20 +35,20 @@ class ChatLocalImageTest {
     }
 
     @Test
-    fun `trusted content shows any without asking the policy`() {
+    fun `trusted content reads any without asking the policy`() {
         policy(false)
-        assertTrue(showsLocalImage("file:///data/a.png", JSONContentOrigin.HOST, logger))
-        assertTrue(showsLocalImage("content://media/1", JSONContentOrigin.HOST, logger))
+        assertTrue(readsFile("file:///data/a.png", JSONContentOrigin.HOST, logger))
+        assertTrue(readsFile("content://media/1", JSONContentOrigin.HOST, logger))
         assertTrue(asked.isEmpty())
     }
 
     @Test
     fun `the policy decides about a file for less-trusted content, by its decoded path`() {
         policy(true)
-        assertTrue(showsLocalImage("FILE:///data/a%20b.png", remote, logger))
+        assertTrue(readsFile("FILE:///data/a%20b.png", remote, logger))
         assertEquals(listOf<ActionUICapability>(ActionUICapability.ReadLocalFile("/data/a b.png")), asked)
         policy(false)
-        assertFalse(showsLocalImage("file:///data/a.png", remote, logger))
+        assertFalse(readsFile("file:///data/a.png", remote, logger))
     }
 
     @Test
@@ -56,7 +56,7 @@ class ChatLocalImageTest {
         policy(true)
         for (url in listOf("content://media/1", "file:a.png", "file:///a b.png")) {
             messages.clear()
-            assertFalse(url, showsLocalImage(url, remote, logger))
+            assertFalse(url, readsFile(url, remote, logger))
             assertEquals(url, 1, messages.size)
         }
         assertTrue(asked.isEmpty())

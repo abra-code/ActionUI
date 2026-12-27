@@ -219,7 +219,7 @@ AsyncImageCache are checked out beside ActionUI.
 The transports `local` and `local-p2p` are built in. `acp-remote` is in `ActionUIAndroid/addon-chat-acp`, which an app
 links as well if it wants it, as it brings OkHttp. `openai-sse` is in `ActionUIAndroid/addon-chat-openai`, which brings no
 library. Both are there when the app starts, like the element. `acp` is macOS only. An app can add a transport of its own
-with ChatView's `ChatTransportRegistry`. Voice messages are shown but cannot be played yet.
+with ChatView's `ChatTransportRegistry`.
 
 Android refuses `http` addresses, also of a server on the device itself, unless the app's network security configuration
 allows them.
