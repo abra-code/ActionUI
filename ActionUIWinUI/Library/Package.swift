@@ -27,6 +27,8 @@ let package = Package(
         // The preview tool (ActionUI's ActionUIWinUIPreviewSupport) with the add-ons ActionUI.dll links, for
         // previews of add-on elements (../Apps/Preview/TestFiles/AddOns, rendered by Scripts/ci-windows.py).
         .executable(name: "ActionUIWinUIAddOnPreview", targets: ["ActionUIWinUIAddOnPreview"]),
+        // Checks of the add-ons' views without ActionUI, run by Scripts/ci-windows.py.
+        .executable(name: "ActionUIWinUIViewCheck", targets: ["ActionUIWinUIViewCheck"]),
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
@@ -34,6 +36,10 @@ let package = Package(
         .package(path: "../../Add-ons/ActionUICachedImage"),
         .package(path: "../../Add-ons/ActionUIRichText"),
         .package(path: "../../Add-ons/ActionUIHostSurface"),
+        .package(path: "../../Add-ons/ActionUIChat"),
+        // For the checks, which make documents and conversations. The versions are the add-ons' to say.
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.7"),
+        .package(url: "https://github.com/abra-code/RichText", from: "0.7.1"),
     ],
     targets: [
         // ActionUI.dll: ActionUI with the add-ons, the C adapter and the application functions, exporting the C
@@ -58,6 +64,7 @@ let package = Package(
                 .product(name: "ActionUICachedImage", package: "ActionUICachedImage"),
                 .product(name: "ActionUIRichText", package: "ActionUIRichText"),
                 .product(name: "ActionUIHostSurface", package: "ActionUIHostSurface"),
+                .product(name: "ActionUIChat", package: "ActionUIChat"),
             ]
         ),
         // The preview tool with the same add-ons as ActionUI.dll.
@@ -66,6 +73,17 @@ let package = Package(
             dependencies: [
                 "ActionUILinkedAddOns",
                 .product(name: "ActionUIWinUIPreviewSupport", package: "ActionUI"),
+            ]
+        ),
+        .executableTarget(
+            name: "ActionUIWinUIViewCheck",
+            dependencies: [
+                .product(name: "CWinUI", package: "ActionUI"),
+                .product(name: "WinUISupport", package: "ActionUI"),
+                .product(name: "RichTextWinUI", package: "ActionUIRichText"),
+                .product(name: "RichText", package: "RichText"),
+                .product(name: "ChatViewWinUI", package: "ActionUIChat"),
+                .product(name: "ChatView", package: "ChatView"),
             ]
         ),
     ]

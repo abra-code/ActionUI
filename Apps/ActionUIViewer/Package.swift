@@ -4,7 +4,7 @@
 //
 // One package for every platform: linuxPackage below is the viewer on GTK, in its own source folder
 // (Sources/ActionUIViewerLinux) since the programs share no code, without the add-ons that have no
-// Linux renderer; windowsPackage the viewer on WinUI (Sources/ActionUIViewerWindows), without add-ons.
+// Linux renderer; windowsPackage the viewer on WinUI (Sources/ActionUIViewerWindows), with the add-ons that work there.
 //
 // Lives in the ActionUI repo but is a SEPARATE package from core: it depends on core ActionUI AND
 // the optional add-on packages, links them, and calls each add-on's register() at launch, so it can
@@ -153,7 +153,7 @@ Package(
 }
 
 // The program on Windows: ActionUI JSON in a window through WinUIApplication, ActionUI's application on
-// WinUI. The add-ons are not on Windows yet. The WinUI shim's import library is passed to the linker
+// WinUI, with the add-ons that work on Windows, as on Linux. The WinUI shim's import library is passed to the linker
 // (-Xswiftc -L<folder>), as Scripts/ci-windows.py builds the root package; the program runs with the
 // shim's DLL, the Windows App SDK bootstrapper and its manifest beside it (Scripts/ci-windows.py).
 func windowsPackage() -> Package {
@@ -161,6 +161,11 @@ Package(
     name: "ActionUIViewer",
     dependencies: [
         .package(path: "../.."),
+        .package(path: "../../Add-ons/ActionUICachedImage"),
+        .package(path: "../../Add-ons/ActionUIDiff"),
+        .package(path: "../../Add-ons/ActionUIChat"),
+        .package(path: "../../Add-ons/ActionUIRichText"),
+        .package(path: "../../Add-ons/ActionUIHostSurface"),
     ],
     targets: [
         .executableTarget(
@@ -168,6 +173,11 @@ Package(
             dependencies: [
                 .product(name: "ActionUIStatic", package: "ActionUI"),
                 .product(name: "ActionUIWinUIApplication", package: "ActionUI"),
+                .product(name: "ActionUICachedImage", package: "ActionUICachedImage"),
+                .product(name: "ActionUIDiff", package: "ActionUIDiff"),
+                .product(name: "ActionUIChat", package: "ActionUIChat"),
+                .product(name: "ActionUIRichText", package: "ActionUIRichText"),
+                .product(name: "ActionUIHostSurface", package: "ActionUIHostSurface"),
             ],
             path: "Sources/ActionUIViewerWindows"
         ),

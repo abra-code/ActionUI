@@ -108,6 +108,18 @@ ActionUIWinUIObject *actionUIWinUIProgressCreate(ActionUIWinUIProgressKind kind)
     });
 }
 
+bool actionUIWinUIProgressSetRingSize(ActionUIWinUIObject *progress, double size) {
+    return guarded("progress set ring size", [&]() {
+        muxc::ProgressRing ring = objectAs<muxc::ProgressRing>(progress, L"ProgressRing");
+        if (!(std::isfinite(size) && size >= 16)) {
+            return fail("progress set ring size", "the size must be a number of at least 16");
+        }
+        ring.Width(size);
+        ring.Height(size);
+        return true;
+    });
+}
+
 bool actionUIWinUIProgressSet(ActionUIWinUIObject *progress, bool determinate, double value, double total) {
     return guarded("progress set", [&]() {
         if (determinate && !(total > 0 && value >= 0 && value <= total)) {

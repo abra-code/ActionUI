@@ -150,6 +150,7 @@ A program that ships the shim, and a distribution of ActionUI that includes it, 
 
 - `Shim/`: the C++/WinRT shim. `include/ActionUIWinUIShim.h` is its C interface, `src/` its implementation, `Tests/` its C smoke test.
 - `CWinUI/`: the module map through which Swift sees the shim's header.
+- `WinUISupport/`: the Swift that a view over the shim needs without ActionUI (an owned object, the last error, a panel with a layout). The views of the Diff, RichText and Chat add-ons use it (`DiffViewWinUI`, `RichTextWinUI`, `ChatViewWinUI`).
 - `Sources/`: the Swift renderer: `Elements/` (one file per element type), `Layout/` (stacks, grids, the modifier box), `Runtime/` (render nodes, syncing, toolbars, the registry), `Interop/` (the shim's objects and events in Swift), `Styling/`.
 - `Apps/Smoke/`: the Swift smoke test (`ActionUIWinUISmoke`) and the program manifest it and the preview use.
 - `Apps/Demo/`: ActionUIWinUIDemo, the test app's counterpart, a package of its own that links the add-ons.

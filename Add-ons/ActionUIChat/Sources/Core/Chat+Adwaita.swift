@@ -45,31 +45,6 @@ final class ChatElementState {
     }
 }
 
-// The states a host sets, as ChatActionUIBridge.swift describes them for Apple platforms.
-extension ViewModel: @retroactive ChatContentSource {
-    public func observeChatContent(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
-        observeState("content", handler)
-    }
-    public func observeChatConfig(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
-        observeState("config", handler)
-    }
-    public func observeChatAppend(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
-        observeState("append", handler)
-    }
-    public func observeChatLead(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
-        observeState("lead", handler)
-    }
-    public func observeChatSearch(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
-        observeState("search", handler)
-    }
-
-    /// Hands over one state now and at every change of the states, whichever of them changed.
-    private func observeState(_ name: String, _ handler: @escaping (Any?) -> Void) -> ChatObservation {
-        let observation = observeStates { handler($0[name]) }
-        return ChatObservation { observation.cancel() }
-    }
-}
-
 struct Chat: ActionUIAdwaitaElement {
     // No scalar value: the transcript is content, in states["content"].
     static var valueType: Any.Type { Void.self }

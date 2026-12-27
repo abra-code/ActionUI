@@ -42,7 +42,7 @@ a side with neither is an empty side (a new-file or deleted-file diff).
 - Linux: `DiffView.DiffGtkView` (GTK widgets), drawn as on Apple, with the same properties: each number, marker
   and line is selectable on its own, as each SwiftUI `Text` is. A Swift program links `ActionUIDiff` and calls
   `ActionUIDiff.register()`, as on Apple; `libActionUI.so` registers it for programs in other languages.
-- Windows: WinUI text blocks drawn by the add-on (`Diff+WinUI.swift`) from DiffView's model and presentation,
+- Windows: WinUI text blocks drawn by the add-on's `DiffViewWinUI` target from DiffView's model and presentation,
   as the GTK view draws them, each piece of text selectable. A Swift program links `ActionUIDiff` and calls
   `ActionUIDiff.register()`; `ActionUI.dll` registers it for programs in other languages. A relative file path
   is resolved as Windows resolves it before the trust policy is asked about it.

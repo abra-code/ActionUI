@@ -703,12 +703,19 @@ Package(
         // The shim's C interface, so an add-on package makes and updates its elements' WinUI objects
         // as ActionUI's module does (an ActionUIWinUIElement's makeView and update), as Linux's CAdwaita.
         .library(name: "CWinUI", targets: ["CWinUI"]),
+        // The Swift an add-on's view needs over it, without ActionUI.
+        .library(name: "WinUISupport", targets: ["WinUISupport"]),
     ],
     targets: [
         // The shim's C interface and libdispatch's main-queue hooks.
         .systemLibrary(
             name: "CWinUI",
             path: "ActionUIWinUI/CWinUI"
+        ),
+        .target(
+            name: "WinUISupport",
+            dependencies: ["CWinUI"],
+            path: "ActionUIWinUI/WinUISupport"
         ),
         // The portable code and the WinUI renderer: one module, as ActionUI is on Apple platforms.
         .target(

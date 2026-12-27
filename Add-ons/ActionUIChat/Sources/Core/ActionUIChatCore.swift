@@ -42,6 +42,10 @@ public enum ActionUIChatCore {
         if ChatDateHost.current == nil {
             ChatDateHost.current = .gLib
         }
+        #elseif os(Windows)
+        if ChatDateHost.current == nil {
+            ChatDateHost.current = .windows
+        }
         #endif
     }
 

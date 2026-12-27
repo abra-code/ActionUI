@@ -48,6 +48,68 @@ void visitInlines(winrt::Windows::Foundation::Collections::IVector<docs::Inline>
     }
 }
 
+// Before the character `left` positions of a TextHighlighter from the start of `inlines`, or nullptr when they have fewer:
+// then `left` is what remains.
+docs::TextPointer pointerAt(winrt::Windows::Foundation::Collections::IVector<docs::Inline> const &inlines, int32_t &left) {
+    for (docs::Inline const &item : inlines) {
+        docs::Run run = item.try_as<docs::Run>();
+        docs::Span span = item.try_as<docs::Span>();
+        if (run != nullptr) {
+            int32_t length = static_cast<int32_t>(run.Text().size());
+            if (left < length) {
+                return run.ContentStart().GetPositionAtOffset(left, docs::LogicalDirection::Forward);
+            }
+            left -= length;
+        } else if (span != nullptr) {
+            docs::TextPointer place = pointerAt(span.Inlines(), left);
+            if (place != nullptr) {
+                return place;
+            }
+        } else if (item.try_as<docs::LineBreak>() != nullptr) {
+            if (left == 0) {
+                return item.ElementStart();
+            }
+            left -= 1;
+        }
+    }
+    return nullptr;
+}
+
+bool lineBounds(docs::TextPointer const &place, ActionUIWinUIRect *bounds) {
+    winrt::Windows::Foundation::Rect rect = place.GetCharacterRect(docs::LogicalDirection::Forward);
+    if (bounds == nullptr || !std::isfinite(rect.X) || !std::isfinite(rect.Y) || !std::isfinite(rect.Height) || rect.Height <= 0) {
+        return false;
+    }
+    *bounds = ActionUIWinUIRect{rect.X, rect.Y, 0, rect.Height};
+    return true;
+}
+
+bool setHighlights(char const *name, winrt::Windows::Foundation::Collections::IVector<docs::TextHighlighter> const &highlighters,
+                   const int32_t *starts, const int32_t *lengths, int32_t count, int32_t current, ActionUIWinUIColor matchColor,
+                   ActionUIWinUIColor currentColor) {
+    highlighters.Clear();
+    if (count <= 0) {
+        return true;
+    }
+    if (starts == nullptr || lengths == nullptr) {
+        return fail(name, "no ranges");
+    }
+    docs::TextHighlighter matches;
+    matches.Background(brushFor(&matchColor, nullptr));
+    docs::TextHighlighter chosen;
+    chosen.Background(brushFor(&currentColor, nullptr));
+    for (int32_t index = 0; index < count; ++index) {
+        if (lengths[index] <= 0 || starts[index] < 0) {
+            continue;
+        }
+        docs::TextRange range{starts[index], lengths[index]};
+        (index == current ? chosen : matches).Ranges().Append(range);
+    }
+    highlighters.Append(matches);
+    highlighters.Append(chosen);
+    return true;
+}
+
 } // namespace
 
 extern "C" {
@@ -59,6 +121,17 @@ ActionUIWinUIObject *actionUIWinUIRichTextBlockCreate(void) {
         block.TextWrapping(mux::TextWrapping::Wrap);
         block.IsTextSelectionEnabled(true);
         return toObject(block);
+    });
+}
+
+bool actionUIWinUIRichTextBlockCopySelection(ActionUIWinUIObject *block) {
+    return guarded("rich text block copy selection", [&]() {
+        muxc::RichTextBlock typed = objectAs<muxc::RichTextBlock>(block, L"RichTextBlock");
+        if (typed.SelectedText().empty()) {
+            return false;
+        }
+        typed.CopySelectionToClipboard();
+        return true;
     });
 }
 
@@ -387,28 +460,40 @@ bool actionUIWinUIRichTextBlockSetHighlights(ActionUIWinUIObject *block, const i
                                              int32_t count, int32_t current, ActionUIWinUIColor matchColor,
                                              ActionUIWinUIColor currentColor) {
     return guarded("rich text block set highlights", [&]() {
-        auto highlighters = objectAs<muxc::RichTextBlock>(block, L"RichTextBlock").TextHighlighters();
-        highlighters.Clear();
-        if (count <= 0) {
-            return true;
-        }
-        if (starts == nullptr || lengths == nullptr) {
-            return fail("rich text block set highlights", "no ranges");
-        }
-        docs::TextHighlighter matches;
-        matches.Background(brushFor(&matchColor, nullptr));
-        docs::TextHighlighter chosen;
-        chosen.Background(brushFor(&currentColor, nullptr));
-        for (int32_t index = 0; index < count; ++index) {
-            if (lengths[index] <= 0 || starts[index] < 0) {
-                continue;
+        return setHighlights("rich text block set highlights",
+                             objectAs<muxc::RichTextBlock>(block, L"RichTextBlock").TextHighlighters(), starts, lengths,
+                             count, current, matchColor, currentColor);
+    });
+}
+
+bool actionUIWinUIRichTextBlockPositionBounds(ActionUIWinUIObject *block, int32_t position, ActionUIWinUIRect *bounds) {
+    return guarded("rich text block position bounds", [&]() {
+        int32_t left = position;
+        for (docs::Block const &item : objectAs<muxc::RichTextBlock>(block, L"RichTextBlock").Blocks()) {
+            docs::Paragraph paragraph = item.try_as<docs::Paragraph>();
+            docs::TextPointer place = paragraph != nullptr ? pointerAt(paragraph.Inlines(), left) : nullptr;
+            if (place != nullptr) {
+                return lineBounds(place, bounds);
             }
-            docs::TextRange range{starts[index], lengths[index]};
-            (index == current ? chosen : matches).Ranges().Append(range);
         }
-        highlighters.Append(matches);
-        highlighters.Append(chosen);
-        return true;
+        return false;
+    });
+}
+
+bool actionUIWinUITextBlockSetHighlights(ActionUIWinUIObject *textBlock, const int32_t *starts, const int32_t *lengths,
+                                         int32_t count, int32_t current, ActionUIWinUIColor matchColor,
+                                         ActionUIWinUIColor currentColor) {
+    return guarded("text block set highlights", [&]() {
+        return setHighlights("text block set highlights", objectAs<muxc::TextBlock>(textBlock, L"TextBlock").TextHighlighters(),
+                             starts, lengths, count, current, matchColor, currentColor);
+    });
+}
+
+bool actionUIWinUITextBlockPositionBounds(ActionUIWinUIObject *textBlock, int32_t position, ActionUIWinUIRect *bounds) {
+    return guarded("text block position bounds", [&]() {
+        int32_t left = position;
+        docs::TextPointer place = pointerAt(objectAs<muxc::TextBlock>(textBlock, L"TextBlock").Inlines(), left);
+        return place != nullptr && lineBounds(place, bounds);
     });
 }
 

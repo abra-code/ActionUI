@@ -1,7 +1,10 @@
 // Apps/ActionUIViewer/Sources/ActionUIViewerWindows/main.swift
 /*
  ActionUIViewer: opens ActionUI JSON in a window on Windows, through WinUIApplication, as
- the Linux program does through AdwaitaApplication. The add-ons are not on Windows yet.
+ the Linux program does through AdwaitaApplication, with the add-ons that work on Windows (RichText,
+ CachedImage, Diff, Chat, HostSurface). No client draws into a HostSurface here: it keeps its place in the
+ layout and shows nothing. A Chat shows its transcript, but only a host sets its protocol (states["config"])
+ and the viewer sets none, so it cannot send.
 
  Usage: ActionUIViewer <ui.json> [--screenshot <file.png>] [--rows <id> <rows.json>]...
 
@@ -22,6 +25,11 @@ import Dispatch
 import FoundationEssentials
 import ucrt
 import ActionUI
+import ActionUICachedImage
+import ActionUIChat
+import ActionUIDiff
+import ActionUIHostSurface
+import ActionUIRichText
 import ActionUIWinUIApplication
 
 // Before anything loads a DLL by name: a file named like one in the current folder is never loaded.
@@ -107,6 +115,11 @@ var status: Int32 = 0
 /// application, also while the PNG is being drawn (the completion then never runs).
 var screenshotTried = false
 MainActor.assumeIsolated {
+    ActionUIRichText.register()
+    ActionUICachedImage.register()
+    ActionUIDiff.register()
+    ActionUIChat.register()
+    ActionUIHostSurface.register()
     ActionUIModel.shared.trustPolicy = ViewerTrustPolicy(jsonPath: localJSONPath)
     let app = WinUIApplication.shared
     app.name = "ActionUI Viewer"

@@ -207,8 +207,28 @@ The modules are the same as on Apple platforms, without `ActionUIChatDocumentati
 needs its development package (`libsoup-3.0-dev` on Debian and Ubuntu), and `https` and `wss` need glib-networking
 when they run. `ActionUIChatCore` alone needs neither.
 
-It needs ChatView 0.8.5. `libActionUI.so`, for programs in other languages, has the
+It needs ChatView 0.8.7. `libActionUI.so`, for programs in other languages, has the
 element with every transport there is on Linux, and registers it by itself.
+
+## On Windows
+
+The add-on draws the element itself with WinUI controls, over ChatView's conversation (`ChatViewWinUI`). It shows the
+transcript, with its end followed, and the composer. Messages are drawn as Markdown, and thoughts and tool calls are folded
+under a line of their own, as on Apple platforms. A tool call that changes a file shows the changes. A picture that is a
+message of its own shows under its sender and follows `remoteImages`. A file shows one short line.
+
+An agent's request for a permission, its plan, its slash commands and the options of the session show as on Linux, and the
+keys are the same.
+
+With `"alignment": "dual"` a chat between people shows as bubbles, with everything that it has on Linux, also the menu of a
+message. A voice message cannot be played yet.
+
+Control+F opens the find bar over the transcript. Control+G or F3 goes on to the next match, and with Shift to the one
+before.
+
+`local`, `local-p2p`, `openai-sse` and `acp-remote` work, and `acp` is macOS only. The network transports use Windows' own
+HTTP library, so nothing has to be installed. `ActionUI.dll`, for programs in other languages, has the element with all of
+them, and registers it by itself.
 
 ## On Android
 

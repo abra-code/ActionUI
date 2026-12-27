@@ -9,7 +9,9 @@
 
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Core.h>  // CorePhysicalKeyStatus
+#include <winrt/Microsoft.UI.Xaml.Documents.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>  // VisualTreeHelper
 
 namespace actionui_winui {
 
@@ -97,6 +99,13 @@ bool actionUIWinUIElementSetFocusable(ActionUIWinUIObject *element, bool focusab
     });
 }
 
+bool actionUIWinUIElementSetFocusOnClick(ActionUIWinUIObject *element, bool focuses) {
+    return guarded("element set focus on click", [&]() {
+        objectAs<mux::FrameworkElement>(element, L"FrameworkElement").AllowFocusOnInteraction(focuses);
+        return true;
+    });
+}
+
 bool actionUIWinUIElementSetSystemFocusVisuals(ActionUIWinUIObject *element, bool visible) {
     return guarded("element set system focus visuals", [&]() {
         objectAs<mux::UIElement>(element, L"UIElement").UseSystemFocusVisuals(visible);
@@ -120,6 +129,31 @@ bool actionUIWinUIElementHasFocus(ActionUIWinUIObject *element) {
         return true;
     });
     return read && focused;
+}
+
+bool actionUIWinUIElementContainsFocus(ActionUIWinUIObject *element) {
+    bool contains = false;
+    bool read = guarded("element contains focus", [&]() {
+        mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
+        mux::XamlRoot root = typed.XamlRoot();
+        if (root == nullptr) {
+            return true;  // in no window
+        }
+        mux::DependencyObject current = mux::Input::FocusManager::GetFocusedElement(root).try_as<mux::DependencyObject>();
+        // A link in a text is no element: the text that shows it is.
+        if (auto text = current != nullptr ? current.try_as<mux::Documents::TextElement>() : nullptr) {
+            current = text.ElementStart().VisualParent();
+        }
+        for (int depth = 0; current != nullptr && depth < 512; ++depth) {
+            if (current == typed) {
+                contains = true;
+                break;
+            }
+            current = mux::Media::VisualTreeHelper::GetParent(current);
+        }
+        return true;
+    });
+    return read && contains;
 }
 
 bool actionUIWinUIElementGiveUpFocus(ActionUIWinUIObject *element) {
@@ -151,12 +185,13 @@ bool actionUIWinUIElementOnFocusChanged(ActionUIWinUIObject *element, ActionUIWi
                            });
 }
 
-bool actionUIWinUIElementOnKeyEvents(ActionUIWinUIObject *element, ActionUIWinUIKeyEventCallback handler, void *context,
-                                     ActionUIWinUICallback destroyContext) {
+// Registers `handler` for the keys pressed and released in `element`, or for the keys pressed before anything in it has them.
+static bool registerKeys(const char *where, bool isPreview, ActionUIWinUIObject *element, ActionUIWinUIKeyEventCallback handler,
+                         void *context, ActionUIWinUICallback destroyContext) {
     std::shared_ptr<KeyEventHandler> holder;
-    bool registered = guarded("element on key events", [&]() {
+    bool registered = guarded(where, [&]() {
         if (handler == nullptr) {
-            return fail("element on key events", "the handler is NULL");
+            return fail(where, "the handler is NULL");
         }
         holder = std::make_shared<KeyEventHandler>(handler, context, destroyContext, currentQueue());
         mux::UIElement target = objectAs<mux::UIElement>(element, L"UIElement");
@@ -179,6 +214,12 @@ bool actionUIWinUIElementOnKeyEvents(ActionUIWinUIObject *element, ActionUIWinUI
                 arguments.Handled(true);
             }
         };
+        if (isPreview) {
+            target.PreviewKeyDown([report](auto &&, mux::Input::KeyRoutedEventArgs const &arguments) {
+                report(ActionUIWinUIKeyDown, arguments);
+            });
+            return true;
+        }
         target.KeyDown([report](auto &&, mux::Input::KeyRoutedEventArgs const &arguments) {
             report(ActionUIWinUIKeyDown, arguments);
         });
@@ -191,6 +232,16 @@ bool actionUIWinUIElementOnKeyEvents(ActionUIWinUIObject *element, ActionUIWinUI
         destroyContext(context);
     }
     return registered;
+}
+
+bool actionUIWinUIElementOnKeyEvents(ActionUIWinUIObject *element, ActionUIWinUIKeyEventCallback handler, void *context,
+                                     ActionUIWinUICallback destroyContext) {
+    return registerKeys("element on key events", false, element, handler, context, destroyContext);
+}
+
+bool actionUIWinUIElementOnKeyPreview(ActionUIWinUIObject *element, ActionUIWinUIKeyEventCallback handler, void *context,
+                                      ActionUIWinUICallback destroyContext) {
+    return registerKeys("element on key preview", true, element, handler, context, destroyContext);
 }
 
 } // extern "C"

@@ -261,6 +261,23 @@ bool actionUIWinUIButtonSetTitle(ActionUIWinUIObject *button, const char *title)
     });
 }
 
+bool actionUIWinUIButtonIsPressed(ActionUIWinUIObject *button) {
+    bool pressed = false;
+    bool read = guarded("button is pressed", [&]() {
+        pressed = objectAs<muxc::Primitives::ButtonBase>(button, L"ButtonBase").IsPressed();
+        return true;
+    });
+    return read && pressed;
+}
+
+bool actionUIWinUIButtonSetContentFills(ActionUIWinUIObject *button, bool fills) {
+    return guarded("button set content fills", [&]() {
+        objectAs<muxc::Primitives::ButtonBase>(button, L"ButtonBase")
+            .HorizontalContentAlignment(fills ? mux::HorizontalAlignment::Stretch : mux::HorizontalAlignment::Center);
+        return true;
+    });
+}
+
 bool actionUIWinUIButtonSetContent(ActionUIWinUIObject *button, ActionUIWinUIObject *content) {
     return guarded("button set content", [&]() {
         muxc::Button typed = objectAs<muxc::Button>(button, L"Button");

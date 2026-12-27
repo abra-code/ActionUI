@@ -69,7 +69,7 @@ needs full Foundation, and with it ICU's data, which the Linux build leaves out.
 - **`ActionUIDiff/`** - a `Diff` element, on Linux, Windows, Android and the web too: a unified line diff of two texts or files, backed by the
   [DiffView](https://github.com/abra-code/DiffView) github package (a SwiftUI view on Apple, GTK widgets on Linux, a Compose view on Android,
   plain JavaScript on the web; on Windows the add-on draws DiffView's rows itself). Owns `Schemas/Diff.json`.
-- **`ActionUIChat/`** - a `Chat` element, on Linux, Android and the web too, not on Windows yet: a conversation with an AI agent or
+- **`ActionUIChat/`** - a `Chat` element, on Linux, Windows, Android and the web too: a conversation with an AI agent or
   between people, over the [ChatView](https://github.com/abra-code/ChatView) github package. Its transports are modules of their own.
   Its README says what each platform shows. Owns `Schemas/Chat.json`.
 - **`ActionUIHostSurface/`** - a `HostSurface` element, on macOS, iOS, Linux, Windows and Android: a rectangle whose pixels the client
