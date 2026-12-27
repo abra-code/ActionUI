@@ -38,8 +38,8 @@ let package = Package(
         .package(path: "../../Add-ons/ActionUIHostSurface"),
         .package(path: "../../Add-ons/ActionUIChat"),
         // For the checks, which make documents and conversations. The versions are the add-ons' to say.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.6"),
-        .package(url: "https://github.com/abra-code/RichText", from: "0.6.6"),
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.7"),
+        .package(url: "https://github.com/abra-code/RichText", from: "0.7.1"),
     ],
     targets: [
         // ActionUI.dll: ActionUI with the add-ons, the C adapter and the application functions, exporting the C
