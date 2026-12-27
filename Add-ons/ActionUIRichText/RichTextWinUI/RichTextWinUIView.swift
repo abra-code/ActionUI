@@ -119,7 +119,7 @@ public final class RichTextWinUIView {
     /// The width at which every table was last found placed: at that width an arrange measures nothing again.
     private var tablesSettledAt: Double?
     /// The images in the text, and when their remote ones may load (setRemoteImages).
-    private var images: [RichTextWinUIImageSlot] = []
+    private(set) var images: [RichTextWinUIImageSlot] = []
     private var remoteImages: RichTextRemoteImages = .automatic
     /// Whether the block shows the document and the theme below: not before the first show.
     private var isShown = false
@@ -225,14 +225,32 @@ public final class RichTextWinUIView {
         rebuild()
     }
 
+    /// Asked when to load each local (`file:`) image, as RichTextGtkView.localImages. Without it they load at once, as
+    /// showing a file sends nothing anywhere. One answered with `.never` does not show from the cache either. Set it
+    /// before the first show, so it holds from the first load.
+    public var localImages: (@MainActor (URL) -> RichTextRemoteImages)? {
+        didSet {
+            startImages()
+        }
+    }
+
+    private func startImages() {
+        for image in images {
+            var policy = RichTextRemoteImages.automatic
+            if let url = image.url {
+                policy = RichTextURLPolicy.isRemoteImage(url) ? remoteImages
+                    : RichTextURLPolicy.isLocalImage(url) ? localImages?(url) ?? .automatic : .automatic
+            }
+            image.start(policy: policy)
+        }
+    }
+
     /// When the text's remote images may load; a change starts the ones it now allows (a held image loads at
     /// "automatic", or waits for a click at "on-click").
     public func setRemoteImages(_ policy: RichTextRemoteImages) {
         guard policy != remoteImages else { return }
         remoteImages = policy
-        for image in images {
-            image.start(policy: policy)
-        }
+        startImages()
     }
 
     /// An image took its size: the text is laid out again, and its tables placed again (one may hold the image).
@@ -267,8 +285,8 @@ public final class RichTextWinUIView {
         for image in images {
             image.sizeChanged = { [weak self] in self?.imageArrived() }
             image.inert = inert
-            image.start(policy: remoteImages)
         }
+        startImages()
         replaceShapes(builder.decorations)
         _ = actionUIWinUIElementInvalidateMeasure(panel.pointer)
         find.textChanged()

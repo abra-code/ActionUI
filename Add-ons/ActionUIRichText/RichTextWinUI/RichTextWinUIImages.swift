@@ -7,8 +7,8 @@
  narrower, never up, as on Apple platforms and Linux.
 
  - Loading follows the view's setRemoteImages: an http or https image loads at once (.automatic), on a click on its
-   placeholder (.onClick), or never (.never); data: and local file: images always load (a host that
-   refuses one takes its address away, and it shows as an image that cannot load), and an
+   placeholder (.onClick), or never (.never); a local file: image as the view's localImages
+   says (at once without it); data: images always load; and an
    image whose scheme is not allowed (javascript:, a relative path) never does (RichTextURLPolicy).
  - The placeholder's text is the package's (RichTextImagePlaceholder), the same on every renderer. While it waits for
    a click it also takes keyboard focus (Tab, with the system's focus rectangle), and Enter or Space loads it as a click
@@ -46,6 +46,8 @@ final class RichTextWinUIImageSlot {
     private(set) var loaded: PlatformImage?
     private var approved = false
     private var loading = false
+    /// By the host's rule for local images.
+    private var isRefused = false
     /// Whether the view takes no input: a held image's placeholder looks the same and takes no click,
     /// key or focus, as in SwiftUI's disabled view.
     var inert = false {
@@ -74,6 +76,17 @@ final class RichTextWinUIImageSlot {
         }
         self.panel = panel
         Unmanaged<WeakImageSlot>.fromOpaque(context).takeUnretainedValue().slot = self
+        addPlaceholder()
+        let tapContext = Unmanaged.passRetained(WeakImageSlot(self)).toOpaque()
+        _ = actionUIWinUIElementOnTapped(panel.pointer, imageSlotTapped, tapContext, releaseWeakImageSlot)
+        // The keyboard's click: focusable only while it waits for one (refresh).
+        let keyContext = Unmanaged.passRetained(WeakImageSlot(self)).toOpaque()
+        _ = actionUIWinUIElementOnKeyEvents(panel.pointer, imageSlotKey, keyContext, releaseWeakImageSlot)
+        _ = actionUIWinUIElementSetSystemFocusVisuals(panel.pointer, true)
+        refresh()
+    }
+
+    private func addPlaceholder() {
         if let box = ShimObject(adopting: actionUIWinUIShapeCreate(ActionUIWinUIShapeRoundedRectangle)) {
             _ = actionUIWinUIElementSetBrush(box.pointer, ActionUIWinUIBrushFill, nil, RichTextWinUIView.codeFillBrush)
             _ = actionUIWinUIShapeSetCornerRadius(box.pointer, Self.placeholderCornerRadius)
@@ -89,13 +102,6 @@ final class RichTextWinUIImageSlot {
             _ = actionUIWinUIPanelInsertChild(panel.pointer, Int32(actionUIWinUIPanelChildCount(panel.pointer)), label.pointer)
             self.label = label
         }
-        let tapContext = Unmanaged.passRetained(WeakImageSlot(self)).toOpaque()
-        _ = actionUIWinUIElementOnTapped(panel.pointer, imageSlotTapped, tapContext, releaseWeakImageSlot)
-        // The keyboard's click: focusable only while it waits for one (refresh).
-        let keyContext = Unmanaged.passRetained(WeakImageSlot(self)).toOpaque()
-        _ = actionUIWinUIElementOnKeyEvents(panel.pointer, imageSlotKey, keyContext, releaseWeakImageSlot)
-        _ = actionUIWinUIElementSetSystemFocusVisuals(panel.pointer, true)
-        refresh()
     }
 
     /// The request every lookup and load of this image uses, so they share one cache variant.
@@ -103,9 +109,14 @@ final class RichTextWinUIImageSlot {
         url.map { ImageRequest(url: $0, targetWidth: Self.decodeMaxWidth) }
     }
 
-    /// Shows the image if it is cached, else loads it or holds it as `policy` says. Called again when the
-    /// view's setRemoteImages changes it.
+    /// Shows the image if it is cached, else loads it or holds it as `policy` says, which the view has for this
+    /// image. Called again when the view's rules change. A refused local image does not show from the cache either.
     func start(policy: RichTextRemoteImages) {
+        isRefused = policy == .never && url.map(RichTextURLPolicy.isLocalImage) == true
+        if isRefused {
+            hide()
+            return
+        }
         guard loaded == nil, !loading else { return }
         guard let url, let request, RichTextURLPolicy.allowsImage(url) else {
             // Not an allowed scheme (javascript:, a relative path, a malformed or refused address): never read.
@@ -119,19 +130,17 @@ final class RichTextWinUIImageSlot {
         }
         // A click approves the image under .onClick only; it does not outlive a switch to .never, as on Apple
         // platforms and Linux.
-        if RichTextURLPolicy.isRemoteImage(url) {
-            switch policy {
-            case .never:
-                setHold(.off)
+        switch policy {
+        case .never:
+            setHold(.off)
+            return
+        case .onClick:
+            if !approved {
+                setHold(.awaitingClick)
                 return
-            case .onClick:
-                if !approved {
-                    setHold(.awaitingClick)
-                    return
-                }
-            case .automatic:
-                break
             }
+        case .automatic:
+            break
         }
         setHold(.none)
         loading = true
@@ -140,6 +149,7 @@ final class RichTextWinUIImageSlot {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.loading = false
+                guard !self.isRefused else { return }
                 if let image {
                     self.show(image)
                 } else {
@@ -155,7 +165,7 @@ final class RichTextWinUIImageSlot {
         RichTextImagePlaceholder.label(alt: alt, url: url, failed: failed, hold: hold, action: "Click")
     }
 
-    /// A click (a tap) on the placeholder: loads a held remote image under .onClick. True when it did.
+    /// A click (a tap) on the placeholder: loads a held image under .onClick. True when it did.
     @discardableResult
     func placeholderClicked() -> Bool {
         guard hold == .awaitingClick, !inert else { return false }
@@ -225,6 +235,21 @@ final class RichTextWinUIImageSlot {
         size = ActionUIWinUISize(width: Double(image.pixelWidth), height: Double(image.pixelHeight))
         _ = actionUIWinUIElementInvalidateMeasure(panel.pointer)
         sizeChanged?()
+    }
+
+    /// The placeholder in place of the image, which the host refuses now.
+    private func hide() {
+        if picture != nil {
+            while actionUIWinUIPanelChildCount(panel.pointer) > 0 {
+                guard actionUIWinUIPanelRemoveChild(panel.pointer, 0) else { break }
+            }
+            picture = nil
+            loaded = nil
+            size = Self.placeholderSize
+            addPlaceholder()
+            sizeChanged?()
+        }
+        setHold(.off)
     }
 
     // MARK: - Layout

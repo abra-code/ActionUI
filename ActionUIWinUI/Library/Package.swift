@@ -27,6 +27,8 @@ let package = Package(
         // The preview tool (ActionUI's ActionUIWinUIPreviewSupport) with the add-ons ActionUI.dll links, for
         // previews of add-on elements (../Apps/Preview/TestFiles/AddOns, rendered by Scripts/ci-windows.py).
         .executable(name: "ActionUIWinUIAddOnPreview", targets: ["ActionUIWinUIAddOnPreview"]),
+        // Checks of the add-ons' views without ActionUI, run by Scripts/ci-windows.py.
+        .executable(name: "ActionUIWinUIViewCheck", targets: ["ActionUIWinUIViewCheck"]),
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
@@ -34,6 +36,8 @@ let package = Package(
         .package(path: "../../Add-ons/ActionUICachedImage"),
         .package(path: "../../Add-ons/ActionUIRichText"),
         .package(path: "../../Add-ons/ActionUIHostSurface"),
+        // For the checks, which make its documents. The version is the RichText add-on's to say.
+        .package(url: "https://github.com/abra-code/RichText", from: "0.6.6"),
     ],
     targets: [
         // ActionUI.dll: ActionUI with the add-ons, the C adapter and the application functions, exporting the C
@@ -66,6 +70,15 @@ let package = Package(
             dependencies: [
                 "ActionUILinkedAddOns",
                 .product(name: "ActionUIWinUIPreviewSupport", package: "ActionUI"),
+            ]
+        ),
+        .executableTarget(
+            name: "ActionUIWinUIViewCheck",
+            dependencies: [
+                .product(name: "CWinUI", package: "ActionUI"),
+                .product(name: "WinUISupport", package: "ActionUI"),
+                .product(name: "RichTextWinUI", package: "ActionUIRichText"),
+                .product(name: "RichText", package: "RichText"),
             ]
         ),
     ]

@@ -2630,8 +2630,8 @@ def build_library(shim_out, bin_path, results, summary, msvc, env):
     """Builds ActionUI.dll and its import library from their own package (ActionUIWinUI/Library: ActionUI,
     the C adapter, the application functions and the add-ons), exporting the functions LIBRARY_DEFINITION
     names once check_library_exports agrees, and the preview tool with the same add-ons
-    (ActionUIWinUIAddOnPreview); copies the three into bin_path, beside the programs that load the DLL and
-    the shim. True when built."""
+    (ActionUIWinUIAddOnPreview) and the checks of their views (ActionUIWinUIViewCheck); copies the four into
+    bin_path, beside the programs that load the DLL and the shim. True when built."""
     if not check_library_exports(summary, msvc):
         return False
     scratch = ["--package-path", str(REPO_DIR / "ActionUIWinUI" / "Library"),
@@ -2652,7 +2652,7 @@ def build_library(shim_out, bin_path, results, summary, msvc, env):
         return False
     shown = capture(["swift", "build"] + scratch + ["--show-bin-path"]).splitlines()
     library_bin = Path(shown[-1].strip()) if shown else Path()
-    for name in ["ActionUI.dll", "ActionUI.lib", "ActionUIWinUIAddOnPreview.exe"]:
+    for name in ["ActionUI.dll", "ActionUI.lib", "ActionUIWinUIAddOnPreview.exe", "ActionUIWinUIViewCheck.exe"]:
         if not (library_bin / name).is_file():
             summary["findings"].append(f"no {name} in {library_bin}")
             return False
@@ -2740,10 +2740,10 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
     shutil.copy2(sample, bin_path / "PreviewResource.png")
     (bin_path / "Assets").mkdir(exist_ok=True)
     shutil.copy2(sample, bin_path / "Assets" / "PreviewAsset.png")
-    # One manifest for the three programs (supported OS, per-monitor DPI).
+    # One manifest for the four programs (supported OS, per-monitor DPI).
     manifest = REPO_DIR / "ActionUIWinUI" / "Apps" / "Smoke" / "ActionUIWinUISmoke.exe.manifest"
     for name in ["ActionUIWinUISmoke.exe.manifest", "ActionUIWinUIPreview.exe.manifest",
-                 "ActionUIWinUIAddOnPreview.exe.manifest"]:
+                 "ActionUIWinUIAddOnPreview.exe.manifest", "ActionUIWinUIViewCheck.exe.manifest"]:
         shutil.copy2(manifest, bin_path / name)
     png = results / "swift-smoke.png"
     step = run_step("swift-smoke", [program, png], results, env, cwd=bin_path, timeout=SMOKE_TIMEOUT_SECONDS)
@@ -2751,6 +2751,13 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
     summary["findings"] += [line for line in (results / step["log"]).read_text(encoding="utf-8", errors="replace")
                             .splitlines() if line.startswith("smoke:")]
     passed = step["status"] == 0 and png.is_file() and png.stat().st_size > 0 and (library_built or not (quick or hosts))
+    if library_built:
+        step = run_step("view-check", [bin_path / "ActionUIWinUIViewCheck.exe", results], results, env, cwd=bin_path,
+                        timeout=SMOKE_TIMEOUT_SECONDS)
+        summary["steps"].append(step)
+        summary["findings"] += [line for line in (results / step["log"]).read_text(encoding="utf-8", errors="replace")
+                                .splitlines() if line.startswith("check:")]
+        passed = step["status"] == 0 and passed
     if quick:
         # What trying a change needs: the MCP server and the library package (its DLLs and the scripts' PATH).
         passed = check_mcp_and_package(shim_out, results, summary, msvc, env, host_build, mcp_package) and passed
