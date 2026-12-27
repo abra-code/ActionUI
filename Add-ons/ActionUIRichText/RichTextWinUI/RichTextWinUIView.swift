@@ -120,6 +120,9 @@ public final class RichTextWinUIView {
     private var tablesSettledAt: Double?
     /// The images in the text, and when their remote ones may load (setRemoteImages).
     private(set) var images: [RichTextWinUIImageSlot] = []
+    /// The files on other computers that the user has clicked. A text that is built again shows them without a new click, as
+    /// the cache does for an image from the web.
+    private var clickedFiles: Set<URL> = []
     private var remoteImages: RichTextRemoteImages = .automatic
     /// Whether the block shows the document and the theme below: not before the first show.
     private var isShown = false
@@ -230,7 +233,8 @@ public final class RichTextWinUIView {
 
     /// Asked when to load each local (`file:`) image, as RichTextGtkView.localImages. Without it they load at once, as
     /// showing a file sends nothing anywhere. One answered with `.never` does not show from the cache either. Set it
-    /// before the first show, so it holds from the first load.
+    /// before the first show, so it holds from the first load. It is asked about a file on another computer too, which
+    /// also follows setRemoteImages: the stricter of the two holds.
     public var localImages: (@MainActor (URL) -> RichTextRemoteImages)? {
         didSet {
             startImages()
@@ -239,13 +243,22 @@ public final class RichTextWinUIView {
 
     private func startImages() {
         for image in images {
-            var policy = RichTextRemoteImages.automatic
-            if let url = image.url {
-                policy = RichTextURLPolicy.isRemoteImage(url) ? remoteImages
-                    : RichTextURLPolicy.isLocalImage(url) ? localImages?(url) ?? .automatic : .automatic
-            }
-            image.start(policy: policy)
+            image.start(policy: image.url.map(policy) ?? .automatic)
         }
+    }
+
+    private func policy(for url: URL) -> RichTextRemoteImages {
+        if RichTextWinUIImageSlot.isOnAnotherComputer(url) {
+            let answers = [remoteImages, localImages?(url) ?? .automatic]
+            if answers.contains(.never) {
+                return .never
+            }
+            return answers.contains(.onClick) && !clickedFiles.contains(url) ? .onClick : .automatic
+        }
+        if RichTextURLPolicy.isRemoteImage(url) {
+            return remoteImages
+        }
+        return RichTextURLPolicy.isLocalImage(url) ? localImages?(url) ?? .automatic : .automatic
     }
 
     /// When the text's remote images may load; a change starts the ones it now allows (a held image loads at
@@ -288,6 +301,9 @@ public final class RichTextWinUIView {
         edges = builder.edges
         for image in images {
             image.sizeChanged = { [weak self] in self?.imageArrived() }
+            if let url = image.url, RichTextWinUIImageSlot.isOnAnotherComputer(url) {
+                image.clicked = { [weak self] in self?.clickedFiles.insert(url) }
+            }
             image.inert = inert
         }
         startImages()

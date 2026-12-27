@@ -8,8 +8,8 @@
 
  - Loading follows the view's setRemoteImages: an http or https image loads at once (.automatic), on a click on its
    placeholder (.onClick), or never (.never); a local file: image as the view's localImages
-   says (at once without it); data: images always load; and an
-   image whose scheme is not allowed (javascript:, a relative path) never does (RichTextURLPolicy).
+   says (at once without it); a file: image on another computer as the stricter of the two says; data: images always
+   load; and an image whose scheme is not allowed (javascript:, a relative path) never does (RichTextURLPolicy).
  - The placeholder's text is the package's (RichTextImagePlaceholder), the same on every renderer. While it waits for
    a click it also takes keyboard focus (Tab, with the system's focus rectangle), and Enter or Space loads it as a click
    does; the GTK view's placeholder takes no keys. In an inert view it looks the same and takes no
@@ -46,7 +46,7 @@ final class RichTextWinUIImageSlot {
     private(set) var loaded: PlatformImage?
     private var approved = false
     private var loading = false
-    /// By the host's rule for local images.
+    /// A file that may not load: by the host's rule for local images, or on another computer with remote images off.
     private var isRefused = false
     /// Whether the view takes no input: a held image's placeholder looks the same and takes no click,
     /// key or focus, as in SwiftUI's disabled view.
@@ -63,6 +63,8 @@ final class RichTextWinUIImageSlot {
     private var box: ShimObject?
     private var label: ShimObject?
     private var picture: ShimObject?
+    /// Runs when the user has clicked the placeholder and the image may load.
+    var clicked: (() -> Void)?
     /// Runs when the slot's size changes (its image arrived): the view lays its text out again.
     var sizeChanged: (() -> Void)?
 
@@ -110,9 +112,9 @@ final class RichTextWinUIImageSlot {
     }
 
     /// Shows the image if it is cached, else loads it or holds it as `policy` says, which the view has for this
-    /// image. Called again when the view's rules change. A refused local image does not show from the cache either.
+    /// image. Called again when the view's rules change. A refused file does not show from the cache either.
     func start(policy: RichTextRemoteImages) {
-        isRefused = policy == .never && url.map(RichTextURLPolicy.isLocalImage) == true
+        isRefused = policy == .never && url?.scheme?.lowercased() == "file"
         if isRefused {
             hide()
             return
@@ -122,6 +124,11 @@ final class RichTextWinUIImageSlot {
             // Not an allowed scheme (javascript:, a relative path, a malformed or refused address): never read.
             failed = true
             refresh()
+            return
+        }
+        // The cache reads the date of a file, which connects to its computer. So it is not asked before the click.
+        if policy == .onClick, !approved, Self.isOnAnotherComputer(url) {
+            setHold(.awaitingClick)
             return
         }
         if let cached = ImageStore.shared.cachedImage(for: request) {
@@ -160,6 +167,11 @@ final class RichTextWinUIImageSlot {
         }
     }
 
+    /// Whether the address is of a file on another computer (file://server/share/a.png). RichText counts it as remote.
+    static func isOnAnotherComputer(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "file" && RichTextURLPolicy.isRemoteImage(url)
+    }
+
     /// The placeholder's text now.
     var placeholderText: String {
         RichTextImagePlaceholder.label(alt: alt, url: url, failed: failed, hold: hold, action: "Click")
@@ -170,6 +182,7 @@ final class RichTextWinUIImageSlot {
     func placeholderClicked() -> Bool {
         guard hold == .awaitingClick, !inert else { return false }
         approved = true
+        clicked?()
         start(policy: .automatic)
         return true
     }

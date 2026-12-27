@@ -20,6 +20,7 @@ guard CommandLine.arguments.count == 2 else {
     exit(64)
 }
 let checks = ViewChecks(resultsFolder: CommandLine.arguments[1], groups: [
+    ("RichText images on another computer", checkServerImages),
     ("RichText local images", checkLocalImages),
     ("RichText code cards", checkCodeCards),
     ("Chat rows", checkChatRows),

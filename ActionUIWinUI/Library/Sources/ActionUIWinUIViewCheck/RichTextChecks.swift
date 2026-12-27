@@ -102,6 +102,60 @@ func checkLocalImages(_ checks: ViewChecks) async {
     await checks.wait("local images load without a rule") { free.images.count == 2 && free.images.allSatisfy { $0.loaded != nil } }
 }
 
+/// A file on another computer: nothing may ask for it before the click. The files are of this computer, by a path of the
+/// kind that can name another one, so the checks connect to none.
+@MainActor
+func checkServerImages(_ checks: ViewChecks) async {
+    let files = imageFiles(checks)
+    defer {
+        for file in files {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+    let document = RichTextDocument(markdown: files.map {
+        "![A picture](\($0.absoluteString.replacing("file:///", with: "file:////./")))"
+    }.joined(separator: "\n\n"))
+    func makeView() -> RichTextWinUIView? {
+        let view = RichTextWinUIView { message, _ in checks.check(false, "no problem: \(message)") }
+        checks.check(view != nil, "the view is made")
+        return view
+    }
+
+    // By itself nothing is held. The images are in the cache then.
+    guard files.count == 2, let free = makeView() else { return }
+    free.show(document)
+    await checks.show(free.object)
+    await checks.wait("they load at once without a rule") { free.images.count == 2 && free.images.allSatisfy { $0.loaded != nil } }
+
+    guard let held = makeView() else { return }
+    held.setRemoteImages(.onClick)
+    held.show(document)
+    await checks.show(held.object)
+    guard held.images.count == 2 else {
+        checks.check(false, "the text has two images: \(held.images.count)")
+        return
+    }
+    checks.check(held.images.allSatisfy { $0.loaded == nil }, "the cache is not asked before the click")
+    checks.check(held.images[0].placeholderText == "A picture\nClick to load from another computer", "it says so: \(held.images[0].placeholderText)")
+    checks.check(held.images[0].placeholderClicked(), "a click loads it")
+    await checks.wait("it has loaded") { held.images[0].loaded != nil }
+    held.setInert(true)
+    held.setInert(false)
+    await checks.wait("it stays when the text is built again") { held.images.count == 2 && held.images[0].loaded != nil }
+    checks.check(held.images[1].loaded == nil, "and the other one still waits")
+
+    // The host's rule holds for them too, and the stricter of the two.
+    guard let refused = makeView() else { return }
+    refused.localImages = { _ in .never }
+    refused.show(document)
+    checks.check(refused.images.count == 2 && refused.images.allSatisfy { $0.loaded == nil }, "a host can refuse them")
+    checks.check(refused.images.first?.placeholderText == "A picture\nNot loaded: a file on another computer",
+                 "it says so: \(refused.images.first?.placeholderText ?? "")")
+    refused.setRemoteImages(.never)
+    refused.localImages = { _ in .automatic }
+    checks.check(refused.images.allSatisfy { $0.loaded == nil }, "and the rule for remote images holds beside it")
+}
+
 /// A code block's card is in the view also where the text begins or ends with it.
 @MainActor
 func checkCodeCards(_ checks: ViewChecks) async {
