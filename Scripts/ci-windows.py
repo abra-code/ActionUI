@@ -136,6 +136,11 @@ PREVIEW_OPTIONS = {
                "--expect-automation", "3", "name", "add-on: registered",
                "--expect-automation", "5", "name", "add-on: linked",
                "--expect-log", "NoSuchAddOn is not available on Windows yet; showing a placeholder"],
+    # An add-on's element that shows ActionUI's elements (RenderNode.showContent): it is as tall as its content, a text, then
+    # the table that replaces it; and in the rows of a template each row has its own content (30 and 50 tall, and 4 between).
+    "AddOnContents": ["420", "380", "--expect-height", "3", "40", "--set-value", "3", "1", "--wait", "--expect-height", "3", "150",
+                      "--add-row", "5", "0", "--add-row", "5", "1", "--wait", "--expect-height", "5", "84",
+                      "--forbid-log", "ContentProbe"],
     # Chart 16 is named by its marks' accessibilityLabel and accessibilityValue, read through UI Automation.
     "Charts": ["--expect-automation", "16", "name",
                "Swift, 42 projects; Kotlin, 31 projects; JavaScript, 27 projects; Rust, 12 projects"],
@@ -1006,6 +1011,20 @@ ADD_ON_PREVIEW_OPTIONS = {
     # not open and takes no room. No failure line.
     "RichTextFindBar": ["520", "420", "--set-state", "2", "search", "ready", "--delay", "500", "--expect-width", "2", "496",
                         "--forbid-log", "creating the element RichText", "--forbid-log", "RichText: "],
+    # The QuickLook add-on's element: a Markdown file (with RichText) and a CSV file (a Table) under a header; without one a
+    # JSON file (its text) and a program (its icon, kind and size, and no "Open"); and a file that is not there. Each takes the
+    # size it is offered, and the action comes once for each source.
+    "QuickLook": ["900", "640",
+                  "--set-value", "4", "{test_files_url}/QuickLook.json",
+                  "--set-value", "4", "{test_files_url}/../../../../../Add-ons/ActionUIAddOnTestApp/Resources/QuickLookSample.md",
+                  "--set-value", "5", "{test_files_url}/../../../../../Add-ons/ActionUIAddOnTestApp/Resources/QuickLookSample.csv",
+                  "--set-value", "7", "{test_files_url}/QuickLook.json",
+                  "--set-value", "8", "file:///C:/Windows/notepad.exe",
+                  "--set-value", "9", "C:/no-such-folder/missing.txt",
+                  "--delay", "1500", "--expect-action", "quicklook.shown",
+                  "--expect-no-part", "8", "0", "--expect-width", "4", "430", "--expect-height", "7", "220",
+                  "--forbid-log", "QuickLook is not available on Windows yet", "--forbid-log", "creating the element QuickLook",
+                  "--forbid-log", "QuickLook: "],
     # A read-only Chat: a session's start, a question in a card, a thought that is unfolded, an answer with code, a list
     # and a link, a notice and a red error. It takes the space it is offered. No failure line.
     "Chat": ["520", "620", "--delay", "500", "--expect-width", "1", "520", "--expect-height", "1", "620",
@@ -1753,8 +1772,8 @@ def copy_demo_resources(folder):
     # placeholder.
     add_on_resources = REPO_DIR / "Add-ons" / "ActionUIAddOnTestApp" / "Resources"
     for file in ["RichText.json", "RichText.remoteImages.json", "CachedImage.json", "Diff.json", "DiffSampleOld.txt",
-                 "DiffSampleNew.txt", "HostSurface.json", "Chat.json", "Chat.markdown.json", "Chat.modifierReturn.json",
-                 "Chat.agentic.json", "Chat.remoteImages.json"]:
+                 "DiffSampleNew.txt", "QuickLook.files.json", "QuickLookSample.md", "QuickLookSample.csv", "HostSurface.json",
+                 "Chat.json", "Chat.markdown.json", "Chat.modifierReturn.json", "Chat.agentic.json", "Chat.remoteImages.json"]:
         shutil.copy2(add_on_resources / file, resources / file)
     # The first image of each image set, named after its asset (Image assetName, Button assetImage).
     assets = folder / "Assets"

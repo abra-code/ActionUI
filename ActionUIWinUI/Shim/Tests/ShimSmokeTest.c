@@ -16,6 +16,7 @@ typedef struct SmokeState {
     ActionUIWinUIObject *text;
     bool rendered;
     bool eventsFreed;
+    bool programsTold;
 } SmokeState;
 
 static void printLastError(const char *where);
@@ -60,6 +61,35 @@ static bool checkEventContexts(void) {
            noControl ? "yes" : "NO", noHandler ? "yes" : "NO", keptWhileAlive ? "yes" : "NO");
     fflush(stdout);
     return noControl && noHandler && keptWhileAlive;
+}
+
+// Which files opening would run, by the type of the name that Windows opens. None of them has to be there.
+static bool checkPrograms(void) {
+    static const struct {
+        const char *path;
+        bool program;
+    } cases[] = {
+        {"C:\\folder\\run.bat", true}, {"C:\\folder\\RUN.EXE", true}, {"C:/folder/run.cmd", true},
+        {"C:\\folder\\run.bat.", true}, {"C:\\folder\\run.bat  ", true}, {"C:\\folder\\run.bat::$DATA", true},
+        {"C:\\folder\\text.txt.lnk", true}, {"C:\\folder\\run.py", true}, {"C:\\folder\\run.Jar", true},
+        {"C:\\folder\\setup.msix", true}, {"C:\\folder\\page.hta", true}, {"C:\\folder\\check.diagcfg", true},
+        {"C:\\folder\\apps.wcx", true}, {NULL, true},
+        {"C:\\folder\\text.txt", false}, {"C:\\folder\\report.docx", false}, {"C:\\folder\\page.html", false},
+        {"C:\\folder\\archive.zip", false}, {"C:\\folder.exe\\README", false}, {"C:\\folder\\run.bat.txt", false},
+    };
+    bool right = true;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        bool program = actionUIWinUIFileIsProgram(cases[i].path);
+        if (program != cases[i].program) {
+            printf("smoke: %s is %s program\n", cases[i].path != NULL ? cases[i].path : "(none)", program ? "a" : "no");
+            right = false;
+        }
+    }
+    // The call itself refuses one that is there.
+    bool opened = actionUIWinUIOpenFile("C:\\Windows\\notepad.exe");
+    printf("smoke: programs told from documents: %s, opening one refused: %s\n", right ? "yes" : "NO", opened ? "NO" : "yes");
+    fflush(stdout);
+    return right && !opened;
 }
 
 static void printLastError(const char *where) {
@@ -116,6 +146,7 @@ static void onLaunched(void *context) {
     printf("smoke: launched\n");
     fflush(stdout);
     state->eventsFreed = checkEventContexts();
+    state->programsTold = checkPrograms();
     state->window = actionUIWinUIWindowCreate();
     state->text = actionUIWinUITextBlockCreate();
     if (state->window == NULL || state->text == NULL) {
@@ -154,7 +185,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: %s PNG_PATH\n", argv[0]);
         return 64;
     }
-    SmokeState state = {argv[1], NULL, NULL, false, false};
+    SmokeState state = {argv[1], NULL, NULL, false, false, false};
     remove(state.pngPath);
 
     bool initialized = actionUIWinUIInitialize();
@@ -171,6 +202,6 @@ int main(int argc, char **argv) {
     long size = fileSize(state.pngPath);
     printf("smoke: run %s, rendered %s, PNG %ld bytes, event contexts %s\n", ran ? "ok" : "failed",
            state.rendered ? "yes" : "no", size, state.eventsFreed ? "ok" : "WRONG");
-    bool passed = ran && state.rendered && size > 0 && state.eventsFreed;
+    bool passed = ran && state.rendered && size > 0 && state.eventsFreed && state.programsTold;
     return passed ? 0 : 1;
 }

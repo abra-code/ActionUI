@@ -6,7 +6,7 @@
 #   ActionUIDemo.app/
 #     ActionUIDemo        the ActionUIAdwaitaDemo program
 #     *.json, *.png ...   ActionUISwiftTestApp/Resources, copied
-#     RichText.json ...   the documents of the add-ons the program links (and the Diff document's two text files), from the add-ons' test app
+#     RichText.json ...   the documents of the add-ons the program links (and the files that the Diff and QuickLook documents show), from the add-ons' test app
 #     Assets/Orb.png ...  the test app's asset images, named after their assets (Image assetName)
 #     Info.plist          the app's ID, name and icon (ActionUIAdwaita/DemoBundle, copied)
 #     ActionUIDemo.svg    the app's icon (ActionUIAdwaita/DemoBundle)
@@ -162,7 +162,7 @@ if [ "$status" -ne 0 ]; then
 fi
 
 # The documents of the add-ons that work on Linux: the others show only a placeholder here.
-for document in RichText.json RichText.remoteImages.json CachedImage.json Diff.json Chat.json Chat.markdown.json Chat.modifierReturn.json Chat.agentic.json Chat.remoteImages.json DiffSampleOld.txt DiffSampleNew.txt; do
+for document in RichText.json RichText.remoteImages.json CachedImage.json Diff.json QuickLook.files.json QuickLookSample.md QuickLookSample.csv Chat.json Chat.markdown.json Chat.modifierReturn.json Chat.agentic.json Chat.remoteImages.json DiffSampleOld.txt DiffSampleNew.txt; do
     /bin/cp "$add_on_resources/$document" "$bundle/"
     status=$?
     if [ "$status" -ne 0 ]; then

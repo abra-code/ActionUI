@@ -20,7 +20,7 @@
  - Exit status: 64 for bad arguments, 66 when there are no JSON files or no JSON file Name, 65 when
    the JSON opened with --open cannot be loaded (its window shows the error).
  The JSON files' actions run the test app's own handlers (ActionUISwiftTestApp/DemoHandlers.swift).
- The add-ons that work on Windows (Diff, CachedImage, RichText, HostSurface) are linked and registered;
+ The add-ons that work on Windows (Diff, CachedImage, RichText, QuickLook, HostSurface) are linked and registered;
  HostSurfaceDemoClient draws into the HostSurface JSON's surface, as the add-ons' test app does on the Mac.
  The Mac app's menu commands (DefaultWindow.json's) are in each window's menu bar.
 */
@@ -34,6 +34,7 @@ import ActionUIChat
 import ActionUIDemoHandlers
 import ActionUIDiff
 import ActionUIHostSurface
+import ActionUIQuickLook
 import ActionUIRichText
 import ActionUISwiftAdapter
 import ActionUIWinUIApplication
@@ -112,6 +113,7 @@ MainActor.assumeIsolated {
     ActionUIRichText.register()
     ActionUICachedImage.register()
     ActionUIDiff.register()
+    ActionUIQuickLook.register()
     ActionUIChat.register()
     ActionUIHostSurface.register()
     // The app side of the HostSurface JSON: draws into its surface.

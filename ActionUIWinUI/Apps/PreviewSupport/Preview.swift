@@ -143,14 +143,14 @@ final class Preview {
     var invocations: [Operation] = []
 
     enum Operation {
-        case invoke(Int), invokeRow(Int, Int), invokePart(Int, Int), selectPart(Int, Int), toggle(Int), setText(Int, String), scroll(Int, Double, Double), scrollRow(Int, Int), expectRowName(Int, Int, String), invokeMenuItem(Int, Int), toggleMenuItem(Int, Int),
+        case invoke(Int), invokeRow(Int, Int), invokePart(Int, Int), expectNoPart(Int, Int), selectPart(Int, Int), toggle(Int), setText(Int, String), scroll(Int, Double, Double), scrollRow(Int, Int), expectRowName(Int, Int, String), invokeMenuItem(Int, Int), toggleMenuItem(Int, Int),
              drag(Int, Double, Double, Double, Double), hover(Int, Double, Double), expectToolTip(Int, String), wheel(Int, Double, Double, Double, Double), mouseBack(Int, Double, Double), key(Int, Int32, UInt32), expectWidth(Int, Double), expectHeight(Int, Double), expectContentFrame(Int, Double, Double), expectLayout(Int, Int, Int, String), delay(Int), expectState(Int, String, String), expectBrush(Int, ActionUIWinUIBrushProperty, String), expectAutomation(Int, String, String),
              setProperty(Int, String, String), setValue(Int, String), addRow(Int, String), addRows(Int, Int, String), setPath(Int, [Int]), setState(Int, String, String), wait, theme(ActionUIWinUITheme),
              waitForState(Int, String, String, Int), waitForLog(String, Int), waitForAction(String, Int)
 
         var viewID: Int {
             switch self {
-            case .invoke(let id), .invokeRow(let id, _), .invokePart(let id, _), .selectPart(let id, _), .toggle(let id), .setText(let id, _), .scroll(let id, _, _), .scrollRow(let id, _), .expectRowName(let id, _, _), .invokeMenuItem(let id, _), .toggleMenuItem(let id, _), .setProperty(let id, _, _), .setValue(let id, _),
+            case .invoke(let id), .invokeRow(let id, _), .invokePart(let id, _), .expectNoPart(let id, _), .selectPart(let id, _), .toggle(let id), .setText(let id, _), .scroll(let id, _, _), .scrollRow(let id, _), .expectRowName(let id, _, _), .invokeMenuItem(let id, _), .toggleMenuItem(let id, _), .setProperty(let id, _, _), .setValue(let id, _),
                  .drag(let id, _, _, _, _), .hover(let id, _, _), .expectToolTip(let id, _), .wheel(let id, _, _, _, _), .mouseBack(let id, _, _), .key(let id, _, _), .expectWidth(let id, _), .expectHeight(let id, _), .expectContentFrame(let id, _, _), .expectLayout(let id, _, _, _), .expectState(let id, _, _), .expectBrush(let id, _, _), .expectAutomation(let id, _, _),
                  .addRow(let id, _), .addRows(let id, _, _), .setPath(let id, _), .setState(let id, _, _), .waitForState(let id, _, _, _):
                 return id
@@ -176,7 +176,7 @@ final class Preview {
             switch self {
             case .setProperty, .setValue, .addRow, .addRows, .setPath, .setState, .wait, .drag, .hover, .wheel, .mouseBack, .key, .delay, .theme,
                  .waitForState, .waitForLog, .waitForAction: true
-            case .invoke, .invokeRow, .invokePart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectLayout, .expectState, .expectBrush, .expectAutomation, .expectToolTip: false
+            case .invoke, .invokeRow, .invokePart, .expectNoPart, .selectPart, .toggle, .setText, .scroll, .scrollRow, .expectRowName, .invokeMenuItem, .toggleMenuItem, .expectWidth, .expectHeight, .expectContentFrame, .expectLayout, .expectState, .expectBrush, .expectAutomation, .expectToolTip: false
             }
         }
 
@@ -399,6 +399,15 @@ final class Preview {
             case .invokePart(_, let part):
                 worked = actionUIWinUIAutomationInvokePart(view.pointer, Int32(part))
                 what = "invoked part \(part) of"
+            case .expectNoPart(_, let part):
+                guard !actionUIWinUIAutomationInvokePart(view.pointer, Int32(part)),
+                      "\(WinUIError.last("reading its parts"))".contains("no such part") else {
+                    say("element \(viewID): it has a part \(part), or its parts could not be read")
+                    invocationsWorked = false
+                    continue
+                }
+                worked = true
+                what = "found no part \(part) in"
             case .selectPart(_, let part):
                 worked = actionUIWinUIAutomationSelectPart(view.pointer, Int32(part))
                 what = "selected part \(part) of"
@@ -896,7 +905,7 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
 
     let arguments = CommandLine.arguments
 
-    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --hover ID X Y | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --expect-tooltip ID TEXT | --delay MS | --wait-for-state ID KEY VALUE MS | --wait-for-log TEXT MS | --wait-for-action ACTION MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--close-key LETTER] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
+    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --expect-no-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --hover ID X Y | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --expect-tooltip ID TEXT | --delay MS | --wait-for-state ID KEY VALUE MS | --wait-for-log TEXT MS | --wait-for-action ACTION MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--close-key LETTER] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
     guard arguments.count >= 3 else {
         print(usage)
         exit(64)
@@ -936,6 +945,10 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
         } else if option == "--invoke-part", index + 2 < arguments.count, let viewID = Int(arguments[index + 1]),
                   let part = Int(arguments[index + 2]) {
             preview.invocations.append(.invokePart(viewID, part))
+            index += 3
+        } else if option == "--expect-no-part", index + 2 < arguments.count, let viewID = Int(arguments[index + 1]),
+                  let part = Int(arguments[index + 2]) {
+            preview.invocations.append(.expectNoPart(viewID, part))
             index += 3
         } else if option == "--select-part", index + 2 < arguments.count, let viewID = Int(arguments[index + 1]),
                   let part = Int(arguments[index + 2]) {

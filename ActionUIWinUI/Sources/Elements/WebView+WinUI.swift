@@ -127,6 +127,13 @@ extension WebView: ActionUIWinUIRenderer {
         guard let view = WinUIObject(adopting: actionUIWinUIWebViewCreateWithOptions(restricted, privateData)) else {
             throw WinUIError.last("creating a WebView")
         }
+        // A local page may load every local file, and a script in it could tell a server which of them there are. So the one
+        // file that less-trusted content may show here (showContent) runs none. But for a PDF: the browser's viewer for it
+        // is a page with scripts, and the type of a local file comes from its name.
+        if restricted, let file = node.model.shownFile, !file.lowercased().hasSuffix(".pdf"),
+           !actionUIWinUIWebViewDisableScripts(view.pointer) {
+            throw WinUIError.last("turning off a page's scripts")
+        }
         node.state = WebViewState()
         let decider = Unmanaged.passRetained(NavigationBox { [weak node] url, kind in
             decide(url, kind, node)

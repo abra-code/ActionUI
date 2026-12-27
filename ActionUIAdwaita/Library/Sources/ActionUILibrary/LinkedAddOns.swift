@@ -10,6 +10,7 @@ import ActionUICachedImage
 import ActionUIChat
 import ActionUIDiff
 import ActionUIHostSurface
+import ActionUIQuickLook
 import ActionUIRichText
 
 @c public func ActionUILinkedAddOns_register() {
@@ -17,6 +18,7 @@ import ActionUIRichText
         ActionUIRichText.register()
         ActionUICachedImage.register()
         ActionUIDiff.register()
+        ActionUIQuickLook.register()
         ActionUIChat.register()
         ActionUIHostSurface.register()
     }

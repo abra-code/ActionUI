@@ -38,6 +38,12 @@ base View modifiers around the widget, as it does for a built-in element, less t
 in `handledBaseModifiers`, which it reads in its `properties` and applies itself. The contract covers
 elements that display: firing an action from a user's input is not part of it yet.
 
+An element can show ActionUI's own elements in its widget: `RenderNode.makeContentWidget()` makes the place for them, and
+`node.showContent(_:rows:file:in:)`, called in `update` when the content changes, fills it from a description with the keys of
+an element's JSON. The content may do what the element itself may, by the trust policy. The view models of the content go
+when it is replaced and when the element goes. `RenderNode.webViewNeeds` says what is missing when a WebView cannot show a page.
+On Windows the place is the node's own: `node.makeContentView()`, called in `makeView`, and `node.showContent(_:rows:file:)`.
+
 An add-on's Linux target depends on the `ActionUIStatic` product: one process has one Swift runtime,
 so everything written in Swift links into one binary. Programs in other languages cannot call
 `register()`, so `libActionUI.so`, built by the package in `ActionUIAdwaita/Library`, links the add-ons
@@ -54,7 +60,8 @@ needs full Foundation, and with it ICU's data, which the Linux build leaves out.
 ## Layout
 
 - **`ActionUIQuickLook/`** - the first add-on: a `QuickLook` element (an embedded in-process
-  Quick Look pane; `QLPreviewView` on macOS, `QLPreviewController` on iOS/visionOS). Shipped as a
+  Quick Look pane; `QLPreviewView` on macOS, `QLPreviewController` on iOS/visionOS). On Linux and Windows it shows
+  the file with ActionUI's own elements. Shipped as a
   Swift package (`Package.swift`) and, optionally, a standalone static-library xcodegen project. Owns
   `Schemas/QuickLook.json`.
 - **`ActionUICachedImage/`** - a `CachedImage` element, on Linux, Windows, Android and the web too: a cached, off-main image view backed by the

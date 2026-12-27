@@ -14,6 +14,7 @@ let package = Package(
     dependencies: [
         .package(path: "../../.."),   // the ActionUI package at the repo root
         .package(path: "../../../Add-ons/ActionUIDiff"),
+        .package(path: "../../../Add-ons/ActionUIQuickLook"),
         .package(path: "../../../Add-ons/ActionUIChat"),
         .package(path: "../../../Add-ons/ActionUICachedImage"),
         .package(path: "../../../Add-ons/ActionUIRichText"),
@@ -29,6 +30,7 @@ let package = Package(
                 .product(name: "ActionUISwiftAdapter", package: "ActionUI"),
                 .product(name: "ActionUIDemoHandlers", package: "ActionUI"),
                 .product(name: "ActionUIDiff", package: "ActionUIDiff"),
+                .product(name: "ActionUIQuickLook", package: "ActionUIQuickLook"),
                 .product(name: "ActionUIChat", package: "ActionUIChat"),
                 .product(name: "ActionUICachedImage", package: "ActionUICachedImage"),
                 .product(name: "ActionUIRichText", package: "ActionUIRichText"),

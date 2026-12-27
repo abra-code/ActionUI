@@ -4,21 +4,17 @@
 // Licensed under the PolyForm Small Business License 1.0.0
 // https://polyformproject.org/licenses/small-business/1.0.0
 
-// show kind "file": which view a file gets by its type and content (FileViewing), and the CSV and
-// TSV reader.
+// show kind "file": which view a file gets by its type and content (FileViewing). The tests of
+// FilePreviews are with it, in Add-ons/ActionUIQuickLook.
 
 #if canImport(FoundationEssentials)
 import FoundationEssentials
 #else
 import Foundation
 #endif
+import FilePreviews
 import Testing
 @testable import ActionUIMCP
-#if canImport(Glibc)
-import Glibc
-#elseif canImport(Darwin)
-import Darwin
-#endif
 
 /// A new folder for one test's files.
 private func folder() throws -> URL {
@@ -83,33 +79,6 @@ private func view(_ path: String) throws -> FileViewing {
     defer { try? FileManager.default.removeItem(at: dir) }
     #expect(try view(write("a,b\n1,2,3\n", "wide.csv", in: dir)).view == .text, "a record wider than the header")
     #expect(try view(write("a,\"open\n", "open.csv", in: dir)).view == .text, "an unclosed quote")
-    #expect(FileViewing.parseDelimited("a\n1\n2\n3\n", delimiter: UInt8(ascii: ","), maxRows: 2) == nil, "more rows than allowed")
-}
-
-@Test func theCsvReaderHandlesTheEdgesOfTheFormat() throws {
-    let comma = UInt8(ascii: ",")
-    let atLimit = FileViewing.parseDelimited("a\n1\n2\n", delimiter: comma, maxRows: 2)
-    #expect(atLimit?.rows == [["1"], ["2"]], "maxRows data rows, the header not counted")
-    let lines = FileViewing.parseDelimited("\u{FEFF}a,b\r1,2\r\n\n3,4", delimiter: comma, maxRows: 10)
-    #expect(lines?.columns == ["a", "b"], "a byte order mark is dropped")
-    #expect(lines?.rows == [["1", "2"], ["3", "4"]], "CR alone ends a record, an empty line is none, the last needs no newline")
-    let quotes = FileViewing.parseDelimited("a,b\n5\" disk,\"x\r\ny\"\n", delimiter: comma, maxRows: 10)
-    #expect(quotes?.rows == [["5\" disk", "x\r\ny"]], "a quote inside an unquoted field is kept; a quoted line break too")
-    let empty = FileViewing.parseDelimited(",\n,\n", delimiter: comma, maxRows: 10)
-    #expect(empty?.columns == ["Column 1", "Column 2"], "an empty header cell gets a name")
-    #expect(empty?.rows == [["", ""]])
-}
-
-@Test func readingTextStopsAtTheLimitAndNeverWaitsOnAPipe() throws {
-    let dir = try folder()
-    defer { try? FileManager.default.removeItem(at: dir) }
-    let text = try write("12345", "five.txt", in: dir)
-    #expect(FileViewing.readText(text, limit: 5) == "12345")
-    #expect(FileViewing.readText(text, limit: 4) == nil, "a file that grew past the limit since its size was checked")
-    let pipe = dir.appendingPathComponent("pipe.txt").path
-    #expect(mkfifo(pipe, 0o600) == 0)
-    #expect(FileViewing.readText(pipe, limit: 5) == nil, "a pipe put in place of the file")
-    #expect(throws: (any Error).self) { try view(pipe) }
 }
 
 @Test func textAndSourceAreShownAsMonospacedText() throws {
@@ -200,9 +169,9 @@ private func address(_ shown: FileViewing) -> String? {
 @Test func markdownOverItsLimitIsShownAsPlainText() throws {
     let dir = try folder()
     defer { try? FileManager.default.removeItem(at: dir) }
-    let markdown = try write(String(repeating: "x", count: FileViewing.maxMarkdownBytes + 1), "big.md", in: dir)
+    let markdown = try write(String(repeating: "x", count: FilePreview.maxMarkdownBytes + 1), "big.md", in: dir)
     #expect(try view(markdown).view == .text, "not laid out as Markdown, still shown")
-    let text = try write(String(repeating: "x", count: FileViewing.maxTextBytes + 1), "huge.md", in: dir)
+    let text = try write(String(repeating: "x", count: FilePreview.maxTextBytes + 1), "huge.md", in: dir)
     #if os(Linux)
     #expect(throws: (any Error).self) { try view(text) }
     #else

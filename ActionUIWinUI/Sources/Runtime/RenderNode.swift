@@ -103,6 +103,12 @@ public final class RenderNode {
     /// StackLayout), as on Linux.
     public var state: AnyObject?
 
+    /// Where an add-on's element shows content of its own (showContent), once it asked for it.
+    var contentStack: ZStackLayout?
+    /// In a template row, the id the window keeps this node's own content by (showContent): the rows' nodes share
+    /// their element's id. Nil until it shows some.
+    var rowContentID: Int?
+
     /// False once the node left the tree (its element was removed, or its window went away).
     private(set) var isAttached = true
     private(set) var childNodes: [Int: RenderNode] = [:]
@@ -520,7 +526,11 @@ public final class RenderNode {
     /// The view model of a child made for `element`: its registered one, or inside a template row one
     /// of its own.
     private func childModel(for element: any ActionUIElementBase) -> ViewModel {
-        if let context = model.templateContext {
+        // The content a template row's node shows (showContent) is no blueprint: it has view models in the window.
+        if let rowContentID, windowModel.loadedSubViewIDs[rowContentID]?.contains(element.id) == true,
+           let registered = windowModel.viewModels[element.id] {
+            return registered
+        } else if let context = model.templateContext {
             // Inside a template row the child is a blueprint too, shown with the row's data in a view
             // model of its own, as on Apple (TemplateHelper) and Linux.
             return Self.templateModel(element, context, windowModel: windowModel)
@@ -599,6 +609,9 @@ public final class RenderNode {
         }
         isAttached = false
         presentations?.nodeLeft()
+        if let rowContentID {
+            windowModel.removeSubViewModels(of: rowContentID)
+        }
         orderedChildren = []
         for child in childNodes.values {
             child.detach()

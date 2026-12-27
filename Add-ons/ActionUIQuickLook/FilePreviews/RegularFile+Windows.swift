@@ -4,15 +4,14 @@
 // Licensed under the PolyForm Small Business License 1.0.0
 // https://polyformproject.org/licenses/small-business/1.0.0
 
-// FileViewing+Windows.swift - FileViewing's file reads on Windows: a regular file's size and bytes, never a
-// folder, a device or a pipe (whose read would block), checked again on the open handle, as on POSIX.
+// RegularFile+Windows.swift - the size and the bytes of a regular file on Windows: never a folder, a device or a pipe
+// (whose read would block), checked again on the open handle, as on POSIX.
 
 #if os(Windows)
 
-import FoundationEssentials
 import WinSDK
 
-extension FileViewing {
+extension RegularFile {
     /// SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION (WinBase.h; the second is a macro Swift does not
     /// import): a named pipe's server that the path reaches ("//./pipe/name" passes the absolute-path check)
     /// may learn who connects through this open but cannot act as this user. Ignored for a file on a disk.
@@ -40,30 +39,30 @@ extension FileViewing {
     }
 
     /// The size of the regular file at `path`, following links; nil for anything else.
-    static func regularFileSize(_ path: String) -> Int? {
+    public static func size(_ path: String) -> Int? {
         guard let handle = openForReading(path) else { return nil }
         defer { CloseHandle(handle) }
         return regularSize(handle)
     }
 
-    /// The bytes of the regular file at `path` when it is at most `limit` bytes long, else nil. The size
-    /// checked before may be stale, so this checks the opened file again and stops once it has more than
-    /// `limit` bytes.
-    static func readBytes(_ path: String, limit: Int) -> [UInt8]? {
+    /// The first `count` bytes of the regular file at `path`, fewer when it is shorter; nil when it cannot be read. The
+    /// size checked before may be stale, so this checks the opened file again and never reads more than `count` bytes.
+    static func beginning(_ path: String, count: Int) -> [UInt8]? {
         guard let handle = openForReading(path) else { return nil }
         defer { CloseHandle(handle) }
         guard let size = regularSize(handle) else { return nil }
         var bytes: [UInt8] = []
-        bytes.reserveCapacity(min(max(size, 0), limit) + 1)
-        var chunk = [UInt8](repeating: 0, count: 64 * 1024)
-        while bytes.count <= limit {
-            var count: DWORD = 0
-            let read = chunk.withUnsafeMutableBytes { ReadFile(handle, $0.baseAddress, DWORD($0.count), &count, nil) }
+        bytes.reserveCapacity(min(max(size, 0), count))
+        var chunk = [UInt8](repeating: 0, count: min(64 * 1024, count))
+        while bytes.count < count {
+            let wanted = min(chunk.count, count - bytes.count)
+            var got: DWORD = 0
+            let read = chunk.withUnsafeMutableBytes { ReadFile(handle, $0.baseAddress, DWORD(wanted), &got, nil) }
             guard read else { return nil }
-            if count == 0 { break }
-            bytes.append(contentsOf: chunk[..<Int(count)])
+            if got == 0 { break }
+            bytes.append(contentsOf: chunk[..<Int(got)])
         }
-        return bytes.count <= limit ? bytes : nil
+        return bytes
     }
 }
 

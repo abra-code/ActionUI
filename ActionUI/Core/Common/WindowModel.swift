@@ -175,16 +175,7 @@ final class WindowModel {
         try checkSize(data)
         try spendLoad()
         // Remove old child models if replacing an existing parent's content
-        if parentID != 0 {
-            let oldIDs = collectAndRemoveSubViewIDs(for: parentID)
-            if !oldIDs.isEmpty {
-                var updated = self.viewModels
-                for id in oldIDs { updated.removeValue(forKey: id) }
-                dropRowPresentations(containerIDs: oldIDs)
-                self.viewModels = updated
-                logger.log("Removed \(oldIDs.count) old child models for parent \(parentID)", .debug)
-            }
-        }
+        removeSubViewModels(of: parentID)
 
         // Decode new element
         let filtered = try applyPlatformFilter(data: data, format: format, folder: RelativeFilePaths.folder(of: origin))
@@ -197,7 +188,43 @@ final class WindowModel {
             logger.log("Unsupported format: \(format)", .error)
             throw ActionUIError("Unsupported format: \(format)")
         }
+        return try addSubView(subElement, parentID: parentID, origin: origin)
+    }
 
+    /// Loads content that the element `parentID` made itself, an add-on's element showing ActionUI's elements, in
+    /// place of what it had. `origin`: the element's own (nil: the host's), so its content may do what the element
+    /// may. `rows` are the root's, when it shows rows. `file`: the one file that the root, a WebView, shows; the trust
+    /// policy is asked about it as about a file the element reads (ActionUIModel.allows). Paths are absolute: there is
+    /// no JSON file for relative ones to start from. Not counted as a load (spendLoad): the content is no source
+    /// that could name itself again.
+    func loadMadeSubView(from description: [String: Any], rows: [[String]]?, file: String?, parentID: Int,
+                         origin: JSONContentOrigin?) throws -> ActionUIElement {
+        removeSubViewModels(of: parentID)
+        let filter = PlatformFilter(active: PlatformFilter.runtimeActiveSet, logger: logger)
+        let element = try ActionUIElement(from: filter.filter(description) as? [String: Any] ?? description, logger: logger)
+        _ = try addSubView(element, parentID: parentID, origin: origin)
+        // An id that another element has is not this content's (addSubView logs it).
+        if loadedSubViewIDs[parentID]?.contains(element.id) == true, let model = viewModels[element.id] {
+            if let rows { model.states["content"] = rows }
+            if let file { model.shownFile = file }
+        }
+        return element
+    }
+
+    /// Forgets the view models of the content that `parentID` loaded (0: a loader that owns none).
+    func removeSubViewModels(of parentID: Int) {
+        guard parentID != 0 else { return }
+        let oldIDs = collectAndRemoveSubViewIDs(for: parentID)
+        guard !oldIDs.isEmpty else { return }
+        var updated = self.viewModels
+        for id in oldIDs { updated.removeValue(forKey: id) }
+        dropRowPresentations(containerIDs: oldIDs)
+        self.viewModels = updated
+        logger.log("Removed \(oldIDs.count) old child models for parent \(parentID)", .debug)
+    }
+
+    // Gives the window the view models of a sub-view's elements, as the content of `parentID`.
+    private func addSubView(_ subElement: ActionUIElement, parentID: Int, origin: JSONContentOrigin?) throws -> ActionUIElement {
         // Populate new ViewModels; ownership is recorded after the merge
         let subViewModels = populateViewModels(from: subElement)
 
