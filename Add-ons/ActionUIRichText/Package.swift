@@ -22,9 +22,10 @@
 // ActionUI's ActionUIStatic product: one process has one Swift runtime. It has no Documentation target there:
 // Bundle.module needs full Foundation, and with it ICU's data, which the Linux build leaves out.
 //
-// On Windows the add-on is the WinUI element (RichText+WinUI.swift), drawn through the shim's C functions (ActionUI's
-// CWinUI product) from the RichText package's model, and it links ActionUIStatic as on Linux. ActionUI.dll links it
-// (ActionUIWinUI/Library). No test or Documentation target there yet.
+// On Windows the add-on is the WinUI element (RichText+WinUI.swift) over a view of its own target (RichTextWinUI),
+// drawn through the shim's C functions (ActionUI's CWinUI product) from the RichText package's model. The view does not
+// use ActionUI. The element links ActionUIStatic as on Linux. ActionUI.dll links the add-on (ActionUIWinUI/Library).
+// No test or Documentation target there yet.
 
 import PackageDescription
 
@@ -68,6 +69,8 @@ let package = Package(
     name: "ActionUIRichText",
     products: [
         .library(name: "ActionUIRichText", targets: ["ActionUIRichText"]),
+        // The view alone, for another view that shows rich text.
+        .library(name: "RichTextWinUI", targets: ["RichTextWinUI"]),
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
@@ -81,13 +84,24 @@ let package = Package(
         .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
     ],
     targets: [
+        // The RichText package's WinUI view, without ActionUI: it must not depend on ActionUIStatic.
+        .target(
+            name: "RichTextWinUI",
+            dependencies: [
+                .product(name: "CWinUI", package: "ActionUI"),
+                .product(name: "WinUISupport", package: "ActionUI"),
+                .product(name: "RichText", package: "RichText"),
+                .product(name: "AsyncImageCache", package: "AsyncImageCache"),
+            ],
+            path: "RichTextWinUI"
+        ),
         .target(
             name: "ActionUIRichText",
             dependencies: [
+                "RichTextWinUI",
                 .product(name: "ActionUIStatic", package: "ActionUI"),
                 .product(name: "CWinUI", package: "ActionUI"),
                 .product(name: "RichText", package: "RichText"),
-                .product(name: "AsyncImageCache", package: "AsyncImageCache"),
             ],
             path: "Sources",
             // The SwiftUI element and the GTK one.

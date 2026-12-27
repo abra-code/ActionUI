@@ -2,7 +2,7 @@
 /*
  What a view written over the shim's C functions (CWinUI) needs in Swift: an object it owns, the shim's last error, and
  a panel with a layout of its own. It knows nothing of ActionUI, so that a view can be written without it and used by
- another package: DiffViewWinUI in the ActionUIDiff add-on is one.
+ another package, as the add-ons' DiffViewWinUI and RichTextWinUI are.
 */
 
 import CWinUI

@@ -1,9 +1,9 @@
-// Add-ons/ActionUIRichText/Sources/RichText+WinUIFindBar.swift
+// Add-ons/ActionUIRichText/RichTextWinUI/RichTextWinUIFindBar.swift
 /*
- The RichText element's find bar on Windows ("showFindBar"), the counterpart of RichTextGtkFindBar in the RichText
+ The view's find bar (RichTextWinUIView.setShowsBar), the counterpart of RichTextGtkFindBar in the RichText
  package's GTK view: a row above the text with a search box, the count ("3 of 12"), previous and next, a menu of
- the search options and a close button. It edits the element's RichTextWinUIFind (RichText+WinUIFind.swift) and
- shows what it holds; the element places it and handles the keys (RichText+WinUI.swift).
+ the search options and a close button. It edits the view's RichTextWinUIFind (RichTextWinUIFind.swift) and
+ shows what it holds; the view places it and handles the keys (RichTextWinUIView.swift).
 
  Built from the shim's controls only: a TextBox, a TextBlock, borderless Buttons with symbols, and a DropDownButton
  whose menu has a check item per option. The field takes the width the other parts leave.
@@ -11,10 +11,10 @@
 
 #if os(Windows)
 
-import ActionUI
 import CWinUI
 import FoundationEssentials
 import RichText
+import WinUISupport
 
 @MainActor
 final class RichTextWinUIFindBar {
@@ -39,7 +39,7 @@ final class RichTextWinUIFindBar {
     private let icon: ShimObject?
     /// The options menu's check items, each with the option it turns over.
     private var optionItems: [(item: ShimObject, option: WritableKeyPath<RichTextSearchOptions, Bool>)] = []
-    /// Whether the element is disabled or hidden: the controls are off (setInert).
+    /// Whether the view takes no input: the controls are off (setInert).
     private var inert = false
     let find: RichTextWinUIFind
     /// The parts' sizes, as the last measure found them, in the row's order.
@@ -53,7 +53,7 @@ final class RichTextWinUIFindBar {
         ("Regular expression", \.regularExpression),
     ]
 
-    init?(find: RichTextWinUIFind) {
+    init?(find: RichTextWinUIFind, log: WinUIProblemLog) {
         self.find = find
         let context = Unmanaged.passRetained(WeakFindBar()).toOpaque()
         guard let panel = ShimObject(adopting: actionUIWinUIPanelCreate(measureFindBar, arrangeFindBar, context,
@@ -109,7 +109,7 @@ final class RichTextWinUIFindBar {
         _ = actionUIWinUITextBoxOnTextChanged(field.pointer, findBarClicked, typed, releaseFindBarTarget)
 
         for (index, part) in parts.enumerated() where !actionUIWinUIPanelInsertChild(panel.pointer, Int32(index), part.pointer) {
-            ActionUIModel.shared.logger.log("RichText: placing a part of the find bar failed", .warning)
+            log("RichText: placing a part of the find bar failed", .warning)
         }
         update()
     }
@@ -132,16 +132,16 @@ final class RichTextWinUIFindBar {
     }
 
     /// The theme brushes of the fill, the icon and the count. A theme brush is the theme's at the time it is set: the
-    /// element sets them again when the theme changes.
+    /// view sets them again when the theme changes.
     func applyBrushes() {
         _ = actionUIWinUIElementSetBrush(panel.pointer, ActionUIWinUIBrushBackground, nil, Self.fillBrush)
         if let icon {
-            _ = actionUIWinUIElementSetBrush(icon.pointer, ActionUIWinUIBrushForeground, nil, RichTextWinUIState.secondaryBrush)
+            _ = actionUIWinUIElementSetBrush(icon.pointer, ActionUIWinUIBrushForeground, nil, RichTextWinUIView.secondaryBrush)
         }
-        _ = actionUIWinUIElementSetBrush(count.pointer, ActionUIWinUIBrushForeground, nil, RichTextWinUIState.secondaryBrush)
+        _ = actionUIWinUIElementSetBrush(count.pointer, ActionUIWinUIBrushForeground, nil, RichTextWinUIView.secondaryBrush)
     }
 
-    /// Turns the bar's controls off while the element is disabled or hidden (RichTextWinUIState.setInert), as
+    /// Turns the bar's controls off while the view takes no input (RichTextWinUIView.setInert), as
     /// SwiftUI's disabled bar; the focus leaves first, so a disabled control does not keep it.
     func setInert(_ inert: Bool) {
         guard inert != self.inert else { return }
@@ -291,7 +291,7 @@ private final class FindOptionTarget {
     }
 }
 
-/// The row's layout context: the bar, not kept alive by it (the element's state keeps the bar).
+/// The row's layout context: the bar, not kept alive by it (the view keeps the bar).
 @MainActor
 private final class WeakFindBar {
     weak var bar: RichTextWinUIFindBar?
