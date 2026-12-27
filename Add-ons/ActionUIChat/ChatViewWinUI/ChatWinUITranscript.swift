@@ -91,6 +91,8 @@ final class ChatWinUITranscript {
         scroll = try made(actionUIWinUIScrollViewerCreate(), "the scrolling")
         _ = actionUIWinUIScrollViewerSetAxes(scroll.pointer, false, true, true)
         _ = actionUIWinUIScrollViewerSetContent(scroll.pointer, column.object.pointer)
+        _ = actionUIWinUIElementSetFocusable(scroll.pointer, true)
+        _ = actionUIWinUIElementSetAccessibleName(scroll.pointer, "Conversation")
 
         jumpButton = try made(actionUIWinUIButtonCreate(), "a button")
         if let symbol = ChatWinUIStyle.symbol("chevron.down", size: 16) {
@@ -111,6 +113,15 @@ final class ChatWinUITranscript {
         scroll.on(actionUIWinUIElementOnSizeChanged) { [weak self] in self?.sizesChanged() }
         scroll.on(actionUIWinUIScrollViewerOnViewChanged) { [weak self] in self?.placeChanged() }
     }
+
+    // MARK: - Keyboard
+
+    /// With the keyboard here, the arrows and the page keys scroll.
+    func takeFocus() {
+        _ = actionUIWinUIElementFocus(scroll.pointer)
+    }
+
+    var hasFocus: Bool { actionUIWinUIElementHasFocus(scroll.pointer) }
 
     // MARK: - Rows
 
@@ -237,6 +248,10 @@ final class ChatWinUITranscript {
 
     /// For a change above what the reader sees. The first row in view stays.
     private func keepPlace() {
+        // What has unfolded is in its place by now, and only a layout ends it.
+        if let settled = unfolding, GetTickCount64() - settled.start > 1000 {
+            unfolding = nil
+        }
         guard !isFollowing, unfolding == nil, kept?.isOver ?? true else {
             return
         }
@@ -319,6 +334,10 @@ final class ChatWinUITranscript {
             return
         }
         isFollowing = following
+        if following, actionUIWinUIElementHasFocus(jumpButton.pointer) {
+            // Before the button goes, or the keyboard goes to some other control of the window.
+            takeFocus()
+        }
         _ = actionUIWinUIElementSetCollapsed(jump.pointer, following)
         onFollowingChanged(following)
     }

@@ -60,6 +60,36 @@ extension ShimObject {
     }
 }
 
+/// A key that goes down: Windows' virtual key, the modifiers held (ActionUIWinUIModifierShift and the others) and whether it repeats.
+struct ChatWinUIKey {
+    let virtualKey: Int32
+    var modifiers: UInt32 = 0
+    var isHeld = false
+}
+
+@MainActor
+private final class KeyBox {
+    let action: @MainActor (ChatWinUIKey) -> Bool
+    init(_ action: @escaping @MainActor (ChatWinUIKey) -> Bool) { self.action = action }
+}
+
+extension ShimObject {
+    /// Asks `action` about each key that goes down in the object, before what has the focus gets it. It says whether it took
+    /// the key.
+    @MainActor
+    func onKeyPreview(_ action: @escaping @MainActor (ChatWinUIKey) -> Bool) {
+        _ = actionUIWinUIElementOnKeyPreview(pointer, { context, event in
+            guard let context, let event = event?.pointee else { return false }
+            let box = Unmanaged<KeyBox>.fromOpaque(context).takeUnretainedValue()
+            let key = ChatWinUIKey(virtualKey: event.virtualKey, modifiers: event.modifiers, isHeld: event.repeat)
+            return MainActor.assumeIsolated { box.action(key) }
+        }, Unmanaged.passRetained(KeyBox(action)).toOpaque(), { context in
+            guard let context else { return }
+            Unmanaged<KeyBox>.fromOpaque(context).release()
+        })
+    }
+}
+
 /// Runs `action` on the next turn of the main queue, which WinUI's thread runs.
 @MainActor
 func onNextTurn(_ action: @escaping @MainActor () -> Void) {

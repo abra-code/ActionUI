@@ -3,16 +3,19 @@
 @testable import ChatViewWinUI
 import CWinUI
 import FoundationEssentials
+import WinSDK
 import WinUISupport
 @_spi(ChatViewHost) import ChatView
 
 /// A host that has a conversation, and can put another in its place.
 private final class Host: ChatContentSource {
     private var content: Any?
+    private let config: [String: Any]?
     private var handler: ((Any?) -> Void)?
 
-    init(_ items: [ChatItem]) {
+    init(_ items: [ChatItem], config: [String: Any]? = nil) {
         content = Self.text(items)
+        self.config = config
     }
 
     func set(_ items: [ChatItem]) {
@@ -35,7 +38,7 @@ private final class Host: ChatContentSource {
     }
 
     func observeChatConfig(_ handler: @escaping (Any?) -> Void) -> ChatObservation {
-        handler(nil)
+        handler(config)
         return ChatObservation {}
     }
 }
@@ -171,8 +174,10 @@ func checkChatFollowing(_ checks: ViewChecks) async {
     checks.check(!transcript.isFollowing, "and that is no scroll of the reader's")
 
     // Back to the end, with the button and by scrolling.
-    checks.check(actionUIWinUIAutomationInvoke(transcript.jumpButton.pointer), "the button is pressed")
+    checks.check(actionUIWinUIElementFocus(transcript.jumpButton.pointer), "the button has the keyboard")
+    checks.check(actionUIWinUIAutomationInvoke(transcript.jumpButton.pointer), "it is pressed")
     await checks.wait("it goes to the end") { transcript.isAtEnd && transcript.isFollowing }
+    checks.check(transcript.hasFocus, "and the keyboard to the transcript")
     transcript.readerScrolls(to: transcript.state.offsetY - 100)
     await checks.wait("up again") { !transcript.isFollowing }
     transcript.readerScrolls(to: transcript.state.extentHeight)
@@ -211,9 +216,162 @@ func checkChatUnfolding(_ checks: ViewChecks) async {
     checks.check(abs(transcript.top(row) - 12) < 1, "its beginning is at the top: \(transcript.top(row))")
     checks.check(!transcript.isFollowing, "and the end is not followed")
     await checks.render(view.object, "chat-unfolded")
+
+    // Later something above it goes.
+    await checks.pause(1000)
+    transcript.show(Array(items.dropFirst(2)))
+    await checks.pause(200)
+    checks.check(abs(transcript.top(row) - 12) < 1, "it stays there when a row above goes: \(transcript.top(row))")
     checks.check(actionUIWinUIAutomationInvoke(thought.disclosure.button.pointer), "it is clicked again")
     await checks.wait("folded, the end is in reach") { !thought.disclosure.isOpen && transcript.state.extentHeight < 2000 }
     checks.check(thought.markdown == nil, "and its text is gone")
+}
+
+/// A conversation partner that the check speaks for. It says that it is connected, or not.
+private final class Partner: ChatTransport, @unchecked Sendable {
+    let events: AsyncStream<ChatEvent>
+    let capabilities = ChatTransportCapabilities(reportsConnectionState: true)
+    let say: AsyncStream<ChatEvent>.Continuation
+    /// The last one the store has made.
+    @MainActor static var current: Partner?
+
+    init() {
+        (events, say) = AsyncStream.makeStream(of: ChatEvent.self)
+    }
+
+    func start() async {
+        await MainActor.run { Self.current = self }
+        say.yield(.connectionStateChanged(.connected))
+    }
+
+    /// It answers nothing by itself, and stops when it is told.
+    func send(_ command: ChatCommand) async {
+        if case .cancel = command {
+            say.yield(.messageEnd(itemID: "answer", stopReason: "cancelled"))
+        }
+    }
+
+    func stop() async {
+        say.finish()
+    }
+}
+
+/// Writing a message, sending it and stopping the answer.
+@MainActor
+func checkChatComposer(_ checks: ViewChecks) async {
+    typealias Composer = ChatWinUIComposer
+    let (shift, control, alt) = (UInt32(ActionUIWinUIModifierShift), UInt32(ActionUIWinUIModifierControl),
+                                 UInt32(ActionUIWinUIModifierAlt))
+    checks.check([0, control].allSatisfy { Composer.returnKey($0, .return, isAnswering: false) == .send }, "Return sends")
+    checks.check([shift, alt].allSatisfy { Composer.returnKey($0, .return, isAnswering: false) == .newLine }, "Shift+Return does not")
+    checks.check(Composer.returnKey(0, .modifierReturn, isAnswering: false) == .newLine, "nor Return, with modifier-return")
+    checks.check(Composer.returnKey(control, .modifierReturn, isAnswering: false) == .send, "but Control+Return")
+    checks.check(Composer.returnKey(control, .modifierReturn, isAnswering: true) == .nothing, "and not during an answer")
+
+    ChatTransportRegistry.shared.register("view-check") { _, _ in Partner() }
+    let host = Host(conversation(2), config: ["protocol": "view-check"])
+    guard let view = makeView(checks, host, ChatConfiguration(placeholder: "Write something", attachEnabled: true)),
+          let composer = view.composer else {
+        checks.check(false, "there is a composer")
+        return
+    }
+    func isEnabled(_ part: ShimObject) -> Bool { actionUIWinUIElementIsEnabled(part.pointer) }
+    func isShown(_ part: ShimObject) -> Bool { !actionUIWinUIElementIsCollapsed(part.pointer) }
+    func press(_ key: Int32, _ modifiers: UInt32 = 0, isHeld: Bool = false) -> Bool {
+        view.keyPressed(ChatWinUIKey(virtualKey: key, modifiers: modifiers, isHeld: isHeld))
+    }
+    func write(_ text: String) {
+        checks.check(actionUIWinUIAutomationSetValue(composer.field.pointer, text), "a text is written")
+    }
+    checks.check(!isEnabled(composer.field) && !isEnabled(composer.sendButton), "without a connection nothing can be written")
+    await checks.show(view.object, width: 420, height: 360)
+    await checks.wait("connected, it can") { isEnabled(composer.field) }
+    checks.check(!isEnabled(composer.sendButton), "an empty message cannot be sent")
+    checks.check(isShown(composer.attachButton) && isEnabled(composer.attachButton), "a file can be attached")
+    checks.check(actionUIWinUIElementFocus(composer.field.pointer), "the field takes the keyboard")
+    let line = actionUIWinUIElementLayoutFrame(composer.field.pointer).height
+
+    // It grows, and the transcript stays at its end.
+    write("One\nTwo\nThree")
+    await checks.wait("the draft is the store's") { view.store.draft == "One\nTwo\nThree" }
+    await checks.wait("the field grows") { actionUIWinUIElementLayoutFrame(composer.field.pointer).height > line * 1.8 }
+    checks.check(isEnabled(composer.sendButton), "it can be sent")
+    checks.check(!press(VK_RETURN, shift), "Shift+Return is left to the field")
+    await checks.render(view.object, "chat-composer")
+    write((1...20).map { "Line \($0)" }.joined(separator: "\n"))
+    await checks.pause(200)
+    let most = actionUIWinUIElementLayoutFrame(composer.field.pointer).height
+    checks.check(most > line * 3 && most < line * 8, "but not without end: \(most), \(line)")
+
+    // It is sent, and the answer comes.
+    let heights = [composer.sendButton, composer.attachButton].map { actionUIWinUIElementLayoutFrame($0.pointer).height }
+    checks.check(heights.allSatisfy { abs($0 - line) < 1 }, "the buttons are as high as a line: \(heights), \(line)")
+    write((1...20).map { "Line \($0)" }.joined(separator: "\n") + "\nHello there")
+    checks.check(press(VK_RETURN), "Return is taken")
+    checks.check(composer.text.isEmpty && view.store.draft.isEmpty, "the field is empty at once")
+    let sent = GetTickCount64()
+    await checks.wait("and has one line again") { abs(actionUIWinUIElementLayoutFrame(composer.field.pointer).height - line) < 1 }
+    checks.check(GetTickCount64() - sent < 500, "soon: after \(GetTickCount64() - sent) ms")
+    await checks.wait("the message has a row") { view.transcript.rows.last?.card?.markdown.shownText?.hasSuffix("Hello there") == true }
+    await checks.wait("Stop is in place of Send") { isShown(composer.stopButton) && !isShown(composer.sendButton) }
+    checks.check(actionUIWinUIElementHasFocus(composer.field.pointer), "the keyboard is still in the field")
+    await checks.render(view.object, "chat-answering")
+    write("The next one")
+    await checks.wait("the next message can be written") { view.store.draft == "The next one" }
+    guard let partner = Partner.current else {
+        checks.check(false, "there is a partner")
+        return
+    }
+    partner.say.yield(.messageStart(itemID: "answer", role: .agent))
+    partner.say.yield(.messageDelta(itemID: "answer", text: "Well, "))
+    await checks.wait("the answer comes") { view.transcript.rows.last?.card?.markdown.shownText == "Well, " }
+    checks.check(press(VK_ESCAPE), "Escape stops the answer")
+    checks.check(press(VK_ESCAPE, isHeld: true), "and is not the window's while it is held")
+    await checks.wait("Send is back") { isShown(composer.sendButton) && !isShown(composer.stopButton) }
+    checks.check(!press(VK_ESCAPE), "without an answer Escape is the window's")
+    checks.check(composer.text == "The next one", "what was written stays")
+
+    // The connection is lost, and comes back.
+    partner.say.yield(.connectionStateChanged(.offline))
+    await checks.wait("without a connection it is off") { !isEnabled(composer.field) }
+    checks.check(isShown(composer.connectionLine), "and says so")
+    checks.check(view.transcript.hasFocus, "the keyboard stays in the chat")
+    await checks.render(view.object, "chat-offline")
+    checks.check(!press(VK_RETURN) && view.store.draft == "The next one", "nothing is sent")
+    partner.say.yield(.connectionStateChanged(.connected))
+    await checks.wait("it is on again") { isEnabled(composer.field) && !isShown(composer.connectionLine) }
+    checks.check(actionUIWinUIElementHasFocus(composer.field.pointer), "and has the keyboard")
+
+    // With a click.
+    checks.check(actionUIWinUIAutomationInvoke(composer.sendButton.pointer), "Send is clicked")
+    await checks.wait("it is sent too") { view.transcript.rows.last?.card?.markdown.shownText == "The next one" }
+    await checks.wait("Stop shows") { isShown(composer.stopButton) }
+    checks.check(actionUIWinUIAutomationInvoke(composer.stopButton.pointer), "Stop is clicked")
+    await checks.wait("the answer stops") { isShown(composer.sendButton) }
+
+    // Send is clicked while an input method composes.
+    checks.check(actionUIWinUIElementFocus(composer.field.pointer), "the field has the keyboard")
+    write("Composed")
+    await checks.wait("it can be sent") { isEnabled(composer.sendButton) }
+    composer.compositionStarted()
+    checks.check(!press(VK_RETURN) && composer.text == "Composed", "Return is the input method's")
+    checks.check(actionUIWinUIAutomationInvoke(composer.sendButton.pointer), "Send is clicked")
+    await checks.wait("the text is finished, then sent") { !composer.isComposing && composer.text.isEmpty }
+    await checks.wait("once") { view.transcript.rows.filter { $0.card?.markdown.shownText == "Composed" }.count == 1 }
+    await checks.wait("and the field has the keyboard again") { actionUIWinUIElementHasFocus(composer.field.pointer) }
+
+    // A host's draft, and another configuration.
+    view.store.draft = "From the host"
+    await checks.wait("the host's draft shows") { composer.text == "From the host" }
+    view.store.draft = "Two\r\nlines"
+    await checks.wait("also one with Windows line ends") { composer.text == "Two\nlines" }
+    await checks.pause(200)
+    checks.check(view.store.draft == "Two\r\nlines", "and it stays the host's: \(view.store.draft.debugDescription)")
+    view.configuration = ChatConfiguration(inputEnabled: false)
+    await checks.wait("it can be turned off") { !isEnabled(composer.field) && !isShown(composer.attachButton) }
+
+    let reader = makeView(checks, host, ChatConfiguration(readOnly: true))
+    checks.check(reader?.composer == nil, "a conversation to read has no composer")
 }
 
 /// Nothing is left of a view that is let go.

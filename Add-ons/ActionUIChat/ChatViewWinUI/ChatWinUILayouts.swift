@@ -1,6 +1,6 @@
 // Add-ons/ActionUIChat/ChatViewWinUI/ChatWinUILayouts.swift
 /*
- The two layouts the chat is made of: a column, and a line. A layout is kept by its panel (WinUISupport's makePanel), so
+ The layouts the chat is made of. A layout is kept by its panel (WinUISupport's makePanel), so
  it must not hold the panel itself.
 */
 
@@ -9,7 +9,7 @@
 import CWinUI
 import WinUISupport
 
-/// Parts one under the other.
+/// Parts one under the other. One without a height, such as a collapsed one, takes no space between them either.
 @MainActor
 final class ChatWinUIColumn {
     enum Place {
@@ -82,7 +82,8 @@ final class ChatWinUIColumn {
             let offered = ActionUIWinUISize(width: max(available.width - 2 * padding, 0), height: .infinity)
             sizes = items.map { actionUIWinUIElementMeasure($0.object.pointer, offered) }
             let width = sizes.map(\.width).max() ?? 0
-            let height = sizes.reduce(0) { $0 + $1.height } + spacing * Double(max(items.count - 1, 0))
+            let heights = sizes.map(\.height).filter { $0 > 0 }
+            let height = heights.reduce(0, +) + spacing * Double(max(heights.count - 1, 0))
             return ActionUIWinUISize(width: width + 2 * padding, height: height + 2 * padding)
         }
 
@@ -98,7 +99,7 @@ final class ChatWinUIColumn {
                 let frame = ActionUIWinUIRect(x: padding + x, y: y, width: width, height: wanted.height)
                 _ = actionUIWinUIElementArrange(item.object.pointer, frame)
                 placed.append(frame)
-                y += wanted.height + spacing
+                y += wanted.height > 0 ? wanted.height + spacing : 0
             }
             frames = placed
         }
@@ -149,6 +150,98 @@ final class ChatWinUILine: WinUIPanelLayout {
             _ = actionUIWinUIElementArrange(part.pointer, ActionUIWinUIRect(x: x, y: ((size.height - wanted.height) / 2).rounded(.down),
                                                                             width: width, height: wanted.height))
             x += wanted.width + spacing
+        }
+    }
+}
+
+/// The transcript, and under it the composer as high as it wants to be.
+@MainActor
+final class ChatWinUIStack: WinUIPanelLayout {
+    private let main: ShimObject
+    private let foot: ShimObject
+    private var footHeight = 0.0
+
+    static func make(_ main: ShimObject, foot: ShimObject) throws(ChatWinUIFailure) -> ShimObject {
+        guard let panel = makePanel(ChatWinUIStack(main, foot)) else {
+            throw ChatWinUIFailure(description: "making the chat's place failed: \(lastShimError())")
+        }
+        _ = actionUIWinUIPanelInsertChild(panel.pointer, 0, main.pointer)
+        _ = actionUIWinUIPanelInsertChild(panel.pointer, 1, foot.pointer)
+        return panel
+    }
+
+    private init(_ main: ShimObject, _ foot: ShimObject) {
+        self.main = main
+        self.foot = foot
+    }
+
+    func measure(_ available: ActionUIWinUISize) -> ActionUIWinUISize {
+        let below = actionUIWinUIElementMeasure(foot.pointer, ActionUIWinUISize(width: available.width, height: .infinity))
+        footHeight = below.height
+        let above = actionUIWinUIElementMeasure(main.pointer, ActionUIWinUISize(width: available.width,
+                                                                                height: max(available.height - footHeight, 0)))
+        return ActionUIWinUISize(width: max(above.width, below.width), height: above.height + footHeight)
+    }
+
+    func arrange(_ size: ActionUIWinUISize) {
+        let top = max(size.height - footHeight, 0)
+        _ = actionUIWinUIElementArrange(main.pointer, ActionUIWinUIRect(x: 0, y: 0, width: size.width, height: top))
+        _ = actionUIWinUIElementArrange(foot.pointer, ActionUIWinUIRect(x: 0, y: top, width: size.width, height: footHeight))
+    }
+}
+
+/// The field of the composer between its buttons, which stay at its last line. The field gets the room that is left.
+@MainActor
+final class ChatWinUIEntry: WinUIPanelLayout {
+    private let parts: [ShimObject]
+    private let field: ShimObject
+    private var sizes: [ActionUIWinUISize] = []
+    private static let spacing = 8.0
+
+    static func make(lead: ShimObject, field: ShimObject, trail: [ShimObject]) throws(ChatWinUIFailure) -> ShimObject {
+        let parts = [lead, field] + trail
+        guard let panel = makePanel(ChatWinUIEntry(parts, field: field)) else {
+            throw ChatWinUIFailure(description: "making the composer's line failed: \(lastShimError())")
+        }
+        for (index, part) in parts.enumerated() {
+            _ = actionUIWinUIPanelInsertChild(panel.pointer, Int32(index), part.pointer)
+        }
+        return panel
+    }
+
+    private init(_ parts: [ShimObject], field: ShimObject) {
+        self.parts = parts
+        self.field = field
+    }
+
+    func measure(_ available: ActionUIWinUISize) -> ActionUIWinUISize {
+        var used = 0.0
+        sizes = parts.map { part in
+            guard part !== field else {
+                return ActionUIWinUISize(width: 0, height: 0)
+            }
+            // A collapsed button has no size and takes no space.
+            let size = actionUIWinUIElementMeasure(part.pointer, ActionUIWinUISize(width: .infinity, height: .infinity))
+            used += size.width > 0 ? size.width + Self.spacing : 0
+            return size
+        }
+        guard let index = parts.firstIndex(where: { $0 === field }) else {
+            return ActionUIWinUISize(width: used, height: 0)
+        }
+        let rest = ActionUIWinUISize(width: max(available.width - used, 0), height: .infinity)
+        sizes[index] = actionUIWinUIElementMeasure(field.pointer, rest)
+        return ActionUIWinUISize(width: used + sizes[index].width, height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func arrange(_ size: ActionUIWinUISize) {
+        guard sizes.count == parts.count else { return }
+        let used = zip(parts, sizes).reduce(0) { $0 + ($1.0 !== field && $1.1.width > 0 ? $1.1.width + Self.spacing : 0) }
+        var x = 0.0
+        for (part, wanted) in zip(parts, sizes) {
+            let width = part === field ? max(size.width - used, 0) : wanted.width
+            _ = actionUIWinUIElementArrange(part.pointer, ActionUIWinUIRect(x: x, y: max(size.height - wanted.height, 0), width: width,
+                                                                            height: wanted.height))
+            x += width > 0 ? width + Self.spacing : 0
         }
     }
 }

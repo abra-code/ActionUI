@@ -690,6 +690,8 @@ ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUITextBoxCreate(void);
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIPasswordBoxCreate(void);
 // Replaces the text, only when it differs (setting it moves the caret).
 ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetText(ActionUIWinUIObject *textBox, const char *text);
+// Puts the caret after the text, with nothing selected. A PasswordBox has no caret to set: fails.
+ACTIONUI_WINUI_API bool actionUIWinUITextBoxMoveCaretToEnd(ActionUIWinUIObject *textBox);
 // The text now, as a new UTF-8 string the caller frees with actionUIWinUIFreeString; NULL on
 // failure.
 ACTIONUI_WINUI_API char *actionUIWinUITextBoxCopyText(ActionUIWinUIObject *textBox);
@@ -705,6 +707,12 @@ ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetMultiline(ActionUIWinUIObject *te
 // (actionUIWinUITextBoxOnSubmit); Shift, Control or Alt with Return starts a new line.
 ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetFieldLines(ActionUIWinUIObject *textBox, uint32_t minLines, uint32_t maxLines,
                                                           double lineHeight);
+// TextCompositionStarted and TextCompositionEnded: an input method has begun to compose text in the box, or is done
+// with it. The box has the composed text already, and reports its changes.
+ACTIONUI_WINUI_API bool actionUIWinUITextBoxOnCompositionStarted(ActionUIWinUIObject *textBox, ActionUIWinUICallback handler,
+                                                                 void *context, ActionUIWinUICallback destroyContext);
+ACTIONUI_WINUI_API bool actionUIWinUITextBoxOnCompositionEnded(ActionUIWinUIObject *textBox, ActionUIWinUICallback handler,
+                                                               void *context, ActionUIWinUICallback destroyContext);
 // Whether the text can only be read, selected and copied (the caret stays, for selecting).
 ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetReadOnly(ActionUIWinUIObject *textBox, bool readOnly);
 // TextChanged: the text changed, by the user and also by actionUIWinUITextBoxSetText (WinUI reports
@@ -1023,6 +1031,12 @@ typedef bool (*ActionUIWinUIKeyEventCallback)(void *context, const ActionUIWinUI
 // element is gone (destroyContext then, on the UI thread; at once when this fails).
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnKeyEvents(ActionUIWinUIObject *element, ActionUIWinUIKeyEventCallback handler,
                                                         void *context, ActionUIWinUICallback destroyContext);
+// As actionUIWinUIElementOnKeyEvents, for the keys pressed only, and before what has the focus gets them
+// (PreviewKeyDown): a text box takes Return, the arrows and more for itself, and the element is never told.
+ACTIONUI_WINUI_API bool actionUIWinUIElementOnKeyPreview(ActionUIWinUIObject *element, ActionUIWinUIKeyEventCallback handler,
+                                                         void *context, ActionUIWinUICallback destroyContext);
+// Whether a click on a control gives it the keyboard focus (AllowFocusOnInteraction; true by default).
+ACTIONUI_WINUI_API bool actionUIWinUIElementSetFocusOnClick(ActionUIWinUIObject *element, bool focuses);
 
 // MARK: - Styling
 
@@ -1216,10 +1230,14 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetHitTestVisible(ActionUIWinUIObjec
 // Whether `element` is collapsed (Visibility.Collapsed: not drawn, no keyboard focus, not seen by
 // accessibility tools, and measured as no size), as an element that shows nothing.
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetCollapsed(ActionUIWinUIObject *element, bool collapsed);
+// Whether `element` itself is collapsed. Its layout frame does not tell: WinUI keeps the last one. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIElementIsCollapsed(ActionUIWinUIObject *element);
 // Whether a control can be used (false: drawn disabled, no pointer or keyboard focus). Does nothing for an
 // element that is not a control (a text block, a panel); WinUI passes a control's state to the controls
 // in its content.
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetEnabled(ActionUIWinUIObject *element, bool enabled);
+// Whether `element` is a control that can be used: neither it nor a control around it is disabled. False on failure.
+ACTIONUI_WINUI_API bool actionUIWinUIElementIsEnabled(ActionUIWinUIObject *element);
 // A control's padding, the room between its border and its content, in pixels (a Button's is 11, 5,
 // 11, 6 by default); fails for an element that is no Control or a padding that is not a number.
 ACTIONUI_WINUI_API bool actionUIWinUIControlSetPadding(ActionUIWinUIObject *control, double leading, double top, double trailing,
@@ -1233,6 +1251,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementSetAccessibleName(ActionUIWinUIObjec
 // What accessibility tools read as `element`'s help, after its name (UI Automation's HelpText; UTF-8;
 // NULL or empty: none).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetAccessibilityHint(ActionUIWinUIObject *element, const char *hint);
+// Has a screen reader say `text` (UTF-8) in `element`'s name, whatever has the focus. One that comes soon after takes its
+// place.
+ACTIONUI_WINUI_API bool actionUIWinUIElementAnnounce(ActionUIWinUIObject *element, const char *text);
 // The identifier test and automation tools find `element` by (UI Automation's AutomationId; UTF-8;
 // NULL or empty: none).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetAccessibilityIdentifier(ActionUIWinUIObject *element, const char *identifier);

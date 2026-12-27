@@ -6,7 +6,8 @@
  the Chat element (Sources/Core/Chat+WinUI.swift) and other programs use it alike.
 
  So far it shows a conversation in one column: messages, thoughts, notices and errors, and one quiet line for each item of
- another kind. Not yet: the composer, tool calls and permissions, pictures, a plan, find, and a chat between people.
+ another kind. The composer is under it, unless the configuration says readOnly. Not yet: tool calls and permissions,
+ pictures, a plan, find, and a chat between people.
 
  The session starts when the object first shows in a window and stops when it leaves the window.
 
@@ -19,18 +20,28 @@
 import CWinUI
 import FoundationEssentials
 import Observation
+import WinSDK
 import WinUISupport
 @_spi(ChatViewHost) import ChatView
 
 @MainActor
 public final class ChatWinUIView {
     /// The view's WinUI object. The view keeps it, and must itself be kept while it shows.
-    public var object: OpaquePointer { transcript.object.pointer }
+    public var object: OpaquePointer { root.pointer }
 
-    /// The configuration. Setting it later changes how the rows look. What the store reads (readOnly, the initial content)
+    /// The configuration. Setting it later changes how the rows look, and the composer (placeholder, submitOn, inputEnabled,
+    /// attachEnabled). What the store reads (readOnly, the initial content)
     /// is taken from the first one, as in the SwiftUI view.
     public var configuration: ChatConfiguration {
-        didSet { transcript.look = ChatWinUIRowLook(configuration) }
+        didSet {
+            transcript.look = ChatWinUIRowLook(configuration)
+            if let composer {
+                composer.configuration = configuration
+                if isObserving {
+                    mark(.composer)
+                }
+            }
+        }
     }
 
     /// Opens a clicked link in a message. The default gives it to the system.
@@ -48,6 +59,8 @@ public final class ChatWinUIView {
 
     let store: ChatStore
     let transcript: ChatWinUITranscript
+    let composer: ChatWinUIComposer?
+    private let root: ShimObject
     private let link: LinkOpener
 
     /// Shared with the rows, which ask it at each click.
@@ -57,7 +70,7 @@ public final class ChatWinUIView {
     }
 
     private enum Part: Hashable {
-        case items, generation
+        case items, generation, composer
     }
     private var marked: Set<Part> = []
     private var updatePending = false
@@ -81,17 +94,28 @@ public final class ChatWinUIView {
         do throws(ChatWinUIFailure) {
             transcript = try ChatWinUITranscript(look: ChatWinUIRowLook(configuration),
                                                  context: ChatWinUIContext(log: log, openLink: { link.open($0) }))
+            composer = configuration.readOnly ? nil : try ChatWinUIComposer(store: store, configuration: configuration)
+            if let composer {
+                root = try ChatWinUIStack.make(transcript.object, foot: composer.object)
+            } else {
+                root = transcript.object
+            }
         } catch {
             log("Chat: \(error)", .error)
             return nil
         }
         transcript.onFollowingChanged = { [store] in store.setPinnedToBottom($0) }
-        transcript.object.on(actionUIWinUIElementOnLoaded) { [weak self] in
+        if let composer {
+            composer.parkFocus = { [weak transcript] in transcript?.takeFocus() }
+            composer.isFocusParked = { [weak transcript] in transcript?.hasFocus ?? false }
+        }
+        root.onKeyPreview { [weak self] in self?.keyPressed($0) ?? false }
+        root.on(actionUIWinUIElementOnLoaded) { [weak self] in
             // On the next turn: the start tells the host things and runs its handlers, and the object can have come into the
             // window inside a call of the host's.
             onNextTurn { self?.start() }
         }
-        transcript.object.on(actionUIWinUIElementOnUnloaded) { [weak self, store] in
+        root.on(actionUIWinUIElementOnUnloaded) { [weak self, store] in
             // An object that moves to another place in the window leaves it and comes back in the same turn.
             onNextTurn {
                 if let self {
@@ -101,6 +125,23 @@ public final class ChatWinUIView {
                     store.teardown()
                 }
             }
+        }
+    }
+
+    // MARK: - Keys
+
+    /// A key that goes down anywhere in the chat, before what has the keyboard gets it. Says whether the chat took it.
+    func keyPressed(_ key: ChatWinUIKey) -> Bool {
+        guard let composer else {
+            return false
+        }
+        switch key.virtualKey {
+        case VK_RETURN:
+            return actionUIWinUIElementHasFocus(composer.field.pointer) && composer.returnPressed(key.modifiers)
+        case VK_ESCAPE:
+            return composer.escapePressed(isHeld: key.isHeld)
+        default:
+            return false
         }
     }
 
@@ -117,7 +158,7 @@ public final class ChatWinUIView {
         }
         if !isObserving {
             isObserving = true
-            marked = [.items, .generation]
+            marked = [.items, .generation, .composer]
             update()
         }
     }
@@ -154,6 +195,9 @@ public final class ChatWinUIView {
         }
         if parts.contains(.items) {
             transcript.show(read(.items) { store.items })
+        }
+        if let composer, parts.contains(.composer) {
+            composer.show(read(.composer) { ChatWinUIComposer.State(store, configuration) })
         }
     }
 

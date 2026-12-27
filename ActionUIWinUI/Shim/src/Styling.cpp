@@ -720,6 +720,15 @@ bool actionUIWinUIElementSetHitTestVisible(ActionUIWinUIObject *element, bool vi
     });
 }
 
+bool actionUIWinUIElementIsCollapsed(ActionUIWinUIObject *element) {
+    bool collapsed = false;
+    bool read = guarded("element is collapsed", [&]() {
+        collapsed = objectAs<mux::UIElement>(element, L"UIElement").Visibility() == mux::Visibility::Collapsed;
+        return true;
+    });
+    return read && collapsed;
+}
+
 bool actionUIWinUIElementSetCollapsed(ActionUIWinUIObject *element, bool collapsed) {
     return guarded("element set collapsed", [&]() {
         mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
@@ -729,6 +738,15 @@ bool actionUIWinUIElementSetCollapsed(ActionUIWinUIObject *element, bool collaps
         }
         return true;
     });
+}
+
+bool actionUIWinUIElementIsEnabled(ActionUIWinUIObject *element) {
+    bool enabled = false;
+    bool read = guarded("element is enabled", [&]() {
+        enabled = objectAs<muxc::Control>(element, L"Control").IsEnabled();
+        return true;
+    });
+    return read && enabled;
 }
 
 bool actionUIWinUIElementSetEnabled(ActionUIWinUIObject *element, bool enabled) {
