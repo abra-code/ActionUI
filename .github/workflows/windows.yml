@@ -35,6 +35,8 @@ on:
       - '!.github/workflows/linux.yml'
       - '!.github/workflows/macos.yml'
       - '!.github/workflows/release.yml'
+      # release.yml's scripts
+      - '!.github/scripts/**'
       - '!Scripts/ci-linux.sh'
       - '!Scripts/ci-macos.sh'
       - '!Scripts/make-linux-*'
@@ -64,6 +66,8 @@ on:
       - '!.github/workflows/linux.yml'
       - '!.github/workflows/macos.yml'
       - '!.github/workflows/release.yml'
+      # release.yml's scripts
+      - '!.github/scripts/**'
       - '!Scripts/ci-linux.sh'
       - '!Scripts/ci-macos.sh'
       - '!Scripts/make-linux-*'

@@ -24,6 +24,7 @@
 # The ref is a tag such as 0.9.0 (the version alone, no "v"), which must be ActionUIVersion.swift's version; a
 # branch builds a trial, which cannot be attached. "attach" uploads the files to the GitHub release of the tag,
 # which must exist (create it first, as a draft if it is not to be seen yet); files of the same name are replaced.
+# The scripts of the steps that are only this workflow's are in .github/scripts.
 
 name: Release
 
@@ -71,6 +72,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          path: ActionUI
+          persist-credentials: false
+
+      # The scripts of the steps, .github/scripts, at the commit this workflow file comes from and not the ref's:
+      # the two always match, and a tag older than the scripts can be built
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow
+          sparse-checkout: .github/scripts
           persist-credentials: false
 
       - name: Read the versions and the commit
@@ -78,37 +90,7 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
           ATTACH: ${{ inputs.attach }}
-        run: |
-          version="$(/usr/bin/sed -n 's/^.*static let string = "\([0-9][0-9.]*\)".*$/\1/p' ActionUI/Core/Common/ActionUIVersion.swift | /usr/bin/head -n 1)"
-          mcp="$(/usr/bin/sed -n 's/^let serverVersion = "\([0-9][0-9.]*\)".*$/\1/p' Apps/ActionUIMCP/Sources/ActionUIMCP/main.swift | /usr/bin/head -n 1)"
-          commit="$(/usr/bin/git rev-parse HEAD)"
-          if [ -z "$version" ] || [ -z "$mcp" ] || [ -z "$commit" ]; then
-            echo "::error::cannot read ActionUI's version ('$version'), the MCP server's ('$mcp') or the commit ('$commit')"
-            exit 1
-          fi
-          # The project files state the version too (release-macos.sh refuses to build when they differ): checked
-          # here, before the platform jobs start, with the list of files that differ in the log.
-          Scripts/set-version.sh --check
-          agree=$?
-          if [ "$agree" -ne 0 ]; then
-            echo "::error::the files stating ActionUI's version disagree with ActionUIVersion.swift ($version): run Scripts/set-version.sh $version, commit, and tag that commit"
-            exit 1
-          fi
-          /usr/bin/git show-ref --verify --quiet "refs/tags/$REF"
-          tagged=$?
-          if [ "$tagged" -eq 0 ] && [ "$REF" != "$version" ]; then
-            echo "::error::the tag $REF does not match the version $version in ActionUIVersion.swift (expected $version)"
-            exit 1
-          fi
-          if [ "$tagged" -ne 0 ] && [ "$ATTACH" != none ]; then
-            echo "::error::$REF is not a tag: only a tag's files can be attached to a release"
-            exit 1
-          fi
-          {
-            echo "version=$version"
-            echo "mcp=$mcp"
-            echo "commit=$commit"
-          } >> "$GITHUB_OUTPUT"
+        run: /bin/bash workflow/.github/scripts/read-versions.sh ActionUI
 
   windows:
     name: Windows (${{ matrix.arch }})
@@ -140,6 +122,14 @@ jobs:
           ref: ${{ needs.prepare.outputs.commit }}
           persist-credentials: false
 
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Install Swift
         uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
         # As the Windows workflow: the installer's cache in runner.temp restores on either drive.
@@ -162,14 +152,7 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           MCP: ${{ needs.prepare.outputs.mcp }}
           ARCH: ${{ matrix.arch }}
-        run: |
-          $packages = '.build/ci-windows-package'
-          $dist = Join-Path $env:RUNNER_TEMP 'dist'
-          New-Item -ItemType Directory -Force -Path $dist | Out-Null
-          foreach ($name in "actionui-$env:VERSION-windows-$env:ARCH", "actionui-mcp-$env:MCP-windows-$env:ARCH") {
-            Copy-Item -LiteralPath "$packages/$name.zip", "$packages/$name.zip.sha256" -Destination $dist
-          }
-          Get-ChildItem -LiteralPath $dist | Format-Table Name, Length
+        run: ./workflow/.github/scripts/gather-windows.ps1
 
       - name: Keep the logs
         if: failure()
@@ -223,6 +206,14 @@ jobs:
           ref: ${{ needs.prepare.outputs.commit }}
           persist-credentials: false
 
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Install Swift and the GTK development packages
         run: Scripts/ci-linux.sh install
 
@@ -231,31 +222,14 @@ jobs:
 
       # Release builds with the Swift runtime linked in, as the package scripts require.
       - name: Build
-        run: |
-          swift build -c release --static-swift-stdlib --package-path Apps/ActionUIMCP --only-use-versions-from-resolved-file --manifest-cache none || exit 1
-          swift build -c release --static-swift-stdlib --package-path ActionUIAdwaita/Apps --product ActionUIAdwaitaDemo || exit 1
-          swift build -c release --static-swift-stdlib --package-path Apps/ActionUIViewer --only-use-versions-from-resolved-file --manifest-cache none || exit 1
-          swift build -c release --static-swift-stdlib --package-path Apps/ActionUIVerifier || exit 1
+        run: /bin/bash workflow/.github/scripts/build-linux.sh
 
       - name: Pack
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           MCP: ${{ needs.prepare.outputs.mcp }}
           ARCH: ${{ matrix.arch }}
-        run: |
-          dist="$RUNNER_TEMP/dist"
-          /bin/mkdir -p "$dist" || exit 1
-          Scripts/make-linux-mcp-package.sh Apps/ActionUIMCP/.build/release "$dist" || exit 1
-          Scripts/make-linux-package.sh ActionUIAdwaita/Apps/.build/release Apps/ActionUIViewer/.build/release Apps/ActionUIVerifier/.build/release "$dist" || exit 1
-          # Only the tarballs and their checksums (the scripts also leave their folders there).
-          /usr/bin/find "$dist" -mindepth 1 -maxdepth 1 -type d -exec /bin/rm -rf {} + || exit 1
-          for tarball in "actionui-${VERSION}-linux-${ARCH}.tar.gz" "actionui-mcp-${MCP}-linux-${ARCH}.tar.gz"; do
-            if [ ! -f "$dist/$tarball" ] || [ ! -f "$dist/$tarball.sha256" ]; then
-              echo "::error::the packing made no $tarball or no $tarball.sha256"
-              exit 1
-            fi
-          done
-          /bin/ls -l "$dist"
+        run: /bin/bash workflow/.github/scripts/pack-linux.sh
 
       # Fails when a program would not start on Debian 13 (see the container's comment above).
       - name: Check the C library floor
@@ -292,6 +266,14 @@ jobs:
           ref: ${{ needs.prepare.outputs.commit }}
           persist-credentials: false
 
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       # release-macos.sh's steps but sign, notarize, staple and verify, which need a Developer ID and a notary
       # profile (the linker's ad hoc signature only).
       - name: Build the apps, the skill and the web demo
@@ -307,30 +289,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           MCP: ${{ needs.prepare.outputs.mcp }}
-        run: |
-          dist="$RUNNER_TEMP/dist"
-          made="$RUNNER_TEMP/make-release/$VERSION"
-          /bin/mkdir -p "$dist" || exit 1
-          /bin/cp "$made/ActionUI-Demo_$VERSION.zip" "$dist/ActionUI-Demo_${VERSION}_macos_unsigned.zip" || exit 1
-          /bin/cp "$made/ActionUIWeb-Web_$VERSION.zip" "$dist/" || exit 1
-          # The MCP server and its resource bundles, as its installer would put them in place (without the dSYM).
-          name="actionui-mcp-${MCP}-macos-unsigned"
-          stage="$RUNNER_TEMP/stage/$name"
-          /bin/mkdir -p "$stage" || exit 1
-          /usr/bin/rsync -a --exclude '*.dSYM' Apps/ActionUIMCP/installer/artifacts/ "$stage/" || exit 1
-          /bin/cp LICENSE.txt "$stage/LICENSE.txt" || exit 1
-          # The licenses of the packages it links, as its Linux and Windows packages carry them.
-          for checkout in Apps/ActionUIMCP/.build/checkouts/*; do
-            if [ -f "$checkout/LICENSE" ]; then
-              /bin/cp "$checkout/LICENSE" "$stage/LICENSE-$(/usr/bin/basename "$checkout").txt" || exit 1
-            fi
-          done
-          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$stage" "$dist/$name.zip" || exit 1
-          cd "$dist" || exit 1
-          for file in *.zip; do
-            /usr/bin/shasum -a 256 "$file" > "$file.sha256" || exit 1
-          done
-          /bin/ls -l
+        run: /bin/bash workflow/.github/scripts/pack-macos.sh
 
       - name: Keep the files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -358,23 +317,17 @@ jobs:
           path: ActionUI
           persist-credentials: false
 
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Read the add-ons' pins
         id: pins
-        run: |
-          image="$(/usr/bin/jq -r '.pins[] | select(.identity == "asyncimagecache") | .state.revision' ActionUI/Add-ons/ActionUIRichText/Package.resolved)"
-          text="$(/usr/bin/jq -r '.pins[] | select(.identity == "richtext") | .state.revision' ActionUI/Add-ons/ActionUIRichText/Package.resolved)"
-          chat="$(/usr/bin/jq -r '.pins[] | select(.identity == "chatview") | .state.revision' ActionUI/Add-ons/ActionUIChat/Package.resolved)"
-          diff="$(/usr/bin/jq -r '.pins[] | select(.identity == "diffview") | .state.revision' ActionUI/Add-ons/ActionUIDiff/Package.resolved)"
-          if [ -z "$image" ] || [ "$image" = null ] || [ -z "$text" ] || [ "$text" = null ] || [ -z "$chat" ] || [ "$chat" = null ] || [ -z "$diff" ] || [ "$diff" = null ]; then
-            echo "::error::cannot read the pinned revision of AsyncImageCache ('$image'), RichText ('$text'), ChatView ('$chat') or DiffView ('$diff')"
-            exit 1
-          fi
-          {
-            echo "asyncimagecache=$image"
-            echo "richtext=$text"
-            echo "chatview=$chat"
-            echo "diffview=$diff"
-          } >> "$GITHUB_OUTPUT"
+        run: /bin/bash workflow/.github/scripts/read-addon-pins.sh ActionUI
 
       - name: Check out AsyncImageCache
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -424,17 +377,7 @@ jobs:
       - name: Pack
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
-        working-directory: ActionUI/ActionUIAndroid
-        run: |
-          dist="$RUNNER_TEMP/dist"
-          /bin/mkdir -p "$dist" || exit 1
-          /bin/cp demoApp/build/outputs/apk/debug/demoApp-debug.apk "$dist/actionui-demo-$VERSION-android-debug.apk" || exit 1
-          /bin/cp addon-testapp/build/outputs/apk/debug/addon-testapp-debug.apk "$dist/actionui-addon-demo-$VERSION-android-debug.apk" || exit 1
-          cd "$dist" || exit 1
-          for file in *.apk; do
-            /usr/bin/sha256sum "$file" > "$file.sha256" || exit 1
-          done
-          /bin/ls -l
+        run: /bin/bash workflow/.github/scripts/pack-android.sh ActionUI/ActionUIAndroid
 
       - name: Keep the files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -455,6 +398,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Get the files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -465,22 +416,7 @@ jobs:
       - name: Gather them with SHA256SUMS
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          release="$RUNNER_TEMP/release"
-          /bin/mkdir -p "$release" || exit 1
-          for part in "$RUNNER_TEMP/parts/release-$VERSION-"*; do
-            case "$part" in
-              */release-"$VERSION"-all|*-logs) continue ;;
-            esac
-            /bin/cp "$part"/* "$release/" || exit 1
-          done
-          cd "$release" || exit 1
-          /usr/bin/sha256sum -c ./*.sha256 || exit 1
-          # Written outside the folder, then moved in, and left out by name: written in place, the file exists
-          # while ls runs and lists itself.
-          /bin/ls | /usr/bin/grep -v -e '\.sha256$' -e '^SHA256SUMS$' | /usr/bin/xargs /usr/bin/sha256sum > "$RUNNER_TEMP/SHA256SUMS" || exit 1
-          /bin/mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS || exit 1
-          /bin/cat SHA256SUMS
+        run: /bin/bash workflow/.github/scripts/gather-release.sh
 
       - name: Keep the release files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -495,11 +431,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.ref }}
           ATTACH: ${{ inputs.attach }}
-        run: |
-          cd "$RUNNER_TEMP/release" || exit 1
-          if [ "$ATTACH" = "all but macOS" ]; then
-            # The macOS files of a release are the signed ones made on a Mac; SHA256SUMS lists only what is attached.
-            /bin/rm -f ./*macos_unsigned* ./*macos-unsigned* || exit 1
-            /usr/bin/grep -v 'macos[_-]unsigned' SHA256SUMS > SHA256SUMS.attached && /bin/mv SHA256SUMS.attached SHA256SUMS || exit 1
-          fi
-          /usr/bin/gh release upload "$TAG" ./* --clobber -R "$GITHUB_REPOSITORY"
+        run: /bin/bash workflow/.github/scripts/attach-release.sh "$TAG" "$ATTACH"
