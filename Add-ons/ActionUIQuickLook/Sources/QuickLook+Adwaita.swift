@@ -3,7 +3,8 @@
  The QuickLook element on Linux, the counterpart of QuickLook.swift: the same JSON (the sample and the properties are in
  QuickLook.swift). Linux has no Quick Look that a program can put in its window, so the element shows a file with
  ActionUI's own elements (QuickLookContent), and a file that none of them shows by its icon, name, kind and size, with a
- button that opens it in its own app.
+ button that opens it in its own app. Where the desktop has a previewer (DesktopPreviewer), a second button shows the file in
+ that one's window.
 
  As on Apple: the value is the path (or a file: address), else "filePath"; the same source is not loaded again;
  valueChangeActionID fires after each new one; and the trust policy is asked about the file first. "previewStyle" is macOS
@@ -88,11 +89,19 @@ struct QuickLook: ActionUIAdwaitaElement {
         let information = content == nil ? FileInformation(path: readable) : nil
         view.showName(name, opens: content != nil || information != nil ? readable : nil)
         view.showInformation(information, name: content == nil ? name : nil, note: lacks)
+        // For a regular file, but not for a page, which would get the network there.
+        if let information, let preview, preview != .web, DesktopPreviewer.shows(contentType: information.type) {
+            view.offersPreviewer(DesktopPreviewer.isInstalled())
+        } else {
+            view.offersPreviewer(false)
+        }
     }
 }
 
 /// What the desktop knows about a file without reading it.
 struct FileInformation {
+    /// The desktop's name for the type (a MIME type).
+    let type: String
     let kind: String
     let size: String?
     let icon: OwnedIcon?
@@ -114,8 +123,8 @@ struct FileInformation {
         guard let information = g_file_query_info(file, "standard::type,standard::size,standard::content-type,standard::icon",
                                                   G_FILE_QUERY_INFO_NONE, nil, nil) else { return nil }
         defer { g_object_unref(UnsafeMutableRawPointer(information)) }
-        let type = g_file_info_get_content_type(information)
-        let description = type.flatMap { g_content_type_get_description($0) }
+        type = g_file_info_get_content_type(information).map { String(cString: $0) } ?? "application/octet-stream"
+        let description = g_content_type_get_description(type)
         kind = description.map { String(cString: $0) } ?? "File"
         g_free(description)
         if g_file_info_get_file_type(information) == G_FILE_TYPE_REGULAR, let text = g_format_size(guint64(max(g_file_info_get_size(information), 0))) {
@@ -144,6 +153,8 @@ final class QuickLookView {
     let detail: Widget
     let note: Widget
     let button: Widget
+    let previewerButton: Widget
+    private let buttons: Widget
     private let separator: Widget
 
     /// What was applied last.
@@ -200,31 +211,48 @@ final class QuickLookView {
             gtk_label_set_wrap_mode(OpaquePointer(label), PANGO_WRAP_WORD_CHAR)
             gtk_label_set_justify(OpaquePointer(label), GTK_JUSTIFY_CENTER)
         }
+        previewerButton = gtk_button_new_with_label("Preview")
+        gtk_widget_set_tooltip_text(previewerButton, "Show in the desktop's previewer")
+        gtk_widget_set_visible(previewerButton, 0)
         button = gtk_button_new_with_label("Open")
-        gtk_widget_set_halign(button, GTK_ALIGN_CENTER)
-        gtk_widget_set_margin_top(button, 6)
-        Self.append([icon, name, detail, button, note], to: information)
+        buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8)
+        gtk_widget_set_halign(buttons, GTK_ALIGN_CENTER)
+        gtk_widget_set_margin_top(buttons, 6)
+        Self.append([previewerButton, button], to: buttons)
+        Self.append([icon, name, detail, buttons, note], to: information)
 
         Self.append([header, separator, Widget(content), information], to: widget)
         for hidden in [header, separator, information] {
             gtk_widget_set_visible(hidden, 0)
         }
-        for each in [headerButton, button] {
+        let actions: [(Widget, @MainActor (QuickLookView) -> Void)] = [(headerButton, { $0.openFile() }), (button, { $0.openFile() }),
+                                                                       (previewerButton, { $0.showInPreviewer() })]
+        for (each, action) in actions {
             // The buttons go with this view's widgets, and the box holds the view weakly.
-            let box = Unmanaged.passRetained(WeakView(self)).toOpaque()
+            let box = Unmanaged.passRetained(ButtonAction(self, action)).toOpaque()
             let clicked: @convention(c) (UnsafeMutableRawPointer?, gpointer?) -> Void = { _, data in
                 MainActor.assumeIsolated {
-                    data.map { Unmanaged<WeakView>.fromOpaque($0).takeUnretainedValue() }?.view?.openFile()
+                    data.map { Unmanaged<ButtonAction>.fromOpaque($0).takeUnretainedValue() }?.run()
                 }
             }
             g_signal_connect_data(UnsafeMutableRawPointer(each), "clicked", unsafeBitCast(clicked, to: GCallback.self), box,
-                                  { data, _ in data.map { Unmanaged<WeakView>.fromOpaque($0).release() } }, GConnectFlags(rawValue: 0))
+                                  { data, _ in data.map { Unmanaged<ButtonAction>.fromOpaque($0).release() } }, GConnectFlags(rawValue: 0))
         }
     }
 
-    private final class WeakView {
-        weak var view: QuickLookView?
-        init(_ view: QuickLookView) { self.view = view }
+    private final class ButtonAction {
+        private weak var view: QuickLookView?
+        private let action: @MainActor (QuickLookView) -> Void
+
+        init(_ view: QuickLookView, _ action: @escaping @MainActor (QuickLookView) -> Void) {
+            self.view = view
+            self.action = action
+        }
+
+        @MainActor
+        func run() {
+            view.map(action)
+        }
     }
 
     private static func append(_ children: [Widget], to box: Widget) {
@@ -237,6 +265,20 @@ final class QuickLookView {
         if let file {
             Self.open(file, widget)
         }
+    }
+
+    private func showInPreviewer() {
+        guard let file else { return }
+        DesktopPreviewer.show(file) { [weak self] reason in
+            ActionUIModel.shared.logger.log("QuickLook: the desktop's previewer did not show \(file): \(reason)", .warning)
+            guard let self, self.file == file, gtk_widget_get_visible(self.previewerButton) != 0 else { return }
+            self.showNote("The desktop's previewer cannot show this file. For an Office document it needs LibreOffice.")
+        }
+    }
+
+    /// Whether the information about the file has the button for the desktop's previewer.
+    func offersPreviewer(_ offers: Bool) {
+        gtk_widget_set_visible(previewerButton, offers ? 1 : 0)
     }
 
     /// The header's name, and the file that both buttons open.
@@ -263,6 +305,11 @@ final class QuickLookView {
         gtk_widget_set_visible(Widget(content), shows ? 1 : 0)
     }
 
+    private func showNote(_ text: String?) {
+        gtk_label_set_text(OpaquePointer(note), text ?? "")
+        gtk_widget_set_visible(note, text == nil ? 0 : 1)
+    }
+
     /// Shows what is known about the file `text`, or that it cannot be read; without a name nothing. `note`: why there is no
     /// preview, when the user can change that.
     func showInformation(_ file: FileInformation?, name text: String?, note: String?) {
@@ -273,8 +320,7 @@ final class QuickLookView {
         gtk_label_set_text(OpaquePointer(name), file == nil ? "Cannot read \(text)" : text)
         gtk_label_set_text(OpaquePointer(detail), [file?.kind, file?.size].compactMap { $0 }.joined(separator: " - "))
         gtk_widget_set_visible(detail, file == nil ? 0 : 1)
-        gtk_label_set_text(OpaquePointer(self.note), note ?? "")
-        gtk_widget_set_visible(self.note, note == nil ? 0 : 1)
+        showNote(note)
         gtk_widget_set_visible(icon, file?.icon == nil ? 0 : 1)
         if let icon = file?.icon?.icon {
             gtk_image_set_from_gicon(OpaquePointer(self.icon), icon)

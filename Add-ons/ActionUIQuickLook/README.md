@@ -77,6 +77,12 @@ Without WebKitGTK, a page or a PDF is such a file too, and the element names the
 decides by the type and the content of the file. "showsChrome" shows a header with the name and "Open"; "previewStyle" is
 ignored.
 
+On Linux such a file has a second button, "Preview", when Sushi, GNOME's previewer, is installed (Files starts it for the space
+bar; package `gnome-sushi`). It shows the file in Sushi's own window. That brings previews of fonts, of Office documents when
+LibreOffice is installed too, and of the types that the user's own Sushi viewers know. A web page never has the button, as Sushi
+gives a page the network. For the other types the rules of Sushi and LibreOffice apply in that window, not those below. When
+Sushi ends without showing the file, the element says so.
+
 - The pictures of a Markdown file from the web wait for a click, so a preview tells no server that the file was opened.
 - An HTML file runs its scripts, as many pages are drawn by them, but the page is kept apart: it reaches no network, and it has
   the files of its folder and of the folders in it, but no others. So a page that takes its scripts, styles or pictures from the
@@ -144,6 +150,7 @@ automatically:
 - `Sources/QuickLook.swift` - the `ActionUIViewConstruction` element type (with the documented head comment).
 - `Sources/QuickLookRepresentable.swift` - the macOS / iOS native backings + coordinator.
 - `Sources/QuickLook+Adwaita.swift` - the element on Linux; `Sources/QuickLook+WinUI.swift` - on Windows;
+  `Sources/DesktopPreviewer.swift` - Sushi's window on Linux;
   `Sources/QuickLookContent.swift` - which ActionUI element shows a file on both.
 - `Documentation/Schemas/QuickLook.md` - element schema doc; `Documentation/Elements/QuickLook.json` - insert template.
 - `Documentation/ActionUIQuickLookDocumentation.swift` - `Bundle.module` accessor for the docs product.

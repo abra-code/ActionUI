@@ -48,6 +48,7 @@ let package = Package(
             name: "QuickLookTests",
             dependencies: [
                 "ActionUIQuickLook",
+                "FilePreviews",
                 .product(name: "ActionUIAdwaitaApplication", package: "ActionUI"),
                 .product(name: "CAdwaita", package: "ActionUI"),
             ],
@@ -75,7 +76,7 @@ let package = Package(
             ],
             path: "Sources",
             // The SwiftUI element and the GTK one.
-            exclude: ["QuickLook.swift", "QuickLookRepresentable.swift", "QuickLook+Adwaita.swift"]
+            exclude: ["QuickLook.swift", "QuickLookRepresentable.swift", "QuickLook+Adwaita.swift", "DesktopPreviewer.swift"]
         ),
     ] + filePreviews
 )

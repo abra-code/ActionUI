@@ -11,6 +11,7 @@ import ActionUI
 import ActionUIAdwaitaApplication
 import CAdwaita
 import Dispatch
+import FilePreviews
 import FoundationEssentials
 @testable import ActionUIQuickLook
 
@@ -95,6 +96,16 @@ final class QuickLookGtkTests: XCTestCase {
         XCTAssertNil(QuickLook.path("file:"))
     }
 
+    func testThePreviewerGetsNoPage() {
+        for type in ["text/html", "application/xhtml+xml", "application/x-mozilla-bookmarks"] {
+            XCTAssertFalse(DesktopPreviewer.shows(contentType: type), type)
+        }
+        for type in ["font/ttf", "application/zip", "application/pdf", "application/octet-stream",
+                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"] {
+            XCTAssertTrue(DesktopPreviewer.shows(contentType: type), type)
+        }
+    }
+
     private var view: QuickLookView? { KeptQuickLook.nodes[1]?.state as? QuickLookView }
 
     private func text(_ label: Widget?) -> String? {
@@ -131,16 +142,30 @@ final class QuickLookGtkTests: XCTestCase {
         let table = try file("table.csv", "x,y\n1,2\n")
         let binary = try file("data.bin", [0, 1, 2, 3])
         let pdf = try file("report.pdf", "%PDF-1.4")
+        // A page by its content, and too large for the text view.
+        let page = try file("page.data", "<!DOCTYPE html><html>" + String(repeating: " ", count: FilePreview.maxTextBytes))
+        // A page by its name (FilePreview), though the desktop takes it for a picture, which the previewer may show.
+        let drawing = try file("drawing.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>1</script></svg>")
         let missing = folder.appendingPathComponent("missing.txt").path
         var fired = 0
         var opened: [String] = []
         ActionUIModel.shared.registerActionHandler(for: "changed") { _, _, _, _, _ in fired += 1 }
         let open = QuickLookView.open
         QuickLookView.open = { path, _ in opened.append(path) }
+        let (isInstalled, showInPreviewer) = (DesktopPreviewer.isInstalled, DesktopPreviewer.show)
+        var hasPreviewer = true
+        var previewed: [String] = []
+        var previewerFails: (@MainActor (String) -> Void)?
+        DesktopPreviewer.isInstalled = { hasPreviewer }
+        DesktopPreviewer.show = { path, failed in
+            previewed.append(path)
+            previewerFails = failed
+        }
         let webViewNeeds = QuickLook.webViewNeeds
         QuickLook.webViewNeeds = { "needs a package" }
         defer {
             QuickLookView.open = open
+            (DesktopPreviewer.isInstalled, DesktopPreviewer.show) = (isInstalled, showInPreviewer)
             QuickLook.webViewNeeds = webViewNeeds
         }
         func show(_ value: String) {
@@ -172,10 +197,16 @@ final class QuickLookGtkTests: XCTestCase {
                 XCTAssertEqual(self.text(view?.name), "data.bin")
                 XCTAssertTrue(self.text(view?.detail)?.contains(" - 4") == true, self.text(view?.detail) ?? "")
                 XCTAssertTrue(isVisible(view?.icon))
+                XCTAssertTrue(isVisible(view?.previewerButton))
                 _ = view.map { gtk_widget_activate($0.button) }
+                _ = view.map { gtk_widget_activate($0.previewerButton) }
             },
             { [self] in
                 XCTAssertEqual(opened, [binary])
+                XCTAssertEqual(previewed, [binary])
+                XCTAssertFalse(isVisible(view?.note))
+                previewerFails?("it ended")
+                XCTAssertTrue(isVisible(view?.note), "a preview that did not come up is no silence")
                 XCTAssertFalse(isVisible(view?.header))
                 ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "showsChrome", value: true)
             },
@@ -183,7 +214,24 @@ final class QuickLookGtkTests: XCTestCase {
                 XCTAssertTrue(isVisible(view?.header) && isVisible(view?.headerButton))
                 XCTAssertTrue(isVisible(view?.information))
                 XCTAssertFalse(isVisible(view?.button), "one button to open the file")
+                XCTAssertTrue(isVisible(view?.previewerButton), "the header has none")
+                show(page)
+            },
+            { [self] in
+                XCTAssertEqual(self.text(view?.name), "page.data")
+                XCTAssertFalse(isVisible(view?.previewerButton), "a page would get the network")
                 XCTAssertFalse(isVisible(view?.note))
+                show(drawing)
+            },
+            { [self] in
+                XCTAssertEqual(self.text(view?.name), "drawing.svg")
+                XCTAssertFalse(isVisible(view?.previewerButton), "a page by its name, whatever its type")
+                hasPreviewer = false
+                show(binary)
+            },
+            { [self] in
+                XCTAssertFalse(isVisible(view?.previewerButton), "a desktop without the previewer")
+                hasPreviewer = true
                 show(pdf)
             },
             { [self] in
@@ -191,11 +239,14 @@ final class QuickLookGtkTests: XCTestCase {
                 XCTAssertTrue(isVisible(view?.icon) && isVisible(view?.headerButton))
                 XCTAssertTrue(isVisible(view?.note))
                 XCTAssertEqual(self.text(view?.note), "needs a package")
+                XCTAssertTrue(isVisible(view?.previewerButton))
+                previewerFails?("it ended")
+                XCTAssertEqual(self.text(view?.note), "needs a package", "that was another file")
                 show(missing)
             },
             { [self] in
                 XCTAssertEqual(self.text(view?.name), "Cannot read missing.txt")
-                XCTAssertFalse(isVisible(view?.button) || isVisible(view?.icon) || isVisible(view?.detail) || isVisible(view?.note))
+                XCTAssertFalse(isVisible(view?.button) || isVisible(view?.previewerButton) || isVisible(view?.icon) || isVisible(view?.detail) || isVisible(view?.note))
                 XCTAssertTrue(isVisible(view?.header))
                 XCTAssertEqual(self.text(view?.title), "missing.txt")
                 XCTAssertFalse(isVisible(view?.headerButton), "there is nothing to open")
@@ -206,7 +257,7 @@ final class QuickLookGtkTests: XCTestCase {
                 XCTAssertFalse(isVisible(view?.information))
                 XCTAssertEqual(self.text(view?.title), "text.txt")
                 XCTAssertTrue(isVisible(view?.headerButton))
-                XCTAssertEqual(fired, 6)
+                XCTAssertEqual(fired, 9)
             },
         ]
 
