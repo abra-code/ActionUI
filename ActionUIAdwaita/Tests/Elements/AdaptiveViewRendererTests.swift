@@ -68,8 +68,15 @@ final class AdaptiveViewRendererTests: XCTestCase {
         ActionUIModel.shared.getElementValue(windowUUID: windowUUID, viewID: id) as? String
     }
 
-    private func resize(_ width: Int32, _ height: Int32) throws {
-        gtk_window_set_default_size(try XCTUnwrap(window), width, height)
+    /// Resizes the window until `condition` holds. A size set right after the first frame can be lost: the
+    /// compositor answers that frame with the size it had, when it makes the window the active one.
+    private func resize(_ window: UnsafeMutablePointer<GtkWindow>?, _ width: Int32, _ height: Int32, until condition: () -> Bool) throws -> Bool {
+        let window = try XCTUnwrap(window)
+        for _ in 0..<8 {
+            gtk_window_set_default_size(window, width, height)
+            if AdwaitaTestHost.runMainLoop(until: condition, timeoutMilliseconds: 250) { return true }
+        }
+        return false
     }
 
     private func text(_ id: Int, _ name: String) -> String {
@@ -91,8 +98,7 @@ final class AdaptiveViewRendererTests: XCTestCase {
         XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { !frames.isEmpty && fired.contains("wide.appear") }))
         XCTAssertEqual(value(1), "wide")
         for width: Int32 in [500, 700, 400] {
-            try resize(width, 300)
-            XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { frames.last?.width == width }), "\(frames)")
+            XCTAssertTrue(try resize(window, width, 300, until: { frames.last?.width == width }), "\(frames)")
         }
         XCTAssertEqual(frames.filter { $0.shown != ($0.width >= 600 ? "wide" : "narrow") }.map { "\($0.width) \($0.shown ?? "nothing")" }, [])
         XCTAssertEqual(value(1), "narrow")
@@ -109,8 +115,7 @@ final class AdaptiveViewRendererTests: XCTestCase {
             frames.append("\(gtk_widget_get_width(node.widget)): \(nested?.element.id ?? 0) \(nested?.childNodes.keys.first ?? 0)")
         }
         XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { !frames.isEmpty }))
-        try resize(500, 300)
-        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { frames.last?.hasPrefix("500") == true }), "\(frames)")
+        XCTAssertTrue(try resize(window, 500, 300, until: { frames.last?.hasPrefix("500") == true }), "\(frames)")
         XCTAssertEqual(Set(frames), ["800: 2 20", "500: 3 31"])
     }
 
@@ -120,8 +125,7 @@ final class AdaptiveViewRendererTests: XCTestCase {
         let root = try present(adaptive(wide: text(10, "wide"), narrow: text(10, "narrow")), width: 800, height: 300)
         XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { fired.contains("wide.appear") }), "\(fired)")
         let first = try XCTUnwrap(root.childNodes[10])
-        try resize(500, 300)
-        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { fired.contains("narrow.appear") }), "\(fired)")
+        XCTAssertTrue(try resize(window, 500, 300, until: { fired.contains("narrow.appear") }), "\(fired)")
         XCTAssertFalse(root.childNodes[10] === first)
         XCTAssertEqual(fired.filter { !$0.hasPrefix("changed") }, ["wide.appear", "wide.disappear", "narrow.appear"])
     }
@@ -131,10 +135,12 @@ final class AdaptiveViewRendererTests: XCTestCase {
         let root = try present(adaptive(wide: #"{"type": "HStack", "children": [\#(field)]}"#, narrow: #"{"type": "VStack", "children": [\#(field)]}"#), width: 800, height: 300)
         XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { value(1) == "wide" }))
         let editable = try XCTUnwrap(root.childNodes.values.first?.childNodes[10]?.widget)
+        // Kept, so that the new one cannot get its address.
+        g_object_ref(editable)
+        defer { g_object_unref(editable) }
         gtk_editable_set_text(OpaquePointer(editable), "typed")
         XCTAssertEqual(value(10), "typed")
-        try resize(500, 300)
-        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { value(1) == "narrow" }))
+        XCTAssertTrue(try resize(window, 500, 300, until: { value(1) == "narrow" }))
         let other = try XCTUnwrap(root.childNodes.values.first?.childNodes[10]?.widget)
         XCTAssertNotEqual(other, editable)
         XCTAssertEqual(String(cString: gtk_editable_get_text(OpaquePointer(other))), "typed")
@@ -185,8 +191,7 @@ final class AdaptiveViewRendererTests: XCTestCase {
             frames.append("\(gtk_widget_get_width(node.widget)) \(shown ?? "nothing")")
         }
         XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { frames.last == "800 wide" }), "\(frames)")
-        try resize(500, 300)
-        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { frames.last == "500 narrow" }), "\(frames)")
+        XCTAssertTrue(try resize(window, 500, 300, until: { frames.last == "500 narrow" }), "\(frames)")
         XCTAssertEqual(Set(frames), ["800 wide", "500 narrow"])
     }
 
@@ -197,8 +202,7 @@ final class AdaptiveViewRendererTests: XCTestCase {
         XCTAssertNotEqual(gtk_widget_grab_focus(try XCTUnwrap(root.childNodes[10]).widget), 0)
         AdwaitaTestHost.drainMainLoop()
         fired = []
-        try resize(500, 300)
-        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { fired.contains("narrow.appear") }), "\(fired)")
+        XCTAssertTrue(try resize(window, 500, 300, until: { fired.contains("narrow.appear") }), "\(fired)")
         XCTAssertFalse(fired.contains("submit"), "\(fired)")
     }
 
@@ -219,8 +223,7 @@ final class AdaptiveViewRendererTests: XCTestCase {
             ActionUIModel.shared.setElementState(windowUUID: windowUUID, viewID: id, key: "sheetVisible", value: true)
             XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: isOpen))
             for (width, layout) in [(Int32(500), "narrow"), (800, "wide")] {
-                try resize(width, 300)
-                XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { value(1) == layout }))
+                XCTAssertTrue(try resize(window, width, 300, until: { value(1) == layout }))
                 AdwaitaTestHost.drainMainLoop()
                 XCTAssertEqual(isOpen(), isShared, layout)
             }
@@ -247,8 +250,7 @@ final class AdaptiveViewRendererTests: XCTestCase {
         gtk_window_destroy(try XCTUnwrap(window))
         window = nil
         AdwaitaTestHost.drainMainLoop()
-        gtk_window_set_default_size(other, 900, 300)
-        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { value(1) == "wide" }))
+        XCTAssertTrue(try resize(other, 900, 300, until: { value(1) == "wide" }))
         adw_window_set_content(typed(other), nil)
     }
 }
