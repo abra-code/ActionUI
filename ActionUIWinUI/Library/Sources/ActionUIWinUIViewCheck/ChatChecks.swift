@@ -99,6 +99,8 @@ func checkChatRows(_ checks: ViewChecks) async {
     checks.check(rows[1].thoughtCard?.markdown == nil, "and not built")
     checks.check(rows[4].card == nil && rows[5].card == nil, "a notice and an error are captions")
     if let text = rows[0].card?.markdown.body {
+        // The rows are there before WinUI has laid them out.
+        await checks.wait("the text is laid out") { actionUIWinUIElementLayoutFrame(text.object).height > 0 }
         // The font's size is 14.
         let height = actionUIWinUIElementLayoutFrame(text.object).height
         checks.check(height >= 17 && height < 24, "a line of text has its whole height, and no space below: \(height)")
@@ -113,8 +115,8 @@ func checkChatRows(_ checks: ViewChecks) async {
     if let thought = rows[1].thoughtCard {
         checks.check(actionUIWinUIAutomationInvoke(thought.disclosure.button.pointer), "the thought is clicked")
         checks.check(thought.disclosure.isOpen && thought.markdown?.body != nil, "it unfolds")
-        await checks.pause(200)
-        checks.check((view.transcript.frame(of: rows[1])?.height ?? 0) > 60, "and has room")
+        // The column has no frames before its next layout.
+        await checks.wait("and has room") { (view.transcript.frame(of: rows[1])?.height ?? 0) > 60 }
     }
     await checks.render(view.object, "chat-rows")
 
