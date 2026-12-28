@@ -11,6 +11,15 @@
       }
     },
     {
+      "identity" : "chatview",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/abra-code/ChatView",
+      "state" : {
+        "revision" : "f5f98f0071aeeca145f6ae0fa8849ec5f757dcce",
+        "version" : "0.8.8"
+      }
+    },
+    {
       "identity" : "diffview",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/DiffView",
