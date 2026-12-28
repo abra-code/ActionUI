@@ -20,6 +20,9 @@ in Contents/Linux, the resources in Contents/Resources):
                             and CFBundleTypeExtensions (txt, png) turned into MIME types; "*" (any
                             file) is not listed, a type whose CFBundleTypeRole is None is left out,
                             and CFBundleTypeOSTypes (legacy Mac OS file types) are not read
+    UTImportedTypeDeclarations, UTExportedTypeDeclarations
+                            types the app declares, as on macOS: LSItemContentTypes can name one
+                            whose UTTypeTagSpecification has a public.mime-type
     CFBundleURLTypes        the URL schemes the app is opened with (each CFBundleURLSchemes item
                             as x-scheme-handler/<scheme> in MimeType)
     LinuxMimeTypes          an array of MIME types added as given, for what the above cannot say
@@ -296,11 +299,43 @@ def string_array(value, where):
     return value
 
 
+def declared_mime_types(info):
+    """The MIME types of the types the app declares itself (UTImportedTypeDeclarations and
+    UTExportedTypeDeclarations): {identifier: [MIME types]} from each declaration's
+    UTTypeTagSpecification "public.mime-type", a string or an array. It is for types that
+    UTI_MIME_TYPES lacks. A declaration that is not well formed, or a value that is not a MIME type
+    (matched whole: the pattern's "$" alone would let a trailing line break through), is passed over:
+    macOS reads these keys too, and the types that do not need them are still listed."""
+    result = {}
+    for key in ("UTExportedTypeDeclarations", "UTImportedTypeDeclarations"):
+        declarations = info.get(key, [])
+        if not isinstance(declarations, list):
+            continue
+        for declaration in declarations:
+            if not isinstance(declaration, dict):
+                continue
+            identifier = declaration.get("UTTypeIdentifier")
+            tags = declaration.get("UTTypeTagSpecification")
+            if not isinstance(identifier, str) or not isinstance(tags, dict):
+                continue
+            values = tags.get("public.mime-type", [])
+            if isinstance(values, str):
+                values = [values]
+            if not isinstance(values, list):
+                continue
+            types = result.setdefault(identifier, [])
+            types.extend(item for item in values
+                         if isinstance(item, str) and MIME_TYPE_PATTERN.fullmatch(item) and item not in types)
+    return {identifier: types for identifier, types in result.items() if types}
+
+
 def mime_types(info, plist_path):
     """The MIME types the entry lists (MimeType): CFBundleDocumentTypes turned into MIME types, then
-    LinuxMimeTypes as given, without repeats. An identifier, extension or file type with no known
+    LinuxMimeTypes as given, without repeats. An identifier's come from UTI_MIME_TYPES, else from the
+    app's own type declarations (declared_mime_types). An identifier, extension or file type with no known
     MIME type is said on stderr when its document type gives none at all."""
     found = []
+    declared = declared_mime_types(info)
     document_types = info.get("CFBundleDocumentTypes", [])
     if not isinstance(document_types, list):
         raise UsageError(plist_path + ": CFBundleDocumentTypes is not an array")
@@ -319,7 +354,7 @@ def mime_types(info, plist_path):
         for identifier in identifiers:
             if identifier in ANY_ITEM_IDENTIFIERS:
                 continue  # any file or item: not listed (ANY_ITEM_IDENTIFIERS)
-            known = UTI_MIME_TYPES.get(identifier)
+            known = UTI_MIME_TYPES.get(identifier) or declared.get(identifier)
             if known:
                 types.extend(known)
             else:
@@ -338,7 +373,7 @@ def mime_types(info, plist_path):
                 unknown.append("." + extension)
         if not types and unknown:
             print("linux-app-entry: " + where + ": no MIME type known for " + ", ".join(unknown)
-                  + "; the app is not offered for them (list their MIME types in LinuxMimeTypes)", file=sys.stderr)
+                  + "; the app is not offered for them (declare a type with its public.mime-type, or list their MIME types in LinuxMimeTypes)", file=sys.stderr)
         found.extend(types)
     # The URL schemes the app is opened with (CFBundleURLTypes), as on macOS: the desktop hands the
     # URL to the program (%U). An OMC applet runs only a command that opts in to URLs.

@@ -302,6 +302,39 @@ class LinuxAppEntryTests(unittest.TestCase):
         self.assertIn("no MIME type known for com.example.nothing, .zzqqx", result.stderr)
         self.assertIsNone(self.mime_line("org.example.OddTypes"))
 
+    def test_types_the_app_declares_take_their_mime_types(self):
+        def declaration(identifier, mime_types):
+            return {"UTTypeIdentifier": identifier, "UTTypeTagSpecification": {"public.mime-type": mime_types}}
+        info = {"CFBundleIdentifier": "org.example.Declares",
+                "CFBundleDocumentTypes": [
+                    {"LSItemContentTypes": ["net.daringfireball.markdown", "org.example.imported", "org.example.exported"]},
+                    {"LSItemContentTypes": ["org.example.bad", "org.example.none"]},
+                    # "Any file" stays unlisted, whatever a declaration says
+                    {"LSItemContentTypes": ["public.data"]}],
+                "UTImportedTypeDeclarations": [
+                    declaration("org.example.imported", "text/x-rst"),
+                    # A type the table knows keeps the table's MIME type
+                    declaration("net.daringfireball.markdown", ["text/x-other"]),
+                    declaration("public.data", ["application/octet-stream"]),
+                    # Declared, but no document type names it
+                    declaration("org.example.unused", ["text/x-unused"]),
+                    # Not MIME types: passed over, so the type has none
+                    declaration("org.example.bad", ["text/plain;charset=utf-8", "no-slash", "image/*", "text/x-bad\n", 7]),
+                    "not a dictionary", {"UTTypeIdentifier": "org.example.none"}],
+                "UTExportedTypeDeclarations": [declaration("org.example.exported", ["application/x-a", "application/x-b", "application/x-a"])]}
+        folder = self.app("Declares", info)
+        result = self.run_script("install", folder)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.mime_line("org.example.Declares"), "MimeType=text/markdown;text/x-rst;application/x-a;application/x-b;")
+        self.assertIn("item 1: no MIME type known for org.example.bad, org.example.none", result.stderr)
+        self.assertNotIn("item 0", result.stderr)
+        # Declarations that are not arrays leave the types that do not need them listed
+        info.update(UTImportedTypeDeclarations="none", UTExportedTypeDeclarations={"UTTypeIdentifier": "x"})
+        self.write_info(os.path.join(folder, "Info.plist"), info)
+        result = self.run_script("install", folder)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.mime_line("org.example.Declares"), "MimeType=text/markdown;")
+
     def test_a_compressed_extension_is_not_its_uncompressed_type(self):
         # mimetypes gives tgz as application/x-tar (with an encoding); the desktop has its own type
         folder = self.app("Packed", {"CFBundleIdentifier": "org.example.Packed", "CFBundleDocumentTypes": [
