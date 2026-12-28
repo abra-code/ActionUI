@@ -36,7 +36,10 @@
  - When the trust policy refuses .webViewPersistentData (by default, for less-trusted content), the
    WebView gets a separate, private browser profile (InPrivate), as on Apple and Linux. Its cookies,
    cache and storage are shared with no other WebView and never written to disk.
- - Every WebView runs in the process's one WebView2 environment, whose data folder is passed to it (the
+ - The one file that an add-on's element shows (showContent) can come from anywhere, so its web view reaches no network
+   (actionUIWinUIWebViewCreateForFile), and a page is shown at an address of its own that has the files of its folder and no
+   others. It runs its scripts. A web or mail link in it opens in the user's browser or mail app when it is clicked.
+ - Every other WebView runs in the process's one WebView2 environment, whose data folder is passed to it (the
    host's WEBVIEW2_USER_DATA_FOLDER, else %LOCALAPPDATA%\<program name>\WebView2), never written into
    the process's environment.
 
@@ -75,9 +78,9 @@ import Dispatch
 
 /// A WebView's navigation decider, held by the shim (actionUIWinUIWebViewSetNavigationDecider).
 @MainActor private final class NavigationBox {
-    let decide: @MainActor (String, ActionUIWinUIWebViewNavigationKind) -> Bool
+    let decide: @MainActor (String, ActionUIWinUIWebViewNavigationKind, Bool) -> Bool
 
-    init(_ decide: @escaping @MainActor (String, ActionUIWinUIWebViewNavigationKind) -> Bool) {
+    init(_ decide: @escaping @MainActor (String, ActionUIWinUIWebViewNavigationKind, Bool) -> Bool) {
         self.decide = decide
     }
 }
@@ -88,12 +91,12 @@ private func navigationBox(_ context: UnsafeMutableRawPointer?) -> NavigationBox
     context.map { Unmanaged<NavigationBox>.fromOpaque($0).takeUnretainedValue() }
 }
 
-private let decideNavigation: ActionUIWinUIWebViewNavigationDecider = { context, url, kind in
+private let decideNavigation: ActionUIWinUIWebViewNavigationDecider = { context, url, kind, isClick in
     let box = navigationBox(context)
     let text = url.map { String(cString: $0) }
     return MainActor.assumeIsolated {
         guard let box, let text else { return false }
-        return box.decide(text, kind)
+        return box.decide(text, kind, isClick)
     }
 }
 
@@ -123,20 +126,25 @@ extension WebView: ActionUIWinUIRenderer {
         // default, for less-trusted content), the WebView gets a private profile. Both are set before the
         // browser starts.
         let restricted = !LinkTrust.isTrusted(node)
-        let privateData = !WebViewTrust.keepsPersistentData(allows: { LinkTrust.allows($0, node) })
-        guard let view = WinUIObject(adopting: actionUIWinUIWebViewCreateWithOptions(restricted, privateData)) else {
+        let object: OpaquePointer?
+        if let file = node.model.shownFile {
+            // The browser's viewer for PDF is a part of the browser, and it reads the file at its file: address.
+            object = WebViewTrust.isPage(file)
+                ? actionUIWinUIWebViewCreateForFile(true, folder(of: file), WebViewTrust.shownFilePolicy)
+                : actionUIWinUIWebViewCreateForFile(restricted, nil, nil)
+        } else {
+            let privateData = !WebViewTrust.keepsPersistentData(allows: { LinkTrust.allows($0, node) })
+            object = actionUIWinUIWebViewCreateWithOptions(restricted, privateData)
+        }
+        guard let view = WinUIObject(adopting: object) else {
             throw WinUIError.last("creating a WebView")
         }
-        // A local page may load every local file, and a script in it could tell a server which of them there are. So the one
-        // file that less-trusted content may show here (showContent) runs none. But for a PDF: the browser's viewer for it
-        // is a page with scripts, and the type of a local file comes from its name.
-        if restricted, let file = node.model.shownFile, !file.lowercased().hasSuffix(".pdf"),
-           !actionUIWinUIWebViewDisableScripts(view.pointer) {
-            throw WinUIError.last("turning off a page's scripts")
-        }
         node.state = WebViewState()
-        let decider = Unmanaged.passRetained(NavigationBox { [weak node] url, kind in
-            decide(url, kind, node)
+        let decider = Unmanaged.passRetained(NavigationBox { [weak node, weak view] url, kind, isClick in
+            if let node, let file = node.model.shownFile {
+                return decideForFile(file, url, kind, isClick: isClick, view, node)
+            }
+            return decide(url, kind, node)
         }).toOpaque()
         // On failure the shim has already called releaseNavigation.
         if !actionUIWinUIWebViewSetNavigationDecider(view.pointer, decideNavigation, decider, releaseNavigation) {
@@ -264,6 +272,60 @@ extension WebView: ActionUIWinUIRenderer {
         }
     }
 
+    /// The address of the folder of a page that an add-on's element shows (actionUIWinUIWebViewCreateForFile).
+    private static let folderAddress = "https://actionui-file.invalid/"
+
+    /// The folder of the file at `path`, with its last separator.
+    private static func folder(of path: String) -> String {
+        let scalars = path.unicodeScalars
+        return scalars.lastIndex { $0 == "\\" || $0 == "/" }.map { String(scalars[...$0]) } ?? "."
+    }
+
+    /// The address at which the web view shows the page at `path`.
+    static func pageAddress(_ path: String) -> String {
+        folderAddress + (URL(fileURLWithPath: path).absoluteString.split(separator: "/").last ?? "")
+    }
+
+    /// As `decide`, for the web view of the one file of an add-on's element (WebViewTrust.shownFileNavigation).
+    private static func decideForFile(_ file: String, _ text: String, _ kind: ActionUIWinUIWebViewNavigationKind, isClick: Bool,
+                                      _ view: WinUIObject?, _ node: RenderNode) -> Bool {
+        guard node.isAttached else { return false }
+        let logger = ActionUIModel.shared.logger
+        let isPage = WebViewTrust.isPage(file)
+        if kind == ActionUIWinUIWebViewNavigationDownload {
+            // The viewer for PDF saves the document so.
+            guard isPage || !LinkTrust.isTrusted(node) else { return true }
+            logger.log("WebView \(node.element.id) not downloading \(text) from the file it shows", .warning)
+            return false
+        }
+        guard let url = URL(string: text) else {
+            logger.log("WebView \(node.element.id) not going to \(text): it is no URL", .warning)
+            return false
+        }
+        let isOwn = isPage ? text.hasPrefix(folderAddress) : WebViewTrust.isShownFile(url, file)
+        switch WebViewTrust.shownFileNavigation(url, isOwn: isOwn, isMainFrame: kind != ActionUIWinUIWebViewNavigationFrame,
+                                                isNewWindow: kind == ActionUIWinUIWebViewNavigationNewWindow, isClick: isClick,
+                                                allows: { LinkTrust.allows($0, node) }, logger: logger) {
+        case .load:
+            guard kind == ActionUIWinUIWebViewNavigationNewWindow else { return true }
+            // A new window for a page of the folder: this web view is the only one.
+            if isClick {
+                DispatchQueue.main.async { [weak view] in
+                    MainActor.assumeIsolated { _ = view.map { actionUIWinUIWebViewNavigate($0.pointer, text) } }
+                }
+            }
+            return false
+        case .open:
+            // The address the policy was asked about, as in `show`.
+            if !URLLauncher.launch(url.absoluteString) {
+                logger.log("WebView \(node.element.id): \(WinUIError.last("opening \(text)"))", .warning)
+            }
+            return false
+        case .refuse:
+            return false
+        }
+    }
+
     /// Loads `urlString` (loadable), or the "Blocked" page when the trust policy refuses the address
     /// (less-trusted content shows only web addresses): false then.
     @discardableResult
@@ -280,7 +342,8 @@ extension WebView: ActionUIWinUIRenderer {
         // The address the policy was asked about, as Linux loads it: WebView2 reads a backslash as a
         // slash, so the text "https://a.example\@b.example/" is a.example to it and b.example to URL,
         // which absoluteString writes with the backslash encoded (%5C), read as URL reads it.
-        if !actionUIWinUIWebViewNavigate(view.pointer, url.absoluteString) {
+        let page = node.model.shownFile.flatMap { WebViewTrust.isPage($0) ? pageAddress($0) : nil }
+        if !actionUIWinUIWebViewNavigate(view.pointer, page ?? url.absoluteString) {
             logger.log("WebView: \(WinUIError.last("loading \(urlString)"))", .error)
         }
         return true

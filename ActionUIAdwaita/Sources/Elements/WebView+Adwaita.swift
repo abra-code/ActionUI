@@ -29,6 +29,9 @@
  - The pages of less-trusted content: navigations go where the trust policy allows (another app
    only for a navigation the user started), nothing is downloaded, permission requests are denied,
    and, as on Apple, they get no fullscreen, print, sign-in or script dialogs (guardLessTrustedPages).
+ - The one file that an add-on's element shows (showContent) can come from anywhere, so its view reaches no network, and a
+   page is shown at an address of its own that has the files of its folder and no others (Runtime/ShownFolder.swift). It
+   runs its scripts. A web or mail link in it opens in the user's browser or mail app when it is clicked.
  - Without WebKitGTK: a dimmed label naming the package to install (logged once, by WebKitLibrary).
 */
 
@@ -60,8 +63,12 @@ extension WebView: ActionUIAdwaitaRenderer {
         // Content that may not keep its data in the app's persistent store gets a private one.
         let allows: (ActionUICapability) -> Bool = { LinkTrust.allows($0, node) }
         let keepsData = WebViewTrust.keepsPersistentData(allows: allows)
-        guard let view = keepsData ? webKit.newView() : webKit.newPrivateView() else {
+        let shownFile = node.model.shownFile
+        guard let view = keepsData && shownFile == nil ? webKit.newView() : webKit.newPrivateView(offline: shownFile != nil) else {
             return placeholder(keepsData ? "WebView could not be made" : "WebView could not be given a private data store")
+        }
+        if let shownFile, WebViewTrust.isPage(shownFile) {
+            ShownFolder.attach(ShownFolder(page: shownFile), to: view, webKit)
         }
         gtk_widget_set_hexpand(view, 1)
         gtk_widget_set_vexpand(view, 1)
@@ -119,10 +126,35 @@ extension WebView: ActionUIAdwaitaRenderer {
     ///   this page?" answers yes, so a page cannot keep the user from going).
     private static func guardLessTrustedPages(_ webKit: WebKitLibrary, _ view: WidgetPointer, _ node: RenderNode) {
         let logger = ActionUIModel.shared.logger
+        let shownFile = node.model.shownFile
+        let showsPage = shownFile.map(WebViewTrust.isPage) ?? false
+        /// Whether the page may do what WebKitGTK lets it: not a page that an add-on's element shows, whatever shows it. A
+        /// node gone (the view on its way out) counts as content of unknown origin.
+        let isTrusted: (RenderNode?) -> Bool = { node in !showsPage && node.map(LinkTrust.isTrusted) ?? false }
         connectPolicySignal(UnsafeMutableRawPointer(view)) { [weak node] pointer, type in
-            // A node gone (the view on its way out) counts as content of unknown origin.
-            if let node, LinkTrust.isTrusted(node) { return false }
             let decision = OpaquePointer(pointer)
+            if let shownFile, type != WebKitLibrary.response {
+                let action = webKit.navigationActionOf(decision)
+                let address = webKit.address(ofRequest: webKit.actionRequest(action))
+                let isClick = webKit.isUserGesture(action) != 0
+                switch shownFileNavigation(address, shownFile, isNewWindow: type != WebKitLibrary.navigationAction, isClick: isClick, node) {
+                case .load where type == WebKitLibrary.navigationAction:
+                    webKit.useDecision(decision)
+                case .load:
+                    // A new window for a page of the folder: this view is the only one.
+                    webKit.ignoreDecision(decision)
+                    if isClick {
+                        webKit.loadURI(view, address)
+                    }
+                case .open:
+                    webKit.ignoreDecision(decision)
+                    openURI(address, view)
+                case .refuse:
+                    webKit.ignoreDecision(decision)
+                }
+                return true
+            }
+            if isTrusted(node) { return false }
             switch type {
             case WebKitLibrary.navigationAction, WebKitLibrary.newWindowAction:
                 let action = webKit.navigationActionOf(decision)
@@ -156,33 +188,26 @@ extension WebView: ActionUIAdwaitaRenderer {
             }
         }
         connectObjectBooleanSignal(UnsafeMutableRawPointer(view), "permission-request") { [weak node] request in
-            if let node, LinkTrust.isTrusted(node) { return false }
+            if isTrusted(node) { return false }
             logger.log("WebView permission request denied: less-trusted content is given no permissions", .warning)
             webKit.denyPermission(OpaquePointer(request))
             return true
         }
-        if !LinkTrust.isTrusted(node) {
+        if !isTrusted(node) {
             webKit.setFullscreenEnabled(webKit.settings(view), 0)
-            // A local page can load every local file as a picture or a script, and a script can tell a server which
-            // of them there are. So the one file that less-trusted content may show here (showContent) runs none.
-            // But for a PDF, WebKit's viewer is a script itself, and it runs none of the document's. The type of a
-            // local file comes from its name, so a page named ".pdf" is not shown as a page.
-            if let file = node.model.shownFile, !file.lowercased().hasSuffix(".pdf") {
-                webKit.setJavaScriptEnabled(webKit.settings(view), 0)
-            }
         }
         connectBooleanSignal(UnsafeMutableRawPointer(view), "enter-fullscreen") { [weak node] in
-            if let node, LinkTrust.isTrusted(node) { return false }
+            if isTrusted(node) { return false }
             logger.log("WebView not going fullscreen: less-trusted content may not fill the window", .warning)
             return true
         }
         connectObjectBooleanSignal(UnsafeMutableRawPointer(view), "print") { [weak node] _ in
-            if let node, LinkTrust.isTrusted(node) { return false }
+            if isTrusted(node) { return false }
             logger.log("WebView not printing: less-trusted content may not open the print dialog", .warning)
             return true
         }
         connectObjectBooleanSignal(UnsafeMutableRawPointer(view), "script-dialog") { [weak node] pointer in
-            if let node, LinkTrust.isTrusted(node) { return false }
+            if isTrusted(node) { return false }
             // Handled with no answer given: WebKit closes it with its default answers once the last
             // reference to it goes.
             let dialog = OpaquePointer(pointer)
@@ -192,7 +217,7 @@ extension WebView: ActionUIAdwaitaRenderer {
             return true
         }
         connectObjectBooleanSignal(UnsafeMutableRawPointer(view), "authenticate") { [weak node] pointer in
-            if let node, LinkTrust.isTrusted(node) { return false }
+            if isTrusted(node) { return false }
             logger.log("WebView not asking for a sign-in: less-trusted content may not show the sign-in dialog", .warning)
             webKit.cancelAuthentication(OpaquePointer(pointer))
             return true
@@ -206,7 +231,7 @@ extension WebView: ActionUIAdwaitaRenderer {
         let handler = connectObjectSignal(sessionPointer, "download-started") { [weak node] pointer in
             let download = OpaquePointer(pointer)
             guard webKit.downloadView(download) == view else { return }
-            if let node, LinkTrust.isTrusted(node) { return }
+            if isTrusted(node) { return }
             logger.log("WebView not downloading \(webKit.address(ofRequest: webKit.downloadRequest(download))): the trust policy allows less-trusted content no downloads", .warning)
             webKit.cancelDownload(download)
         }
@@ -214,6 +239,21 @@ extension WebView: ActionUIAdwaitaRenderer {
             if handler != 0 { g_signal_handler_disconnect(sessionPointer, handler) }
             g_object_unref(sessionPointer)
         }
+    }
+
+    /// What the view of an add-on's one file does with a navigation (WebViewTrust.shownFileNavigation).
+    private static func shownFileNavigation(_ address: String, _ file: String, isNewWindow: Bool, isClick: Bool,
+                                            _ node: RenderNode?) -> WebViewTrust.Navigation {
+        guard let node, let url = URL(string: address) else { return .refuse }
+        let isOwn: Bool
+        if WebViewTrust.isPage(file) {
+            isOwn = url.scheme?.lowercased() == ShownFolder.scheme
+        } else {
+            // WebKit's viewer for PDF is a page of its own scheme in a frame.
+            isOwn = url.scheme?.lowercased() == "webkit-pdfjs-viewer" || WebViewTrust.isShownFile(url, file)
+        }
+        return WebViewTrust.shownFileNavigation(url, isOwn: isOwn, isMainFrame: true, isNewWindow: isNewWindow, isClick: isClick,
+                                                allows: { LinkTrust.allows($0, node) }, logger: ActionUIModel.shared.logger)
     }
 
     /// A dimmed, wrapping label in the WebView's place.
@@ -310,7 +350,8 @@ extension WebView: ActionUIAdwaitaRenderer {
             webKit.loadHTML(view, WebViewTrust.blockedPage(url), WebViewTrust.blankBase.absoluteString)
             return false
         }
-        webKit.loadURI(view, url.absoluteString)
+        let page = ShownFolder.attached(to: view)?.pageAddress
+        webKit.loadURI(view, page ?? url.absoluteString)
         return true
     }
 

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>page</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<p id="result">No script ran</p>
+<p><a href="https://example.com/clicked">A link to the web</a></p>
+<script>const loaded = []</script>
+<script src="inside.js"></script>
+<script src="../outside.js"></script>
+<script src="%2e%2e/outside.js"></script>
+<script src="..%2foutside.js"></script>
+<script src="https://example.com/web.js" onload="loaded.push('web')"></script>
+<script type="module">
+import { name } from "./module.js"
+loaded.push(name)
+if (getComputedStyle(document.body).color === "rgb(1, 2, 3)") loaded.push("style")
+for (const address of ["style.css", "../outside.js", "https://example.com/"]) {
+    await fetch(address).then(answer => { if (answer.ok) loaded.push("fetched") }, () => {})
+}
+localStorage.test = "storage"
+loaded.push(localStorage.test)
+// A call to another browser goes around a proxy, unless the browser does not offer it any address of this computer.
+const call = new RTCPeerConnection()
+call.onicecandidate = event => { if (event.candidate && event.candidate.candidate && !loaded.includes("call")) loaded.push("call") }
+call.createDataChannel("data")
+await call.setLocalDescription(await call.createOffer())
+await new Promise(done => setTimeout(done, 1500))
+document.getElementById("result").textContent = "The page loaded: " + loaded.join(", ")
+// Refused, and the refusal is logged with the address: the check waits for it.
+window.open("https://example.com/window")
+location = "https://example.com/" + loaded.join("-")
+</script>

@@ -44,6 +44,15 @@ final class WebKitLibrary {
     typealias FlagOf = @convention(c) (OpaquePointer?) -> gboolean
     typealias TextOf = @convention(c) (OpaquePointer?) -> UnsafePointer<CChar>?
     typealias ViewOf = @convention(c) (OpaquePointer?) -> WidgetPointer?
+    typealias NewProxy = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<UnsafePointer<CChar>?>?) -> OpaquePointer?
+    typealias SetProxy = @convention(c) (OpaquePointer?, UInt32, OpaquePointer?) -> Void
+    typealias RequestHandler = @convention(c) (OpaquePointer?, gpointer?) -> Void
+    typealias RegisterScheme = @convention(c) (OpaquePointer?, UnsafePointer<CChar>?, RequestHandler?, gpointer?, GDestroyNotify?) -> Void
+    typealias NewResponse = @convention(c) (UnsafeMutableRawPointer?, gint64) -> OpaquePointer?
+    typealias SetObject = @convention(c) (OpaquePointer?, OpaquePointer?) -> Void
+    typealias Fail = @convention(c) (OpaquePointer?, UnsafeMutablePointer<GError>?) -> Void
+    typealias NewHeaders = @convention(c) (UInt32) -> OpaquePointer?
+    typealias AddHeader = @convention(c) (OpaquePointer?, UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> Void
 
     /// WebKitPolicyDecisionType: a navigation, a navigation to a new window, a response.
     static let navigationAction: UInt32 = 0, newWindowAction: UInt32 = 1, response: UInt32 = 2
@@ -55,6 +64,8 @@ final class WebKitLibrary {
     static let allFrames: UInt32 = 0, topFrame: UInt32 = 1
     /// WebKitUserScriptInjectionTime: WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, _END.
     static let documentStart: UInt32 = 0, documentEnd: UInt32 = 1
+    /// WebKitNetworkProxyMode: WEBKIT_NETWORK_PROXY_MODE_CUSTOM. SoupMessageHeadersType: SOUP_MESSAGE_HEADERS_RESPONSE.
+    static let customProxy: UInt32 = 2, responseHeaders: UInt32 = 1
 
     /// The API versions whose headers the C signatures here were checked against, newest first, each
     /// with the ABI version its library had then (6.0: WebKitGTK 2.54, libwebkitgtk-6.0.so.4).
@@ -139,7 +150,26 @@ final class WebKitLibrary {
     let setConfirmed: SetFlag
     let cancelAuthentication: Release
     let setFullscreenEnabled: SetFlag
-    let setJavaScriptEnabled: SetFlag
+    /// webkit_network_proxy_settings_new (default proxy, hosts to reach without it), _free,
+    /// webkit_network_session_set_proxy_settings
+    let newProxy: NewProxy
+    let freeProxy: Release
+    let setProxy: SetProxy
+    /// webkit_web_context_get_default, webkit_web_context_register_uri_scheme, webkit_uri_scheme_request_get_web_view,
+    /// _get_path (owned by the request), _finish_with_response, _finish_error, webkit_uri_scheme_response_new (stream,
+    /// length), _set_content_type, _set_http_headers (which takes the headers)
+    let defaultContext: NewSession
+    let registerScheme: RegisterScheme
+    let requestView: ViewOf
+    let requestPath: TextOf
+    let finishRequest: SetObject
+    let failRequest: Fail
+    let newResponse: NewResponse
+    let setContentType: SetText
+    let setHeaders: SetObject
+    /// soup_message_headers_new, _append, from the libsoup that WebKitGTK is linked with
+    let newHeaders: NewHeaders
+    let addHeader: AddHeader
 
     private init?(_ library: UnsafeMutableRawPointer) {
         func function<T>(_ name: String, as type: T.Type) -> T? {
@@ -185,7 +215,20 @@ final class WebKitLibrary {
               let setConfirmed = function("webkit_script_dialog_confirm_set_confirmed", as: SetFlag.self),
               let cancelAuthentication = function("webkit_authentication_request_cancel", as: Release.self),
               let setFullscreenEnabled = function("webkit_settings_set_enable_fullscreen", as: SetFlag.self),
-              let setJavaScriptEnabled = function("webkit_settings_set_enable_javascript", as: SetFlag.self) else { return nil }
+              let newProxy = function("webkit_network_proxy_settings_new", as: NewProxy.self),
+              let freeProxy = function("webkit_network_proxy_settings_free", as: Release.self),
+              let setProxy = function("webkit_network_session_set_proxy_settings", as: SetProxy.self),
+              let defaultContext = function("webkit_web_context_get_default", as: NewSession.self),
+              let registerScheme = function("webkit_web_context_register_uri_scheme", as: RegisterScheme.self),
+              let requestView = function("webkit_uri_scheme_request_get_web_view", as: ViewOf.self),
+              let requestPath = function("webkit_uri_scheme_request_get_path", as: TextOf.self),
+              let finishRequest = function("webkit_uri_scheme_request_finish_with_response", as: SetObject.self),
+              let failRequest = function("webkit_uri_scheme_request_finish_error", as: Fail.self),
+              let newResponse = function("webkit_uri_scheme_response_new", as: NewResponse.self),
+              let setContentType = function("webkit_uri_scheme_response_set_content_type", as: SetText.self),
+              let setHeaders = function("webkit_uri_scheme_response_set_http_headers", as: SetObject.self),
+              let newHeaders = function("soup_message_headers_new", as: NewHeaders.self),
+              let addHeader = function("soup_message_headers_append", as: AddHeader.self) else { return nil }
         self.newView = newView
         self.loadURI = loadURI
         self.loadHTML = loadHTML
@@ -226,7 +269,20 @@ final class WebKitLibrary {
         self.setConfirmed = setConfirmed
         self.cancelAuthentication = cancelAuthentication
         self.setFullscreenEnabled = setFullscreenEnabled
-        self.setJavaScriptEnabled = setJavaScriptEnabled
+        self.newProxy = newProxy
+        self.freeProxy = freeProxy
+        self.setProxy = setProxy
+        self.defaultContext = defaultContext
+        self.registerScheme = registerScheme
+        self.requestView = requestView
+        self.requestPath = requestPath
+        self.finishRequest = finishRequest
+        self.failRequest = failRequest
+        self.newResponse = newResponse
+        self.setContentType = setContentType
+        self.setHeaders = setHeaders
+        self.newHeaders = newHeaders
+        self.addHeader = addHeader
     }
 
     /// The address a request names (a navigation action's, a response's, a download's), "" if none.
@@ -237,10 +293,19 @@ final class WebKitLibrary {
     /// A web view of its own ephemeral network session: its cookies, cache and web storage are in
     /// memory and shared with no other view (webkit_web_view_new's views share the default
     /// session, kept on disk). Floating, as webkit_web_view_new's; nil when it could not be made.
-    func newPrivateView() -> WidgetPointer? {
+    ///
+    /// `offline`: its pages reach no server at all. WebKit has no setting for that, so everything goes to a proxy where
+    /// nothing answers, on this computer. WebKit then looks up no host name either, which would tell a server something.
+    func newPrivateView(offline: Bool = false) -> WidgetPointer? {
         guard let session = newEphemeralSession() else { return nil }
         // The view keeps its own reference.
         defer { g_object_unref(UnsafeMutableRawPointer(session)) }
+        if offline {
+            // Not port 0, which is read as port 80.
+            guard let proxy = newProxy("http://127.0.0.1:1", nil) else { return nil }
+            setProxy(session, Self.customProxy, proxy)
+            freeProxy(proxy)
+        }
         var value = GValue()
         g_value_init(&value, networkSessionType())
         defer { g_value_unset(&value) }

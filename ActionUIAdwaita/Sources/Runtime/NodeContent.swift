@@ -27,8 +27,9 @@ extension RenderNode {
     ///   - rows: the rows of a Table or a List at the root, which take them as state and not as a property.
     ///   - file: the path of the one file that a WebView at the root shows. The element has asked `readsLocalFile` about it.
     ///     Content that may read a file may not always open it in a WebView, and for this one the policy is asked again
-    ///     about the read. Every other address in the WebView is judged as usual. In less-trusted content the
-    ///     WebView runs no scripts of a page.
+    ///     about the read. The file can come from anywhere, so the WebView reaches no network, in trusted content too. A page
+    ///     runs its scripts and has the files of its folder and of the folders in it, but no others. A web or mail link opens
+    ///     in the user's browser or mail app when it is clicked.
     /// - Throws: ActionUIError for a description that is no element. The widget then shows nothing.
     public func showContent(_ description: [String: Any]?, rows: [[String]]? = nil, file: String? = nil,
                             in widget: OpaquePointer) throws {

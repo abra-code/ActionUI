@@ -78,8 +78,11 @@ decides by the type and the content of the file. "showsChrome" shows a header wi
 ignored.
 
 - The pictures of a Markdown file from the web wait for a click, so a preview tells no server that the file was opened.
-- As on Apple, the trust policy is asked whether the JSON may read the file. In less-trusted content an HTML file is shown
-  without its scripts, because a script in a local page could find out which other files there are. A PDF is shown there too.
+- An HTML file runs its scripts, as many pages are drawn by them, but the page is kept apart: it reaches no network, and it has
+  the files of its folder and of the folders in it, but no others. So a page that takes its scripts, styles or pictures from the
+  web or from the folder above looks different here than in a browser. A PDF reaches no network either.
+- A web or mail link in a page or a PDF opens in the browser or the mail app when the user clicks it.
+- As on Apple, the trust policy is asked whether the JSON may read the file.
 
 A Swift program links `ActionUIQuickLook` and calls `ActionUIQuickLook.register()`, as on Apple. `libActionUI.so`, the viewer
 and the demo have the element there, `ActionUI.dll` and the demo on Windows. The tests on Linux are in `Tests/QuickLookTests`;

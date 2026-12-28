@@ -350,6 +350,53 @@ enum WebViewTrust {
         return .refuse
     }
 
+    /// What a WebView that shows the one file of an add-on's element (WindowModel.loadMadeSubView) does with a navigation
+    /// to `url`, in trusted content too, as the file can come from anywhere. The page runs its scripts but reaches no
+    /// network, so it stays where it is: among the files of its folder (`isOwn`) and its own schemes. A web or mail
+    /// address opens in its app when the user clicks it (`isClick`) and the policy allows the link. A frame opens nothing.
+    /// There is no other web view for a new window (`isNewWindow`): only a file of the folder can take the page's place.
+    @MainActor
+    static func shownFileNavigation(_ url: URL, isOwn: Bool, isMainFrame: Bool, isNewWindow: Bool, isClick: Bool,
+                                    allows: (ActionUICapability) -> Bool, logger: any ActionUILogger) -> Navigation {
+        let scheme = url.scheme?.lowercased() ?? ""
+        if isOwn || (!isNewWindow && pageSchemes.contains(scheme)) {
+            return .load
+        }
+        if isMainFrame, isClick, ["http", "https", "mailto"].contains(scheme), allows(.openLink(url)) {
+            return .open
+        }
+        logger.log("WebView not going to \(url.absoluteString) from the file it shows", .warning)
+        return .refuse
+    }
+
+    /// The content security policy of a page that is shown so: everything from its own folder, scripts and styles in the
+    /// page too, and nothing from the web. The web view's network is off as well; this is the second lock.
+    static let shownFilePolicy = "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'"
+
+    /// Whether the shown file at `path` is a page, which can have scripts of its own. Else it is a PDF, whose viewer is a
+    /// part of the web view. A web view takes the type of a local file from its name.
+    static func isPage(_ path: String) -> Bool {
+        !path.lowercased().hasSuffix(".pdf")
+    }
+
+    /// Whether `url` is the file: address of the shown file at `path`. Its computer too: on Windows a path of another one,
+    /// "file://server/C:/...", is read from that server, which is given the user's sign-in.
+    static func isShownFile(_ url: URL, _ path: String) -> Bool {
+        url.isFileURL && computerAndPath(url) == computerAndPath(URL(fileURLWithPath: path))
+    }
+
+    /// A file on another computer has two addresses: "file://server/share/a.pdf", as a browser writes it, and
+    /// "file:////server/share/a.pdf", which URL makes of the path "\\server\share\a.pdf". Both give "server" and "/share/a.pdf".
+    private static func computerAndPath(_ url: URL) -> [String] {
+        let path = url.path
+        if let host = url.host, !host.isEmpty {
+            return [host.lowercased(), path.hasPrefix("/") ? path : "/" + path]
+        }
+        guard path.hasPrefix("//") else { return ["", path] }
+        let server = path.dropFirst(2).prefix { $0 != "/" }
+        return [server.lowercased(), String(path.dropFirst(2 + server.count))]
+    }
+
     /// The page shown in place of an address the policy refuses.
     static func blockedPage(_ url: URL) -> String {
         let text = url.absoluteString.replacing("&", with: "&amp;").replacing("<", with: "&lt;")

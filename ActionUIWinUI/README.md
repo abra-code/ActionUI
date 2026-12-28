@@ -124,7 +124,7 @@ Look for `<dependency id="Microsoft.Web.WebView2" version="..." />` and use that
 
 ### Its data, and its license
 
-- The browser keeps its data (cookies, cache) in `%LOCALAPPDATA%\<program name>\WebView2`, unless the host sets `WEBVIEW2_USER_DATA_FOLDER` before the first WebView is made. By default WebView2 would put it beside the program, where an installed program cannot write.
+- The browser keeps its data (cookies, cache) in `%LOCALAPPDATA%\<program name>\WebView2`, unless the host sets `WEBVIEW2_USER_DATA_FOLDER` before the first WebView is made. By default WebView2 would put it beside the program, where an installed program cannot write. The web views that show a file in a preview (the QuickLook add-on) have a browser of their own with its network turned off, and its data is beside that folder, in one with `-offline` at the end of its name.
 - `Microsoft.Web.WebView2.Core.dll` is under the WebView2 SDK's license (the package's `LICENSE.txt`), a BSD-style license from Microsoft: it may be redistributed in binary form provided the copyright notice ("Copyright (C) Microsoft Corporation. All rights reserved."), the license's conditions and its disclaimer are reproduced in the documentation or other materials that ship with it (a third-party notices file is the usual place), and Microsoft's name is not used to endorse or promote the product. A program that ships the DLL, and a distribution of ActionUI that includes it, carries that notice. The WebView2 runtime is not redistributed this way: the program uses the one on the machine.
 
 ## Downloads for less-trusted content

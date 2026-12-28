@@ -1,0 +1,9 @@
+{
+  "type": "HStack",
+  "id": 1,
+  "properties": { "spacing": 8, "padding": 16 },
+  "children": [
+    { "type": "QuickLook", "id": 2, "properties": { "showsChrome": true } },
+    { "type": "QuickLook", "id": 3, "properties": { "showsChrome": true } }
+  ]
+}

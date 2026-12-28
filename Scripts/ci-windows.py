@@ -1025,6 +1025,17 @@ ADD_ON_PREVIEW_OPTIONS = {
                   "--expect-no-part", "8", "0", "--expect-width", "4", "430", "--expect-height", "7", "220",
                   "--forbid-log", "QuickLook is not available on Windows yet", "--forbid-log", "creating the element QuickLook",
                   "--forbid-log", "QuickLook: "],
+    # An HTML page in the QuickLook add-on's element runs its scripts and has the files of its folder, but not those beside the
+    # folder, and nothing from the web. It says what it loaded in the address that it goes to at the end, which is refused, as no
+    # one clicked a link; so is the window. No address is opened in another app. Beside it a PDF, in the browser's viewer.
+    "QuickLookPage": ["900", "500", "--no-launch",
+                      "--set-value", "2", "{test_files_url}/QuickLookPage/with%20space/page%20%231.html",
+                      "--set-value", "3", "{test_files_url}/../../../../../Add-ons/ActionUIAddOnTestApp/Resources/Sample.pdf",
+                      "--wait-for-log", "WebView not going to https://example.com/inside-module-style-fetched-storage from the file it shows",
+                      WEB_WAIT_MS,
+                      "--wait-for-log", "WebView not going to https://example.com/window from the file it shows", "5000",
+                      "--delay", "3000", "--forbid-log", "preview: not launching", "--forbid-log", "creating the element QuickLook",
+                      "--forbid-log", "QuickLook: "],
     # A read-only Chat: a session's start, a question in a card, a thought that is unfolded, an answer with code, a list
     # and a link, a notice and a red error. It takes the space it is offered. No failure line.
     "Chat": ["520", "620", "--delay", "500", "--expect-width", "1", "520", "--expect-height", "1", "620",

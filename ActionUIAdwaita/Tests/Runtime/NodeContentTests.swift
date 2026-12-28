@@ -143,48 +143,147 @@ final class NodeContentTests: XCTestCase {
         XCTAssertFalse(LinkTrust.allows(.webView(url), page), "the host's policy has the last word")
     }
 
-    func testTheOneFileRunsItsScriptsOnlyInTrustedContent() throws {
-        guard WebKitLibrary.shared != nil else {
-            throw XCTSkip("WebKitGTK 6.0 is not installed (package \(WebKitLibrary.packageName))")
-        }
-        let file = try TestImages.file(Array("<title>page</title><script>document.title = 'script'</script>".utf8), name: "script.html")
-        files.append(file)
-        /// The title of the page once it has loaded.
-        func title(_ page: RenderNode) -> String? {
-            _ = AdwaitaTestHost.runMainLoop(until: {
-                page.model.states["isLoading"] as? Bool == false && page.model.states["title"] as? String != nil
-            }, timeoutMilliseconds: 20_000)
-            return page.model.states["title"] as? String
-        }
-        XCTAssertEqual(title(try lessTrusted(showing: file)), "page")
-        let node = try render(#"{"type": "FixtureFrame", "id": 1, "properties": {"shows": "page"}}"#)
-        XCTAssertEqual(title(try XCTUnwrap(node.childNodes.values.first)), "script")
+    /// The title of the page once it is one of `titles`, else the one it has.
+    private func title(_ page: RenderNode, _ titles: [String], timeoutMilliseconds: Int = 20_000) -> String? {
+        _ = AdwaitaTestHost.runMainLoop(until: {
+            titles.contains(page.model.states["title"] as? String ?? "")
+        }, timeoutMilliseconds: timeoutMilliseconds)
+        return page.model.states["title"] as? String
     }
 
-    func testInLessTrustedContentOnlyTheViewerForPDFRunsScripts() throws {
+    private func requireWebKit() throws {
         guard WebKitLibrary.shared != nil else {
             throw XCTSkip("WebKitGTK 6.0 is not installed (package \(WebKitLibrary.packageName))")
         }
-        XCTAssertNil(RenderNode.webViewNeeds)
-        func runsScripts(_ node: RenderNode) -> Bool {
-            var value = GValue()
-            g_value_init(&value, g_type_from_name("gboolean"))
-            defer { g_value_unset(&value) }
-            guard let settings = WebKitLibrary.shared?.settings(node.widget) else { return false }
-            g_object_get_property(UnsafeMutableRawPointer(settings).assumingMemoryBound(to: GObject.self), "enable-javascript", &value)
-            return g_value_get_boolean(&value) != 0
+    }
+
+    /// A folder with a page that says in its title what it could load, and a file beside the folder.
+    private func pageFolder() throws -> String {
+        let parent = NSTemporaryDirectory() + "actionui-shown-\(ProcessInfo.processInfo.processIdentifier)"
+        try FileManager.default.createDirectory(atPath: parent + "/folder/with space", withIntermediateDirectories: true)
+        files.append(parent)
+        for (name, text) in ["outside.js": "loaded.push('outside')", "folder/with space/inside.js": "loaded.push('inside')",
+                             "folder/module.js": "export const name = 'module'", "folder/style.css": "body { color: rgb(1, 2, 3) }",
+                             "folder/other.html": "<title>other</title>",
+                             "folder/a page#1.html": """
+                             <title>page</title><link rel="stylesheet" href="style.css"><body><script>const loaded = []</script>
+                             <script src="with%20space/inside.js"></script><script src="../outside.js"></script>
+                             <script src="%2e%2e/outside.js"></script><script src="link.js"></script>
+                             <script src="\(URL(fileURLWithPath: parent + "/outside.js").absoluteString)"></script>
+                             <script type="module">
+                             import { name } from "./module.js"; loaded.push(name)
+                             if (getComputedStyle(document.body).color === "rgb(1, 2, 3)") loaded.push("style")
+                             await fetch("http://127.0.0.1:1/").then(() => loaded.push("web"), () => {})
+                             document.title = "loaded " + loaded.join(" ")
+                             </script>
+                             """] {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: parent + "/" + name))
         }
-        let html = "<title>page</title><script>document.title = 'script'</script>"
-        let names = ["document.html", "document.PDF"]
-        let pages = try names.map { try TestImages.file(Array(html.utf8), name: $0) }
-        files += pages
-        XCTAssertFalse(runsScripts(try lessTrusted(showing: pages[0])))
-        // WebKit's viewer for PDF is a script.
-        let other = try lessTrusted(showing: pages[1])
-        XCTAssertTrue(runsScripts(other))
-        XCTAssertFalse(AdwaitaTestHost.runMainLoop(until: {
-            ["page", "script"].contains(other.model.states["title"] as? String ?? "")
-        }, timeoutMilliseconds: 2_000), "it is shown as a page")
+        try FileManager.default.createSymbolicLink(atPath: parent + "/folder/link.js", withDestinationPath: parent + "/outside.js")
+        return parent + "/folder"
+    }
+
+    func testAPageRunsItsScriptsAndHasTheFilesOfItsFolderOnly() throws {
+        try requireWebKit()
+        let file = try pageFolder() + "/a page#1.html"
+        FixtureFrame.contents["page"] = .init(["type": "WebView", "properties": ["url": URL(fileURLWithPath: file).absoluteString]], file: file)
+        let expected = "loaded inside module style"
+        let node = try render(#"{"type": "FixtureFrame", "id": 1, "properties": {"shows": "page"}}"#)
+        XCTAssertEqual(title(try XCTUnwrap(node.childNodes.values.first), [expected]), expected, "in trusted content")
+    }
+
+    func testAPageRunsItsScriptsInLessTrustedContent() throws {
+        try requireWebKit()
+        let file = try TestImages.file(Array("<title>page</title><script>document.title = 'script'</script>".utf8), name: "script.html")
+        files.append(file)
+        XCTAssertEqual(title(try lessTrusted(showing: file), ["script"]), "script")
+    }
+
+    func testAPageStaysInItsFolder() throws {
+        try requireWebKit()
+        let folder = try pageFolder()
+        let open = WebView.openURI
+        var opened: [String] = []
+        WebView.openURI = { address, _ in opened.append(address) }
+        defer { WebView.openURI = open }
+        let file = folder + "/leaving.html"
+        // Without a click neither opens the browser. The last one is a page of the folder.
+        try Data("""
+            <title>page</title><script>
+            window.open("http://127.0.0.1:1/window")
+            setTimeout(() => location = "http://127.0.0.1:1/?stolen", 50)
+            setTimeout(() => location = "file:///etc/hosts", 300)
+            setTimeout(() => location = "other.html", 600)
+            </script>
+            """.utf8).write(to: URL(fileURLWithPath: file))
+        FixtureFrame.contents["page"] = .init(["type": "WebView", "properties": ["url": URL(fileURLWithPath: file).absoluteString]], file: file)
+        let node = try render(#"{"type": "FixtureFrame", "id": 1, "properties": {"shows": "page"}}"#)
+        let page = try XCTUnwrap(node.childNodes.values.first)
+        XCTAssertEqual(title(page, ["other"]), "other")
+        XCTAssertEqual(page.model.value as? String, "actionui-file://page/other.html")
+        XCTAssertEqual(opened, [])
+    }
+
+    func testTheFilesOfAShownFolder() throws {
+        let folder = try pageFolder()
+        let shown = ShownFolder(page: folder + "/a page#1.html")
+        XCTAssertEqual(shown.pageAddress, "actionui-file://page/a%20page%231.html")
+        XCTAssertNotNil(shown.file("/a%20page%231.html"))
+        XCTAssertNotNil(shown.file("/with%20space/../with%20space/inside.js"))
+        for path in ["", "/", "/with%20space", "/missing.js", "/../outside.js", "/%2e%2e%2foutside.js", "/link.js", "/style.css%00", "/../folder"] {
+            XCTAssertNil(shown.file(path), path)
+        }
+        // Two folders whose names Swift's String takes for one: "caf\u{e9}" and "cafe" with a combining accent.
+        let end = try XCTUnwrap(folder.lastIndex(of: "/"))
+        let parent = String(folder[..<end])
+        try FileManager.default.createDirectory(atPath: parent + "/caf\u{e9}", withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(atPath: parent + "/cafe\u{301}", withIntermediateDirectories: true)
+        try Data("secret".utf8).write(to: URL(fileURLWithPath: parent + "/cafe\u{301}/secret.txt"))
+        let accented = ShownFolder(page: parent + "/caf\u{e9}/page.html")
+        XCTAssertNil(accented.file("/..%2Fcafe%CC%81%2Fsecret.txt"), "the folder beside it")
+        let link = folder + "/../link.html"
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: folder + "/other.html")
+        XCTAssertNotNil(ShownFolder(page: link).file("/other.html"), "a linked page")
+        XCTAssertEqual(ShownFolder(page: link).pageAddress, "actionui-file://page/other.html")
+        XCTAssertNil(ShownFolder(page: "/no such folder/page.html").file("/page.html"))
+        XCTAssertNotNil(ShownFolder(page: "/page.html").file("/etc/hosts"), "a page of the root folder has them all")
+    }
+
+    func testOnlyAClickedWebOrMailLinkLeavesAPage() throws {
+        func navigation(_ address: String, isOwn: Bool = false, isMainFrame: Bool = true, isNewWindow: Bool = false, isClick: Bool = true,
+                        allowed: Bool = true) -> WebViewTrust.Navigation {
+            WebViewTrust.shownFileNavigation(URL(string: address)!, isOwn: isOwn, isMainFrame: isMainFrame, isNewWindow: isNewWindow, isClick: isClick,
+                                             allows: { _ in allowed }, logger: ActionUIModel.shared.logger)
+        }
+        XCTAssertEqual(navigation("https://example.com"), .open)
+        XCTAssertEqual(navigation("mailto:someone@example.com"), .open)
+        XCTAssertEqual(navigation("https://example.com", isClick: false), .refuse)
+        XCTAssertEqual(navigation("https://example.com", isMainFrame: false), .refuse)
+        XCTAssertEqual(navigation("https://example.com", allowed: false), .refuse, "the host's policy has the last word")
+        XCTAssertEqual(navigation("file:///etc/hosts"), .refuse)
+        XCTAssertEqual(navigation("tel:1"), .refuse)
+        XCTAssertEqual(navigation("actionui-file://page/other.html", isOwn: true, isClick: false), .load)
+        XCTAssertEqual(navigation("about:blank", isClick: false), .load)
+        XCTAssertEqual(navigation("about:blank", isNewWindow: true), .refuse, "it would take the page's place")
+        XCTAssertEqual(navigation("actionui-file://page/other.html", isOwn: true, isNewWindow: true), .load)
+        XCTAssertEqual(navigation("https://example.com", isNewWindow: true), .open)
+        XCTAssertTrue(WebViewTrust.isShownFile(URL(string: "file:///tmp/a%20b.pdf#page=2")!, "/tmp/a b.pdf"))
+        XCTAssertFalse(WebViewTrust.isShownFile(URL(string: "file://server/tmp/a%20b.pdf")!, "/tmp/a b.pdf"), "another computer")
+        for address in ["file://server/share/a%20b.pdf", "file:////server/share/a%20b.pdf"] {
+            XCTAssertTrue(WebViewTrust.isShownFile(URL(string: address)!, "//Server/share/a b.pdf"), address)
+            XCTAssertFalse(WebViewTrust.isShownFile(URL(string: address)!, "//other/share/a b.pdf"), address)
+            XCTAssertFalse(WebViewTrust.isShownFile(URL(string: address)!, "/share/a b.pdf"), address)
+        }
+        XCTAssertFalse(WebViewTrust.isShownFile(URL(string: "file:///tmp/c.pdf")!, "/tmp/a b.pdf"))
+    }
+
+    func testAPageNamedAsAPDFIsNotShownAsAPage() throws {
+        try requireWebKit()
+        XCTAssertNil(RenderNode.webViewNeeds)
+        let file = try TestImages.file(Array("<title>page</title><script>document.title = 'script'</script>".utf8), name: "document.PDF")
+        files.append(file)
+        let shown = title(try lessTrusted(showing: file), ["page", "script"], timeoutMilliseconds: 2_000)
+        XCTAssertFalse(["page", "script"].contains(shown ?? ""), "it is shown as a page")
     }
 
     func testAFileThatTheContentMayNotReadIsNotShown() throws {

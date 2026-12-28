@@ -4,6 +4,9 @@
 
 #include "ShimInternal.h"
 
+#include <shcore.h>   // CreateRandomAccessStreamOverStream
+#include <shlwapi.h>  // SHCreateStreamOnFileEx
+
 #include <cstdlib>  // malloc
 #include <cstring>
 #include <cwctype>  // towlower
@@ -16,6 +19,9 @@
 
 #include <winrt/Microsoft.Web.WebView2.Core.h>
 #include <winrt/Windows.Storage.Streams.h>
+
+#pragma comment(lib, "shcore.lib")
+#pragma comment(lib, "shlwapi.lib")
 
 namespace actionui_winui {
 
@@ -82,13 +88,17 @@ struct WebViewData {
     winrt::Windows::Storage::Streams::IRandomAccessStream baseDocument{nullptr};
     // Its pages are less-trusted content's (actionUIWinUIWebViewCreateWithOptions).
     bool restricted = false;
-    // Its pages run no scripts (actionUIWinUIWebViewDisableScripts).
-    bool withoutScripts = false;
+    // It shows one file, with no network (actionUIWinUIWebViewCreateForFile).
+    bool offline = false;
+    // The page's folder (empty: none), and the content security policy that its files get.
+    std::wstring folder;
+    std::wstring policy;
 };
 
 // Whether the web view's decider lets it go to `uri` for `kind`; true without a decider. Fails closed:
 // false when the web view's state is gone or the question cannot be asked.
-bool decides(std::weak_ptr<WebViewData> const &weak, winrt::hstring const &uri, ActionUIWinUIWebViewNavigationKind kind) noexcept {
+bool decides(std::weak_ptr<WebViewData> const &weak, winrt::hstring const &uri, ActionUIWinUIWebViewNavigationKind kind,
+             bool isUserInitiated) noexcept {
     try {
         std::shared_ptr<WebViewData> data = weak.lock();
         if (data == nullptr) {
@@ -100,7 +110,7 @@ bool decides(std::weak_ptr<WebViewData> const &weak, winrt::hstring const &uri, 
             return true;
         }
         std::string utf8 = winrt::to_string(uri);
-        return decider->decide(decider->context, utf8.c_str(), kind);
+        return decider->decide(decider->context, utf8.c_str(), kind, isUserInitiated);
     } catch (...) {
         return false;
     }
@@ -321,6 +331,133 @@ void restrictPage(std::shared_ptr<WebViewData> const &data) {
         L"Object.defineProperty(window, 'print', {value: function () {}, writable: false, configurable: false});"});
 }
 
+// The full path of an open file or folder with its links resolved; empty when Windows cannot tell.
+std::wstring finalPath(HANDLE file) {
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        DWORD length = GetFinalPathNameByHandleW(file, path.data(), static_cast<DWORD>(path.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+        if (length == 0) {
+            return std::wstring();
+        }
+        if (length < path.size()) {
+            path.resize(length);
+            return path;
+        }
+        path.resize(length);
+    }
+}
+
+// The full path of the folder or the regular file at `path`, with its links resolved; empty when there is none.
+std::wstring resolvedPath(std::wstring const &path, bool isFolder) {
+    winrt::file_handle file{CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                        OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr)};
+    BY_HANDLE_FILE_INFORMATION information{};
+    if (!file || GetFileType(file.get()) != FILE_TYPE_DISK || !GetFileInformationByHandle(file.get(), &information) ||
+        ((information.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) != isFolder) {
+        return std::wstring();
+    }
+    return finalPath(file.get());
+}
+
+// The address of a page's folder (actionUIWinUIWebViewCreateForFile). No server can have a name that ends so.
+constexpr std::wstring_view folderAddress = L"https://actionui-file.invalid/";
+
+// The regular file that the address `uri` names in `folder`; empty for anything else, and for a link that leads out of it.
+std::wstring fileInFolder(std::wstring const &folder, winrt::hstring const &uri) {
+    std::wstring name(winrt::to_hstring(winrt::to_string(wf::Uri::UnescapeComponent(wf::Uri(uri).Path()))));
+    size_t start = name.find_first_not_of(L'/');
+    // A colon names a drive or a stream of a file, and a backslash is no part of a name.
+    if (start == std::wstring::npos || name.find_first_of(std::wstring_view(L":\\\0", 3)) != std::wstring::npos) {
+        return std::wstring();
+    }
+    for (wchar_t &character : name) {
+        character = character == L'/' ? L'\\' : character;
+    }
+    std::wstring root = resolvedPath(folder, true);
+    if (root.empty()) {
+        return std::wstring();
+    }
+    if (root.back() != L'\\') {
+        root += L'\\';
+    }
+    // As `root` begins with "\\?\", Windows takes the rest as it is: no "..", and no device such as NUL.
+    std::wstring file = resolvedPath(root + name.substr(start), false);
+    bool isInside = file.size() > root.size() &&
+                    CompareStringOrdinal(file.c_str(), static_cast<int>(root.size()), root.c_str(), static_cast<int>(root.size()), FALSE) == CSTR_EQUAL;
+    return isInside ? file : std::wstring();
+}
+
+// The type of a file by its name, for what a page can be made of. Not from the registry, where any program can change it.
+wchar_t const *contentType(std::wstring const &path) {
+    static std::unordered_map<std::wstring, wchar_t const *> const types = {
+        {L"html", L"text/html"}, {L"htm", L"text/html"}, {L"xhtml", L"application/xhtml+xml"}, {L"xht", L"application/xhtml+xml"},
+        {L"svg", L"image/svg+xml"}, {L"css", L"text/css"}, {L"js", L"text/javascript"}, {L"mjs", L"text/javascript"},
+        {L"json", L"application/json"}, {L"map", L"application/json"}, {L"xml", L"text/xml"}, {L"txt", L"text/plain"},
+        {L"csv", L"text/csv"}, {L"wasm", L"application/wasm"}, {L"pdf", L"application/pdf"}, {L"png", L"image/png"},
+        {L"jpg", L"image/jpeg"}, {L"jpeg", L"image/jpeg"}, {L"gif", L"image/gif"}, {L"webp", L"image/webp"}, {L"avif", L"image/avif"},
+        {L"bmp", L"image/bmp"}, {L"ico", L"image/x-icon"}, {L"mp3", L"audio/mpeg"}, {L"m4a", L"audio/mp4"}, {L"wav", L"audio/wav"},
+        {L"ogg", L"audio/ogg"}, {L"oga", L"audio/ogg"}, {L"opus", L"audio/ogg"}, {L"flac", L"audio/flac"}, {L"mp4", L"video/mp4"},
+        {L"m4v", L"video/mp4"}, {L"webm", L"video/webm"}, {L"ogv", L"video/ogg"}, {L"woff", L"font/woff"}, {L"woff2", L"font/woff2"},
+        {L"ttf", L"font/ttf"}, {L"otf", L"font/otf"}};
+    size_t dot = path.find_last_of(L".\\");
+    std::wstring extension = dot == std::wstring::npos || path[dot] != L'.' ? std::wstring() : path.substr(dot + 1);
+    for (wchar_t &character : extension) {
+        character = towlower(character);
+    }
+    auto found = types.find(extension);
+    return found == types.end() ? L"application/octet-stream" : found->second;
+}
+
+// Whether the user clicked something for a navigation. The browser's viewer for PDF does not say so of a link in the document,
+// but the click gives the web view the focus. A document can also open an address on its own, when it is shown; then the focus
+// is still where the user chose the file.
+bool isClick(std::weak_ptr<WebViewData> const &weak, bool isUserInitiated) noexcept {
+    if (isUserInitiated) {
+        return true;
+    }
+    try {
+        std::shared_ptr<WebViewData> data = weak.lock();
+        muxc::WebView2 view = data != nullptr && data->offline && data->folder.empty() ? data->view.get() : nullptr;
+        return view != nullptr && view.FocusState() != mux::FocusState::Unfocused;
+    } catch (...) {
+        return false;
+    }
+}
+
+// Answers each request of an offline web view for the web, so that none goes on to the network, which is off anyway: with a
+// file of the page's folder, or with nothing.
+void answerFromFolder(webcore::CoreWebView2 const &core, WebViewData const &data) {
+    core.AddWebResourceRequestedFilter(L"*", webcore::CoreWebView2WebResourceContext::All);
+    core.WebResourceRequested([folder = data.folder, policy = data.policy](webcore::CoreWebView2 const &sender,
+                                                                         webcore::CoreWebView2WebResourceRequestedEventArgs const &args) {
+        webcore::CoreWebView2Environment environment = sender.Environment();
+        winrt::hstring uri = args.Request().Uri();
+        std::wstring_view address(uri);
+        if (address.substr(0, 5) != L"http:" && address.substr(0, 6) != L"https:") {
+            // The file: address of a PDF, and what the browser's viewer for it is made of.
+            return;
+        }
+        try {
+            std::wstring file = folder.empty() || address.substr(0, folderAddress.size()) != folderAddress ? std::wstring()
+                                                                                                             : fileInFolder(folder, uri);
+            if (!file.empty()) {
+                winrt::com_ptr<IStream> stream;
+                winrt::check_hresult(SHCreateStreamOnFileEx(file.c_str(), STGM_READ | STGM_SHARE_DENY_NONE, 0, FALSE, nullptr, stream.put()));
+                winrt::Windows::Storage::Streams::IRandomAccessStream content{nullptr};
+                winrt::guid iid = winrt::guid_of<winrt::Windows::Storage::Streams::IRandomAccessStream>();
+                winrt::check_hresult(CreateRandomAccessStreamOverStream(stream.get(), BSOS_DEFAULT, reinterpret_cast<GUID const &>(iid),
+                                                                        winrt::put_abi(content)));
+                args.Response(environment.CreateWebResourceResponse(content, 200, L"OK", std::wstring(L"Content-Type: ") + contentType(file) +
+                                                                                              L"\r\nContent-Security-Policy: " + policy));
+                return;
+            }
+        } catch (...) {
+            // No such file for the page.
+        }
+        args.Response(environment.CreateWebResourceResponse(nullptr, 404, L"Not Found", L""));
+    });
+}
+
 // The folder of `module` (nullptr: the program), with a trailing backslash; empty when unknown.
 std::wstring folderOf(HMODULE module) {
     std::wstring path(MAX_PATH, L'\0');
@@ -403,8 +540,9 @@ std::wstring dataFolder() {
     return std::wstring(local, localLength) + L"\\" + name + L"\\WebView2";
 }
 
-// The process's one WebView2 environment, made on the first web view; the web views that wait for it
-// start once it is made (or has failed). UI thread only.
+// A WebView2 environment of the process, made on the first web view that needs it; the web views that wait for it start once
+// it is made (or has failed). There are two: one for the web views that show a file (`offline`), whose browser reaches no
+// server, and one for all others. UI thread only.
 struct SharedEnvironment {
     webcore::CoreWebView2Environment environment{nullptr};
     // Why it could not be made; a failure is final for the process.
@@ -413,18 +551,57 @@ struct SharedEnvironment {
     std::vector<std::function<void()>> waiting;
 };
 
-SharedEnvironment &sharedEnvironment() {
-    static auto *shared = new SharedEnvironment();
-    return *shared;
+SharedEnvironment &sharedEnvironment(bool offline) {
+    static auto *online = new SharedEnvironment();
+    static auto *withoutNetwork = new SharedEnvironment();
+    return offline ? *withoutNetwork : *online;
+}
+
+// The browser has no setting for "no network". So everything, also what goes to this computer, goes to a proxy where nothing
+// answers, no name is looked up, and no call between browsers goes around the proxy.
+constexpr wchar_t const *offlineArguments =
+    L"--proxy-server=http://127.0.0.1:1 --proxy-bypass-list=<-loopback> --host-resolver-rules=\"MAP * ~NOTFOUND\" "
+    L"--webrtc-ip-handling-policy=disable_non_proxied_udp";
+
+wf::IAsyncOperation<webcore::CoreWebView2Environment> startEnvironment(bool offline) {
+    webcore::CoreWebView2EnvironmentOptions options;
+    std::wstring folder = dataFolder();
+    if (!offline) {
+        return webcore::CoreWebView2Environment::CreateWithOptionsAsync(winrt::hstring(), winrt::hstring(folder), options);
+    }
+    options.AdditionalBrowserArguments(offlineArguments);
+    // One folder has one browser, with one set of arguments.
+    if (!folder.empty()) {
+        folder += L"-offline";
+    }
+    // WebView2 prefers the variable to the folder it is given, and reads it within this call.
+    constexpr wchar_t const *variable = L"WEBVIEW2_USER_DATA_FOLDER";
+    std::wstring chosen(32768, L'\0');
+    DWORD length = GetEnvironmentVariableW(variable, chosen.data(), static_cast<DWORD>(chosen.size()));
+    bool isSet = length > 0 && length < chosen.size();
+    if (isSet) {
+        SetEnvironmentVariableW(variable, folder.c_str());
+    }
+    auto restore = [&]() {
+        if (isSet) {
+            SetEnvironmentVariableW(variable, chosen.c_str());
+        }
+    };
+    try {
+        auto operation = webcore::CoreWebView2Environment::CreateWithOptionsAsync(winrt::hstring(), winrt::hstring(folder), options);
+        restore();
+        return operation;
+    } catch (...) {
+        restore();
+        throw;
+    }
 }
 
 // Makes the environment; resumes on the UI thread (the caller's apartment) when it is made.
-winrt::fire_and_forget createEnvironment() {
-    SharedEnvironment &shared = sharedEnvironment();
+winrt::fire_and_forget createEnvironment(bool offline) {
+    SharedEnvironment &shared = sharedEnvironment(offline);
     try {
-        webcore::CoreWebView2EnvironmentOptions options;
-        shared.environment = co_await webcore::CoreWebView2Environment::CreateWithOptionsAsync(winrt::hstring(), winrt::hstring(dataFolder()),
-                                                                                              options);
+        shared.environment = co_await startEnvironment(offline);
     } catch (winrt::hresult_error const &error) {
         shared.failure = winrt::to_string(error.message());
     } catch (...) {
@@ -446,8 +623,8 @@ winrt::fire_and_forget createEnvironment() {
 }
 
 // Runs `start` once the environment is made or has failed: at once when that is already so.
-void withEnvironment(std::function<void()> start) {
-    SharedEnvironment &shared = sharedEnvironment();
+void withEnvironment(bool offline, std::function<void()> start) {
+    SharedEnvironment &shared = sharedEnvironment(offline);
     if (shared.environment != nullptr || !shared.failure.empty()) {
         start();
         return;
@@ -455,7 +632,7 @@ void withEnvironment(std::function<void()> start) {
     shared.waiting.push_back(std::move(start));
     if (!shared.creating) {
         shared.creating = true;
-        createEnvironment();
+        createEnvironment(offline);
     }
 }
 
@@ -470,16 +647,9 @@ void startFailed(std::shared_ptr<WebViewData> const &held, std::string const &wh
     notify(held);
 }
 
-} // namespace
-
-} // namespace actionui_winui
-
-using namespace actionui_winui;
-
-extern "C" {
-
-ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool privateData) {
-    return guardedObject("web view create", [restricted, privateData]() -> ActionUIWinUIObject * {
+// A new web view. `offline`: one that shows a file, whose page's folder and policy are `folder` and `policy`.
+ActionUIWinUIObject *createWebView(bool restricted, bool privateData, bool offline, std::wstring folder, std::wstring policy) {
+    return guardedObject("web view create", [&]() -> ActionUIWinUIObject * {
         if (!loadWebViewCoreByPath()) {
             fail("web view create", "Microsoft.Web.WebView2.Core.dll is not beside ActionUIWinUIShim.dll or the program");
             return nullptr;
@@ -489,6 +659,9 @@ ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool
         data->view = winrt::make_weak(view);
         // Less-trusted content's pages: limited before the first navigation (restrictPage).
         data->restricted = restricted;
+        data->offline = offline;
+        data->folder = std::move(folder);
+        data->policy = std::move(policy);
         webViews()[identity(view)] = data;
         // The handlers hold the data; the data holds the view weakly.
         view.CoreWebView2Initialized([data](muxc::WebView2 const &sender, muxc::CoreWebView2InitializedEventArgs const &args) {
@@ -501,19 +674,19 @@ ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool
             webcore::CoreWebView2 core = sender.CoreWebView2();
             data->core = core;
             // Before the steps that waited (the first navigation among them).
-            if (data->restricted || data->withoutScripts) {
+            if (data->restricted || data->offline) {
                 try {
-                    if (data->withoutScripts) {
-                        core.Settings().IsScriptEnabled(false);
+                    if (data->offline) {
+                        answerFromFolder(core, *data);
                     }
                     if (data->restricted) {
                         restrictPage(data);
                     }
                 } catch (winrt::hresult_error const &error) {
                     // An unrestricted page is no page at all: the start is reported as failed.
-                    data->failure = "the less-trusted page's limits could not be set: " + winrt::to_string(error.message());
+                    data->failure = "the page's limits could not be set: " + winrt::to_string(error.message());
                     data->core = nullptr;
-                    fail("web view create", "the less-trusted page's limits could not be set");
+                    fail("web view create", "the page's limits could not be set");
                     notify(data);
                     return;
                 }
@@ -526,7 +699,7 @@ ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool
             // of another scheme to the app registered for it, open new windows of its own and save files
             // into the user's Downloads.
             core.NavigationStarting([weak](auto &&, webcore::CoreWebView2NavigationStartingEventArgs const &args) {
-                if (!decides(weak, args.Uri(), ActionUIWinUIWebViewNavigationPage)) {
+                if (!decides(weak, args.Uri(), ActionUIWinUIWebViewNavigationPage, isClick(weak, args.IsUserInitiated()))) {
                     args.Cancel(true);
                     // The html's own navigation to its base, refused: its answer is not given later
                     // to another request for that address.
@@ -547,24 +720,24 @@ ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool
                 }
             });
             core.FrameNavigationStarting([weak](auto &&, webcore::CoreWebView2NavigationStartingEventArgs const &args) {
-                if (!decides(weak, args.Uri(), ActionUIWinUIWebViewNavigationFrame)) {
+                if (!decides(weak, args.Uri(), ActionUIWinUIWebViewNavigationFrame, args.IsUserInitiated())) {
                     args.Cancel(true);
                 }
             });
             core.LaunchingExternalUriScheme([weak](auto &&, webcore::CoreWebView2LaunchingExternalUriSchemeEventArgs const &args) {
-                if (!decides(weak, args.Uri(), ActionUIWinUIWebViewNavigationExternalScheme)) {
+                if (!decides(weak, args.Uri(), ActionUIWinUIWebViewNavigationExternalScheme, args.IsUserInitiated())) {
                     args.Cancel(true);
                 }
             });
             core.NewWindowRequested([weak](auto &&, webcore::CoreWebView2NewWindowRequestedEventArgs const &args) {
                 // Handled with no NewWindow: nothing opens or loads (window.open gets a window object that
                 // stays empty).
-                if (!decides(weak, args.Uri(), ActionUIWinUIWebViewNavigationNewWindow)) {
+                if (!decides(weak, args.Uri(), ActionUIWinUIWebViewNavigationNewWindow, isClick(weak, args.IsUserInitiated()))) {
                     args.Handled(true);
                 }
             });
             core.DownloadStarting([weak](auto &&, webcore::CoreWebView2DownloadStartingEventArgs const &args) {
-                if (!decides(weak, args.DownloadOperation().Uri(), ActionUIWinUIWebViewNavigationDownload)) {
+                if (!decides(weak, args.DownloadOperation().Uri(), ActionUIWinUIWebViewNavigationDownload, false)) {
                     args.Cancel(true);
                 }
             });
@@ -626,7 +799,7 @@ ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool
         // (WebViewData::pending). Its own end is watched too: a start that fails may not raise
         // CoreWebView2Initialized.
         std::weak_ptr<WebViewData> weak = data;
-        withEnvironment([weak, privateData]() {
+        withEnvironment(offline, [weak, privateData, offline]() {
             std::shared_ptr<WebViewData> held = weak.lock();
             if (held == nullptr) {
                 return;
@@ -635,7 +808,7 @@ ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool
             if (started == nullptr) {
                 return;
             }
-            SharedEnvironment &shared = sharedEnvironment();
+            SharedEnvironment &shared = sharedEnvironment(offline);
             if (shared.environment == nullptr) {
                 fail("web view create", "the WebView2 environment could not be made");
                 startFailed(held, shared.failure);
@@ -675,15 +848,20 @@ ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool
     });
 }
 
-bool actionUIWinUIWebViewDisableScripts(ActionUIWinUIObject *webView) {
-    return guarded("web view disable scripts", [&]() {
-        std::shared_ptr<WebViewData> data = dataOf(webView);
-        data->withoutScripts = true;
-        if (data->core != nullptr) {
-            data->core.Settings().IsScriptEnabled(false);
-        }
-        return true;
-    });
+} // namespace
+
+} // namespace actionui_winui
+
+using namespace actionui_winui;
+
+extern "C" {
+
+ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool privateData) {
+    return createWebView(restricted, privateData, false, std::wstring(), std::wstring());
+}
+
+ActionUIWinUIObject *actionUIWinUIWebViewCreateForFile(bool restricted, const char *folder, const char *policy) {
+    return createWebView(restricted, true, true, std::wstring(toHString(folder)), std::wstring(toHString(policy)));
 }
 
 bool actionUIWinUIWebViewSetUserAgent(ActionUIWinUIObject *webView, const char *userAgent) {

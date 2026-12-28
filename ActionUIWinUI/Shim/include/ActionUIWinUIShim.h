@@ -2064,9 +2064,13 @@ typedef struct ActionUIWinUIWebViewState {
 // and storage are shared with no other web view and never written to disk.
 // NULL on failure.
 ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIWebViewCreateWithOptions(bool restricted, bool privateData);
-// The web view's pages run no scripts of their own, for good. Before the first navigation: a page already shown keeps
-// running its own.
-ACTIONUI_WINUI_API bool actionUIWinUIWebViewDisableScripts(ActionUIWinUIObject *webView);
+// A new web view for one file that can come from anywhere: a private one (`privateData` above) that reaches no server at
+// all. Its browser is another one than that of the other web views, with its network turned off, and it keeps its data in a
+// folder of its own, whose name is that of theirs with "-offline" at the end.
+// `folder`: a page's folder. Its files, and those in the folders in it, are at https://actionui-file.invalid/, and nothing
+// else is there, also when a link leads out of the folder; each comes with the header Content-Security-Policy: `policy`. NULL
+// for a file that is shown at its file: address (a PDF).
+ACTIONUI_WINUI_API ActionUIWinUIObject *actionUIWinUIWebViewCreateForFile(bool restricted, const char *folder, const char *policy);
 ACTIONUI_WINUI_API bool actionUIWinUIWebViewSetUserAgent(ActionUIWinUIObject *webView, const char *userAgent);
 // Runs `source` (JavaScript) in every document from then on: as it is created, before its own scripts,
 // or when it has been parsed (`atDocumentEnd`, its DOMContentLoaded, as the browser runs a page's own
@@ -2114,7 +2118,10 @@ typedef enum ActionUIWinUIWebViewNavigationKind {
 
 // Decides whether the web view goes to `url` (UTF-8) for `kind`, synchronously on the UI thread: true
 // lets it, false refuses it (the navigation is canceled, the address not opened, the window not made).
-typedef bool (*ActionUIWinUIWebViewNavigationDecider)(void *context, const char *url, ActionUIWinUIWebViewNavigationKind kind);
+// `isUserInitiated`: the user clicked something in the page for it (always false for a download, which does not say). For a
+// link in a PDF that a web view for one file shows, which does not say either: the web view has the focus.
+typedef bool (*ActionUIWinUIWebViewNavigationDecider)(void *context, const char *url, ActionUIWinUIWebViewNavigationKind kind,
+                                                      bool isUserInitiated);
 
 // `decide` is asked about each navigation, frame navigation, external scheme, new window and download of the web
 // view, also those it was told to make (one decider per web view: a new one replaces it; without one,
