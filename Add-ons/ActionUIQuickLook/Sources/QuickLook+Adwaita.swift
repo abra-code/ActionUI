@@ -272,7 +272,7 @@ final class QuickLookView {
         DesktopPreviewer.show(file) { [weak self] reason in
             ActionUIModel.shared.logger.log("QuickLook: the desktop's previewer did not show \(file): \(reason)", .warning)
             guard let self, self.file == file, gtk_widget_get_visible(self.previewerButton) != 0 else { return }
-            self.showNote("The desktop's previewer cannot show this file. For an Office document it needs LibreOffice.")
+            self.showNote("The desktop's previewer cannot show this file. For an Office or RTF document it needs LibreOffice.")
         }
     }
 

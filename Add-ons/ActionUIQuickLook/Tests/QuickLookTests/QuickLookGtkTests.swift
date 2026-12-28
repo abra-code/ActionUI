@@ -75,6 +75,7 @@ final class QuickLookGtkTests: XCTestCase {
         XCTAssertEqual(type(try file("a.txt", "x")), "TextEditor")
         XCTAssertEqual(type(try file("a.bin", [0, 1, 2])), nil)
         XCTAssertEqual(type(folder.path), nil)
+        XCTAssertEqual(type(try file("a.RTF", "{\\rtf1 x}")), nil, "its text is only its source")
         let markdown = try file("a.md", "# A")
         XCTAssertEqual(type(markdown), "ScrollView")
         XCTAssertEqual(type(markdown, showsMarkdown: false), "TextEditor", "without the add-on that draws it")

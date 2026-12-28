@@ -72,16 +72,16 @@ They have no Quick Look that a program can put in its window, so the element sho
 | CSV, TSV | `Table` |
 | Other text | `TextEditor`, read-only |
 
-Any other file, an Office document too, has its icon, name, kind and size, and a button that opens it in its own app.
+Any other file, an Office or RTF document too, has its icon, name, kind and size, and a button that opens it in its own app.
 Without WebKitGTK, a page or a PDF is such a file too, and the element names the missing package. `FilePreviews` (below)
 decides by the type and the content of the file. "showsChrome" shows a header with the name and "Open"; "previewStyle" is
 ignored.
 
 On Linux such a file has a second button, "Preview", when Sushi, GNOME's previewer, is installed (Files starts it for the space
-bar; package `gnome-sushi`). It shows the file in Sushi's own window. That brings previews of fonts, of Office documents when
-LibreOffice is installed too, and of the types that the user's own Sushi viewers know. A web page never has the button, as Sushi
-gives a page the network. For the other types the rules of Sushi and LibreOffice apply in that window, not those below. When
-Sushi ends without showing the file, the element says so.
+bar; package `gnome-sushi`). It shows the file in Sushi's own window. That brings previews of fonts, of Office and RTF documents
+when LibreOffice is installed too, and of the types that the user's own Sushi viewers know. A web page never has the button,
+as Sushi gives a page the network. For the other types the rules of Sushi and LibreOffice apply in that window, not those
+below. When Sushi ends without showing the file, the element says so.
 
 - The pictures of a Markdown file from the web wait for a click, so a preview tells no server that the file was opened.
 - An HTML file runs its scripts, as many pages are drawn by them, but the page is kept apart: it reaches no network, and it has
