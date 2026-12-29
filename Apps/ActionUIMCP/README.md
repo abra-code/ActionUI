@@ -138,9 +138,17 @@ The machine needs Windows 11 (x64 or Arm64) and the Windows App SDK runtime 2.7;
 claude mcp add --scope user actionui -- "$env:LOCALAPPDATA\Programs\ActionUI MCP\bin\actionui-mcp.exe"
 ```
 
-To update, quit the clients that use the server and close its kept windows (Windows does not let a running program's files be replaced; the installer says which programs run), then run the new version's `Install.cmd`: it updates the installation in place, at the same path. The programs are not code-signed: `ActionUIWinUI/README.md` (Unsigned programs: what to expect) tells what Windows does about that, and how Smart App Control, when it is on, blocks them.
+To update, quit the clients that use the server and close its kept windows (Windows does not let a running program's files be replaced; the installer says which programs run), then run the new version's `Install.cmd`: it updates the installation in place, at the same path.
 
-The client setup below is the same on Windows with that path.
+The programs are not code-signed, so Windows may warn about them or stop them:
+
+- "Windows protected your PC": click More info, then Run anyway. "The publisher could not be verified": click Run. To avoid both, unblock the zip before you extract it (right-click it, Properties, check Unblock, OK).
+- Smart App Control blocked it: Windows has no exception for a single program. The server runs only with Smart App Control off, for the whole PC. That lowers the PC's protection, so decide whether it is worth it for you.
+- "Running scripts is disabled on this system": a `.ps1` file was started by itself. Double-click `Install.cmd` instead.
+
+`ActionUIWinUI/README.md` (Unsigned programs: what to expect) tells more.
+
+The client setup below is the same on Windows, with the server's path in the command above.
 
 ## Build
 
