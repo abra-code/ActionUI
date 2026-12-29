@@ -452,9 +452,10 @@ func checkChatToolCalls(_ checks: ViewChecks) async {
     }
     checks.check(!card.isOpen && card.detailObjects.isEmpty, "it is folded")
     checks.check(disclosure.title == "Edit the notes, Running", "its name has the state: \(disclosure.title)")
-    await checks.pause(200)
-    let (line, folded) = (actionUIWinUIElementLayoutFrame(disclosure.button.pointer), actionUIWinUIElementLayoutFrame(card.object.pointer))
-    checks.check(line.width > folded.width - 24, "the line is as wide as the card: \(line.width), \(folded.width)")
+    await checks.wait("the line is as wide as the card") {
+        let width = actionUIWinUIElementLayoutFrame(disclosure.button.pointer).width
+        return width > 0 && width > actionUIWinUIElementLayoutFrame(card.object.pointer).width - 24
+    }
 
     checks.check(actionUIWinUIAutomationInvoke(disclosure.button.pointer), "it is clicked")
     await checks.wait("three parts show") { card.detailObjects.count == 3 }
