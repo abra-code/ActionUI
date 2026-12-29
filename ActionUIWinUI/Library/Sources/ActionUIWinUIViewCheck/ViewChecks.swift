@@ -60,18 +60,24 @@ final class ViewChecks {
         }
     }
 
-    /// Waits until `condition` holds, for ten seconds at most, and checks that it did.
+    /// Waits until `condition` holds, for ten seconds at most, and checks that it did. It has to come true without help. Then the
+    /// window's content is laid out, for what is read next.
     func wait(_ what: String, line: Int = #line, until condition: @MainActor () -> Bool) async {
         for _ in 0..<500 where !condition() {
             await sleep(20)
         }
         check(condition(), what, line: line)
+        layOut()
     }
 
-    /// Waits, and then has the window's content laid out: a slow machine may not have drawn a frame meanwhile, and a view added
-    /// just before has no size until then.
+    /// Waits, and then has the window's content laid out.
     func pause(_ milliseconds: Int) async {
         await sleep(milliseconds)
+        layOut()
+    }
+
+    /// A slow machine may not have drawn a frame since a view was added, and the view has no size until then.
+    private func layOut() {
         if let content {
             _ = actionUIWinUIElementUpdateLayout(content.pointer)
         }

@@ -214,8 +214,9 @@ func checkChatUnfolding(_ checks: ViewChecks) async {
     await checks.wait("the end shows") { transcript.rows.count == items.count && transcript.isAtEnd }
     guard let row = transcript.rows.first(where: { $0.item.id == "t" }), let thought = row.thoughtCard else { return }
     checks.check(actionUIWinUIAutomationInvoke(thought.disclosure.button.pointer), "the thought is clicked")
+    await checks.wait("its beginning goes to the top") { abs(transcript.top(row) - 12) < 1 }
     await checks.pause(400)
-    checks.check(abs(transcript.top(row) - 12) < 1, "its beginning is at the top: \(transcript.top(row))")
+    checks.check(abs(transcript.top(row) - 12) < 1, "and stays there: \(transcript.top(row))")
     checks.check(!transcript.isFollowing, "and the end is not followed")
     await checks.render(view.object, "chat-unfolded")
 
@@ -492,8 +493,9 @@ func checkChatToolCalls(_ checks: ViewChecks) async {
     show(call(.completed, output: long, title: long))
     card.disclosure?.isOpen = false
     checks.check(actionUIWinUIAutomationInvoke(card.disclosure?.button.pointer), "a long output is unfolded")
+    await checks.wait("its beginning goes to the top") { abs(transcript.top(row) - 12) < 1 }
     await checks.pause(400)
-    checks.check(abs(transcript.top(row) - 12) < 1, "its beginning is at the top: \(transcript.top(row))")
+    checks.check(abs(transcript.top(row) - 12) < 1, "and stays there: \(transcript.top(row))")
     await checks.render(view.object, "chat-tool-long")
     show(call(.completed, title: long))
     card.setRequest(.init(isAtLength: true, isWaiting: false))
