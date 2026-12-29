@@ -81,11 +81,7 @@ private func preview(_ path: String) -> FilePreview? {
     let dir = try folder()
     defer { try? FileManager.default.removeItem(at: dir) }
     let path = try write("{\\rtf1 text}", "note.rtf", in: dir)
-    #if os(Linux) || os(Windows)
-    #expect(preview(path) == .text("{\\rtf1 text}"))
-    #else
     #expect(preview(path) == .other(.drawnBySystem))
-    #endif
 }
 
 @Test func aPDFBeginsLikeOne() throws {

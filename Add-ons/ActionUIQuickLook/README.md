@@ -98,6 +98,9 @@ the one with a window needs a graphical session. On Windows `Scripts/ci-windows.
 On Windows a file that would run when opened (a program, a script, an installer, a shortcut) has no "Open" button. Windows
 has no complete list of such types, so a type that a program installed by the user runs can be missing.
 
+A host that shows files which others name, an agent for example, can leave "Open" out on macOS, Linux and Windows: it sets
+`ActionUIQuickLook.offersOpen = false` before its first window. `actionui-mcp` does.
+
 ## FilePreviews: how a file is shown
 
 The package has a second product, `FilePreviews`: plain Swift without ActionUI, for macOS, Linux and Windows. It says what a

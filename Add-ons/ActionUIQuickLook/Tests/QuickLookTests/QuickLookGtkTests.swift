@@ -142,6 +142,7 @@ final class QuickLookGtkTests: XCTestCase {
         let text = try file("text.txt", "hello")
         let table = try file("table.csv", "x,y\n1,2\n")
         let binary = try file("data.bin", [0, 1, 2, 3])
+        let another = try file("other.bin", [0, 1, 2])
         let pdf = try file("report.pdf", "%PDF-1.4")
         // A page by its content, and too large for the text view.
         let page = try file("page.data", "<!DOCTYPE html><html>" + String(repeating: " ", count: FilePreview.maxTextBytes))
@@ -168,6 +169,7 @@ final class QuickLookGtkTests: XCTestCase {
             QuickLookView.open = open
             (DesktopPreviewer.isInstalled, DesktopPreviewer.show) = (isInstalled, showInPreviewer)
             QuickLook.webViewNeeds = webViewNeeds
+            ActionUIQuickLook.offersOpen = true
         }
         func show(_ value: String) {
             ActionUIModel.shared.setElementValue(windowUUID: windowUUID, viewID: 1, value: value)
@@ -232,7 +234,21 @@ final class QuickLookGtkTests: XCTestCase {
             },
             { [self] in
                 XCTAssertFalse(isVisible(view?.previewerButton), "a desktop without the previewer")
+                XCTAssertTrue(isVisible(view?.headerButton))
                 hasPreviewer = true
+                ActionUIQuickLook.offersOpen = false
+                show(another)
+            },
+            { [self] in
+                XCTAssertEqual(self.text(view?.name), "other.bin")
+                XCTAssertFalse(isVisible(view?.headerButton) || isVisible(view?.button), "the host offers no opening")
+                XCTAssertTrue(isVisible(view?.previewerButton), "it still shows the file")
+                ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "showsChrome", value: false)
+            },
+            { [self] in
+                XCTAssertFalse(isVisible(view?.button), "without the header too")
+                ActionUIModel.shared.setElementProperty(windowUUID: windowUUID, viewID: 1, propertyName: "showsChrome", value: true)
+                ActionUIQuickLook.offersOpen = true
                 show(pdf)
             },
             { [self] in
@@ -258,7 +274,7 @@ final class QuickLookGtkTests: XCTestCase {
                 XCTAssertFalse(isVisible(view?.information))
                 XCTAssertEqual(self.text(view?.title), "text.txt")
                 XCTAssertTrue(isVisible(view?.headerButton))
-                XCTAssertEqual(fired, 9)
+                XCTAssertEqual(fired, 10)
             },
         ]
 

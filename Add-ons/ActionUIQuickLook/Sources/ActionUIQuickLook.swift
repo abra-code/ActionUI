@@ -27,6 +27,12 @@ public enum ActionUIQuickLook {
     public static func register() {
         ActionUIRegistry.shared.register(QuickLook.self)   // JSON token: "QuickLook"
     }
+
+    /// Whether the element offers to open its file in the user's app for it: its "Open" button, on macOS, Linux and Windows.
+    /// A host that shows files which others name (an agent, a server) can turn it off, before its first window: opening a
+    /// file can do more than showing it. The previews stay, in the system's previewer too.
+    @MainActor
+    public static var offersOpen = true
 }
 
 /// Plain C entry point so any host adapter - C, C++, Objective-C, or Objective-C++ (e.g. OMC's

@@ -201,7 +201,7 @@ final class QuickLookView {
     /// file's information shows: its icon, name, kind and `size`.
     func show(name: String?, file: String?, hasContent: Bool, size: Int?) {
         self.file = file
-        layout.opens = file.map { !actionUIWinUIFileIsProgram($0) } ?? false
+        layout.opens = ActionUIQuickLook.offersOpen && file.map { !actionUIWinUIFileIsProgram($0) } ?? false
         layout.showsDetail = file != nil
         layout.showsContent = hasContent
         layout.showsInformation = !hasContent && name != nil
@@ -250,7 +250,7 @@ final class QuickLookLayout {
     var showsContent = false
     var showsInformation = false
     var showsDetail = false
-    /// Whether the buttons are there: not for a program, which nothing in a preview may start.
+    /// Whether the buttons are there: not for a program, which nothing in a preview may start, or when the host offers none.
     var opens = false
     /// The side of the icon's square; 0 without one.
     var iconSize = 0.0

@@ -248,10 +248,12 @@ struct QuickLookMacView: View {
                     Image(systemName: "square.and.arrow.up").imageScale(.medium)
                 }
                 .help("Share")
-                Button { NSWorkspace.shared.open(url) } label: {
-                    Image(systemName: "arrow.up.forward").imageScale(.medium)
+                if ActionUIQuickLook.offersOpen {
+                    Button { NSWorkspace.shared.open(url) } label: {
+                        Image(systemName: "arrow.up.forward").imageScale(.medium)
+                    }
+                    .help("Open in default app")
                 }
-                .help("Open in default app")
             }
         }
         .padding(.horizontal, 10)

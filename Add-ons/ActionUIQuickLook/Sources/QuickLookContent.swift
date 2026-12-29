@@ -19,12 +19,7 @@ struct QuickLookContent {
 
     /// What a preview of the file at `path` shows; nil when there is no file.
     static func preview(_ path: String) -> FilePreview? {
-        let preview = FilePreview(path: path, maxTableRows: maxTableRows)
-        // An RTF file is text, but that text is only the source of the document.
-        if case .text = preview, URL(fileURLWithPath: path).pathExtension.lowercased() == "rtf" {
-            return .other(.drawnBySystem)
-        }
-        return preview
+        FilePreview(path: path, maxTableRows: maxTableRows)
     }
 
     /// Whether a WebView shows such a file.

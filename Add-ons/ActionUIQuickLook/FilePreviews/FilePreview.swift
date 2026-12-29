@@ -34,7 +34,7 @@ public enum FilePreview: Equatable, Sendable {
         /// Text of more than this many bytes.
         case tooLarge(limit: Int)
         case notText
-        /// The system draws what the file describes, and its text is only the source of that.
+        /// The file's text is only the source of what it describes, which the system or the user's app for it draws.
         case drawnBySystem
     }
 
@@ -52,7 +52,8 @@ public enum FilePreview: Equatable, Sendable {
     #if os(Linux) || os(Windows)
     static let mediaExtensions: Set<String> = ["mp4", "m4v", "mov", "mp3", "m4a", "wav", "aac", "aiff", "aif", "flac",
                                                "webm", "mkv", "ogg", "oga", "ogv", "opus"]
-    static let extensionsDrawnBySystem: Set<String> = []
+    /// An RTF file is text, but that text is only the source of the document.
+    static let extensionsDrawnBySystem: Set<String> = ["rtf"]
     #else
     static let mediaExtensions: Set<String> = ["mp4", "m4v", "mov", "mp3", "m4a", "wav", "aac", "aiff", "aif", "caf", "flac"]
     /// What Quick Look draws as formatted text, a saved page or a document.

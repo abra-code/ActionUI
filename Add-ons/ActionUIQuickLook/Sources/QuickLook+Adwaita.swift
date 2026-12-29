@@ -159,8 +159,9 @@ final class QuickLookView {
 
     /// What was applied last.
     var source: String?
-    /// The file that "Open" opens.
+    /// The file that the buttons open and show.
     private var file: String?
+    private var opens: Bool { file != nil && ActionUIQuickLook.offersOpen }
     private var headerIsShown = false
 
     /// Opens a file in the app that the user has for it. Tests replace it.
@@ -281,11 +282,11 @@ final class QuickLookView {
         gtk_widget_set_visible(previewerButton, offers ? 1 : 0)
     }
 
-    /// The header's name, and the file that both buttons open.
+    /// The header's name, and the file for the buttons.
     func showName(_ name: String?, opens file: String?) {
         self.file = file
         gtk_label_set_text(OpaquePointer(title), name ?? "No file")
-        gtk_widget_set_visible(headerButton, file == nil ? 0 : 1)
+        gtk_widget_set_visible(headerButton, opens ? 1 : 0)
         showButton()
     }
 
@@ -298,7 +299,7 @@ final class QuickLookView {
     }
 
     private func showButton() {
-        gtk_widget_set_visible(button, file != nil && !headerIsShown ? 1 : 0)
+        gtk_widget_set_visible(button, opens && !headerIsShown ? 1 : 0)
     }
 
     func showsContent(_ shows: Bool) {
