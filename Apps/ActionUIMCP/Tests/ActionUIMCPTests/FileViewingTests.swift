@@ -102,20 +102,25 @@ private func view(_ path: String) throws -> FileViewing {
     #expect(((movie.root["properties"] as? [String: Any])?["url"] as? String)?.hasPrefix("file://") == true)
 }
 
-@Test func whatIsNotTextGoesToQuickLookOnMacOSAndIsRefusedOnLinux() throws {
+/// What `show` says of a file that ActionUI has no view for.
+#if os(Linux) || os(Windows)
+private let otherFile = FileView.information
+#else
+private let otherFile = FileView.quickLook
+#endif
+
+@Test func whatIsNotTextGoesToQuickLook() throws {
     let dir = try folder()
     defer { try? FileManager.default.removeItem(at: dir) }
     let binary = try write([0x00, 0x01, 0x02, 0xFF], "data.bin", in: dir)
     let latin1 = try write([0x63, 0x61, 0x66, 0xE9], "cafe.txt", in: dir)
-    #if os(Linux)
-    #expect(throws: (any Error).self) { try view(binary) }
-    #expect(throws: (any Error).self) { try view(latin1) }
-    #else
-    #expect(try view(binary).view == .quickLook, "a NUL byte")
-    #expect(try view(latin1).view == .quickLook, "not UTF-8")
-    #expect(try view(write("{\\rtf1 text}", "note.rtf", in: dir)).view == .quickLook, "RTF is drawn formatted")
-    #expect(try view(write([0x25, 0x50, 0x44, 0x46], "doc.pdf", in: dir)).view == .quickLook)
-    #endif
+    let shown = try view(binary)
+    #expect(shown.view == otherFile, "a NUL byte")
+    #expect(shown.root["type"] as? String == "QuickLook")
+    #expect((shown.root["properties"] as? [String: Any])?["filePath"] as? String == binary)
+    #expect(try view(latin1).view == otherFile, "not UTF-8")
+    #expect(try view(write("{\\rtf1 text}", "note.rtf", in: dir)).view == otherFile, "RTF is not shown as its source")
+    #expect(try view(write("%PDF-1.4", "doc.pdf", in: dir)).view == .quickLook)
 }
 
 @Test func htmlAndSVGAreShownAsAWebPageOfTheFile() throws {
@@ -128,6 +133,21 @@ private func view(_ path: String) throws -> FileViewing {
         #expect(shown.root["type"] as? String == "WebView")
         #expect((shown.root["properties"] as? [String: Any])?["url"] as? String == URL(fileURLWithPath: path).absoluteString)
     }
+}
+
+@Test func kindPDFShowsAPDFFile() throws {
+    let dir = try folder()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    func show(_ path: String) throws -> ViewerSpec {
+        try ViewerSpec(arguments: ["title": "T", "kind": "pdf", "path": .string(path)])
+    }
+    _ = try show(write("%PDF-1.4", "doc.pdf", in: dir))
+    #if os(Linux) || os(Windows)
+    let page = try write("<p>page</p>", "page.pdf", in: dir)
+    #expect(throws: (any Error).self, "only by its name") { try show(page) }
+    let unnamed = try write("%PDF-1.4", "unnamed", in: dir)
+    #expect(throws: (any Error).self, "only by its content") { try show(unnamed) }
+    #endif
 }
 
 private func address(_ shown: FileViewing) -> String? {
@@ -172,11 +192,7 @@ private func address(_ shown: FileViewing) -> String? {
     let markdown = try write(String(repeating: "x", count: FilePreview.maxMarkdownBytes + 1), "big.md", in: dir)
     #expect(try view(markdown).view == .text, "not laid out as Markdown, still shown")
     let text = try write(String(repeating: "x", count: FilePreview.maxTextBytes + 1), "huge.md", in: dir)
-    #if os(Linux)
-    #expect(throws: (any Error).self) { try view(text) }
-    #else
-    #expect(try view(text).view == .quickLook)
-    #endif
+    #expect(try view(text).view == otherFile)
 }
 
 @Test func onlyARegularFileIsShown() throws {

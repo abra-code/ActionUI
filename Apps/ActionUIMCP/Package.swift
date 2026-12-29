@@ -4,8 +4,8 @@
 // ActionUI windows on the user's screen: blocking dialogs that return what the user entered, and
 // non-blocking viewer windows.
 //
-// One package for both platforms: linuxPackage below is the same server on GTK, without the add-ons
-// that have no Linux renderer.
+// One package for every platform: linuxPackage and windowsPackage below are the same server on GTK and
+// on WinUI, with the same add-ons.
 //
 // Two targets:
 // - MCPStdio: the protocol layer (JSON-RPC 2.0 over newline-delimited stdio, tools only). One file,
@@ -151,7 +151,7 @@ Package(
         .package(path: "../.."),
         .package(path: "../../Add-ons/ActionUICachedImage"),
         .package(path: "../../Add-ons/ActionUIDiff"),
-        .package(path: "../../Add-ons/ActionUIQuickLook"),   // FilePreviews only
+        .package(path: "../../Add-ons/ActionUIQuickLook"),
         .package(path: "../../Add-ons/ActionUIRichText"),
         // The diff behind the Diff element, for saving a diff (ShowSaving.swift).
         // 0.5.0 is the version every ActionUI package pins. It adds the Android and web views; the Swift code is that of 0.3.2.
@@ -174,6 +174,7 @@ Package(
                 .product(name: "ActionUIVerifier", package: "ActionUI"),
                 .product(name: "ActionUICachedImage", package: "ActionUICachedImage"),
                 .product(name: "ActionUIDiff", package: "ActionUIDiff"),
+                .product(name: "ActionUIQuickLook", package: "ActionUIQuickLook"),
                 .product(name: "ActionUIRichText", package: "ActionUIRichText"),
                 .product(name: "FilePreviews", package: "ActionUIQuickLook"),
                 .product(name: "DiffView", package: "DiffView"),
@@ -209,7 +210,7 @@ Package(
         .package(path: "../.."),
         .package(path: "../../Add-ons/ActionUICachedImage"),
         .package(path: "../../Add-ons/ActionUIDiff"),
-        .package(path: "../../Add-ons/ActionUIQuickLook"),   // FilePreviews only
+        .package(path: "../../Add-ons/ActionUIQuickLook"),
         .package(path: "../../Add-ons/ActionUIRichText"),
         // The diff behind the Diff element, for saving a diff (ShowSaving.swift).
         // 0.5.0 is the version every ActionUI package pins. It adds the Android and web views; the Swift code is that of 0.3.2.
@@ -230,6 +231,7 @@ Package(
                 .product(name: "ActionUIVerifier", package: "ActionUI"),
                 .product(name: "ActionUICachedImage", package: "ActionUICachedImage"),
                 .product(name: "ActionUIDiff", package: "ActionUIDiff"),
+                .product(name: "ActionUIQuickLook", package: "ActionUIQuickLook"),
                 .product(name: "ActionUIRichText", package: "ActionUIRichText"),
                 .product(name: "FilePreviews", package: "ActionUIQuickLook"),
                 .product(name: "DiffView", package: "DiffView"),

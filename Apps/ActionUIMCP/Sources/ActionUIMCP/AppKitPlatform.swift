@@ -52,6 +52,8 @@ final class AppKitPlatform: NSObject, NSWindowDelegate, WindowPlatform {
 
     static func registerAddOns() {
         ActionUIQuickLook.register()
+        // A window that an agent asked for shows a file, but does not open it in an app.
+        ActionUIQuickLook.offersOpen = false
         ActionUIDiff.register()
         ActionUICachedImage.register()
         ActionUIRichText.register()

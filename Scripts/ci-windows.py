@@ -2878,7 +2878,7 @@ def check_mcp(shim_out, results, summary, env):
 
 # The add-ons the Windows server links (Apps/ActionUIMCP/Package.swift, windowsPackage): their schemas and pages go
 # in, and the licenses of the packages they link.
-MCP_ADD_ONS = ["ActionUICachedImage", "ActionUIDiff", "ActionUIRichText"]
+MCP_ADD_ONS = ["ActionUICachedImage", "ActionUIDiff", "ActionUIQuickLook", "ActionUIRichText"]
 MCP_LINKED_PACKAGES = ["RichText", "AsyncImageCache", "DiffView"]
 # What the demo, the viewer and ActionUI.dll link, which have every add-on that works on Windows.
 ADD_ON_LINKED_PACKAGES = MCP_LINKED_PACKAGES + ["ChatView"]
@@ -2907,7 +2907,7 @@ def check_packaged_mcp(server, results, summary):
     it what needs the package's layout: validate_ui with the core schemas (a property typo is found) and an add-on's
     (Diff is known), an add-on's element page, and a screenshot of ActionUI JSON it renders without showing it (the
     shim, the Windows App Runtime and the Swift runtime from the package). The server falls back to the schemas and
-    pages of the checkout it was built from, which is on this machine, so validate_ui of QuickLook (an add-on this
+    pages of the checkout it was built from, which is on this machine, so validate_ui of Chat (an add-on this
     server does not have) must find no schema: then the schemas are the package's. The pages cannot be told apart
     from the checkout's: the check shows that they are served, and make_mcp_package put them where the server looks
     (share/actionui/docs/<Name>). True when each answered as expected."""
@@ -2930,7 +2930,7 @@ def check_packaged_mcp(server, results, summary):
             "name": "screenshot", "arguments": {"ui": {"type": "Text", "properties": {"text": "Packaged"}},
                                                 "width": 200, "height": 60}}},
         {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {
-            "name": "validate_ui", "arguments": {"ui": {"type": "QuickLook", "properties": {}}}}}]
+            "name": "validate_ui", "arguments": {"ui": {"type": "Chat", "properties": {}}}}}]
     expected = {1, 2, 3, 4, 5}
     started = time.monotonic()
     answers = {}
@@ -2995,15 +2995,15 @@ def check_packaged_mcp(server, results, summary):
     add_on = (answers.get(2) or {}).get("result", {}).get("structuredContent") or {}
     page = (answers.get(3) or {}).get("result", {}).get("contents") or []
     shot = (answers.get(4) or {}).get("result", {}).get("content") or []
-    quick_look = (answers.get(5) or {}).get("result", {}).get("structuredContent") or {}
+    chat = (answers.get(5) or {}).get("result", {}).get("structuredContent") or {}
     checks = [("the core schemas find a property typo", any("possible typo" in w for w in typo.get("warnings", []))),
               ("the add-on schemas know Diff", add_on.get("ok") is True and add_on.get("warnings") == []),
               ("the add-on's element page is served", any(item.get("text") for item in page if isinstance(item, dict))),
               ("a screenshot of unshown ActionUI JSON is a PNG",
                any(isinstance(item, dict) and item.get("type") == "image" and item.get("mimeType") == "image/png"
                    and item.get("data") for item in shot)),
-              ("only the package's schemas are read (QuickLook has none)",
-               any("'QuickLook'" in e and "no schema found" in e for e in quick_look.get("errors", [])))]
+              ("only the package's schemas are read (Chat has none)",
+               any("'Chat'" in e and "no schema found" in e for e in chat.get("errors", [])))]
     for label, passed in checks:
         summary["findings"].append(f"MCP package, its server from its own folder: {label}: {'yes' if passed else 'NO'}")
     return status == 0 and all(passed for _, passed in checks)

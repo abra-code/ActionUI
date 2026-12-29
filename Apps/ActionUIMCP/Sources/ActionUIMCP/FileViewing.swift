@@ -7,7 +7,8 @@
 // FileViewing.swift - how show kind "file" shows a file: with ActionUI's own views when its type
 // allows (Markdown formatted, CSV and TSV as a table, images, audio and video, HTML and SVG as a web
 // page, a link file's address as that web page, any other UTF-8 text as monospaced text), else with
-// Quick Look on macOS. FilePreview decides, so it works the same on Linux, where Quick Look does not exist.
+// Quick Look. FilePreview decides, so it works the same on every system. Linux and Windows have no Quick Look: the
+// QuickLook element shows a PDF there, and of a file that ActionUI has no view for its icon, name, kind and size.
 
 #if canImport(FoundationEssentials)
 import FoundationEssentials
@@ -21,6 +22,8 @@ import MCPStdio
 enum FileView: String {
     case markdown, table, image, video, web, text
     case quickLook = "quicklook"
+    /// Linux and Windows: what is known about the file, whose content no view shows.
+    case information
 }
 
 struct FileViewing {
@@ -79,15 +82,18 @@ struct FileViewing {
                                                                                         "font": ["size": 12, "design": "monospaced"]]],
                                rows: nil)
         case .pdf:
-            throw MCPToolError("cannot show \(name): \(HostPlatform.systemName) has no previewer for PDF files")
-        case .other(let why):
+            return quickLook(path, as: .quickLook, fill: fill)
+        case .other:
             #if os(Linux) || os(Windows)
-            let reason = if case .tooLarge(let limit) = why { "it is larger than \(limit / 1024 / 1024) MB" } else { "it is not UTF-8 text" }
-            throw MCPToolError("cannot show \(name): \(reason), and \(HostPlatform.systemName) has no previewer for other files")
+            return quickLook(path, as: .information, fill: fill)
             #else
-            return FileViewing(view: .quickLook, root: ["type": "QuickLook", "properties": ["filePath": path, "frame": fill]], rows: nil)
+            return quickLook(path, as: .quickLook, fill: fill)
             #endif
         }
+    }
+
+    private static func quickLook(_ path: String, as view: FileView, fill: [String: Any]) -> FileViewing {
+        FileViewing(view: view, root: ["type": "QuickLook", "properties": ["filePath": path, "frame": fill]], rows: nil)
     }
 
     private static func web(_ address: String, fill: [String: Any]) -> FileViewing {

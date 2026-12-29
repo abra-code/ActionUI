@@ -54,7 +54,7 @@ if [ ! -d "$output" ]; then
 fi
 
 # The add-ons the Linux server links (Apps/ActionUIMCP/Package.swift, linuxPackage): their schemas and pages go in.
-addons="ActionUICachedImage ActionUIDiff ActionUIRichText"
+addons="ActionUICachedImage ActionUIDiff ActionUIQuickLook ActionUIRichText"
 
 # The version the server states ("actionui-mcp 0.8.1"), and the machine.
 stated="$("$server" --version 2>&1)"

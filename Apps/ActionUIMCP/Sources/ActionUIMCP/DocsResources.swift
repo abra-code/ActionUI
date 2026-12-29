@@ -146,6 +146,7 @@ enum DocsResources {
         ("ActionUI", "Documentation"),
         ("ActionUICachedImage", "Add-ons/ActionUICachedImage/Documentation"),
         ("ActionUIDiff", "Add-ons/ActionUIDiff/Documentation"),
+        ("ActionUIQuickLook", "Add-ons/ActionUIQuickLook/Documentation"),
         ("ActionUIRichText", "Add-ons/ActionUIRichText/Documentation"),
     ]
 

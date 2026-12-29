@@ -26,8 +26,10 @@ What the server needs:
 - Nothing else: the Swift runtime is linked into the server.
 - Loaded only when a window needs them; without one, that element shows a placeholder naming the
   package to install (Debian and Ubuntu names):
-      libwebkitgtk-6.0-4           web pages
+      libwebkitgtk-6.0-4           web pages and PDF files
       libshumate-1.0-1             maps
+- Optional: gnome-sushi, GNOME's previewer, for the "Preview" button of a file that the server
+  cannot draw, such as a font; with LibreOffice also for Office and RTF documents.
 - Without a graphical session (over SSH) the server still starts: validate_ui, actionui_docs and
   the resources work; the tools that show a window say there is no graphical session.
 

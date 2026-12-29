@@ -13,6 +13,7 @@ import FoundationEssentials
 #else
 import Foundation
 #endif
+import FilePreviews
 import MCPStdio
 
 // MARK: - Agent Markdown
@@ -355,16 +356,6 @@ struct DialogSpec {
 
 enum ContentKind: String, CaseIterable {
     case markdown, text, image, pdf, file, video, web, diff, table, chart
-
-    /// The kinds this system can show. Quick Look (pdf) has no renderer on Linux; file shows there
-    /// what ActionUI's own views can show (FileViewing).
-    static var available: [ContentKind] {
-        #if os(Linux) || os(Windows)
-        allCases.filter { $0 != .pdf }
-        #else
-        allCases
-        #endif
-    }
 }
 
 /// What the bar of a `show` window says: when the window was shown, and where its content
@@ -422,8 +413,8 @@ struct ViewerSpec {
         self.title = oneLine(title, limit: maxAgentTitleLength)
         guard !self.title.isEmpty else { throw MCPToolError("'title' must have something to show, not only spaces") }
         let kindName = arguments["kind"]?.string ?? ""
-        guard let kind = ContentKind(rawValue: kindName), ContentKind.available.contains(kind) else {
-            let known = ContentKind.available.map(\.rawValue).joined(separator: ", ")
+        guard let kind = ContentKind(rawValue: kindName) else {
+            let known = ContentKind.allCases.map(\.rawValue).joined(separator: ", ")
             throw MCPToolError("'kind' must be one of: \(known)")
         }
         self.kind = kind
@@ -473,7 +464,14 @@ struct ViewerSpec {
             }
         case .pdf:
             guard let path else { throw MCPToolError("kind 'pdf' needs 'path'") }
-            root = ["type": "QuickLook", "properties": ["filePath": try Self.existingFile(path), "frame": fill]]
+            let file = try Self.existingFile(path)
+            #if os(Linux) || os(Windows)
+            // Another file would show as what it is, or only by its name, and the agent would not know.
+            guard FilePreview(path: file, maxTableRows: 0) == .pdf else {
+                throw MCPToolError("cannot show \(path) with kind 'pdf': it is not a PDF file whose name ends in .pdf")
+            }
+            #endif
+            root = ["type": "QuickLook", "properties": ["filePath": file, "frame": fill]]
             shownPath = path
         case .file:
             guard let path else { throw MCPToolError("kind 'file' needs 'path'") }

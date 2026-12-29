@@ -17,6 +17,7 @@ import ActionUI
 import ActionUIWinUIApplication
 import ActionUICachedImage
 import ActionUIDiff
+import ActionUIQuickLook
 import ActionUIRichText
 import MCPStdio
 
@@ -26,7 +27,7 @@ final class WinUIPlatform: WindowPlatform {
     typealias FileType = String
 
     nonisolated static let systemName = "Windows"
-    nonisolated static let shownContent = "report, file, image, video, web page, diff, table, or chart"
+    nonisolated static let shownContent = "report, file, image, PDF, video, web page, diff, table, or chart"
     nonisolated static let noticeDescription = """
         Show a short notice in the bottom right corner of the user's screen, for example that a long \
         job finished. Returns {shown} at once. The notice does not take focus and disappears after \
@@ -61,6 +62,9 @@ final class WinUIPlatform: WindowPlatform {
         ActionUICachedImage.register()
         ActionUIDiff.register()
         ActionUIRichText.register()
+        ActionUIQuickLook.register()
+        // A window that an agent asked for shows a file, but does not open it in an app.
+        ActionUIQuickLook.offersOpen = false
     }
 
     /// A server runs with no window much of the time. Its windows have no menu bar: the host loads no

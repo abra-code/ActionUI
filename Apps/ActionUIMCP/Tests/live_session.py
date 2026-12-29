@@ -265,7 +265,7 @@ s.call(177, "wait", {"window": paths_window, "timeout_s": 2})
 s.response(177)
 import tempfile
 # show kind file: a file is shown with ActionUI's own view for its type, Quick Look only for the rest
-# (on macOS; Linux has none and refuses those).
+# (Linux and Windows have none, and show what is known about such a file).
 file_dir = tempfile.mkdtemp(prefix="actionui-mcp-files-")
 def file_in(name, content):
     full = os.path.join(file_dir, name)
@@ -276,17 +276,21 @@ cases = [("notes.md", "# Title\n\nSome **bold** text.\n", "markdown"),
          ("people.csv", "name,age\nAda,36\n", "table"),
          ("main.swift", "let x = 1\n", "text"),
          ("page.html", "<p>A <b>page</b></p>\n", "web"),
-         ("data.bin", b"\x00\x01\xff", "quicklook" if MACOS else None)]
+         ("empty.pdf", b"%PDF-1.4\n", "quicklook"),
+         ("note.rtf", "{\\rtf1 text}", "quicklook" if MACOS else "information"),
+         ("data.bin", b"\x00\x01\xff", "quicklook" if MACOS else "information")]
 for number, (name, content, expected) in enumerate(cases, start=190):
     s.call(number, "show", {"title": name, "kind": "file", "path": file_in(name, content)})
     message = s.response(number)
-    if expected is None:
-        check("show kind file refuses " + name + " without Quick Look", is_error(message), message)
-        continue
     result = structured(message) or {}
     check("show kind file shows " + name + " as " + expected, result.get("shown_as") == expected and bool(result.get("window")), result)
     s.call(number + 10, "close_window", {"window": result.get("window", "")})
     s.response(number + 10)
+s.call(208, "show", {"title": "PDF", "kind": "pdf", "path": os.path.join(file_dir, "empty.pdf")})
+result = structured(s.response(208)) or {}
+check("show kind pdf shows a PDF", bool(result.get("window")), result)
+s.call(209, "close_window", {"window": result.get("window", "")})
+s.response(209)
 import shutil
 shutil.rmtree(file_dir, ignore_errors=True)
 # ActionUI resolves "<key>:<platform>" overrides at load, so the safety rules see resolved keys.
@@ -667,12 +671,12 @@ check("modern ask_user", message.get("result", {}).get("resultType") == "complet
       and structured(message) == {"action": "accept", "button": "OK", "values": {"n": "x"}}, message)
 
 # Element reference as resources, from the documentation next to the binary (on Linux, from the
-# checkout for a build that is not installed). Linux serves only the add-ons it has: no QuickLook.
+# checkout for a build that is not installed). The server serves only the add-ons it has: no Chat.
 s.send({"jsonrpc": "2.0", "id": 3, "method": "resources/list", "params": {"_meta": s.meta}})
 listed = [r["uri"] for r in (s.response(3) or {}).get("result", {}).get("resources", [])]
 check("resources/list has the guide and core and add-on elements (%d)" % len(listed),
-      {"actionui://docs/guide", "actionui://docs/elements/Button", "actionui://docs/elements/RichText"} <= set(listed)
-      and ("actionui://docs/elements/QuickLook" in listed) == MACOS)
+      {"actionui://docs/guide", "actionui://docs/elements/Button", "actionui://docs/elements/RichText",
+       "actionui://docs/elements/QuickLook"} <= set(listed) and "actionui://docs/elements/Chat" not in listed)
 s.send({"jsonrpc": "2.0", "id": 4, "method": "resources/read",
         "params": {"uri": "actionui://docs/templates/TextField", "_meta": s.meta}})
 contents = ((s.response(4) or {}).get("result", {}).get("contents") or [{}])[0]

@@ -16,6 +16,7 @@ import ActionUI
 import ActionUIAdwaitaApplication
 import ActionUICachedImage
 import ActionUIDiff
+import ActionUIQuickLook
 import ActionUIRichText
 import ActionUISwiftAdapter
 import MCPStdio
@@ -26,7 +27,7 @@ final class AdwaitaPlatform: WindowPlatform {
     typealias FileType = String
 
     nonisolated static let systemName = "Linux"
-    nonisolated static let shownContent = "report, file, image, video, web page, diff, table, or chart"
+    nonisolated static let shownContent = "report, file, image, PDF, video, web page, diff, table, or chart"
     nonisolated static let noticeDescription = """
         Show a short desktop notification, for example that a long job finished. Returns {shown} \
         once the desktop took it. It does not take focus; the desktop places and styles it, may \
@@ -58,6 +59,9 @@ final class AdwaitaPlatform: WindowPlatform {
         ActionUICachedImage.register()
         ActionUIDiff.register()
         ActionUIRichText.register()
+        ActionUIQuickLook.register()
+        // A window that an agent asked for shows a file, but does not open it in an app.
+        ActionUIQuickLook.offersOpen = false
     }
 
     /// A server runs with no window much of the time, and over SSH with no display at all. A keeper
