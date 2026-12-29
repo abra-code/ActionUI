@@ -3,7 +3,7 @@
  The QuickLook element on Windows, the counterpart of QuickLook.swift and QuickLook+Adwaita.swift: the same JSON (the sample
  and the properties are in QuickLook.swift). As on Linux, the element shows a file with ActionUI's own elements
  (QuickLookContent), and a file that none of them shows by its icon, name, kind and size, with a button (not for a program) that opens it in
- its own app.
+ its own app. Where a program installed a preview for that type (DesktopPreviewer), a second button shows it in a window.
 
  As on Apple: the value is the path (or a file: address), else "filePath"; the same source is not loaded again;
  valueChangeActionID fires after each new one; and the trust policy is asked about the file first. "previewStyle" is macOS
@@ -102,10 +102,10 @@ struct QuickLook: ActionUIWinUIElement {
     private static func show(_ path: String?, in view: QuickLookView, _ node: RenderNode) {
         // Asked once for each file, as each question may log a refusal.
         let readable = path.flatMap { node.readsLocalFile($0) ? $0 : nil }
+        let preview = readable.flatMap(QuickLookContent.preview)
+        let isPage = preview == .web
         var content = readable.flatMap { path in
-            QuickLookContent.preview(path).flatMap {
-                QuickLookContent($0, path: path, showsMarkdown: ActionUIRegistry.shared.isRegistered("RichText"))
-            }
+            preview.flatMap { QuickLookContent($0, path: path, showsMarkdown: ActionUIRegistry.shared.isRegistered("RichText")) }
         }
         do {
             try node.showContent(content?.description, rows: content?.rows, file: content?.file)
@@ -116,7 +116,10 @@ struct QuickLook: ActionUIWinUIElement {
         let name = path.map(Self.name) ?? view.source
         // A source that may not be read looks as one that is not there. A folder is no file here.
         let size = content == nil ? readable.flatMap(RegularFile.size) : nil
-        view.show(name: name, file: content != nil || size != nil ? readable : nil, hasContent: content != nil, size: size)
+        // Not for a page, which would get the network there.
+        let offersPreviewer = size != nil && !isPage && readable.map(DesktopPreviewer.shows) == true
+        view.show(name: name, file: content != nil || size != nil ? readable : nil, hasContent: content != nil, size: size,
+                  offersPreviewer: offersPreviewer)
     }
 }
 
@@ -142,7 +145,7 @@ final class QuickLookView {
 
     /// What was applied last.
     var source: String?
-    /// The file that "Open" opens.
+    /// The file that the buttons open and show.
     private var file: String?
 
     /// Nil when an object could not be made; the shim's last error says why.
@@ -165,30 +168,69 @@ final class QuickLookView {
         for (index, child) in layout.children.enumerated() {
             guard actionUIWinUIPanelInsertChild(panel.pointer, Int32(index), child.pointer) else { return nil }
         }
-        for button in [layout.headerButton, layout.button] {
+        let actions: [(ShimObject, @MainActor (QuickLookView) -> Void)] = [
+            (layout.headerButton, { $0.openFile() }), (layout.button, { $0.openFile() }), (layout.previewerButton, { $0.showInPreviewer() }),
+        ]
+        for (button, action) in actions {
             // The buttons go with this view's panel, and their handler holds the view weakly.
             guard actionUIWinUIButtonOnClick(
                 button.pointer,
                 { context in
-                    let weak = context.map { Unmanaged<WeakView>.fromOpaque($0).takeUnretainedValue() }
-                    MainActor.assumeIsolated { weak?.view?.openFile() }
+                    let button = context.map { Unmanaged<ButtonAction>.fromOpaque($0).takeUnretainedValue() }
+                    MainActor.assumeIsolated { button?.run() }
                 },
-                Unmanaged.passRetained(WeakView(self)).toOpaque(),
-                { context in context.map { Unmanaged<WeakView>.fromOpaque($0).release() } }) else { return nil }
+                Unmanaged.passRetained(ButtonAction(self, action)).toOpaque(),
+                { context in context.map { Unmanaged<ButtonAction>.fromOpaque($0).release() } }) else { return nil }
         }
-        show(name: nil, file: nil, hasContent: false, size: nil)
+        show(name: nil, file: nil, hasContent: false, size: nil, offersPreviewer: false)
     }
 
-    @MainActor
-    private final class WeakView {
-        weak var view: QuickLookView?
-        init(_ view: QuickLookView) { self.view = view }
+    private final class ButtonAction {
+        private weak var view: QuickLookView?
+        private let action: @MainActor (QuickLookView) -> Void
+
+        @MainActor
+        init(_ view: QuickLookView, _ action: @escaping @MainActor (QuickLookView) -> Void) {
+            self.view = view
+            self.action = action
+        }
+
+        @MainActor
+        func run() {
+            view.map(action)
+        }
     }
 
     private func openFile() {
         if let file, !actionUIWinUIOpenFile(file) {
             ActionUIModel.shared.logger.log("QuickLook: cannot open \(file)", .error)
         }
+    }
+
+    private func showInPreviewer() {
+        guard let file else { return }
+        showNote(nil)
+        DesktopPreviewer.show(file, actionUIWinUIElementIsDark(panel.pointer)) { [weak self] outcome, detail in
+            guard outcome != .shown else {
+                ActionUIModel.shared.logger.log("QuickLook: a preview window shows \(file)", .debug)
+                return
+            }
+            ActionUIModel.shared.logger.log("QuickLook: no preview window for \(file): \(detail)", .warning)
+            guard let self, self.file == file, self.layout.offersPreviewer else { return }
+            self.showNote(outcome == .blocked
+                ? "Windows shows no preview of a file from the internet or another computer. To allow it for a file that you trust, select Unblock in the file's properties."
+                : "The preview that Windows has for this type of file did not work.")
+        }
+    }
+
+    private func showNote(_ text: String?) {
+        guard text != nil || layout.showsNote else { return }
+        layout.showsNote = text != nil
+        _ = actionUIWinUITextBlockClearRuns(layout.note.pointer)
+        if let text {
+            _ = actionUIWinUITextBlockAddThemeRun(layout.note.pointer, text, 0, "TextFillColorSecondaryBrush")
+        }
+        changed()
     }
 
     func showsHeader(_ shows: Bool) {
@@ -198,10 +240,12 @@ final class QuickLookView {
     }
 
     /// `file`: what both buttons open, unless it is a program; nil when there is nothing to open, which cannot be read then. Without content, the
-    /// file's information shows: its icon, name, kind and `size`.
-    func show(name: String?, file: String?, hasContent: Bool, size: Int?) {
+    /// file's information shows: its icon, name, kind and `size`, with the previewer's button when `offersPreviewer`.
+    func show(name: String?, file: String?, hasContent: Bool, size: Int?, offersPreviewer: Bool) {
         self.file = file
         layout.opens = ActionUIQuickLook.offersOpen && file.map { !actionUIWinUIFileIsProgram($0) } ?? false
+        layout.offersPreviewer = offersPreviewer
+        layout.showsNote = false
         layout.showsDetail = file != nil
         layout.showsContent = hasContent
         layout.showsInformation = !hasContent && name != nil
@@ -244,12 +288,17 @@ final class QuickLookLayout {
     let icon: ShimObject
     let name: ShimObject
     let detail: ShimObject
+    let previewerButton: ShimObject
     let button: ShimObject
+    let note: ShimObject
 
     var showsHeader = false
     var showsContent = false
     var showsInformation = false
     var showsDetail = false
+    var showsNote = false
+    /// Whether the button for the previewer is there.
+    var offersPreviewer = false
     /// Whether the buttons are there: not for a program, which nothing in a preview may start, or when the host offers none.
     var opens = false
     /// The side of the icon's square; 0 without one.
@@ -258,12 +307,13 @@ final class QuickLookLayout {
     private static let margin = 12.0
     private static let headerPadding = 6.0
     private static let spacing = 6.0
-    /// The information's parts that show, with the size of each, from the last measure pass.
-    private var column: [(object: ShimObject, size: ActionUIWinUISize)] = []
+    private static let buttonSpacing = 8.0
+    /// The information's rows that show, with the size of each part, from the last measure pass. The buttons share one.
+    private var column: [[(object: ShimObject, size: ActionUIWinUISize)]] = []
     private var titleSize = ActionUIWinUISize(width: 0, height: 0)
     private var headerButtonSize = ActionUIWinUISize(width: 0, height: 0)
 
-    var children: [ShimObject] { [title, headerButton, separator, content, icon, name, detail, button] }
+    var children: [ShimObject] { [title, headerButton, separator, content, icon, name, detail, previewerButton, button, note] }
 
     init?(content: ShimObject) {
         guard let title = ShimObject(adopting: actionUIWinUITextBlockCreate()),
@@ -273,7 +323,9 @@ final class QuickLookLayout {
               let icon = ShimObject(adopting: actionUIWinUIImageCreate()),
               let name = ShimObject(adopting: actionUIWinUITextBlockCreate()),
               let detail = ShimObject(adopting: actionUIWinUITextBlockCreate()),
-              let button = ShimObject(adopting: actionUIWinUIButtonCreate()) else { return nil }
+              let previewerButton = ShimObject(adopting: actionUIWinUIButtonCreate()),
+              let button = ShimObject(adopting: actionUIWinUIButtonCreate()),
+              let note = ShimObject(adopting: actionUIWinUITextBlockCreate()) else { return nil }
         self.title = title
         self.headerButton = headerButton
         self.separator = separator
@@ -281,13 +333,15 @@ final class QuickLookLayout {
         self.icon = icon
         self.name = name
         self.detail = detail
+        self.previewerButton = previewerButton
         self.button = button
+        self.note = note
         _ = actionUIWinUITextBlockSetTrimmed(title.pointer, true)
         _ = actionUIWinUIElementSetBrush(separator.pointer, ActionUIWinUIBrushBackground, nil, "DividerStrokeColorDefaultBrush")
         for heading in [title, name] {
             _ = actionUIWinUIElementSetFont(heading.pointer, nil, 0, 600)
         }
-        for text in [name, detail] {
+        for text in [name, detail, note] {
             _ = actionUIWinUITextBlockSetWraps(text.pointer, true)
             _ = actionUIWinUITextBlockSetAlignment(text.pointer, ActionUIWinUITextCenter)
         }
@@ -295,6 +349,8 @@ final class QuickLookLayout {
             _ = actionUIWinUIButtonSetTitle(each.pointer, "Open")
             _ = actionUIWinUIElementSetToolTip(each.pointer, "Open in default app")
         }
+        _ = actionUIWinUIButtonSetTitle(previewerButton.pointer, "Preview")
+        _ = actionUIWinUIElementSetToolTip(previewerButton.pointer, "Show the preview that Windows has for this type of file")
         _ = actionUIWinUIButtonSetStyle(headerButton.pointer, ActionUIWinUIButtonStyleBorderless)
         _ = actionUIWinUIImageSetStretch(icon.pointer, ActionUIWinUIImageStretchFit)
     }
@@ -304,6 +360,7 @@ final class QuickLookLayout {
             (title, showsHeader), (headerButton, showsHeader && opens), (separator, showsHeader),
             (content, showsContent), (icon, showsInformation && iconSize > 0), (name, showsInformation),
             (detail, showsInformation && showsDetail),
+            (previewerButton, showsInformation && offersPreviewer), (note, showsInformation && showsNote),
             // One button to open the file.
             (button, showsInformation && opens && !showsHeader),
         ]
@@ -327,23 +384,34 @@ final class QuickLookLayout {
         let inside = ActionUIWinUISize(width: max(available.width - 2 * Self.margin, 0), height: .infinity)
         column = []
         if showsInformation {
-            for object in [icon, name, detail, button] {
-                let offered = object === icon ? ActionUIWinUISize(width: iconSize, height: iconSize) : inside
-                let size = actionUIWinUIElementMeasure(object.pointer, offered)
-                if size.height > 0 {
-                    column.append((object, object === icon ? offered : size))
+            for row in [[icon], [name], [detail], [previewerButton, button], [note]] {
+                let parts = row.map { object in
+                    let offered = object === icon ? ActionUIWinUISize(width: iconSize, height: iconSize) : inside
+                    let size = actionUIWinUIElementMeasure(object.pointer, offered)
+                    return (object: object, size: object === icon ? offered : size)
+                }.filter { $0.size.height > 0 }
+                if !parts.isEmpty {
+                    column.append(parts)
                 }
             }
         }
-        let width = max(contentSize.width, (column.map(\.size.width).max() ?? 0) + 2 * Self.margin,
+        let width = max(contentSize.width, (column.map(Self.width).max() ?? 0) + 2 * Self.margin,
                         showsHeader ? titleSize.width + headerButtonSize.width + 3 * Self.margin : 0)
         let height = headerHeight + max(contentSize.height, columnHeight)
         return ActionUIWinUISize(width: available.width.isFinite ? available.width : width,
                                  height: available.height.isFinite ? available.height : height)
     }
 
+    private static func width(_ row: [(object: ShimObject, size: ActionUIWinUISize)]) -> Double {
+        row.map(\.size.width).reduce(0, +) + buttonSpacing * Double(max(row.count - 1, 0))
+    }
+
+    private static func height(_ row: [(object: ShimObject, size: ActionUIWinUISize)]) -> Double {
+        row.map(\.size.height).max() ?? 0
+    }
+
     private var columnHeight: Double {
-        column.map(\.size.height).reduce(0, +) + Self.spacing * Double(max(column.count - 1, 0))
+        column.map(Self.height).reduce(0, +) + Self.spacing * Double(max(column.count - 1, 0))
     }
 
     func arrange(_ size: ActionUIWinUISize) {
@@ -359,12 +427,18 @@ final class QuickLookLayout {
         place(separator, 0, top - 1, size.width, 1)
         place(content, 0, top, size.width, size.height - top)
         var y = top + max((size.height - top - columnHeight) / 2, 0)
-        for (object, wanted) in column {
-            // The texts center their lines in the whole width.
-            let isText = object === name || object === detail
-            let width = isText ? size.width - 2 * Self.margin : wanted.width
-            place(object, (size.width - width) / 2, y, width, wanted.height)
-            y += wanted.height + Self.spacing
+        for row in column {
+            var x = (size.width - Self.width(row)) / 2
+            for (object, wanted) in row {
+                // The texts center their lines in the whole width.
+                if object === name || object === detail || object === note {
+                    place(object, Self.margin, y, size.width - 2 * Self.margin, wanted.height)
+                } else {
+                    place(object, x, y, wanted.width, wanted.height)
+                }
+                x += wanted.width + Self.buttonSpacing
+            }
+            y += Self.height(row) + Self.spacing
         }
     }
 }

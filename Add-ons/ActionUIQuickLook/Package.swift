@@ -42,7 +42,7 @@ let package = Package(
             ],
             path: "Sources",
             // The SwiftUI element and the WinUI one.
-            exclude: ["QuickLook.swift", "QuickLookRepresentable.swift", "QuickLook+WinUI.swift"]
+            exclude: ["QuickLook.swift", "QuickLookRepresentable.swift", "QuickLook+WinUI.swift", "DesktopPreviewer+WinUI.swift"]
         ),
         .testTarget(
             name: "QuickLookTests",

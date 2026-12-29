@@ -1761,6 +1761,33 @@ ACTIONUI_WINUI_API bool actionUIWinUIFileIsProgram(const char *path);
 // thread.
 ACTIONUI_WINUI_API bool actionUIWinUIOpenFile(const char *path);
 
+// MARK: - A window with a file's preview (Previewer.cpp)
+
+// How a preview went.
+typedef enum {
+    // It shows in its window.
+    ActionUIWinUIPreviewShown = 0,
+    // Windows allows none: the file is from the internet or from another computer that is not trusted, by the setting that
+    // File Explorer follows. The user can unblock the file in its properties.
+    ActionUIWinUIPreviewBlocked = 1,
+    // There is none: the preview handler failed, or did not answer in time.
+    ActionUIWinUIPreviewFailed = 2,
+} ActionUIWinUIPreviewOutcome;
+// `detail` (never NULL, valid during the call) is for a log.
+typedef void (*ActionUIWinUIPreviewCompletion)(void *context, ActionUIWinUIPreviewOutcome outcome, const char *detail);
+
+// Whether Windows has a preview handler for files of the type of `path`'s name: what a program installed for File Explorer's
+// preview pane. False for a program (actionUIWinUIFileIsProgram) and for a web page, whose handler would give it the network.
+// No file is opened.
+ACTIONUI_WINUI_API bool actionUIWinUIPreviewerShows(const char *path);
+// Shows the file at `path` by that handler in a window of its own, in place of the one that an earlier call opened. The handler
+// runs in another process. `dark`: the window's look. The window comes after a moment, and its preview when the handler has it;
+// Escape closes it. `completion` tells once how it went, unless the user closes the window or a later call takes its place
+// first. False when there is no such handler, or it hangs since an earlier preview: no `completion` then. `destroyContext` runs
+// once, in every case. UI thread, on which both are called.
+ACTIONUI_WINUI_API bool actionUIWinUIPreviewerShow(const char *path, bool dark, ActionUIWinUIPreviewCompletion completion,
+                                                   void *context, ActionUIWinUICallback destroyContext);
+
 // MARK: - Frames drawn elsewhere (Frames.cpp)
 
 // Shows `pixels` in `image`: `width` x `height`, premultiplied BGRA, rows `width * 4` bytes apart, top row

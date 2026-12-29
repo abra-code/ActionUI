@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		23924F9E3F64429FFDADA487 /* ActionUIQuickLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0EB3A4103EC8DFF6BF5FCB /* ActionUIQuickLook.swift */; };
 		23BE3573159CA2EF45892721 /* DesktopPreviewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74F28367E95F313C8F949862 /* DesktopPreviewer.swift */; };
+		2869E3A6D551B163B137CD3F /* DesktopPreviewer+WinUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F752C98CC10A4E51E95F5F54 /* DesktopPreviewer+WinUI.swift */; };
 		40F30045663AC43614601CE2 /* QuickLook+WinUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE82A7AB92821F31D50760F8 /* QuickLook+WinUI.swift */; };
 		76AD3525904345AE820D6FA8 /* QuickLook+Adwaita.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20BC4F45CCF27448DBCE17FD /* QuickLook+Adwaita.swift */; };
 		AAD38E4E1360D00D3723387E /* QuickLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D26A8500A616057BF5FDD14 /* QuickLook.swift */; };
@@ -26,6 +27,7 @@
 		CE82A7AB92821F31D50760F8 /* QuickLook+WinUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuickLook+WinUI.swift"; sourceTree = "<group>"; };
 		D34BF212EBFB30CB68155892 /* QuickLookContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookContent.swift; sourceTree = "<group>"; };
 		E30845DCB3FA790EB8502682 /* ActionUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ActionUI; path = ../..; sourceTree = SOURCE_ROOT; };
+		F752C98CC10A4E51E95F5F54 /* DesktopPreviewer+WinUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DesktopPreviewer+WinUI.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -59,6 +61,7 @@
 			children = (
 				AF0EB3A4103EC8DFF6BF5FCB /* ActionUIQuickLook.swift */,
 				74F28367E95F313C8F949862 /* DesktopPreviewer.swift */,
+				F752C98CC10A4E51E95F5F54 /* DesktopPreviewer+WinUI.swift */,
 				6D26A8500A616057BF5FDD14 /* QuickLook.swift */,
 				20BC4F45CCF27448DBCE17FD /* QuickLook+Adwaita.swift */,
 				CE82A7AB92821F31D50760F8 /* QuickLook+WinUI.swift */,
@@ -148,6 +151,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				23924F9E3F64429FFDADA487 /* ActionUIQuickLook.swift in Sources */,
+				2869E3A6D551B163B137CD3F /* DesktopPreviewer+WinUI.swift in Sources */,
 				23BE3573159CA2EF45892721 /* DesktopPreviewer.swift in Sources */,
 				76AD3525904345AE820D6FA8 /* QuickLook+Adwaita.swift in Sources */,
 				40F30045663AC43614601CE2 /* QuickLook+WinUI.swift in Sources */,
@@ -162,7 +166,7 @@
 /* Begin PBXTargetDependency section */
 		89463BDC51AE6E909B1ABAA2 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_2692DB3F-2ABF-4ABF-B5EA-EFB12977D515" /* ActionUI */;
+			productRef = "TEMP_B5045562-F10C-431C-8F7C-C33E6CFBEDC4" /* ActionUI */;
 		};
 /* End PBXTargetDependency section */
 
@@ -349,7 +353,7 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		"TEMP_2692DB3F-2ABF-4ABF-B5EA-EFB12977D515" /* ActionUI */ = {
+		"TEMP_B5045562-F10C-431C-8F7C-C33E6CFBEDC4" /* ActionUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ActionUI;
 		};

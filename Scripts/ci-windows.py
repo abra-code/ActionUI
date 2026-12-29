@@ -2841,6 +2841,7 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
                                  REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles" / "AddOns", ADD_ON_PREVIEW_OPTIONS,
                                  {}, "add-on-preview", bin_path, results, summary, env) and passed
         passed = check_diff_files(bin_path / "ActionUIWinUIAddOnPreview.exe", results, summary, env) and passed
+        passed = check_preview_window(bin_path / "ActionUIWinUIAddOnPreview.exe", results, summary, env) and passed
         # With the add-on preview, as the shares reach the add-ons' content too.
         passed = check_share_reads(preview, bin_path / "ActionUIWinUIAddOnPreview.exe", bin_path, results, summary, env) and passed
     elif hosts:
@@ -3372,6 +3373,49 @@ def check_packaged_actionui(package, results, summary, env):
         step["status"] = 0 if answered else (step["status"] or 1)
         passed = passed and answered
     shutil.rmtree(probe, ignore_errors=True)
+    return passed
+
+
+def has_preview_handler(extension):
+    """Whether Windows has a preview handler (what File Explorer's preview pane shows) for files of `extension`."""
+    text = ctypes.create_unicode_buffer(64)
+    length = ctypes.c_uint32(len(text))
+    shell_extension = 16  # ASSOCSTR_SHELLEXTENSION
+    return ctypes.windll.shlwapi.AssocQueryStringW(0, shell_extension, extension, "{8895b1c6-b41f-4c1c-a562-0d564250836f}",
+                                                   text, ctypes.byref(length)) == 0
+
+
+def check_preview_window(add_on_preview, results, summary, env):
+    """The "Preview" button of the QuickLook add-on's element: an RTF file shows in a window by the handler that Windows has,
+    twice, the second window in place of the first; one marked as from a restricted site does not, and the element says so.
+    A saved web page has no such button. True when it passed, or this Windows has no handler for RTF."""
+    if not has_preview_handler(".rtf"):
+        summary["findings"].append("preview window: not checked, as this Windows has no preview handler for RTF")
+        return True
+    folder = Path(os.path.abspath(results / "preview-window"))
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ["note.rtf", "blocked.rtf"]:
+        (folder / name).write_bytes(rb"{\rtf1\ansi Hello {\b bold} text.\par}")
+    (folder / "page.mhtml").write_bytes(b"MIME-Version: 1.0\r\nContent-Type: text/html\r\n\r\n<p>\x00page</p>\r\n")
+    # As Windows marks a downloaded file.
+    with open(f"{folder / 'blocked.rtf'}:Zone.Identifier", "w", encoding="ascii") as mark:
+        mark.write("[ZoneTransfer]\r\nZoneId=4\r\n")
+    ui_file = folder / "preview-window.json"
+    ui_file.write_text(json.dumps({"type": "HStack", "id": 1, "properties": {"spacing": 8, "padding": 12}, "children": [
+        {"type": "QuickLook", "id": identifier, "properties": {"filePath": str(folder / name)}}
+        for identifier, name in [(2, "note.rtf"), (3, "blocked.rtf"), (4, "page.mhtml")]]}), encoding="utf-8")
+    shown = ["--invoke-part", "2", "0", "--wait-for-log", f"a preview window shows {folder / 'note.rtf'}", "40000", "--delay", "500"]
+    step = run_step("preview-window", [add_on_preview, ui_file, results / "preview-window.png", "900", "360", "--no-launch",
+                                       "--delay", "1000"] + shown + shown
+                    + ["--invoke-part", "3", "0", "--wait-for-log",
+                       f"no preview window for {folder / 'blocked.rtf'}: Windows allows no preview of the file", "10000",
+                       # Its only button is "Open".
+                       "--expect-no-part", "4", "1", "--delay", "500"],
+                    results, env, cwd=folder, timeout=SMOKE_TIMEOUT_SECONDS)
+    summary["steps"].append(step)
+    passed = step["status"] == 0
+    summary["findings"].append("preview window: passed: an RTF file shows, one from a restricted site does not" if passed
+                               else "preview window: FAILED")
     return passed
 
 

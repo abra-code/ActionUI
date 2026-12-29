@@ -83,6 +83,13 @@ when LibreOffice is installed too, and of the types that the user's own Sushi vi
 as Sushi gives a page the network. For the other types the rules of Sushi and LibreOffice apply in that window, not those
 below. When Sushi ends without showing the file, the element says so.
 
+On Windows such a file has the "Preview" button when Windows has a preview handler for its type: what a program installs for the
+preview pane of File Explorer (Office for its documents, Windows itself for fonts and RTF). The file shows in a window of its
+own, which Escape closes, and the handler runs in another process. A web page never has the button, a saved one (`.mhtml`)
+neither. For the other types the rules of the handler apply in that window, not those below. As in File Explorer, Windows
+allows no preview of a file from the internet until the user selects "Unblock" in the file's properties, and the element says
+so. A font in `C:\Windows\Fonts` has none.
+
 - The pictures of a Markdown file from the web wait for a click, so a preview tells no server that the file was opened.
 - An HTML file runs its scripts, as many pages are drawn by them, but the page is kept apart: it reaches no network, and it has
   the files of its folder and of the folders in it, but no others. So a page that takes its scripts, styles or pictures from the
@@ -93,7 +100,7 @@ below. When Sushi ends without showing the file, the element says so.
 A Swift program links `ActionUIQuickLook` and calls `ActionUIQuickLook.register()`, as on Apple. `libActionUI.so`, the viewer
 and the demo have the element there, `ActionUI.dll` and the demo on Windows. The tests on Linux are in `Tests/QuickLookTests`;
 the one with a window needs a graphical session. On Windows `Scripts/ci-windows.py` renders
-`ActionUIWinUI/Apps/Preview/TestFiles/AddOns/QuickLook.json`.
+`ActionUIWinUI/Apps/Preview/TestFiles/AddOns/QuickLook.json` and tries the "Preview" button with an RTF file.
 
 On Windows a file that would run when opened (a program, a script, an installer, a shortcut) has no "Open" button. Windows
 has no complete list of such types, so a type that a program installed by the user runs can be missing.
@@ -153,7 +160,8 @@ automatically:
 - `Sources/QuickLook.swift` - the `ActionUIViewConstruction` element type (with the documented head comment).
 - `Sources/QuickLookRepresentable.swift` - the macOS / iOS native backings + coordinator.
 - `Sources/QuickLook+Adwaita.swift` - the element on Linux; `Sources/QuickLook+WinUI.swift` - on Windows;
-  `Sources/DesktopPreviewer.swift` - Sushi's window on Linux;
+  `Sources/DesktopPreviewer.swift` - Sushi's window on Linux; `Sources/DesktopPreviewer+WinUI.swift` - the preview window on
+  Windows (the window itself is in `ActionUIWinUI/Shim/src/Previewer.cpp`);
   `Sources/QuickLookContent.swift` - which ActionUI element shows a file on both.
 - `Documentation/Schemas/QuickLook.md` - element schema doc; `Documentation/Elements/QuickLook.json` - insert template.
 - `Documentation/ActionUIQuickLookDocumentation.swift` - `Bundle.module` accessor for the docs product.
