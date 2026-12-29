@@ -16,6 +16,8 @@ final class ViewChecks {
     /// Whether every group has run.
     private(set) var isDone = false
     private var window: ShimObject?
+    /// What the window shows, while it is open.
+    private var content: ShimObject?
 
     init(resultsFolder: String, groups: [(name: String, run: Group)]) {
         self.resultsFolder = resultsFolder
@@ -61,12 +63,21 @@ final class ViewChecks {
     /// Waits until `condition` holds, for ten seconds at most, and checks that it did.
     func wait(_ what: String, line: Int = #line, until condition: @MainActor () -> Bool) async {
         for _ in 0..<500 where !condition() {
-            await pause(20)
+            await sleep(20)
         }
         check(condition(), what, line: line)
     }
 
+    /// Waits, and then has the window's content laid out: a slow machine may not have drawn a frame meanwhile, and a view added
+    /// just before has no size until then.
     func pause(_ milliseconds: Int) async {
+        await sleep(milliseconds)
+        if let content {
+            _ = actionUIWinUIElementUpdateLayout(content.pointer)
+        }
+    }
+
+    private func sleep(_ milliseconds: Int) async {
         await withCheckedContinuation { done in
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(milliseconds)) { done.resume() }
         }
@@ -84,6 +95,7 @@ final class ViewChecks {
             return
         }
         self.window = window
+        self.content = ShimObject(adopting: actionUIWinUIRetain(content))
         await wait("the view is laid out") { actionUIWinUIElementLayoutFrame(content).width > 0 }
     }
 
@@ -102,6 +114,7 @@ final class ViewChecks {
             _ = actionUIWinUIWindowClose(window.pointer)
         }
         window = nil
+        content = nil
     }
 
     /// Takes a picture of `element`, for a person to look at.

@@ -319,9 +319,14 @@ func checkChatComposer(_ checks: ViewChecks) async {
     checks.check(!press(VK_RETURN, shift), "Shift+Return is left to the field")
     await checks.render(view.object, "chat-composer")
     write((1...20).map { "Line \($0)" }.joined(separator: "\n"))
-    await checks.pause(200)
-    let most = actionUIWinUIElementLayoutFrame(composer.field.pointer).height
-    checks.check(most > line * 3 && most < line * 8, "but not without end: \(most), \(line)")
+    // It takes some frames.
+    var most = 0.0
+    await checks.wait("the field grows further, and stops") {
+        let before = most
+        most = actionUIWinUIElementLayoutFrame(composer.field.pointer).height
+        return most > line * 3 && most == before
+    }
+    checks.check(most < line * 8, "but not without end: \(most), \(line)")
 
     // It is sent, and the answer comes.
     let heights = [composer.sendButton, composer.attachButton].map { actionUIWinUIElementLayoutFrame($0.pointer).height }
