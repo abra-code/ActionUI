@@ -41,7 +41,7 @@ function Assert-RelativePath([string]$Path, [string]$What) {
 function Read-PackageDescription([string]$Folder) {
     $path = Join-Path $Folder $script:DescriptionName
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        throw "No $($script:DescriptionName) beside the script: run it from the unpacked package's folder."
+        throw "No $($script:DescriptionName) beside the script: unpack the whole archive again."
     }
     $description = Read-JsonFile $path
     foreach ($field in 'id', 'name', 'folder', 'version', 'architecture', 'publisher') {

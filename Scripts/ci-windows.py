@@ -614,7 +614,7 @@ PREVIEW_OPTIONS = {
 }
 
 
-def run_step(name, command, results, env, cwd=REPO_DIR, timeout=STEP_TIMEOUT_SECONDS):
+def run_step(name, command, results, env, cwd=REPO_DIR, timeout=STEP_TIMEOUT_SECONDS, stdin=None):
     """Runs `command` in `cwd`, writing its combined output to results/<name>.log.
     Returns a dict with the step's name, exit status, duration and a note."""
     log_path = results / f"{name}.log"
@@ -625,8 +625,8 @@ def run_step(name, command, results, env, cwd=REPO_DIR, timeout=STEP_TIMEOUT_SEC
         log.write(f"$ {' '.join(str(part) for part in command)}\n(cwd {cwd})\n\n")
         log.flush()
         try:
-            completed = subprocess.run([str(part) for part in command], cwd=cwd, env=env, stdout=log,
-                                       stderr=subprocess.STDOUT, timeout=timeout)
+            completed = subprocess.run([str(part) for part in command], cwd=cwd, env=env, stdin=stdin,
+                                       stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
             status = completed.returncode
             if status > 255 or status < 0:
                 # A Windows exception code such as 0xC0000409 (fail-fast) reads better in hex.
@@ -1828,9 +1828,10 @@ def zip_package(package, archive, what, findings):
 
 # The scripts every package for users carries (ActionUIWinUI/Install): Install.cmd runs Install.ps1, which installs
 # the package for the user from its install.json; Uninstall.ps1, installed with it, removes it; ActionUIInstall.psm1
-# is what the two share.
+# is what the two share. Install.cmd is at the top of the package and the rest in its setup folder: Explorer hides
+# extensions, and a second "Install" beside it, a script Windows refuses by default, is the one a user may open.
 INSTALL_FOLDER = REPO_DIR / "ActionUIWinUI" / "Install"
-INSTALL_SCRIPTS = ["Install.cmd", "Install.ps1", "Uninstall.ps1", "ActionUIInstall.psm1"]
+INSTALL_SCRIPTS = ["Install.cmd", "setup/Install.ps1", "setup/Uninstall.ps1", "setup/ActionUIInstall.psm1"]
 # Microsoft's installer of the Windows App Runtime, the latest of the pinned version's major.minor channel, which
 # Install.ps1 offers when the runtime is missing.
 WINDOWS_APP_RUNTIME_INSTALLER = "https://aka.ms/windowsappsdk/{channel}/latest/windowsappruntimeinstall-{arch}.exe"
@@ -1843,17 +1844,19 @@ CRT_PREFIXES = ("vcruntime", "msvcp", "concrt")
 
 
 def add_installer(package, description, contents):
-    """The install scripts, install.json and README.txt in `package`: `description` (id, name, folder, version, path,
-    shortcuts, icon, notes) with the architecture, the publisher and the Windows App Runtime the programs need added;
+    """The install scripts, setup/install.json and README.txt in `package`: `description` (id, name, folder, version,
+    path, shortcuts, icon, notes) with the architecture, the publisher and the Windows App Runtime the programs need added;
     `contents`, lines telling what the package holds, start the README."""
+    (package / "setup").mkdir()
     for name in INSTALL_SCRIPTS:
-        shutil.copy2(INSTALL_FOLDER / name, package / name)
+        shutil.copy2(INSTALL_FOLDER / Path(name).name, package / name)
     readme = [f"{description['name']} {description['version']} for Windows ({windows_arch()})", ""] + contents + [
         "",
         "To install it for yourself (no administrator rights needed), double-click Install.cmd. It copies the",
         f"programs to %LOCALAPPDATA%\\Programs\\{description['folder']}, puts their folder on your PATH, and adds an entry",
         "to Settings > Apps > Installed apps, from which you can uninstall it. Run it again to update.",
-        "Install.ps1 tells the options (a folder of your own, no PATH change): Get-Help .\\Install.ps1 -Detailed",
+        "Options (a folder of your own, no PATH change) go after Install.cmd in a terminal. To list them:",
+        "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Get-Help .\\setup\\Install.ps1 -Detailed\"",
         "",
         "The programs need the Windows App Runtime "
         + WINUI_PACKAGES["microsoft.windowsappsdk.runtime"].rsplit(".", 1)[0]
@@ -1889,7 +1892,7 @@ def add_installer(package, description, contents):
         "windowsAppRuntimeInstaller": WINDOWS_APP_RUNTIME_INSTALLER.format(channel=f"{parts[0]}.{parts[1]}",
                                                                            arch=windows_arch()),
     })
-    (package / "install.json").write_bytes((json.dumps(full, indent=2) + "\n").encode("utf-8"))
+    (package / "setup" / "install.json").write_bytes((json.dumps(full, indent=2) + "\n").encode("utf-8"))
 
 
 def copy_crt(programs, folder, msvc, what, findings):
@@ -1967,23 +1970,24 @@ def check_install(package, what, probe, results, summary, accepted=(0,)):
     with a status in `accepted`) from there with only the installation's PATH folders and Windows' own on PATH, and
     uninstalls it with the installed Uninstall.ps1: the user's PATH must then be as it was, the Settings entry and the
     folder gone. It installs from a copy whose files carry the downloaded-from-the-internet mark, which the installed
-    files must not. First, a copy of the package with one file changed must not install.
+    files must not. First, a copy of the package with one file changed must not install: this one is started with
+    Install.cmd, as a double-click does, under Windows' default script policy, which refuses a .ps1 file.
 
     An installation an earlier check left (it stopped before uninstalling; its folder is named install-<package>) is
     removed first: with its Uninstall.ps1, or, when its results folder is gone (each VM run starts a new one), its
     Settings entry and PATH entries directly. Not run (a finding) where this user has an installation of the package
     of their own: its Settings entry is the one Install.ps1 would replace. True when each step went as expected."""
     findings = summary["findings"]
-    description = json.loads((package / "install.json").read_text(encoding="utf-8"))
+    description = json.loads((package / "setup" / "install.json").read_text(encoding="utf-8"))
     run = [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]
     # Without PSModulePath, as in microsoft_signature: under PowerShell 7 (as on CI), Windows PowerShell would inherit
     # 7's module folders and fail to load 7's copies of the modules the scripts use.
     ps_env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
     left = settings_entry_location(description["id"])
     if left is not None and Path(left).name.lower() == f"install-{package.name}".lower():
-        if (Path(left) / "Uninstall.ps1").is_file():
-            step = run_step(f"uninstall-left-{package.name}", run + [Path(left) / "Uninstall.ps1"], results, ps_env,
-                            cwd=results, timeout=300)
+        if (Path(left) / "setup" / "Uninstall.ps1").is_file():
+            step = run_step(f"uninstall-left-{package.name}", run + [Path(left) / "setup" / "Uninstall.ps1"], results,
+                            ps_env, cwd=results, timeout=300)
         else:
             # The installation's record is gone with its folder: its PATH folders are the package's, under that folder.
             quoted = [str(Path(left) / folder).replace("'", "''") for folder in description.get("path", [])]
@@ -2008,11 +2012,17 @@ def check_install(package, what, probe, results, summary, accepted=(0,)):
         license_file.write(b"\n")
     refused_into = results / f"install-refused-{package.name}"
     shutil.rmtree(refused_into, ignore_errors=True)
-    step = run_step(f"install-changed-{package.name}", run + [changed / "Install.ps1", "-Destination", refused_into],
-                    results, ps_env, cwd=results, timeout=300)
+    # The default policy (a CI machine may have another), which Windows PowerShell reads from this variable. The
+    # script's own message tells that it ran; its standard input is empty, so Install.cmd's pause does not wait.
+    default_policy = dict(ps_env, PSExecutionPolicyPreference="Restricted")
+    step = run_step(f"install-changed-{package.name}", [changed / "Install.cmd", "-Destination", refused_into],
+                    results, default_policy, cwd=results, timeout=300, stdin=subprocess.DEVNULL)
     summary["steps"].append(step)
-    refused = step["status"] == 1 and not refused_into.exists() and not settings_entry_exists(description["id"])
-    findings.append(f"{what}: a package with a changed file {'is refused' if refused else 'was NOT refused'}")
+    said = "SHA-256 differs" in (results / step["log"]).read_text(encoding="utf-8", errors="replace")
+    refused = (step["status"] == 1 and said and not refused_into.exists()
+               and not settings_entry_exists(description["id"]))
+    findings.append(f"{what}: Install.cmd, a package with a changed file: "
+                    f"{'refused' if refused else 'NOT refused, or Install.ps1 did not run'}")
     step["status"] = 0 if refused else (step["status"] or 1)
     passed = passed and refused
     shutil.rmtree(changed, ignore_errors=True)
@@ -2029,8 +2039,8 @@ def check_install(package, what, probe, results, summary, accepted=(0,)):
     path_before = user_path()
     destination = results / f"install-{package.name}"
     shutil.rmtree(destination, ignore_errors=True)
-    step = run_step(f"install-{package.name}", run + [marked / "Install.ps1", "-Destination", destination], results,
-                    ps_env, cwd=results, timeout=600)
+    step = run_step(f"install-{package.name}", run + [marked / "setup" / "Install.ps1", "-Destination", destination],
+                    results, ps_env, cwd=results, timeout=600)
     summary["steps"].append(step)
     installed = step["status"] == 0 and (destination / "install-record.json").is_file()
     record = json.loads((destination / "install-record.json").read_text(encoding="utf-8")) if installed else {}
@@ -2058,8 +2068,8 @@ def check_install(package, what, probe, results, summary, accepted=(0,)):
         # The exit code is the answer, not the step's failure.
         step["status"] = 0 if answered else (step["status"] or 1)
         passed = passed and answered
-    if (destination / "Uninstall.ps1").is_file():
-        step = run_step(f"uninstall-{package.name}", run + [destination / "Uninstall.ps1"], results, ps_env,
+    if (destination / "setup" / "Uninstall.ps1").is_file():
+        step = run_step(f"uninstall-{package.name}", run + [destination / "setup" / "Uninstall.ps1"], results, ps_env,
                         cwd=results, timeout=300)
         summary["steps"].append(step)
         restored = user_path() == path_before
@@ -3024,7 +3034,7 @@ def make_mcp_package(shim_out, results, summary, msvc, env, licenses):
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
           LICENSE-WebView2.txt, LICENSE-WindowsAppSDK.txt, LICENSE-CppWinRT.txt, LICENSE-Swift.txt,
           LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt
-          Install.cmd, Install.ps1, Uninstall.ps1, ActionUIInstall.psm1, install.json   the installer (add_installer):
+          Install.cmd, setup/ (its scripts and install.json)   the installer (add_installer):
                                         installs it for the user, its bin folder on the user's PATH
           SHA256SUMS.txt                every other file's SHA-256
         actionui-mcp-<version>-windows-<arch>.zip and .zip.sha256
@@ -3181,7 +3191,7 @@ def make_actionui_package(shim_out, results, summary, msvc, env, licenses):
           LICENSE.txt, LICENSE-MaterialSymbols.txt, LICENSE-FluentSystemIcons.txt (the symbol outlines in the shim),
           LICENSE-WebView2.txt, LICENSE-WindowsAppSDK.txt, LICENSE-CppWinRT.txt, LICENSE-Swift.txt,
           LICENSE-RichText.txt, LICENSE-AsyncImageCache.txt, LICENSE-DiffView.txt, LICENSE-ChatView.txt
-          README.txt, Install.cmd, Install.ps1, Uninstall.ps1, ActionUIInstall.psm1, install.json   the installer
+          README.txt, Install.cmd, setup/ (its scripts and install.json)   the installer
                                         (add_installer): bin on the user's PATH, the demo in the Start menu
           SHA256SUMS.txt                every other file's SHA-256
         actionui-<version>-windows-<arch>.zip and .zip.sha256

@@ -5,16 +5,16 @@ Installs this ActionUI package for the current user.
 .DESCRIPTION
 Copies the package's programs to a folder of the user's (by default %LOCALAPPDATA%\Programs\<the package's
 folder name>), adds their folder to the user's PATH, adds the package's Start menu shortcuts and an entry in
-Settings > Apps > Installed apps, from which it can be uninstalled (or with Uninstall.ps1 in the installed
-folder). Run it again to update an installation in place. The installed copies do not carry the mark Windows
+Settings > Apps > Installed apps, from which it can be uninstalled (or with setup\Uninstall.ps1 in the
+installed folder). Run it again to update an installation in place. The installed copies do not carry the mark Windows
 puts on files downloaded from the internet; the package's files keep it.
 
 It checks what the programs need on the machine: the Windows App Runtime (WinUI), which it offers to install
 from Microsoft when it is missing, and WebView2's runtime (web pages), which Windows 11 has. It needs no
 administrator rights, and changes nothing outside the user's own folders and settings.
 
-Run it from the unpacked package's folder: Install.cmd there runs it, or in a terminal
-    powershell -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
+It is in the unpacked package's setup folder: Install.cmd beside that folder runs it, or in a terminal
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\setup\Install.ps1
 
 .PARAMETER Destination
 The folder to install in, instead of %LOCALAPPDATA%\Programs\<the package's folder name>. It must be empty, not
@@ -45,11 +45,12 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$package = $PSScriptRoot
-Import-Module (Join-Path $package 'ActionUIInstall.psm1') -Force
+# This script and what it needs are in the package's setup folder.
+$package = Split-Path -Parent $PSScriptRoot
+Import-Module (Join-Path $PSScriptRoot 'ActionUIInstall.psm1') -Force
 
 # The scripts that install, which stay in the package; everything else listed in SHA256SUMS.txt is installed.
-$installerOnly = @('Install.ps1', 'Install.cmd')
+$installerOnly = @('setup\Install.ps1', 'Install.cmd')
 
 function Fail([string]$Message) {
     Write-Host "Install: $Message" -ForegroundColor Red
@@ -59,7 +60,7 @@ function Fail([string]$Message) {
 # MARK: - The package
 
 try {
-    $description = Read-PackageDescription $package
+    $description = Read-PackageDescription $PSScriptRoot
 } catch {
     Fail $_.Exception.Message
 }
@@ -78,7 +79,7 @@ if ($machine -ne $description.architecture) {
 # since the package was made, is found before anything is installed.
 $sumsPath = Join-Path $package 'SHA256SUMS.txt'
 if (-not (Test-Path -LiteralPath $sumsPath -PathType Leaf)) {
-    Fail 'no SHA256SUMS.txt beside the script: run it from the unpacked package''s folder.'
+    Fail 'no SHA256SUMS.txt in the package''s folder: unpack the whole archive again.'
 }
 $files = @()
 foreach ($line in [System.IO.File]::ReadAllLines($sumsPath)) {
@@ -101,7 +102,7 @@ foreach ($line in [System.IO.File]::ReadAllLines($sumsPath)) {
     if ($installerOnly -notcontains $relative) { $files += $relative }
 }
 $files += 'SHA256SUMS.txt'
-foreach ($needed in $DescriptionName, 'Uninstall.ps1', 'ActionUIInstall.psm1') {
+foreach ($needed in "setup\$DescriptionName", 'setup\Uninstall.ps1', 'setup\ActionUIInstall.psm1') {
     if ($files -notcontains $needed) { Fail "SHA256SUMS.txt does not list $needed." }
 }
 
@@ -304,7 +305,7 @@ Write-JsonFile $recordPath $record
 # The entry in Settings > Apps > Installed apps, which runs Uninstall.ps1.
 $key = Join-Path $UninstallRoot $description.id
 $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$uninstall = Join-Path $Destination 'Uninstall.ps1'
+$uninstall = Join-Path $Destination 'setup\Uninstall.ps1'
 $size = 0
 foreach ($relative in $files) { $size += (Get-Item -LiteralPath (Join-Path $Destination $relative)).Length }
 # Recorded before the entry is made (Uninstall.ps1 removes it only when its InstallLocation is this installation).

@@ -3,8 +3,8 @@
 Uninstalls this ActionUI installation for the current user.
 
 .DESCRIPTION
-Removes what Install.ps1 put in place, as its record in this folder (install-record.json) lists it: the
-installed files, the PATH entries it added, its Start menu shortcuts and its entry in Settings > Apps >
+Removes what Install.ps1 put in place, as its record in the installed folder (install-record.json) lists it:
+the installed files, the PATH entries it added, its Start menu shortcuts and its entry in Settings > Apps >
 Installed apps. Files the record does not list (ones you added to the folder) stay, and so does the folder
 then. The Windows App Runtime and WebView2's runtime stay: other programs use them.
 
@@ -13,7 +13,7 @@ The web data the programs keep (cookies, cache and site storage of web pages in 
 other copies of the same program use it too. Run from Settings, it asks.
 
 Settings runs it when the app is uninstalled there; in a terminal:
-    powershell -NoProfile -ExecutionPolicy Bypass -File "<the installed folder>\Uninstall.ps1"
+    powershell -NoProfile -ExecutionPolicy Bypass -File "<the installed folder>\setup\Uninstall.ps1"
 
 .PARAMETER Pause
 Waits for Enter before closing, so a window Settings opened shows the result, and asks whether to remove the
@@ -31,8 +31,9 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
-$installation = [System.IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\')
-Import-Module (Join-Path $installation 'ActionUIInstall.psm1') -Force
+# This script is in the installation's setup folder.
+$installation = [System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot)).TrimEnd('\')
+Import-Module (Join-Path $PSScriptRoot 'ActionUIInstall.psm1') -Force
 
 function Finish([int]$Status) {
     if ($Pause) { [void](Read-Host 'Press Enter to close') }
