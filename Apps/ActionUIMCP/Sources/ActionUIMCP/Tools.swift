@@ -161,7 +161,8 @@ private func askUserTool(host: WindowHost, label: String?) -> MCPTool {
         inputSchema: input,
         outputSchema: output,
         annotations: ["readOnlyHint": true, "openWorldHint": false],
-        heartbeatInterval: 15
+        heartbeatInterval: 15,
+        takesTurns: true
     ) { arguments, context in
         let spec = try DialogSpec(arguments: arguments)
         let timeout = min(max(arguments["timeout_s"]?.double ?? defaultDialogTimeout, 1), maxDialogTimeout)
@@ -170,6 +171,7 @@ private func askUserTool(host: WindowHost, label: String?) -> MCPTool {
         // A call cancelled while it was being parsed must not flash a dialog on screen.
         try Task.checkCancellation()
         let windowID = try await host.beginDialog(spec: spec, subtitle: subtitle, timeout: timeout)
+        context.endTurn()
         return .structured(await host.result(of: windowID))
     }
 }
@@ -240,7 +242,8 @@ private func showTool(host: WindowHost, label: String?) -> MCPTool {
             """,
         inputSchema: input,
         outputSchema: output,
-        annotations: ["readOnlyHint": true, "openWorldHint": true]
+        annotations: ["readOnlyHint": true, "openWorldHint": true],
+        takesTurns: true
     ) { arguments, context in
         let spec = try ViewerSpec(arguments: arguments)
         let shownAs = spec.shownAs

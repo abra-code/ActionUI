@@ -64,7 +64,8 @@ func showUITool(host: WindowHost, label: String?) -> MCPTool {
             """,
         inputSchema: input,
         annotations: ["readOnlyHint": true, "openWorldHint": true],
-        heartbeatInterval: 15
+        heartbeatInterval: 15,
+        takesTurns: true
     ) { arguments, context in
         let ui = try AgentUI(arguments: arguments)
         guard let rawTitle = arguments["title"]?.string, !rawTitle.isEmpty else {
@@ -106,6 +107,7 @@ func showUITool(host: WindowHost, label: String?) -> MCPTool {
         let timeout = min(max(arguments["timeout_s"]?.double ?? defaultDialogTimeout, 1), maxDialogTimeout)
         let opened = try await host.beginUIDialog(ui: ui, dialog: dialog, title: title,
                                                         subtitle: subtitle, size: size, timeout: timeout)
+        context.endTurn()
         guard case .object(var result) = await host.result(of: opened.id) else {
             throw MCPToolError("internal error: dialog result is not an object")
         }

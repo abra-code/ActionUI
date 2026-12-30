@@ -168,6 +168,8 @@ public final class WinUIApplication {
         public var position: (x: Int32, y: Int32)?
         /// The yellow and black mark above the window's content (WinUIApplication+Mark.swift); nil: none.
         public var mark: WindowMark?
+        /// Sees the keys pressed in the window before anything in it does (WinUIApplication+Keys.swift); nil: none.
+        public var keys: WindowKeys?
 
         public init(subtitle: String? = nil, contentSize: (width: Int, height: Int)? = nil, isResizable: Bool = true,
                     activates: Bool = true, position: (x: Int32, y: Int32)? = nil, mark: WindowMark? = nil) {
@@ -706,6 +708,9 @@ public final class WinUIApplication {
         }).toOpaque()
         if !actionUIWinUIWindowOnClosing(window.pointer, decideClose, decider, releaseClose) {
             logger.log("WinUIApplication: \(WinUIError.last("watching the user's closing of \(windowUUID)"))", .error)
+        }
+        if let keys = options?.keys {
+            keys.watch(window, windowUUID: windowUUID)
         }
         // The window has its content: the handler can set its values before it is sized and shown, as on Apple
         // and Linux.

@@ -1442,6 +1442,31 @@ bool actionUIWinUIWindowClose(ActionUIWinUIObject *window) {
     });
 }
 
+bool actionUIWinUIWindowOnActivated(ActionUIWinUIObject *window, ActionUIWinUICallback handler, void *context,
+                                    ActionUIWinUICallback destroyContext) {
+    return registerHandler("window on activated", handler, context, destroyContext, [&](std::shared_ptr<EventHandler> const &holder) {
+        windowFrom(window).Activated([holder](auto &&, mux::WindowActivatedEventArgs const &arguments) {
+            if (arguments.WindowActivationState() != mux::WindowActivationState::Deactivated) {
+                holder->fire();
+            }
+        });
+    });
+}
+
+bool actionUIWinUIWindowOnKeyPreview(ActionUIWinUIObject *window, ActionUIWinUIKeyEventCallback handler, void *context,
+                                     ActionUIWinUICallback destroyContext) {
+    ActionUIWinUIObject *host = guardedObject("window on key preview", [&]() { return toObject(windowHost(windowFrom(window))); });
+    if (host == nullptr) {
+        if (destroyContext != nullptr) {
+            destroyContext(context);
+        }
+        return false;
+    }
+    bool registered = actionUIWinUIElementOnKeyPreview(host, handler, context, destroyContext);
+    actionUIWinUIRelease(host);
+    return registered;
+}
+
 bool actionUIWinUIWindowOnClosed(ActionUIWinUIObject *window, ActionUIWinUICallback handler, void *context,
                                  ActionUIWinUICallback destroyContext) {
     return registerHandler("window on closed", handler, context, destroyContext, [&](std::shared_ptr<EventHandler> const &holder) {

@@ -811,6 +811,18 @@ s.response(4)
 s.close()
 image_server.shutdown()
 
+# Return pressed as a dialog opens was meant for the program the user was typing in: it presses nothing. Later
+# it presses the default button. Twice each time: the message's text has the focus at first and takes one Return.
+if MACOS:
+    s = Session(binary, extra_env={"ACTIONUI_MCP_TEST_RETURN": "0.3,0.6,2.5,2.8"})
+    start = time.time()
+    s.call(1, "ask_user", {"title": "Return", "message": "Delete the files?"})
+    answer = structured(s.response(1)) or {}
+    elapsed = time.time() - start
+    check("a dialog ignores Return as it opens, and takes it later (%.1f s)" % elapsed,
+          answer.get("action") == "accept" and elapsed > 2, answer)
+    s.close()
+
 # Placement and the Window menu (macOS): windows of the same size open a step apart, never on top of
 # one another, and the Window menu lists each of them, a long title shortened in the middle.
 if MACOS:
@@ -995,13 +1007,15 @@ check("keeper restores properties from update_window",
 check("keeper exits when its last window closes", process_gone(result.get("pid", -1), 5), result.get("pid"))
 check("keeper removes its spool directory", spool_dirs() == spools_before, spool_dirs() - spools_before)
 
-# Kept windows come back in the order they had, the last one opened in front. Four: an arbitrary order would
-# seldom be this one.
+# Windows open in the order they were asked for, the last one in front, also when they are asked for together, as
+# parallel tool calls arrive; kept windows come back in the order they had. Four: an arbitrary order would seldom
+# be this one.
 report = os.path.join(report_dir, "rehost-order.json")
 s = Session(binary, extra_env={"ACTIONUI_MCP_TEST_REHOST_REPORT": report})
 names = ["First", "Second", "Third", "Fourth"]
 for number, name in enumerate(names, 1):
     s.call(number, "show", {"title": name, "kind": "text", "text": name, "keep": True})
+for number in range(1, len(names) + 1):
     s.response(number, timeout=5)
 s.close()
 result = wait_for_file(report, 5) or {}

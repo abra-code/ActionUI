@@ -530,6 +530,14 @@ final class WindowHost {
     /// as a click.
     private func scheduleTestAction(windowID: String) {
         let environment = ProcessInfo.processInfo.environment
+        #if canImport(AppKit)
+        for delay in (environment["ACTIONUI_MCP_TEST_RETURN"] ?? "").split(separator: ",").compactMap({ Double($0) }) {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                self?.platform.pressReturn(windowID)
+            }
+        }
+        #endif
         let press = environment["ACTIONUI_MCP_TEST_PRESS"]
         let action = environment["ACTIONUI_MCP_TEST_ACTION"]
         guard press != nil || action != nil else { return }

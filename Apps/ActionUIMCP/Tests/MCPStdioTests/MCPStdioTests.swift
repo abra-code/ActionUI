@@ -160,6 +160,75 @@ private func line(_ value: JSONValue) -> String { value.serialized() }
     #expect(sink.response(id: 1) == nil)
 }
 
+/// The names of the calls that began, in order.
+private actor Began {
+    private(set) var names: [String] = []
+    func add(_ name: String) { names.append(name) }
+}
+
+@Test func callsThatTakeTurnsBeginInOrder() async {
+    let began = Began()
+    let tool = MCPTool(name: "turn", description: "turn", inputSchema: ["type": "object"], takesTurns: true) { arguments, _ in
+        let name = arguments["name"]?.string ?? ""
+        // The earlier calls take longer to get to it.
+        if name < "c" { try await Task.sleep(nanoseconds: 20_000_000) }
+        await began.add(name)
+        if name == "d" { throw MCPToolError("failed") }
+        return .structured([:])
+    }
+    let (server, _) = makeServer(tools: [tool])
+    let names = ["a", "b", "c", "d", "e", "f", "g", "h"]
+    for (index, name) in names.enumerated() {
+        server.handle(line: line(["jsonrpc": "2.0", "id": .int(index), "method": "tools/call",
+                                  "params": ["name": "turn", "arguments": ["name": .string(name)]]]))
+    }
+    await server.waitUntilIdle()
+    #expect(await began.names == names)
+}
+
+@Test func aCallThatEndedItsTurnDoesNotHoldTheNext() async {
+    let gate = Gate()
+    let waiting = MCPTool(name: "waiting", description: "waiting", inputSchema: ["type": "object"], takesTurns: true) { _, context in
+        context.endTurn()
+        await gate.wait()
+        return .structured([:])
+    }
+    let next = MCPTool(name: "next", description: "next", inputSchema: ["type": "object"], takesTurns: true) { _, _ in
+        await gate.open()
+        return .structured([:])
+    }
+    let (server, sink) = makeServer(tools: [waiting, next])
+    server.handle(line: line(["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "waiting"]]))
+    server.handle(line: line(["jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": ["name": "next"]]))
+    await server.waitUntilIdle()
+    server.flush()
+    #expect(sink.response(id: 1) != nil)
+    #expect(sink.response(id: 2) != nil)
+}
+
+@Test func aCallCancelledWhileItWaitsItsTurnNeverBegins() async {
+    let gate = Gate()
+    let began = Began()
+    let first = MCPTool(name: "first", description: "first", inputSchema: ["type": "object"], takesTurns: true) { _, _ in
+        await gate.wait()
+        return .structured([:])
+    }
+    let second = MCPTool(name: "second", description: "second", inputSchema: ["type": "object"], takesTurns: true) { _, _ in
+        await began.add("second")
+        return .structured([:])
+    }
+    let (server, sink) = makeServer(tools: [first, second])
+    server.handle(line: line(["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "first"]]))
+    server.handle(line: line(["jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": ["name": "second"]]))
+    server.handle(line: line(["jsonrpc": "2.0", "method": "notifications/cancelled", "params": ["requestId": 2]]))
+    await gate.open()
+    await server.waitUntilIdle()
+    server.flush()
+    #expect(await began.names.isEmpty)
+    #expect(sink.response(id: 1) != nil)
+    #expect(sink.response(id: 2) == nil)
+}
+
 @Test func stringAndNumberIdsAreDistinct() async {
     let (server, sink) = makeServer(tools: [echoTool])
     server.handle(line: line(["jsonrpc": "2.0", "id": "1", "method": "tools/call", "params": ["name": "echo"]]))

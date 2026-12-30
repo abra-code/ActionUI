@@ -105,8 +105,25 @@ final class WinUIPlatform: WindowPlatform {
         }
         // A dialog asks for the focus; any other window opens in front and leaves it where it is, as on macOS.
         options.activates = activate
+        // A dialog's buttons answer to Return and Escape.
+        if activate { options.keys = Self.keysIgnoredAtFirst() }
         application.presentWindow(prepared: content, title: windowTitle(title, provenance: subtitle), options: options)
         shown[windowID] = (title, subtitle, options.isResizable)
+    }
+
+    /// Keeps the typing that was under way from answering a dialog that has just opened (OpeningKeyGuard).
+    private static func keysIgnoredAtFirst() -> WinUIApplication.WindowKeys {
+        let state = OpeningKeys()
+        return WinUIApplication.WindowKeys(activated: { state.keys.gotFocus() }, takes: { press in
+            // Return and Escape (VK_RETURN, VK_ESCAPE) press buttons from a text field too.
+            let entersText = press.isInTextField && !press.isShortcut && press.virtualKey != 0x0D && press.virtualKey != 0x1B
+            return state.keys.ignoresKey(entersText: entersText, isRepeat: press.isRepeat)
+        })
+    }
+
+    @MainActor
+    private final class OpeningKeys {
+        var keys = OpeningKeyGuard()
     }
 
     func close(_ windowID: String) {

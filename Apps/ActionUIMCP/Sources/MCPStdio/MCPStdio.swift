@@ -326,6 +326,7 @@ public struct MCPToolContext: Sendable {
     /// `clientInfo.name` from the handshake, when the client sent one.
     public let clientName: String?
     fileprivate let progressSink: (@Sendable (Double, Double?, String?) -> Void)?
+    fileprivate let turn: CallTurn?
 
     /// True when the request carried a progress token, so progress() reaches the client.
     public var canReportProgress: Bool { progressSink != nil }
@@ -333,6 +334,39 @@ public struct MCPToolContext: Sendable {
     /// Sends notifications/progress for this call. `progress` must grow with every call.
     public func progress(_ progress: Double, total: Double? = nil, message: String? = nil) {
         progressSink?(progress, total, message)
+    }
+
+    /// Lets the next call of the tools that take turns begin (MCPTool.takesTurns) before this one has its
+    /// result. Without it, the turn ends with the call.
+    public func endTurn() {
+        turn?.end()
+    }
+}
+
+/// One call's turn among the calls that take turns. The next call alone waits for it.
+final class CallTurn: @unchecked Sendable {
+    // Guarded by `lock`.
+    private let lock = MCPLock()
+    private var isOver = false
+    private var next: CheckedContinuation<Void, Never>?
+
+    func end() {
+        lock.lock()
+        isOver = true
+        let waiting = next
+        next = nil
+        lock.unlock()
+        waiting?.resume()
+    }
+
+    func waitUntilOver() async {
+        await withCheckedContinuation { continuation in
+            lock.lock()
+            let wasOver = isOver
+            if !wasOver { next = continuation }
+            lock.unlock()
+            if wasOver { continuation.resume() }
+        }
     }
 }
 
@@ -348,11 +382,15 @@ public struct MCPTool: Sendable {
     /// When set, the server sends notifications/progress at this interval (seconds) while the
     /// call runs, provided the request carried a progress token. For tools that wait on a person.
     public let heartbeatInterval: Double?
+    /// Calls run at the same time, in any order. Those of the tools that take turns begin one after another,
+    /// in the order the client sent them, each when the one before it has ended its turn
+    /// (MCPToolContext.endTurn) or finished: for tools whose effects the user sees in that order.
+    public let takesTurns: Bool
     public let handler: Handler
 
     public init(name: String, title: String? = nil, description: String, inputSchema: JSONValue,
                 outputSchema: JSONValue? = nil, annotations: JSONValue? = nil,
-                heartbeatInterval: Double? = nil, handler: @escaping Handler) {
+                heartbeatInterval: Double? = nil, takesTurns: Bool = false, handler: @escaping Handler) {
         self.name = name
         self.title = title
         self.description = description
@@ -360,6 +398,7 @@ public struct MCPTool: Sendable {
         self.outputSchema = outputSchema
         self.annotations = annotations
         self.heartbeatInterval = heartbeatInterval
+        self.takesTurns = takesTurns
         self.handler = handler
     }
 }
@@ -478,6 +517,8 @@ public final class MCPServer: @unchecked Sendable {
     private var clientName: String?
     private var running: [String: Task<Void, Never>] = [:]
     private var cancelled: Set<String> = []
+    /// The turn of the last call that takes one.
+    private var lastTurn: CallTurn?
 
     /// - Parameters:
     ///   - parse: turns one line of JSON text into a value, nil for text that is not JSON.
@@ -826,20 +867,27 @@ public final class MCPServer: @unchecked Sendable {
         let arguments = params["arguments"]?.object ?? [:]
         let key = Self.key(for: id)
 
+        let turn = tool.takesTurns ? CallTurn() : nil
+
         lock.lock()
         let context = MCPToolContext(clientName: era.clientName,
-                                     progressSink: progressSink(token: params["_meta"]?["progressToken"]))
+                                     progressSink: progressSink(token: params["_meta"]?["progressToken"]), turn: turn)
         if running[key] != nil {
             lock.unlock()
             send(errorResponse(id: id, code: -32600, message: "request id already in use"))
             return
         }
+        let turnBefore = turn == nil ? nil : lastTurn
+        if let turn { lastTurn = turn }
         // Registered under the lock, so the task's own completion (which takes the lock) always
         // finds its entry.
         running[key] = Task { [self] in
+            await turnBefore?.waitUntilOver()
             let heartbeat = startHeartbeat(tool: tool, context: context)
             let result: MCPToolResult
             do {
+                // A call cancelled while it waited for its turn does not begin.
+                try Task.checkCancellation()
                 result = try await tool.handler(arguments, context)
             } catch let error as MCPToolError {
                 result = .error(error.message)
@@ -852,6 +900,7 @@ public final class MCPServer: @unchecked Sendable {
                 result = .error(error.localizedDescription)
                 #endif
             }
+            turn?.end()
             // Cancel and then wait for the heartbeat, so a beat that is already past its
             // cancellation check cannot go out after the response.
             if let heartbeat {

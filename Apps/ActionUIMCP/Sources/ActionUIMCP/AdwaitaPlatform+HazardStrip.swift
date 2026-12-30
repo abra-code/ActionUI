@@ -86,6 +86,7 @@ enum LinuxWindowMark {
         let action = gtk_callback_action_new(LinuxWindowMark.closeWindow, UnsafeMutableRawPointer(controller), nil)
         gtk_shortcut_controller_add_shortcut(controller, gtk_shortcut_new(trigger, action))
         gtk_widget_add_controller(UnsafeMutableRawPointer(root).assumingMemoryBound(to: GtkWidget.self), controller)
+        LinuxOpeningKeys.watch(UnsafeMutableRawPointer(root))
     }
 
     /// The shortcut's action: closes the window unless its content takes the key. False lets the

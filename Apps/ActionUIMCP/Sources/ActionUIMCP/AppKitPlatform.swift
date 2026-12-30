@@ -47,6 +47,9 @@ final class AppKitPlatform: NSObject, NSWindowDelegate, WindowPlatform {
     private var controllers: [String: NSViewController] = [:]
     /// Each window's title and provenance line, held as the host set them (WindowTitleGuard).
     private var titleGuards: [String: WindowTitleGuard] = [:]
+    /// The dialogs that still ignore the keyboard (OpeningKeyGuard), and the monitor that asks them.
+    private var keyGuards: [String: OpeningKeyGuard] = [:]
+    private var keyMonitor: Any?
     /// Notices on screen, oldest first (AppKitPlatform+Notices.swift).
     var notices: [Notice] = []
 
@@ -183,6 +186,8 @@ final class AppKitPlatform: NSObject, NSWindowDelegate, WindowPlatform {
             window.setContentSize(Self.withChrome(Self.clampedToScreen(content.fitting), mark, footer))
         }
         window.delegate = self
+        // A dialog's buttons answer to Return and Escape (OpeningKeyGuard).
+        if activate { ignoreKeysAtFirst(windowID) }
         Self.place(window)
 
         windows[windowID] = window
@@ -200,6 +205,16 @@ final class AppKitPlatform: NSObject, NSWindowDelegate, WindowPlatform {
     }
 
     #if DEBUG
+    /// ACTIONUI_MCP_TEST_RETURN=<seconds>,...: for the live test, the Return key pressed that long after a window
+    /// opened, through the application's event queue as the keyboard's are.
+    func pressReturn(_ windowID: String) {
+        guard let window = windows[windowID],
+              let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: window.windowNumber, context: nil, characters: "\r",
+                                           charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) else { return }
+        NSApp.postEvent(event, atStart: false)
+    }
+
     /// ACTIONUI_MCP_TEST_PLACEMENT_REPORT=<path>: for the live test, after each window opens, write
     /// every window's title and frame and the names the Window menu lists.
     private func writePlacementReport() {
@@ -233,7 +248,40 @@ final class AppKitPlatform: NSObject, NSWindowDelegate, WindowPlatform {
         windows[windowID] = nil
         controllers[windowID] = nil
         titleGuards[windowID] = nil
+        keyGuards[windowID] = nil
         host?.windowClosed(windowID)
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow,
+              let windowID = windows.first(where: { $0.value === window })?.key else { return }
+        keyGuards[windowID]?.gotFocus()
+    }
+
+    // MARK: Keys
+
+    /// Keeps the typing that was under way from answering the dialog (OpeningKeyGuard). The monitor sees a key
+    /// before the menus and the windows do.
+    private func ignoreKeysAtFirst(_ windowID: String) {
+        keyGuards[windowID] = OpeningKeyGuard()
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let ignored = MainActor.assumeIsolated { self?.ignores(event) ?? false }
+            return ignored ? nil : event
+        }
+    }
+
+    private func ignores(_ event: NSEvent) -> Bool {
+        guard let window = event.window, let windowID = windows.first(where: { $0.value === window })?.key,
+              keyGuards[windowID] != nil else { return false }
+        // Return, the keypad's Enter and Escape press buttons from a text field too.
+        let pressesButtons = [36, 76, 53].contains(event.keyCode)
+        let isShortcut = !event.modifierFlags.isDisjoint(with: [.command, .control])
+        let isEditing = (window.firstResponder as? NSText)?.isEditable == true
+        let ignored = keyGuards[windowID]?.ignoresKey(entersText: isEditing && !pressesButtons && !isShortcut,
+                                                      isRepeat: event.isARepeat) ?? false
+        if keyGuards[windowID]?.isOver == true { keyGuards[windowID] = nil }
+        return ignored
     }
 
     /// A Dock icon and menu bar only while there is a window or panel to click.

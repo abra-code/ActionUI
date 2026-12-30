@@ -196,6 +196,9 @@ ACTIONUI_WINUI_API bool actionUIWinUIWindowClose(ActionUIWinUIObject *window);
 // control takes the input (a notice's whole area: actionUIWinUIWindowMakeNotice).
 ACTIONUI_WINUI_API bool actionUIWinUIWindowOnTapped(ActionUIWinUIObject *window, ActionUIWinUICallback handler, void *context,
                                                     ActionUIWinUICallback destroyContext);
+// `handler` runs on the UI thread each time the window becomes the active one, which has the keyboard focus.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowOnActivated(ActionUIWinUIObject *window, ActionUIWinUICallback handler, void *context,
+                                                       ActionUIWinUICallback destroyContext);
 // `handler` runs on the UI thread when the window has closed (by the user, or actionUIWinUIWindowClose).
 ACTIONUI_WINUI_API bool actionUIWinUIWindowOnClosed(ActionUIWinUIObject *window, ActionUIWinUICallback handler, void *context,
                                                     ActionUIWinUICallback destroyContext);
@@ -1044,6 +1047,8 @@ typedef struct ActionUIWinUIKeyEvent {
     const char *text;
     // When the key went down or up: GetMessageTime, milliseconds since Windows started (wraps after 49 days).
     uint32_t timeMilliseconds;
+    // Down only: what has the focus is a text field the user can edit.
+    bool inTextField;
 } ActionUIWinUIKeyEvent;
 
 // Called on the UI thread; returns whether the element takes the key: a key it takes goes no further (no focus
@@ -1058,6 +1063,10 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementOnKeyEvents(ActionUIWinUIObject *ele
 // (PreviewKeyDown): a text box takes Return, the arrows and more for itself, and the element is never told.
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnKeyPreview(ActionUIWinUIObject *element, ActionUIWinUIKeyEventCallback handler,
                                                          void *context, ActionUIWinUICallback destroyContext);
+// As actionUIWinUIElementOnKeyPreview, for the keys pressed anywhere in the window's content area, its bars
+// included, and before the keyboard accelerators.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowOnKeyPreview(ActionUIWinUIObject *window, ActionUIWinUIKeyEventCallback handler,
+                                                        void *context, ActionUIWinUICallback destroyContext);
 // Whether a click on a control gives it the keyboard focus (AllowFocusOnInteraction; true by default).
 ACTIONUI_WINUI_API bool actionUIWinUIElementSetFocusOnClick(ActionUIWinUIObject *element, bool focuses);
 
