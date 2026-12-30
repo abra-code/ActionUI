@@ -1854,7 +1854,8 @@ def add_installer(package, description, contents):
         "",
         "To install it for yourself (no administrator rights needed), double-click Install.cmd. It copies the",
         f"programs to %LOCALAPPDATA%\\Programs\\{description['folder']}, puts their folder on your PATH, and adds an entry",
-        "to Settings > Apps > Installed apps, from which you can uninstall it. Run it again to update.",
+        "to Settings > Apps > Installed apps, from which you can uninstall it. To update, run the new version's",
+        "Install.cmd: it replaces the installed version, also one that was unpacked there by hand.",
         "Options (a folder of your own, no PATH change) go after Install.cmd in a terminal. To list them:",
         "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Get-Help .\\setup\\Install.ps1 -Detailed\"",
         "",
@@ -1976,7 +1977,8 @@ def check_install(package, what, probe, results, summary, accepted=(0,)):
     with a status in `accepted`) from there with only the installation's PATH folders and Windows' own on PATH, and
     uninstalls it with the installed Uninstall.ps1: the user's PATH must then be as it was, the Settings entry and the
     folder gone. It installs from a copy whose files carry the downloaded-from-the-internet mark, which the installed
-    files must not. First, a copy of the package with one file changed must not install: this one is started with
+    files must not. The folder it installs in holds an earlier version unpacked by hand, as the packages without an
+    installer were installed: it must be gone afterwards. First, a copy of the package with one file changed must not install: this one is started with
     Install.cmd, as a double-click does, under Windows' default script policy, which refuses a .ps1 file.
 
     An installation an earlier check left (it stopped before uninstalling; its folder is named install-<package>) is
@@ -2045,6 +2047,13 @@ def check_install(package, what, probe, results, summary, accepted=(0,)):
     path_before = user_path()
     destination = results / f"install-{package.name}"
     shutil.rmtree(destination, ignore_errors=True)
+    # A version from before the installer, unpacked by hand: the package's program and its list, no install scripts.
+    by_hand = destination / f"{package.name}-by-hand"
+    program = description["icon"].replace("\\", "/")
+    (by_hand / program).parent.mkdir(parents=True)
+    (by_hand / program).write_bytes(b"an earlier version")
+    (by_hand / "SHA256SUMS.txt").write_text(f"{hashlib.sha256(b'an earlier version').hexdigest()}  {program}\n",
+                                            encoding="utf-8", newline="\n")
     step = run_step(f"install-{package.name}", run + [marked / "setup" / "Install.ps1", "-Destination", destination],
                     results, ps_env, cwd=results, timeout=600)
     summary["steps"].append(step)
@@ -2054,7 +2063,9 @@ def check_install(package, what, probe, results, summary, accepted=(0,)):
     findings.append(f"{what}: installed {len(record.get('files', []))} files, PATH entries added: {added or 'none'}, "
                     f"Settings entry: {'yes' if settings_entry_exists(description['id']) else 'NO'}"
                     if installed else f"{what}: Install.ps1 failed (status {step['status']})")
-    passed = passed and installed and settings_entry_exists(description["id"])
+    findings.append(f"{what}: an earlier version unpacked by hand in the same folder: "
+                    f"{'NOT removed' if by_hand.exists() else 'removed'}")
+    passed = passed and installed and settings_entry_exists(description["id"]) and not by_hand.exists()
     if installed:
         still = [name for name in record.get("files", []) if has_zone_mark(destination / name)]
         findings.append(f"{what}: installed files marked as downloaded: {still[:5] if still else 'none'}"

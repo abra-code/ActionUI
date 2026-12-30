@@ -140,6 +140,8 @@ claude mcp add --scope user actionui -- "$env:LOCALAPPDATA\Programs\ActionUI MCP
 
 To update, quit the clients that use the server and close its kept windows (Windows does not let a running program's files be replaced; the installer says which programs run), then run the new version's `Install.cmd`: it updates the installation in place, at the same path.
 
+Versions before 0.8 had no installer and were unpacked by hand into a folder of their own, such as `ActionUI MCP\actionui-mcp-0.6.1-windows-arm64`. `Install.cmd` replaces such a version too. The server's path changes then, so register the new one: `claude mcp remove --scope user actionui`, then the command above.
+
 The programs are not code-signed, so Windows may warn about them or stop them:
 
 - "Windows protected your PC": click More info, then Run anyway. "The publisher could not be verified": click Run. To avoid both, unblock the zip before you extract it (right-click it, Properties, check Unblock, OK).

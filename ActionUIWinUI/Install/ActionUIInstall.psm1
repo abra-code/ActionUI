@@ -80,6 +80,62 @@ function Join-Inside([string]$Root, [string]$Relative, [string]$What) {
     return $full
 }
 
+# The files a package unpacked in `Folder` has, by its SHA256SUMS.txt (relative paths, that file included), or none when
+# `Folder` holds no such package: its list must name `Program`, the package's own program, which must be there. Packages
+# older than the installer were unpacked by hand, each version in a folder of its own.
+function Get-UnpackedPackageFiles([string]$Folder, [string]$Program) {
+    $sums = Join-Path $Folder 'SHA256SUMS.txt'
+    if (-not $Program -or -not (Test-Path -LiteralPath $sums -PathType Leaf) -or
+        -not (Test-Path -LiteralPath (Join-Path $Folder $Program) -PathType Leaf)) { return @() }
+    $listed = @()
+    foreach ($line in [System.IO.File]::ReadAllLines($sums)) {
+        if ($line.Trim() -eq '') { continue }
+        if ($line -notmatch '^[0-9a-fA-F]{64} [ *](.+)$') { return @() }
+        $relative = $Matches[1].Replace('/', '\')
+        try {
+            [void](Join-Inside $Folder $relative 'A listed file')
+        } catch {
+            return @()
+        }
+        $listed += $relative
+    }
+    if ($listed -notcontains $Program) { return @() }
+    return $listed + 'SHA256SUMS.txt'
+}
+
+# Whether a folder between `Root` and `Path` (a full path inside it) is a link, such as a junction: what is behind one
+# is not inside `Root`, and a removal there would remove another folder's file.
+function Test-LinkBetween([string]$Root, [string]$Path) {
+    $parent = Split-Path -Parent $Path
+    while ($parent.Length -gt $Root.TrimEnd('\').Length) {
+        $item = Get-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue
+        if ($null -ne $item -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return $true }
+        $parent = Split-Path -Parent $parent
+    }
+    return $false
+}
+
+# Removes the folders inside `Root` that held `Files` (full paths) and are empty now: never one the user made, nor one
+# behind a link (Windows PowerShell's Get-ChildItem -Recurse would follow a junction out of `Root`).
+function Remove-EmptiedFolders([string]$Root, [string[]]$Files) {
+    $folders = @($Files | ForEach-Object {
+            $parent = Split-Path -Parent $_
+            while ($parent.Length -gt $Root.Length) {
+                $parent
+                $parent = Split-Path -Parent $parent
+            }
+        } | Sort-Object -Unique | Sort-Object { $_.Length } -Descending)
+    foreach ($folder in $folders) {
+        $item = Get-Item -LiteralPath $folder -Force -ErrorAction SilentlyContinue
+        if ($null -eq $item -or -not $item.PSIsContainer -or ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -or
+            (Test-LinkBetween $Root $folder)) { continue }
+        if (@(Get-ChildItem -LiteralPath $folder -Force).Count -eq 0) {
+            # A folder Explorer has open cannot be removed; it stays, as a file the user added would.
+            Remove-Item -LiteralPath $folder -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 # The processes running a program from `Folder` (their names and IDs), which hold its files.
 function Get-ProcessesIn([string]$Folder) {
     $prefix = [System.IO.Path]::GetFullPath($Folder).TrimEnd('\') + '\'
@@ -248,5 +304,6 @@ function Remove-FolderTree([string]$Path) {
 }
 
 Export-ModuleMember -Function Read-JsonFile, Write-JsonFile, Assert-RelativePath, Read-PackageDescription, Get-Field,
-    Join-Inside, Get-ProcessesIn, Add-UserPathEntry, Remove-UserPathEntry, Test-WindowsAppRuntime, Get-WebView2Version,
+    Join-Inside, Get-UnpackedPackageFiles, Test-LinkBetween, Remove-EmptiedFolders, Get-ProcessesIn, Add-UserPathEntry,
+    Remove-UserPathEntry, Test-WindowsAppRuntime, Get-WebView2Version,
     Test-MicrosoftSignature, Remove-FolderTree -Variable RecordName, DescriptionName, UninstallRoot

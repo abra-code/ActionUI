@@ -6,7 +6,8 @@ Installs this ActionUI package for the current user.
 Copies the package's programs to a folder of the user's (by default %LOCALAPPDATA%\Programs\<the package's
 folder name>), adds their folder to the user's PATH, adds the package's Start menu shortcuts and an entry in
 Settings > Apps > Installed apps, from which it can be uninstalled (or with setup\Uninstall.ps1 in the
-installed folder). Run it again to update an installation in place. The installed copies do not carry the mark Windows
+installed folder). Run it again to update an installation in place. A version from before there was an installer,
+unpacked by hand in a folder inside that folder, is replaced too. The installed copies do not carry the mark Windows
 puts on files downloaded from the internet; the package's files keep it.
 
 It checks what the programs need on the machine: the Windows App Runtime (WinUI), which it offers to install
@@ -18,7 +19,7 @@ It is in the unpacked package's setup folder: Install.cmd beside that folder run
 
 .PARAMETER Destination
 The folder to install in, instead of %LOCALAPPDATA%\Programs\<the package's folder name>. It must be empty, not
-exist, or hold an earlier installation of this package.
+exist, or hold an earlier version of this package, installed or unpacked by hand.
 
 .PARAMETER NoPath
 Leaves the user's PATH as it is.
@@ -134,16 +135,37 @@ if (-not $NoPath -and $Destination.Contains(';')) {
 }
 $recordPath = Join-Path $Destination $RecordName
 $previous = $null
+$unpackedHere = @()
+# Versions of this package unpacked by hand inside the destination, each in a folder of its own, as the packages
+# without an installer were to be: the files of each, by the folder's path.
+$unpacked = @{}
+$program = [string](Get-Field $description 'icon')
 if (Test-Path -LiteralPath $Destination) {
     if (-not (Test-Path -LiteralPath $Destination -PathType Container)) { Fail "$Destination is a file, not a folder." }
+    foreach ($folder in @(Get-ChildItem -LiteralPath $Destination -Directory -Force)) {
+        if ($folder.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
+        $unpackedFiles = @(Get-UnpackedPackageFiles $folder.FullName $program)
+        if ($unpackedFiles.Count -gt 0) { $unpacked[$folder.FullName] = $unpackedFiles }
+    }
+    $unpackedHere = @(Get-UnpackedPackageFiles $Destination $program)
     if (Test-Path -LiteralPath $recordPath -PathType Leaf) {
         $previous = Read-JsonFile $recordPath
         if ($previous.id -ne $description.id) {
             Fail "$Destination holds another package's installation ($($previous.id)); choose another folder with -Destination."
         }
+    } elseif ($unpackedHere.Count -gt 0) {
+        # Unpacked by hand right here: updated as an installation, with its own list as the record.
+        $previous = [pscustomobject]@{ version = 'unknown, unpacked by hand'; files = $unpackedHere }
+    } elseif ($unpacked.Count -gt 0) {
+        # What else is there stays, and must not be overwritten, or removed later as this installation's.
+        foreach ($relative in $files) {
+            if (Test-Path -LiteralPath (Join-Path $Destination $relative)) {
+                Fail "$Destination already has a $relative, which this package would replace; move it away, or choose another folder with -Destination."
+            }
+        }
     } elseif (@(Get-ChildItem -LiteralPath $Destination -Force).Count -gt 0) {
         # Never mixed into, or removed later with, files this script did not put there.
-        Fail "$Destination is not empty and holds no installation of this package; choose another folder with -Destination."
+        Fail "$Destination holds files that are not this package's; move them away, or choose another folder with -Destination."
     }
 }
 $package = [System.IO.Path]::GetFullPath($package).TrimEnd('\')
@@ -221,7 +243,7 @@ if ($null -ne $previous) {
         Fail $_.Exception.Message
     }
     foreach ($old in $oldFiles) {
-        if (Test-Path -LiteralPath $old -PathType Leaf) { Remove-Item -LiteralPath $old -Force }
+        if ((Test-Path -LiteralPath $old -PathType Leaf) -and -not (Test-LinkBetween $Destination $old)) { Remove-Item -LiteralPath $old -Force }
     }
 } else {
     Write-Host "Installing in $Destination"
@@ -328,6 +350,34 @@ New-ItemProperty -LiteralPath $key -Name NoModify -Value 1 -PropertyType DWord -
 New-ItemProperty -LiteralPath $key -Name NoRepair -Value 1 -PropertyType DWord -Force | Out-Null
 $icon = [string](Get-Field $description 'icon')
 if ($icon) { New-ItemProperty -LiteralPath $key -Name DisplayIcon -Value (Join-Inside $Destination $icon 'The icon') -PropertyType String -Force | Out-Null }
+
+# The versions unpacked by hand, once this one is in place. A package with an installer is where an installation comes
+# from (perhaps this one), not an earlier installation: it stays.
+foreach ($folder in @($unpacked.Keys)) {
+    if (@($unpacked[$folder] | Where-Object { (Split-Path -Leaf $_) -eq 'Install.ps1' }).Count -gt 0) { continue }
+    $oldFiles = @($unpacked[$folder] | ForEach-Object { Join-Inside $folder $_ 'A listed file' })
+    # Its program and its list are last: running Install again finds what could not be removed by them.
+    $last = @((Join-Path $folder $program), (Join-Path $folder 'SHA256SUMS.txt'))
+    $failed = $null
+    foreach ($old in @($oldFiles | Where-Object { $last -notcontains $_ }) + $last) {
+        if (-not (Test-Path -LiteralPath $old -PathType Leaf) -or (Test-LinkBetween $folder $old)) { continue }
+        try {
+            Remove-Item -LiteralPath $old -Force
+        } catch {
+            $failed = "${old}: $($_.Exception.Message)"
+            break
+        }
+    }
+    Remove-EmptiedFolders $Destination $oldFiles
+    if ($null -ne $failed) {
+        Write-Warning "Could not remove all of the earlier version in $folder ($failed). Run Install again to remove the rest, or delete the folder."
+    } elseif (Test-Path -LiteralPath $folder) {
+        Write-Host "Removed the earlier version from $folder; what is left there is not the package's."
+    } else {
+        Write-Host "Removed the earlier version in $folder."
+    }
+    Write-Host "What was set up with a path in that folder, such as an MCP client, needs the new path in $Destination."
+}
 
 Write-Host "Installed $($description.name) $($description.version) in $Destination."
 foreach ($line in @(Get-Field $description 'notes')) {

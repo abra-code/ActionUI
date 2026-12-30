@@ -140,23 +140,7 @@ foreach ($file in $files) {
 # The record stays while a file it lists does: running Install there again then updates the installation, and
 # Uninstall removes it.
 if ($kept -eq 0) { Remove-Item -LiteralPath $recordPath -Force -ErrorAction SilentlyContinue }
-# Only the folders that held recorded files, never one the user made, nor one behind a link (Windows PowerShell's
-# Get-ChildItem -Recurse would follow a junction out of the installation).
-$folders = @($files | ForEach-Object {
-        $parent = Split-Path -Parent $_
-        while ($parent.Length -gt $installation.Length) {
-            $parent
-            $parent = Split-Path -Parent $parent
-        }
-    } | Sort-Object -Unique | Sort-Object { $_.Length } -Descending)
-foreach ($folder in $folders) {
-    $item = Get-Item -LiteralPath $folder -Force -ErrorAction SilentlyContinue
-    if ($null -eq $item -or -not $item.PSIsContainer -or ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { continue }
-    if (@(Get-ChildItem -LiteralPath $folder -Force).Count -eq 0) {
-        # A folder Explorer has open cannot be removed; it stays, as a file the user added would.
-        Remove-Item -LiteralPath $folder -Force -ErrorAction SilentlyContinue
-    }
-}
+Remove-EmptiedFolders $installation $files
 if (@(Get-ChildItem -LiteralPath $installation -Force).Count -eq 0) {
     try {
         Remove-Item -LiteralPath $installation -Force
