@@ -56,6 +56,20 @@ final class ValueCoercionTests: XCTestCase {
         XCTAssertEqual(coerced(true, to: Bool.self), "Bool true")
     }
 
+    // A JSON array arrives as [Any].
+    func testToArrays() {
+        XCTAssertEqual(coerced([20, 21] as [Any], to: [Int].self), "Array<Int> [20, 21]")
+        XCTAssertEqual(coerced([] as [Any], to: [Int].self), "Array<Int> []")
+        XCTAssertEqual(coerced([20.0] as [Any], to: [Int].self), "Array<Int> [20]")
+        XCTAssertEqual(coerced([1, 2.5] as [Any], to: [Double].self), "Array<Double> [1.0, 2.5]")
+        XCTAssertEqual(coerced(["a"] as [Any], to: [String].self), "Array<String> [\"a\"]")
+        XCTAssertEqual(coerced([["a", "b"] as [Any], [] as [Any]] as [Any], to: [[String]].self),
+                       "Array<Array<String>> [[\"a\", \"b\"], []]")
+        XCTAssertEqual(coerced([20, "x"] as [Any], to: [Int].self), "Array<Any> [20, \"x\"]", "One other element: no change")
+        XCTAssertEqual(coerced([true] as [Any], to: [Int].self), "Array<Any> [true]", "A Bool is not a number")
+        XCTAssertEqual(coerced(20, to: [Int].self), "Int 20", "A number is no array")
+    }
+
     func testOtherTypesAreUnchanged() {
         XCTAssertEqual(coerced(5, to: String.self), "Int 5")
         XCTAssertEqual(coerced(["a"], to: [String].self), "Array<String> [\"a\"]")
