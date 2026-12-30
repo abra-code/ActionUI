@@ -195,6 +195,9 @@ final class AppKitPlatform: NSObject, NSWindowDelegate, WindowPlatform {
         if activate {
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
+            // Not to the message, which AppKit gives it to as text that can be selected, and which would take the
+            // first Return. With no text field to nothing, so Return presses the default button.
+            window.makeFirstResponder(Self.firstTextField(in: window))
         } else {
             window.orderFrontRegardless()
         }
@@ -258,14 +261,27 @@ final class AppKitPlatform: NSObject, NSWindowDelegate, WindowPlatform {
         keyGuards[windowID]?.gotFocus()
     }
 
+    /// The topmost text field in `window` that the user can edit, or nil.
+    private static func firstTextField(in window: NSWindow) -> NSView? {
+        func fields(in view: NSView) -> [NSView] {
+            if view.isHidden { return [] }
+            if let field = view as? NSTextField, field.isEditable, field.isEnabled { return [field] }
+            if let text = view as? NSTextView, text.isEditable, !text.isFieldEditor { return [text] }
+            return view.subviews.flatMap(fields)
+        }
+        guard let content = window.contentView else { return nil }
+        content.layoutSubtreeIfNeeded()
+        return fields(in: content).max { $0.convert($0.bounds, to: nil).maxY < $1.convert($1.bounds, to: nil).maxY }
+    }
+
     // MARK: Keys
 
     /// Keeps the typing that was under way from answering the dialog (OpeningKeyGuard). The monitor sees a key
-    /// before the menus and the windows do.
+    /// before the menus and the windows do, and a click wherever in the window it lands.
     private func ignoreKeysAtFirst(_ windowID: String) {
         keyGuards[windowID] = OpeningKeyGuard()
         guard keyMonitor == nil else { return }
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { [weak self] event in
             let ignored = MainActor.assumeIsolated { self?.ignores(event) ?? false }
             return ignored ? nil : event
         }
@@ -274,12 +290,11 @@ final class AppKitPlatform: NSObject, NSWindowDelegate, WindowPlatform {
     private func ignores(_ event: NSEvent) -> Bool {
         guard let window = event.window, let windowID = windows.first(where: { $0.value === window })?.key,
               keyGuards[windowID] != nil else { return false }
-        // Return, the keypad's Enter and Escape press buttons from a text field too.
-        let pressesButtons = [36, 76, 53].contains(event.keyCode)
-        let isShortcut = !event.modifierFlags.isDisjoint(with: [.command, .control])
-        let isEditing = (window.firstResponder as? NSText)?.isEditable == true
-        let ignored = keyGuards[windowID]?.ignoresKey(entersText: isEditing && !pressesButtons && !isShortcut,
-                                                      isRepeat: event.isARepeat) ?? false
+        guard event.type == .keyDown else {
+            keyGuards[windowID] = nil
+            return false
+        }
+        let ignored = keyGuards[windowID]?.ignoresKey(isRepeat: event.isARepeat) ?? false
         if keyGuards[windowID]?.isOver == true { keyGuards[windowID] = nil }
         return ignored
     }

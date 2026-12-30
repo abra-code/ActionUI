@@ -84,20 +84,6 @@ std::string typedText(int32_t virtualKey, uint32_t scanCode, uint32_t modifiers)
     return winrt::to_string(std::wstring_view(buffer, static_cast<size_t>(count)));
 }
 
-// Whether `focused`, what a key event comes from, is a text field the user can edit.
-bool isTextField(wf::IInspectable const &focused) {
-    if (focused == nullptr) {
-        return false;
-    }
-    if (auto box = focused.try_as<muxc::TextBox>()) {
-        return !box.IsReadOnly();
-    }
-    if (auto box = focused.try_as<muxc::RichEditBox>()) {
-        return !box.IsReadOnly();
-    }
-    return focused.try_as<muxc::PasswordBox>() != nullptr;
-}
-
 } // namespace
 
 } // namespace actionui_winui
@@ -221,7 +207,6 @@ static bool registerKeys(const char *where, bool isPreview, ActionUIWinUIObject 
             std::string text;
             if (type == ActionUIWinUIKeyDown) {
                 text = typedText(event.virtualKey, status.ScanCode, event.modifiers);
-                event.inTextField = isTextField(arguments.OriginalSource());
             }
             event.text = text.empty() ? nullptr : text.c_str();
             std::shared_ptr<KeyEventHandler> keep = holder;

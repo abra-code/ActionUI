@@ -21,10 +21,11 @@
  A hidden control's shortcut does not fire: hidden turns the control's IsEnabled off on WinUI, and
  WinUI skips a disabled owner (the Linux renderer and SwiftUI still activate a hidden control).
 
- A bare Return (or Escape) fires whenever the focused control leaves the key alone (a button, a
- single-line field that does not take Return). Not yet: a bare Return making a button the window's
- default button in every case (Return in a field with an action of its own), as on macOS and Linux;
- WinUI's accelerator tooltip ("Ctrl+S") stays after a shortcut is taken away (no API removes it).
+ A bare Return (or Escape) fires whenever the focused control leaves the key alone, as a button does. WinUI
+ gives a text field's Return to no accelerator: a field without an action of its own presses the button with
+ the bare Return itself (TextField.pressDefaultButton).
+
+ Not yet: WinUI's accelerator tooltip ("Ctrl+S") stays after a shortcut is taken away (no API removes it).
 */
 
 import CWinUI

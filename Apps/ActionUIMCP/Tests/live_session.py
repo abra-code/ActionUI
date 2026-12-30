@@ -812,16 +812,18 @@ s.close()
 image_server.shutdown()
 
 # Return pressed as a dialog opens was meant for the program the user was typing in: it presses nothing. Later
-# it presses the default button. Twice each time: the message's text has the focus at first and takes one Return.
+# it presses the default button at the first press, whatever the dialog has: its message never has the focus, and
+# its first text field, which does, passes Return on.
 if MACOS:
-    s = Session(binary, extra_env={"ACTIONUI_MCP_TEST_RETURN": "0.3,0.6,2.5,2.8"})
-    start = time.time()
-    s.call(1, "ask_user", {"title": "Return", "message": "Delete the files?"})
-    answer = structured(s.response(1)) or {}
-    elapsed = time.time() - start
-    check("a dialog ignores Return as it opens, and takes it later (%.1f s)" % elapsed,
-          answer.get("action") == "accept" and elapsed > 2, answer)
-    s.close()
+    for what, more in (("a message", {}), ("a text field", {"fields": [{"key": "name", "default": "abc"}]})):
+        s = Session(binary, extra_env={"ACTIONUI_MCP_TEST_RETURN": "0.3,0.6,2.5"})
+        start = time.time()
+        s.call(1, "ask_user", dict({"title": "Return", "message": "Delete the files?"}, **more))
+        answer = structured(s.response(1, timeout=5)) or {}
+        elapsed = time.time() - start
+        check("a dialog with %s ignores Return as it opens, and takes it later (%.1f s)" % (what, elapsed),
+              answer.get("action") == "accept" and elapsed > 2, answer)
+        s.close()
 
 # Placement and the Window menu (macOS): windows of the same size open a step apart, never on top of
 # one another, and the Window menu lists each of them, a long title shortened in the middle.

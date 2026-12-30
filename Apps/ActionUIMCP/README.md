@@ -31,7 +31,9 @@ Every window's title starts with who asked for it: "<client>: <title>" (for exam
 
 Windows open in the order the agent asked for them, each new one in front, also when it asks for several at once.
 
-A dialog (`ask_user`, or `show_ui` in dialog mode) that opens while you type somewhere else takes the keyboard focus, so the Return meant for the terminal could answer it. It therefore ignores the keyboard for its first second, and longer while you keep typing, until you pause for half a second. The mouse works at once, and text you type in a text field gets there. On Linux this holds for every window, as each one takes the focus.
+A dialog (`ask_user`, or `show_ui` in dialog mode) that opens while you type somewhere else takes the keyboard focus, so the Return meant for the terminal could answer it. It therefore ignores the keyboard for its first second, and longer while you keep typing, until you pause for half a second. The mouse works at once, and a click in the dialog ends the wait. On Linux this holds for every window, as each one takes the focus.
+
+A dialog opens with the focus in its first text field, if it has one, and Return presses its default button, from a text field too. In an editor of several lines Return starts a new line, and a text field with an `actionID` of its own keeps Return for it.
 
 Command-W (File > Close) on macOS and Ctrl+W on Linux and Windows close any of the server's windows, kept ones too, as the window's close button does. A `show_ui` window's own enabled Command-W or Ctrl+W control keeps the key. On Windows, Ctrl+W does nothing while the focus is inside a web page, a menu or a sheet (Alt+F4 still closes the window).
 

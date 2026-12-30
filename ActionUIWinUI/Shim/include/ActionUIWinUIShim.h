@@ -38,6 +38,8 @@ typedef struct ActionUIWinUIObject ActionUIWinUIObject;
 
 typedef void (*ActionUIWinUICallback)(void *context);
 typedef void (*ActionUIWinUICompletion)(void *context, bool succeeded);
+// Called on the UI thread with a yes or a no.
+typedef void (*ActionUIWinUIFlagCallback)(void *context, bool value);
 
 // MARK: - Errors
 
@@ -199,6 +201,13 @@ ACTIONUI_WINUI_API bool actionUIWinUIWindowOnTapped(ActionUIWinUIObject *window,
 // `handler` runs on the UI thread each time the window becomes the active one, which has the keyboard focus.
 ACTIONUI_WINUI_API bool actionUIWinUIWindowOnActivated(ActionUIWinUIObject *window, ActionUIWinUICallback handler, void *context,
                                                        ActionUIWinUICallback destroyContext);
+// `handler` runs on the UI thread each time the user presses a pointer in the window's content area, its bars
+// included, also on a control that takes the press for itself.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowOnPointerPressed(ActionUIWinUIObject *window, ActionUIWinUICallback handler, void *context,
+                                                            ActionUIWinUICallback destroyContext);
+// Gives the keyboard focus to the first text field in the window's content that the user can edit, its text
+// selected (not an editor's), once the content has loaded. Without one the focus stays where WinUI puts it.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowFocusFirstTextField(ActionUIWinUIObject *window);
 // `handler` runs on the UI thread when the window has closed (by the user, or actionUIWinUIWindowClose).
 ACTIONUI_WINUI_API bool actionUIWinUIWindowOnClosed(ActionUIWinUIObject *window, ActionUIWinUICallback handler, void *context,
                                                     ActionUIWinUICallback destroyContext);
@@ -742,10 +751,14 @@ ACTIONUI_WINUI_API bool actionUIWinUITextBoxSetReadOnly(ActionUIWinUIObject *tex
 // both, a moment after the change); compare with the value to tell them apart.
 ACTIONUI_WINUI_API bool actionUIWinUITextBoxOnTextChanged(ActionUIWinUIObject *textBox, ActionUIWinUICallback handler,
                                                           void *context, ActionUIWinUICallback destroyContext);
-// Submit: the user pressed Return in the box, or the focus left it (as ending editing commits on
-// macOS). Never from a setter.
-ACTIONUI_WINUI_API bool actionUIWinUITextBoxOnSubmit(ActionUIWinUIObject *textBox, ActionUIWinUICallback handler, void *context,
+// Submit: the user pressed Return in the box (true: Return alone; false: with Shift, Control or Alt), or the focus
+// left it (false: as ending editing commits on macOS). Never from a setter. The box keeps Return alone to itself.
+ACTIONUI_WINUI_API bool actionUIWinUITextBoxOnSubmit(ActionUIWinUIObject *textBox, ActionUIWinUIFlagCallback handler, void *context,
                                                      ActionUIWinUICallback destroyContext);
+// Presses the default button of the window, or of the sheet or alert, that `element` is in: a button shown and
+// enabled whose keyboard shortcut is the bare Return (actionUIWinUIElementSetKeyboardShortcut). WinUI gives a text
+// box's Return to no accelerator. False when there is no such button, with no error set.
+ACTIONUI_WINUI_API bool actionUIWinUIElementPressDefaultButton(ActionUIWinUIObject *element);
 
 // MARK: - Automation
 
@@ -1047,8 +1060,6 @@ typedef struct ActionUIWinUIKeyEvent {
     const char *text;
     // When the key went down or up: GetMessageTime, milliseconds since Windows started (wraps after 49 days).
     uint32_t timeMilliseconds;
-    // Down only: what has the focus is a text field the user can edit.
-    bool inTextField;
 } ActionUIWinUIKeyEvent;
 
 // Called on the UI thread; returns whether the element takes the key: a key it takes goes no further (no focus
@@ -1987,9 +1998,6 @@ ACTIONUI_WINUI_API bool actionUIWinUIElementOnPointerEntered(ActionUIWinUIObject
                                                              void *context, ActionUIWinUICallback destroyContext);
 ACTIONUI_WINUI_API bool actionUIWinUIElementOnPointerExited(ActionUIWinUIObject *element, ActionUIWinUICallback handler,
                                                             void *context, ActionUIWinUICallback destroyContext);
-// Called on the UI thread with a yes or a no.
-typedef void (*ActionUIWinUIFlagCallback)(void *context, bool value);
-
 // Whether a mouse or a pen is over `element`: all of its area (its bounds as laid out and transformed, clipped
 // as it is drawn, whatever is painted in it), told without making it take the pointer, so a click on its empty
 // part still reaches what is under it, as SwiftUI's onHover does. handler(context, true) when the pointer comes

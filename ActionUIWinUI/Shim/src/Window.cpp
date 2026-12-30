@@ -542,6 +542,36 @@ std::map<uint64_t, bool> &windowActivation() {
     return states;
 }
 
+// Focuses the first text field under `parent`, in the order of the tree, that is shown and that the user can edit,
+// its text selected unless it is an editor. Whether there was one.
+bool focusFirstTextField(mux::DependencyObject const &parent) {
+    int32_t count = mux::Media::VisualTreeHelper::GetChildrenCount(parent);
+    for (int32_t index = 0; index < count; index++) {
+        mux::DependencyObject child = mux::Media::VisualTreeHelper::GetChild(parent, index);
+        mux::UIElement element = child.try_as<mux::UIElement>();
+        muxc::Control control = child.try_as<muxc::Control>();
+        if ((element != nullptr && element.Visibility() != mux::Visibility::Visible) || (control != nullptr && !control.IsEnabled())) {
+            continue;
+        }
+        if (muxc::TextBox box = child.try_as<muxc::TextBox>(); box != nullptr) {
+            if (!box.IsReadOnly() && box.Focus(mux::FocusState::Programmatic)) {
+                if (!box.AcceptsReturn()) {
+                    box.SelectAll();
+                }
+                return true;
+            }
+        } else if (muxc::PasswordBox password = child.try_as<muxc::PasswordBox>(); password != nullptr) {
+            if (password.Focus(mux::FocusState::Programmatic)) {
+                password.SelectAll();
+                return true;
+            }
+        } else if (focusFirstTextField(child)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 bool windowActive(uint64_t windowID) {
@@ -1450,6 +1480,35 @@ bool actionUIWinUIWindowOnActivated(ActionUIWinUIObject *window, ActionUIWinUICa
                 holder->fire();
             }
         });
+    });
+}
+
+bool actionUIWinUIWindowOnPointerPressed(ActionUIWinUIObject *window, ActionUIWinUICallback handler, void *context,
+                                         ActionUIWinUICallback destroyContext) {
+    return registerHandler("window on pointer pressed", handler, context, destroyContext, [&](std::shared_ptr<EventHandler> const &holder) {
+        mux::Input::PointerEventHandler pressed = [holder](auto &&, auto &&) { holder->fire(); };
+        // The presses a control handles too.
+        windowHost(windowFrom(window)).AddHandler(mux::UIElement::PointerPressedEvent(), winrt::box_value(pressed), true);
+    });
+}
+
+bool actionUIWinUIWindowFocusFirstTextField(ActionUIWinUIObject *window) {
+    return guarded("window focus first text field", [&]() {
+        muxc::Grid area = windowContentArea(windowFrom(window));
+        if (area.IsLoaded()) {
+            focusFirstTextField(area);
+            return true;
+        }
+        auto token = std::make_shared<winrt::event_token>();
+        *token = area.Loaded([token](wf::IInspectable const &sender, auto &&) {
+            guarded("window focus first text field", [&]() {
+                muxc::Grid loaded = sender.as<muxc::Grid>();
+                loaded.Loaded(*token);
+                focusFirstTextField(loaded);
+                return true;
+            });
+        });
+        return true;
     });
 }
 

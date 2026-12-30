@@ -68,15 +68,19 @@ enum LinuxWindowMark {
     /// a `show_ui` window's own Ctrl+W control keeps it. Put on the window when the mark is first
     /// realized, as the runtime adds the mark to the window after this returns.
     @MainActor
-    static func closesWindow(_ mark: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer {
+    static func closesWindow(_ mark: UnsafeMutableRawPointer, isDialog: Bool) -> UnsafeMutableRawPointer {
+        if isDialog { g_object_set_data(mark.assumingMemoryBound(to: GObject.self), dialogKey, mark) }
         g_signal_connect_data(mark, "realize", unsafeBitCast(markRealized, to: GCallback.self), nil, nil, GConnectFlags(rawValue: 0))
         return mark
     }
 
     private static let closeShortcutKey = "actionui-mcp-close-shortcut"
+    /// Set on the mark of a dialog.
+    private static let dialogKey = "actionui-mcp-dialog"
 
     private static let markRealized: @convention(c) (UnsafeMutablePointer<GtkWidget>?, gpointer?) -> Void = { mark, _ in
         guard let mark, let root = gtk_widget_get_root(mark) else { return }
+        let object = UnsafeMutableRawPointer(mark).assumingMemoryBound(to: GObject.self)
         let window = UnsafeMutableRawPointer(root).assumingMemoryBound(to: GObject.self)
         guard g_object_get_data(window, LinuxWindowMark.closeShortcutKey) == nil else { return }
         g_object_set_data(window, LinuxWindowMark.closeShortcutKey, UnsafeMutableRawPointer(window))
@@ -86,7 +90,7 @@ enum LinuxWindowMark {
         let action = gtk_callback_action_new(LinuxWindowMark.closeWindow, UnsafeMutableRawPointer(controller), nil)
         gtk_shortcut_controller_add_shortcut(controller, gtk_shortcut_new(trigger, action))
         gtk_widget_add_controller(UnsafeMutableRawPointer(root).assumingMemoryBound(to: GtkWidget.self), controller)
-        LinuxOpeningKeys.watch(UnsafeMutableRawPointer(root))
+        LinuxOpeningKeys.watch(UnsafeMutableRawPointer(root), isDialog: g_object_get_data(object, LinuxWindowMark.dialogKey) != nil)
     }
 
     /// The shortcut's action: closes the window unless its content takes the key. False lets the

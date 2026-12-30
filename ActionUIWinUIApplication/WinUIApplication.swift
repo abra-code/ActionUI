@@ -170,6 +170,8 @@ public final class WinUIApplication {
         public var mark: WindowMark?
         /// Sees the keys pressed in the window before anything in it does (WinUIApplication+Keys.swift); nil: none.
         public var keys: WindowKeys?
+        /// Whether the window opens with the keyboard focus in its first text field, if it has one.
+        public var focusesFirstTextField = false
 
         public init(subtitle: String? = nil, contentSize: (width: Int, height: Int)? = nil, isResizable: Bool = true,
                     activates: Bool = true, position: (x: Int32, y: Int32)? = nil, mark: WindowMark? = nil) {
@@ -727,6 +729,9 @@ public final class WinUIApplication {
             logger.log("WinUIApplication: \(WinUIError.last("showing the window for \(windowUUID)"))", .error)
         } else if options?.activates == false, !actionUIWinUIWindowRaiseInactive(window.pointer) {
             logger.log("WinUIApplication: \(WinUIError.last("bringing the window for \(windowUUID) to the front"))", .warning)
+        }
+        if options?.focusesFirstTextField == true, !actionUIWinUIWindowFocusFirstTextField(window.pointer) {
+            logger.log("WinUIApplication: \(WinUIError.last("giving the focus to the first text field of \(windowUUID)"))", .warning)
         }
         // A window is open now: the active state may change without the foreground leaving the process (an
         // alert's own window before it), which the foreground watch does not report.

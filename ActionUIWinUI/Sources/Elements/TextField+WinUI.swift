@@ -28,9 +28,10 @@
  Return on macOS). Its line breaks are read as "\n", as TextEditor reads them (a TextBox keeps "\r").
  A number format keeps a field to one line, as on Apple.
 
- Not yet: in a field of several lines without an actionID, Return presses no default button (the field
- takes the key before WinUI's accelerators see it; the GTK renderer activates the window's default);
- the axis and a format changed at run time (a field keeps the kind it was made as); textContentType,
+ Without an actionID, Return presses the default button of the field's window or sheet, in a field of
+ several lines too.
+
+ Not yet: the axis and a format changed at run time (a field keeps the kind it was made as); textContentType,
  multilineTextAlignment
  (SwiftUI lines up a field's text with it; Linux neither); Preview's UI Automation
  operations reach a field in a Form only through its layout (none does yet). Leaving the field is
@@ -82,13 +83,16 @@ extension TextField: ActionUIWinUIRenderer {
             TextField.userEditedText(text, element: node.element, model: node.model, windowUUID: node.windowModel.windowUUID,
                                      props: props)
         }
-        WinUIEvents.connect(box, actionUIWinUITextBoxOnSubmit, "a TextBox's submit") { [weak node, weak box] in
+        WinUIEvents.connect(box, actionUIWinUITextBoxOnSubmit, "a TextBox's submit") { [weak node, weak box] withReturn in
             guard let node, let box, node.isAttached else { return }
             let props = Props(node.properties)
             if let format = props.format {
                 FormattedTextField.commit(box, node, format: format)
             }
             TextField.userSubmitted(element: node.element, model: node.model, windowUUID: node.windowModel.windowUUID, props: props)
+            if withReturn, props.actionID == nil {
+                pressDefaultButton(box)
+            }
         }
         // A formatted field takes the value its text shows when editing begins, as SwiftUI's.
         WinUIEvents.connect(box, actionUIWinUIElementOnFocusChanged, "a TextBox's focus") { [weak node, weak box] in
@@ -96,6 +100,12 @@ extension TextField: ActionUIWinUIRenderer {
             FormattedTextField.focusChanged(box, node, format: format)
         }
         return try inFormLayout(node, box)
+    }
+
+    /// Return in a field without an actionID has nothing to run: it presses the default button of the field's
+    /// window or sheet, as on macOS and Linux.
+    static func pressDefaultButton(_ box: WinUIObject) {
+        _ = actionUIWinUIElementPressDefaultButton(box.pointer)
     }
 
     /// The field in a Form: its title before it, in the label column (TextFieldState.layout); else the

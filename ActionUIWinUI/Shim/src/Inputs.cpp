@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 #include <winrt/Windows.System.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.h>  // ExpandCollapseState
@@ -342,13 +343,43 @@ bool actionUIWinUITextBoxOnCompositionEnded(ActionUIWinUIObject *textBox, Action
                            });
 }
 
-bool actionUIWinUITextBoxOnSubmit(ActionUIWinUIObject *textBox, ActionUIWinUICallback handler, void *context,
+bool actionUIWinUITextBoxOnSubmit(ActionUIWinUIObject *textBox, ActionUIWinUIFlagCallback handler, void *context,
                                   ActionUIWinUICallback destroyContext) {
-    return registerHandler("text box on submit", handler, context, destroyContext,
-                           [&](std::shared_ptr<EventHandler> const &holder) {
+    // As EventHandler, for a handler told how the text was submitted.
+    struct SubmitHandler {
+        SubmitHandler(ActionUIWinUIFlagCallback handler, void *context, ActionUIWinUICallback destroyContext,
+                      dispatching::DispatcherQueue queue)
+            : handler(handler), context(context), destroyContext(destroyContext), queue(std::move(queue)) {}
+        SubmitHandler(SubmitHandler const &) = delete;
+        SubmitHandler &operator=(SubmitHandler const &) = delete;
+        ~SubmitHandler() {
+            if (destroyContext != nullptr) {
+                callOnUIThread(queue, destroyContext, context);
+            }
+        }
+        ActionUIWinUIFlagCallback handler;
+        void *context;
+        ActionUIWinUICallback destroyContext;
+        dispatching::DispatcherQueue queue;
+    };
+    std::shared_ptr<SubmitHandler> holder;
+    bool registered = guarded("text box on submit", [&]() {
+                               if (handler == nullptr) {
+                                   return fail("text box on submit", "the handler is NULL");
+                               }
+                               holder = std::make_shared<SubmitHandler>(handler, context, destroyContext, currentQueue());
+                               // Holds the handler while it runs, as EventHandler::fire.
+                               auto submit = [holder](bool withReturn) {
+                                   std::shared_ptr<SubmitHandler> keep = holder;
+                                   keep->handler(keep->context, withReturn);
+                               };
+                               auto modifierHeld = []() {
+                                   return (GetKeyState(VK_SHIFT) & 0x8000) != 0 || (GetKeyState(VK_CONTROL) & 0x8000) != 0
+                                       || (GetKeyState(VK_MENU) & 0x8000) != 0;
+                               };
                                // A TextBox or a PasswordBox: both are Controls with these events.
                                muxc::Control typed = objectAs<muxc::Control>(textBox, L"TextBox or PasswordBox");
-                               typed.KeyDown([holder](wf::IInspectable const &sender, mux::Input::KeyRoutedEventArgs const &args) {
+                               typed.KeyDown([submit, modifierHeld](wf::IInspectable const &sender, mux::Input::KeyRoutedEventArgs const &args) {
                                    if (args.Key() != winrt::Windows::System::VirtualKey::Enter) {
                                        return;
                                    }
@@ -357,7 +388,13 @@ bool actionUIWinUITextBoxOnSubmit(ActionUIWinUIObject *textBox, ActionUIWinUICal
                                    if (muxc::TextBox box = sender.try_as<muxc::TextBox>(); box != nullptr && box.AcceptsReturn()) {
                                        return;
                                    }
-                                   holder->fire();
+                                   // Handled, so that no accelerator presses a button too; a modified Return may be
+                                   // some control's shortcut.
+                                   bool alone = !modifierHeld();
+                                   if (alone) {
+                                       args.Handled(true);
+                                   }
+                                   submit(alone);
                                });
                                // A field of several lines (actionUIWinUITextBoxSetFieldLines) takes Return for a new
                                // line itself, so KeyDown never sees it: Return alone submits before it does, as in a
@@ -365,22 +402,93 @@ bool actionUIWinUITextBoxOnSubmit(ActionUIWinUIObject *textBox, ActionUIWinUICal
                                // Control with Return do in a macOS text field.
                                if (muxc::TextBox box = typed.try_as<muxc::TextBox>(); box != nullptr) {
                                    winrt::weak_ref<muxc::TextBox> weak = box;
-                                   box.PreviewKeyDown([holder, weak](auto &&, mux::Input::KeyRoutedEventArgs const &args) {
+                                   box.PreviewKeyDown([submit, modifierHeld, weak](auto &&, mux::Input::KeyRoutedEventArgs const &args) {
                                        muxc::TextBox strong = weak.get();
                                        if (strong == nullptr || !strong.AcceptsReturn()
                                            || args.Key() != winrt::Windows::System::VirtualKey::Enter) {
                                            return;
                                        }
-                                       bool modified = (GetKeyState(VK_SHIFT) & 0x8000) != 0 || (GetKeyState(VK_CONTROL) & 0x8000) != 0
-                                           || (GetKeyState(VK_MENU) & 0x8000) != 0;
-                                       if (!modified) {
+                                       if (!modifierHeld()) {
                                            args.Handled(true);
-                                           holder->fire();
+                                           submit(true);
                                        }
                                    });
                                }
-                               typed.LostFocus([holder](auto &&, auto &&) { holder->fire(); });
+                               typed.LostFocus([submit](auto &&, auto &&) { submit(false); });
+                               return true;
                            });
+    if (!registered && holder == nullptr && destroyContext != nullptr) {
+        destroyContext(context);
+    }
+    return registered;
+}
+
+bool actionUIWinUIElementPressDefaultButton(ActionUIWinUIObject *element) {
+    bool pressed = false;
+    guarded("element press default button", [&]() {
+        namespace primitives = muxc::Primitives;
+        // The top of the tree the element is in: the window's, or that of the open popup it is in (a sheet, a
+        // popover). All the open popups of a window hang from one root, so the walk stops at the popup's child:
+        // a field in a popover over a sheet presses none of the sheet's buttons.
+        auto parentOf = [](mux::DependencyObject const &child) { return mux::Media::VisualTreeHelper::GetParent(child); };
+        mux::UIElement typed = objectAs<mux::UIElement>(element, L"UIElement");
+        std::vector<mux::UIElement> popupChildren;
+        if (mux::XamlRoot root = typed.XamlRoot(); root != nullptr) {
+            for (primitives::Popup const &popup : mux::Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(root)) {
+                if (mux::UIElement child = popup.Child(); child != nullptr) {
+                    popupChildren.push_back(child);
+                }
+            }
+        }
+        auto isPopupChild = [&](mux::DependencyObject const &node) {
+            for (mux::UIElement const &child : popupChildren) {
+                if (child == node) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        mux::DependencyObject top = typed;
+        while (!isPopupChild(top)) {
+            mux::DependencyObject parent = parentOf(top);
+            if (parent == nullptr) {
+                break;
+            }
+            top = parent;
+        }
+        for (mux::UIElement const &candidate : elementsWithShortcuts()) {
+            if (candidate.try_as<primitives::ButtonBase>() == nullptr) {
+                continue;
+            }
+            bool isDefault = false;
+            for (mux::Input::KeyboardAccelerator const &accelerator : candidate.KeyboardAccelerators()) {
+                isDefault = isDefault || (accelerator.IsEnabled() && accelerator.Key() == winrt::Windows::System::VirtualKey::Enter
+                                          && accelerator.Modifiers() == winrt::Windows::System::VirtualKeyModifiers::None);
+            }
+            // Shown and enabled all the way up to the same top.
+            for (mux::DependencyObject current = candidate; isDefault && current != top;) {
+                mux::UIElement shown = current.try_as<mux::UIElement>();
+                muxc::Control control = current.try_as<muxc::Control>();
+                mux::DependencyObject parent = parentOf(current);
+                isDefault = parent != nullptr && (shown == nullptr || shown.Visibility() == mux::Visibility::Visible)
+                    && (control == nullptr || control.IsEnabled());
+                if (isDefault) {
+                    current = parent;
+                }
+            }
+            if (!isDefault) {
+                continue;
+            }
+            wf::IInspectable pattern = peerFor(candidate).GetPattern(automation::Peers::PatternInterface::Invoke);
+            if (auto invoker = pattern != nullptr ? pattern.try_as<automation::Provider::IInvokeProvider>() : nullptr) {
+                pressed = true;
+                invoker.Invoke();
+                return true;
+            }
+        }
+        return true;
+    });
+    return pressed;
 }
 
 // MARK: - Automation

@@ -10,7 +10,8 @@
  - the placeholder is the prompt, else the title; in a Form the title stands before the field in the
    label column and the placeholder is the prompt alone, as TextField's (TextField.inFormLayout);
  - typing runs Core's TextField.userEditedText (the value, then valueChangeActionID); Return and leaving
-   the field run TextField.userSubmitted (actionID), as on macOS and Linux.
+   the field run TextField.userSubmitted (actionID), as on macOS and Linux; without an actionID, Return
+   presses the default button.
 
  Its accessible name is accessibilityLabel, else the title, as on Linux.
 
@@ -46,10 +47,14 @@ extension SecureField: ActionUIWinUIRenderer {
             TextField.userEditedText(text, valueChangeActionID: Props(node.properties).valueChangeActionID, viewID: node.element.id,
                                      model: node.model, windowUUID: node.windowModel.windowUUID)
         }
-        WinUIEvents.connect(box, actionUIWinUITextBoxOnSubmit, "a PasswordBox's submit") { [weak node] in
-            guard let node, node.isAttached else { return }
-            TextField.userSubmitted(actionID: Props(node.properties).actionID, viewID: node.element.id,
+        WinUIEvents.connect(box, actionUIWinUITextBoxOnSubmit, "a PasswordBox's submit") { [weak node, weak box] withReturn in
+            guard let node, let box, node.isAttached else { return }
+            let actionID = Props(node.properties).actionID
+            TextField.userSubmitted(actionID: actionID, viewID: node.element.id,
                                     model: node.model, windowUUID: node.windowModel.windowUUID)
+            if withReturn, actionID == nil {
+                TextField.pressDefaultButton(box)
+            }
         }
         return try TextField.inFormLayout(node, box)
     }

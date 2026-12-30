@@ -13,22 +13,21 @@ extension WinUIApplication {
         public struct Press: Sendable {
             /// The Windows virtual-key code (VK_*).
             public let virtualKey: Int32
-            /// Whether Control, Alt or Windows is held, so that the key types no text. Control with Alt is AltGr,
-            /// which types.
-            public let isShortcut: Bool
             /// The key is held down and repeats.
             public let isRepeat: Bool
-            /// A text field that the user can edit has the focus.
-            public let isInTextField: Bool
         }
 
         /// The window became the active one: it has the keyboard focus.
         public var activated: @MainActor @Sendable () -> Void
+        /// The user pressed a pointer in the window.
+        public var clicked: @MainActor @Sendable () -> Void
         /// Whether the host takes the key.
         public var takes: @MainActor @Sendable (Press) -> Bool
 
-        public init(activated: @escaping @MainActor @Sendable () -> Void, takes: @escaping @MainActor @Sendable (Press) -> Bool) {
+        public init(activated: @escaping @MainActor @Sendable () -> Void, clicked: @escaping @MainActor @Sendable () -> Void,
+                    takes: @escaping @MainActor @Sendable (Press) -> Bool) {
             self.activated = activated
+            self.clicked = clicked
             self.takes = takes
         }
 
@@ -36,6 +35,7 @@ extension WinUIApplication {
         @MainActor
         func watch(_ window: WinUIObject, windowUUID: String) {
             WinUIEvents.connect(window, actionUIWinUIWindowOnActivated, "a window's activation") { [activated] in activated() }
+            WinUIEvents.connect(window, actionUIWinUIWindowOnPointerPressed, "a press in a window") { [clicked] in clicked() }
             // On failure the shim has already called releaseKeys.
             let context = Unmanaged.passRetained(KeysBox(takes)).toOpaque()
             if !actionUIWinUIWindowOnKeyPreview(window.pointer, takeKey, context, releaseKeys) {
@@ -61,12 +61,7 @@ private let modifierKeys: Set<Int32> = [0x10, 0x11, 0x12, 0x14, 0x5B, 0x5C, 0x90
 private let takeKey: ActionUIWinUIKeyEventCallback = { context, event in
     guard let context, let event = event?.pointee, !modifierKeys.contains(event.virtualKey) else { return false }
     let box = Unmanaged<KeysBox>.fromOpaque(context).takeUnretainedValue()
-    func holds(_ modifier: Int) -> Bool {
-        event.modifiers & UInt32(modifier) != 0
-    }
-    let isShortcut = holds(ActionUIWinUIModifierWindows) || holds(ActionUIWinUIModifierControl) != holds(ActionUIWinUIModifierAlt)
-    let press = WinUIApplication.WindowKeys.Press(virtualKey: event.virtualKey, isShortcut: isShortcut, isRepeat: event.`repeat`,
-                                                  isInTextField: event.inTextField)
+    let press = WinUIApplication.WindowKeys.Press(virtualKey: event.virtualKey, isRepeat: event.`repeat`)
     return MainActor.assumeIsolated { box.takes(press) }
 }
 

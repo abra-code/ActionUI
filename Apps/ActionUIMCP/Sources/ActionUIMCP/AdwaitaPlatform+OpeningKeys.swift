@@ -11,15 +11,20 @@
 #if os(Linux)
 import CAdwaita
 
-/// A window's guard, with the keys that are down: GTK does not mark a repeat. On the main thread, as all of GTK.
+/// A window's guard and, in a dialog, its first focus, which goes to its first text field: GTK gives it to the first
+/// text that can be selected, the dialog's message. With the guard, the keys that are down: GTK does not mark a
+/// repeat. On the main thread, as all of GTK.
 final class LinuxOpeningKeys {
     private var keys = OpeningKeyGuard()
     private var held: Set<guint> = []
+    /// Whether the window's first text field, if it has one, is to be given the focus.
+    private var focusesField = false
 
     /// Watches the keys of `window` (a GtkWindow) before anything in it gets them, the window's own shortcuts
     /// included. The window owns the watch.
-    static func watch(_ window: UnsafeMutableRawPointer) {
+    static func watch(_ window: UnsafeMutableRawPointer, isDialog: Bool) {
         let watch = LinuxOpeningKeys()
+        watch.focusesField = isDialog
         let context = Unmanaged.passRetained(watch).toOpaque()
         g_object_set_data_full(window.assumingMemoryBound(to: GObject.self), "actionui-mcp-opening-keys", context) { context in
             guard let context else { return }
@@ -32,6 +37,11 @@ final class LinuxOpeningKeys {
         g_signal_connect_data(instance, "key-pressed", unsafeBitCast(keyPressed, to: GCallback.self), context, nil, GConnectFlags(rawValue: 0))
         g_signal_connect_data(instance, "key-released", unsafeBitCast(keyReleased, to: GCallback.self), context, nil, GConnectFlags(rawValue: 0))
         gtk_widget_add_controller(window.assumingMemoryBound(to: GtkWidget.self), controller)
+        let click = gtk_gesture_click_new()!
+        gtk_gesture_single_set_button(click, 0)
+        gtk_event_controller_set_propagation_phase(click, GTK_PHASE_CAPTURE)
+        g_signal_connect_data(UnsafeMutableRawPointer(click), "pressed", unsafeBitCast(clicked, to: GCallback.self), context, nil, GConnectFlags(rawValue: 0))
+        gtk_widget_add_controller(window.assumingMemoryBound(to: GtkWidget.self), click)
     }
 
     private static func from(_ context: gpointer?) -> LinuxOpeningKeys? {
@@ -42,6 +52,10 @@ final class LinuxOpeningKeys {
         guard let window, let watch = from(context) else { return }
         if gtk_window_is_active(window) != 0 {
             watch.keys.gotFocus()
+            if watch.focusesField {
+                watch.focusesField = false
+                _ = focusFirstTextField(in: UnsafeMutableRawPointer(window).assumingMemoryBound(to: GtkWidget.self))
+            }
         } else {
             // The release of a key that is down goes to another window.
             watch.held = []
@@ -52,27 +66,37 @@ final class LinuxOpeningKeys {
         from(context)?.held.remove(keycode)
     }
 
-    /// Nonzero when the key goes no further.
-    private static let keyPressed: @convention(c) (OpaquePointer?, guint, guint, GdkModifierType, gpointer?) -> gboolean = { controller, keyval, keycode, state, context in
-        guard let controller, let watch = from(context), !watch.keys.isOver, let window = gtk_event_controller_get_widget(controller) else { return 0 }
-        if let event = gtk_event_controller_get_current_event(controller), gdk_key_event_is_modifier(event) != 0 { return 0 }
-        let isShortcut = state.rawValue & (GDK_CONTROL_MASK.rawValue | GDK_ALT_MASK.rawValue | GDK_SUPER_MASK.rawValue) != 0
-        // They press buttons from a text field too.
-        let pressesButtons = [guint(GDK_KEY_Return), guint(GDK_KEY_KP_Enter), guint(GDK_KEY_ISO_Enter), guint(GDK_KEY_Escape)].contains(keyval)
-        let entersText = !isShortcut && !pressesButtons && editsText(in: window)
-        let isRepeat = !watch.held.insert(keycode).inserted
-        return watch.keys.ignoresKey(entersText: entersText, isRepeat: isRepeat) ? 1 : 0
+    private static let clicked: @convention(c) (OpaquePointer?, gint, Double, Double, gpointer?) -> Void = { _, _, _, _, context in
+        from(context)?.keys.userClicked()
     }
 
-    /// Whether a text field of `window` has the focus.
-    private static func editsText(in window: UnsafeMutablePointer<GtkWidget>) -> Bool {
-        guard let focus = gtk_root_get_focus(OpaquePointer(window)) else { return false }
-        let instance = UnsafeMutableRawPointer(focus).assumingMemoryBound(to: GTypeInstance.self)
+    /// Nonzero when the key goes no further.
+    private static let keyPressed: @convention(c) (OpaquePointer?, guint, guint, GdkModifierType, gpointer?) -> gboolean = { controller, _, keycode, _, context in
+        guard let controller, let watch = from(context), !watch.keys.isOver else { return 0 }
+        if let event = gtk_event_controller_get_current_event(controller), gdk_key_event_is_modifier(event) != 0 { return 0 }
+        let isRepeat = !watch.held.insert(keycode).inserted
+        return watch.keys.ignoresKey(isRepeat: isRepeat) ? 1 : 0
+    }
+
+    /// Focuses the first text field under `widget`, in the order of the tree, that is shown and that the user can
+    /// edit, its text selected. Whether there was one. The number boxes of a DatePicker are none, as on macOS.
+    private static func focusFirstTextField(in widget: UnsafeMutablePointer<GtkWidget>) -> Bool {
+        guard gtk_widget_get_mapped(widget) != 0, gtk_widget_is_sensitive(widget) != 0 else { return false }
+        let raw = UnsafeMutableRawPointer(widget)
+        let instance = raw.assumingMemoryBound(to: GTypeInstance.self)
+        if g_type_check_instance_is_a(instance, gtk_spin_button_get_type()) != 0 { return false }
         if g_type_check_instance_is_a(instance, gtk_text_get_type()) != 0 {
-            return gtk_editable_get_editable(OpaquePointer(focus)) != 0
+            return gtk_editable_get_editable(OpaquePointer(widget)) != 0 && gtk_widget_grab_focus(widget) != 0
         }
-        guard g_type_check_instance_is_a(instance, gtk_text_view_get_type()) != 0 else { return false }
-        return gtk_text_view_get_editable(UnsafeMutableRawPointer(focus).assumingMemoryBound(to: GtkTextView.self)) != 0
+        if g_type_check_instance_is_a(instance, gtk_text_view_get_type()) != 0 {
+            return gtk_text_view_get_editable(raw.assumingMemoryBound(to: GtkTextView.self)) != 0 && gtk_widget_grab_focus(widget) != 0
+        }
+        var child = gtk_widget_get_first_child(widget)
+        while let current = child {
+            if focusFirstTextField(in: current) { return true }
+            child = gtk_widget_get_next_sibling(current)
+        }
+        return false
     }
 }
 #endif

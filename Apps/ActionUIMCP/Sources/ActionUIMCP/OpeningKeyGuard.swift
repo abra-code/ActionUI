@@ -12,8 +12,9 @@ import Dispatch
 /// A dialog opens while the user types in a terminal, takes the focus, and the Return meant for the terminal
 /// presses its default button: the agent gets an answer to a question nobody read. So a window that takes the
 /// focus as it opens ignores the keyboard for its first second, and for as long after it as the typing goes on
-/// without a pause. The mouse works at once, and text typed into a text field gets there. Only the first time
-/// the window has the focus: later the user has seen it.
+/// without a pause. Text too: the words would land in the dialog's first text field, which has the focus. The
+/// mouse works at once, and a click in the window ends it: the user is there. Only the first time the window has
+/// the focus: later the user has seen it.
 struct OpeningKeyGuard {
     /// Seconds from the window's first focus in which every key is ignored.
     static let openingTime = 1.0
@@ -29,10 +30,14 @@ struct OpeningKeyGuard {
         if focusedAt == nil { focusedAt = time }
     }
 
-    /// Whether to ignore a key pressed now. `entersText`: it types into a text field, or edits or moves in it,
-    /// so it can press nothing. `isRepeat`: the key is held down, so it was pressed before this moment.
-    /// Not for a modifier key alone.
-    mutating func ignoresKey(entersText: Bool, isRepeat: Bool, at time: Double = now()) -> Bool {
+    /// The user clicked in the window.
+    mutating func userClicked() {
+        isOver = true
+    }
+
+    /// Whether to ignore a key pressed now. `isRepeat`: the key is held down, so it was pressed before this
+    /// moment. Not for a modifier key alone.
+    mutating func ignoresKey(isRepeat: Bool, at time: Double = now()) -> Bool {
         guard !isOver else { return false }
         gotFocus(at: time)
         if !isRepeat, time - (focusedAt ?? time) >= Self.openingTime, time - lastKeyAt >= Self.pause {
@@ -40,7 +45,7 @@ struct OpeningKeyGuard {
             return false
         }
         lastKeyAt = time
-        return !entersText
+        return true
     }
 
     /// Seconds on a clock that never goes back.

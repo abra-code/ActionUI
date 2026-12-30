@@ -126,7 +126,7 @@ final class AdwaitaPlatform: WindowPlatform {
         case .fixed(let size):
             options.contentSize = (Int(size.width), Int(size.height))
         }
-        Self.addChrome(to: &options, mark: mark, footer: footer, windowID: windowID)
+        Self.addChrome(to: &options, mark: mark, footer: footer, windowID: windowID, isDialog: activate)
         // The agent's own title, for a keeper, which puts the window's title together again.
         titles[windowID] = title
         application.presentWindow(prepared: content, title: windowTitle(title, provenance: subtitle), options: options)
@@ -137,8 +137,9 @@ final class AdwaitaPlatform: WindowPlatform {
     /// macOS; it adds its height to the window's, not to its content's. The title starts with who
     /// asked, so the provenance line shows only where the title is out of sight, and in sheets.
     /// The mark carries the window's Ctrl+W (LinuxWindowMark.closesWindow).
-    static func addChrome(to options: inout AdwaitaApplication.WindowOptions, mark: WindowMark, footer: ShowFooter?, windowID: String) {
-        options.topBar = { LinuxWindowMark.closesWindow(LinuxWindowMark.widget(mark, footer: footer, windowID: windowID)) }
+    static func addChrome(to options: inout AdwaitaApplication.WindowOptions, mark: WindowMark, footer: ShowFooter?, windowID: String,
+                          isDialog: Bool = false) {
+        options.topBar = { LinuxWindowMark.closesWindow(LinuxWindowMark.widget(mark, footer: footer, windowID: windowID), isDialog: isDialog) }
         options.titleCarriesSubtitle = true
     }
 
