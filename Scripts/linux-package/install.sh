@@ -26,6 +26,19 @@ fail() {
     exit 1
 }
 
+# Prints the command that installs the packages $1 (Debian and Ubuntu names) or $2 (Fedora names) here, or both when the
+# system has neither tool. apt asks for the versions in its own list of packages, and with an old list those are gone
+# from the server ("404 Not Found"), so the list is updated first; dnf does that by itself.
+print_install_command() {
+    if [ -x /usr/bin/apt-get ]; then
+        printf '    sudo apt-get update && sudo apt-get install %s\n' "$1"
+    elif [ -x /usr/bin/dnf ]; then
+        printf '    sudo dnf install %s\n' "$2"
+    else
+        printf '    the packages %s (Debian, Ubuntu) or %s (Fedora)\n' "$1" "$2"
+    fi
+}
+
 here="$(CDPATH= cd "$(/usr/bin/dirname "$0")" && pwd -P)"
 if [ -z "$here" ]; then
     fail "could not find the folder of $0"
@@ -127,11 +140,9 @@ if [ -n "$missing" ]; then
     printf 'The system lacks what these programs need:%s\n' "$missing" >&2
     printf '%s\n' \
         "They need GNOME 48 or later (GTK 4.18, libadwaita 1.7, libsoup 3) and glibc 2.41 or later:" \
-        "Debian 13, Ubuntu 25.04, Fedora 42 or later. On Debian and Ubuntu:" \
-        "    sudo apt install libgtk-4-1 libadwaita-1-0 libsoup-3.0-0" \
-        "On Fedora:" \
-        "    sudo dnf install gtk4 libadwaita libsoup3" \
-        "A missing GLIBC version means the system is older than that: no package adds it." >&2
+        "Debian 13, Ubuntu 25.04, Fedora 42 or later. To install the libraries:" >&2
+    print_install_command "libgtk-4-1 libadwaita-1-0 libsoup-3.0-0" "gtk4 libadwaita libsoup3" >&2
+    printf '%s\n' "A missing GLIBC version means the system is older than that: no package adds it." >&2
     if [ -f "$here/bin/actionui-verify" ]; then
         printf '%s\n' "actionui-verify alone needs no GTK: --force installs on a machine without a desktop, where it runs." >&2
     fi
@@ -323,6 +334,32 @@ if [ "$links" = "yes" ]; then
             ;;
     esac
 fi
+# What the programs load only when a window needs it. Without an answer from ldconfig nothing is said.
+libraries="$(/sbin/ldconfig -p 2>/dev/null)"
+if [ -n "$libraries" ]; then
+    case "$libraries" in
+        *libwebkitgtk-6.0.so.4*) ;;
+        *)
+            printf 'Optional: web pages and PDF files need WebKitGTK, which is not installed. To install it:\n'
+            print_install_command libwebkitgtk-6.0-4 webkitgtk6.0
+            ;;
+    esac
+    case "$libraries" in
+        *libshumate-1.0.so.1*) ;;
+        *)
+            printf 'Optional: maps need libshumate, which is not installed. To install it:\n'
+            print_install_command libshumate-1.0-1 libshumate
+            ;;
+    esac
+fi
+# A version from before there was an installer, unpacked by hand beside this one as its README said. It has no
+# package.info. It stays: a client may still start it.
+for earlier in "$prefix/$name"-[0-9]*-linux-*; do
+    if [ -d "$earlier" ] && [ ! -f "$earlier/package.info" ]; then
+        printf 'An earlier version is still in %s.\n' "$earlier"
+        printf 'What was set up with that path still starts it: set it up with the new path, then delete that folder.\n'
+    fi
+done
 if [ -x "$dest/bin/actionui-mcp" ]; then
     printf 'Add the server to your MCP client by its full path; for Claude Code:\n'
     printf '    claude mcp add --scope user actionui -- "%s/bin/actionui-mcp"\n' "$dest"

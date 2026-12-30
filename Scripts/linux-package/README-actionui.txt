@@ -16,11 +16,13 @@ The folder also runs where it is, without installing: ./ActionUIDemo.app/ActionU
 What the programs need:
 - GNOME 48 or later: GTK 4.18, libadwaita 1.7 and libsoup 3, and glibc 2.41 or later (Debian 13,
   Ubuntu 25.04, Fedora 42 or later; Ubuntu 24.04 is too old). A GNOME desktop has them. Otherwise,
-  on Debian and Ubuntu:  sudo apt install libgtk-4-1 libadwaita-1-0 libsoup-3.0-0
+  on Debian and Ubuntu:  sudo apt-get update
+                         sudo apt-get install libgtk-4-1 libadwaita-1-0 libsoup-3.0-0
   on Fedora:             sudo dnf install gtk4 libadwaita libsoup3
 - Nothing else: the Swift runtime is linked into the programs.
 - Loaded only when an element needs them; without one, that element shows a placeholder naming
-  the package to install (Debian and Ubuntu names):
+  the package to install (Debian and Ubuntu names). install.sh tells whether the first two are
+  missing:
       libwebkitgtk-6.0-4           web pages (WebView)
       libshumate-1.0-1             maps (Map)
       libgtk-4-media-gstreamer     video (VideoPlayer); a GNOME desktop has it

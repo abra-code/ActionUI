@@ -95,16 +95,21 @@ Scripts/make-linux-mcp-package.sh Apps/ActionUIMCP/.build/release .build/linux-p
 
 `--only-use-versions-from-resolved-file` keeps the tracked `Package.resolved` as it is: the Linux manifest has fewer packages, and a resolve there would drop the macOS-only ones.
 
-The machine needs GNOME 48 or later: GTK 4.18, libadwaita 1.7 and libsoup 3 (on Debian and Ubuntu: `libadwaita-1-0`, `libsoup-3.0-0`; Ubuntu 24.04's libadwaita 1.5 is too old), and glibc 2.41 or later for the release tarball, which is built on Debian 13 (a tarball built on Ubuntu 26.04 needs glibc 2.43); WebKitGTK 6.0 (`libwebkitgtk-6.0-4`) for web pages and libshumate (`libshumate-1.0-1`) for maps: without one a web page's or a map's place shows the package to install. Unpack the tarball anywhere, for example into `~/.local/opt`, and register the server with its full path:
+The machine needs GNOME 48 or later: GTK 4.18, libadwaita 1.7 and libsoup 3 (on Debian and Ubuntu: `libadwaita-1-0`, `libsoup-3.0-0`; Ubuntu 24.04's libadwaita 1.5 is too old), and glibc 2.41 or later for the release tarball, which is built on Debian 13 (a tarball built on Ubuntu 26.04 needs glibc 2.43); WebKitGTK 6.0 (`libwebkitgtk-6.0-4`) for web pages and libshumate (`libshumate-1.0-1`) for maps: without one a web page's or a map's place shows the package to install. On Debian and Ubuntu, run `sudo apt-get update` before installing a package: with an old list of packages, `apt-get install` can fail with "404 Not Found".
+
+Unpack the tarball anywhere, run its installer, and register the server with its full path:
 
 ```sh
-mkdir -p ~/.local/opt
-tar -xzf .build/linux-package/actionui-mcp-<version>-linux-<arch>.tar.gz -C ~/.local/opt
-~/.local/opt/actionui-mcp-<version>-linux-<arch>/bin/actionui-mcp --install-desktop-entry
-claude mcp add --scope user actionui -- ~/.local/opt/actionui-mcp-<version>-linux-<arch>/bin/actionui-mcp
+tar -xzf actionui-mcp-<version>-linux-<arch>.tar.gz
+actionui-mcp-<version>-linux-<arch>/install.sh
+claude mcp add --scope user actionui -- ~/.local/opt/actionui-mcp/bin/actionui-mcp
 ```
 
-`--install-desktop-entry` gives the windows the ActionUI icon and the name "ActionUI MCP" in the dock, the window switcher and the overview, and on the desktop notifications. GNOME takes a window's icon and name from the desktop entry named by its application ID (`com.abracode.actionui.mcp`), not from the program or its file name, so without one the windows show a generic icon and the raw ID. An entry written by an older version names the server "ActionUI": run the option again to rename it. The option writes `~/.local/share/applications/com.abracode.actionui.mcp.desktop` (under `$XDG_DATA_HOME` when that is set), hidden from the app list, naming this copy of the server and its icon; run it again after moving the folder, and `--uninstall-desktop-entry` removes it. A window that opens before the entry is written keeps the generic icon.
+`install.sh` needs no root. It copies the server to `~/.local/opt/actionui-mcp`, links it into `~/.local/bin`, writes the desktop entry, and tells which of the packages for web pages and maps are missing. To update, run the new version's `install.sh`; the path stays the same. `~/.local/opt/actionui-mcp/uninstall.sh` removes it. The unpacked folder can be deleted afterwards.
+
+Versions from before there was an installer were unpacked by hand into a folder of their own, such as `~/.local/opt/actionui-mcp-0.6.1-linux-x86_64`. Such a folder stays, and a client set up with its path still starts the old server. Register the new path (`claude mcp remove --scope user actionui`, then the command above) and delete the old folder.
+
+The desktop entry (`actionui-mcp --install-desktop-entry`, which `install.sh` runs) gives the windows the ActionUI icon and the name "ActionUI MCP" in the dock, the window switcher and the overview, and on the desktop notifications. GNOME takes a window's icon and name from the desktop entry named by its application ID (`com.abracode.actionui.mcp`), not from the program or its file name, so without one the windows show a generic icon and the raw ID. An entry written by an older version names the server "ActionUI": run the option again to rename it. The option writes `~/.local/share/applications/com.abracode.actionui.mcp.desktop` (under `$XDG_DATA_HOME` when that is set), hidden from the app list, naming this copy of the server and its icon; run it again after moving the folder, and `--uninstall-desktop-entry` removes it. A window that opens before the entry is written keeps the generic icon.
 
 The client setup below is the same on Linux with that path.
 
