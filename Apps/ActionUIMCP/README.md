@@ -79,6 +79,7 @@ The same server runs on Linux with ActionUI's GTK 4 and libadwaita renderer. It 
 - `pick_path` uses the desktop's file chooser (through the portal on GNOME).
 - `screenshot` of ActionUI JSON draws it in a window that is never presented, so nothing shows. A WebView's page is not drawn there, and the result says so; screenshot an open window to see the page.
 - Kept windows come back at the same size and open again in the order they were first opened, but where the compositor puts them: Wayland does not tell an application where its windows are, or which is in front.
+- Remote images, videos and web pages load through the proxy that the environment names (`http_proxy`, `https_proxy`, `all_proxy`, and `no_proxy` for the exceptions), as for curl and git. Without these variables the proxy of the desktop's settings is used. To use the desktop's settings in any case, start the server with `GIO_USE_PROXY_RESOLVER=gnome`.
 - With no display at all (over SSH), the server still starts and answers: `validate_ui`, `actionui_docs` and the resources work, and the tools that show a window or a notice, and `screenshot`, say there is no graphical session.
 
 ### Install on Linux

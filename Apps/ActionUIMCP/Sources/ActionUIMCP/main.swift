@@ -83,6 +83,9 @@ if arguments.contains("--rehost") && rehostDirectory == nil {
     exit(2)
 }
 
+#if os(Linux)
+ProxyVariables.apply(ProcessInfo.processInfo.environment)
+#endif
 // First, before anything can print: take stdout for the protocol. The keeper has no protocol.
 let writeMessage: @Sendable (Data) -> Void
 if rehostDirectory == nil {
