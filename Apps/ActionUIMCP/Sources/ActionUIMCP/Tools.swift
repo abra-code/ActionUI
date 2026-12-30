@@ -182,11 +182,14 @@ private func showTool(host: WindowHost, label: String?) -> MCPTool {
     let kindText = "markdown (text; base for its relative image paths), text (plain monospaced text), file (path; shown by its type: Markdown formatted, CSV or TSV as a table, an image, audio or video, HTML or SVG as a web page, a .webloc or .url link file as the http(s) page it names, a PDF in a PDF viewer, other UTF-8 text as monospaced text, and any other file, RTF and Office documents among them, only by its icon, name, kind and size, with a button for the desktop's previewer where it has one), pdf (path), image (path or url), video (path or url), web (url, or HTML in text), diff (old_text or old_path against new_text or new_path), table (columns and rows), chart (chart)."
     let shows = "a markdown report, plain text, a file shown by its type, an image, a PDF, a video, a web page, a diff of two texts or files, a table, or a chart"
     let otherViews = "quicklook (a PDF), or information (only the file's icon, name, kind and size)"
-    let focus = "It takes the keyboard focus, as every new window does on \(HostPlatform.systemName)."
     #else
     let kindText = "markdown (text; base for its relative image paths), text (plain monospaced text), file (path; shown by its type: Markdown formatted, CSV or TSV as a table, an image, audio or video, HTML or SVG as a web page, a .webloc or .url link file as the http(s) page it names, other UTF-8 text as monospaced text, anything else, PDF among them, with Quick Look), pdf (path; Quick Look), image (path or url), video (path or url), web (url, or HTML in text), diff (old_text or old_path against new_text or new_path), table (columns and rows), chart (chart)."
     let shows = "a markdown report, plain text, a file shown by its type (Quick Look for what has no better view), an image, a PDF, a video, a web page, a diff of two texts or files, a table, or a chart"
     let otherViews = "or quicklook"
+    #endif
+    #if os(Linux)
+    let focus = "It takes the keyboard focus, as every new window does on \(HostPlatform.systemName)."
+    #else
     let focus = "It does not take keyboard focus."
     #endif
     let properties: [String: JSONValue] = [

@@ -78,7 +78,7 @@ The same server runs on Linux with ActionUI's GTK 4 and libadwaita renderer. It 
 - `notify` is a desktop notification (org.freedesktop.Notifications): the desktop places and styles it, may hide it sooner, and holds it back in do-not-disturb mode. Its heading is the "Requested by" line; markdown keeps bold and italic. The server closes it after `duration_s` and when the session ends.
 - `pick_path` uses the desktop's file chooser (through the portal on GNOME).
 - `screenshot` of ActionUI JSON draws it in a window that is never presented, so nothing shows. A WebView's page is not drawn there, and the result says so; screenshot an open window to see the page.
-- Kept windows come back at the same size, but where the compositor puts them: Wayland does not tell an application where its windows are.
+- Kept windows come back at the same size and open again in the order they were first opened, but where the compositor puts them: Wayland does not tell an application where its windows are, or which is in front.
 - With no display at all (over SSH), the server still starts and answers: `validate_ui`, `actionui_docs` and the resources work, and the tools that show a window or a notice, and `screenshot`, say there is no graphical session.
 
 ### Install on Linux
@@ -118,13 +118,13 @@ The client setup below is the same on Linux with that path.
 The same server runs on Windows 11 with ActionUI's WinUI 3 renderer (`ActionUIWinUI`). What differs from macOS:
 
 - The title and the mark are those of macOS: "<client>: <title>" in the title bar, and under it the yellow bar on `show` windows (its Save uses the Windows save dialog and also answers Ctrl+S wherever the focus is in the window except inside a web page, and its folder button selects the file in File Explorer) or the striped line on the others. The window cannot be made narrower than the bar's row. Nothing in ActionUI JSON takes the title bar's place on Windows: a NavigationStack's header is inside the window's content and a sheet opens within the window, under the title bar, so no "Requested by" line is needed elsewhere.
-- Every new window takes the keyboard focus. `show` says so in its description.
+- The windows of `show` and `show_ui` open in front without taking the keyboard focus, and dialogs ask for it, as on macOS. Windows can refuse it to a dialog while the user types in another program: the dialog then opens in front, and the user clicks it.
 - `show` kind `file` shows a PDF in the PDF viewer of WebView2. A file that ActionUI has no view for (an RTF or Office document, an archive, binary data, text over 4 MB) is not drawn: its window has its icon, name, kind and size, and the result's `shown_as` is `information`.
 - `notify` shows its notice in a small window of its own at the bottom right of the screen, above the taskbar, where Windows shows its notifications: it stays on top, is not in the taskbar or Alt+Tab, never takes the focus, and goes after `duration_s` or when clicked. It is not a Windows notification: those need an app identity that an unzipped program does not have.
 - `pick_path` uses the Windows file dialogs.
 - `screenshot` of ActionUI JSON draws it in a window placed past the edge of every monitor and left out of the taskbar and Alt+Tab, so nothing shows and the focus stays where it is. A WebView's page is drawn from WebView2's own capture, in both kinds of screenshot.
 - Windows has no SIGTERM, SIGHUP or SIGINT for a program a client starts with pipes: the session ends when the client closes the server's input. A client that ends the process without closing the input first leaves no kept windows.
-- Kept windows come back at their places and sizes when the place is still on a monitor, else where Windows puts them. A window that was minimized comes back where Windows puts it, and one that was maximized comes back as a normal window that covers the screen. The kept windows' process is a second `actionui-mcp.exe`, with no console and in a process group of its own; while it runs, its folder's files are in use and cannot be replaced (see Install on Windows).
+- Kept windows come back in front, in the order they had and without taking the keyboard focus. They come back at their places and sizes when the place is still on a monitor, else where Windows puts them. A window that was minimized comes back where Windows puts it, and one that was maximized comes back as a normal window that covers the screen. The kept windows' process is a second `actionui-mcp.exe`, with no console and in a process group of its own; while it runs, its folder's files are in use and cannot be replaced (see Install on Windows).
 - Without a desktop session (over SSH), the server still starts and answers: `validate_ui` and the resources work, and the tools that show a window, and `screenshot`, say there is no graphical session.
 
 ### Install on Windows

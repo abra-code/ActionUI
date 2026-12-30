@@ -171,6 +171,12 @@ ACTIONUI_WINUI_API bool actionUIWinUIWindowWorkArea(ActionUIWinUIObject *window,
 ACTIONUI_WINUI_API bool actionUIWinUIWindowMove(ActionUIWinUIObject *window, int32_t x, int32_t y);
 // Shows the window without activating it: the focus stays where it is.
 ACTIONUI_WINUI_API bool actionUIWinUIWindowShowInactive(ActionUIWinUIObject *window);
+// Brings a shown window in front of the other programs' windows without activating it: the focus stays where
+// it is. Not for a window that is always on top (a notice): it would no longer be.
+ACTIONUI_WINUI_API bool actionUIWinUIWindowRaiseInactive(ActionUIWinUIObject *window);
+// How many top-level windows of all programs, hidden ones included, are in front of the window: less for a
+// window in front of another. -1 when the window is gone.
+ACTIONUI_WINUI_API int32_t actionUIWinUIWindowCountInFront(ActionUIWinUIObject *window);
 // The size of the window's content area (below its menu bar, if any) in effective pixels, as laid out
 // now: 0 by 0 before the window is first laid out.
 ACTIONUI_WINUI_API bool actionUIWinUIWindowContentSize(ActionUIWinUIObject *window, double *width, double *height);

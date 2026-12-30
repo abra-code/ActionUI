@@ -995,6 +995,19 @@ check("keeper restores properties from update_window",
 check("keeper exits when its last window closes", process_gone(result.get("pid", -1), 5), result.get("pid"))
 check("keeper removes its spool directory", spool_dirs() == spools_before, spool_dirs() - spools_before)
 
+# Kept windows come back in the order they had, the last one opened in front. Four: an arbitrary order would
+# seldom be this one.
+report = os.path.join(report_dir, "rehost-order.json")
+s = Session(binary, extra_env={"ACTIONUI_MCP_TEST_REHOST_REPORT": report})
+names = ["First", "Second", "Third", "Fourth"]
+for number, name in enumerate(names, 1):
+    s.call(number, "show", {"title": name, "kind": "text", "text": name, "keep": True})
+    s.response(number, timeout=5)
+s.close()
+result = wait_for_file(report, 5) or {}
+check("keeper shows the windows in their order", [w.get("title") for w in result.get("windows", [])] == names, result)
+check("that keeper exits too", process_gone(result.get("pid", -1), 5), result.get("pid"))
+
 # No kept window: no keeper.
 report = os.path.join(report_dir, "rehost-none.json")
 s = Session(binary, extra_env={"ACTIONUI_MCP_TEST_REHOST_REPORT": report})

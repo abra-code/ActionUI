@@ -5,8 +5,8 @@
 // https://polyformproject.org/licenses/small-business/1.0.0
 
 // KeptWindowKeeper+Windows.swift - kept windows on Windows (KeptWindows.swift): the launcher that starts
-// the keeper, and the keeper process's side. The windows open again at their content's size, where
-// Windows puts them, without taking the focus.
+// the keeper, and the keeper process's side. The windows open again at their places and sizes and in their
+// order, in front of the other programs' windows, without taking the focus.
 
 #if os(Windows)
 
@@ -236,7 +236,7 @@ final class KeptWindowKeeper {
            let x = Int32(exactly: record.frame[0].rounded()), let y = Int32(exactly: record.frame[1].rounded()) {
             options.position = (x, y)
         }
-        // The user keeps the focus wherever it was, as on macOS.
+        // In front, and the user keeps the focus wherever it was, as on macOS.
         options.activates = false
         // Into the model, which the window's tree is built from when it shows.
         KeptWindowSupport.restore(record)

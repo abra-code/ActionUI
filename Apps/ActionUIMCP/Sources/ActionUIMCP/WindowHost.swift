@@ -74,6 +74,8 @@ final class WindowHost {
     /// Staged JSON files of windows opened with `keep`, handed to a keeper process at shutdown
     /// (KeptWindows.swift).
     var keptJSONFiles: [String: URL] = [:]
+    /// The ids of those windows in the order they were opened.
+    var keptWindowIDs: [String] = []
     /// Properties update_window set, per window and element id, so a kept window's keeper sets
     /// them again over its staged JSON file (KeptWindows.swift).
     var agentProperties: [String: [Int: [String: JSONValue]]] = [:]
@@ -135,6 +137,7 @@ final class WindowHost {
 
         windows.insert(windowID)
         keptJSONFiles[windowID] = loaded.file
+        if loaded.file != nil { keptWindowIDs.append(windowID) }
         marks[windowID] = mark
         footers[windowID] = footer
         if queuesEvents { eventQueues[windowID] = [] }
@@ -203,6 +206,7 @@ final class WindowHost {
         agentProperties[windowID] = nil
         marks[windowID] = nil
         footers[windowID] = nil
+        keptWindowIDs.removeAll { $0 == windowID }
         if let file = keptJSONFiles.removeValue(forKey: windowID) {
             try? FileManager.default.removeItem(at: file)
         }

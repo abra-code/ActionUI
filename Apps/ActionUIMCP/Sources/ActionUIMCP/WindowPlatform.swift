@@ -131,6 +131,7 @@ protocol WindowPlatform: AnyObject {
     /// was canceled.
     func beginPanel(_ spec: PanelSpec, completion: @escaping @MainActor ([String]?) -> Void) -> @MainActor () -> Void
 
-    /// The state of the windows in `ids`, back to front where the system tells the order.
+    /// The state of the windows in `ids` (in the order they were opened), back to front where the system tells
+    /// the order, else in the order of `ids`.
     func keptWindowStates(_ ids: [String]) -> [KeptWindowState]
 }

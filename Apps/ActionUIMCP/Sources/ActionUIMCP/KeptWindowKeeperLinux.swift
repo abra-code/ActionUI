@@ -24,9 +24,11 @@ final class KeptWindowKeeper {
     private let application = AdwaitaApplication.shared
     /// The windows shown, in the manifest's order.
     private var shown: [KeptWindowRecord] = []
+    /// What opens each window that is not open yet, in the manifest's order.
+    private var toOpen: [(id: String, open: () -> Void)] = []
 
-    /// Loads the spool directory, asks for its windows, which show when the application starts,
-    /// deletes it, and reports on `readyFD` once the windows are on screen. Returns false when no
+    /// Loads the spool directory, asks for its first window, which shows when the application starts
+    /// (the others follow it), deletes the directory, and reports on `readyFD` once the windows are on screen. Returns false when no
     /// window could be loaded; the caller then exits.
     func start(spool: URL, readyFD: Int32?) -> Bool {
         let manifest: KeptWindowManifest
@@ -49,8 +51,10 @@ final class KeptWindowKeeper {
             KeptWindowSupport.report("error: the new process could not load any kept window", to: readyFD)
             return false
         }
+        let first = toOpen.removeFirst()
+        first.open()
         application.handlers.didFinishLaunching = { [weak self] in
-            self?.reportWhenOnScreen(readyFD: readyFD)
+            self?.openInOrder(after: first.id, readyFD: readyFD)
         }
         return true
     }
@@ -70,19 +74,31 @@ final class KeptWindowKeeper {
         AdwaitaPlatform.addChrome(to: &options, mark: record.mark ?? .line, footer: record.footer, windowID: record.window)
         // Into the model, which the window's widgets are built from when it shows.
         KeptWindowSupport.restore(record)
-        application.presentWindow(prepared: prepared, title: windowTitle(record.title, provenance: record.subtitle, sessionEnded: true),
-                                  options: options)
+        toOpen.append((record.window, { [application] in
+            application.presentWindow(prepared: prepared, title: windowTitle(record.title, provenance: record.subtitle, sessionEnded: true),
+                                      options: options)
+        }))
         shown.append(record)
     }
 
-    /// Reports once every window is on screen and laid out, or after `drawTries`: the server's
-    /// windows go as soon as it hears "ready".
-    private func reportWhenOnScreen(readyFD: Int32?) {
+    /// Opens the windows one after another, each once the one before it is on screen: windows opened
+    /// together come up in any order, and the last one up is in front. Reports once all are on screen and laid
+    /// out, or after `drawTries`: the server's windows go as soon as it hears "ready".
+    private func openInOrder(after first: String, readyFD: Int32?) {
         Task { @MainActor in
+            var last = first
             for _ in 0..<Self.drawTries {
-                if shown.allSatisfy({ application.windowOptions(windowUUID: $0.window) != nil }) { break }
+                if application.windowOptions(windowUUID: last) != nil {
+                    if toOpen.isEmpty { break }
+                    let next = toOpen.removeFirst()
+                    next.open()
+                    last = next.id
+                }
                 try? await Task.sleep(nanoseconds: 20_000_000)
             }
+            // The time is up: the rest at once.
+            for window in toOpen { window.open() }
+            toOpen = []
             KeptWindowSupport.report("ready \(shown.count)", to: readyFD)
             #if DEBUG
             writeTestReport()

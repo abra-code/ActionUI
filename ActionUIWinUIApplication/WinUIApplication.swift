@@ -160,7 +160,8 @@ public final class WinUIApplication {
         public var contentSize: (width: Int, height: Int)?
         /// Whether the user can resize the window.
         public var isResizable = true
-        /// Whether the window takes the focus as it opens; false leaves it where it is.
+        /// Whether the window takes the focus as it opens; false opens it in front of the other programs'
+        /// windows and leaves the focus where it is.
         public var activates = true
         /// Where the window's frame opens: its top-left corner in screen pixels, as position(windowUUID:)
         /// gives it. nil, or a place that would leave the title bar on no monitor: where Windows puts it.
@@ -719,6 +720,8 @@ public final class WinUIApplication {
                                                 : actionUIWinUIWindowActivate(window.pointer)
         if !shows {
             logger.log("WinUIApplication: \(WinUIError.last("showing the window for \(windowUUID)"))", .error)
+        } else if options?.activates == false, !actionUIWinUIWindowRaiseInactive(window.pointer) {
+            logger.log("WinUIApplication: \(WinUIError.last("bringing the window for \(windowUUID) to the front"))", .warning)
         }
         // A window is open now: the active state may change without the foreground leaving the process (an
         // alert's own window before it), which the foreground watch does not report.
@@ -860,6 +863,15 @@ public final class WinUIApplication {
         var y: Int32 = 0
         guard actionUIWinUIWindowPosition(shown.window.pointer, &x, &y) else { return nil }
         return (x, y)
+    }
+
+    /// `windowUUIDs` in the order their windows are on the screen, from the back to the front. One without a
+    /// window comes first.
+    public func backToFront(_ windowUUIDs: [String]) -> [String] {
+        windowUUIDs.map { id in (id: id, inFront: windows[id].map { actionUIWinUIWindowCountInFront($0.window.pointer) } ?? -1) }
+            .map { (id: $0.id, inFront: $0.inFront < 0 ? Int32.max : $0.inFront) }
+            .sorted { $0.inFront > $1.inFront }
+            .map(\.id)
     }
 
     /// Saves the window showing `windowUUID` to a PNG at `path` as savePNG does, scaled down so that neither

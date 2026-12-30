@@ -103,6 +103,8 @@ final class WinUIPlatform: WindowPlatform {
         case .fixed(let size):
             options.contentSize = (Int(size.width), Int(size.height))
         }
+        // A dialog asks for the focus; any other window opens in front and leaves it where it is, as on macOS.
+        options.activates = activate
         application.presentWindow(prepared: content, title: windowTitle(title, provenance: subtitle), options: options)
         shown[windowID] = (title, subtitle, options.isResizable)
     }
@@ -225,7 +227,7 @@ final class WinUIPlatform: WindowPlatform {
     /// pixels (at 200%, two pixels each). A window not laid out yet (the session ended right
     /// after it opened) is kept too, at size 0: the keeper then sizes it to fit, as on Linux.
     func keptWindowStates(_ ids: [String]) -> [KeptWindowState] {
-        ids.compactMap { id in
+        application.backToFront(ids).compactMap { id in
             guard let window = shown[id] else { return nil }
             let size = application.contentSize(windowUUID: id) ?? (0, 0)
             let position = application.position(windowUUID: id)

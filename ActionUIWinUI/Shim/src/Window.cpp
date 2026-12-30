@@ -1113,6 +1113,38 @@ bool actionUIWinUIWindowShowInactive(ActionUIWinUIObject *window) {
     });
 }
 
+bool actionUIWinUIWindowRaiseInactive(ActionUIWinUIObject *window) {
+    return guarded("window raise inactive", [&]() {
+        HWND hwnd = nullptr;
+        winrt::check_hresult(windowFrom(window).as<::IWindowNative>()->get_WindowHandle(&hwnd));
+        // Windows ignores HWND_TOP from a program that is not the one the user works with, and leaves the window
+        // behind that one's. It does put a window always on top, and one that no longer is stays in front.
+        const UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        winrt::check_bool(SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags));
+        winrt::check_bool(SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags));
+        return true;
+    });
+}
+
+int32_t actionUIWinUIWindowCountInFront(ActionUIWinUIObject *window) {
+    int32_t count = -1;
+    guarded("window count in front", [&]() {
+        HWND hwnd = nullptr;
+        winrt::check_hresult(windowFrom(window).as<::IWindowNative>()->get_WindowHandle(&hwnd));
+        if (!IsWindow(hwnd)) {
+            return fail("window count in front", "the window is gone");
+        }
+        int32_t inFront = 0;
+        // Bounded: the order can change while it is read, and the walk could then go around.
+        for (HWND next = GetWindow(hwnd, GW_HWNDPREV); next != nullptr && inFront < 100000; next = GetWindow(next, GW_HWNDPREV)) {
+            inFront += 1;
+        }
+        count = inFront;
+        return true;
+    });
+    return count;
+}
+
 bool actionUIWinUIWindowContentSize(ActionUIWinUIObject *window, double *width, double *height) {
     return guarded("window content size", [&]() {
         if (width == nullptr || height == nullptr) {

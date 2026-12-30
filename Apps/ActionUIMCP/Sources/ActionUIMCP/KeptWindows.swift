@@ -188,7 +188,7 @@ extension WindowHost {
     /// Hands every open kept window to a keeper process. Called once, at shutdown. Failures are
     /// logged; the windows then close with the process, as windows that are not kept do.
     func handOffKeptWindows() {
-        let kept = platform.keptWindowStates(Array(keptJSONFiles.keys))
+        let kept = platform.keptWindowStates(keptWindowIDs)
         guard !kept.isEmpty else { return }
         #if os(Windows)
         // Only this user's: the keeper loads what is in it as the server's own ActionUI JSON.
