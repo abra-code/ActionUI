@@ -132,11 +132,13 @@ python Scripts\ci-windows.py winui --install-runtime --quick --mcp-package --res
 
 It builds and tests the renderer and the server, builds the server for release, checks the package by starting its server from an empty folder, installs and uninstalls it, and writes `.build\ci-windows-package\actionui-mcp-<version>-windows-<arch>.zip` with its `.zip.sha256`. `--install-runtime` is needed once per user.
 
-The machine needs Windows 11 (x64 or Arm64) and the Windows App SDK runtime 2.7; web pages need the WebView2 runtime, which Windows 11 has. Unpack the zip and double-click `Install.cmd` in its folder: it installs the server for the current user, with no administrator rights, in `%LOCALAPPDATA%\Programs\ActionUI MCP`, adds its `bin` folder to the user's PATH and an entry in Settings > Apps > Installed apps (uninstall from there), and offers Microsoft's installer when the Windows App SDK runtime is missing. Then register the server with its full path. In PowerShell:
+The machine needs Windows 11 (x64 or Arm64) and the Windows App SDK runtime 2.7; web pages need the WebView2 runtime, which Windows 11 has. Unpack the zip and double-click `Install.cmd` in its folder: it installs the server for the current user, with no administrator rights, in `%LOCALAPPDATA%\Programs\ActionUI MCP`, adds its `bin` folder to the user's PATH and an entry in Settings > Apps > Installed apps (uninstall from there), and offers Microsoft's installer when the Windows App SDK runtime is missing. Then register the server by its name, which the PATH entry makes known:
 
 ```powershell
-claude mcp add --scope user actionui -- "$env:LOCALAPPDATA\Programs\ActionUI MCP\bin\actionui-mcp.exe"
+claude mcp add --scope user actionui -- actionui-mcp
 ```
+
+Restart terminals and clients that were open during the installation, since they do not know the name yet. opencode 2 also has a background server that keeps running and needs a restart (`opencode service --help`). If a client does not find the server, or you installed with `-NoPath`, use its full path, in quotes because it has a space. In PowerShell: `"$env:LOCALAPPDATA\Programs\ActionUI MCP\bin\actionui-mcp.exe"`.
 
 To update, quit the clients that use the server and close its kept windows (Windows does not let a running program's files be replaced; the installer says which programs run), then run the new version's `Install.cmd`: it updates the installation in place, at the same path.
 
@@ -150,7 +152,7 @@ The programs are not code-signed, so Windows may warn about them or stop them:
 
 `ActionUIWinUI/README.md` (Unsigned programs: what to expect) tells more.
 
-The client setup below is the same on Windows, with the server's path in the command above.
+The client setup below is the same on Windows, with `actionui-mcp` in place of the path.
 
 ## Build
 

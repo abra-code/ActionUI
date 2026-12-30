@@ -3152,12 +3152,18 @@ def make_mcp_package(shim_out, results, summary, msvc, env, licenses):
         "path": ["bin"],
         "shortcuts": [],
         "icon": "bin\\actionui-mcp.exe",
-        "notes": ["Add it to an MCP client by its path, \"{install}\\bin\\actionui-mcp.exe\" (no arguments); for "
-                  "Claude Code: claude mcp add actionui -- \"{install}\\bin\\actionui-mcp.exe\""],
+        "notes": ["Add it to an MCP client by its name, actionui-mcp (no arguments). For Claude Code:",
+                  "    claude mcp add --scope user actionui -- actionui-mcp",
+                  "Restart terminals and clients that are open now: they do not know the name yet. If a client does not find "
+                  "it, or you installed with -NoPath, give the full path, in quotes: "
+                  "\"{install}\\bin\\actionui-mcp.exe\""],
     }, [
         "The ActionUI MCP server: an MCP client (Claude Code, Claude Desktop, ...) starts bin\\actionui-mcp.exe, which",
-        "shows native windows and dialogs for it. Add it to the client by its path, with no arguments; for Claude Code:",
-        "    claude mcp add actionui -- \"<the installed folder>\\bin\\actionui-mcp.exe\"",
+        "shows native windows and dialogs for it. Once installed, add it to the client by its name, actionui-mcp, with no",
+        "arguments. For Claude Code:",
+        "    claude mcp add --scope user actionui -- actionui-mcp",
+        "Restart terminals and clients that were open during the installation: they do not know the name yet. If a client",
+        "does not find it, give the full path, in quotes: \"<the installed folder>\\bin\\actionui-mcp.exe\"",
     ])
     names = sorted(path.name for path in (package / "bin").iterdir())
     findings.append(f"MCP package: {len(names)} files in bin: {', '.join(names)}")
