@@ -53,10 +53,23 @@ struct TableToggleCell: SwiftUI.View {
     }
 }
 
+/// Builds its content knowing whether the width is compact where it is, as SwiftUI's Table reads it: on
+/// an iPhone or in a narrow iPad window. Never on macOS.
+struct CompactWidthReader<Content: SwiftUI.View>: SwiftUI.View {
+    @ViewBuilder let content: (_ isCompact: Bool) -> Content
+    #if os(macOS)
+    var body: some SwiftUI.View { content(false) }
+    #else
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    var body: some SwiftUI.View { content(horizontalSizeClass == .compact) }
+    #endif
+}
+
 extension Table: ActionUISwiftUIRenderer {
     static func buildView(_ element: any ActionUIElementBase, _ model: ViewModel, _ windowUUID: String, _ properties: [String: Any], _ logger: any ActionUILogger) -> any SwiftUI.View {
         // SwiftUI has a Table on macOS, iOS and visionOS. In a compact width (an iPhone) it draws only its
-        // first column, as a plain list with no headers; in a regular width (an iPad) every column.
+        // first column, as a plain list with no headers, which gets the whole row (firstColumnFilling); in a
+        // regular width (an iPad) every column.
         #if os(macOS) || os(iOS) || os(visionOS)
         let props = Props(properties)
         let columnTypes = props.columnTypes
@@ -106,102 +119,112 @@ extension Table: ActionUISwiftUIRenderer {
             windowUUID: windowUUID, viewID: element.id
         )
 
-        return SwiftUI.Table(rowData, selection: selectionBinding) {
-            SwiftUI.TableColumnForEach(columnData) { column in
-                SwiftUI.TableColumn(column.name) { row in
-                    let value = column.id < row.values.count ? row.values[column.id] : ""
-                    let colType = column.id < columnTypes.count ? columnTypes[column.id] : Props.ColumnType([:])
-                    let viewType = colType.viewType
-                    let dataInterpretation = colType.dataInterpretation
-                    let actionContext = colType.actionContext
-                    // Extract the button actionID here so the Button's main-actor action closure
-                    // captures only this String?, not the whole column entry.
-                    let buttonActionID = colType.actionID
-                    let toggleStyle = colType.toggleStyle
-                    let disabledColumn = colType.disabledColumn
-                    SwiftUI.Group {
-                        switch viewType {
-                        case .toggle:
-                            TableToggleCell(
-                                isOn: TemplateHelper.rowBool(value) ?? false,
-                                style: toggleStyle,
-                                isDisabled: Table.isCellDisabled(disabledColumn: disabledColumn, row: row.values)
-                            ) { newValue in
-                                Table.commitCellToggle(
-                                    newValue, drawnRow: row.values,
-                                    rowIndex: rowData.firstIndex(where: { $0.id == row.id }) ?? -1,
-                                    column: column.id, actionID: buttonActionID,
-                                    windowUUID: windowUUID, viewID: element.id
-                                )
-                            }
-                        case .text:
-                            SwiftUI.Text(value)
-                        case .button:
-                            SwiftUI.Button {
-                                if let buttonActionID {
-                                    let context: Any = {
-                                        switch actionContext {
-                                        case .rowIndex: return rowData.firstIndex(where: { $0.id == row.id }) ?? -1
-                                        case .columnIndex: return column.id
-                                        case .rowColumnIndex: return ["row": rowData.firstIndex(where: { $0.id == row.id }) ?? -1, "column": column.id] as [String: Any]
-                                        case .title: return value
-                                        }
-                                    }()
-                                    ActionUIModel.shared.actionHandler(buttonActionID, windowUUID: windowUUID, viewID: element.id, viewPartID: column.id, context: context, model: model)
+        return CompactWidthReader { isCompact in
+            SwiftUI.Table(rowData, selection: selectionBinding) {
+                SwiftUI.TableColumnForEach(isCompact ? firstColumnFilling(columnData) : columnData) { column in
+                    SwiftUI.TableColumn(column.name) { row in
+                        let value = column.id < row.values.count ? row.values[column.id] : ""
+                        let colType = column.id < columnTypes.count ? columnTypes[column.id] : Props.ColumnType([:])
+                        let viewType = colType.viewType
+                        let dataInterpretation = colType.dataInterpretation
+                        let actionContext = colType.actionContext
+                        // Extract the button actionID here so the Button's main-actor action closure
+                        // captures only this String?, not the whole column entry.
+                        let buttonActionID = colType.actionID
+                        let toggleStyle = colType.toggleStyle
+                        let disabledColumn = colType.disabledColumn
+                        SwiftUI.Group {
+                            switch viewType {
+                            case .toggle:
+                                TableToggleCell(
+                                    isOn: TemplateHelper.rowBool(value) ?? false,
+                                    style: toggleStyle,
+                                    isDisabled: Table.isCellDisabled(disabledColumn: disabledColumn, row: row.values)
+                                ) { newValue in
+                                    Table.commitCellToggle(
+                                        newValue, drawnRow: row.values,
+                                        rowIndex: rowData.firstIndex(where: { $0.id == row.id }) ?? -1,
+                                        column: column.id, actionID: buttonActionID,
+                                        windowUUID: windowUUID, viewID: element.id
+                                    )
                                 }
-                            } label: {
-                                if let dataInterpretation {
-                                    ImageHelper.cellImage(from: value, interpretation: dataInterpretation.rawValue, windowUUID: windowUUID, viewID: element.id)
+                            case .text:
+                                SwiftUI.Text(value)
+                            case .button:
+                                SwiftUI.Button {
+                                    if let buttonActionID {
+                                        let context: Any = {
+                                            switch actionContext {
+                                            case .rowIndex: return rowData.firstIndex(where: { $0.id == row.id }) ?? -1
+                                            case .columnIndex: return column.id
+                                            case .rowColumnIndex: return ["row": rowData.firstIndex(where: { $0.id == row.id }) ?? -1, "column": column.id] as [String: Any]
+                                            case .title: return value
+                                            }
+                                        }()
+                                        ActionUIModel.shared.actionHandler(buttonActionID, windowUUID: windowUUID, viewID: element.id, viewPartID: column.id, context: context, model: model)
+                                    }
+                                } label: {
+                                    if let dataInterpretation {
+                                        ImageHelper.cellImage(from: value, interpretation: dataInterpretation.rawValue, windowUUID: windowUUID, viewID: element.id)
+                                    } else {
+                                        SwiftUI.Text(value)
+                                    }
+                                }
+                            case .image:
+                                ImageHelper.cellImage(from: value, interpretation: (dataInterpretation ?? .systemName).rawValue, windowUUID: windowUUID, viewID: element.id)
+                            case .asyncImage:
+                                let url = ImageHelper.loadableImageURL(URL(string: value), windowUUID: windowUUID, viewID: element.id)
+                                if let url, ImageHelper.isLessTrusted(windowUUID: windowUUID, viewID: element.id) {
+                                    // Less-trusted content's image: fetched without the app's cookies, within size limits.
+                                    PrivateAsyncImage(url: url, logger: ActionUIModel.shared.logger) { image in
+                                        image.resizable().scaledToFit()
+                                    } placeholder: {
+                                        SwiftUI.ProgressView()
+                                    }
                                 } else {
-                                    SwiftUI.Text(value)
-                                }
-                            }
-                        case .image:
-                            ImageHelper.cellImage(from: value, interpretation: (dataInterpretation ?? .systemName).rawValue, windowUUID: windowUUID, viewID: element.id)
-                        case .asyncImage:
-                            let url = ImageHelper.loadableImageURL(URL(string: value), windowUUID: windowUUID, viewID: element.id)
-                            if let url, ImageHelper.isLessTrusted(windowUUID: windowUUID, viewID: element.id) {
-                                // Less-trusted content's image: fetched without the app's cookies, within size limits.
-                                PrivateAsyncImage(url: url, logger: ActionUIModel.shared.logger) { image in
-                                    image.resizable().scaledToFit()
-                                } placeholder: {
-                                    SwiftUI.ProgressView()
-                                }
-                            } else {
-                                SwiftUI.AsyncImage(url: url) { image in
-                                    image.resizable().scaledToFit()
-                                } placeholder: {
-                                    SwiftUI.ProgressView()
+                                    SwiftUI.AsyncImage(url: url) { image in
+                                        image.resizable().scaledToFit()
+                                    } placeholder: {
+                                        SwiftUI.ProgressView()
+                                    }
                                 }
                             }
                         }
                     }
+                    .width(min: column.minWidth, ideal: column.idealWidth, max: column.maxWidth)
                 }
-                .width(min: column.minWidth, ideal: column.idealWidth, max: column.maxWidth)
             }
-        }
-        .tableColumnHeaders(columnHeadersVisibility)
-        // Double-click handling, on macOS only: on iOS a tap selects the row, as in a List. A plain
-        // .onTapGesture(count: 2) on a Table never fires for row clicks on macOS: the rows consume
-        // the mouse events for selection. The collection's own primaryAction is the supported
-        // double-click (and Return-key) hook, so doubleClickActionID goes through it instead.
-        #if os(macOS)
-        .contextMenu(forSelectionType: String.self) { _ in
-            // No context-menu items: this modifier is used only for its primaryAction.
-        } primaryAction: { ids in
-            if let doubleClickActionID = props.doubleClickActionID,
-               let firstID = ids.first,
-               let index = rowData.firstIndex(where: { $0.id == firstID }) {
-                // Keep selection/value in sync for env export, with the row as it is now.
-                let current = model.states["content"] as? [[String]] ?? []
-                model.value = ActionUIModel.reconciledSelection(rowData[index].values, from: rowData.map(\.values), to: current)
-                ActionUIModel.shared.actionHandler(doubleClickActionID, windowUUID: windowUUID, viewID: element.id, viewPartID: 0, context: index, model: model)
+            .tableColumnHeaders(columnHeadersVisibility)
+            // Double-click handling, on macOS only: on iOS a tap selects the row, as in a List. A plain
+            // .onTapGesture(count: 2) on a Table never fires for row clicks on macOS: the rows consume
+            // the mouse events for selection. The collection's own primaryAction is the supported
+            // double-click (and Return-key) hook, so doubleClickActionID goes through it instead.
+            #if os(macOS)
+            .contextMenu(forSelectionType: String.self) { _ in
+                // No context-menu items: this modifier is used only for its primaryAction.
+            } primaryAction: { ids in
+                if let doubleClickActionID = props.doubleClickActionID,
+                   let firstID = ids.first,
+                   let index = rowData.firstIndex(where: { $0.id == firstID }) {
+                    // Keep selection/value in sync for env export, with the row as it is now.
+                    let current = model.states["content"] as? [[String]] ?? []
+                    model.value = ActionUIModel.reconciledSelection(rowData[index].values, from: rowData.map(\.values), to: current)
+                    ActionUIModel.shared.actionHandler(doubleClickActionID, windowUUID: windowUUID, viewID: element.id, viewPartID: 0, context: index, model: model)
+                }
             }
+            #endif
         }
-        #endif
         #else
         return SwiftUI.EmptyView()
         #endif
+    }
+
+    /// The columns for a compact width, where SwiftUI draws only the first one: it takes the whole row.
+    /// Its own width leaves room for columns that are not there, and would cut its text off.
+    static func firstColumnFilling(_ columns: [ColumnData]) -> [ColumnData] {
+        guard let first = columns.first else { return columns }
+        return [ColumnData(id: first.id, name: first.name, minWidth: nil, idealWidth: nil, maxWidth: .infinity)]
+            + columns.dropFirst()
     }
 
     /// The Table's selection binding, by row id ("row-<index>") into `rowData`, the rows this

@@ -32,6 +32,59 @@ final class TableTests: XCTestCase {
         try await super.tearDown()
     }
     
+    #if os(iOS)
+    /// How far to the right the first row's text reaches in a Table 390 wide whose first column is 60
+    /// wide and whose second is the widest, in a compact or a regular width.
+    private func textEnd(_ sizeClass: UserInterfaceSizeClass) throws -> CGFloat {
+        let json = """
+        {"id": 1, "type": "Table", "properties": {"columns": ["Name", "Kind"], "widths": [60, 200]}}
+        """
+        let element = try ActionUIModel.shared.loadDescription(from: Data(json.utf8), format: "json", windowUUID: windowUUID)
+        let model = try XCTUnwrap(ActionUIModel.shared.windowModels[windowUUID]?.viewModels[element.id])
+        model.states["content"] = [["A name that needs much more than sixty points", ""]]
+        let root = ActionUIView(element: element, model: model, windowUUID: windowUUID)
+            .environment(\.horizontalSizeClass, sizeClass).environment(\.colorScheme, .light)
+        let size = CGSize(width: 390, height: 300)
+        let controller = UIHostingController(rootView: root)
+        controller.safeAreaRegions = []
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = controller
+        window.isHidden = false
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        controller.view.frame = window.bounds
+        controller.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { controller.view.layer.render(in: $0.cgContext) }
+        let picture = try XCTUnwrap(image.cgImage)
+        let (wide, high) = (picture.width, picture.height)
+        var gray = [UInt8](repeating: 255, count: wide * high)
+        gray.withUnsafeMutableBytes { buffer in
+            let context = CGContext(data: buffer.baseAddress, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: wide,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            context?.setFillColor(gray: 1, alpha: 1)
+            context?.fill(CGRect(origin: .zero, size: size))
+            context?.draw(picture, in: CGRect(origin: .zero, size: size))
+        }
+        // The text is black, the separators and headers are lighter.
+        let ends = gray.indices.filter { gray[$0] < 60 }.map { $0 % wide }
+        return CGFloat(try XCTUnwrap(ends.max(), "no text drawn"))
+    }
+
+    /// Where only the first column is drawn (an iPhone) its text has the whole row, not its column's width.
+    func testTheFirstColumnTakesTheWholeRowInACompactWidth() throws {
+        XCTAssertGreaterThan(try textEnd(.compact), 250)
+        XCTAssertLessThan(try textEnd(.regular), 100, "beside other columns it keeps its width")
+    }
+    #endif
+
     func testTableConstruction() throws {
         #if os(macOS) || os(iOS) || os(visionOS)
         let jsonString = """
