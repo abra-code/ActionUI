@@ -73,6 +73,17 @@ final class SplitViewRendererTests: XCTestCase {
         XCTAssertEqual(try bounds(node, [2, 3]).map(\.size.width), [150, 749])
     }
 
+    func testTheFirstPaneTakesWhatTheOthersCannotAtTheirMaximums() throws {
+        // ICEdit's window: layers, the icon, an inspector.
+        let node = try render(##"{"type": "HSplitView", "id": 1, "children": [{"type": "Color", "id": 2, "properties": {"color": "#FF0000", "frame": {"minWidth": 280, "idealWidth": 300, "maxWidth": 400}}}, {"type": "HSplitView", "id": 3, "children": [{"type": "VStack", "id": 4, "properties": {"frame": {"minWidth": 300, "idealWidth": 400}}, "children": [{"type": "Spacer"}, {"type": "HStack", "children": [{"type": "Text", "properties": {"text": "New icon"}}, {"type": "Spacer"}]}]}, {"type": "Color", "id": 5, "properties": {"color": "#0000FF", "frame": {"minWidth": 250, "idealWidth": 280, "maxWidth": 300}}}]}]}"##)
+        let inner = try XCTUnwrap(node.childNodes[3])
+        for (width, expected) in [(1000, [300, 400, 298]), (1200, [300, 598, 300]), (1536, [300, 934, 300]), (860, [300, 308, 250])] {
+            gtk_widget_allocate(node.outerWidget, Int32(width), 60, -1, nil)
+            let sizes = try bounds(node, [2]) + bounds(inner, [4, 5])
+            XCTAssertEqual(sizes.map { Int($0.size.width) }, expected, "\(width) wide")
+        }
+    }
+
     func testPanesThatAreNotFlexibleAreHugged() throws {
         let node = try render(#"{"type": "HSplitView", "id": 1, "children": [{"type": "Text", "id": 2, "properties": {"text": "Left text"}}, {"type": "Text", "id": 3, "properties": {"text": "Right"}}]}"#)
         var natural: Int32 = 0
@@ -233,6 +244,10 @@ final class SplitViewRendererTests: XCTestCase {
         XCTAssertEqual(SplitLayout.initialSizes([.expanding(minimum: 0), .expanding(minimum: 0)], available: 201, firstIdeal: nil), [100, 100])
         XCTAssertEqual(SplitLayout.initialSizes([.fixed(minimum: 0, natural: 30), .expanding(minimum: 0)], available: 201, firstIdeal: nil), [30, 170])
         XCTAssertEqual(SplitLayout.initialSizes([.expanding(minimum: 100, cap: 300), .expanding(minimum: 0)], available: 601, firstIdeal: 50), [100, 500], "the ideal within the first pane's range")
+        let capped: [StackChild] = [.expanding(minimum: 100, cap: 300), .expanding(minimum: 100, cap: 300)]
+        XCTAssertEqual(SplitLayout.initialSizes(capped, available: 501, firstIdeal: 200), [200, 300])
+        XCTAssertEqual(SplitLayout.initialSizes(capped, available: 551, firstIdeal: 200), [250, 300], "the space the second pane leaves")
+        XCTAssertEqual(SplitLayout.initialSizes(capped, available: 1001, firstIdeal: 200), [300, 300], "up to its own maximum")
     }
 
     func testADragKeepsBothPanesInTheirRanges() {

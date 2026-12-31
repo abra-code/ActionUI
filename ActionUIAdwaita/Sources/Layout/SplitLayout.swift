@@ -9,8 +9,13 @@
  (StackSolver), the dividers 1 point each: flexible panes share the space, panes that are not
  flexible take their natural size, and a split view of such panes hugs them. The first pane's
  frame's ideal size, when it has one, sets the first divider instead (ActionUI's own setter on
- Apple). Each pane's box is placed as a one-child ZStack places it: as long as the pane in the axis
- and the cross axis when it expands, else its natural size, centered.
+ Apple), and that pane takes the space the others cannot, at their maximums (an editor beside an
+ inspector with a maxWidth). Each pane's box is placed as a one-child ZStack places it: as long as
+ the pane in the axis and the cross axis when it expands, else its natural size, centered.
+
+ Not as macOS: there a change of the split view's size resizes all panes in proportion, each within
+ its range (a sidebar 150 of 600 wide is 225 of 900). Here a first pane with an ideal size keeps it
+ while another pane can take the change.
 
  - Dragging a divider moves the space between its two panes, within each one's minimum and the
    largest it takes (its natural size, or its frame's maximum when it expands), as NSSplitView
@@ -101,7 +106,7 @@ enum SplitLayout {
 
     /// The panes' sizes before the user drags: as an HStack (or VStack) with dividers for spacing
     /// lays them out, the first pane at `firstIdeal` (within its range, and leaving the others
-    /// their minimums where it can) when given.
+    /// their minimums where it can) when given, plus the space the others leave at their maximums.
     static func initialSizes(_ panes: [StackChild], available: Int, firstIdeal: Int?) -> [Int] {
         var children = panes
         if let ideal = firstIdeal, var first = children.first {
@@ -111,7 +116,14 @@ enum SplitLayout {
             first.maximum = size
             children[0] = first
         }
-        return StackSolver.mainSizes(children, available: available, spacing: dividerThickness)
+        var sizes = StackSolver.mainSizes(children, available: available, spacing: dividerThickness)
+        if firstIdeal != nil, let first = panes.first {
+            let left = available - StackSolver.length(of: sizes, spacing: dividerThickness)
+            if left > 0 {
+                sizes[0] = max(sizes[0], first.size(offered: sizes[0] + left))
+            }
+        }
+        return sizes
     }
 
     /// The user's sizes fitted to `available`: the difference goes to the last pane, then to the
