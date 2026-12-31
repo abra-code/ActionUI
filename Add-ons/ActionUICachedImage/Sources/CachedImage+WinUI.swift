@@ -135,8 +135,11 @@ final class CachedImageState {
             showNothing()
             return
         }
+        // The image first. Another element's load of the same image can end between the two lookups, and the store keeps the
+        // size before the image: with the image there, the size is known.
+        let cached = store.cachedImage(for: newRequest)
         known = store.cachedPixelSize(for: newRequest.url)
-        if let cached = store.cachedImage(for: newRequest) {
+        if let cached {
             show(cached, placeholder: false)
             return
         }
