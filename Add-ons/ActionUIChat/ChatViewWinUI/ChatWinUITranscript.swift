@@ -53,6 +53,7 @@ final class ChatWinUITranscript {
         }
     }
     var allowsLocalImage: (@MainActor (URL) -> Bool)?
+    var remoteImageRule: (@MainActor (URL) -> ChatConfiguration.RemoteImages?)?
 
     /// Whether the end is followed. It is at first.
     private(set) var isFollowing = true
@@ -350,6 +351,7 @@ final class ChatWinUITranscript {
     private func makeRow(_ entry: ChatWinUIRowEntry) -> ChatWinUIRow? {
         var look = look
         look.pictures.allowsLocalImage = { [weak self] url in self?.allowsLocalImage?(url) ?? true }
+        look.pictures.remoteImageRule = { [weak self] url in self?.remoteImageRule?(url) }
         do throws(ChatWinUIFailure) {
             let row = try ChatWinUIRow(entry, look: look, context: context)
             row.toolCard?.parkFocus = { [weak self] in self?.takeFocus() }

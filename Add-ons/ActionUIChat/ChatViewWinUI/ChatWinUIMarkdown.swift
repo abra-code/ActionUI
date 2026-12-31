@@ -112,6 +112,7 @@ final class ChatWinUIMarkdown {
         guard let made = RichTextWinUIView(log: context.log), let object = ShimObject(adopting: actionUIWinUIRetain(made.object)) else {
             return
         }
+        made.setRemoteImageRule({ [pictures] in pictures.remoteMode(for: $0) }, key: "chat")
         made.setRemoteImages(pictures.remoteImages.richText)
         made.localImages = { [pictures] in pictures.mode(for: $0) }
         made.openLink = context.openLink

@@ -454,6 +454,7 @@ final class ChatWinUIToolCard {
         guard let text = RichTextWinUIView(log: context.log) else {
             throw ChatWinUIFailure(description: "making a text failed: \(lastShimError())")
         }
+        text.setRemoteImageRule({ [pictures = look.pictures] in pictures.remoteMode(for: $0) }, key: "chat")
         text.setRemoteImages(look.pictures.remoteImages.richText)
         text.localImages = { [pictures = look.pictures] in pictures.mode(for: $0) }
         text.openLink = context.openLink

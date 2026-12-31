@@ -62,6 +62,14 @@ public final class ChatWinUIView {
         set { transcript.allowsLocalImage = newValue }
     }
 
+    /// The host's answer for single pictures from the web, in the place of the configuration's `remoteImages`; nil from it
+    /// leaves a picture to that setting. Avatars do not ask it, nor is it asked about a file. Set it before there is a
+    /// conversation: it is not asked again for what is shown.
+    public var remoteImageRule: (@MainActor (URL) -> ChatConfiguration.RemoteImages?)? {
+        get { transcript.remoteImageRule }
+        set { transcript.remoteImageRule = newValue }
+    }
+
     let store: ChatStore
     let transcript: ChatWinUITranscript
     let composer: ChatWinUIComposer?

@@ -48,11 +48,12 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../.."),   // the ActionUI package at the repo root
+        // 0.8.9 has the avatars' own setting and the rule for single web pictures, and requires RichText 0.7.7.
         // 0.8.8 keeps the rows in their place while the list changes. 0.8.7 requires RichText 0.7.1. 0.8.5 draws a chat
         // between people on Linux, and has a find bar there.
         // 0.8.4 does without the full Foundation on Linux, whose Unicode data would add 30 MB to a program, and draws
         // pictures and the changes of a file. 0.8.3 requires RichText 0.6.6.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.8"),
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.9"),
     ],
     targets: [
         .target(
@@ -111,9 +112,9 @@ let package = Package(
         .package(path: "../ActionUIDiff"),   // and this one's the changes of a tool call
         // 0.8.6 has the interface for a view outside the package, and the network transports on Windows. 0.8.7 does not ask
         // the image cache about a file on another computer before the click. 0.8.8 is the same here.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.8"),
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.9"),
         // The versions are ChatView's to say.
-        .package(url: "https://github.com/abra-code/RichText", from: "0.7.1"),
+        .package(url: "https://github.com/abra-code/RichText", from: "0.7.7"),
         .package(url: "https://github.com/abra-code/DiffView", from: "0.5.0"),
         .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
     ],
@@ -262,7 +263,7 @@ let package = Package(
         // with which a refused picture does not show from the image cache either.
         //
         // 0.8.4 to 0.8.8 are for Linux, Windows and Android and the same as 0.8.3 here.
-        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.8"),
+        .package(url: "https://github.com/abra-code/ChatView", from: "0.8.9"),
         // DO NOT COMMIT: local path dependency so an unreleased ChatView can be built
         // .package(path: "../../../ChatView"),
     ],

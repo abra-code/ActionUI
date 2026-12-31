@@ -111,14 +111,18 @@ ActionUISwift.setElementState(windowUUID: windowUUID, viewID: 80, key: "config",
   walk the hits, Escape closes. `false` removes the bar and the shortcut; a runtime
   `setElementState("search", "<term>")` still highlights every hit and scrolls to the first without
   taking the keyboard focus, and `""` dismisses.
+- `remoteAvatars` (default `"automatic"`): whether an avatar's picture is fetched from the web; with `"never"` the
+  initials show. Avatars do not follow `remoteImages`. A host whose `trust.remoteImagesLimit` is `"never"` gets
+  no avatar pictures either. The web version does not read it yet: there an avatar's picture shows only with
+  `remoteImages` `"automatic"`.
 - `remoteImages` (default `"on-click"`, or what the host's configuration sets as `trust.remoteImages`): when the pictures of the conversation load, from the web or from a
-  local file: images in message Markdown, image messages and avatars. In JSON the app does not trust, a local
+  local file: images in message Markdown and image messages. In JSON the app does not trust, a local
   file also has to be one the trust policy lets it read. So does the local file of a voice message, when the
   reader plays it, whatever `remoteImages` says.
   `"on-click"` shows a placeholder naming the image's host until the reader clicks it; `"never"` does
   not load them. Set one of them for a model or an agent, whose Markdown can use an image URL to send data
-  out the moment a message renders. An unrecognized value counts as `"on-click"`. An avatar's picture shows
-  only with `"automatic"`; otherwise the initials stay. On the web and Android the default is still `"automatic"`.
+  out the moment a message renders. An unrecognized value counts as `"on-click"`. With `"on-click"`, a
+  picture from a server the host named in `trust.remoteImageOrigins` loads at once. On the web and Android the default is still `"automatic"`.
 
 The element manages its own transcript model internally (a `ChatStore`), so it exposes no single scalar
 `value`; host interaction is via the action IDs. The session transcript is DATA (a serializable
@@ -208,7 +212,7 @@ The modules are the same as on Apple platforms, without `ActionUIChatDocumentati
 needs its development package (`libsoup-3.0-dev` on Debian and Ubuntu), and `https` and `wss` need glib-networking
 when they run. `ActionUIChatCore` alone needs neither.
 
-It needs ChatView 0.8.8. `libActionUI.so`, for programs in other languages, has the
+It needs ChatView 0.8.9. `libActionUI.so`, for programs in other languages, has the
 element with every transport there is on Linux, and registers it by itself.
 
 ## On Windows

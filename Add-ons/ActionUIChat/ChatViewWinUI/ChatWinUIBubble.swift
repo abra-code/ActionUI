@@ -525,8 +525,8 @@ enum ChatWinUIRetry {
     }
 }
 
-/// The picture of a sender, or the initials while there is none. It shows only where pictures load at once: nobody would
-/// click on so small a thing.
+/// The picture of a sender, or the initials while there is none. It follows the configuration's `remoteAvatars`, not the
+/// rule for the pictures of a message: nobody would click on so small a thing.
 @MainActor
 final class ChatWinUIAvatar {
     struct Subject: Equatable {
@@ -555,7 +555,12 @@ final class ChatWinUIAvatar {
         // The bubble says who it is.
         _ = actionUIWinUIElementSetAccessibilityHidden(object.pointer, true)
         self.panel = panel
-        guard let url = subject.url.flatMap({ URL(string: $0) }), RichTextURLPolicy.allowsImage(url), policy.showsAtOnce(url) else {
+        guard let url = subject.url.flatMap({ URL(string: $0) }), RichTextURLPolicy.allowsImage(url), policy.showsAvatar(url) else {
+            return
+        }
+        // A file on another computer is never an avatar: opening it signs the user in to that computer, and an
+        // avatar has no click to ask with.
+        guard !(url.isFileURL && RichTextURLPolicy.isRemoteImage(url)) else {
             return
         }
         let request = ImageRequest(url: url, targetWidth: size * 3)

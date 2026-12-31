@@ -147,6 +147,24 @@ final class ChatConfigPropertyReadingTests: XCTestCase {
         XCTAssertTrue(config(["showFindBar": true]).configuration.showFindBar)
     }
 
+    @MainActor
+    func testTheHostsImageOriginsAndItsLimitForAvatars() {
+        let known = URL(string: "https://img.example.com/a.png")!
+        var trust = ActionUIConfiguration.Trust()
+        XCTAssertNil(ChatConfig.remoteImageRule(nil, trust: trust), "no origin is named: nothing to ask")
+        trust.remoteImageOrigins = [URL(string: "https://img.example.com")!]
+        XCTAssertEqual(ChatConfig.remoteImageRule(nil, trust: trust)?(known), .automatic)
+        XCTAssertNil(ChatConfig.remoteImageRule(nil, trust: trust)?(URL(string: "https://other.example.com/a.png")!) ?? nil)
+        XCTAssertNil(ChatConfig.remoteImageRule("never", trust: trust), "an element's never stays")
+        XCTAssertNil(ChatConfig.remoteImageRule("automatic", trust: trust), "nothing to pass where all load")
+        trust.remoteImagesLimit = .never
+        XCTAssertNil(ChatConfig.remoteImageRule(nil, trust: trust), "the limit's never stays")
+
+        XCTAssertEqual(config([:]).configuration.remoteAvatars, .automatic, "avatars do not follow remoteImages")
+        XCTAssertEqual(config(["remoteImages": "never"]).configuration.remoteAvatars, .automatic)
+        XCTAssertEqual(config(["remoteAvatars": "never"]).configuration.remoteAvatars, .never)
+    }
+
     func testRemoteImagesMustBeAKnownPolicy() {
         XCTAssertEqual(config(["remoteImages": "on-click"]).configuration.remoteImages, .onClick)
         XCTAssertEqual(config(["remoteImages": "never"]).configuration.remoteImages, .never)

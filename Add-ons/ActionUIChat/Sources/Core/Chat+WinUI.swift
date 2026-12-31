@@ -41,6 +41,10 @@ final class ChatElementState {
         view?.allowsLocalImage = { [weak node] url in
             node?.readsFileURL(url) ?? false
         }
+        // The host's pass for the pictures of the servers it named, as the last update read it.
+        view?.remoteImageRule = { [weak self] url in
+            self?.config.remoteImageRule?(url)
+        }
     }
 }
 

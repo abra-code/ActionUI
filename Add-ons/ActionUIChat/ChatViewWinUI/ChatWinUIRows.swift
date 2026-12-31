@@ -36,6 +36,7 @@ struct ChatWinUIRowLook: Equatable {
         showsAvatars = configuration.showAvatars
         showsDelivery = configuration.showDeliveryStatus
         pictures.remoteImages = configuration.remoteImages
+        pictures.remoteAvatars = configuration.remoteAvatars
         opensThoughts = configuration.surfaces.thoughts != .collapsed
         compactToolCalls = configuration.surfaces.toolCalls == .collapsed
         showsDiffs = configuration.surfaces.diffs != .hidden

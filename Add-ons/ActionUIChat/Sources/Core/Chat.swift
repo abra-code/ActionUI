@@ -94,15 +94,21 @@
                                           //           states["search"] query still highlights.
      "remoteImages": "on-click",          // Optional (default "on-click", or what the host's configuration sets as
                                           //           trust.remoteImages): when the conversation's pictures load: images
-                                          //           in message Markdown, image messages and avatars, from the web
+                                          //           in message Markdown and image messages, from the web
                                           //           (http / https) or a local file. "automatic": as soon as a message
                                           //           renders. "on-click": a placeholder shows the alt text and the image's
                                           //           host until the reader clicks it. "never": not loaded. data: images
                                           //           always show. Use "on-click" or "never" for a model or an agent -
                                           //           an image URL can carry data, and the fetch delivers it. In JSON the
                                           //           app does not trust, a local file also needs the trust policy's yes.
-                                          //           An avatar's picture shows only with "automatic", else the initials.
+                                          //           With "on-click", a picture from a server the host named in its
+                                          //           configuration (trust.remoteImageOrigins) loads at once.
                                           //           On the web and Android the default is still "automatic".
+     "remoteAvatars": "automatic",        // Optional (default "automatic"): whether an avatar's picture is fetched
+                                          //           from the web. "never": the initials show. Avatars do not follow
+                                          //           "remoteImages"; a host whose limit for web images is "never"
+                                          //           gets no avatar pictures either. Not read on the web yet: there
+                                          //           an avatar's picture shows only with "remoteImages": "automatic".
      "readOnly": false                    // Optional (default false): read-only viewer mode - hides the composer and
                                           //           menus and starts NO transport, so it needs no states["config"]
                                           //           injection ("protocol" may be omitted). Pair with a runtime
@@ -386,7 +392,8 @@ struct Chat: ActionUIViewConstruction {
         let sink = Self.hostEventSink(config: config, windowUUID: windowUUID, elementID: element.id)
         let readsFile = Self.readsFile(windowUUID: windowUUID, elementID: element.id, model: model)
         return ChatView(configuration: config.configuration, logger: chatLogger, contentSource: model, hostEvents: sink,
-                        allowsLocalImage: readsFile, allowsLocalAudio: readsFile)
+                        allowsLocalImage: readsFile, allowsLocalAudio: readsFile,
+                        remoteImageRule: config.remoteImageRule)
     }
 
     /// Whether the chat may use a local file: a picture from one shows, and a voice message from one plays, only when
