@@ -121,7 +121,7 @@ struct FileInformation {
         guard let path, let file = g_file_new_for_path(path) else { return nil }
         defer { g_object_unref(UnsafeMutableRawPointer(file)) }
         guard let information = g_file_query_info(file, "standard::type,standard::size,standard::content-type,standard::icon",
-                                                  G_FILE_QUERY_INFO_NONE, nil, nil) else { return nil }
+                                                  GFileQueryInfoFlags(rawValue: 0), nil, nil) else { return nil }
         defer { g_object_unref(UnsafeMutableRawPointer(information)) }
         type = g_file_info_get_content_type(information).map { String(cString: $0) } ?? "application/octet-stream"
         let description = g_content_type_get_description(type)

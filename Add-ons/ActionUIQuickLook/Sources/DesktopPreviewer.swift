@@ -13,6 +13,14 @@
 import CAdwaita
 import FoundationEssentials
 
+// GLib's flags by their values: GLib 2.88 declares them so that Swift has no names for the C constants.
+/// G_DBUS_CALL_FLAGS_NONE
+private let dbusCallFlagsNone = GDBusCallFlags(rawValue: 0)
+/// G_DBUS_CALL_FLAGS_NO_AUTO_START
+private let dbusCallFlagsNoAutoStart = GDBusCallFlags(rawValue: 1 << 0)
+/// G_BUS_NAME_WATCHER_FLAGS_NONE
+private let busNameWatcherFlagsNone = GBusNameWatcherFlags(rawValue: 0)
+
 @MainActor
 enum DesktopPreviewer {
     private static let service = "org.gnome.NautilusPreviewer"
@@ -30,7 +38,7 @@ enum DesktopPreviewer {
         defer { g_object_unref(UnsafeMutableRawPointer(bus)) }
         // The bus itself answers, at once.
         guard let reply = g_dbus_connection_call_sync(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
-                                                      "ListActivatableNames", nil, nil, G_DBUS_CALL_FLAGS_NONE, 500, nil, nil) else {
+                                                      "ListActivatableNames", nil, nil, dbusCallFlagsNone, 500, nil, nil) else {
             return false
         }
         defer { g_variant_unref(reply) }
@@ -59,7 +67,7 @@ enum DesktopPreviewer {
         defer { g_object_unref(UnsafeMutableRawPointer(bus)) }
         // A window that it has stays behind the others when it gets another file, but a new one comes to the front. This call
         // does not start the previewer, and the calls arrive in their order.
-        g_dbus_connection_call(bus, service, path, interface, "Close", nil, nil, G_DBUS_CALL_FLAGS_NO_AUTO_START, -1, nil, nil, nil)
+        g_dbus_connection_call(bus, service, path, interface, "Close", nil, nil, dbusCallFlagsNoAutoStart, -1, nil, nil, nil)
         latestCall?.retire()
         let call = PreviewerCall(failed)
         latestCall = call
@@ -67,7 +75,7 @@ enum DesktopPreviewer {
         var arguments: [OpaquePointer?] = [g_variant_new_string(URL(fileURLWithPath: file).absoluteString), g_variant_new_string(""),
                                            g_variant_new_boolean(0)]
         g_dbus_connection_call(bus, service, path, interface, "ShowFile", g_variant_new_tuple(&arguments, gsize(arguments.count)), nil,
-                               G_DBUS_CALL_FLAGS_NONE, -1, nil, { source, result, data in
+                               dbusCallFlagsNone, -1, nil, { source, result, data in
             // Pointers are not Sendable; their addresses are. GDBus calls back on the main thread.
             let (source, result, data) = (UInt(bitPattern: source), UInt(bitPattern: result), UInt(bitPattern: data))
             MainActor.assumeIsolated {
@@ -99,7 +107,7 @@ enum DesktopPreviewer {
         /// The previewer answers before it reads the file, so an answer does not say that it can show it: Sushi 46 ends on an
         /// Office document when there is no LibreOffice.
         private func watchPreviewer(on bus: OpaquePointer) {
-            watch = g_bus_watch_name_on_connection(bus, service, G_BUS_NAME_WATCHER_FLAGS_NONE, nil, { _, _, data in
+            watch = g_bus_watch_name_on_connection(bus, service, busNameWatcherFlagsNone, nil, { _, _, data in
                 let data = UInt(bitPattern: data)
                 MainActor.assumeIsolated {
                     guard let data = UnsafeMutableRawPointer(bitPattern: data) else { return }
