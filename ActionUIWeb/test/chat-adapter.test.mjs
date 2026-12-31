@@ -100,6 +100,60 @@ test("links follow the trust policy", async () => {
     assert.deepEqual((await links(LESS_TRUSTED)).filter(Boolean), ["https://a.example/"]);
 });
 
+test("pictures follow the host's configuration: its default, its limit, its image origins and the page's own server", async () => {
+    const { resetConfigurationForTesting } = await import("../src/Common/Configuration.js");
+    const markdown = "![own](http://localhost/a.png) ![named](https://img.example.com/b.png) ![other](https://example.com/c.png)";
+    const held = async (properties) => {
+        const one = chat(properties);
+        await one.place();
+        one.set("content", transcript(message("a", markdown)));
+        return one.all(".rt-image-held").length;
+    };
+    try {
+        assert.equal(await held({}), 2, "on-click by default; the page's own picture loads");
+        assert.equal(await held({ remoteImages: "automatic" }), 0);
+        resetConfigurationForTesting({ trust: { remoteImageOrigins: ["https://img.example.com"] } });
+        assert.equal(await held({}), 1, "the named server's picture loads too");
+        resetConfigurationForTesting({ trust: { remoteImages: "automatic", remoteImagesLimit: "on-click" } });
+        assert.equal(await held({ remoteImages: "automatic" }), 2, "the limit holds");
+        const odd = chat({ remoteImages: "auto" });
+        assert.deepEqual(odd.warnings(), ["Chat remoteImages 'auto' is not automatic, on-click or never; using on-click"]);
+        assert.deepEqual(chat({ remoteImages: null }).warnings(), ["Chat remoteImages 'null' is not automatic, on-click or never; using on-click"]);
+    } finally {
+        resetConfigurationForTesting();
+    }
+});
+
+test("a picture message of a named server loads at once under automatic too; avatars follow only a limit of never", async () => {
+    const { resetConfigurationForTesting } = await import("../src/Common/Configuration.js");
+    const held = async (properties, url) => {
+        const one = chat(properties);
+        await one.place();
+        one.set("content", transcript({ type: "image", id: "p", role: "agent", image: { url } }));
+        assert.equal(one.all(".rt-image").length, 1, "the picture is drawn");
+        return one.all(".rt-image-held").length;
+    };
+    const avatars = async (properties) => {
+        const one = chat({ ...properties, appearance: { alignment: "dual", showAvatars: true } });
+        await one.place();
+        one.set("content", transcript({ type: "message", message: { id: "a", role: "remote", text: "a", senderID: "bo", avatarURL: "https://example.com/bo.png" } }));
+        return one.all(".cv-avatar").flatMap((avatar) => avatar.querySelectorAll("img")).length;
+    };
+    try {
+        resetConfigurationForTesting({ trust: { remoteImageOrigins: ["https://img.example.com"] } });
+        for (const remoteImages of [undefined, "automatic"]) {
+            assert.equal(await held(remoteImages ? { remoteImages } : {}, "https://img.example.com/b.png"), 0);
+            assert.equal(await held(remoteImages ? { remoteImages } : {}, "https://example.com/c.png"), 1);
+        }
+        assert.equal(await held({ remoteImages: "never" }, "https://img.example.com/b.png"), 1);
+        assert.equal(await avatars({ remoteImages: "never" }), 1);
+        resetConfigurationForTesting({ trust: { remoteImagesLimit: "never" } });
+        assert.equal(await avatars({ remoteAvatars: "automatic" }), 0);
+    } finally {
+        resetConfigurationForTesting();
+    }
+});
+
 test("each event goes to its action ID, and JSON goes along as the context", async () => {
     const one = chat({ messageActionID: "message", errorActionID: "error", entryActionID: "entry", approveToolActionID: 5 });
     await one.place();

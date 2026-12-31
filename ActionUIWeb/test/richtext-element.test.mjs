@@ -6,13 +6,15 @@ import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, makeLogger } from "./dom-stub.mjs";
 
-let buildElementView, ActionUIModel, ActionUIElement, RichTextConstruction, documentBaseURL, pageBaseURL, applyElementProperty;
+let buildElementView, ActionUIModel, ActionUIElement, RichTextConstruction, documentBaseURL, pageBaseURL, applyElementProperty,
+    resetConfigurationForTesting;
 
 before(async () => {
     installDom();
     await import("../src/ActionUI.js"); // registers every core view
     ({ RichTextConstruction, documentBaseURL } = await import("../add-ons/ActionUIRichText/ActionUIRichText.js"));
     ({ pageBaseURL } = await import("../src/ActionUIAddOn.js"));
+    ({ resetConfigurationForTesting } = await import("../src/Common/Configuration.js"));
     ({ buildElementView } = await import("../src/Common/ActionUIRegistry.js"));
     ({ ActionUIModel } = await import("../src/Common/ActionUIModel.js"));
     ({ ActionUIElement } = await import("../src/Common/ActionUIElement.js"));
@@ -205,13 +207,36 @@ function requestedImages(run) {
 
 const isHeld = (n) => typeof n.className === "string" && n.className.includes("rt-image-held");
 
-test("without remoteImages a remote image loads at once: on-click is never the default", () => {
+test("without remoteImages a remote image waits for a click, unless the host's configuration says otherwise", () => {
     const markdown = "![a napping cat](https://example.com/cat.png)";
     const absent = requestedImages(() => root(build(richText({ markdown })).view));
-    assert.deepEqual(absent.sources, ["https://example.com/cat.png"]);
-    assert.equal(find(absent.result, isTag("BUTTON")), null, "no click placeholder");
+    assert.deepEqual(absent.sources, []);
+    assert.ok(find(absent.result, isTag("BUTTON")), "a click placeholder");
     assert.equal(RichTextConstruction.validateProperties({ markdown }, makeLogger()).remoteImages, undefined,
         "validation adds no value when none is given");
+    try {
+        resetConfigurationForTesting({ trust: { remoteImages: "automatic" } });
+        assert.deepEqual(requestedImages(() => build(richText({ markdown }))).sources, ["https://example.com/cat.png"]);
+        resetConfigurationForTesting({ trust: { remoteImagesLimit: "on-click" } });
+        assert.deepEqual(requestedImages(() => build(richText({ markdown, remoteImages: "automatic" }))).sources, [], "the host's limit holds");
+        resetConfigurationForTesting({ trust: { remoteImagesLimit: "never" } });
+        const never = requestedImages(() => root(build(richText({ markdown, remoteImages: "automatic" })).view));
+        assert.equal(find(never.result, isTag("BUTTON")), null, "nothing to click under never");
+    } finally {
+        resetConfigurationForTesting();
+    }
+});
+
+test("the page's own images and those of an image origin load at once where the others wait", () => {
+    const markdown = "![own](http://localhost/a.png) ![named](https://img.example.com/b.png) ![other](https://example.com/c.png)";
+    try {
+        assert.deepEqual(requestedImages(() => build(richText({ markdown }))).sources, ["http://localhost/a.png"]);
+        resetConfigurationForTesting({ trust: { remoteImageOrigins: ["https://img.example.com"] } });
+        assert.deepEqual(requestedImages(() => build(richText({ markdown }))).sources, ["http://localhost/a.png", "https://img.example.com/b.png"]);
+        assert.deepEqual(requestedImages(() => build(richText({ markdown, remoteImages: "never" }))).sources, [], "never stays never");
+    } finally {
+        resetConfigurationForTesting();
+    }
 });
 
 test("remoteImages never holds a remote image off and says why; automatic loads it", () => {
@@ -219,7 +244,7 @@ test("remoteImages never holds a remote image off and says why; automatic loads 
     const never = requestedImages(() => root(build(richText({ markdown, remoteImages: "never" })).view));
     assert.deepEqual(never.sources, [], "no request");
     assert.match(textOf(find(never.result, isHeld)), /Not loaded from example\.com/);
-    const automatic = requestedImages(() => build(richText({ markdown })));
+    const automatic = requestedImages(() => build(richText({ markdown, remoteImages: "automatic" })));
     assert.deepEqual(automatic.sources, ["https://example.com/cat.png"]);
 });
 
@@ -247,7 +272,7 @@ test("a held image takes no click in a disabled view", () => {
 
 test("relative image paths resolve against baseURL, itself read against the page; without it they do not load", () => {
     const markdown = "![logo](img/logo.png)";
-    const based = requestedImages(() => build(richText({ markdown, baseURL: "https://docs.example/guide/readme.md" })));
+    const based = requestedImages(() => build(richText({ markdown, baseURL: "https://docs.example/guide/readme.md", remoteImages: "automatic" })));
     assert.deepEqual(based.sources, ["https://docs.example/guide/img/logo.png"]);
     assert.deepEqual(requestedImages(() => build(richText({ markdown }))).sources, [], "no base: not loaded, as on Apple");
     assert.equal(documentBaseURL("docs/readme.md")?.href, new URL("docs/readme.md", pageBaseURL()).href);
@@ -364,7 +389,7 @@ test("a search state that is not a String is ignored with one warning", () => {
 });
 
 test("an image draws its alt text in a placeholder", () => {
-    const node = root(build(richText({ markdown: "![a napping cat](https://example.com/cat.png)" })).view);
+    const node = root(build(richText({ markdown: "![a napping cat](https://example.com/cat.png)", remoteImages: "automatic" })).view);
     const placeholder = find(node, (n) => typeof n.className === "string" && n.className.includes("rt-image-placeholder"));
     assert.ok(placeholder);
     assert.equal(placeholder.getAttribute("aria-label"), "a napping cat");

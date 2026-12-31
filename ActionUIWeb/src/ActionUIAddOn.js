@@ -43,6 +43,12 @@ export function addOnSettings(name) {
 /** The trust policy: whether content from an origin may use a capability (openURL, remote images, ...). */
 export { allows, HOST_ORIGIN, TRUSTED, LESS_TRUSTED } from "./Common/TrustPolicy.js";
 
+/**
+ * When the web images of an element that draws Markdown load, under the host's configuration: the mode for what its
+ * "remoteImages" property asks, the mode for one image, and the rule for single images to give a renderer.
+ */
+export { remoteImagesMode, remoteImagesModeFor, remoteImageRule } from "./Helpers/RemoteImages.js";
+
 /** Links: wiring an anchor so it follows the trust policy and the disabled rules, as a Link view does. */
 export { wireLink, linkDestination } from "./Views/Link.js";
 export { isOpenedURL, pageBaseURL } from "./Helpers/URLPolicy.js";

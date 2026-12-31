@@ -9,14 +9,17 @@
 //                 loadBudget: { loads: 256, seconds: 60 },   // LoadableView loads per window in any span
 //                 maximumNestingDepth: 16,                   // LoadableViews inside LoadableViews
 //                 maximumDownloadTime: 120 },                // seconds one fetch of ActionUI JSON may take (null: no limit)
-//       trust: { trustedOrigins: ["https://ui.example.com"] },  // servers whose JSON is trusted
+//       trust: { trustedOrigins: ["https://ui.example.com"],  // servers whose ActionUI JSON is trusted
+//                remoteImages: "on-click",                    // when web images in Markdown load, where the JSON does not say
+//                remoteImagesLimit: "automatic",              // the most a "remoteImages" property may ask for
+//                remoteImageOrigins: ["https://img.example.com"] },  // servers whose images load at once where others wait for a click
 //       resourceFolder: null,                                // no meaning on the web (see below)
 //       addOns: { SomeAddOn: {} },                            // each add-on reads its own section
 //   });
 //
 // Each key is optional: a change names only the keys it changes and keeps the rest. A key
-// ActionUI does not know, a value of the wrong type or out of range, or a trusted origin that is
-// not an https origin refuses the whole change (a ConfigurationError), which then keeps the
+// ActionUI does not know, a value of the wrong type or out of range, or a trusted or image origin
+// that is not an https origin refuses the whole change (a ConfigurationError), which then keeps the
 // configuration as it was.
 //
 // Trusted origins: ActionUI JSON from one of these servers is trusted as the page's own,
@@ -26,6 +29,23 @@
 // fragment or user name. The address that counts is the one the ActionUI JSON finally came from,
 // after redirects (the fetch Response's url). The server must still allow the page to read it
 // (CORS), as any fetch from another origin needs.
+//
+// Remote images: the elements that draw Markdown (RichText, Chat) fetch an image "automatic" (as
+// soon as the text is drawn), "on-click" (a placeholder until the reader clicks it) or "never".
+// An image address can carry data out at the moment it is fetched, and Markdown often comes from
+// a model, an agent or a file from elsewhere, so the default is "on-click". A host whose Markdown
+// is its own sets remoteImages to "automatic" here, or names it in the element's "remoteImages"
+// property. remoteImagesLimit is the most any element may ask for: with "on-click" an element
+// that asks for "automatic" gets "on-click", with "never" no element fetches.
+//
+// Remote image origins: an image from one of these servers loads at once where it would wait for
+// a click. The list is separate from the trusted origins: trusting a server's pictures says
+// nothing about its ActionUI JSON, and the other way round. It does not lift "never". On the web
+// the page's own origin needs no entry: it holds the app's resources, so its images load at once
+// where others wait for a click (Helpers/RemoteImages.js). Whoever writes the Markdown can so make the
+// reader's browser send a GET, with the reader's cookies, to an address on the page's server as
+// soon as the text is drawn: a server where a GET changes something, or one that redirects to any
+// address it is given, should draw Markdown from elsewhere with "never".
 //
 // maximumDownloadTime: the longest one fetch of ActionUI JSON (a window's, a menu bar's, a
 // LoadableView's) may take, in seconds, however slowly the server sends; null removes it. On the
@@ -53,7 +73,12 @@ const DEFAULTS = Object.freeze({
         maximumNestingDepth: 16,
         maximumDownloadTime: 120,
     }),
-    trust: Object.freeze({ trustedOrigins: Object.freeze([]) }),
+    trust: Object.freeze({
+        trustedOrigins: Object.freeze([]),
+        remoteImages: "on-click",
+        remoteImagesLimit: "automatic",
+        remoteImageOrigins: Object.freeze([]),
+    }),
     resourceFolder: null,
     addOns: Object.freeze({}),
 });
@@ -101,6 +126,24 @@ function number(value, name) {
     return value;
 }
 
+function origins(value, name) {
+    if (!Array.isArray(value)) throw new ConfigurationError(`${name} must be an array of strings`);
+    return value.map((origin) => {
+        if (typeof origin !== "string") {
+            throw new ConfigurationError(`${name} must be an array of https origins, such as "https://ui.example.com"`);
+        }
+        return origin;
+    });
+}
+
+// The names of the remote image modes, from the most to the least permissive.
+export const REMOTE_IMAGES = Object.freeze(["automatic", "on-click", "never"]);
+
+function remoteImages(value, name) {
+    if (!REMOTE_IMAGES.includes(value)) throw new ConfigurationError(`${name} must be "automatic", "on-click" or "never"`);
+    return value;
+}
+
 // Why `address` is not a trusted origin, or null when it is one: https, a host, and at most a
 // port after it.
 export function trustedOriginProblem(address) {
@@ -136,6 +179,10 @@ function validate(configuration) {
         const problem = trustedOriginProblem(origin);
         if (problem !== null) throw new ConfigurationError(`trust.trustedOrigins: ${origin} ${problem}`);
     }
+    for (const origin of configuration.trust.remoteImageOrigins) {
+        const problem = trustedOriginProblem(origin);
+        if (problem !== null) throw new ConfigurationError(`trust.remoteImageOrigins: ${origin} ${problem}`);
+    }
 }
 
 // The configuration `base` with the keys `settings` names changed.
@@ -159,16 +206,11 @@ function applied(settings, base) {
         }
     }
     if (top.trust !== undefined) {
-        const trust = objectOf(top.trust, "trust", ["trustedOrigins"]);
-        if (trust.trustedOrigins !== undefined) {
-            if (!Array.isArray(trust.trustedOrigins)) throw new ConfigurationError("trust.trustedOrigins must be an array of strings");
-            next.trust.trustedOrigins = trust.trustedOrigins.map((origin) => {
-                if (typeof origin !== "string") {
-                    throw new ConfigurationError("trust.trustedOrigins must be an array of https origins, such as \"https://ui.example.com\"");
-                }
-                return origin;
-            });
-        }
+        const trust = objectOf(top.trust, "trust", ["trustedOrigins", "remoteImages", "remoteImagesLimit", "remoteImageOrigins"]);
+        if (trust.trustedOrigins !== undefined) next.trust.trustedOrigins = origins(trust.trustedOrigins, "trust.trustedOrigins");
+        if (trust.remoteImageOrigins !== undefined) next.trust.remoteImageOrigins = origins(trust.remoteImageOrigins, "trust.remoteImageOrigins");
+        if (trust.remoteImages !== undefined) next.trust.remoteImages = remoteImages(trust.remoteImages, "trust.remoteImages");
+        if (trust.remoteImagesLimit !== undefined) next.trust.remoteImagesLimit = remoteImages(trust.remoteImagesLimit, "trust.remoteImagesLimit");
     }
     if (top.resourceFolder !== undefined && top.resourceFolder !== null) {
         throw new ConfigurationError("resourceFolder has no meaning on the web: the page's own origin holds the app's resources; pass null or leave it out");
@@ -233,6 +275,16 @@ export function resetConfigurationForTesting(settings = null, { fixed: isFixed =
 
 // Whether ActionUI JSON from `address` (absolute) comes from one of the trusted origins.
 export function isTrustedOrigin(address) {
+    return isAmongOrigins(address, current.trust.trustedOrigins);
+}
+
+// Whether the image at `address` (absolute) comes from one of the remote image origins.
+export function isRemoteImageOrigin(address) {
+    return isAmongOrigins(address, current.trust.remoteImageOrigins);
+}
+
+// Whether `address` (absolute, https) has the scheme, host and port of one of `origins`.
+function isAmongOrigins(address, origins) {
     let url;
     try {
         url = new URL(address);
@@ -240,7 +292,7 @@ export function isTrustedOrigin(address) {
         return false;
     }
     if (url.protocol !== "https:") return false;
-    return current.trust.trustedOrigins.some((origin) => {
+    return origins.some((origin) => {
         try {
             return new URL(origin).origin === url.origin;
         } catch {

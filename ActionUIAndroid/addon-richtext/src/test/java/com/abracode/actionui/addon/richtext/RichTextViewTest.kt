@@ -1,8 +1,10 @@
 package com.abracode.actionui.addon.richtext
 
+import com.abracode.actionui.Common.ActionUIConfiguration
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIRegistry
 import com.abracode.actionui.Common.ActionUIValueType
+import com.abracode.richtext.RichTextRemoteImages
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -27,6 +29,28 @@ class RichTextViewTest {
         RichTextView.register()
         assertSame(RichTextView, ActionUIRegistry.lookup("RichText"))
         assertEquals(ActionUIValueType.STRING, RichTextView.valueType)
+    }
+
+    @Test fun remoteImagesFollowThePropertyAndTheHost() {
+        assertNull(resolveRichTextConfig(props("{}"), null).remoteImages)
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, resolveRichTextConfig(props("""{ "remoteImages": "automatic" }"""), null).remoteImages)
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.NEVER, resolveRichTextConfig(props("""{ "remoteImages": "never" }"""), null).remoteImages)
+        assertEquals("a misspelling holds the images", ActionUIConfiguration.Trust.RemoteImages.ON_CLICK, resolveRichTextConfig(props("""{ "remoteImages": "onClick" }"""), null).remoteImages)
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.ON_CLICK, resolveRichTextConfig(props("""{ "remoteImages": true }"""), null).remoteImages)
+
+        var trust = ActionUIConfiguration.Trust()
+        assertEquals(RichTextRemoteImages.ON_CLICK, richTextRemoteImages(null, trust))
+        assertEquals(RichTextRemoteImages.AUTOMATIC, richTextRemoteImages(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, trust))
+        assertNull("no origin is named: nothing to ask", richTextRemoteImageRule(null, trust))
+        trust = trust.copy(remoteImageOrigins = listOf("https://img.example.com"))
+        val rule = richTextRemoteImageRule(null, trust)!!
+        assertEquals(RichTextRemoteImages.AUTOMATIC, rule("https://img.example.com/a.png"))
+        assertNull(rule("https://other.example.com/a.png"))
+        assertNull("an element's never stays", richTextRemoteImageRule(ActionUIConfiguration.Trust.RemoteImages.NEVER, trust))
+        assertNull("nothing to pass where all load", richTextRemoteImageRule(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, trust))
+        trust = trust.copy(remoteImagesLimit = ActionUIConfiguration.Trust.RemoteImages.NEVER)
+        assertEquals(RichTextRemoteImages.NEVER, richTextRemoteImages(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, trust))
+        assertNull("the limit's never stays", richTextRemoteImageRule(null, trust))
     }
 
     @Test fun initialValueSeedsFromMarkdownProperty() {

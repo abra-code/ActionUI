@@ -59,6 +59,9 @@ class ConfigurationTest {
         assertEquals(16, configuration.limits.maximumNestingDepth)
         assertEquals(120.0, configuration.limits.maximumDownloadTime)
         assertEquals(emptyList<String>(), configuration.trust.trustedOrigins)
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.ON_CLICK, configuration.trust.remoteImages)
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, configuration.trust.remoteImagesLimit)
+        assertEquals(emptyList<String>(), configuration.trust.remoteImageOrigins)
         assertNull(configuration.resourceFolder)
         val json = Json.parseToJsonElement(configuration.json).jsonObject
         assertEquals(setOf("limits", "trust", "resourceFolder", "addOns"), json.keys)
@@ -92,6 +95,35 @@ class ConfigurationTest {
     }
 
     @Test
+    fun `remote images follow the default, the limit and the image origins`() {
+        var trust = ActionUIConfiguration.Trust()
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.ON_CLICK, trust.remoteImages(null))
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, trust.remoteImages(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC))
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.NEVER, trust.remoteImages(ActionUIConfiguration.Trust.RemoteImages.NEVER))
+        trust = trust.copy(remoteImagesLimit = ActionUIConfiguration.Trust.RemoteImages.ON_CLICK)
+        assertEquals("the limit holds", ActionUIConfiguration.Trust.RemoteImages.ON_CLICK, trust.remoteImages(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC))
+        trust = trust.copy(remoteImageOrigins = listOf("https://img.example.com"))
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, trust.remoteImages(null, "https://img.example.com/a.png"))
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, trust.remoteImages(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, "https://IMG.example.com:443/a.png"))
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.ON_CLICK, trust.remoteImages(null, "https://other.example.com/a.png"))
+        assertEquals("https only", ActionUIConfiguration.Trust.RemoteImages.ON_CLICK, trust.remoteImages(null, "http://img.example.com/a.png"))
+        assertEquals("another port is another origin", ActionUIConfiguration.Trust.RemoteImages.ON_CLICK, trust.remoteImages(null, "https://img.example.com:8443/a.png"))
+        assertEquals("an element's never stays", ActionUIConfiguration.Trust.RemoteImages.NEVER, trust.remoteImages(ActionUIConfiguration.Trust.RemoteImages.NEVER, "https://img.example.com/a.png"))
+        trust = trust.copy(remoteImagesLimit = ActionUIConfiguration.Trust.RemoteImages.NEVER)
+        assertEquals("the limit's never stays", ActionUIConfiguration.Trust.RemoteImages.NEVER, trust.remoteImages(null, "https://img.example.com/a.png"))
+
+        ActionUIConfiguration.setJSON("""{"trust": {"remoteImages": "automatic", "remoteImagesLimit": "on-click", "remoteImageOrigins": ["https://img.example.com"]}}""")
+        val set = ActionUIConfiguration.current.trust
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC, set.remoteImages)
+        assertEquals(ActionUIConfiguration.Trust.RemoteImages.ON_CLICK, set.remoteImagesLimit)
+        assertEquals(listOf("https://img.example.com"), set.remoteImageOrigins)
+        assertEquals(emptyList<String>(), set.trustedOrigins)
+        val json = Json.parseToJsonElement(ActionUIConfiguration.current.json).jsonObject["trust"]!!.jsonObject
+        assertEquals(setOf("trustedOrigins", "remoteImages", "remoteImagesLimit", "remoteImageOrigins"), json.keys)
+        assertEquals("on-click", json["remoteImagesLimit"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun `a bad change is refused whole`() {
         val refused = listOf(
             """{"limits": {"maximumJSONSize": 1000}, "trustedOrigins": []}""" to "unknown configuration key trustedOrigins",
@@ -109,6 +141,10 @@ class ConfigurationTest {
             """{"limits": {"maximumDownloadTime": true}}""" to "limits.maximumDownloadTime must be a number",
             """{"limits": []}""" to "limits must be an object",
             """{"trust": {"trustedOrigins": "https://ui.example.com"}}""" to "trust.trustedOrigins must be an array of strings",
+            """{"trust": {"remoteImages": "onClick"}}""" to "trust.remoteImages must be \"automatic\", \"on-click\" or \"never\"",
+            """{"trust": {"remoteImagesLimit": true}}""" to "trust.remoteImagesLimit must be \"automatic\", \"on-click\" or \"never\"",
+            """{"trust": {"remoteImageOrigins": ["http://img.example.com"]}}""" to "trust.remoteImageOrigins: http://img.example.com is not an https address",
+            """{"trust": {"remoteImageOrigins": ["https://img.example.com/pictures"]}}""" to "trust.remoteImageOrigins: https://img.example.com/pictures has a path; an origin is the scheme, host and port only",
             """{"trust": {"trustedOrigins": ["http://ui.example.com"]}}""" to "trust.trustedOrigins: http://ui.example.com is not an https address",
             """{"trust": {"trustedOrigins": ["https://ui.example.com/app"]}}""" to "trust.trustedOrigins: https://ui.example.com/app has a path; an origin is the scheme, host and port only",
             """{"trust": {"trustedOrigins": ["https://me@ui.example.com"]}}""" to "trust.trustedOrigins: https://me@ui.example.com has a user name or password",

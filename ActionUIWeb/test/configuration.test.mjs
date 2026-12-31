@@ -32,7 +32,7 @@ after(() => {
 
 const DEFAULTS = {
     limits: { maximumJSONSize: 16777216, loadBudget: { loads: 256, seconds: 60 }, maximumNestingDepth: 16, maximumDownloadTime: 120 },
-    trust: { trustedOrigins: [] },
+    trust: { trustedOrigins: [], remoteImages: "on-click", remoteImagesLimit: "automatic", remoteImageOrigins: [] },
     resourceFolder: null,
     addOns: {},
 };
@@ -86,6 +86,11 @@ test("a bad change is refused whole", () => {
         [{ trust: { trustedOrigins: ["https://me@ui.example.com"] } }, "trust.trustedOrigins: https://me@ui.example.com has a user name or password"],
         [{ trust: { trustedOrigins: ["https://ui.example.com/?a=1"] } }, "trust.trustedOrigins: https://ui.example.com/?a=1 has a query or fragment"],
         [{ trust: { trustedOrigins: ["ui.example.com"] } }, "trust.trustedOrigins: ui.example.com is not an https address"],
+        [{ trust: { remoteImages: "onClick" } }, "trust.remoteImages must be \"automatic\", \"on-click\" or \"never\""],
+        [{ trust: { remoteImagesLimit: true } }, "trust.remoteImagesLimit must be \"automatic\", \"on-click\" or \"never\""],
+        [{ trust: { remoteImageOrigins: "https://img.example.com" } }, "trust.remoteImageOrigins must be an array of strings"],
+        [{ trust: { remoteImageOrigins: ["http://img.example.com"] } }, "trust.remoteImageOrigins: http://img.example.com is not an https address"],
+        [{ trust: { remoteImageOrigins: ["https://img.example.com/pictures"] } }, "trust.remoteImageOrigins: https://img.example.com/pictures has a path; an origin is the scheme, host and port only"],
         [{ resourceFolder: "/srv/ui" }, "resourceFolder has no meaning on the web: the page's own origin holds the app's resources; pass null or leave it out"],
         [{ addOns: 3 }, "addOns must be an object"],
         [JSON.parse('{"addOns": {"__proto__": {"level": 1}}}'), "addOns: a section may not be named __proto__"],
@@ -96,6 +101,69 @@ test("a bad change is refused whole", () => {
     }
     for (const bad of [null, "limits", [1], 3]) {
         assert.throws(() => api.configure(bad), TypeError, String(bad));
+    }
+});
+
+test("remote images follow the default, the limit, the image origins and the page's own server", async () => {
+    const { remoteImagesMode, remoteImagesModeFor, remoteImageRule } = await import("../src/ActionUIAddOn.js");
+    assert.equal(remoteImagesMode(undefined), "on-click");
+    assert.equal(remoteImagesMode("automatic"), "automatic");
+    assert.equal(remoteImagesMode("never"), "never");
+    assert.equal(remoteImagesMode("onClick"), "on-click", "a misspelling holds the images");
+    assert.equal(remoteImagesMode(true), "on-click");
+    api.configure({ trust: { remoteImages: "automatic" } });
+    assert.equal(remoteImagesMode(undefined), "automatic");
+    assert.equal(remoteImagesMode(null), "on-click", "a null is there and is none of the names, as on the other platforms");
+    api.configure({ trust: { remoteImages: "on-click" } });
+    // The page here is http://localhost/: its own images load at once where the others wait.
+    assert.equal(remoteImagesModeFor(undefined, "http://localhost/pictures/a.png"), "automatic");
+    assert.equal(remoteImagesModeFor(undefined, "pictures/a.png"), "automatic", "read against the page");
+    assert.equal(remoteImagesModeFor(undefined, "http://localhost:8080/a.png"), "on-click", "another port is another server");
+    assert.equal(remoteImagesModeFor(undefined, "file:///a.png"), "on-click");
+    assert.equal(remoteImagesModeFor("never", "http://localhost/a.png"), "never", "an element's never stays");
+    assert.equal(remoteImageRule("automatic"), null, "nothing to pass where all load");
+    assert.equal(remoteImageRule("never"), null);
+    assert.equal(remoteImageRule(undefined)("https://img.example.com/a.png"), undefined);
+
+    api.configure({ trust: { remoteImageOrigins: ["https://img.example.com"] } });
+    assert.equal(remoteImagesModeFor(undefined, "https://img.example.com/a.png"), "automatic");
+    assert.equal(remoteImageRule(undefined)("https://IMG.example.com:443/a.png"), "automatic");
+    assert.equal(remoteImagesModeFor(undefined, "https://other.example.com/a.png"), "on-click");
+    assert.equal(remoteImagesModeFor(undefined, "http://img.example.com/a.png"), "on-click", "https only");
+    assert.equal(remoteImagesModeFor("never", "https://img.example.com/a.png"), "never");
+    assert.equal(api.getConfiguration().trust.trustedOrigins.length, 0, "an image origin is no trusted origin");
+
+    api.configure({ trust: { remoteImages: "automatic", remoteImagesLimit: "on-click" } });
+    assert.equal(remoteImagesMode(undefined), "on-click", "the limit holds for the default");
+    assert.equal(remoteImagesMode("automatic"), "on-click", "and for an element");
+    api.configure({ trust: { remoteImagesLimit: "never" } });
+    assert.equal(remoteImagesModeFor(undefined, "https://img.example.com/a.png"), "never", "the limit's never stays");
+    assert.equal(remoteImagesModeFor("automatic", "http://localhost/a.png"), "never");
+    assert.equal(remoteImageRule(undefined), null);
+});
+
+test("the page's own server is the one of its location, not of its base", async () => {
+    const { remoteImagesModeFor } = await import("../src/ActionUIAddOn.js");
+    const saved = { document: globalThis.document, location: globalThis.location };
+    const at = (href, origin, baseURI = href) => {
+        globalThis.document = { baseURI };
+        globalThis.location = { href, origin };
+    };
+    try {
+        at("https://app.example/index.html", "https://app.example", "https://cdn.example/ui/");
+        assert.equal(remoteImagesModeFor(undefined, "https://app.example/a.png"), "automatic");
+        assert.equal(remoteImagesModeFor(undefined, "https://cdn.example/a.png"), "on-click");
+        assert.equal(remoteImagesModeFor(undefined, "a.png"), "on-click", "a relative address is on the base's server");
+        for (const page of ["file:///tmp/index.html", "about:blank", "app://ui/index.html"]) {
+            at(page, "null");
+            assert.equal(remoteImagesModeFor(undefined, "https://app.example/a.png"), "on-click", page);
+            assert.equal(remoteImagesModeFor(undefined, "a.png"), "on-click", page);
+        }
+    } finally {
+        for (const [name, value] of Object.entries(saved)) {
+            if (value === undefined) delete globalThis[name];
+            else globalThis[name] = value;
+        }
     }
 });
 

@@ -30,15 +30,20 @@ import java.net.URISyntaxException
  *     "maximumNestingDepth": 16,                    // LoadableViews inside LoadableViews
  *     "maximumDownloadTime": 120                    // seconds one http or https load may take (null: no limit)
  *   },
- *   "trust": { "trustedOrigins": ["https://ui.example.com"] },  // servers whose JSON is trusted
+ *   "trust": {
+ *     "trustedOrigins": ["https://ui.example.com"],  // servers whose ActionUI JSON is trusted
+ *     "remoteImages": "on-click",                    // when web images in Markdown load, where the JSON does not say
+ *     "remoteImagesLimit": "automatic",              // the most a "remoteImages" property may ask for
+ *     "remoteImageOrigins": ["https://img.example.com"] // servers whose images load at once where others wait for a click
+ *   },
  *   "resourceFolder": "/data/user/0/com.example/files/ui",      // a folder of the app's own (null: none)
  *   "addOns": { "SomeAddOn": { } }                               // each add-on reads its own section
  * }
  * ```
  *
  * Each key is optional: JSON changes only the keys it names and keeps the rest. A key ActionUI
- * does not know, a value of the wrong type or out of range, or a trusted origin that is not an
- * https origin refuses the whole change ([ConfigurationException]), which then keeps the
+ * does not know, a value of the wrong type or out of range, or a trusted or image origin that is
+ * not an https origin refuses the whole change ([ConfigurationException]), which then keeps the
  * configuration as it was.
  *
  * Trusted origins: ActionUI JSON from one of these servers is trusted as the app's own,
@@ -47,6 +52,20 @@ import java.net.URISyntaxException
  * itself. An origin is a scheme, host and port; only https is accepted, with no path, query,
  * fragment or user name. The address that counts is the one the ActionUI JSON finally came
  * from, after redirects.
+ *
+ * Remote images: the elements that draw Markdown (RichText, Chat) fetch an http or https image
+ * "automatic" (as soon as the text is drawn), "on-click" (a placeholder until the reader taps it)
+ * or "never". An image address can carry data out at the moment it is fetched, and Markdown often
+ * comes from a model, an agent or a file from elsewhere, so the default is "on-click". A host whose
+ * Markdown is its own sets "remoteImages" to "automatic" here, or names it in the element's
+ * "remoteImages" property. "remoteImagesLimit" is the most any element may ask for: with "on-click"
+ * an element that asks for "automatic" gets "on-click", with "never" no element fetches.
+ *
+ * Remote image origins: an image from one of these servers loads at once where it would wait for a
+ * tap. They are for the host's own pictures in an app that holds the images of everything else.
+ * The list is separate from the trusted origins: trusting a server's pictures says nothing about
+ * its ActionUI JSON, and the other way round. It does not lift "never", from the limit or from an
+ * element's own property.
  *
  * The app's assets are always its resources; [resourceFolder] adds a folder of files (unpacked
  * into the app's files folder, say) whose ActionUI JSON is trusted the same way. The host may
@@ -81,7 +100,43 @@ data class ActionUIConfiguration(
     data class Trust(
         /** The https origins whose ActionUI JSON is trusted (see the class comment); none by default. */
         val trustedOrigins: List<String> = emptyList(),
-    )
+        /** What an element does when its ActionUI JSON has no "remoteImages" property. */
+        val remoteImages: RemoteImages = RemoteImages.ON_CLICK,
+        /** The most an element's "remoteImages" property, or [remoteImages], can give. */
+        val remoteImagesLimit: RemoteImages = RemoteImages.AUTOMATIC,
+        /** The https origins whose images load at once where others wait for a click; none by default. */
+        val remoteImageOrigins: List<String> = emptyList(),
+    ) {
+        /**
+         * When an element that draws Markdown fetches the http and https images in it, from the most to the
+         * least permissive (see the class comment). [wire] is the name in JSON.
+         */
+        enum class RemoteImages(val wire: String) {
+            AUTOMATIC("automatic"),
+            ON_CLICK("on-click"),
+            NEVER("never");
+
+            /** The stricter of the two. */
+            fun stricter(other: RemoteImages): RemoteImages = if (ordinal >= other.ordinal) this else other
+
+            companion object {
+                /** The mode with this name in JSON, or null. */
+                @JvmStatic fun fromWire(value: String?): RemoteImages? = entries.firstOrNull { it.wire == value }
+            }
+        }
+
+        /** What an element does whose "remoteImages" property gave [asked] (null: no property). */
+        fun remoteImages(asked: RemoteImages?): RemoteImages = (asked ?: remoteImages).stricter(remoteImagesLimit)
+
+        /**
+         * The same for the one image at [url]: "automatic" in the place of "on-click" when it comes from one of
+         * [remoteImageOrigins]. "never" stays "never".
+         */
+        fun remoteImages(asked: RemoteImages?, url: String): RemoteImages {
+            val mode = remoteImages(asked)
+            return if (mode == RemoteImages.ON_CLICK && isTrustedOrigin(url, remoteImageOrigins)) RemoteImages.AUTOMATIC else mode
+        }
+    }
 
     /** [resourceFolder] as a list, for the checks that take several folders. */
     internal val resourceFolders: List<String> get() = listOfNotNull(resourceFolder)
@@ -103,7 +158,14 @@ data class ActionUIConfiguration(
                         "maximumDownloadTime" to (limits.maximumDownloadTime?.let { JsonPrimitive(it) } ?: JsonNull),
                     )
                 ),
-                "trust" to JsonObject(mapOf("trustedOrigins" to JsonArray(trust.trustedOrigins.map { JsonPrimitive(it) }))),
+                "trust" to JsonObject(
+                    mapOf(
+                        "trustedOrigins" to JsonArray(trust.trustedOrigins.map { JsonPrimitive(it) }),
+                        "remoteImages" to JsonPrimitive(trust.remoteImages.wire),
+                        "remoteImagesLimit" to JsonPrimitive(trust.remoteImagesLimit.wire),
+                        "remoteImageOrigins" to JsonArray(trust.remoteImageOrigins.map { JsonPrimitive(it) }),
+                    )
+                ),
                 "resourceFolder" to (resourceFolder?.let { JsonPrimitive(it) } ?: JsonNull),
                 "addOns" to JsonObject(addOns),
             )
@@ -177,7 +239,10 @@ data class ActionUIConfiguration(
 
         /** This configuration with its own copies of the lists and maps in it. */
         private fun ActionUIConfiguration.copied(): ActionUIConfiguration =
-            copy(trust = trust.copy(trustedOrigins = trust.trustedOrigins.toList()), addOns = addOns.toMap())
+            copy(
+                trust = trust.copy(trustedOrigins = trust.trustedOrigins.toList(), remoteImageOrigins = trust.remoteImageOrigins.toList()),
+                addOns = addOns.toMap(),
+            )
 
         internal fun validate(configuration: ActionUIConfiguration) {
             val limits = configuration.limits
@@ -194,6 +259,9 @@ data class ActionUIConfiguration(
             }
             for (origin in configuration.trust.trustedOrigins) {
                 trustedOriginProblem(origin)?.let { throw ConfigurationException("trust.trustedOrigins: $origin $it") }
+            }
+            for (origin in configuration.trust.remoteImageOrigins) {
+                trustedOriginProblem(origin)?.let { throw ConfigurationException("trust.remoteImageOrigins: $origin $it") }
             }
             if (configuration.resourceFolder?.isEmpty() == true) {
                 throw ConfigurationException("resourceFolder must not be empty; null for none")
@@ -212,7 +280,7 @@ data class ActionUIConfiguration(
             return null
         }
 
-        /** Whether ActionUI JSON from [url] comes from one of [origins] (same scheme, host and port), https only. */
+        /** Whether [url] (of ActionUI JSON, or of an image) comes from one of [origins] (same scheme, host and port), https only. */
         internal fun isTrustedOrigin(url: String, origins: List<String>): Boolean {
             if (DefaultTrustPolicy.schemeOf(url) != "https") return false
             return origins.any { DefaultTrustPolicy.haveSameOrigin(it, url) }
@@ -221,7 +289,7 @@ data class ActionUIConfiguration(
         private val topKeys = setOf("limits", "trust", "resourceFolder", "addOns")
         private val limitKeys = setOf("maximumJSONSize", "loadBudget", "maximumNestingDepth", "maximumDownloadTime")
         private val budgetKeys = setOf("loads", "seconds")
-        private val trustKeys = setOf("trustedOrigins")
+        private val trustKeys = setOf("trustedOrigins", "remoteImages", "remoteImagesLimit", "remoteImageOrigins")
 
         private fun apply(parsed: JsonElement, configuration: ActionUIConfiguration): ActionUIConfiguration {
             val top = objectOf(parsed, "the configuration", topKeys)
@@ -244,13 +312,10 @@ data class ActionUIConfiguration(
             var trust = configuration.trust
             top["trust"]?.let { value ->
                 val section = objectOf(value, "trust", trustKeys)
-                section["trustedOrigins"]?.let { origins ->
-                    val list = origins as? JsonArray ?: throw ConfigurationException("trust.trustedOrigins must be an array of strings")
-                    trust = trust.copy(trustedOrigins = list.map { item ->
-                        (item as? JsonPrimitive)?.takeIf { it.isString }?.content
-                            ?: throw ConfigurationException("trust.trustedOrigins must be an array of https origins, such as \"https://ui.example.com\"")
-                    })
-                }
+                section["trustedOrigins"]?.let { trust = trust.copy(trustedOrigins = origins(it, "trust.trustedOrigins")) }
+                section["remoteImageOrigins"]?.let { trust = trust.copy(remoteImageOrigins = origins(it, "trust.remoteImageOrigins")) }
+                section["remoteImages"]?.let { trust = trust.copy(remoteImages = remoteImages(it, "trust.remoteImages")) }
+                section["remoteImagesLimit"]?.let { trust = trust.copy(remoteImagesLimit = remoteImages(it, "trust.remoteImagesLimit")) }
             }
             var folder = configuration.resourceFolder
             top["resourceFolder"]?.let { value ->
@@ -271,6 +336,18 @@ data class ActionUIConfiguration(
             }
             return ActionUIConfiguration(limits, trust, folder, addOns)
         }
+
+        private fun origins(value: JsonElement, name: String): List<String> {
+            val list = value as? JsonArray ?: throw ConfigurationException("$name must be an array of strings")
+            return list.map { item ->
+                (item as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    ?: throw ConfigurationException("$name must be an array of https origins, such as \"https://ui.example.com\"")
+            }
+        }
+
+        private fun remoteImages(value: JsonElement, name: String): Trust.RemoteImages =
+            (value as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { Trust.RemoteImages.fromWire(it) }
+                ?: throw ConfigurationException("$name must be \"automatic\", \"on-click\" or \"never\"")
 
         private fun objectOf(value: JsonElement, name: String, keys: Set<String>): JsonObject {
             val obj = value as? JsonObject ?: throw ConfigurationException("$name must be an object")

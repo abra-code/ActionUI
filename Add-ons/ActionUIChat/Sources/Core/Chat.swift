@@ -103,12 +103,11 @@
                                           //           app does not trust, a local file also needs the trust policy's yes.
                                           //           With "on-click", a picture from a server the host named in its
                                           //           configuration (trust.remoteImageOrigins) loads at once.
-                                          //           On the web and Android the default is still "automatic".
+                                          //           On the web the page's own server needs no entry there.
      "remoteAvatars": "automatic",        // Optional (default "automatic"): whether an avatar's picture is fetched
                                           //           from the web. "never": the initials show. Avatars do not follow
                                           //           "remoteImages"; a host whose limit for web images is "never"
-                                          //           gets no avatar pictures either. Not read on the web yet: there
-                                          //           an avatar's picture shows only with "remoteImages": "automatic".
+                                          //           gets no avatar pictures either.
      "readOnly": false                    // Optional (default false): read-only viewer mode - hides the composer and
                                           //           menus and starts NO transport, so it needs no states["config"]
                                           //           injection ("protocol" may be omitted). Pair with a runtime

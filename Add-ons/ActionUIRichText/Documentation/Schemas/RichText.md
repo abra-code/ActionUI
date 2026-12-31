@@ -33,8 +33,7 @@ JSON schema and usage documentation for `RichText` (ActionUIRichText add-on).
                                              //           or an agent wrote: an image URL can carry data out.
                                              //           With "on-click", an image from a server the host named in its
                                              //           configuration (trust.remoteImageOrigins) loads at once.
-                                             //           On the web the default is still "automatic"; Android does not
-                                             //           read the property and fetches at once.
+                                             //           On the web the page's own server needs no entry there.
      "baseURL": "/path/to/README.md"         // Optional: where the Markdown lives, so relative image paths
                                              //           (logo.png, img/a.png, ../logo.png) are found: the
                                              //           path of the Markdown file or of its folder (a relative one starts

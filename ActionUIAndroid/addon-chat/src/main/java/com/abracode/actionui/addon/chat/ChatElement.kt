@@ -82,6 +82,7 @@ object ChatElement : ActionUIViewConstruction {
                 },
                 modifier = modifier.then(ChatSize(isShown = LocalActionUIInputEnabled.current)),
                 enabled = LocalActionUIEnabled.current,
+                remoteImageRule = properties.remoteImageRule,
                 allowsLocalImage = allowsFile,
                 allowsLocalAudio = allowsFile,
             )

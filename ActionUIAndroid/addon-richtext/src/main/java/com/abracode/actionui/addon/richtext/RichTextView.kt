@@ -3,6 +3,7 @@ package com.abracode.actionui.addon.richtext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.abracode.actionui.Common.ActionUIConfiguration
 import com.abracode.actionui.Common.ActionUIElement
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUILogger
@@ -14,6 +15,7 @@ import com.abracode.actionui.Common.LocalJSONContentOrigin
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
 import com.abracode.actionui.Helpers.LocalActionUIEnabled
+import com.abracode.richtext.RichTextRemoteImages
 import com.abracode.richtext.model.RichTextDocument
 import com.abracode.richtext.rendering.RichText
 import com.abracode.richtext.rendering.RichTextTheme
@@ -41,7 +43,13 @@ import kotlinx.serialization.json.floatOrNull
  *     "markdown": "# Title\n\nA **bold** word and a `code` span.",  // Optional: source; seeds the value
  *     "baseFontSize": 15,                                 // Optional: base font size; omit for the body size
  *     "syntaxHighlighting": true,                         // Optional: color fenced code by language
- *     "widthBehavior": "fill"                             // Optional: "fill" (default) | "hug"
+ *     "widthBehavior": "fill",                            // Optional: "fill" (default) | "hug"
+ *     "remoteImages": "on-click"                          // Optional: "automatic" | "on-click" | "never"; when http and
+ *                                                         //   https images load. The default is the host's
+ *                                                         //   (trust.remoteImages, "on-click" unless it says otherwise),
+ *                                                         //   and the host's limit holds. An unknown value is "on-click".
+ *                                                         //   With "on-click", an image from a server the host named in
+ *                                                         //   trust.remoteImageOrigins loads at once.
  *   }
  * }
  * ```
@@ -93,9 +101,42 @@ object RichTextView : ActionUIViewConstruction {
             richTextDocument(markdown, config.baseUrl) { ActionUIModel.readsLocalFile(it, origin, logger) }
         }
         // A disabled element's links keep their look and are no links, as in SwiftUI's disabled Text.
-        RichText(document = document, theme = theme, modifier = modifier, linksEnabled = LocalActionUIEnabled.current)
+        // When the web images load: what the element asks for, under the host's default, limit and image origins.
+        val trust = ActionUIConfiguration.current.trust
+        val remoteImages = remember(config.remoteImages, trust) { richTextRemoteImages(config.remoteImages, trust) }
+        val remoteImageRule = remember(config.remoteImages, trust) { richTextRemoteImageRule(config.remoteImages, trust) }
+        RichText(
+            document = document, theme = theme, modifier = modifier, remoteImages = remoteImages,
+            linksEnabled = LocalActionUIEnabled.current, remoteImageRule = remoteImageRule,
+        )
     }
 }
+
+/** The RichText mode for what the element's "remoteImages" property [asked] (null: no property), under the host's [trust]. */
+internal fun richTextRemoteImages(asked: ActionUIConfiguration.Trust.RemoteImages?, trust: ActionUIConfiguration.Trust): RichTextRemoteImages =
+    trust.remoteImages(asked).richText
+
+/**
+ * The rule for single images that the host's image origins give: an image from one of them loads at once where the
+ * element holds images for a click. Null where there is nothing to say: no origin is named, or the element loads
+ * all images or none.
+ */
+internal fun richTextRemoteImageRule(
+    asked: ActionUIConfiguration.Trust.RemoteImages?,
+    trust: ActionUIConfiguration.Trust,
+): ((String) -> RichTextRemoteImages?)? {
+    if (trust.remoteImageOrigins.isEmpty() || trust.remoteImages(asked) != ActionUIConfiguration.Trust.RemoteImages.ON_CLICK) return null
+    return { url ->
+        if (trust.remoteImages(asked, url) == ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC) RichTextRemoteImages.AUTOMATIC else null
+    }
+}
+
+private val ActionUIConfiguration.Trust.RemoteImages.richText: RichTextRemoteImages
+    get() = when (this) {
+        ActionUIConfiguration.Trust.RemoteImages.AUTOMATIC -> RichTextRemoteImages.AUTOMATIC
+        ActionUIConfiguration.Trust.RemoteImages.ON_CLICK -> RichTextRemoteImages.ON_CLICK
+        ActionUIConfiguration.Trust.RemoteImages.NEVER -> RichTextRemoteImages.NEVER
+    }
 
 /** The element's validated properties, resolved once per `properties` change (internal for JVM unit tests). */
 internal data class RichTextConfig(
@@ -103,6 +144,7 @@ internal data class RichTextConfig(
     val baseFontSize: Float? = null,
     val syntaxHighlighting: Boolean? = null,   // null = keep the theme default
     val widthBehaviorHug: Boolean = false,     // parsed for parity; not applied on Android (see BuildView)
+    val remoteImages: ActionUIConfiguration.Trust.RemoteImages? = null,  // null = the property is absent: the host's default
     val baseUrl: String? = null,               // where the Markdown lives, as a URL string (markdownBaseUrl)
 )
 
@@ -127,7 +169,18 @@ internal fun resolveRichTextConfig(props: JsonObject?, logger: ActionUILogger?):
         }
     }
 
+    // A value that is none of the three names counts as "on-click", as on Apple: a misspelling must not turn into
+    // loading at once.
+    val remoteImages = (props["remoteImages"])?.let { value ->
+        val name = (value as? JsonPrimitive)?.takeIf { it.isString }?.content
+        ActionUIConfiguration.Trust.RemoteImages.fromWire(name) ?: run {
+            logger?.log("RichText remoteImages '${name ?: value}' is not automatic, on-click or never; using on-click", LoggerLevel.warning)
+            ActionUIConfiguration.Trust.RemoteImages.ON_CLICK
+        }
+    }
+
     return RichTextConfig(
+        remoteImages = remoteImages,
         baseUrl = markdownBaseUrl(props.stringOrNull("baseURL", logger)),
         markdown = markdown,
         baseFontSize = baseFontSize,

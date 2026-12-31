@@ -1,5 +1,6 @@
 package com.abracode.actionui.addon.chat
 
+import com.abracode.actionui.Common.ActionUIConfiguration
 import com.abracode.chatview.ChatConfiguration
 import com.abracode.chatview.ChatHostEvent
 import com.abracode.chatview.ChatLogLevel
@@ -56,6 +57,34 @@ class ChatPropertiesTest {
         assertNull(properties.actionID(ChatHostEvent.Send))
         assertFalse(properties.configuration.emitsEntryEvents)
         assertEquals(listOf("Chat sendActionID must be a String; ignoring", "Chat entryActionID must be a String; ignoring"), warnings)
+    }
+
+    @Test
+    fun theHostsDefaultLimitAndImageOrigins() {
+        fun with(json: String, trust: ActionUIConfiguration.Trust) = ChatProperties(Json.parseToJsonElement(json).jsonObject, logger, trust)
+        var trust = ActionUIConfiguration.Trust()
+        assertEquals(ChatConfiguration.RemoteImages.ON_CLICK, with("{}", trust).configuration.remoteImages)
+        assertEquals(ChatConfiguration.RemoteImages.AUTOMATIC, with("""{ "remoteImages": "automatic" }""", trust).configuration.remoteImages)
+        assertNull("no origin is named: nothing to ask", with("{}", trust).remoteImageRule)
+        assertEquals("avatars do not follow remoteImages", ChatConfiguration.RemoteAvatars.AUTOMATIC, with("""{ "remoteImages": "never" }""", trust).configuration.remoteAvatars)
+
+        trust = trust.copy(remoteImageOrigins = listOf("https://img.example.com"))
+        val rule = with("{}", trust).remoteImageRule!!
+        assertEquals(ChatConfiguration.RemoteImages.AUTOMATIC, rule("https://img.example.com/a.png"))
+        assertNull(rule("https://other.example.com/a.png"))
+        assertNull("an element's never stays", with("""{ "remoteImages": "never" }""", trust).remoteImageRule)
+        assertNull("nothing to pass where all load", with("""{ "remoteImages": "automatic" }""", trust).remoteImageRule)
+
+        trust = trust.copy(remoteImagesLimit = ActionUIConfiguration.Trust.RemoteImages.ON_CLICK)
+        assertEquals("the limit holds", ChatConfiguration.RemoteImages.ON_CLICK, with("""{ "remoteImages": "automatic" }""", trust).configuration.remoteImages)
+        assertEquals(ChatConfiguration.RemoteAvatars.AUTOMATIC, with("{}", trust).configuration.remoteAvatars)
+
+        trust = trust.copy(remoteImagesLimit = ActionUIConfiguration.Trust.RemoteImages.NEVER)
+        val never = with("""{ "remoteImages": "automatic", "remoteAvatars": "automatic" }""", trust)
+        assertEquals(ChatConfiguration.RemoteImages.NEVER, never.configuration.remoteImages)
+        assertEquals("a host that loads no web images loads no avatars", ChatConfiguration.RemoteAvatars.NEVER, never.configuration.remoteAvatars)
+        assertNull("the limit's never stays", never.remoteImageRule)
+        assertTrue(warnings.isEmpty())
     }
 
     @Test

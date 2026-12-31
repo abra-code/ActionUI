@@ -16,7 +16,7 @@
 
 import {
     allows, HOST_ORIGIN, isCompactWidth, isViewDisabled, observeViewDisabled, onCompactWidthChange, pressIsSwallowed, registerElement,
-    TRUSTED,
+    remoteImageRule, remoteImagesMode, TRUSTED,
 } from "../../src/ActionUIAddOn.js";
 import { ChatContent, ChatView, chatConfiguration } from "./ChatView/ChatView.js";
 
@@ -78,8 +78,17 @@ function buildView(element, properties, ctx) {
     linkStylesheets(document);
     const { logger, model } = ctx;
     const origin = ctx.origin ?? HOST_ORIGIN;
+    // When the pictures load: what the element asks for, under the host's default, limit and image origins. A host
+    // that loads no web images at all loads no avatars either.
+    const asked = properties.remoteImages;
+    if (asked !== undefined && !["automatic", "on-click", "never"].includes(asked)) {
+        logger.log(`Chat remoteImages '${String(asked)}' is not automatic, on-click or never; using on-click`, "warning");
+    }
+    const mode = remoteImagesMode(asked);
+    const allowed = { ...properties, remoteImages: mode };
+    if (remoteImagesMode("automatic") === "never") allowed.remoteAvatars = "never";
     const configuration = {
-        ...chatConfiguration(properties, logger),
+        ...chatConfiguration(allowed, logger),
         attachEnabled: Boolean(properties.attachActionID),
         emitsEntryEvents: Boolean(properties.entryActionID),
     };
@@ -90,6 +99,9 @@ function buildView(element, properties, ctx) {
         // Without an action ID nothing is dispatched. The origin goes along, as the model forgets it with the element.
         hostEvents: ({ event, json }) => model.dispatchAction(properties[ACTION_IDS[event]], element.id, 0, json ?? null, origin),
         allowsLink: (url) => allows({ capability: "openLink", url }, origin, logger),
+        // ChatView holds a picture that is a message for a click under "automatic" too, so the rule goes along there as
+        // well: a server whose pictures load at once under "on-click" must not wait under the looser setting.
+        remoteImageRule: remoteImageRule(mode === "automatic" ? "on-click" : asked),
     });
     content.follow = () => { chat.sizeClass = isCompactWidth() ? "compact" : "regular"; };
     content.follow();

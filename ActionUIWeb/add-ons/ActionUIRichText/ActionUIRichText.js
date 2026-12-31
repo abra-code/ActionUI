@@ -26,7 +26,10 @@
 // without taking the focus; a blank one closes the bar and clears the matches; a value equal to the last one applied
 // is ignored, so a host that sets it again does not reopen a bar the reader closed. As on Apple.
 
-import { registerElement, wireLink, linkDestination, syncDisabledControls, isViewDisabled, observeViewDisabled, pageBaseURL } from "../../src/ActionUIAddOn.js";
+import {
+    registerElement, wireLink, linkDestination, syncDisabledControls, isViewDisabled, observeViewDisabled, pageBaseURL,
+    remoteImagesMode, remoteImageRule,
+} from "../../src/ActionUIAddOn.js";
 import { parseMarkdown } from "../../src/Helpers/Markdown/RichText/RichTextMarkdownParser.js";
 import { renderDocument } from "../../src/Helpers/Markdown/RichText/RichTextDOMRenderer.js";
 import { createImageMaker } from "../../src/Helpers/Markdown/RichText/RichTextImages.js";
@@ -90,7 +93,7 @@ function validateProperties(properties, logger) {
         delete validated.widthBehavior;
     }
     // As on Apple, a present but unknown remoteImages value counts as on-click, so a typo never turns the protection
-    // off. A value that is not a String is unknown too: dropping it would mean the default, automatic.
+    // off. A value that is not a String is unknown too: dropping it would mean the host's default, which may be automatic.
     if (validated.remoteImages !== undefined && !REMOTE_IMAGES.has(validated.remoteImages)) {
         logger.log(`RichText remoteImages "${String(validated.remoteImages)}" is not automatic, on-click or never; using on-click`, "warning");
         validated.remoteImages = "on-click";
@@ -121,8 +124,12 @@ function buildView(element, properties, ctx) {
     let highlighter = null;
     // One maker for the life of the view, so an image released by a click stays released when the document is
     // drawn again. An image that loads or fails changes the text find maps back to the page.
+    // What the element asks for, under the host's default, limit and image origins; the page's own images and those
+    // of an image origin load at once where the others wait for a click.
+    const single = remoteImageRule(properties.remoteImages);
     const makeImage = createImageMaker({
-        remoteImages: REMOTE_IMAGES.get(properties.remoteImages ?? "automatic"),
+        remoteImages: REMOTE_IMAGES.get(remoteImagesMode(properties.remoteImages)),
+        remoteImageRule: single === null ? undefined : (address) => REMOTE_IMAGES.get(single(address)),
         onChange: () => highlighter?.documentChanged(),
     });
     const base = documentBaseURL(properties.baseURL);
