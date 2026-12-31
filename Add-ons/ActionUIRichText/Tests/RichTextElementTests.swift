@@ -5,6 +5,7 @@
 
 import XCTest
 @testable import ActionUIRichText
+import ActionUI
 import RichText
 
 @MainActor
@@ -16,8 +17,27 @@ final class RichTextRemoteImagesTests: XCTestCase {
         XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy("never"), .never)
     }
 
-    func testAbsentIsAutomatic() {
-        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy(nil), .automatic)
+    func testAbsentIsTheHostsDefaultWhichIsOnClick() {
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy(nil), .onClick)
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy(nil, trust: ActionUIConfiguration.Trust()), .onClick)
+        var trust = ActionUIConfiguration.Trust()
+        trust.remoteImages = .automatic
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy(nil, trust: trust), .automatic)
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy("never", trust: trust), .never, "the property still restricts")
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy("automatik", trust: trust), .onClick, "a misspelling still fails closed")
+    }
+
+    func testTheHostsLimitHoldsForEveryElement() {
+        var trust = ActionUIConfiguration.Trust()
+        trust.remoteImagesLimit = .onClick
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy("automatic", trust: trust), .onClick)
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy("never", trust: trust), .never)
+        trust.remoteImages = .automatic
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy(nil, trust: trust), .onClick, "the limit holds for the default too")
+        trust.remoteImagesLimit = .never
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy("automatic", trust: trust), .never)
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy("on-click", trust: trust), .never)
+        XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy(nil, trust: trust), .never)
     }
 
     func testAnyOtherValueFailsClosedToOnClick() {

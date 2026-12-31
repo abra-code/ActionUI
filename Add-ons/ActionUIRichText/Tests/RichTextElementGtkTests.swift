@@ -89,7 +89,8 @@ final class RichTextElementGtkTests: XCTestCase {
                 "markdown": "Hug.", "widthBehavior": "hug", "baseFontSize": 18.5, "showFindBar": true}},
             {"type": "RichText", "id": 6, "properties": {
                 "markdown": "![held](http://127.0.0.1:\(heldImage.port)/a.png)", "remoteImages": "never"}},
-            {"type": "RichText", "id": 7, "properties": {"markdown": "![fetched](http://127.0.0.1:\(fetchedImage.port)/a.png)"}}
+            {"type": "RichText", "id": 7, "properties": {
+                "markdown": "![fetched](http://127.0.0.1:\(fetchedImage.port)/a.png)", "remoteImages": "automatic"}}
         ]}
         """
     }
@@ -258,7 +259,7 @@ final class RichTextElementGtkTests: XCTestCase {
         }
         XCTAssertEqual(plain.markdown, "One two two.")
         XCTAssertEqual(plain.view.theme, .default, "no property keeps the package's theme")
-        XCTAssertEqual(plain.view.remoteImages, .automatic)
+        XCTAssertEqual(plain.view.remoteImages, .onClick, "no property: the host's default")
         XCTAssertEqual(styled.view.theme.baseFontSize, 20)
         XCTAssertEqual(hugging.view.theme.baseFontSize, 18.5)
         XCTAssertEqual(styled.view.theme.syntaxHighlighting, false)

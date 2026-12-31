@@ -443,7 +443,8 @@ struct ViewerSpec {
         switch kind {
         case .markdown:
             guard let text else { throw MCPToolError("kind 'markdown' needs 'text'") }
-            var properties: [String: Any] = ["markdown": text, "padding": 20]
+            // The agent's own report, which the user asked to see: its web images load as it is shown.
+            var properties: [String: Any] = ["markdown": text, "padding": 20, "remoteImages": "automatic"]
             // Relative image paths in the text resolve against the folder the agent names.
             if let base { properties["baseURL"] = base.path }
             root = ["type": "ScrollView", "properties": ["frame": fill], "content": ["type": "RichText", "properties": properties]]

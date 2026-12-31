@@ -17,7 +17,9 @@
      "maximumDownloadTime": 120                   // seconds one http or https load may take (null: no limit)
    },
    "trust": {
-     "trustedOrigins": ["https://ui.example.com"] // servers whose ActionUI JSON is trusted
+     "trustedOrigins": ["https://ui.example.com"],// servers whose ActionUI JSON is trusted
+     "remoteImages": "on-click",                  // when web images in Markdown load, where the JSON does not say
+     "remoteImagesLimit": "automatic"             // the most a "remoteImages" property may ask for
    },
    "resourceFolder": "/path/to/resources",        // the app's resource folder (null: none)
    "addOns": { "SomeAddOn": { ... } }             // each add-on reads its own section
@@ -40,6 +42,14 @@
  (ActionUIModel.trustPolicy) and the logger stay separate setters, since they are code. A policy's
  `byDefault` trust already counts the trusted origins, so a host that only trusts its own server
  needs no policy of its own.
+
+ Remote images: the elements that draw Markdown (RichText, Chat) fetch an http or https image
+ "automatic" (as soon as the text is drawn), "on-click" (a placeholder until the reader clicks it)
+ or "never". An image address can carry data out at the moment it is fetched, and Markdown often
+ comes from a model, an agent or a file from elsewhere, so the default is "on-click". A host whose
+ Markdown is its own sets "remoteImages" to "automatic" here, or names it in the element's
+ "remoteImages" property. "remoteImagesLimit" is the most any element may ask for: with "on-click"
+ an element that asks for "automatic" gets "on-click", with "never" no element fetches.
 
  Read from any thread (images are read off the main thread), so the value is behind a lock.
 */
@@ -78,10 +88,40 @@ public struct ActionUIConfiguration: Sendable, Equatable {
     }
 
     public struct Trust: Sendable, Equatable {
+        /// When an element that draws Markdown fetches the http and https images in it, from the
+        /// most to the least permissive (see the header).
+        public enum RemoteImages: String, Sendable, Equatable, CaseIterable {
+            case automatic
+            case onClick = "on-click"
+            case never
+
+            /// The stricter of the two.
+            public func stricter(_ other: RemoteImages) -> RemoteImages {
+                strictness >= other.strictness ? self : other
+            }
+
+            private var strictness: Int {
+                switch self {
+                case .automatic: return 0
+                case .onClick: return 1
+                case .never: return 2
+                }
+            }
+        }
+
         /// The https origins whose ActionUI JSON is trusted (see the header); empty by default.
         public var trustedOrigins: [URL] = []
+        /// What an element does when its ActionUI JSON has no "remoteImages" property.
+        public var remoteImages: RemoteImages = .onClick
+        /// The most an element's "remoteImages" property, or `remoteImages` above, can give.
+        public var remoteImagesLimit: RemoteImages = .automatic
 
         public init() {}
+
+        /// What an element does whose "remoteImages" property gave `asked` (nil: no property).
+        public func remoteImages(asked: RemoteImages?) -> RemoteImages {
+            (asked ?? remoteImages).stricter(remoteImagesLimit)
+        }
     }
 
     public var limits = Limits()
@@ -245,7 +285,7 @@ extension ActionUIConfiguration {
     private static let topKeys: Set<String> = ["limits", "trust", "resourceFolder", "addOns"]
     private static let limitKeys: Set<String> = ["maximumJSONSize", "loadBudget", "maximumNestingDepth", "maximumDownloadTime"]
     private static let budgetKeys: Set<String> = ["loads", "seconds"]
-    private static let trustKeys: Set<String> = ["trustedOrigins"]
+    private static let trustKeys: Set<String> = ["trustedOrigins", "remoteImages", "remoteImagesLimit"]
 
     private static func apply(_ parsed: Any, to configuration: inout ActionUIConfiguration) throws {
         let top = try object(parsed, "the configuration", keys: topKeys)
@@ -282,6 +322,12 @@ extension ActionUIConfiguration {
                     return url
                 }
             }
+            if let mode = trust["remoteImages"] {
+                configuration.trust.remoteImages = try remoteImages(mode, "trust.remoteImages")
+            }
+            if let mode = trust["remoteImagesLimit"] {
+                configuration.trust.remoteImagesLimit = try remoteImages(mode, "trust.remoteImagesLimit")
+            }
         }
         if let folder = top["resourceFolder"] {
             if folder is ActionUIJSONNull {
@@ -314,7 +360,11 @@ extension ActionUIConfiguration {
                 "maximumNestingDepth": limits.maximumNestingDepth,
                 "maximumDownloadTime": limits.maximumDownloadTime.map { $0 as Any } ?? ActionUIJSONNull(),
             ] as [String: Any],
-            "trust": ["trustedOrigins": trust.trustedOrigins.map(\.absoluteString)],
+            "trust": [
+                "trustedOrigins": trust.trustedOrigins.map(\.absoluteString),
+                "remoteImages": trust.remoteImages.rawValue,
+                "remoteImagesLimit": trust.remoteImagesLimit.rawValue,
+            ] as [String: Any],
             "resourceFolder": resourceFolder.map { $0 as Any } ?? ActionUIJSONNull(),
         ]
         var sections: [String: Any] = [:]
@@ -324,6 +374,13 @@ extension ActionUIConfiguration {
         top["addOns"] = sections
         // Every value here is one ActionUIJSON writes, and the times are finite (validated).
         return (try? ActionUIJSON.string(from: top)) ?? "{}"
+    }
+
+    private static func remoteImages(_ value: Any, _ name: String) throws -> Trust.RemoteImages {
+        guard let mode = (value as? String).flatMap(Trust.RemoteImages.init(rawValue:)) else {
+            throw ActionUIError("\(name) must be \"automatic\", \"on-click\" or \"never\"")
+        }
+        return mode
     }
 
     private static func object(_ value: Any, _ name: String, keys: Set<String>) throws -> [String: Any] {

@@ -52,8 +52,35 @@ final class ConfigurationTests: XCTestCase {
         XCTAssertEqual(configuration.limits.maximumNestingDepth, 16)
         XCTAssertEqual(configuration.limits.maximumDownloadTime, 120)
         XCTAssertEqual(configuration.trust.trustedOrigins, [])
+        XCTAssertEqual(configuration.trust.remoteImages, .onClick)
+        XCTAssertEqual(configuration.trust.remoteImagesLimit, .automatic)
         XCTAssertNil(configuration.resourceFolder)
         XCTAssertEqual(configuration, ActionUIConfiguration())
+    }
+
+    func testRemoteImagesDefaultAndLimit() throws {
+        var trust = ActionUIConfiguration.Trust()
+        XCTAssertEqual(trust.remoteImages(asked: nil), .onClick, "no property: on-click")
+        XCTAssertEqual(trust.remoteImages(asked: .automatic), .automatic, "the element may ask for more")
+        XCTAssertEqual(trust.remoteImages(asked: .never), .never)
+        trust.remoteImagesLimit = .onClick
+        XCTAssertEqual(trust.remoteImages(asked: .automatic), .onClick, "but not for more than the limit")
+        XCTAssertEqual(trust.remoteImages(asked: .never), .never)
+        trust.remoteImages = .automatic
+        XCTAssertEqual(trust.remoteImages(asked: nil), .onClick, "the limit holds for the default too")
+
+        try ActionUIConfiguration.set(json: #"{"trust": {"remoteImages": "automatic", "remoteImagesLimit": "on-click"}}"#)
+        XCTAssertEqual(ActionUIConfiguration.current.trust.remoteImages, .automatic)
+        XCTAssertEqual(ActionUIConfiguration.current.trust.remoteImagesLimit, .onClick)
+        XCTAssertEqual(ActionUIConfiguration.current.trust.trustedOrigins, [], "the other trust keys are kept")
+        let before = ActionUIConfiguration.current
+        try ActionUIConfiguration.set(json: before.json)
+        XCTAssertEqual(ActionUIConfiguration.current, before, "its own JSON sets it back unchanged")
+        for bad in [#"{"trust": {"remoteImages": "onClick"}}"#, #"{"trust": {"remoteImages": true}}"#,
+                    #"{"trust": {"remoteImagesLimit": "always"}}"#] {
+            XCTAssertThrowsError(try ActionUIConfiguration.set(json: bad), bad)
+        }
+        XCTAssertEqual(ActionUIConfiguration.current, before, "a refused change keeps the configuration")
     }
 
     func testJSONChangesOnlyTheKeysItNames() throws {

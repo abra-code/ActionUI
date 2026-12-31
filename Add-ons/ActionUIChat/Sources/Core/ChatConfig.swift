@@ -53,9 +53,26 @@ struct ChatConfig {
         resumeCheckpointActionID = properties["resumeCheckpointActionID"] as? String
         attachActionID = properties["attachActionID"] as? String
 
-        var configuration = ChatConfiguration(dictionary: properties, logger: logger)
+        // The component reads "remoteImages" itself; it is given the mode the host's configuration allows.
+        var allowed = properties
+        allowed["remoteImages"] = Self.remoteImages(properties["remoteImages"], trust: ActionUIConfiguration.current.trust).rawValue
+        var configuration = ChatConfiguration(dictionary: allowed, logger: logger)
         configuration.attachEnabled = !(attachActionID?.isEmpty ?? true)
         configuration.emitsEntryEvents = !(entryActionID?.isEmpty ?? true)
         self.configuration = configuration
+    }
+
+    /// What the conversation's pictures do under the host's configuration, for the "remoteImages"
+    /// property's `value`: absent is the host's default, a value that is not one of the three names is
+    /// "on-click" (as the component reads it: a misspelling must not turn into loading at once), and
+    /// the host's limit holds for all of them.
+    static func remoteImages(_ value: Any?, trust: ActionUIConfiguration.Trust) -> ActionUIConfiguration.Trust.RemoteImages {
+        let asked: ActionUIConfiguration.Trust.RemoteImages?
+        if let value {
+            asked = (value as? String).flatMap(ActionUIConfiguration.Trust.RemoteImages.init(rawValue:)) ?? .onClick
+        } else {
+            asked = nil
+        }
+        return trust.remoteImages(asked: asked)
     }
 }

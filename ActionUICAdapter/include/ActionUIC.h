@@ -217,7 +217,9 @@ void actionUISetTrustPolicy(ActionUITrustCallback trust, ActionUICapabilityCallb
 
 // Configuration, for all windows, as JSON: "limits" ("maximumJSONSize" in bytes, "loadBudget" with "loads"
 // and "seconds", "maximumNestingDepth", "maximumDownloadTime" in seconds or null), "trust" ("trustedOrigins": https origins whose ActionUI JSON is
-// trusted, inside trusted content and by the address it finally came from), "resourceFolder" (a path or
+// trusted, inside trusted content and by the address it finally came from; "remoteImages": when web images
+// in Markdown load where the ActionUI JSON does not say, "automatic", "on-click" (the default) or "never";
+// "remoteImagesLimit": the most an element may ask for, "automatic" by default), "resourceFolder" (a path or
 // null), "addOns" (a section per add-on name). Set it before the first window loads; it is fixed after that.
 // Both calls may be made from any thread.
 // - changes the keys configurationJSON names and keeps the rest; false (error set, nothing changed) for

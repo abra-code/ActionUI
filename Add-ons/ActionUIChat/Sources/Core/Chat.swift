@@ -92,7 +92,8 @@
                                           //           case / whole-word / diacritic matching. false removes the bar
                                           //           and the Cmd-F (which one element per window should own); a
                                           //           states["search"] query still highlights.
-     "remoteImages": "on-click",          // Optional (default "automatic"): when the conversation's pictures load: images
+     "remoteImages": "on-click",          // Optional (default "on-click", or what the host's configuration sets as
+                                          //           trust.remoteImages): when the conversation's pictures load: images
                                           //           in message Markdown, image messages and avatars, from the web
                                           //           (http / https) or a local file. "automatic": as soon as a message
                                           //           renders. "on-click": a placeholder shows the alt text and the image's
@@ -100,6 +101,8 @@
                                           //           always show. Use "on-click" or "never" for a model or an agent -
                                           //           an image URL can carry data, and the fetch delivers it. In JSON the
                                           //           app does not trust, a local file also needs the trust policy's yes.
+                                          //           An avatar's picture shows only with "automatic", else the initials.
+                                          //           On the web and Android the default is still "automatic".
      "readOnly": false                    // Optional (default false): read-only viewer mode - hides the composer and
                                           //           menus and starts NO transport, so it needs no states["config"]
                                           //           injection ("protocol" may be omitted). Pair with a runtime

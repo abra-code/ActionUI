@@ -2,17 +2,31 @@
 //
 // The "remoteImages" property, read the same way on every platform.
 
+import ActionUI
 import RichText
 
 extension RichTextView {
-    // The policy a "remoteImages" property value gives. Fails closed: absent is "automatic", but a value
-    // that is present and not one of the three names is "on-click" - whoever set the key meant to
-    // restrict fetching, so a misspelling must not turn into fetching at once.
+    // The policy a "remoteImages" property value gives under the host's configuration. Absent is the
+    // host's default ("on-click" unless the host set another). A value that is present and not one of
+    // the three names is "on-click": whoever set the key meant to restrict fetching, so a misspelling
+    // must not turn into fetching at once. The host's limit holds for all of them.
     static func effectiveRemoteImagesPolicy(_ value: Any?) -> RichTextRemoteImages {
-        if let policy = remoteImagesPolicy(value) {
-            return policy
+        effectiveRemoteImagesPolicy(value, trust: ActionUIConfiguration.current.trust)
+    }
+
+    static func effectiveRemoteImagesPolicy(_ value: Any?, trust: ActionUIConfiguration.Trust) -> RichTextRemoteImages {
+        let asked: ActionUIConfiguration.Trust.RemoteImages?
+        switch remoteImagesPolicy(value) {
+        case .automatic?: asked = .automatic
+        case .onClick?: asked = .onClick
+        case .never?: asked = .never
+        case nil: asked = value == nil ? nil : .onClick
         }
-        return value == nil ? .automatic : .onClick
+        switch trust.remoteImages(asked: asked) {
+        case .automatic: return .automatic
+        case .onClick: return .onClick
+        case .never: return .never
+        }
     }
 
     // The document spelling of RichTextRemoteImages, the same as the Chat element's "remoteImages";

@@ -88,7 +88,7 @@ final class ChatConfigActionIDTests: XCTestCase {
         XCTAssertFalse(config(["showFindBar": false]).configuration.showFindBar)
         XCTAssertTrue(config([:]).configuration.showFindBar)
         XCTAssertEqual(config(["remoteImages": "on-click"]).configuration.remoteImages, .onClick)
-        XCTAssertEqual(config([:]).configuration.remoteImages, .automatic)
+        XCTAssertEqual(config([:]).configuration.remoteImages, .onClick)
     }
 }
 
@@ -154,7 +154,24 @@ final class ChatConfigPropertyReadingTests: XCTestCase {
         // A typo fails closed rather than meaning automatic.
         XCTAssertEqual(config(["remoteImages": "onClick"]).configuration.remoteImages, .onClick)
         XCTAssertEqual(config(["remoteImages": true]).configuration.remoteImages, .onClick)
-        XCTAssertEqual(config([:]).configuration.remoteImages, .automatic, "absent is automatic")
+        XCTAssertEqual(config([:]).configuration.remoteImages, .onClick, "absent is the host's default, on-click")
+    }
+
+    func testRemoteImagesFollowTheHostsDefaultAndLimit() {
+        var trust = ActionUIConfiguration.Trust()
+        XCTAssertEqual(ChatConfig.remoteImages(nil, trust: trust), .onClick, "the component's own default is replaced")
+        XCTAssertEqual(ChatConfig.remoteImages("automatic", trust: trust), .automatic, "a named mode is kept")
+        XCTAssertEqual(ChatConfig.remoteImages("automatik", trust: trust), .onClick, "a misspelling fails closed")
+        XCTAssertEqual(ChatConfig.remoteImages(true, trust: trust), .onClick)
+        trust.remoteImages = .automatic
+        XCTAssertEqual(ChatConfig.remoteImages(nil, trust: trust), .automatic)
+        XCTAssertEqual(ChatConfig.remoteImages("automatik", trust: trust), .onClick)
+        trust.remoteImagesLimit = .onClick
+        XCTAssertEqual(ChatConfig.remoteImages("automatic", trust: trust), .onClick, "the limit holds")
+        XCTAssertEqual(ChatConfig.remoteImages(nil, trust: trust), .onClick)
+        XCTAssertEqual(ChatConfig.remoteImages("never", trust: trust), .never)
+        trust.remoteImagesLimit = .never
+        XCTAssertEqual(ChatConfig.remoteImages("on-click", trust: trust), .never)
     }
 }
 
@@ -229,7 +246,7 @@ final class ChatConfigRawPropertiesTests: XCTestCase {
         XCTAssertEqual(config(["remoteImages": "onclick"]).configuration.remoteImages, .onClick)
         XCTAssertEqual(config(["remoteImages": false]).configuration.remoteImages, .onClick)
         XCTAssertEqual(config(["remoteImages": "never"]).configuration.remoteImages, .never)
-        XCTAssertEqual(config([:]).configuration.remoteImages, .automatic)
+        XCTAssertEqual(config([:]).configuration.remoteImages, .onClick)
     }
 
     func testWronglyTypedActionIDsAreIgnored() {

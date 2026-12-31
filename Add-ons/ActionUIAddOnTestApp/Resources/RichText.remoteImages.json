@@ -20,7 +20,7 @@
       {
         "type": "Text",
         "properties": {
-          "text": "remoteImages \"automatic\" (the default): the image is fetched as soon as the document renders.",
+          "text": "remoteImages \"automatic\": the image is fetched as soon as the document renders.",
           "font": "subheadline",
           "foregroundStyle": "secondary"
         }

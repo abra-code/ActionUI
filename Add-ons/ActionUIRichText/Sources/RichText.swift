@@ -22,12 +22,15 @@
                                              //           Shift-F3 step too).
                                              //           Matches are painted behind the text without re-laying it
                                              //           out. Off, states["search"] still highlights (see below).
-     "remoteImages": "on-click",             // Optional (default "automatic"): when http / https images are fetched.
+     "remoteImages": "on-click",             // Optional (default "on-click", or what the host's configuration sets
+                                             //           as trust.remoteImages): when http / https images are fetched.
                                              //           "automatic": as soon as the document renders. "on-click": a
                                              //           placeholder shows the alt text and the image's host until
                                              //           the reader clicks it. "never": not fetched. data: images
                                              //           always show. Use "on-click" or "never" for Markdown a model
                                              //           or an agent wrote: an image URL can carry data out.
+                                             //           On the web the default is still "automatic"; Android does not
+                                             //           read the property and fetches at once.
      "baseURL": "/path/to/README.md"         // Optional: where the Markdown lives, so relative image paths
                                              //           (logo.png, img/a.png, ../logo.png) are found: the
                                              //           path of the Markdown file or of its folder (a relative one starts
@@ -110,8 +113,9 @@ struct RichTextView: ActionUIViewConstruction {
         // wraps only at the proposal - pair it with frame.maxWidth for a content-hugging bubble.
         let behavior: RichTextWidthBehavior = (properties["widthBehavior"] as? String) == "hug" ? .hug : .fill
 
-        // When http / https images are fetched: "automatic" (default) at once, "on-click" when the reader
-        // clicks the placeholder naming the image's host, "never" not at all. A document shown to a user
+        // When http / https images are fetched: "automatic" at once, "on-click" (the default, unless the host's
+        // configuration sets another) when the reader clicks the placeholder naming the image's host, "never"
+        // not at all; never more than the configuration's limit. A document shown to a user
         // may carry Markdown someone else wrote - a model, an agent - and an image URL can carry data out.
         let remoteImages = RichTextView.effectiveRemoteImagesPolicy(properties["remoteImages"])
         let baseURL = RichTextView.markdownBaseURL(properties["baseURL"])
