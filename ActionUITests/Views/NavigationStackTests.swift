@@ -252,6 +252,13 @@ final class NavigationStackTests: XCTestCase {
         actionUIModel.setElementState(windowUUID: windowUUID, viewID: 1, key: "navigationPath", value: [Int]())
         let popped = actionUIModel.getElementState(windowUUID: windowUUID, viewID: 1, key: "navigationPath") as? [Int]
         XCTAssertEqual(popped, [], "Programmatic navigationPath clear should return to root")
+
+        // A host that sends JSON, as the C interface does, gives an untyped array.
+        for (value, expected) in [([10] as [Any], [10]), ([] as [Any], [])] {
+            XCTAssertTrue(actionUIModel.setElementState(windowUUID: windowUUID, viewID: 1, key: "navigationPath", value: value))
+            let path = actionUIModel.getElementState(windowUUID: windowUUID, viewID: 1, key: "navigationPath") as? [Int]
+            XCTAssertEqual(path, expected, "An untyped array is stored as [Int]")
+        }
     }
 
     func testNavigationStackWithoutDestinations() throws {
