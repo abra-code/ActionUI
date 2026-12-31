@@ -99,9 +99,7 @@ function buildView(element, properties, ctx) {
         // Without an action ID nothing is dispatched. The origin goes along, as the model forgets it with the element.
         hostEvents: ({ event, json }) => model.dispatchAction(properties[ACTION_IDS[event]], element.id, 0, json ?? null, origin),
         allowsLink: (url) => allows({ capability: "openLink", url }, origin, logger),
-        // ChatView holds a picture that is a message for a click under "automatic" too, so the rule goes along there as
-        // well: a server whose pictures load at once under "on-click" must not wait under the looser setting.
-        remoteImageRule: remoteImageRule(mode === "automatic" ? "on-click" : asked),
+        remoteImageRule: remoteImageRule(asked),
     });
     content.follow = () => { chat.sizeClass = isCompactWidth() ? "compact" : "regular"; };
     content.follow();
