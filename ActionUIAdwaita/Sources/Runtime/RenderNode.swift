@@ -105,6 +105,18 @@ public final class RenderNode {
         }
     }
 
+    /// True for a window's NavigationStack or NavigationSplitView whose content needs more height than
+    /// the screen has (WindowAssembly): the content of each of its screens and columns scrolls under
+    /// its header bar, which stays in place (ToolbarContent). Passed on to a screen or column that
+    /// brings header bars of its own. Set after the first sync, so a change syncs the node again.
+    var scrollsUnderHeaderBars = false {
+        didSet {
+            if scrollsUnderHeaderBars != oldValue {
+                SyncScheduler.shared.markDirty(self)
+            }
+        }
+    }
+
     public var windowUUID: String { windowModel.windowUUID }
 
     /// What an add-on's element keeps for this instance (ActionUIAdwaitaElement), set in makeWidget and
