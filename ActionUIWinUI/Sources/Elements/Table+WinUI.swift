@@ -5,13 +5,14 @@
  (setElementRows), all of them shown; a column shows that column of each row (empty when the row is
  shorter) as one line at the leading edge, cut short with an ellipsis, as a macOS Table cell.
 
- - Columns: widths are the ideal widths (100 when missing); the column with the largest takes the
+ - Columns: widths are the ideal widths (100 when missing), the room for a cell's content, as on
+   macOS: the space between two columns comes on top; the column with the largest takes the
    room left (each of them, when several have it), as the Apple renderer's columns do; a minWidth
    above the ideal widens the column to it. Short of room, those columns give it back down to their
    minWidths (default the smaller of 10 and the ideal); past that the row is cut at the table's edge.
-   The header row (the titles, a 1 point line at each column's trailing edge, then a 1 point line
-   under them) lines up with the rows' cells; columnHeadersVisibility hidden hides it.
- - Resizing: dragging a column's trailing edge in the header (within 4 points of it, where the resize
+   The header row (the titles, a 1 point line in the middle of the space after each column, then a
+   1 point line under them) lines up with the rows' cells; columnHeadersVisibility hidden hides it.
+ - Resizing: dragging the line after a column in the header (within 4 points of it, where the resize
    cursor shows) sets its width, as on Linux: no narrower than its minWidth, and no wider than its
    ideal width unless it fills (Apple gives such a column that maximum). The column then keeps that
    width, as a Windows list's columns do: it no longer takes the room left or gives it back, and the
@@ -63,15 +64,18 @@ import CWinUI
     /// exist: the header's cells start there too.
     var inset = 0.0
 
+    /// The space between two columns: as on Linux, 6 points at each side of a line of 1.
+    static let spacing = 13
+
     var count: Int { titles.count }
 
-    /// The widths for a row `available` wide: the ideals, the room left to the widest (each of them),
-    /// or taken from them down to their minimums.
+    /// The widths for a row `available` wide, the spaces between the columns taken off: the ideals, the
+    /// room left to the widest (each of them), or taken from them down to their minimums.
     @discardableResult
     func layOut(available: Double) -> Bool {
         var result = ideals.indices.map { userWidths[$0] ?? ideals[$0] }
         let flexible = ideals.indices.filter { fills.indices.contains($0) && fills[$0] && userWidths[$0] == nil }
-        var left = StackSolver.length(available) - result.reduce(0, +)
+        var left = StackSolver.length(available) - result.reduce(0, +) - Self.spacing * max(result.count - 1, 0)
         if left > 0 {
             for (position, index) in flexible.enumerated() {
                 // The remainder to the first, so the widths add up.
@@ -106,7 +110,7 @@ import CWinUI
     /// Column `index`'s start and width in a row (0 past the columns laid out).
     func span(_ index: Int) -> (start: Int, width: Int) {
         guard widths.indices.contains(index) else { return (0, 0) }
-        return (widths[..<index].reduce(0, +), widths[index])
+        return (widths[..<index].reduce(0, +) + index * Self.spacing, widths[index])
     }
 }
 
@@ -128,8 +132,8 @@ import CWinUI
     private var desired: [ActionUIWinUISize] = []
     /// The header's: its cells start at the rows' inset.
     let isHeader: Bool
-    /// The header's: at each column's trailing edge, where a drag resizes the column, its 1 point line
-    /// (as a split view's divider, over the cells).
+    /// The header's: in the space after each column, where a drag resizes the column, its 1 point line
+    /// (as a split view's divider).
     private(set) var edges: [SplitDivider] = []
 
     init(columns: TableColumns, cells: [Cell], isHeader: Bool) throws(WinUIError) {
@@ -202,11 +206,11 @@ import CWinUI
                 cell.view.arrange(ActionUIWinUIRect(x: offset + Double(span.start), y: (finalSize.height - height) / 2, width: width, height: height))
             }
         }
-        // Each edge's line on its column's last point, the drag's hit area around it.
+        // Each edge's line in the middle of the space after its column, the drag's hit area around it.
         for (index, edge) in edges.enumerated() {
             let span = columns.span(index)
-            let end = offset + Double(span.start + span.width)
-            edge.hitArea.object.arrange(ActionUIWinUIRect(x: end - 1 - SplitLayout.grabDistance, y: 0,
+            let line = offset + Double(span.start + span.width + TableColumns.spacing / 2)
+            edge.hitArea.object.arrange(ActionUIWinUIRect(x: line - SplitLayout.grabDistance, y: 0,
                                                           width: 2 * SplitLayout.grabDistance + 1, height: finalSize.height))
         }
     }

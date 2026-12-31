@@ -503,7 +503,7 @@ PREVIEW_OPTIONS = {
     "Tables": ["420", "330", "--add-rows", "2", "100", "File #.txt|Document|# KB", "--add-row", "3", "Build|Run",
                "--add-row", "3", "Test|Run", "--wait", "--select-part", "2", "2", "--expect-action", "table.selected",
                "--on-action", "table.selected", "4", "Selected File 3.txt",
-               "--drag", "2", "311.5", "10", "271.5", "10"],
+               "--drag", "2", "305.5", "10", "265.5", "10"],
     # The app's own Image and AsyncImage show a local file; the same file named by JSON from a server (Image,
     # AsyncImage, Canvas, List and Table cells, VideoPlayer) is refused, outside the app's resources.
     "LessTrustedFiles": ["--set-value", "5", "{test_files_url}/Images/sample_image.png", "--delay", "4000",
