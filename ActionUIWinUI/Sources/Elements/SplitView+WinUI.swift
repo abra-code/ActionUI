@@ -6,7 +6,9 @@
  - The panes start as an HStack (a VStack) with no spacing lays them out (StackSolver), the dividers
    1 point each: flexible panes share the space, panes that are not flexible take their own size, and
    a split view of such panes hugs them. The first pane's frame's ideal size (idealWidth, idealHeight),
-   when it has one, sets the first divider instead (ActionUI's own setter on Apple). Each pane is
+   when it has one, sets the first divider instead (ActionUI's own setter on Apple), and that pane takes
+   the space the others cannot, at their maximums (an editor beside an inspector with a maxWidth); a
+   pane keeps its frame's minimum, and a split view in a pane its own panes' minimums. Each pane is
    placed as a one-child ZStack places it: as long as its share where it expands, else its own size,
    centered; across, the split view's breadth where it expands, else its own, centered.
  - Dragging a divider moves the space between its two panes, within each one's minimum and the
@@ -19,7 +21,7 @@
  - A pane that takes no place (an EmptyView) is no pane and gets no divider.
 
  Not yet: a Group's children as panes of their own (a Group is one pane);
- a pane's frame minimum (an expanding pane can be dragged down to nothing); the resize cursor while a
+ the smallest size of an expanding pane's content (only its frame's minimum counts); the resize cursor while a
  drag leaves the divider's hit area (WinUI may show the default one there); a drag follows any
  pointer, not only the one that pressed.
 */
@@ -78,6 +80,8 @@ import CWinUI
         /// A column's range along the axis (a NavigationSplitView's): the pane takes a share within it
         /// whatever its view asks for, the view placed in it as in any pane. nil: the view decides.
         var column: (minimum: Int, maximum: Int?)?
+        /// The view's element, for its frame's minimum (SplitPanes.minimum); nil for a view that is no element's.
+        weak var node: RenderNode?
     }
 
     /// The size a pane starts at, before the user drags: a length, or a share of the split view's.
@@ -160,7 +164,7 @@ import CWinUI
 
     /// The panes' sizes before the user drags: as a stack with dividers for spacing lays them out,
     /// each pane with an ideal at it, in order (within its range, leaving the others their minimums
-    /// where it can).
+    /// where it can), plus the space the others leave at their maximums, the last such pane first.
     static func initialSizes(_ panes: [StackChild], available: Int, ideals: [Ideal?]) -> [Int] {
         var children = panes
         for index in children.indices {
@@ -178,7 +182,14 @@ import CWinUI
             pane.maximum = size
             children[index] = pane
         }
-        return StackSolver.mainSizes(children, available: available, spacing: dividerThickness)
+        var sizes = StackSolver.mainSizes(children, available: available, spacing: dividerThickness)
+        var left = available - StackSolver.length(of: sizes, spacing: dividerThickness)
+        for index in panes.indices.reversed() where left > 0 && index < ideals.count && ideals[index] != nil {
+            let size = max(sizes[index], panes[index].size(offered: sizes[index] + left))
+            left -= size - sizes[index]
+            sizes[index] = size
+        }
+        return sizes
     }
 
     /// The user's sizes fitted to `available`: the difference goes to the last pane, then to the ones
@@ -232,7 +243,8 @@ import CWinUI
                 return .expanding(minimum: column.minimum, cap: column.maximum)
             }
             let expands = pane.expansion.contains(horizontal ? .horizontal : .vertical)
-            return expands ? .expanding(minimum: 0, cap: horizontal ? pane.cap.horizontal : pane.cap.vertical)
+            let minimum = pane.node.map { SplitPanes.minimum($0, horizontal: horizontal) } ?? 0
+            return expands ? .expanding(minimum: minimum, cap: horizontal ? pane.cap.horizontal : pane.cap.vertical)
                            : .fixed(minimum: length, natural: length)
         }
     }
@@ -396,6 +408,24 @@ private let releasePointer: ActionUIWinUICallback = { context in
 }
 
 @MainActor enum SplitPanes {
+    /// The smallest size along the axis of a pane that expands: its frame's minimum (or fixed size); without
+    /// one, a split view's own panes' minimums (added up along its axis, the largest across it) and its
+    /// padding, within its frame's maximum.
+    static func minimum(_ node: RenderNode, horizontal: Bool) -> Int {
+        let modifiers = BaseModifiers(node.properties)
+        let frame = ModifierBox.frameAxes(modifiers.frame)
+        let axis = horizontal ? frame.horizontal : frame.vertical
+        let type = node.element.type
+        guard axis.fixed == nil, axis.minimum == nil, type == "HSplitView" || type == "VSplitView" else {
+            return axis.minimumSize(content: 0)
+        }
+        let panes = node.orderedChildren.filter { !$0.takesNoPlace }.map { minimum($0, horizontal: horizontal) }
+        let padding = ModifierBox.paddingAxes(modifiers.padding)
+        let length = (type == "HSplitView") == horizontal
+            ? StackSolver.length(of: panes, spacing: SplitLayout.dividerThickness) : panes.max() ?? 0
+        return axis.minimumSize(content: max(0, length + (horizontal ? padding.horizontal : padding.vertical).total))
+    }
+
     static func makeView(_ node: RenderNode, horizontal: Bool) throws(WinUIError) -> WinUIObject {
         let layout = try SplitLayout(horizontal: horizontal)
         node.state = layout
@@ -409,7 +439,7 @@ private let releasePointer: ActionUIWinUICallback = { context in
         let children = node.syncChildren(node.effectiveElement.subviews?["children"] as? [any ActionUIElementBase] ?? [])
         layout.setPanes(children.compactMap { child in
             guard !child.takesNoPlace, let view = child.outerView else { return nil }
-            return SplitLayout.Pane(view: view, expansion: child.expansion, cap: child.caps)
+            return SplitLayout.Pane(view: view, expansion: child.expansion, cap: child.caps, node: child)
         })
         let ideal = children.first.flatMap { ideal(BaseModifiers($0.properties).frame) }.map { SplitLayout.Ideal.length(StackSolver.length($0)) }
         if [ideal] != layout.ideals {

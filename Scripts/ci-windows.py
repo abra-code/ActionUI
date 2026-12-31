@@ -496,7 +496,9 @@ PREVIEW_OPTIONS = {
                           "--expect-log", "Not playing ms-appdata:///local/clip.mp4 for element 502 of window",
                           # A drive path is a local file to Windows' player: asked as a file read, not as media.
                           "--expect-log", "Not reading C:/Windows/Media/clip.mp4 for element 503"],
-    "SplitViews": ["420", "260", "--drag", "2", "120.5", "45", "180.5", "45", "--expect-width", "3", "180"],
+    "SplitViews": ["420", "380", "--drag", "2", "120.5", "45", "180.5", "45", "--expect-width", "3", "180",
+                   "--expect-width", "11", "287", "--expect-width", "12", "100",
+                   "--expect-width", "21", "226", "--expect-width", "23", "80", "--expect-width", "24", "80"],
     "TableCells": ["--add-row", "2", "Write|false|star|false|{test_files_url}/Images/sample_image.png|Open",
                    "--add-row", "2", "Test|true|heart|true|{test_files_url}/Images/sample_image.png|Open", "--wait",
                    "--invoke-part", "2", "0", "--expect-action", "open.pressed", "--on-action", "open.pressed", "3", "Pressed row 0"],

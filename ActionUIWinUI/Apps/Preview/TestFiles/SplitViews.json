@@ -70,10 +70,91 @@
    ]
   },
   {
+   "type": "HSplitView",
+   "id": 10,
+   "properties": {
+    "frame": {
+     "width": 388,
+     "height": 30
+    }
+   },
+   "children": [
+    {
+     "type": "Color",
+     "id": 11,
+     "properties": {
+      "color": "#E06060",
+      "frame": {
+       "idealWidth": 120
+      }
+     }
+    },
+    {
+     "type": "Color",
+     "id": 12,
+     "properties": {
+      "color": "#6090E0",
+      "frame": {
+       "maxWidth": 100
+      }
+     }
+    }
+   ]
+  },
+  {
+   "type": "HSplitView",
+   "id": 20,
+   "properties": {
+    "frame": {
+     "width": 388,
+     "height": 30
+    }
+   },
+   "children": [
+    {
+     "type": "Color",
+     "id": 21,
+     "properties": {
+      "color": "#E06060",
+      "frame": {
+       "idealWidth": 300
+      }
+     }
+    },
+    {
+     "type": "HSplitView",
+     "id": 22,
+     "children": [
+      {
+       "type": "Color",
+       "id": 23,
+       "properties": {
+        "color": "#60C080",
+        "frame": {
+         "minWidth": 80
+        }
+       }
+      },
+      {
+       "type": "Color",
+       "id": 24,
+       "properties": {
+        "color": "#6090E0",
+        "frame": {
+         "minWidth": 80,
+         "maxWidth": 200
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
    "type": "Text",
    "id": 9,
    "properties": {
-    "text": "First pane 120 wide (idealWidth), a flexible pane, a text pane; a text over a color. The Windows run drags the first divider to 180",
+    "text": "First pane 120 wide (idealWidth), a flexible pane, a text pane; a text over a color; an ideal of 120 beside a maximum of 100 (the first takes the rest); an ideal of 300 beside a split view of two minimums of 80. The Windows run drags the first divider to 180",
     "font": "caption"
    }
   }
