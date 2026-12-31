@@ -1,0 +1,65 @@
+{
+  "type": "Chat",
+  "id": 1,
+  "properties": {
+    "readOnly": true,
+    "appearance": {
+      "alignment": "dual",
+      "showAvatars": true
+    },
+    "content": {
+      "version": 2,
+      "participants": [
+        {
+          "id": "me",
+          "name": "Me",
+          "isSelf": true
+        },
+        {
+          "id": "ann",
+          "name": "Ann Lee",
+          "avatarURL": "https://raw.githubusercontent.com/abra-code/ActionUI/main/ActionUIWinUI/Apps/Preview/TestFiles/Images/sample_image.png?avatar"
+        },
+        {
+          "id": "bo",
+          "name": "Bo"
+        }
+      ],
+      "items": [
+        {
+          "type": "image",
+          "id": "1",
+          "role": "remote",
+          "senderID": "ann",
+          "timestamp": "2026-12-20T10:01:00Z",
+          "image": {
+            "url": "https://raw.githubusercontent.com/abra-code/ActionUI/main/ActionUIWinUI/Apps/Preview/TestFiles/Images/sample_image.png?message",
+            "alt": "A picture"
+          }
+        },
+        {
+          "type": "image",
+          "id": "2",
+          "role": "remote",
+          "senderID": "bo",
+          "timestamp": "2026-12-20T10:02:00Z",
+          "image": {
+            "url": "https://example.com/held.png",
+            "alt": "A picture"
+          }
+        },
+        {
+          "type": "message",
+          "message": {
+            "id": "3",
+            "role": "remote",
+            "senderID": "ann",
+            "timestamp": "2026-12-20T10:03:00Z",
+            "isStreaming": false,
+            "text": "One from the named server:\n\n![A picture](https://raw.githubusercontent.com/abra-code/ActionUI/main/ActionUIWinUI/Apps/Preview/TestFiles/Images/sample_image.png?text)\n\nOne from another:\n\n![A picture](https://example.com/held.png)"
+          }
+        }
+      ]
+    }
+  }
+}

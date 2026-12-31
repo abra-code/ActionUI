@@ -66,6 +66,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -962,6 +963,9 @@ REAL_INPUT_EXPECTATIONS = {
 }
 
 
+# A host that names the server of the test images, whose images then need no click.
+IMAGE_ORIGIN_CONFIGURATION = '{"trust": {"remoteImageOrigins": ["https://raw.githubusercontent.com"]}}'
+
 # The same for the add-on elements' test files (ActionUIWinUI/Apps/Preview/TestFiles/AddOns), rendered by the preview tool with the
 # add-ons ActionUI.dll links (ActionUIWinUIAddOnPreview).
 ADD_ON_PREVIEW_OPTIONS = {
@@ -1002,6 +1006,15 @@ ADD_ON_PREVIEW_OPTIONS = {
     # shows both placeholders); and images in a table's cells, which count toward their column's width (the PNG shows
     # the picture column as wide as the picture plus "icon", the names in their own column). No failure line.
     "RichTextImages": ["--delay", "1500", "--forbid-log", "creating the element RichText", "--forbid-log", "RichText: "],
+    # The host names a server whose images need no click (trust.remoteImageOrigins). Each element has one image, 160 x 100, and is
+    # as tall as it, or as its placeholder: the named server's loads by itself in 2, and another server's waits in 3. "never" keeps
+    # one of the named server off in 4, and in 5 until the property changes to "on-click", when the host's rule must be taken. The
+    # queries keep the images apart in the cache.
+    "RichTextImageOrigins": ["--configuration", IMAGE_ORIGIN_CONFIGURATION, "--delay", "4000",
+                             "--expect-height", "2", "100", "--expect-height", "3", "120", "--expect-height", "4", "120",
+                             "--expect-height", "5", "120", "--set-property", "5", "remoteImages", "on-click", "--delay", "4000",
+                             "--expect-height", "5", "100",
+                             "--forbid-log", "creating the element RichText", "--forbid-log", "RichText: "],
     # states["search"] highlights the matches of a term: "ready" in element 2 (one across a bold run's edge, one after an
     # emoji (two UTF-16 units), in a list, a link, a table cell and a code block: the PNG shows six, the first in
     # orange, the others in yellow), "resume" in element 3 (folding case and accents: r\u00e9sum\u00e9 after a typed U+FFFC,
@@ -1042,6 +1055,11 @@ ADD_ON_PREVIEW_OPTIONS = {
     # and a link, a notice and a red error. It takes the space it is offered. No failure line.
     "Chat": ["520", "620", "--delay", "500", "--expect-width", "1", "520", "--expect-height", "1", "620",
              "--forbid-log", "creating the element Chat", "--forbid-log", "Chat: ", "--forbid-log", "RichText: "],
+    # The same host and a Chat between people. The PNG shows three pictures without a click, all of the named server: Ann's first
+    # message, the first one in Ann's text, and Ann's avatar beside it. Bo's message and the second one in the text name
+    # example.com and wait for a click, and Bo has initials.
+    "ChatImageOrigins": ["520", "720", "--configuration", IMAGE_ORIGIN_CONFIGURATION, "--delay", "4000",
+                         "--forbid-log", "creating the element Chat", "--forbid-log", "Chat: ", "--forbid-log", "RichText: "],
     # A Diff in JSON from a server reads no file on a share or a device, whatever form the path has: the add-on asks
     # the trust policy about the full path Windows opens (two slashes become backslashes, NUL is \\.\NUL), so each
     # refusal names that path. The share (actionui-canary, CANARY_SHARE) is the one check_share_reads shares and
@@ -2870,6 +2888,7 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
                                  REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles" / "AddOns", ADD_ON_PREVIEW_OPTIONS,
                                  {}, "add-on-preview", bin_path, results, summary, env) and passed
         passed = check_diff_files(bin_path / "ActionUIWinUIAddOnPreview.exe", results, summary, env) and passed
+        passed = check_web_images(bin_path / "ActionUIWinUIAddOnPreview.exe", bin_path, results, summary, env) and passed
         passed = check_preview_window(bin_path / "ActionUIWinUIAddOnPreview.exe", results, summary, env) and passed
         # With the add-on preview, as the shares reach the add-ons' content too.
         passed = check_share_reads(preview, bin_path / "ActionUIWinUIAddOnPreview.exe", bin_path, results, summary, env) and passed
@@ -3623,6 +3642,107 @@ class QuietFiles(http.server.SimpleHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+def check_web_images(add_on_preview, bin_path, results, summary, env):
+    """Which images from the web the RichText and Chat elements fetch, by what a web server on this computer is asked for:
+    without a host's configuration, with a host whose default is "automatic" and whose limit is "on-click", and with a host
+    that allows none (also none of a server it names). Avatars follow a property of their own, "remoteAvatars", and the
+    host's "never". The named server's images, which need https, are in RichTextImageOrigins and ChatImageOrigins. True when
+    each run asked for exactly the images it may."""
+    picture = (REPO_DIR / "ActionUIWinUI" / "Apps" / "Preview" / "TestFiles" / "Images" / "sample_image.png").read_bytes()
+    asked = []
+
+    class Pictures(http.server.BaseHTTPRequestHandler):
+        """Answers every address with the picture (160 x 100), and keeps the last part of each."""
+
+        def do_GET(self):
+            asked.append(self.path.rsplit("/", 1)[-1])
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(picture)))
+            self.end_headers()
+            self.wfile.write(picture)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pictures)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    # Addresses of this run only: an image of an earlier one is in the cache on the disk, and is not asked for again.
+    address = f"http://127.0.0.1:{server.server_port}/{uuid.uuid4()}"
+
+    def rich_text(identifier, name, url=None, **properties):
+        return {"type": "RichText", "id": identifier,
+                "properties": {"markdown": f"![A picture]({url or f'{address}/{name}'})", **properties}}
+
+    def chat(identifier, name, **properties):
+        """Ann's picture message and a text with a picture, with her avatar."""
+        sent = {"role": "remote", "senderID": "ann", "timestamp": "2026-12-20T10:00:00Z"}
+        return {"type": "Chat", "id": identifier, "properties": {
+            "readOnly": True, "appearance": {"alignment": "dual", "showAvatars": True}, "frame": {"height": 320},
+            "content": {"version": 2, "participants": [{"id": "ann", "name": "Ann Lee", "avatarURL": f"{address}/{name}-avatar"}],
+                        "items": [{"type": "image", "id": "1", **sent,
+                                   "image": {"url": f"{address}/{name}-message", "alt": "A picture"}},
+                                  {"type": "message", "message": {"id": "2", **sent, "isStreaming": False,
+                                                                  "text": f"![A picture]({address}/{name}-text)"}}]},
+            **properties}}
+
+    named = "https://raw.githubusercontent.com"
+    # An element with an image is as tall as it (100), or as its placeholder (120).
+    runs = [
+        ("web-images-default", None,
+         [rich_text(2, "default"), rich_text(3, "automatic", remoteImages="automatic"),
+          rich_text(4, "changed", remoteImages="on-click"), rich_text(5, "never", remoteImages="never"),
+          chat(6, "chat-default"), chat(7, "chat-automatic", remoteImages="automatic"),
+          chat(8, "chat-never", remoteImages="never"), chat(9, "chat-no-avatars", remoteImages="automatic", remoteAvatars="never")],
+         ["--delay", "3000", "--expect-height", "2", "120", "--expect-height", "3", "100", "--expect-height", "4", "120",
+          "--expect-height", "5", "120", "--set-property", "4", "remoteImages", "automatic", "--delay", "3000",
+          "--expect-height", "4", "100", "--set-property", "4", "remoteImages", "on-click", "--delay", "500",
+          "--expect-height", "4", "100"],
+         {"automatic", "changed", "chat-default-avatar", "chat-automatic-avatar", "chat-automatic-message", "chat-automatic-text",
+          "chat-never-avatar", "chat-no-avatars-message", "chat-no-avatars-text"}),
+        ("web-images-host-on-click", {"remoteImages": "automatic", "remoteImagesLimit": "on-click"},
+         [rich_text(2, "limited"), rich_text(3, "limited-automatic", remoteImages="automatic"),
+          chat(4, "chat-limited", remoteImages="automatic")],
+         ["--delay", "3000", "--expect-height", "2", "120", "--expect-height", "3", "120"],
+         {"chat-limited-avatar"}),
+        ("web-images-host-never", {"remoteImagesLimit": "never", "remoteImageOrigins": [named]},
+         [rich_text(2, "off", remoteImages="automatic"),
+          rich_text(3, "", f"{named}/abra-code/ActionUI/main/ActionUIWinUI/Apps/Preview/TestFiles/Images/sample_image.png?off"),
+          chat(4, "chat-off", remoteImages="automatic", remoteAvatars="automatic")],
+         ["--delay", "3000", "--expect-height", "2", "120", "--expect-height", "3", "120"],
+         set()),
+    ]
+    passed = True
+    try:
+        for name, trust, children, options, expected in runs:
+            ui_file = results / f"{name}.json"
+            ui_file.write_text(json.dumps({"type": "VStack", "id": 1, "properties": {"alignment": "leading", "spacing": 8, "padding": 12},
+                                           "children": children}), encoding="utf-8")
+            asked.clear()
+            configuration = [] if trust is None else ["--configuration", json.dumps({"trust": trust})]
+            png = results / f"{name}.png"
+            # The window grows to the height its content needs.
+            step = run_step(name, [add_on_preview, ui_file, png, "520", "600"]
+                            + configuration + options
+                            + ["--forbid-log", "creating the element", "--forbid-log", "RichText: ", "--forbid-log", "Chat: "],
+                            results, env, cwd=bin_path, timeout=SMOKE_TIMEOUT_SECONDS)
+            found = set(asked)
+            if step["status"] == 0 and (found != expected or not png.is_file() or png.stat().st_size == 0):
+                step["status"] = 1
+            step["note"] = (step["note"] + ("" if found == expected else
+                                            f" asked for {sorted(found - expected)} which it may not, not for {sorted(expected - found)}")).strip()
+            summary["steps"].append(step)
+            summary["findings"] += [line for line in (results / step["log"]).read_text(encoding="utf-8", errors="replace")
+                                    .splitlines() if line.startswith("preview:")]
+            summary["findings"].append(f"{name}: {'passed' if step['status'] == 0 else 'FAILED'}: asked for "
+                                       f"{', '.join(sorted(found)) or 'nothing'}")
+            passed = passed and step["status"] == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+    return passed
 
 
 def check_share_reads(preview, add_on_preview, bin_path, results, summary, env):

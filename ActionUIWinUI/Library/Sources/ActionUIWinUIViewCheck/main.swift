@@ -22,6 +22,7 @@ guard CommandLine.arguments.count == 2 else {
 let checks = ViewChecks(resultsFolder: CommandLine.arguments[1], groups: [
     ("RichText images on another computer", checkServerImages),
     ("RichText local images", checkLocalImages),
+    ("RichText rule for single images", checkImageRule),
     ("RichText code cards", checkCodeCards),
     ("Chat rows", checkChatRows),
     ("Chat following", checkChatFollowing),
@@ -30,6 +31,8 @@ let checks = ViewChecks(resultsFolder: CommandLine.arguments[1], groups: [
     ("Chat tool calls", checkChatToolCalls),
     ("Chat permission", checkChatPermission),
     ("Chat pictures", checkChatPictures),
+    ("Chat rule for single pictures", checkChatPictureRule),
+    ("Chat avatars", checkChatAvatars),
     ("Chat waiting", checkChatWaiting),
     ("Chat session", checkChatSession),
     ("Chat between people", checkChatPeople),

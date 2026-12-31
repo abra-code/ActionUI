@@ -1,0 +1,41 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": {
+    "alignment": "leading",
+    "spacing": 8,
+    "padding": 12
+  },
+  "children": [
+    {
+      "type": "RichText",
+      "id": 2,
+      "properties": {
+        "markdown": "![A picture](https://raw.githubusercontent.com/abra-code/ActionUI/main/ActionUIWinUI/Apps/Preview/TestFiles/Images/sample_image.png?by-default)"
+      }
+    },
+    {
+      "type": "RichText",
+      "id": 3,
+      "properties": {
+        "markdown": "![A picture](https://example.com/held.png)"
+      }
+    },
+    {
+      "type": "RichText",
+      "id": 4,
+      "properties": {
+        "markdown": "![A picture](https://raw.githubusercontent.com/abra-code/ActionUI/main/ActionUIWinUI/Apps/Preview/TestFiles/Images/sample_image.png?never)",
+        "remoteImages": "never"
+      }
+    },
+    {
+      "type": "RichText",
+      "id": 5,
+      "properties": {
+        "markdown": "![A picture](https://raw.githubusercontent.com/abra-code/ActionUI/main/ActionUIWinUI/Apps/Preview/TestFiles/Images/sample_image.png?changed)",
+        "remoteImages": "never"
+      }
+    }
+  ]
+}

@@ -121,6 +121,9 @@ func checkServerImages(_ checks: ViewChecks) async {
         return view
     }
 
+    // Everything that keeps such a file from being fetched rests on this.
+    checks.check(RichTextURLPolicy.isRemoteImage(URL(string: "file://server/share/a.png")!), "a file on another computer counts as remote")
+
     // By itself nothing is held. The images are in the cache then.
     guard files.count == 2, let free = makeView() else { return }
     free.show(document)
@@ -128,9 +131,16 @@ func checkServerImages(_ checks: ViewChecks) async {
     await checks.wait("they load at once without a rule") { free.images.count == 2 && free.images.allSatisfy { $0.loaded != nil } }
 
     guard let held = makeView() else { return }
+    // A host that lets an image from the web load at once has not said so of a file.
+    var asked: [URL] = []
+    held.setRemoteImageRule({ url in
+        asked.append(url)
+        return .automatic
+    }, key: "all")
     held.setRemoteImages(.onClick)
     held.show(document)
     await checks.show(held.object)
+    checks.check(asked.isEmpty, "the rule for images from the web is not asked about them: \(asked)")
     guard held.images.count == 2 else {
         checks.check(false, "the text has two images: \(held.images.count)")
         return
@@ -154,6 +164,63 @@ func checkServerImages(_ checks: ViewChecks) async {
     refused.setRemoteImages(.never)
     refused.localImages = { _ in .automatic }
     checks.check(refused.images.allSatisfy { $0.loaded == nil }, "and the rule for remote images holds beside it")
+}
+
+/// Addresses at which nothing listens: a picture that may load fails, one that is held waits, and no other computer is asked.
+func imageAddress(_ name: String) -> String {
+    "http://127.0.0.1:9/\(name).png"
+}
+
+/// RichTextWinUIView.setRemoteImageRule: the host's answer for single images from the web.
+@MainActor
+func checkImageRule(_ checks: ViewChecks) async {
+    let document = RichTextDocument(markdown: ["named", "other"].map { "![A picture](\(imageAddress($0)))" }.joined(separator: "\n\n"))
+    var asked: [String] = []
+    /// Answers for one image, and leaves the other to the view's setting.
+    func rule(_ name: String, _ answer: RichTextRemoteImages) -> @MainActor (URL) -> RichTextRemoteImages? {
+        { url in
+            asked.append(url.lastPathComponent)
+            return url.lastPathComponent == "\(name).png" ? answer : nil
+        }
+    }
+    func makeView() -> RichTextWinUIView? {
+        let view = RichTextWinUIView { message, _ in checks.check(false, "no problem: \(message)") }
+        checks.check(view != nil, "the view is made")
+        return view
+    }
+
+    // One loads where the others wait for a click.
+    guard let view = makeView() else { return }
+    view.setRemoteImageRule(rule("named", .automatic), key: "named")
+    view.setRemoteImages(.onClick)
+    view.show(document)
+    await checks.show(view.object)
+    guard view.images.count == 2 else {
+        checks.check(false, "the text has two images: \(view.images.count)")
+        return
+    }
+    checks.check(Set(asked) == ["named.png", "other.png"], "each is asked about: \(asked)")
+    await checks.wait("the named one is fetched without a click") { view.images[0].failed }
+    checks.check(view.images[1].hold == .awaitingClick && !view.images[1].failed, "the other one waits: \(view.images[1].placeholderText)")
+    checks.check(view.images[1].placeholderText == "A picture\nClick to load from 127.0.0.1", "it says where from: \(view.images[1].placeholderText)")
+
+    // The key says whether a rule is another one.
+    asked = []
+    view.setRemoteImageRule(rule("other", .automatic), key: "named")
+    checks.check(asked.isEmpty && view.images[1].hold == .awaitingClick, "a rule with the same key is not taken: \(asked)")
+    view.setRemoteImageRule(rule("other", .automatic), key: "other")
+    await checks.wait("one with another key is, and counts at once") { view.images[1].failed }
+
+    // It can be stricter than the setting too, and without it the setting holds again.
+    guard let strict = makeView() else { return }
+    strict.setRemoteImageRule(rule("named", .never), key: "named")
+    strict.setRemoteImages(.automatic)
+    strict.show(document)
+    await checks.show(strict.object)
+    await checks.wait("the other one is fetched") { strict.images.count == 2 && strict.images[1].failed }
+    checks.check(strict.images.first?.hold == .off && strict.images.first?.failed == false, "the named one is not")
+    strict.setRemoteImageRule(nil, key: "")
+    await checks.wait("without the rule it is") { strict.images.first?.failed == true }
 }
 
 /// A code block's card is in the view also where the text begins or ends with it.

@@ -76,6 +76,8 @@ final class ChatWinUIToolCard {
     var isOpen: Bool { disclosure?.isOpen ?? false }
     /// The unfolded details, one for each part.
     var detailObjects: [ShimObject] { shown.map(\.object) }
+    /// Those of them that are a text.
+    var detailTexts: [RichTextWinUIView] { shown.compactMap(\.text) }
 
     func update(_ new: ToolCallModel) {
         let old = call

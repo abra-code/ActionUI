@@ -3,6 +3,7 @@
 @testable import ChatViewWinUI
 import CWinUI
 import FoundationEssentials
+@testable import RichTextWinUI
 import WinSDK
 import WinUISupport
 @_spi(ChatViewHost) import ChatView
@@ -832,6 +833,88 @@ func checkChatSession(_ checks: ViewChecks) async {
     await checks.wait("only its line is left") { panel.list == nil && height(panel.object) < 60 }
     partner.say.yield(.plan([]))
     await checks.wait("an empty plan goes") { view.plan == nil }
+}
+
+/// ChatWinUIView.remoteImageRule: the host's answer for single pictures from the web, in Markdown and as messages.
+@MainActor
+func checkChatPictureRule(_ checks: ViewChecks) async {
+    func picture(_ name: String) -> ChatItem {
+        .image(ChatImageItem(id: name, role: .agent, image: ChatImage(url: URL(string: imageAddress(name))!, alt: "A picture")))
+    }
+    let markdown = ["named", "other"].map { "![A picture](\(imageAddress($0)))" }.joined(separator: "\n\n")
+    let items = [picture("named"), picture("other"), message("text", markdown), .toolCall(call(.completed, text: markdown))]
+    let host = Host(items)
+    for alignment in ["single", "dual"] {
+        let configuration = ChatConfiguration(dictionary: ["readOnly": true, "remoteImages": "on-click", "appearance": ["alignment": alignment]],
+                                              logger: ConsoleChatLogger())
+        guard let view = makeView(checks, host, configuration) else { return }
+        view.remoteImageRule = { $0.lastPathComponent == "named.png" ? .automatic : nil }
+        // What agents do has no place in a chat between people.
+        let count = alignment == "dual" ? items.count - 1 : items.count
+        await checks.show(view.object, width: 420, height: 700)
+        await checks.wait("\(alignment): every item has a row") { view.transcript.rows.count == count }
+        let rows = view.transcript.rows
+        guard rows.count == count, let named = rows[0].picture, let other = rows[1].picture,
+              let text = (rows[2].card?.markdown ?? rows[2].bubble?.markdown)?.body else {
+            checks.check(false, "\(alignment): the rows are two pictures and a text, and a tool call")
+            return
+        }
+        await checks.wait("\(alignment): a picture from the named server is fetched without a click") { named.state == .failed }
+        checks.check(other.state == .held(.awaitingClick), "\(alignment): another one waits: \(other.state)")
+        await checks.wait("\(alignment): so is one in a text") { text.images.count == 2 && text.images[0].failed }
+        checks.check(text.images.last?.hold == .awaitingClick, "\(alignment): and another one there waits")
+        if count == items.count {
+            let card = rows[3].toolCard
+            checks.check(card?.disclosure.map { actionUIWinUIAutomationInvoke($0.button.pointer) } == true, "a tool call is unfolded")
+            await checks.wait("so is one in a tool call") { card?.detailTexts.first?.images.first?.failed == true }
+            checks.check(card?.detailTexts.first?.images.last?.hold == .awaitingClick, "and another one there waits")
+        }
+        await checks.render(view.object, "chat-picture-rule-\(alignment)")
+    }
+}
+
+/// Avatars follow a setting of their own, and a file on another computer is never one. The files are of this computer, one
+/// by a path of the kind that can name another one, so the checks connect to none.
+@MainActor
+func checkChatAvatars(_ checks: ViewChecks) async {
+    let files = imageFiles(checks)
+    guard files.count == 2 else { return }
+    defer {
+        for file in files {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+    let onServer = files[1].absoluteString.replacing("file:///", with: "file:////./")
+    let people = [Participant(id: "ann", name: "Ann Lee", avatarURL: files[0].absoluteString),
+                  Participant(id: "bo", name: "Bo", avatarURL: onServer)]
+    let items = people.map { person in
+        ChatItem.message(ChatMessage(id: person.id, role: .remote, text: "Hello!", isStreaming: false, senderID: person.id,
+                                     timestamp: "2026-12-20T10:00:00Z"))
+    }
+    func avatars(_ setting: String) async -> [ChatWinUIAvatar] {
+        let configuration = ChatConfiguration(dictionary: ["readOnly": true, "remoteImages": "never", "remoteAvatars": setting,
+                                                           "appearance": ["alignment": "dual", "showAvatars": true]],
+                                              logger: ConsoleChatLogger())
+        guard let view = makeView(checks, Host([]), configuration) else { return [] }
+        await checks.show(view.object, width: 420, height: 300)
+        await checks.pause(200)
+        view.transcript.show(entries: ChatWinUIPlace.entries(items, people, configuration))
+        await checks.wait("\(setting): two avatars") { view.transcript.rows.compactMap(\.bubble?.avatar).count == 2 }
+        let avatars = view.transcript.rows.compactMap(\.bubble?.avatar)
+        if setting == "automatic" {
+            await checks.wait("an avatar shows though the pictures of messages do not") { avatars.first?.showsPicture == true }
+        }
+        // Time for one that must not come.
+        await checks.pause(500)
+        await checks.render(view.object, "chat-avatars-\(setting)")
+        return avatars
+    }
+    // The one that counts as another computer's can be read: by itself it would show.
+    checks.check(FileManager.default.fileExists(atPath: files[1].path(percentEncoded: false)), "the other file is there")
+    let shown = await avatars("automatic")
+    checks.check(shown.last?.showsPicture == false, "a file on another computer is no avatar")
+    let refused = await avatars("never")
+    checks.check(refused.allSatisfy { !$0.showsPicture }, "with avatars off the initials show")
 }
 
 /// A chat between people: bubbles at both sides, with what stands around them.
