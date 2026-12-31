@@ -72,7 +72,8 @@ check("every key is there", set(initial) == {"limits", "trust", "resourceFolder"
 check("the defaults: 16 MB, 256 loads in 60 s, 16 deep, no trusted origins, web images on a click",
       initial["limits"] == {"maximumJSONSize": 16777216, "loadBudget": {"loads": 256, "seconds": 60}, "maximumNestingDepth": 16,
                             "maximumDownloadTime": 120}
-      and initial["trust"] == {"trustedOrigins": [], "remoteImages": "on-click", "remoteImagesLimit": "automatic"})
+      and initial["trust"] == {"trustedOrigins": [], "remoteImages": "on-click", "remoteImagesLimit": "automatic",
+                                 "remoteImageOrigins": []})
 check("Application(resource_folder=) is the configuration's resource folder",
       os.path.realpath(initial["resourceFolder"] or "") == os.path.realpath(folder))
 

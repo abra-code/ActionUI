@@ -58,6 +58,39 @@ final class ConfigurationTests: XCTestCase {
         XCTAssertEqual(configuration, ActionUIConfiguration())
     }
 
+    func testRemoteImageOriginsLoadAtOnceWhereOthersWaitForAClick() throws {
+        var trust = ActionUIConfiguration.Trust()
+        let known = URL(string: "https://img.example.com/a/b.png?x=1")!
+        let other = URL(string: "https://other.example.com/b.png")!
+        XCTAssertEqual(trust.remoteImages(asked: nil, for: known), .onClick, "no origin is named by default")
+        trust.remoteImageOrigins = [URL(string: "https://img.example.com")!]
+        XCTAssertEqual(trust.remoteImages(asked: nil, for: known), .automatic)
+        XCTAssertEqual(trust.remoteImages(asked: nil, for: other), .onClick)
+        XCTAssertEqual(trust.remoteImages(asked: nil, for: URL(string: "http://img.example.com/b.png")!), .onClick, "https only")
+        XCTAssertEqual(trust.remoteImages(asked: nil, for: URL(string: "https://img.example.com:8443/b.png")!), .onClick, "another port is another origin")
+        XCTAssertEqual(trust.remoteImages(asked: nil, for: URL(string: "https://img.example.com.evil.example/b.png")!), .onClick)
+        XCTAssertEqual(trust.remoteImages(asked: .never, for: known), .never, "an element's never stays")
+        trust.remoteImagesLimit = .never
+        XCTAssertEqual(trust.remoteImages(asked: nil, for: known), .never, "and so does the limit's")
+        trust.remoteImagesLimit = .onClick
+        XCTAssertEqual(trust.remoteImages(asked: .automatic, for: known), .automatic, "a limit of on-click is what the origins are for")
+        XCTAssertEqual(trust.remoteImages(asked: .automatic, for: other), .onClick)
+        trust.trustedOrigins = [URL(string: "https://ui.example.com")!]
+        XCTAssertEqual(trust.remoteImages(asked: nil, for: URL(string: "https://ui.example.com/b.png")!), .onClick, "a trusted origin for JSON is not one for images")
+
+        try ActionUIConfiguration.set(json: #"{"trust": {"remoteImageOrigins": ["https://img.example.com"]}}"#)
+        XCTAssertEqual(ActionUIConfiguration.current.trust.remoteImageOrigins, [URL(string: "https://img.example.com")!])
+        XCTAssertEqual(ActionUIConfiguration.current.trust.trustedOrigins, [], "the other list is kept")
+        let before = ActionUIConfiguration.current
+        try ActionUIConfiguration.set(json: before.json)
+        XCTAssertEqual(ActionUIConfiguration.current, before, "its own JSON sets it back unchanged")
+        for bad in [#"{"trust": {"remoteImageOrigins": "https://img.example.com"}}"#, #"{"trust": {"remoteImageOrigins": ["http://img.example.com"]}}"#,
+                    #"{"trust": {"remoteImageOrigins": ["https://img.example.com/pictures"]}}"#, #"{"trust": {"remoteImageOrigins": [1]}}"#] {
+            XCTAssertThrowsError(try ActionUIConfiguration.set(json: bad), bad)
+        }
+        XCTAssertEqual(ActionUIConfiguration.current, before, "a refused change keeps the configuration")
+    }
+
     func testRemoteImagesDefaultAndLimit() throws {
         var trust = ActionUIConfiguration.Trust()
         XCTAssertEqual(trust.remoteImages(asked: nil), .onClick, "no property: on-click")

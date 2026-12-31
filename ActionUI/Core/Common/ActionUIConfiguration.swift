@@ -19,7 +19,8 @@
    "trust": {
      "trustedOrigins": ["https://ui.example.com"],// servers whose ActionUI JSON is trusted
      "remoteImages": "on-click",                  // when web images in Markdown load, where the JSON does not say
-     "remoteImagesLimit": "automatic"             // the most a "remoteImages" property may ask for
+     "remoteImagesLimit": "automatic",            // the most a "remoteImages" property may ask for
+     "remoteImageOrigins": ["https://img.example.com"] // servers whose images load at once where others wait for a click
    },
    "resourceFolder": "/path/to/resources",        // the app's resource folder (null: none)
    "addOns": { "SomeAddOn": { ... } }             // each add-on reads its own section
@@ -27,7 +28,7 @@
 
  Each key is optional: JSON changes only the keys it names and keeps the rest of the current
  configuration (the defaults, or what was set before). A key ActionUI does not know, a value of the
- wrong type or out of range, or a trusted origin that is not an https origin refuses the whole
+ wrong type or out of range, or a trusted or image origin that is not an https origin refuses the whole
  change, which then keeps the configuration as it was: a typo must not leave half of a change
  applied.
 
@@ -50,6 +51,16 @@
  Markdown is its own sets "remoteImages" to "automatic" here, or names it in the element's
  "remoteImages" property. "remoteImagesLimit" is the most any element may ask for: with "on-click"
  an element that asks for "automatic" gets "on-click", with "never" no element fetches.
+
+ Remote image origins: an image from one of these servers loads at once where it would wait for a
+ click. They are for the host's own pictures (its server, its content delivery network) in an app
+ that holds the images of everything else. The list is separate from the trusted origins: trusting
+ a server's pictures says nothing about its ActionUI JSON, and the other way round. It does not
+ lift "never", from the limit or from an element's own property. Whoever writes the Markdown can
+ still put anything into an address on such a server, and that server sees it as soon as the text
+ is drawn, so name only servers that may learn it. Written like a trusted origin: https, a host and
+ an optional port, nothing more. The address that counts is the one in the Markdown; an image that
+ redirects elsewhere is followed as any image is.
 
  Read from any thread (images are read off the main thread), so the value is behind a lock.
 */
@@ -115,12 +126,25 @@ public struct ActionUIConfiguration: Sendable, Equatable {
         public var remoteImages: RemoteImages = .onClick
         /// The most an element's "remoteImages" property, or `remoteImages` above, can give.
         public var remoteImagesLimit: RemoteImages = .automatic
+        /// The https origins whose images load at once where others wait for a click (see the header);
+        /// empty by default.
+        public var remoteImageOrigins: [URL] = []
 
         public init() {}
 
         /// What an element does whose "remoteImages" property gave `asked` (nil: no property).
         public func remoteImages(asked: RemoteImages?) -> RemoteImages {
             (asked ?? remoteImages).stricter(remoteImagesLimit)
+        }
+
+        /// The same for the one image at `url`: "automatic" in the place of "on-click" when it comes
+        /// from one of `remoteImageOrigins`. "never" stays "never".
+        public func remoteImages(asked: RemoteImages?, for url: URL) -> RemoteImages {
+            let mode = remoteImages(asked: asked)
+            guard mode == .onClick, ActionUIConfiguration.isTrustedOrigin(url, among: remoteImageOrigins) else {
+                return mode
+            }
+            return .automatic
         }
     }
 
@@ -258,6 +282,11 @@ extension ActionUIConfiguration {
                 throw ActionUIError("trust.trustedOrigins: \(origin.absoluteString) \(problem)")
             }
         }
+        for origin in configuration.trust.remoteImageOrigins {
+            if let problem = trustedOriginProblem(origin) {
+                throw ActionUIError("trust.remoteImageOrigins: \(origin.absoluteString) \(problem)")
+            }
+        }
         if let folder = configuration.resourceFolder, folder.isEmpty {
             throw ActionUIError("resourceFolder must not be empty; null for none")
         }
@@ -274,7 +303,7 @@ extension ActionUIConfiguration {
         return nil
     }
 
-    /// Whether ActionUI JSON from `url` comes from one of `origins` (same scheme, host and port).
+    /// Whether `url` (of ActionUI JSON, or of an image) comes from one of `origins` (same scheme, host and port).
     static func isTrustedOrigin(_ url: URL, among origins: [URL]) -> Bool {
         guard url.scheme?.lowercased() == "https" else { return false }
         return origins.contains { DefaultTrustPolicy.haveSameOrigin($0, url) }
@@ -285,7 +314,7 @@ extension ActionUIConfiguration {
     private static let topKeys: Set<String> = ["limits", "trust", "resourceFolder", "addOns"]
     private static let limitKeys: Set<String> = ["maximumJSONSize", "loadBudget", "maximumNestingDepth", "maximumDownloadTime"]
     private static let budgetKeys: Set<String> = ["loads", "seconds"]
-    private static let trustKeys: Set<String> = ["trustedOrigins", "remoteImages", "remoteImagesLimit"]
+    private static let trustKeys: Set<String> = ["trustedOrigins", "remoteImages", "remoteImagesLimit", "remoteImageOrigins"]
 
     private static func apply(_ parsed: Any, to configuration: inout ActionUIConfiguration) throws {
         let top = try object(parsed, "the configuration", keys: topKeys)
@@ -314,13 +343,10 @@ extension ActionUIConfiguration {
         if let trust = top["trust"] {
             let trust = try object(trust, "trust", keys: trustKeys)
             if let origins = trust["trustedOrigins"] {
-                guard let list = origins as? [Any] else { throw ActionUIError("trust.trustedOrigins must be an array of strings") }
-                configuration.trust.trustedOrigins = try list.map { item in
-                    guard let text = item as? String, let url = URL(string: text) else {
-                        throw ActionUIError("trust.trustedOrigins must be an array of https origins, such as \"https://ui.example.com\"")
-                    }
-                    return url
-                }
+                configuration.trust.trustedOrigins = try self.origins(origins, "trust.trustedOrigins")
+            }
+            if let origins = trust["remoteImageOrigins"] {
+                configuration.trust.remoteImageOrigins = try self.origins(origins, "trust.remoteImageOrigins")
             }
             if let mode = trust["remoteImages"] {
                 configuration.trust.remoteImages = try remoteImages(mode, "trust.remoteImages")
@@ -364,6 +390,7 @@ extension ActionUIConfiguration {
                 "trustedOrigins": trust.trustedOrigins.map(\.absoluteString),
                 "remoteImages": trust.remoteImages.rawValue,
                 "remoteImagesLimit": trust.remoteImagesLimit.rawValue,
+                "remoteImageOrigins": trust.remoteImageOrigins.map(\.absoluteString),
             ] as [String: Any],
             "resourceFolder": resourceFolder.map { $0 as Any } ?? ActionUIJSONNull(),
         ]
@@ -374,6 +401,16 @@ extension ActionUIConfiguration {
         top["addOns"] = sections
         // Every value here is one ActionUIJSON writes, and the times are finite (validated).
         return (try? ActionUIJSON.string(from: top)) ?? "{}"
+    }
+
+    private static func origins(_ value: Any, _ name: String) throws -> [URL] {
+        guard let list = value as? [Any] else { throw ActionUIError("\(name) must be an array of strings") }
+        return try list.map { item in
+            guard let text = item as? String, let url = URL(string: text) else {
+                throw ActionUIError("\(name) must be an array of https origins, such as \"https://ui.example.com\"")
+            }
+            return url
+        }
     }
 
     private static func remoteImages(_ value: Any, _ name: String) throws -> Trust.RemoteImages {

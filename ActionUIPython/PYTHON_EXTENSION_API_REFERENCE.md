@@ -196,7 +196,8 @@ bool actionUISetConfigurationJSON(const char* configurationJSON);
 //               "maximumDownloadTime": 120},                  // seconds one http or https load may take (null: no limit)
 //    "trust": {"trustedOrigins": ["https://ui.example.com"],  // servers whose ActionUI JSON is trusted
 //              "remoteImages": "on-click",                    // when web images in Markdown load, where the JSON does not say
-//              "remoteImagesLimit": "automatic"},             // the most an element may ask for: "automatic", "on-click", "never"
+//              "remoteImagesLimit": "automatic",              // the most an element may ask for: "automatic", "on-click", "never"
+//              "remoteImageOrigins": []},                     // https origins whose images load at once where others wait for a click
 //    "resourceFolder": "/path/to/resources",                  // or null; actionUIAppSetResourceFolder sets it too
 //    "addOns": {"SomeAddOn": {}}}                             // a section per add-on
 // Set it before the first window loads its ActionUI JSON; it is fixed after that. False (error set,
