@@ -31,6 +31,7 @@ test("an HSplitView is a row of its panes, the first one marked with its ideal w
     assert.ok(node.classList.contains("aui-hstack") && node.classList.contains("aui-split"));
     assert.equal(node.children.length, 2, "no divider elements among the panes");
     const first = node.children[0];
+    assert.ok(node.classList.contains("aui-split-start"), "until a drag");
     assert.ok(first.classList.contains("aui-split-ideal"));
     assert.equal(first.style.getPropertyValue("--aui-split-ideal"), "200px");
     assert.ok(!node.children[1].classList.contains("aui-split-ideal"));
@@ -47,11 +48,27 @@ test("a VSplitView is a column, the first pane marked with its ideal height", ()
 test("a first pane with no ideal size is not marked", () => {
     const { node } = build({ type: "HSplitView", id: 1, children: [{ type: "Text", id: 2, properties: { text: "A" } }] });
     assert.ok(!node.children[0].classList.contains("aui-split-ideal"));
+    assert.ok(!node.classList.contains("aui-split-start"));
+});
+
+test("a split view knows its panes' minimums, for the split view it is a pane of", () => {
+    const color = (frame) => ({ type: "Color", properties: { color: "red", frame } });
+    const inner = { type: "HSplitView", children: [color({ minWidth: 300, minHeight: 20 }), color({ minWidth: 250, maxWidth: 300 })] };
+    const { node } = build({ type: "HSplitView", children: [color({ width: 40, height: 30 }), inner] });
+    assert.equal(node.children[1].style.getPropertyValue("--aui-split-min-w"), "551px", "added up, with the divider");
+    assert.equal(node.children[1].style.getPropertyValue("--aui-split-min-h"), "20px", "the largest");
+    assert.equal(node.style.getPropertyValue("--aui-split-min-w"), "592px");
+    assert.equal(node.style.getPropertyValue("--aui-split-min-h"), "30px");
+    const { node: column } = build({ type: "VSplitView", children: [inner, { ...inner, properties: { frame: { minWidth: 100 } } }] });
+    assert.equal(column.style.getPropertyValue("--aui-split-min-w"), "551px", "a frame's minimum comes before the panes'");
 });
 
 test("the gap for the divider and the ideal size apply on a desktop only", () => {
     assert.match(css, /\n\.aui-split \{ gap: 1px; \}/);
     assert.match(css, /\n:where\(\.aui-size-compact\) \.aui-split \{ gap: 0; \}/);
-    assert.match(css, /\n\.aui-split:not\(\.aui-size-compact \*\) > \.aui-split-ideal \{ flex: 0 1 var\(--aui-split-ideal\); \}/);
+    assert.match(css, /\n\.aui-split\.aui-split-start:not\(\.aui-size-compact \*\) > \.aui-split-ideal \{ flex: 0 1 var\(--aui-split-ideal\) !important; \}/);
+    for (const line of css.split("\n")) {
+        if (line.includes("aui-split-start") && line.includes(" > ")) assert.match(line, /:not\(\.aui-size-compact \*\)/, line);
+    }
     assert.match(css, /--aui-split-divider: rgba\(0, 0, 0, 0\.1\);/);
 });

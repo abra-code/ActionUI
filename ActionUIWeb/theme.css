@@ -319,7 +319,21 @@
    as iOS draws it. */
 .aui-split { gap: 1px; }
 :where(.aui-size-compact) .aui-split { gap: 0; }
-.aui-split:not(.aui-size-compact *) > .aui-split-ideal { flex: 0 1 var(--aui-split-ideal); }
+/* Until a drag (aui-split-start, only with an ideal size): the panes that grow share the space beside the first one, the
+   others keep their own size, and the first takes the space the others leave at their maximums (it grows by a factor of
+   1 against theirs). Over the shares a stack gives its views (--aui-stack-share, --aui-fill-share and the others). */
+.aui-split-start:not(.aui-size-compact *) > *, .aui-split-start:not(.aui-size-compact *) > .aui-group > * { flex-grow: 0 !important; flex-basis: auto !important; }
+.aui-hstack.aui-split-start:not(.aui-size-compact *) > :is(.aui-expands-w, .aui-fill-width, .aui-cap-width, .aui-shape, .aui-geometry-reader, [style*="max-width: min("]),
+.aui-hstack.aui-split-start:not(.aui-size-compact *) > .aui-group > :is(.aui-expands-w, .aui-fill-width, .aui-cap-width, .aui-shape, .aui-geometry-reader, [style*="max-width: min("]),
+.aui-vstack.aui-split-start:not(.aui-size-compact *) > :is(.aui-expands-h, .aui-fill-height, .aui-cap-height, .aui-shape, .aui-geometry-reader, [style*="max-height: min("]),
+.aui-vstack.aui-split-start:not(.aui-size-compact *) > .aui-group > :is(.aui-expands-h, .aui-fill-height, .aui-cap-height, .aui-shape, .aui-geometry-reader, [style*="max-height: min("]) { flex: var(--aui-view-grow, 1000000) 1 0px !important; }
+.aui-split.aui-split-start:not(.aui-size-compact *) > .aui-split-ideal { flex: 0 1 var(--aui-split-ideal) !important; }
+.aui-hstack.aui-split-start:not(.aui-size-compact *) > .aui-split-ideal:is(.aui-expands-w, .aui-fill-width, .aui-cap-width, .aui-shape, .aui-geometry-reader, [style*="max-width: min("]),
+.aui-vstack.aui-split-start:not(.aui-size-compact *) > .aui-split-ideal:is(.aui-expands-h, .aui-fill-height, .aui-cap-height, .aui-shape, .aui-geometry-reader, [style*="max-height: min("]) { flex-grow: 1 !important; }
+/* A split view in a pane keeps its own panes' minimums (SplitView.js adds them up), where the rules for a view that
+   grows set its minimum to 0. Elsewhere its minimum is its content's (auto), which keeps a Text pane whole. */
+.aui-hstack.aui-split:not(.aui-size-compact *) > .aui-split:is(.aui-expands-w, .aui-fill-width, .aui-cap-width, [style*="--aui-fill-share"], [style*="--aui-cap-basis"]) { min-width: var(--aui-split-min-w, 0px) !important; }
+.aui-vstack.aui-split:not(.aui-size-compact *) > .aui-split:is(.aui-expands-h, .aui-fill-height, .aui-cap-height) { min-height: var(--aui-split-min-h, 0px) !important; }
 /* The same in a vertical stack given no spacing where SwiftUI's default applies (a GroupBox's
    card, a DisclosureGroup's content; a VStack's own default is 0 in ActionUI). */
 .aui-vstack.aui-default-spacing { gap: 8px; }

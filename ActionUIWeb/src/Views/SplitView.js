@@ -10,7 +10,9 @@
 // The dividers are not elements: the stack rules of theme.css count the children of a stack, so a line is painted in
 // the 1 pixel gap between two panes (a background image the view places) and a press within 4 pixels of a gap drags
 // it. A drag moves space between the two panes next to the divider, each kept within its minimum and maximum; after a
-// drag every pane but the last keeps its size, and the last takes what the split view gains or loses.
+// drag the panes keep their sizes, and the last takes what the split view gains or loses, then the ones before it as
+// each reaches its minimum or maximum. Before a drag the first pane keeps its ideal size, and takes only the space the
+// others cannot, at their maximums (theme.css, aui-split-start).
 
 import { register } from "../Common/ActionUIRegistry.js";
 import { ROW_ALIGN, COLUMN_ALIGN, StackAxis } from "../Common/StackAxis.js";
@@ -19,6 +21,8 @@ import { buildFlatChildren } from "../Helpers/InsertionHelper.js";
 import { onCompactWidthChange } from "../Helpers/Modality.js";
 
 const GRAB_DISTANCE = 4;
+// How much more than the pane before it a pane grows or shrinks after a drag, so the last one takes all it can first.
+const LATER_PANE_FACTOR = 1000000;
 
 // The boxes laid out as panes: the children shown, a Group (display: contents) giving its own children, as a Group in
 // a split view does on macOS.
@@ -37,10 +41,28 @@ function panesOf(node) {
 }
 
 // A computed min or max size in pixels; anything else (none, auto, a percentage of the split view) is no limit.
+// A frame's maximum is min(<max>px, 100%) (ModifierResolver.applyFrame).
 function pixels(value, fallback) {
-    if (typeof value !== "string" || !value.endsWith("px")) return fallback;
+    if (typeof value !== "string" || !/^(min\()?[\d.]+px(, 100%\))?$/.test(value)) return fallback;
+    value = value.replace("min(", "");
     const number = parseFloat(value);
     return Number.isFinite(number) ? number : fallback;
+}
+
+// On a split view whose first pane has an ideal size, until a drag sizes its panes.
+const START_CLASS = "aui-split-start";
+
+// The smallest size of a pane along an axis, from its frame; a split view's without one is its own panes' (added up
+// with the dividers along its axis, the largest across it).
+function minimumSize(element, horizontal) {
+    const frame = element.properties?.frame;
+    const given = frame?.[horizontal ? "width" : "height"] ?? frame?.[horizontal ? "minWidth" : "minHeight"];
+    if (typeof given === "number") return Math.max(0, given);
+    if (element.type !== "HSplitView" && element.type !== "VSplitView") return 0;
+    const sizes = element.children().map((child) => minimumSize(child, horizontal));
+    return (element.type === "HSplitView") === horizontal
+        ? sizes.reduce((sum, size) => sum + size, Math.max(0, sizes.length - 1))
+        : Math.max(0, ...sizes);
 }
 
 function attachDividers(node, horizontal) {
@@ -77,6 +99,7 @@ function attachDividers(node, horizontal) {
     // class puts back: a phone lays the panes out as a stack, and a desktop starts again from the ideal size.
     const minKey = horizontal ? "minWidth" : "minHeight";
     const sized = new Map();
+    const startsAtIdeal = node.classList.contains(START_CLASS);
     node.auiSplitSizeClassChanged = () => {
         drag = null;
         for (const [pane, saved] of sized) {
@@ -84,6 +107,7 @@ function attachDividers(node, horizontal) {
             pane.style[minKey] = saved.min;
         }
         sized.clear();
+        if (startsAtIdeal) node.classList.add(START_CLASS);
         paint();
     };
     node.addEventListener("pointermove", (event) => {
@@ -97,10 +121,18 @@ function attachDividers(node, horizontal) {
             const next = sizes.slice();
             next[index] = before;
             next[index + 1] = total - before;
+            node.classList.remove(START_CLASS);
+            // The factors stay within 1e30: a browser weighs the shrinking by factor times size in single precision
+            // (at most 3.4e38), and 7 panes 480 wide at factors up to 1e36 kept every pane at its size when the
+            // window narrowed (measured in WebKit).
+            const step = Math.min(LATER_PANE_FACTOR, Math.floor(1e30 ** (1 / Math.max(1, panes.length - 1))));
             panes.forEach((pane, i) => {
                 if (!sized.has(pane)) sized.set(pane, { flex: pane.style.flex, min: pane.style[minKey] });
-                pane.style.flex = i === panes.length - 1 ? "1 1 0px" : `0 0 ${next[i]}px`;
-                if (i === panes.length - 1) pane.style[minKey] = `${limits[i].min}px`;
+                const factor = step ** i;
+                pane.style.flex = `${factor} ${factor} ${next[i]}px`;
+                // A pane with no minimum of its own (auto) keeps its content's, as on Linux: a Text is not
+                // squeezed under its words.
+                if (limits[i].given) pane.style[minKey] = `${limits[i].min}px`;
             });
             paint();
             event.preventDefault();
@@ -125,8 +157,10 @@ function attachDividers(node, horizontal) {
                 ? [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth]
                 : [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth];
             const inset = insets.reduce((sum, value) => sum + (parseFloat(value) || 0), 0);
+            const min = pixels(horizontal ? style.minWidth : style.minHeight, null);
             return {
-                min: Math.max(pixels(horizontal ? style.minWidth : style.minHeight, 0), inset),
+                min: Math.max(min ?? 0, inset),
+                given: min !== null,
                 max: pixels(horizontal ? style.maxWidth : style.maxHeight, Infinity),
             };
         });
@@ -201,7 +235,11 @@ function makeSplitView(type, horizontal) {
             if (typeof ideal === "number" && ideal > 0 && firstNode) {
                 firstNode.classList.add("aui-split-ideal");
                 firstNode.style.setProperty("--aui-split-ideal", `${ideal}px`);
+                node.classList.add(START_CLASS);
             }
+            // Its smallest size, for a split view this one is a pane of (theme.css).
+            node.style.setProperty("--aui-split-min-w", `${minimumSize(element, true)}px`);
+            node.style.setProperty("--aui-split-min-h", `${minimumSize(element, false)}px`);
             attachDividers(node, horizontal);
             watchSizeClass();
             return node;
