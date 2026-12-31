@@ -5,6 +5,12 @@
  windows (HostWindow, actionUILoadIntoHostWindow*). So a host's window and ActionUI's look the same:
  the subtitle line, the header bar with the JSON's toolbars and the primary menu, the toast
  overlay, scrolling for ActionUI JSON larger than the monitor, and the opening size.
+
+ A minimum larger than the monitor cannot be kept, so the content scrolls, along the axis that does
+ not fit only: along the other the window keeps the content's minimum. Along the axis that scrolls
+ the window can be made as small as the monitor less `desktopReserve`, not smaller: that much of the
+ minimum fits. A NavigationStack or NavigationSplitView that is too tall scrolls under its header
+ bars, which it brings itself, so the title, the menu and the close button stay in view.
 */
 
 #if canImport(FoundationEssentials)
@@ -26,6 +32,10 @@ package enum WindowAssembly {
     /// Table, a Color): SwiftUI's WindowGroup gives its content 418 points (macOS 27), so an
     /// empty List waiting for its rows does not open as a strip.
     package static let openingHeight: Int32 = 418
+    /// What the desktop's own bars may take of the monitor (GNOME's top bar 32, a dock or a taskbar),
+    /// which GTK does not tell on Wayland: the minimum size of a window whose content does not fit
+    /// the monitor leaves this much free.
+    package static let desktopReserve: Int32 = 100
 
     /// Fills `toolbar`, an AdwToolbarView already the content of `window` (so the bars have their
     /// style when measured): the subtitle line (none when nil or empty), the header bar with the
@@ -89,9 +99,36 @@ package enum WindowAssembly {
         // Toasts show over the content, below the bars.
         let toastOverlay = adw_toast_overlay_new()!
         adw_toolbar_view_set_content(OpaquePointer(toolbar), toastOverlay)
-        if minimum.width > monitor.width || Int(minimum.height) + Int(barsHeight) > Int(monitor.height) {
+        let tooWide = minimum.width > monitor.width
+        var tooTall = Int(minimum.height) + Int(barsHeight) > Int(monitor.height)
+        let leastWidth = max(monitor.width - desktopReserve, monitor.width / 2)
+        let leastHeight = max(monitor.height - desktopReserve, monitor.height / 2) - barsHeight
+        if tooTall, !tooWide, let renderTree, renderTree.showsOwnHeaderBars, let root = renderTree.root {
+            root.scrollsUnderHeaderBars = true
+            SyncScheduler.shared.flush()
+            ModifierBox.setMinimumHeight(Int(leastHeight), on: root.outerWidget)
+            // Still too tall with a fixed height, or a safe area inset beside the frame: the whole
+            // content scrolls, and nothing in it.
+            tooTall = Gtk.Widget(content).measure(GTK_ORIENTATION_VERTICAL, forSize: Int(natural.width)).minimum > Int(leastHeight)
+            if !tooTall {
+                ActionUIModel.shared.logger.log("Window \(windowUUID): the JSON's minimum height \(minimum.height) is larger than the screen; its content scrolls under the header bars", .warning)
+            } else {
+                root.scrollsUnderHeaderBars = false
+                ModifierBox.setMinimumHeight(nil, on: root.outerWidget)
+                SyncScheduler.shared.flush()
+            }
+        }
+        if tooWide || tooTall {
             ActionUIModel.shared.logger.log("Window \(windowUUID): the JSON's minimum size \(minimum.width) x \(minimum.height) is larger than the screen; it scrolls", .warning)
             let scroller = gtk_scrolled_window_new()!
+            gtk_scrolled_window_set_policy(opaque(scroller), tooWide ? GTK_POLICY_AUTOMATIC : GTK_POLICY_NEVER,
+                                           tooTall ? GTK_POLICY_AUTOMATIC : GTK_POLICY_NEVER)
+            if tooWide {
+                gtk_scrolled_window_set_min_content_width(opaque(scroller), leastWidth)
+            }
+            if tooTall {
+                gtk_scrolled_window_set_min_content_height(opaque(scroller), leastHeight)
+            }
             gtk_scrolled_window_set_child(opaque(scroller), content)
             ViewportFocus.follow(scroller)
             adw_toast_overlay_set_child(OpaquePointer(toastOverlay), scroller)

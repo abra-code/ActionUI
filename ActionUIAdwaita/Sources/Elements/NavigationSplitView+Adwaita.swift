@@ -183,12 +183,14 @@ extension NavigationSplitView: ActionUIAdwaitaRenderer {
                     child.persistentToolbar = NodeToolbar.persistent(on: child, items: ToolbarHelper.persistentToolbarItems(of: element))
                 }
             }
-            if adw_toolbar_view_get_content(OpaquePointer(column.toolbar)) != child.outerWidget {
-                ToolbarContent.set(OpaquePointer(column.toolbar), child.outerWidget)
-            }
+            // In a window too tall for the screen a column scrolls under its header bar; one with
+            // bars of its own passes it on to its screens.
+            let hasOwnBars = AdwaitaWindow.headerBarTypes.contains(child.element.type)
+            child.scrollsUnderHeaderBars = node.scrollsUnderHeaderBars && hasOwnBars
+            ToolbarContent.set(OpaquePointer(column.toolbar), child.outerWidget, scrolls: node.scrollsUnderHeaderBars && !hasOwnBars)
         }, remove: { child in
             for column in [parts.sidebar, parts.detail] + (parts.content.map { [$0] } ?? [])
-            where adw_toolbar_view_get_content(OpaquePointer(column.toolbar)) == child.outerWidget {
+            where ToolbarContent.content(of: OpaquePointer(column.toolbar)) == child.outerWidget {
                 ToolbarContent.set(OpaquePointer(column.toolbar), nil)
             }
         })
@@ -277,7 +279,7 @@ extension NavigationSplitView: ActionUIAdwaitaRenderer {
     static func detailPersistentItems(_ stack: RenderNode) -> [any ActionUIElementBase] {
         guard let split = stack.parent, split.element.type == "NavigationSplitView",
               let parts = attached(on: split.widget, key: splitViewPartsKey),
-              adw_toolbar_view_get_content(OpaquePointer(parts.detail.toolbar)) == stack.outerWidget else { return [] }
+              ToolbarContent.content(of: OpaquePointer(parts.detail.toolbar)) == stack.outerWidget else { return [] }
         return ToolbarHelper.persistentToolbarItems(of: split.element)
     }
 

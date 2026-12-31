@@ -168,6 +168,11 @@ extension NavigationStack: ActionUIAdwaitaRenderer {
         // own persistent toolbar (the outer container's first, as on Apple and Android).
         let persistent = NavigationSplitView.detailPersistentItems(node) + ToolbarHelper.persistentToolbarItems(of: element)
         node.syncChildren(children, insert: { child, index in
+            // In a window too tall for the screen a page scrolls under its header bar; one with bars
+            // of its own (a split view) passes it on to its columns.
+            let hasOwnBars = AdwaitaWindow.headerBarTypes.contains(child.element.type)
+            child.scrollsUnderHeaderBars = node.scrollsUnderHeaderBars && hasOwnBars
+            let scrolls = node.scrollsUnderHeaderBars && !hasOwnBars
             if child.persistentToolbar == nil {
                 child.persistentToolbar = NodeToolbar.persistent(on: child, items: persistent)
             }
@@ -176,12 +181,12 @@ extension NavigationStack: ActionUIAdwaitaRenderer {
                 if child.screenBar == nil {
                     child.screenBar = ScreenBar(header: state.rootHeader, toolbarView: WidgetPointer(state.rootToolbar))
                 }
-                if adw_toolbar_view_get_content(state.rootToolbar) != child.outerWidget {
-                    ToolbarContent.set(state.rootToolbar, child.outerWidget)
-                }
-            } else if state.pages[child.element.id] == nil {
+                ToolbarContent.set(state.rootToolbar, child.outerWidget, scrolls: scrolls)
+            } else if let shown = state.pages[child.element.id] {
+                ToolbarContent.set(shown.toolbar, child.outerWidget, scrolls: scrolls)
+            } else {
                 let (toolbar, header) = makePageToolbar()
-                ToolbarContent.set(OpaquePointer(toolbar), child.outerWidget)
+                ToolbarContent.set(OpaquePointer(toolbar), child.outerWidget, scrolls: scrolls)
                 let page = OwnedObject(retaining: UnsafeMutableRawPointer(adw_navigation_page_new(toolbar, "")!))
                 state.pages[child.element.id] = NavigationPage(page: page, toolbar: OpaquePointer(toolbar), header: header)
                 child.screenBar = ScreenBar(header: header, toolbarView: toolbar)

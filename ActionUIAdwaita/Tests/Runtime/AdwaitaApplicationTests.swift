@@ -1709,6 +1709,149 @@ final class AdwaitaApplicationTests: XCTestCase {
         XCTAssertTrue(withLineScrolls)
     }
 
+    private func monitorSize() -> (width: Int, height: Int) {
+        var monitor = GdkRectangle()
+        if let display = gdk_display_get_default(), let item = g_list_model_get_item(gdk_display_get_monitors(display), 0) {
+            gdk_monitor_get_geometry(OpaquePointer(item), &monitor)
+            g_object_unref(item)
+        }
+        return (Int(monitor.width), Int(monitor.height))
+    }
+
+    /// The least size of what a window shows between ActionUI's bars, its height at its least width.
+    private func leastSize(_ window: UnsafeMutablePointer<GtkWindow>) -> (width: Int, height: Int)? {
+        guard let content = content(window) else { return nil }
+        let width = Gtk.Widget(content).measure(GTK_ORIENTATION_HORIZONTAL).minimum
+        return (width, Gtk.Widget(content).measure(GTK_ORIENTATION_VERTICAL, forSize: width).minimum)
+    }
+
+    /// QuickPDF's window on a screen 800 tall could be made a few points small, both ways.
+    func testAMinimumThatDoesNotFitTheMonitorKeepsWhatFits() throws {
+        let monitor = monitorSize()
+        let reserve = Int(WindowAssembly.desktopReserve)
+        let app = AdwaitaApplication()
+        var tall: (width: Int, height: Int)?
+        var wide: (width: Int, height: Int)?
+        app.handlers.didFinishLaunching = {
+            app.presentWindow(json: Data(#"{"type": "Color", "id": 1, "properties": {"color": "red", "frame": {"minWidth": 430, "minHeight": \#(monitor.height + 80)}}}"#.utf8),
+                              windowUUID: "app-tall", title: "Tall")
+            app.presentWindow(json: Data(#"{"type": "Color", "id": 1, "properties": {"color": "red", "frame": {"minWidth": \#(monitor.width + 80), "minHeight": 330}}}"#.utf8),
+                              windowUUID: "app-big", title: "Wide")
+            tall = app.gtkWindow("app-tall").flatMap(self.leastSize)
+            wide = app.gtkWindow("app-big").flatMap(self.leastSize)
+            app.closeWindow("app-tall")
+            app.closeWindow("app-big")
+            app.terminate()
+        }
+        XCTAssertEqual(app.run(), 0)
+        XCTAssertEqual(tall?.width, 430, "the width fits: its minimum is kept")
+        XCTAssertLessThanOrEqual(tall?.height ?? 0, monitor.height - reserve)
+        XCTAssertGreaterThan(tall?.height ?? 0, monitor.height - reserve - 100, "as tall as fits, less the header bar")
+        XCTAssertEqual(wide?.height, 330, "the height fits: its minimum is kept")
+        XCTAssertEqual(wide?.width, monitor.width - reserve)
+    }
+
+    func testASplitViewTooTallForTheMonitorScrollsUnderItsHeaderBars() throws {
+        let monitor = monitorSize()
+        let reserve = Int(WindowAssembly.desktopReserve)
+        let app = AdwaitaApplication()
+        // With the minimum on the root, as QuickPDF, or only from what a column holds.
+        let framed = #""properties": {"frame": {"minWidth": 860, "minHeight": \#(monitor.height + 80)}}, "#
+        func json(_ properties: String) -> Data {
+            Data(#"{"type": "NavigationSplitView", "id": 1, \#(properties)"sidebar": {"type": "List", "id": 2}, "detail": {"type": "Color", "id": 3, "properties": {"color": "red", "frame": {"minHeight": \#(monitor.height + 60)}}}}"#.utf8)
+        }
+        var results: [String: (type: String?, least: (width: Int, height: Int)?, column: String?, columnHeight: Int32)] = [:]
+        app.handlers.didFinishLaunching = {
+            app.presentWindow(json: json(framed), windowUUID: "app-tall", title: "Framed")
+            app.presentWindow(json: json(""), windowUUID: "app-big", title: "Content")
+            _ = runAfter(milliseconds: 500) {
+                for uuid in ["app-tall", "app-big"] {
+                    if let window = app.gtkWindow(uuid), let content = self.content(window) {
+                        let scroller = self.firstScrolledWindow(content, holding: Int32(monitor.height + 60))
+                        let parent = scroller.flatMap { gtk_widget_get_ancestor($0, adw_toolbar_view_get_type()) }
+                        results[uuid] = (swiftString(G_OBJECT_TYPE_NAME_of(content)), self.leastSize(window),
+                                         parent.map { swiftString(G_OBJECT_TYPE_NAME_of($0)) } ?? nil,
+                                         scroller.map { gtk_widget_get_height($0) } ?? 0)
+                    }
+                    app.closeWindow(uuid)
+                }
+                app.terminate()
+            }
+        }
+        XCTAssertEqual(app.run(), 0)
+        XCTAssertEqual(results["app-tall"]?.least?.width, 860)
+        for uuid in ["app-tall", "app-big"] {
+            XCTAssertNotEqual(results[uuid]?.type, "GtkScrolledWindow", "\(uuid): the header bars do not scroll")
+            XCTAssertEqual(results[uuid]?.least?.height, monitor.height - reserve, uuid)
+            XCTAssertEqual(results[uuid]?.column, "AdwToolbarView", "\(uuid): the detail scrolls in its column")
+            XCTAssertGreaterThan(results[uuid]?.columnHeight ?? 0, 0, uuid)
+            XCTAssertLessThan(results[uuid]?.columnHeight ?? .max, Int32(monitor.height), "\(uuid): the column ends on the screen")
+        }
+    }
+
+    func testANavigationStackTooTallForTheMonitorScrollsUnderItsHeaderBar() throws {
+        let monitor = monitorSize()
+        let app = AdwaitaApplication()
+        var type: String?
+        var least: (width: Int, height: Int)?
+        var fixedType: String?
+        var scrollers: [String: Int] = [:]
+        let page = #""content": {"type": "Color", "id": 2, "properties": {"color": "red", "frame": {"minHeight": \#(monitor.height + 60)}}}"#
+        app.handlers.didFinishLaunching = {
+            app.presentWindow(json: Data(#"{"type": "NavigationStack", "id": 1, \#(page)}"#.utf8), windowUUID: "app-tall", title: "Stack")
+            // A fixed height is not replaced: the whole content scrolls, as other JSON.
+            app.presentWindow(json: Data(#"{"type": "NavigationStack", "id": 1, "properties": {"frame": {"height": \#(monitor.height + 90)}}, \#(page)}"#.utf8),
+                              windowUUID: "app-big", title: "Fixed")
+            if let window = app.gtkWindow("app-tall") {
+                type = self.content(window).flatMap { swiftString(G_OBJECT_TYPE_NAME_of($0)) }
+                least = self.leastSize(window)
+            }
+            fixedType = app.gtkWindow("app-big").flatMap(self.content).flatMap { swiftString(G_OBJECT_TYPE_NAME_of($0)) }
+            // A stack holding a split view: the split view's columns scroll, not the stack's page.
+            app.presentWindow(json: Data(#"{"type": "NavigationStack", "id": 1, "content": {"type": "NavigationSplitView", "id": 3, "sidebar": {"type": "Text", "id": 4, "properties": {"text": "Side"}}, "detail": {"type": "Color", "id": 2, "properties": {"color": "red", "frame": {"minHeight": \#(monitor.height + 60)}}}}}"#.utf8),
+                              windowUUID: "app-w1", title: "Nested")
+            for uuid in ["app-tall", "app-big", "app-w1"] {
+                scrollers[uuid] = app.gtkWindow(uuid).flatMap(self.content).map(self.scrolledWindows)
+                app.closeWindow(uuid)
+            }
+            app.terminate()
+        }
+        XCTAssertEqual(app.run(), 0)
+        XCTAssertNotEqual(type, "GtkScrolledWindow")
+        XCTAssertEqual(least?.height, monitor.height - Int(WindowAssembly.desktopReserve))
+        XCTAssertEqual(fixedType, "GtkScrolledWindow")
+        XCTAssertEqual(scrollers["app-tall"], 1, "the page")
+        XCTAssertEqual(scrollers["app-big"], 1, "the whole content, nothing in it")
+        XCTAssertEqual(scrollers["app-w1"], 2, "the split view's two columns, not the page around them")
+    }
+
+    /// How many scrolled windows are in `widget`, without those of the menus in the header bars.
+    private func scrolledWindows(_ widget: WidgetPointer) -> Int {
+        let type = swiftString(G_OBJECT_TYPE_NAME_of(widget)) ?? ""
+        guard !type.hasPrefix("GtkPopover") else { return 0 }
+        var count = type == "GtkScrolledWindow" ? 1 : 0
+        var child = gtk_widget_get_first_child(widget)
+        while let current = child {
+            count += scrolledWindows(current)
+            child = gtk_widget_get_next_sibling(current)
+        }
+        return count
+    }
+
+    /// The first scrolled window in `widget` whose content needs at least `height`.
+    private func firstScrolledWindow(_ widget: WidgetPointer, holding height: Int32) -> WidgetPointer? {
+        if swiftString(G_OBJECT_TYPE_NAME_of(widget)) == "GtkScrolledWindow", let child = gtk_scrolled_window_get_child(OpaquePointer(widget)),
+           Gtk.Widget(child).measure(GTK_ORIENTATION_VERTICAL).natural >= Int(height) {
+            return widget
+        }
+        var child = gtk_widget_get_first_child(widget)
+        while let current = child {
+            if let found = firstScrolledWindow(current, holding: height) { return found }
+            child = gtk_widget_get_next_sibling(current)
+        }
+        return nil
+    }
+
     func testAMinimumTooLargeToAddUpScrolls() throws {
         let app = AdwaitaApplication()
         var scrolls = false

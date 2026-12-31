@@ -36,6 +36,32 @@ final class ToolbarContentTests: XCTestCase {
         XCTAssertEqual(gtk_widget_get_overflow(second.widget), GTK_OVERFLOW_VISIBLE)
     }
 
+    func testContentThatScrollsKeepsItsPlaceBetweenTheBars() throws {
+        let toolbar = OwnedObject(retaining: UnsafeMutableRawPointer(adw_toolbar_view_new()!))
+        let view = OpaquePointer(toolbar.pointer)
+        let first = OwnedObject(retaining: UnsafeMutableRawPointer(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)!))
+        gtk_widget_set_size_request(first.widget, 120, 5000)
+        ToolbarContent.set(view, first.widget)
+        XCTAssertEqual(Gtk.Widget(toolbar.widget).measure(GTK_ORIENTATION_VERTICAL).minimum, 5000)
+        ToolbarContent.set(view, first.widget, scrolls: true)
+        XCTAssertEqual(ToolbarContent.content(of: view), first.widget, "the content given, not the scrolled window")
+        XCTAssertNotEqual(adw_toolbar_view_get_content(view), first.widget)
+        XCTAssertLessThan(Gtk.Widget(toolbar.widget).measure(GTK_ORIENTATION_VERTICAL).minimum, 200)
+        XCTAssertEqual(Gtk.Widget(toolbar.widget).measure(GTK_ORIENTATION_HORIZONTAL).minimum, 120, "it does not scroll sideways")
+        // Set again it stays in the same scrolled window, where it may be scrolled.
+        let scroller = adw_toolbar_view_get_content(view)
+        ToolbarContent.set(view, first.widget, scrolls: true)
+        XCTAssertEqual(adw_toolbar_view_get_content(view), scroller)
+        ToolbarContent.set(view, first.widget)
+        XCTAssertEqual(adw_toolbar_view_get_content(view), first.widget)
+        XCTAssertEqual(gtk_widget_get_overflow(first.widget), GTK_OVERFLOW_HIDDEN)
+        ToolbarContent.set(view, first.widget, scrolls: true)
+        ToolbarContent.set(view, nil)
+        XCTAssertNil(ToolbarContent.content(of: view))
+        XCTAssertNil(gtk_widget_get_parent(first.widget))
+        XCTAssertEqual(gtk_widget_get_overflow(first.widget), GTK_OVERFLOW_VISIBLE)
+    }
+
     /// A window's content needs no clip of its own: it lies in a toast overlay (WindowAssembly),
     /// which libadwaita clips.
     func testAWindowsToastOverlayClipsAlready() throws {

@@ -59,6 +59,9 @@ import CAdwaita
 final class BoxLayout {
     var padding = (horizontal: PaddingAxis(), vertical: PaddingAxis())
     var frame = (horizontal: FrameAxis.none, vertical: FrameAxis.none)
+    /// The minimum height that takes the place of the frame's, for a window's root taller than the
+    /// screen (ModifierBox.setMinimumHeight); nil: the frame's own.
+    var minimumHeight: Int?
     var alignment = (horizontal: StackSolver.Alignment.center, vertical: StackSolver.Alignment.center)
     /// Offset, then rotation in degrees around the center, then scale around `scaleAnchor`.
     var offset = (x: 0.0, y: 0.0)
@@ -278,7 +281,8 @@ enum ModifierBox {
             gtk_widget_queue_allocate(box)
         }
         let padding = paddingAxes(modifiers.padding)
-        let frame = frameAxes(modifiers.frame)
+        var frame = frameAxes(modifiers.frame)
+        frame.vertical = vertical(frame.vertical, minimum: layout.minimumHeight)
         let alignment = alignmentAxes(modifiers.frame?.alignment)
         let anchor = unitPoint(modifiers.scale?.anchor ?? .center)
         let layoutChanged = layout.padding != padding || layout.frame != frame || layout.alignment != alignment
@@ -301,6 +305,22 @@ enum ModifierBox {
         } else {
             gtk_widget_queue_allocate(box)
         }
+    }
+
+    /// Gives `box`, the box of a window's root, `height` as its minimum height in place of its
+    /// frame's, now and in later updates. A fixed height stays. With nil the frame's own comes back
+    /// in the node's next sync.
+    static func setMinimumHeight(_ height: Int?, on box: WidgetPointer) {
+        guard let layout = attached(on: box, key: boxLayoutKey), layout.minimumHeight != height else { return }
+        layout.minimumHeight = height
+        guard let height else { return }
+        layout.frame.vertical = vertical(layout.frame.vertical, minimum: height)
+        gtk_widget_queue_resize(box)
+    }
+
+    private static func vertical(_ frame: FrameAxis, minimum: Int?) -> FrameAxis {
+        guard let minimum, frame.fixed == nil else { return frame }
+        return .flexible(minimum: minimum, ideal: frame.ideal, maximum: frame.maximum)
     }
 
     private static func finite(_ value: Double?, _ fallback: Double) -> Double {
