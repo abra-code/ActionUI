@@ -33,8 +33,8 @@ test("the back buttons keep the touch target on every size", () => {
 
 test("the corner radius and the table cells grow only at the regular size", () => {
     assert.ok(css.includes("@media (pointer: coarse) {\n    :where(.aui-size-regular) { --aui-control-radius: 10px; }\n}"));
-    const table = coarseBlock(".aui-table tbody td { padding: 11px 12px; }");
-    assert.match(table, /:where\(\.aui-size-regular\) \{\n {8}\.aui-table thead th,\n {8}\.aui-table tbody td \{ padding: 11px 12px; \}\n {4}\}\n {4}\.aui-table-scroll \{ -webkit-overflow-scrolling: touch; \}/);
+    const table = coarseBlock(".aui-table tbody td { padding-block: 11px; }");
+    assert.match(table, /:where\(\.aui-size-regular\) \{\n {8}\.aui-table-scroll \{ --aui-table-cell-padding: 12px; \}\n {8}\.aui-table thead th,\n {8}\.aui-table tbody td \{ padding-block: 11px; \}\n {4}\}\n {4}\.aui-table-scroll \{ -webkit-overflow-scrolling: touch; \}/);
 });
 
 test("the field font and the tap highlight stay on every size", () => {

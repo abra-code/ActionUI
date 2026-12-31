@@ -2687,6 +2687,8 @@
    analog of SwiftUI.Table's own scroll view. The <table> itself is sized to the sum
    of its column widths by Table.js, so it can exceed the wrapper. */
 .aui-table-scroll {
+    /* Beside a cell's content, at each side: Table.js adds it to the columns' widths. */
+    --aui-table-cell-padding: 10px;
     width: 100%;
     overflow: auto;
     border: 1px solid var(--aui-control-border);
@@ -2711,7 +2713,7 @@
     text-align: start;
     font-weight: 600;
     color: var(--aui-color-secondary);
-    padding: 5px 10px;
+    padding: 5px var(--aui-table-cell-padding);
     border-bottom: 1px solid var(--aui-control-border);
     background: color-mix(in srgb, var(--aui-control-border) 22%, var(--aui-control-background));
     overflow: hidden;
@@ -2753,7 +2755,7 @@
    selection of the headers/cells. */
 .aui-table-scroll.aui-table-resizing { cursor: col-resize; user-select: none; }
 .aui-table tbody td {
-    padding: 5px 10px;
+    padding: 5px var(--aui-table-cell-padding);
     border-bottom: 1px solid var(--aui-control-border);
 }
 .aui-table tbody tr:last-child td { border-bottom: none; }
@@ -2778,8 +2780,9 @@
    resizer (Part 1), so this is the remaining touch comfort. */
 @media (pointer: coarse) {
     :where(.aui-size-regular) {
+        .aui-table-scroll { --aui-table-cell-padding: 12px; }
         .aui-table thead th,
-        .aui-table tbody td { padding: 11px 12px; }
+        .aui-table tbody td { padding-block: 11px; }
     }
     .aui-table-scroll { -webkit-overflow-scrolling: touch; }
 }

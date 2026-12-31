@@ -39,8 +39,10 @@
 //   columnTypes      Per-column { viewType, actionContext, actionID,
 //                    dataInterpretation, style, disabledColumn }; padded to
 //                    columns with Text.
-//   widths / minWidths  [Int] ideal / minimum column widths; the widest-ideal
-//                    column auto-sizes to fill the frame (macOS), the rest take
+//   widths / minWidths  [Int] ideal / minimum column widths, the room for a cell's
+//                    content: the cell's padding comes on top (macOS). The
+//                    widest-ideal column (each of them, when several have it)
+//                    auto-sizes to fill the frame (macOS), the rest take
 //                    their ideal. Every column is user-resizable by dragging its
 //                    header border (down to the resolved minimum); the table is
 //                    wrapped in a scroller, so resizing past the frame (or adding
@@ -198,8 +200,8 @@ register("Table", {
         table.className = "aui-table";
         scroll.appendChild(table);
 
-        // Column sizing. The widest-ideal column auto-sizes to fill the frame width
-        // (matching macOS SwiftUI.Table); the others take their ideal width. Every
+        // Column sizing. The widest-ideal columns auto-size to fill the frame width,
+        // in equal shares (matching macOS SwiftUI.Table); the others take their ideal width. Every
         // column is user-resizable by dragging its right-edge header handle.
         // `.aui-table` is `table-layout: fixed`, so the <col> widths are authoritative
         // and a drag is honored exactly.
@@ -207,7 +209,7 @@ register("Table", {
         // Widths are JS-managed (colWidths) rather than left to CSS so we can have BOTH
         // an auto-filling widest column AND a resize that pushes the table past the
         // frame (CSS alone gives one or the other: a width:100% table absorbs into its
-        // auto column and never overflows). A ResizeObserver re-fills the widest column
+        // auto column and never overflows). A ResizeObserver re-fills the widest columns
         // when the frame changes; a drag sets the dragged column's width and the
         // wrapper scrolls once the total exceeds the frame. Dragging during a frame
         // that has room does not shrink other columns (the divider tracks the cursor) -
@@ -217,15 +219,14 @@ register("Table", {
         // (the Table.swift default). The floor a drag cannot cross.
         const resolvedMins = columns.map((_, i) =>
             (minWidths && Number.isInteger(minWidths[i])) ? minWidths[i] : Math.min(idealWidths[i], 10));
-        // The widest-ideal column flexes (auto-fills the frame); first wins a tie.
+        // The widest-ideal columns flex (auto-fill the frame), all of them on a tie.
         const maxIdeal = idealWidths.length ? Math.max(...idealWidths) : 0;
-        const flexIndex = idealWidths.indexOf(maxIdeal);
-        // Live width per column. Starts at the ideal (floored at the resolved minimum);
-        // relayout() widens the flex column to fill once the frame is measured.
+        const flexIndexes = new Set(columns.map((_, i) => i).filter((i) => idealWidths[i] === maxIdeal));
+        // Live width per column, the room for a cell's content. Starts at the ideal (floored at the
+        // resolved minimum); relayout() widens the flex columns to fill once the frame is measured.
+        // A flex column the user drags leaves flexIndexes: it keeps that manual width and stops
+        // auto-filling (the host took control of it).
         const colWidths = idealWidths.map((w, i) => Math.max(w, resolvedMins[i]));
-        // Set true when the user drags the flex column itself: it then keeps that manual
-        // width and stops auto-filling (the host took control of the widest column).
-        let flexPinned = false;
 
         const colEls = [];
         const colgroup = document.createElement("colgroup");
@@ -239,23 +240,31 @@ register("Table", {
 
         // Push the live widths to the <col>s and size the table to their sum, so the
         // table is exactly as wide as its columns - the wrapper scrolls when that sum
-        // exceeds the frame.
+        // exceeds the frame. A <col>'s width holds the cell's padding too (theme.css,
+        // --aui-table-cell-padding at each side), so it is added.
         const applyWidths = () => {
             let sum = 0;
-            colWidths.forEach((w, i) => { colEls[i].style.width = `${w}px`; sum += w; });
-            table.style.width = `${sum}px`;
+            colWidths.forEach((w, i) => { colEls[i].style.width = `calc(${w}px + 2 * var(--aui-table-cell-padding))`; sum += w; });
+            table.style.width = `calc(${sum}px + ${2 * columns.length} * var(--aui-table-cell-padding))`;
         };
 
-        // Re-fill the flex (widest) column so the table fills the frame width. `shrink`
-        // lets it shrink back toward its ideal (used on a frame resize); without it the
+        // Re-fill the flex (widest) columns so the table fills the frame width. `shrink`
+        // lets them shrink back toward their ideal (used on a frame resize); without it a
         // flex column only grows to fill freed space (used on drag release), so
         // widening another column scrolls rather than silently shrinking the widest.
+        // Short of room they give up what the padding of all columns takes, down to their
+        // minimum, so a table as wide as its ideal widths shows without scrolling.
         const relayout = ({ shrink } = {}) => {
             const avail = scroll.clientWidth;
-            if (flexIndex >= 0 && !flexPinned && avail > 0) {
-                const othersSum = colWidths.reduce((s, w, i) => (i === flexIndex ? s : s + w), 0);
-                const fill = Math.max(idealWidths[flexIndex], resolvedMins[flexIndex], avail - othersSum);
-                colWidths[flexIndex] = shrink ? fill : Math.max(colWidths[flexIndex], fill);
+            if (flexIndexes.size > 0 && avail > 0) {
+                const padding = 2 * columns.length * (parseFloat(getComputedStyle(scroll).getPropertyValue("--aui-table-cell-padding")) || 0);
+                const least = (i) => Math.max(idealWidths[i] - padding / flexIndexes.size, resolvedMins[i]);
+                const taken = colWidths.reduce((s, w, i) => s + (flexIndexes.has(i) ? least(i) : w), padding);
+                const share = Math.max(0, avail - taken) / flexIndexes.size;
+                for (const i of flexIndexes) {
+                    const fill = least(i) + share;
+                    colWidths[i] = shrink ? fill : Math.max(colWidths[i], fill);
+                }
             }
             applyWidths();
         };
@@ -271,7 +280,7 @@ register("Table", {
             event.stopPropagation?.(); // a header drag, never a row selection
             const startX = event.clientX;
             const startWidth = colWidths[colIndex];
-            if (colIndex === flexIndex) flexPinned = true;
+            flexIndexes.delete(colIndex);
             handle.setPointerCapture?.(event.pointerId);
             scroll.classList.add("aui-table-resizing");
             const onMove = (moveEvent) => {
@@ -283,7 +292,7 @@ register("Table", {
                 scroll.classList.remove("aui-table-resizing");
                 handle.removeEventListener("pointermove", onMove);
                 handle.removeEventListener("pointerup", onUp);
-                relayout(); // grow the widest column to fill any freed space
+                relayout(); // grow the widest columns to fill any freed space
             };
             handle.addEventListener("pointermove", onMove);
             handle.addEventListener("pointerup", onUp);
@@ -497,7 +506,7 @@ register("Table", {
 
         applyWidths(); // seed the <col> widths before the frame is measured
         applyRows([]);
-        // Keep the widest column filling the frame as the frame / window resizes
+        // Keep the widest columns filling the frame as the frame / window resizes
         // (also performs the first fill once the wrapper has a measured width).
         if (typeof ResizeObserver !== "undefined") {
             const observer = new ResizeObserver(() => relayout({ shrink: true }));
