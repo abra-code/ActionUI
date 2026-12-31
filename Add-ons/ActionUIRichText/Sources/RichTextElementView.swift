@@ -27,6 +27,8 @@ struct RichTextElementView: View {
     let theme: RichTextTheme
     let behavior: RichTextWidthBehavior
     let remoteImages: RichTextRemoteImages
+    /// The host's pass for the images of the servers it named ("remoteImageOrigins").
+    let remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)?
     let showsFindBar: Bool
     let logger: any ActionUILogger
 
@@ -44,7 +46,7 @@ struct RichTextElementView: View {
         let document = cache.view(markdown: markdown, baseURL: baseURL, theme: theme, model: model) { path in
             ActionUIModel.shared.readsLocalFile(path, windowUUID: windowUUID, viewID: viewID, model: model)
         }.widthBehavior(behavior)
-            .remoteImages(remoteImages).scrollsToCurrentMatch().find(find)
+            .remoteImages(remoteImages).remoteImageRule(remoteImageRule).scrollsToCurrentMatch().find(find)
         Group {
             if showsFindBar {
                 document.richTextFindBar(find)

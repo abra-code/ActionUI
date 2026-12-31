@@ -118,6 +118,7 @@ struct RichTextView: ActionUIWinUIElement {
         // Before the text, which a change builds again.
         state.view.setInert(node.isDisabled || node.isHidden)
         // Before the text: a rebuild starts its images with the policy (RichTextView+RemoteImages.swift).
+        state.view.setRemoteImageRule(remoteImageRule(properties["remoteImages"]), key: remoteImageRuleKey(properties["remoteImages"]))
         state.view.setRemoteImages(effectiveRemoteImagesPolicy(properties["remoteImages"]))
         state.show(markdown: markdown, baseURL: baseURL, theme: theme(properties), node: node)
         // Before the search: a term shows the bar when it is on.

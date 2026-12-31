@@ -27,6 +27,8 @@ final class RichTextElementState {
     let find = RichTextGtkFindController()
     /// The column holding the view, and the bar above it once "showFindBar" has been on.
     let column: UnsafeMutablePointer<GtkBox>
+    /// What the view's rule for single remote images answers (RichTextView.remoteImageRuleKey).
+    var remoteImageRuleKey = ""
     private(set) var bar: RichTextGtkFindBar?
     /// The GBinding that shows the bar while it is open; nil while "showFindBar" is off.
     private var barVisibility: OpaquePointer?
@@ -163,6 +165,11 @@ struct RichTextView: ActionUIAdwaitaElement {
         let properties = node.properties
 
         // Before the document, so its images load (or wait) as asked.
+        let ruleKey = remoteImageRuleKey(properties["remoteImages"])
+        if state.remoteImageRuleKey != ruleKey {
+            state.remoteImageRuleKey = ruleKey
+            state.view.remoteImageRule = remoteImageRule(properties["remoteImages"])
+        }
         let remoteImages = effectiveRemoteImagesPolicy(properties["remoteImages"])
         if state.view.remoteImages != remoteImages {
             state.view.remoteImages = remoteImages

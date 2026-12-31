@@ -124,6 +124,8 @@ public final class RichTextWinUIView {
     /// the cache does for an image from the web.
     private var clickedFiles: Set<URL> = []
     private var remoteImages: RichTextRemoteImages = .automatic
+    private var remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)?
+    private var remoteImageRuleKey = ""
     /// Whether the block shows the document and the theme below: not before the first show.
     private var isShown = false
     private var document = RichTextDocument(blocks: [])
@@ -259,9 +261,19 @@ public final class RichTextWinUIView {
             return answers.contains(.onClick) && !clickedFiles.contains(url) ? .onClick : .automatic
         }
         if RichTextURLPolicy.isRemoteImage(url) {
-            return remoteImages
+            return remoteImageRule?(url) ?? remoteImages
         }
         return RichTextURLPolicy.isLocalImage(url) ? localImages?(url) ?? .automatic : .automatic
+    }
+
+    /// The host's answer for single remote images, in the place of setRemoteImages; nil from it leaves an image to that.
+    /// It is not asked about a file on another computer, which keeps the stricter of the two other rules. `key` names
+    /// what the rule answers: a call with the key of the last one changes nothing.
+    public func setRemoteImageRule(_ rule: (@MainActor (URL) -> RichTextRemoteImages?)?, key: String) {
+        guard key != remoteImageRuleKey else { return }
+        remoteImageRuleKey = key
+        remoteImageRule = rule
+        startImages()
     }
 
     /// When the text's remote images may load; a change starts the ones it now allows (a held image loads at

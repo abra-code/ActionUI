@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		05A1D1B4CE9FC0D8570F7FDD /* RichText+WinUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE149C29EB469DE9BB8BD854 /* RichText+WinUI.swift */; };
 		09B732D7FFE47DD185C23421 /* RichText+LocalImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316F00791D942E270A540838 /* RichText+LocalImages.swift */; };
 		80F42316541F182C18CA2850 /* RichText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A2FCD06DEC796CA193404F1 /* RichText.swift */; };
 		A434AC149260B9689AD1BBC2 /* RichTextElementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7D91E44A0F7D110FCEBCDD /* RichTextElementView.swift */; };
@@ -20,6 +21,7 @@
 		316F00791D942E270A540838 /* RichText+LocalImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RichText+LocalImages.swift"; sourceTree = "<group>"; };
 		580ECEDB5D8A66B534C29427 /* ActionUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ActionUI; path = ../..; sourceTree = SOURCE_ROOT; };
 		9A2FCD06DEC796CA193404F1 /* RichText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichText.swift; sourceTree = "<group>"; };
+		AE149C29EB469DE9BB8BD854 /* RichText+WinUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RichText+WinUI.swift"; sourceTree = "<group>"; };
 		B1EC528B5119925660A13768 /* RichText+Adwaita.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RichText+Adwaita.swift"; sourceTree = "<group>"; };
 		BB1756E677B4E980A14D4AAD /* RichTextView+RemoteImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RichTextView+RemoteImages.swift"; sourceTree = "<group>"; };
 		CA7D91E44A0F7D110FCEBCDD /* RichTextElementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichTextElementView.swift; sourceTree = "<group>"; };
@@ -51,6 +53,7 @@
 				9A2FCD06DEC796CA193404F1 /* RichText.swift */,
 				B1EC528B5119925660A13768 /* RichText+Adwaita.swift */,
 				316F00791D942E270A540838 /* RichText+LocalImages.swift */,
+				AE149C29EB469DE9BB8BD854 /* RichText+WinUI.swift */,
 				CA7D91E44A0F7D110FCEBCDD /* RichTextElementView.swift */,
 				BB1756E677B4E980A14D4AAD /* RichTextView+RemoteImages.swift */,
 			);
@@ -149,6 +152,7 @@
 				D8BB15CF0E6979DD9BE3F105 /* ActionUIRichText.swift in Sources */,
 				BA42B7BDF34263CCB1145921 /* RichText+Adwaita.swift in Sources */,
 				09B732D7FFE47DD185C23421 /* RichText+LocalImages.swift in Sources */,
+				05A1D1B4CE9FC0D8570F7FDD /* RichText+WinUI.swift in Sources */,
 				80F42316541F182C18CA2850 /* RichText.swift in Sources */,
 				A434AC149260B9689AD1BBC2 /* RichTextElementView.swift in Sources */,
 				ED692EB9AC02BEF055B20073 /* RichTextView+RemoteImages.swift in Sources */,
@@ -160,11 +164,11 @@
 /* Begin PBXTargetDependency section */
 		0C8229032A0B55EEB0141715 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_CD2B53DD-AEE1-46F5-92B8-4BDA6FBC9364" /* RichText */;
+			productRef = "TEMP_554E2048-96C9-402B-A8C0-D72FBC8EDDB1" /* RichText */;
 		};
 		1EDCBABBBC5349DDB7AA069B /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_81F14E5F-B949-4BD0-97CF-C3EEA59F456A" /* ActionUI */;
+			productRef = "TEMP_66A69796-6BFD-44F0-9617-06C447978B42" /* ActionUI */;
 		};
 /* End PBXTargetDependency section */
 
@@ -356,20 +360,20 @@
 			repositoryURL = "https://github.com/abra-code/RichText";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.7.1;
+				minimumVersion = 0.7.6;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		"TEMP_81F14E5F-B949-4BD0-97CF-C3EEA59F456A" /* ActionUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = ActionUI;
-		};
-		"TEMP_CD2B53DD-AEE1-46F5-92B8-4BDA6FBC9364" /* RichText */ = {
+		"TEMP_554E2048-96C9-402B-A8C0-D72FBC8EDDB1" /* RichText */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 82D5AD5577F299DFA07821BE /* XCRemoteSwiftPackageReference "RichText" */;
 			productName = RichText;
+		};
+		"TEMP_66A69796-6BFD-44F0-9617-06C447978B42" /* ActionUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ActionUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

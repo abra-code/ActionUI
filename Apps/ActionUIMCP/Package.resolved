@@ -1,5 +1,5 @@
 {
-  "originHash" : "827389fd89ec4d4cd50227d353456e5f9c43040a2dcc6cb8f69ac87b9ee68a4c",
+  "originHash" : "3d1c04904bc4cb58b513a1c1d2c4c9eb0bc6ceebbdb2b9fe2b2a418d7be046a1",
   "pins" : [
     {
       "identity" : "asyncimagecache",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/RichText",
       "state" : {
-        "revision" : "247045c0b89607f471b56117294304de0f91c869",
-        "version" : "0.7.1"
+        "revision" : "3d0bc7e413ddcb6584ad711f75fdd8f825f4bf31",
+        "version" : "0.7.6"
       }
     }
   ],

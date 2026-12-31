@@ -31,6 +31,8 @@ JSON schema and usage documentation for `RichText` (ActionUIRichText add-on).
                                              //           the reader clicks it. "never": not fetched. data: images
                                              //           always show. Use "on-click" or "never" for Markdown a model
                                              //           or an agent wrote: an image URL can carry data out.
+                                             //           With "on-click", an image from a server the host named in its
+                                             //           configuration (trust.remoteImageOrigins) loads at once.
                                              //           On the web the default is still "automatic"; Android does not
                                              //           read the property and fetches at once.
      "baseURL": "/path/to/README.md"         // Optional: where the Markdown lives, so relative image paths

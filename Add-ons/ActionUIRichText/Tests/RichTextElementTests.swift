@@ -27,6 +27,26 @@ final class RichTextRemoteImagesTests: XCTestCase {
         XCTAssertEqual(RichTextView.effectiveRemoteImagesPolicy("automatik", trust: trust), .onClick, "a misspelling still fails closed")
     }
 
+    @MainActor
+    func testTheHostsImageOriginsLoadAtOnceWhereTheElementHoldsImages() {
+        let known = URL(string: "https://img.example.com/a.png?q=1")!
+        let other = URL(string: "https://other.example.com/a.png")!
+        var trust = ActionUIConfiguration.Trust()
+        XCTAssertNil(RichTextView.remoteImageRule(nil, trust: trust), "no origin is named: nothing to ask")
+        trust.remoteImageOrigins = [URL(string: "https://img.example.com")!]
+        let rule = RichTextView.remoteImageRule(nil, trust: trust)
+        XCTAssertEqual(rule?(known), .automatic)
+        XCTAssertNil(rule?(other) ?? nil, "another server is left to the element's mode")
+        XCTAssertEqual(RichTextView.remoteImageRule("on-click", trust: trust)?(known), .automatic)
+        XCTAssertEqual(RichTextView.remoteImageRule("automatik", trust: trust)?(known), .automatic, "a misspelling is on-click, which the origins pass")
+        XCTAssertNil(RichTextView.remoteImageRule("never", trust: trust), "an element's never stays")
+        XCTAssertNil(RichTextView.remoteImageRule("automatic", trust: trust), "nothing to pass where all load")
+        trust.remoteImagesLimit = .never
+        XCTAssertNil(RichTextView.remoteImageRule(nil, trust: trust), "the limit's never stays")
+        trust.remoteImagesLimit = .onClick
+        XCTAssertEqual(RichTextView.remoteImageRule("automatic", trust: trust)?(known), .automatic)
+    }
+
     func testTheHostsLimitHoldsForEveryElement() {
         var trust = ActionUIConfiguration.Trust()
         trust.remoteImagesLimit = .onClick
