@@ -33,6 +33,15 @@ class WebViewTrustTest {
     }
 
     @Test
+    fun `content providers are read only for a content address that trusted content gave`() {
+        assertTrue(WebViewTrust.readsContentProviders("content://com.example.files/page.html", JSONContentOrigin.HOST))
+        assertTrue(WebViewTrust.readsContentProviders(" CONTENT://com.example.files/page.html", JSONContentOrigin.HOST))
+        assertFalse(WebViewTrust.readsContentProviders("https://example.com/", JSONContentOrigin.HOST))
+        assertFalse(WebViewTrust.readsContentProviders("file:///android_asset/index.html", JSONContentOrigin.HOST))
+        assertFalse(WebViewTrust.readsContentProviders("content://com.example.files/page.html", remote))
+    }
+
+    @Test
     fun `less-trusted content shows only web addresses, the host's anything`() {
         assertTrue(WebViewTrust.showsAddress("https://example.com/", remote, logger))
         assertFalse(WebViewTrust.showsAddress("file:///sdcard/Download/a.html", remote, logger))

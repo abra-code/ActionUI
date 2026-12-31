@@ -26,8 +26,12 @@
    (webViewPersistentData; less-trusted content by default) gets a view of its own ephemeral network
    session, and content it does not let run its user scripts (webViewUserScripts) runs none, as on
    Apple.
+ - No page saves a file, the app's own content's neither, as on Apple: WebKitGTK alone saves a response
+   it cannot show, or one sent as an attachment, into the user's Downloads folder without asking, also
+   for a frame and without a click, and removes a file of that name already there (measured with
+   WebKitGTK 2.52).
  - The pages of less-trusted content: navigations go where the trust policy allows (another app
-   only for a navigation the user started), nothing is downloaded, permission requests are denied,
+   only for a navigation the user started), permission requests are denied,
    and, as on Apple, they get no fullscreen, print, sign-in or script dialogs (guardLessTrustedPages).
  - The one file that an add-on's element shows (showContent) can come from anywhere, so its view reaches no network, and a
    page is shown at an address of its own that has the files of its folder and no others (Runtime/ShownFolder.swift). It
@@ -112,12 +116,12 @@ extension WebView: ActionUIAdwaitaRenderer {
 
     /// What the pages of less-trusted content (or content of unknown origin) may do, decided at each
     /// event by the node's content then, as on Apple and Android; trusted content keeps WebKitGTK's
-    /// own handling:
+    /// own handling, downloads aside: no page saves a file (a response the view cannot show is not
+    /// downloaded, and a download the page starts is canceled), as Apple's WebView saves none.
+    /// For less-trusted content:
     /// - a navigation, the page's or a frame's or to a new window, goes where WebViewTrust.navigation
     ///   allows; WebKitGTK does not say whether a frame navigates, so another app is opened only for
     ///   a navigation the user started (a page can add frames without end, but cannot click);
-    /// - a response the view cannot show is not downloaded, and a download the page starts is
-    ///   canceled;
     /// - a permission request (camera, microphone, location, notifications) is denied;
     /// - as on Apple, which has none of them for any page: no fullscreen (the Fullscreen API is off
     ///   for content less trusted when the view is made, and a request is refused whenever made), no
@@ -154,6 +158,13 @@ extension WebView: ActionUIAdwaitaRenderer {
                 }
                 return true
             }
+            // Whatever the trust: WebKitGTK would save it into the user's Downloads folder unasked.
+            if type == WebKitLibrary.response {
+                guard webKit.showsResponse(decision) == 0 else { return false }
+                logger.log("WebView not downloading \(webKit.address(ofRequest: webKit.responseRequest(decision))): a WebView saves no files", .warning)
+                webKit.ignoreDecision(decision)
+                return true
+            }
             if isTrusted(node) { return false }
             switch type {
             case WebKitLibrary.navigationAction, WebKitLibrary.newWindowAction:
@@ -177,11 +188,6 @@ extension WebView: ActionUIAdwaitaRenderer {
                 case .refuse:
                     webKit.ignoreDecision(decision)
                 }
-                return true
-            case WebKitLibrary.response:
-                guard webKit.showsResponse(decision) == 0 else { return false }
-                logger.log("WebView not downloading \(webKit.address(ofRequest: webKit.responseRequest(decision))): the trust policy allows less-trusted content no downloads", .warning)
-                webKit.ignoreDecision(decision)
                 return true
             default:
                 return false
@@ -222,17 +228,17 @@ extension WebView: ActionUIAdwaitaRenderer {
             webKit.cancelAuthentication(OpaquePointer(pointer))
             return true
         }
-        // A download can also start without a response decision (a link's download attribute). The
+        // A download can also start without a response decision (a link's download attribute, a response
+        // sent as an attachment), so each one of this view is canceled, whatever the trust. The
         // session (the app's shared one, or the view's private one) is kept until the view goes, so
         // the handler can always be removed from it.
         guard let session = webKit.networkSession(view) else { return }
         let sessionPointer = UnsafeMutableRawPointer(session)
         g_object_ref(sessionPointer)
-        let handler = connectObjectSignal(sessionPointer, "download-started") { [weak node] pointer in
+        let handler = connectObjectSignal(sessionPointer, "download-started") { pointer in
             let download = OpaquePointer(pointer)
             guard webKit.downloadView(download) == view else { return }
-            if isTrusted(node) { return }
-            logger.log("WebView not downloading \(webKit.address(ofRequest: webKit.downloadRequest(download))): the trust policy allows less-trusted content no downloads", .warning)
+            logger.log("WebView not downloading \(webKit.address(ofRequest: webKit.downloadRequest(download))): a WebView saves no files", .warning)
             webKit.cancelDownload(download)
         }
         connectSignal(UnsafeMutableRawPointer(view), "destroy", .instanceOnly) {

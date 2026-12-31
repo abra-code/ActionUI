@@ -217,6 +217,36 @@ final class WebViewRendererTests: XCTestCase {
         XCTAssertTrue(refused("WebView not downloading"), "\(logger.messages.suffix(5))")
     }
 
+    /// WebKitGTK alone saves these into the user's Downloads folder without asking.
+    func testATrustedPageDownloadsNothingEither() throws {
+        try requireWebKit()
+        let logger = CapturingLogger()
+        let savedLogger = ActionUIModel.shared.logger
+        ActionUIModel.shared.logger = logger
+        defer { ActionUIModel.shared.logger = savedLogger }
+        func refused(_ text: String) -> Bool {
+            AdwaitaTestHost.runMainLoop(until: { logger.messages.contains { $0.contains(text) } }, timeoutMilliseconds: 10_000)
+        }
+
+        // A response the view cannot show.
+        _ = try render(#""html": "<title>File</title><script>setTimeout(() => location.href = 'data:application/octet-stream;base64,YWJj', 0)</script>""#)
+        XCTAssertTrue(refused("WebView not downloading data:application/octet-stream"), "\(logger.messages.suffix(5))")
+
+        // A link with the download attribute, which starts a download with no response to decide: the
+        // name is one no other test or user has, so a file left in Downloads would be this test's.
+        windows = []
+        ActionUIModel.shared.windowModels[windowUUID] = nil
+        logger.messages = []
+        let name = "actionui-test-\(UUID().uuidString).txt"
+        _ = try render(#""html": "<title>Link</title><a id='a' download='\#(name)' href='data:text/plain,abc'>save</a><script>setTimeout(() => document.getElementById('a').click(), 0)</script>""#)
+        XCTAssertTrue(refused("WebView not downloading data:text/plain"), "\(logger.messages.suffix(5))")
+        _ = AdwaitaTestHost.runMainLoop(until: { false }, timeoutMilliseconds: 500)
+        for folder in ["Downloads", ""] {
+            let saved = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(folder).appendingPathComponent(name)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: saved.path), "saved \(saved.path)")
+        }
+    }
+
     func testALessTrustedPageGetsNoScriptDialogsPrintDialogOrFullscreen() throws {
         try requireWebKit()
         let logger = CapturingLogger()

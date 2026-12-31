@@ -36,6 +36,14 @@ internal object WebViewTrust {
         return false
     }
 
+    /**
+     * Whether the WebView may read content providers while it shows [url]: only for a content: address
+     * that trusted content gave itself (its url property or a value the host set), never for a web page,
+     * whose links, frames and redirects would reach other apps' shared data with it.
+     */
+    fun readsContentProviders(url: String, origin: JSONContentOrigin): Boolean =
+        origin.trust == JSONContentOrigin.Trust.TRUSTED && url.trim().startsWith("content:", ignoreCase = true)
+
     /** Whether the WebView of content of [origin] may show inline html; a refusal is logged. */
     fun showsHTML(origin: JSONContentOrigin, logger: ActionUILogger): Boolean {
         if (ActionUIModel.allows(ActionUICapability.WebView(null), origin)) return true

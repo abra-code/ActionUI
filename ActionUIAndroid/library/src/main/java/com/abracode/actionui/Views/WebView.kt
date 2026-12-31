@@ -166,12 +166,18 @@ object WebView : ActionUIViewConstruction {
                     settings.builtInZoomControls = config.magnificationGestures
                     settings.displayZoomControls = false
                     if (lessTrusted) {
-                        // Its page reads no local files or content providers (content:, as other
-                        // apps share their data), whatever it links to; Android allows content
-                        // access by default. Trusted content keeps the defaults.
+                        // Its page reads no local files, whatever it links to. Trusted content
+                        // keeps Android's default (off, the app's own assets and resources aside).
                         settings.allowFileAccess = false
-                        settings.allowContentAccess = false
                     }
+                    // No page reads content providers (content:, as other apps share their data)
+                    // through a link, a frame or a redirect; Android allows that by default. It is
+                    // on only while the view shows a content: address that trusted content gave
+                    // itself (below, and LOAD_URL), and off again once the page goes elsewhere
+                    // (endContentAccess). #goBack and #goForward do not turn it on again: the
+                    // history also holds the addresses a page went to by itself. The host sets
+                    // the address as the value to show it again.
+                    settings.allowContentAccess = false
 
                     // Content the trust policy does not let run its user scripts runs none
                     // (asked once per view). Script sources resolve once per view instance
@@ -193,8 +199,12 @@ object WebView : ActionUIViewConstruction {
                         // Less-trusted content's page goes only where the trust policy allows
                         // (WebViewTrust.navigation); trusted content's goes anywhere, as before.
                         override fun shouldOverrideUrlLoading(view: AndroidWebView, request: WebResourceRequest): Boolean {
-                            if (!lessTrusted) return false
                             val url = request.url.toString()
+                            if (!lessTrusted) {
+                                // Before the page loads: a content: page's link to the web.
+                                if (request.isForMainFrame) endContentAccess(view, url, origin)
+                                return false
+                            }
                             return when (WebViewTrust.navigation(url, request.isForMainFrame, origin, logger)) {
                                 WebViewTrust.Navigation.LOAD -> false
                                 WebViewTrust.Navigation.REFUSE -> true
@@ -212,6 +222,9 @@ object WebView : ActionUIViewConstruction {
                         }
 
                         override fun onPageStarted(view: AndroidWebView, url: String?, favicon: Bitmap?) {
+                            // The ways to a page that shouldOverrideUrlLoading is not asked about
+                            // (a form's POST, the page's own history.back()).
+                            endContentAccess(view, url, origin)
                             viewModel?.states?.set("isLoading", true)
                             startScripts.forEach { view.evaluateJavascript(it, null) }
                             fireNavigationAction(config, element, dispatch)
@@ -256,6 +269,7 @@ object WebView : ActionUIViewConstruction {
                     when {
                         !startURL.isNullOrEmpty() ->
                             if (WebViewTrust.showsAddress(startURL, origin, logger)) {
+                                settings.allowContentAccess = WebViewTrust.readsContentProviders(startURL, origin)
                                 loadUrl(startURL)
                             } else {
                                 loadDataWithBaseURL(null, WebViewTrust.blockedPage(startURL), "text/html", "utf-8", null)
@@ -288,6 +302,7 @@ object WebView : ActionUIViewConstruction {
             when (parseWebViewCommand(command)) {
                 WebViewCommand.GO_BACK ->
                     if (view.canGoBack()) {
+                        endContentAccessForHistory(view, -1, origin)
                         view.goBack()
                     } else {
                         logger.log("WebView goBack: no back item available", LoggerLevel.warning)
@@ -296,6 +311,7 @@ object WebView : ActionUIViewConstruction {
 
                 WebViewCommand.GO_FORWARD ->
                     if (view.canGoForward()) {
+                        endContentAccessForHistory(view, 1, origin)
                         view.goForward()
                     } else {
                         logger.log("WebView goForward: no forward item available", LoggerLevel.warning)
@@ -320,6 +336,7 @@ object WebView : ActionUIViewConstruction {
                     } else if (URLUtil.isValidUrl(command)) {
                         // The value is reported back by doUpdateVisitedHistory
                         // when the navigation lands.
+                        view.settings.allowContentAccess = WebViewTrust.readsContentProviders(command, origin)
                         view.loadUrl(command)
                     } else {
                         logger.log(
@@ -330,6 +347,25 @@ object WebView : ActionUIViewConstruction {
                     }
             }
         }
+    }
+
+    /**
+     * Ends the access to content providers when the page goes from a content: address to [url], any
+     * other. It never starts it: a page's own way to a content: address gives no access.
+     */
+    private fun endContentAccess(view: AndroidWebView, url: String?, origin: JSONContentOrigin) {
+        if (!WebViewTrust.readsContentProviders(url.orEmpty(), origin)) view.settings.allowContentAccess = false
+    }
+
+    /**
+     * Ends the access to content providers before the host goes to the history entry [step] from the
+     * current one, unless that entry is a content: address too.
+     */
+    private fun endContentAccessForHistory(view: AndroidWebView, step: Int, origin: JSONContentOrigin) {
+        val history = view.copyBackForwardList()
+        val index = history.currentIndex + step
+        val url = if (index in 0 until history.size) history.getItemAtIndex(index).url else null
+        endContentAccess(view, url, origin)
     }
 
     /** Pushes a navigated-to URL into the model and fires `valueChangeActionID`. */
