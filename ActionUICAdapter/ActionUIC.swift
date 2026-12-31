@@ -1610,6 +1610,86 @@ public func actionUISetTrustPolicy(_ trust: ActionUITrustCallback?, _ allows: Ac
     }
 }
 
+// MARK: - WebView Downloads
+
+/// The download handler of actionUISetWebViewDownloadHandler: each download is passed to the host's
+/// callback with a request number, and waits for actionUIAnswerWebViewDownload with that number.
+/// @unchecked Sendable: two C function pointers set once, and state used on the main thread only.
+private final class CWebViewDownloadHandler: ActionUIWebViewDownloadHandler, @unchecked Sendable {
+    private let decideCallback: ActionUIWebViewDownloadCallback
+    private let endedCallback: ActionUIWebViewDownloadEndedCallback?
+    @MainActor private var waiting: [UInt64: @MainActor (ActionUIWebViewDownloadDecision) -> Void] = [:]
+    /// Request numbers are never reused, across handlers too, so an answer meant for a handler that
+    /// was replaced cannot reach a download of the new one.
+    @MainActor private static var lastRequestID: UInt64 = 0
+
+    init(decide: ActionUIWebViewDownloadCallback, ended: ActionUIWebViewDownloadEndedCallback?) {
+        decideCallback = decide
+        endedCallback = ended
+    }
+
+    private func json(_ download: ActionUIWebViewDownload) -> String? {
+        valueToJSON([
+            "url": download.address,
+            "suggestedFilename": download.suggestedFilename,
+            "mimeType": download.mimeType.map { $0 as Any } ?? ActionUIJSONNull(),
+            "expectedLength": download.expectedLength.map { $0 as Any } ?? ActionUIJSONNull(),
+            "windowUUID": download.windowUUID,
+            "viewID": download.viewID,
+            "trust": download.isTrusted ? "trusted" : "lessTrusted",
+        ] as [String: Any])
+    }
+
+    @MainActor func webViewDownload(_ download: ActionUIWebViewDownload,
+                                    decide: @escaping @MainActor (ActionUIWebViewDownloadDecision) -> Void) {
+        // A download that cannot be described to the host is not saved.
+        guard let json = json(download) else { return decide(.cancel) }
+        Self.lastRequestID += 1
+        let requestID = Self.lastRequestID
+        waiting[requestID] = decide
+        json.withCString { decideCallback($0, requestID) }
+    }
+
+    @MainActor func webViewDownloadEnded(_ download: ActionUIWebViewDownload, path: String, error: String?) {
+        guard let endedCallback, let json = json(download) else { return }
+        json.withCString { cJSON in
+            path.withCString { cPath in
+                withOptionalCString(error) { cError in endedCallback(cJSON, cPath, cError) }
+            }
+        }
+    }
+
+    /// Passes the host's answer to the download waiting under `requestID`; false when none is.
+    @MainActor func answer(_ requestID: UInt64, _ decision: ActionUIWebViewDownloadDecision) -> Bool {
+        guard let decide = waiting.removeValue(forKey: requestID) else { return false }
+        decide(decision)
+        return true
+    }
+}
+
+/// Sets the host's WebView download handler (see ActionUIC.h): decide NULL removes it.
+@c
+public func actionUISetWebViewDownloadHandler(_ decide: ActionUIWebViewDownloadCallback?,
+                                              _ ended: ActionUIWebViewDownloadEndedCallback?) {
+    runOnMainActorSync {
+        ActionUIModel.shared.webViewDownloadHandler = decide.map { CWebViewDownloadHandler(decide: $0, ended: ended) }
+    }
+}
+
+/// Answers one download callback (see ActionUIC.h): a path to save at, or NULL to save nothing.
+@c
+public func actionUIAnswerWebViewDownload(_ requestID: UInt64, _ destinationPath: UnsafePointer<CChar>?) -> Bool {
+    clearError()
+    let decision: ActionUIWebViewDownloadDecision = destinationPath.map { .save(toPath: String(cString: $0)) } ?? .cancel
+    let answered = runOnMainActorSync {
+        (ActionUIModel.shared.webViewDownloadHandler as? CWebViewDownloadHandler)?.answer(requestID, decision) ?? false
+    }
+    if !answered {
+        setError("No WebView download is waiting for an answer under request \(requestID)")
+    }
+    return answered
+}
+
 // MARK: - Configuration
 
 /// Changes the keys `configurationJSON` names in ActionUI's configuration (ActionUIConfiguration; see

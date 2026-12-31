@@ -44,6 +44,7 @@ final class WebKitLibrary {
     typealias FlagOf = @convention(c) (OpaquePointer?) -> gboolean
     typealias TextOf = @convention(c) (OpaquePointer?) -> UnsafePointer<CChar>?
     typealias ViewOf = @convention(c) (OpaquePointer?) -> WidgetPointer?
+    typealias LengthOf = @convention(c) (OpaquePointer?) -> guint64
     typealias NewProxy = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<UnsafePointer<CChar>?>?) -> OpaquePointer?
     typealias SetProxy = @convention(c) (OpaquePointer?, UInt32, OpaquePointer?) -> Void
     typealias RequestHandler = @convention(c) (OpaquePointer?, gpointer?) -> Void
@@ -144,6 +145,15 @@ final class WebKitLibrary {
     let downloadView: ViewOf
     let downloadRequest: ObjectOf
     let cancelDownload: Release
+    /// webkit_policy_decision_download, webkit_download_set_destination (a path), webkit_download_get_response
+    /// (owned by the download; none before the server answers), webkit_uri_response_get_uri, _get_mime_type
+    /// (both owned by the response), _get_content_length (0 when the server gave none)
+    let downloadDecision: Release
+    let setDownloadDestination: SetText
+    let downloadResponse: ObjectOf
+    let responseURI: TextOf
+    let responseMimeType: TextOf
+    let responseLength: LengthOf
     /// webkit_script_dialog_get_dialog_type, webkit_script_dialog_confirm_set_confirmed,
     /// webkit_authentication_request_cancel, webkit_settings_set_enable_fullscreen
     let dialogType: DialogType
@@ -211,6 +221,12 @@ final class WebKitLibrary {
               let downloadView = function("webkit_download_get_web_view", as: ViewOf.self),
               let downloadRequest = function("webkit_download_get_request", as: ObjectOf.self),
               let cancelDownload = function("webkit_download_cancel", as: Release.self),
+              let downloadDecision = function("webkit_policy_decision_download", as: Release.self),
+              let setDownloadDestination = function("webkit_download_set_destination", as: SetText.self),
+              let downloadResponse = function("webkit_download_get_response", as: ObjectOf.self),
+              let responseURI = function("webkit_uri_response_get_uri", as: TextOf.self),
+              let responseMimeType = function("webkit_uri_response_get_mime_type", as: TextOf.self),
+              let responseLength = function("webkit_uri_response_get_content_length", as: LengthOf.self),
               let dialogType = function("webkit_script_dialog_get_dialog_type", as: DialogType.self),
               let setConfirmed = function("webkit_script_dialog_confirm_set_confirmed", as: SetFlag.self),
               let cancelAuthentication = function("webkit_authentication_request_cancel", as: Release.self),
@@ -265,6 +281,12 @@ final class WebKitLibrary {
         self.downloadView = downloadView
         self.downloadRequest = downloadRequest
         self.cancelDownload = cancelDownload
+        self.downloadDecision = downloadDecision
+        self.setDownloadDestination = setDownloadDestination
+        self.downloadResponse = downloadResponse
+        self.responseURI = responseURI
+        self.responseMimeType = responseMimeType
+        self.responseLength = responseLength
         self.dialogType = dialogType
         self.setConfirmed = setConfirmed
         self.cancelAuthentication = cancelAuthentication

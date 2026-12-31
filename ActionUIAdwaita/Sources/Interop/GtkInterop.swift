@@ -354,6 +354,27 @@ func connectObjectBooleanSignal(_ instance: UnsafeMutableRawPointer, _ signal: S
     connectBox(instance, signal, unsafeBitCast(objectBooleanTrampoline, to: GCallback.self), run as ObjectBooleanRun)
 }
 
+private typealias TextBooleanRun = @MainActor (String?) -> Bool
+
+/// For signals whose handler takes (instance, text, user data) and returns a gboolean, such as a
+/// WebKit download's "decide-destination". The handler runs also when the text is NULL: a signal
+/// left unhandled falls to its default handler.
+private let textBooleanTrampoline: @convention(c) (gpointer?, UnsafePointer<CChar>?, gpointer?) -> gboolean = { _, text, data in
+    guard let data else { return 0 }
+    let box: CallbackBox<TextBooleanRun> = callbackBox(data)
+    let string = text.map { String(cString: $0) }
+    return MainActor.assumeIsolated { box.run(string) } ? 1 : 0
+}
+
+/// Connects `run` to a signal whose handler takes one text argument and returns a gboolean
+/// (instance, text, user data); `run` returns whether it handled the signal. Returns GLib's
+/// handler id (0 if the signal does not exist).
+@MainActor @discardableResult
+func connectTextBooleanSignal(_ instance: UnsafeMutableRawPointer, _ signal: String,
+                              _ run: @escaping @MainActor (String?) -> Bool) -> gulong {
+    connectBox(instance, signal, unsafeBitCast(textBooleanTrampoline, to: GCallback.self), run as TextBooleanRun)
+}
+
 private typealias PolicyRun = @MainActor (UnsafeMutableRawPointer, UInt32) -> Bool
 
 /// For a WebKit web view's "decide-policy": (view, decision, decision type, user data), returning

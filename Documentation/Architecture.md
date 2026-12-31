@@ -254,3 +254,4 @@ The Windows renderer targets **Windows 11** (x64 and Arm64) and needs the **Wind
 - **ActionUIVerifier** — Validate JSON files before deployment
 - **ActionUISwiftTestApp** — Test app with examples of all supported view types
 - **ActionUIViewer** on Linux and Windows - Opens a JSON file in a window; `--dark` for the dark style, `--screenshot out.png` to save the window as an image and quit (drawn by the window itself, so no screen capture is needed)
+- The viewer shows a local file as an app shows its own content, with full abilities: the ActionUI JSON can load web pages and run their scripts, show local files it names and open links. Open only files you trust, as with any program you run. An AI agent should render with the MCP server's `screenshot` tool where it can, and run the viewer only on ActionUI JSON it wrote or was asked to show.

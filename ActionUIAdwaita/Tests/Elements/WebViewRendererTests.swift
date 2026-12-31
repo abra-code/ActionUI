@@ -247,6 +247,143 @@ final class WebViewRendererTests: XCTestCase {
         }
     }
 
+    /// Answers each download with a path in `folder`, or cancels when it has none.
+    private final class DownloadHandler: ActionUIWebViewDownloadHandler {
+        var folder: String?
+        var asked: [ActionUIWebViewDownload] = []
+        var ended: [(path: String, error: String?)] = []
+        /// When set, the answer is kept here for the test to give later.
+        var keepsAnswer = false
+        var kept: (@MainActor (ActionUIWebViewDownloadDecision) -> Void)?
+
+        func webViewDownload(_ download: ActionUIWebViewDownload,
+                             decide: @escaping @MainActor (ActionUIWebViewDownloadDecision) -> Void) {
+            asked.append(download)
+            if keepsAnswer {
+                kept = decide
+                return
+            }
+            decide(folder.map { .save(toPath: $0 + "/" + download.suggestedFilename) } ?? .cancel)
+        }
+
+        func webViewDownloadEnded(_ download: ActionUIWebViewDownload, path: String, error: String?) {
+            ended.append((path, error))
+        }
+    }
+
+    func testWithAHandlerAPageDownloadIsSavedWhereItSays() throws {
+        try requireWebKit()
+        let folder = NSTemporaryDirectory() + "actionui-webview-download-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let handler = DownloadHandler()
+        handler.folder = folder
+        ActionUIModel.shared.webViewDownloadHandler = handler
+        defer { ActionUIModel.shared.webViewDownloadHandler = nil }
+        func wait(_ done: @escaping () -> Bool) -> Bool {
+            AdwaitaTestHost.runMainLoop(until: done, timeoutMilliseconds: 10_000)
+        }
+
+        // A link with the download attribute: no response decision, the download just starts.
+        let name = "actionui-test-\(UUID().uuidString).txt"
+        _ = try render(#""html": "<title>Link</title><a id='a' download='\#(name)' href='data:text/plain,abc'>save</a><script>setTimeout(() => document.getElementById('a').click(), 0)</script>""#)
+        XCTAssertTrue(wait { !handler.ended.isEmpty }, "the download should end")
+        XCTAssertEqual(handler.asked.count, 1)
+        XCTAssertEqual(handler.asked.first?.suggestedFilename, name)
+        XCTAssertEqual(handler.asked.first?.address, "data:text/plain")
+        XCTAssertEqual(handler.asked.first?.isTrusted, true, "the host's own content")
+        XCTAssertNil(handler.ended.first?.error)
+        XCTAssertEqual(handler.ended.first?.path, folder + "/" + name)
+        XCTAssertEqual(try String(contentsOfFile: folder + "/" + name, encoding: .utf8), "abc")
+        let inDownloads = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").appendingPathComponent(name)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: inDownloads.path), "and nowhere else")
+
+        // A server's response the view cannot show becomes a download, and is asked about too.
+        let server = try TestImageServer(png: [])
+        defer { server.stop() }
+        servedBigSize = 3
+        windows = []
+        ActionUIModel.shared.windowModels[windowUUID] = nil
+        handler.asked = []
+        handler.ended = []
+        _ = try render(#""html": "<title>File</title><script>setTimeout(() => location.href = '\#(server.base)/big.bin', 0)</script>""#)
+        XCTAssertTrue(wait { !handler.ended.isEmpty }, "the second download should end")
+        XCTAssertEqual(handler.asked.first?.address, server.base + "/big.bin")
+        XCTAssertEqual(handler.asked.first?.suggestedFilename, "big.bin")
+        XCTAssertEqual(handler.asked.first?.expectedLength, 3)
+        XCTAssertNil(handler.ended.first?.error)
+        XCTAssertEqual(handler.ended.first?.path, folder + "/big.bin")
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: folder + "/big.bin")), Data([0, 0, 0]))
+    }
+
+    func testAnAnswerGivenLaterStillSavesTheFile() throws {
+        try requireWebKit()
+        let folder = NSTemporaryDirectory() + "actionui-webview-download-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let handler = DownloadHandler()
+        handler.keepsAnswer = true
+        ActionUIModel.shared.webViewDownloadHandler = handler
+        defer { ActionUIModel.shared.webViewDownloadHandler = nil }
+        let name = "actionui-test-\(UUID().uuidString).txt"
+        _ = try render(#""html": "<title>Link</title><a id='a' download='\#(name)' href='data:text/plain,abc'>save</a><script>setTimeout(() => document.getElementById('a').click(), 0)</script>""#)
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { handler.kept != nil }, timeoutMilliseconds: 10_000), "the handler should be asked")
+        // The signal's handler has returned; the download waits for its path.
+        _ = AdwaitaTestHost.runMainLoop(until: { false }, timeoutMilliseconds: 300)
+        XCTAssertTrue(handler.ended.isEmpty)
+        handler.kept?(.save(toPath: folder + "/" + name))
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { !handler.ended.isEmpty }, timeoutMilliseconds: 10_000), "the download should end")
+        XCTAssertNil(handler.ended.first?.error)
+        XCTAssertEqual(try String(contentsOfFile: folder + "/" + name, encoding: .utf8), "abc")
+        let inDownloads = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").appendingPathComponent(name)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: inDownloads.path), "and nowhere else")
+    }
+
+    /// A response turned into a download starts as one a moment later: a view closed in between must
+    /// not leave it to WebKitGTK, which would save it into the user's Downloads folder.
+    func testAViewClosedBeforeItsDownloadStartsSavesNothing() throws {
+        try requireWebKit()
+        let logger = CapturingLogger()
+        let savedLogger = ActionUIModel.shared.logger
+        ActionUIModel.shared.logger = logger
+        defer { ActionUIModel.shared.logger = savedLogger }
+        let handler = DownloadHandler()
+        ActionUIModel.shared.webViewDownloadHandler = handler
+        defer { ActionUIModel.shared.webViewDownloadHandler = nil }
+        let server = try TestImageServer(png: [])
+        defer { server.stop() }
+        servedBigSize = 3
+        let saved = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").appendingPathComponent("big.bin")
+        try XCTSkipIf(FileManager.default.fileExists(atPath: saved.path), "a big.bin is in Downloads already")
+        _ = try render(#""html": "<title>File</title><script>setTimeout(() => location.href = '\#(server.base)/big.bin', 0)</script>""#)
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { logger.messages.contains { $0.contains("downloading it, the host says where") } },
+                                                  timeoutMilliseconds: 10_000), "the response should become a download")
+        windows = []
+        ActionUIModel.shared.windowModels[windowUUID] = nil
+        _ = AdwaitaTestHost.runMainLoop(until: { false }, timeoutMilliseconds: 2_000)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: saved.path), "saved \(saved.path)")
+        XCTAssertTrue(handler.ended.isEmpty)
+    }
+
+    func testAHandlersCancelSavesNothingAndALessTrustedPageIsReportedAsSuch() throws {
+        try requireWebKit()
+        let handler = DownloadHandler()
+        ActionUIModel.shared.webViewDownloadHandler = handler
+        defer { ActionUIModel.shared.webViewDownloadHandler = nil }
+        let remote = JSONContentOrigin(source: .remote(URL(string: "https://example.com/v.json")!), trust: .lessTrusted, parentID: nil)
+        let name = "actionui-test-\(UUID().uuidString).txt"
+        _ = try render(#""html": "<title>Link</title><a id='a' download='\#(name)' href='data:text/plain,abc'>save</a><script>setTimeout(() => document.getElementById('a').click(), 0)</script>""#,
+                       origin: remote)
+        XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { !handler.asked.isEmpty }, timeoutMilliseconds: 10_000), "the handler should be asked")
+        _ = AdwaitaTestHost.runMainLoop(until: { false }, timeoutMilliseconds: 500)
+        XCTAssertEqual(handler.asked.first?.isTrusted, false)
+        XCTAssertTrue(handler.ended.isEmpty, "a canceled download has no end to report")
+        for folder in ["Downloads", ""] {
+            let saved = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(folder).appendingPathComponent(name)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: saved.path), "saved \(saved.path)")
+        }
+    }
+
     func testALessTrustedPageGetsNoScriptDialogsPrintDialogOrFullscreen() throws {
         try requireWebKit()
         let logger = CapturingLogger()

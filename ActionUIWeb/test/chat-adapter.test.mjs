@@ -124,7 +124,7 @@ test("pictures follow the host's configuration: its default, its limit, its imag
     }
 });
 
-test("a picture message of a named server loads at once under automatic too; avatars follow only a limit of never", async () => {
+test("a picture message follows the setting as a picture in text does; avatars follow only a limit of never", async () => {
     const { resetConfigurationForTesting } = await import("../src/Common/Configuration.js");
     const held = async (properties, url) => {
         const one = chat(properties);
@@ -141,10 +141,10 @@ test("a picture message of a named server loads at once under automatic too; ava
     };
     try {
         resetConfigurationForTesting({ trust: { remoteImageOrigins: ["https://img.example.com"] } });
-        for (const remoteImages of [undefined, "automatic"]) {
-            assert.equal(await held(remoteImages ? { remoteImages } : {}, "https://img.example.com/b.png"), 0);
-            assert.equal(await held(remoteImages ? { remoteImages } : {}, "https://example.com/c.png"), 1);
-        }
+        assert.equal(await held({}, "https://img.example.com/b.png"), 0, "on-click by default: the named server's loads");
+        assert.equal(await held({}, "https://example.com/c.png"), 1, "and another server's waits");
+        assert.equal(await held({ remoteImages: "automatic" }, "https://img.example.com/b.png"), 0);
+        assert.equal(await held({ remoteImages: "automatic" }, "https://example.com/c.png"), 0, "automatic: none waits");
         assert.equal(await held({ remoteImages: "never" }, "https://img.example.com/b.png"), 1);
         assert.equal(await avatars({ remoteImages: "never" }), 1);
         resetConfigurationForTesting({ trust: { remoteImagesLimit: "never" } });

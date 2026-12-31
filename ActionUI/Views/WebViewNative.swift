@@ -247,7 +247,7 @@ extension WKWebViewRepresentable {
     /// KVO is used for all observable values (url, title, loading, progress, back/forward) so the
     /// behaviour matches WebViewContent's onChange-driven SwiftUI backing.
     @MainActor
-    final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
         let model: ViewModel
         let props: WebView.Props
         let element: any ActionUIElementBase
@@ -262,6 +262,17 @@ extension WKWebViewRepresentable {
         private var lastTrackedURL: String = ""
         private weak var webView: WKWebView?
         private var observations: [NSKeyValueObservation] = []
+
+        /// A download the host gave a path, kept until it ends (WebKit does not keep it for us).
+        /// It keeps the coordinator too, which is the download's (weakly held) delegate: the view
+        /// can go away first, and the host is still told how the download ended.
+        private struct Saving {
+            let coordinator: Coordinator
+            let download: WKDownload
+            let request: ActionUIWebViewDownload
+            let path: String
+        }
+        private var saving: [ObjectIdentifier: Saving] = [:]
 
         init(model: ViewModel, props: WebView.Props, element: any ActionUIElementBase, windowUUID: String, logger: any ActionUILogger) {
             self.model = model
@@ -315,18 +326,28 @@ extension WKWebViewRepresentable {
             webView = nil
         }
 
-        // MARK: Navigation (less-trusted content only)
+        // MARK: Navigation (less-trusted content, and downloads)
+
+        /// The origin of this WebView's content.
+        private var origin: JSONContentOrigin? { ActionUIModel.shared.origin(windowUUID: windowUUID, viewID: trustID) }
+
+        private var isLessTrusted: Bool { origin?.trust != .trusted }
+
+        /// Whether the host has said where WebViews save files. Without it WebKit is never asked
+        /// to download, so a file the page offers is not saved.
+        private var savesFiles: Bool { ActionUIModel.shared.webViewDownloadHandler != nil }
 
         /// Less-trusted content (or content of unknown origin): its page's navigations are decided
         /// here. Without a navigation delegate WebKit hands an address it cannot load to another
         /// app, which would let the page open any app's own scheme. Trusted content keeps WebKit's
-        /// default handling, so it has no delegate. Asked again on each update: a LoadableView that
-        /// loads other JSON can keep this WKWebView for an element of the same id whose
+        /// default handling, so it has no delegate, unless the host has set a download handler:
+        /// only a delegate can turn a navigation into a download, and it then decides trusted
+        /// navigations the way WebKit does by itself. Asked again on each update: a LoadableView
+        /// that loads other JSON can keep this WKWebView for an element of the same id whose
         /// origin differs.
         func updateNavigationDelegate() {
             guard let webView else { return }
-            let lessTrusted = ActionUIModel.shared.origin(windowUUID: windowUUID, viewID: trustID)?.trust != .trusted
-            if lessTrusted {
+            if isLessTrusted || savesFiles {
                 if webView.navigationDelegate !== self { webView.navigationDelegate = self }
             } else if webView.navigationDelegate === self {
                 webView.navigationDelegate = nil
@@ -336,20 +357,93 @@ extension WKWebViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
             guard let url = navigationAction.request.url else { return decisionHandler(.cancel) }
+            // A link with a download attribute. With no handler it is an ordinary navigation, as before.
+            let loads: WKNavigationActionPolicy = navigationAction.shouldPerformDownload && savesFiles ? .download : .allow
+            guard isLessTrusted else {
+                // Trusted content, here only because of the download handler: what WebKit does
+                // with no delegate. A navigation with no frame to go to (a new window) is allowed,
+                // and nothing opens. Otherwise it loads what it can; on macOS it hands any other
+                // address but a file to the app that opens it, elsewhere it drops it.
+                if navigationAction.targetFrame == nil || WKWebView.handlesURLScheme(url.scheme ?? "")
+                    || NSURLConnection.canHandle(navigationAction.request) {
+                    decisionHandler(loads)
+                } else {
+                    decisionHandler(.cancel)
+                    #if os(macOS)
+                    if !url.isFileURL { openInAnotherApp(url) }
+                    #endif
+                }
+                return
+            }
             let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
             switch WebViewTrust.navigation(url, isMainFrame: isMainFrame, allows: allows, logger: logger) {
             case .load:
-                decisionHandler(.allow)
+                decisionHandler(loads)
             case .open:
                 decisionHandler(.cancel)
-                #if canImport(AppKit) && !targetEnvironment(macCatalyst)
-                NSWorkspace.shared.open(url)
-                #elseif canImport(UIKit)
-                UIApplication.shared.open(url)
-                #endif
+                openInAnotherApp(url)
             case .refuse:
                 decisionHandler(.cancel)
             }
+        }
+
+        private func openInAnotherApp(_ url: URL) {
+            #if canImport(AppKit) && !targetEnvironment(macCatalyst)
+            NSWorkspace.shared.open(url)
+            #elseif canImport(UIKit)
+            UIApplication.shared.open(url)
+            #endif
+        }
+
+        /// A reply sent as an attachment, or of a type the WebView cannot show, becomes a download
+        /// when the host has set a handler. With none it is shown when WebKit can show it, else
+        /// canceled, which is what WebKit does when a delegate does not have this method.
+        func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                     decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+            guard savesFiles else { return decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel) }
+            let disposition = (navigationResponse.response as? HTTPURLResponse)?
+                .value(forHTTPHeaderField: "Content-Disposition")?
+                .trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+            let isAttachment = disposition.hasPrefix("attachment")
+            decisionHandler(isAttachment || !navigationResponse.canShowMIMEType ? .download : .allow)
+        }
+
+        func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+            download.delegate = self
+        }
+
+        func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+            download.delegate = self
+        }
+
+        // MARK: WKDownloadDelegate
+
+        /// Every download is put to the host's handler, whatever the trust; nil saves nothing.
+        func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
+                      completionHandler: @escaping @MainActor @Sendable (URL?) -> Void) {
+            // The response's address: the original request keeps the one from before any redirect.
+            let request = ActionUIWebViewDownload(
+                address: ActionUIWebViewDownloads.reportedAddress(response.url ?? download.originalRequest?.url),
+                suggestedFilename: ActionUIWebViewDownloads.safeFilename(suggestedFilename),
+                mimeType: response.mimeType,
+                expectedLength: response.expectedContentLength >= 0 ? response.expectedContentLength : nil,
+                windowUUID: windowUUID, viewID: element.id, origin: origin)
+            // Holds self until the answer: a save panel can outlast the view.
+            ActionUIWebViewDownloads.ask(request, logger: logger) { path in
+                guard let path else { return completionHandler(nil) }
+                self.saving[ObjectIdentifier(download)] = Saving(coordinator: self, download: download, request: request, path: path)
+                completionHandler(URL(fileURLWithPath: path))
+            }
+        }
+
+        func downloadDidFinish(_ download: WKDownload) {
+            guard let saved = saving.removeValue(forKey: ObjectIdentifier(download)) else { return }
+            ActionUIWebViewDownloads.ended(saved.request, path: saved.path, error: nil, logger: logger)
+        }
+
+        func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
+            guard let saved = saving.removeValue(forKey: ObjectIdentifier(download)) else { return }
+            ActionUIWebViewDownloads.ended(saved.request, path: saved.path, error: error.localizedDescription, logger: logger)
         }
 
         // MARK: Initial content

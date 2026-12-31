@@ -58,6 +58,8 @@ EXPORTS
     actionUIDismissToast
     actionUIGetElementOrigin
     actionUISetTrustPolicy
+    actionUISetWebViewDownloadHandler
+    actionUIAnswerWebViewDownload
     actionUISetConfigurationJSON
     actionUIGetConfigurationJSON
     actionUIRunOnMainThread

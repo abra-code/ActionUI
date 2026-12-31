@@ -41,6 +41,13 @@
  trailing .js extension and calls Bundle.main.path(forResource:ofType:),
  mirroring Image.swift's resourceName pattern. It is a name, not a path: one with "/" is not found.
 
+ Note: a WebView saves a file only where the host says. A page can offer one (a link with a download
+ attribute, a reply sent as an attachment or of a type the WebView cannot show); with no
+ ActionUIModel.shared.webViewDownloadHandler set, nothing is saved. With one, each file is put to it with
+ the address, a safe file name, the type, the window and element, and whether the content is trusted, and
+ it answers with a path or cancels (ActionUIWebViewDownloadHandler; actionUISetWebViewDownloadHandler in C).
+ The native backing only: the .swiftUI backing saves no files.
+
  Observable state (via getElementValue / getElementState):
    value (String)                     Current page URL.
                                       Write a URL string to navigate, or one of these commands:
