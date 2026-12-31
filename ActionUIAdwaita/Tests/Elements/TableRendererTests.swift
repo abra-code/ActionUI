@@ -127,18 +127,49 @@ final class TableRendererTests: XCTestCase {
         let state = try state(try present(peopleTable))
         let columns = columns(state)
         XCTAssertEqual(columns.map { swiftString(gtk_column_view_column_get_title($0)) }, ["Name", "Role", "Department"])
-        XCTAssertEqual(columns.map { gtk_column_view_column_get_fixed_width($0) }, [160, 130, 150])
+        // Each with the cell's surround (13); the first gives up the room the three take.
+        XCTAssertEqual(columns.map { gtk_column_view_column_get_fixed_width($0) }, [134, 143, 163])
         XCTAssertEqual(columns.map { gtk_column_view_column_get_expand($0) != 0 }, [true, false, false], "the largest ideal width fills")
         XCTAssertTrue(columns.allSatisfy { gtk_column_view_column_get_resizable($0) != 0 })
         // A drag sets the fixed width; it goes back between the bounds.
         gtk_column_view_column_set_fixed_width(columns[0], 40)
-        XCTAssertEqual(gtk_column_view_column_get_fixed_width(columns[0]), 120, "no narrower than minWidths")
+        XCTAssertEqual(gtk_column_view_column_get_fixed_width(columns[0]), 133, "no narrower than minWidths")
         gtk_column_view_column_set_fixed_width(columns[0], 400)
         XCTAssertEqual(gtk_column_view_column_get_fixed_width(columns[0]), 400, "the filling column grows")
         gtk_column_view_column_set_fixed_width(columns[1], 4)
-        XCTAssertEqual(gtk_column_view_column_get_fixed_width(columns[1]), 10, "the default minimum")
+        XCTAssertEqual(gtk_column_view_column_get_fixed_width(columns[1]), 23, "the default minimum")
         gtk_column_view_column_set_fixed_width(columns[1], 300)
-        XCTAssertEqual(gtk_column_view_column_get_fixed_width(columns[1]), 130, "no wider than its ideal width")
+        XCTAssertEqual(gtk_column_view_column_get_fixed_width(columns[1]), 143, "no wider than its ideal width")
+    }
+
+    /// An icon in a column of 20 has 20 points, as on macOS, not what the cell's padding leaves of it.
+    func testACellHasItsColumnsWidthForItsContent() throws {
+        let node = try present("""
+            {"type": "Table", "id": 1, "properties": {"columns": ["", "", "Name", "Size"], "widths": [20, 20, 140, 30],
+             "columnTypes": [{"viewType": "Image"}, {"viewType": "Image"}, {"viewType": "Text"}, {"viewType": "Text"}]}}
+            """)
+        let state = try state(node)
+        setRows([["folder", "folder", "Documents", "12"]])
+        for (column, width) in [(0, 20), (1, 20), (3, 30)] {
+            let cell = try XCTUnwrap(cell(state, 0, column))
+            XCTAssertTrue(AdwaitaTestHost.runMainLoop(until: { gtk_widget_get_width(cell) > 0 }))
+            let given = Int(gtk_widget_get_width(cell))
+            // The first column has no line before it, so 1 more.
+            XCTAssertTrue((width...width + 1).contains(given), "column \(column) gives its content \(given), not \(width)")
+        }
+    }
+
+    func testTheFillingColumnsGiveUpTheRoomOfThePadding() {
+        func initial(_ widths: [Int], _ minimums: [Int]? = nil) -> [Int] {
+            Table.gtkColumnWidths(Table.columnWidths(TableState.Columns(
+                titles: widths.map { _ in "" }, types: [], widths: widths, minWidths: minimums))).map(\.initial)
+        }
+        XCTAssertEqual(initial([20, 300, 30]), [33, 274, 43], "as wide together as the ideal widths")
+        XCTAssertEqual(initial([20, 300, 30], [10, 290]), [33, 303, 43], "but no narrower than the minimum")
+        XCTAssertEqual(initial([100, 100]), [100, 100])
+        XCTAssertEqual(initial([50, 100, 100]), [63, 93, 93], "the odd point is left to fill")
+        XCTAssertEqual(initial([]), [])
+        XCTAssertEqual(initial([Int.max, 20], [Int.max]), [Int(Int32.max), 33], "no overflow")
     }
 
     func testAnIdealWidthBelowTheMinimumIsRaisedToIt() {

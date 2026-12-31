@@ -21,7 +21,8 @@
  Columns: widths are the ideal widths (100 when missing); the column with the largest takes the
  room left (each of them, when several have it), as the Apple renderer's columns do. minWidths
  (default the smaller of 10 and the ideal width) is the narrowest a drag makes a column, and a
- column that does not fill is never dragged wider than its ideal width.
+ column that does not fill is never dragged wider than its ideal width. Both are the room for a
+ cell's content, as on macOS: GTK counts the cell's padding in a column's width, so it is added.
  columnHeadersVisibility hidden hides the header row.
 
  Selection: a row the user selects becomes the value (its columns) and fires actionID (Core
@@ -100,8 +101,15 @@ extension Table: ActionUIAdwaitaRenderer {
     /// Rows as compact as macOS's. The rules are the application's, so they win over
     /// libadwaita's.
     static let tableRules = """
-        columnview.actionui-table > listview > row > cell { padding-top: 2px; padding-bottom: 2px; }
+        columnview.actionui-table > listview > row > cell { padding: 2px \(cellPadding)px; }
         """
+
+    /// The padding at each side of a cell: libadwaita's own (its header titles have the same), set
+    /// here because the columns' widths count on it.
+    static let cellPadding = 6
+    /// What a GTK column's width holds beside the cell's content: the padding and the line of 1
+    /// libadwaita leaves between columns.
+    static let cellSurround = 2 * cellPadding + 1
 
     static func makeWidget(_ node: RenderNode) -> WidgetPointer {
         StyleSheet.shared.installFixedRules("actionui-list", List.cellRules)
@@ -171,6 +179,22 @@ extension Table: ActionUIAdwaitaRenderer {
         }
     }
 
+    /// The width GTK gives each column at first and the bounds a drag keeps, the cell's surround
+    /// included. The columns that fill give up the room the surrounds take, down to their minimum,
+    /// so a table as wide as its ideal widths still shows without scrolling sideways; with more
+    /// room they take what is left anyway.
+    static func gtkColumnWidths(_ widths: [(ideal: Int, minimum: Int, fills: Bool)])
+        -> [(initial: Int, bounds: (ideal: Int, minimum: Int, fills: Bool))] {
+        let filling = max(widths.count { $0.fills }, 1)
+        let givenUp = (widths.count * cellSurround + filling - 1) / filling
+        return widths.map { width in
+            // Within GTK's 32-bit widths, so adding the surround cannot overflow.
+            let ideal = min(width.ideal, Int(Int32.max) - cellSurround) + cellSurround
+            let minimum = min(width.minimum, Int(Int32.max) - cellSurround) + cellSurround
+            return (width.fills ? max(ideal - givenUp, minimum) : ideal, (ideal, minimum, width.fills))
+        }
+    }
+
     /// A width a drag gives a column, kept between its minimum and, for a column that does not
     /// fill, its ideal width (the Apple renderer gives such a column that maximum). A width GTK
     /// leaves unset (-1) stays unset.
@@ -187,17 +211,17 @@ extension Table: ActionUIAdwaitaRenderer {
             gtk_column_view_remove_column(view, OpaquePointer(column))
             g_object_unref(column)
         }
-        for (index, width) in columnWidths(columns).enumerated() {
+        for (index, width) in gtkColumnWidths(columnWidths(columns)).enumerated() {
             let factory = cellFactory(state, node, column: index, type: columns.types[index])
             let column = gtk_column_view_column_new(columns.titles[index], OpaquePointer(factory.handOver()))!
-            gtk_column_view_column_set_fixed_width(column, Int32(clamping: width.ideal))
+            gtk_column_view_column_set_fixed_width(column, Int32(clamping: width.initial))
             gtk_column_view_column_set_resizable(column, 1)
-            gtk_column_view_column_set_expand(column, width.fills ? 1 : 0)
+            gtk_column_view_column_set_expand(column, width.bounds.fills ? 1 : 0)
             // GTK lets a drag make a column as narrow as 0 and as wide as it likes; the width it sets
             // goes back between the bounds.
             connectSignal(UnsafeMutableRawPointer(column), "notify::fixed-width", .instanceAndArgument) {
                 let dragged = Int(gtk_column_view_column_get_fixed_width(column))
-                let allowed = clampedWidth(dragged, width)
+                let allowed = clampedWidth(dragged, width.bounds)
                 if allowed != dragged {
                     gtk_column_view_column_set_fixed_width(column, Int32(clamping: allowed))
                 }
