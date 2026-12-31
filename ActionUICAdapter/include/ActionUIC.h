@@ -123,6 +123,21 @@ typedef bool (*ActionUICapabilityCallback)(const char* capabilityJSON,
                                            const char* originJSON,
                                            bool byDefault);
 
+// MARK: - WebView Downloads
+
+/// Download callback: a WebView's page asks to save a file. `downloadJSON` is {"url": where it comes
+/// from (a data: address without its data, at most 2048 characters), "suggestedFilename": the
+/// page's or server's name made safe as one file name, "mimeType" and "expectedLength" in bytes
+/// (each null when the server gave none), "windowUUID", "viewID", "trust": "trusted" for the app's
+/// own content or "lessTrusted"}. Answer once with actionUIAnswerWebViewDownload(requestID, ...),
+/// inside the callback or later; the download waits. A page can start a download without a click.
+typedef void (*ActionUIWebViewDownloadCallback)(const char* downloadJSON, uint64_t requestID);
+
+/// Ended callback: a download that was given a path ended. `error` is NULL when the file is
+/// complete at `path`; else it says why it failed, and the file may be missing or partial.
+typedef void (*ActionUIWebViewDownloadEndedCallback)(const char* downloadJSON, const char* path,
+                                                     const char* error);
+
 // The Swift-generated declarations are noexcept in C++, so these are too: a C++ or
 // Objective-C++ client that includes both would otherwise see conflicting declarations.
 #ifndef ACTIONUI_NOEXCEPT
@@ -214,6 +229,18 @@ char *actionUIGetElementOrigin(const char *windowUUID, int64_t viewID) ACTIONUI_
 //   for it, both NULL restore ActionUI's own policy; set it before loading content. The callbacks are
 //   called on the main thread, often (as elements draw), and should return quickly.
 void actionUISetTrustPolicy(ActionUITrustCallback trust, ActionUICapabilityCallback allows) ACTIONUI_NOEXCEPT;
+
+// WebView downloads
+// - the host's say over the files WebViews save, for all windows. With no handler, which is the default,
+//   no WebView saves a file. decide NULL removes the handler (ended is then not kept either), and setting or removing one cancels
+//   the downloads still waiting for an answer; ended may be
+//   NULL. Both are called on the main thread;
+void actionUISetWebViewDownloadHandler(ActionUIWebViewDownloadCallback decide, ActionUIWebViewDownloadEndedCallback ended) ACTIONUI_NOEXCEPT;
+// - the answer to one download callback: an absolute path to save the file at, or NULL to save nothing. The
+//   path's folder must exist and nothing may be at the path yet (a host that replaces a file removes the old
+//   one first); a path that breaks either rule saves nothing. Any thread. False (error set) for a requestID
+//   that is unknown or already answered;
+bool actionUIAnswerWebViewDownload(uint64_t requestID, const char *destinationPath) ACTIONUI_NOEXCEPT;  // destinationPath may be NULL
 
 // Configuration, for all windows, as JSON: "limits" ("maximumJSONSize" in bytes, "loadBudget" with "loads"
 // and "seconds", "maximumNestingDepth", "maximumDownloadTime" in seconds or null), "trust" ("trustedOrigins": https origins whose ActionUI JSON is

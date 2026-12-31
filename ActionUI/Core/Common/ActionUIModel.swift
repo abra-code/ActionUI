@@ -263,6 +263,10 @@ public class ActionUIModel {
     /// loading. DefaultTrustPolicy unless the host sets one.
     public var trustPolicy: any ActionUITrustPolicy = DefaultTrustPolicy()
 
+    /// The host's say over the files WebViews save (ActionUIWebViewDownloadHandler). With none
+    /// set, which is the default, no WebView saves a file.
+    public var webViewDownloadHandler: (any ActionUIWebViewDownloadHandler)?
+
     /// Whether the element `viewID` of the window may do `capability`, by the trust policy and the
     /// element's origin (the host's for an element with no recorded origin). An element with no view
     /// model at all (in a template row, or not in the window) counts as less trusted: host content
