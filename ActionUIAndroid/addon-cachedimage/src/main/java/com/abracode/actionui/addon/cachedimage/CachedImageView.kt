@@ -17,6 +17,7 @@ import com.abracode.actionui.Common.ActionUIViewConstruction
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
+import com.abracode.actionui.Common.ViewModel
 import com.abracode.asyncimagecache.CachedImage
 import com.abracode.asyncimagecache.ContentMode
 import kotlinx.serialization.json.JsonObject
@@ -53,6 +54,11 @@ import kotlinx.serialization.json.floatOrNull
  * restarts because the wrapped view keys its work on the resolved URL. Like the core `AsyncImage` element,
  * the `url` property seeds [initialValue].
  *
+ * **`content:` addresses.** The image library also loads a `content:` address, through the app's content
+ * resolver, which reaches other apps' data with the permissions the app holds. The JSON's `url` is not the
+ * place for one: only an address the host wrote as the value is loaded (a photo picker's result, say), and
+ * a `content:` address in the `url` property shows the placeholder, whatever the content's trust.
+ *
  * **cornerRadius rounds the image, not the frame.** The Apple element consumes `cornerRadius` and hands it
  * to `CachedImage`'s own continuous clip (which sits right around the aspect-fit image). Here it is passed to
  * the composable's `cornerRadius` parameter, whose `Modifier.clip` is applied AFTER the aspect-ratio box, so
@@ -85,13 +91,17 @@ object CachedImageView : ActionUIViewConstruction {
 
         // The runtime value (a host write) overrides the static `url`, Apple parity.
         val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
-        val urlString = (viewModel?.value as? String)?.takeIf { it.isNotEmpty() } ?: config.url
+        val written = (viewModel?.value as? String)?.takeIf { it.isNotEmpty() }
+        val urlString = written ?: config.url
+        val isFromJSON = comesFromJSON(written, config.url, viewModel)
         // Less-trusted content (a LoadableView's JSON from a server or from outside the app's
         // resources) shows a local file only when the trust policy lets it read it, and no address
         // other than web, data and file ones; the image library keeps what it loads by address,
         // so the check comes before it is asked. A refused address shows the placeholder.
         val origin = LocalJSONContentOrigin.current
-        val shown = remember(urlString, origin) { urlString?.takeIf { it.isNotEmpty() && shows(it, origin, logger) } }
+        val shown = remember(urlString, origin, isFromJSON) {
+            urlString?.takeIf { it.isNotEmpty() && shows(it, origin, logger, isFromJSON) }
+        }
 
         CachedImage(
             url = shown,
@@ -104,10 +114,32 @@ object CachedImageView : ActionUIViewConstruction {
     }
 }
 
-/** Whether content of [origin] may show the image at [url] (internal for JVM unit tests). */
-internal fun shows(url: String, origin: JSONContentOrigin, logger: ActionUILogger): Boolean {
+/**
+ * Whether the address shown is the JSON's and not one the host wrote: there is no [written] value, or it is this
+ * element's `url` property ([url]) or the one [viewModel] started with. The last two differ when elements have one
+ * id, and so one view model, or when the host sets the `url` property at run time. A view model made for an element
+ * of another type starts with that element's own text, so its value counts as the JSON's too (internal for JVM
+ * unit tests).
+ */
+internal fun comesFromJSON(written: String?, url: String?, viewModel: ViewModel?): Boolean {
+    if (written == null || written == url || viewModel == null) return true
+    if (viewModel.elementType != "CachedImage") return true
+    val authored = ActionUIElement(type = viewModel.elementType, properties = viewModel.authoredProperties)
+    return written == CachedImageView.initialValue(authored)
+}
+
+/**
+ * Whether content of [origin] may show the image at [url]; [isFromJSON]: the address is the JSON's `url`
+ * property, not a value the host wrote, and then no `content:` address is shown (internal for JVM unit tests).
+ */
+internal fun shows(url: String, origin: JSONContentOrigin, logger: ActionUILogger, isFromJSON: Boolean = false): Boolean {
+    val scheme = DefaultTrustPolicy.schemeOf(url)
+    if (isFromJSON && scheme == "content") {
+        logger.log("CachedImage not showing $url: a content: address is shown only when the host sets it as the element's value", LoggerLevel.warning)
+        return false
+    }
     if (origin.trust == JSONContentOrigin.Trust.TRUSTED) return true
-    return when (DefaultTrustPolicy.schemeOf(url)) {
+    return when (scheme) {
         "http", "https", "data" -> true
         "file" -> {
             val path = try { java.io.File(java.net.URI(url)).path } catch (e: Exception) { null }
