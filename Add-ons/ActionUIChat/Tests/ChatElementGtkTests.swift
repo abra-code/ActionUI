@@ -287,6 +287,13 @@ final class ChatElementGtkTests: XCTestCase {
             },
             { [self] in
                 XCTAssertEqual(labels(chat), ["Me", "Agent", "The agent was started again", "Me", "Agent", "The connection was lost"])
+                // An allowed link opens ActionUI's way, not the view's own.
+                let saved = Chat.openLink
+                var opened: [String] = []
+                Chat.openLink = { uri, _ in opened.append(uri) }
+                (KeptChat.nodes[1]?.state as? ChatElementState)?.view.openLink?(URL(string: "https://docs.gtk.org/gtk4/")!)
+                XCTAssertEqual(opened, ["https://docs.gtk.org/gtk4/"])
+                Chat.openLink = saved
                 XCTAssertEqual(below, 0, accuracy: 1)
                 picture("chat-light")
                 for index in 0..<20 {

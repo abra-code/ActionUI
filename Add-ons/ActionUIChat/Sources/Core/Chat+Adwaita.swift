@@ -38,6 +38,11 @@ final class ChatElementState {
         view.allowsLink = { [weak node] url in
             node?.allowsLink(url.absoluteString) ?? false
         }
+        // And it opens as a link in a Text does.
+        view.openLink = { [weak self] url in
+            guard let self else { return }
+            Chat.openLink(url.absoluteString, UnsafeMutablePointer<GtkWidget>(self.view.widget))
+        }
         // So does a picture from a local file.
         view.allowsLocalImage = { [weak node] url in
             node?.readsLocalFile(url.path) ?? false
@@ -69,6 +74,12 @@ struct Chat: ActionUIAdwaitaElement {
             }
             return states
         }
+    }
+
+    /// Opens a link in the app that the user has for it, as ActionUI opens one (LinkOpener), not as the view does alone: the
+    /// app does not get the remote server's address and token from the host's environment. Tests replace it.
+    static var openLink: @MainActor (String, UnsafeMutablePointer<GtkWidget>) -> Void = { uri, widget in
+        LinkOpener.open(uri, from: widget)
     }
 
     static var parseStringValue: ((String, String?, any ActionUILogger) -> Any?)? { nil }

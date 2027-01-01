@@ -211,7 +211,7 @@ The modules are the same as on Apple platforms, without `ActionUIChatDocumentati
 needs its development package (`libsoup-3.0-dev` on Debian and Ubuntu), and `https` and `wss` need glib-networking
 when they run. `ActionUIChatCore` alone needs neither.
 
-It needs ChatView 0.8.9. `libActionUI.so`, for programs in other languages, has the
+It needs ChatView 0.8.10. `libActionUI.so`, for programs in other languages, has the
 element with every transport there is on Linux, and registers it by itself.
 
 ## On Windows
