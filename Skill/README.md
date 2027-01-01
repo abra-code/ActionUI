@@ -2,7 +2,7 @@
 
 A multi-flavor AI agent skill that teaches a model how to author and validate ActionUI JSON.
 
-`Skill/SKILL.md` is the committed `claude` flavor, generated from `master/`. Other flavors live under `dist/` and are gitignored — build them with `Skill/build_skill.py` before installing.
+`Skill/SKILL.md` is the committed `claude` flavor, generated from `master/`. Other flavors live under `dist/` and are gitignored — `Skill/build_skill.py` builds them, and the installer does so by itself.
 
 ## Layout
 
@@ -70,7 +70,7 @@ python3 Skill/install_skill.py capable --out ~/Desktop/actionui-capable.md
 python3 Skill/install_skill.py lite --print | pbcopy
 ```
 
-The installer auto-runs the build if the requested flavor isn't in `dist/` yet.
+The installer builds the flavor again before every install, so it installs what the sources say now and never an earlier build left in `dist/`. The build copies only the validator's scripts, its `verifier` package, the schemas and the documents, and stops at a symbolic link in a source folder.
 
 ### Deployment notes per flavor
 

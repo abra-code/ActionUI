@@ -8,7 +8,8 @@ The `claude` flavor installs as a Claude Code skill directory (SKILL.md + script
 The `capable` and `lite` flavors install as a single concatenated SKILL.md file,
 intended to be pasted into a system prompt or attached as a document.
 
-If the requested flavor has not been built yet, build_skill.py is invoked automatically.
+The flavor is built again by build_skill.py before every install, so what is installed comes from
+the sources as they are now, never from an earlier build left in Skill/dist.
 
 Usage:
     # Install the claude flavor into the current project's .claude/skills/actionui/
@@ -42,28 +43,42 @@ BUILD_SCRIPT = REPO_ROOT / "Skill" / "build_skill.py"
 SKILL_NAME = "actionui"
 
 
-def ensure_built(flavor: str) -> Path:
+def build(flavor: str) -> Path:
+    """Build the flavor from the sources as they are now and return its folder. Skill/dist is not
+    under version control and outlives a change of branch, so a folder found there may have been
+    built from other sources: it is never installed as found."""
     src = DIST_DIR / flavor
-    if not (src / "SKILL.md").exists():
-        print(f"[info] {flavor} flavor not built yet; running build_skill.py…")
-        subprocess.run(
-            [sys.executable, str(BUILD_SCRIPT), "--flavor", flavor],
-            check=True,
-        )
+    # The build's own lines go to standard error, so that --print writes the skill only.
+    print(f"[info] building the {flavor} flavor with build_skill.py", file=sys.stderr)
+    result = subprocess.run(
+        [sys.executable, "-B", str(BUILD_SCRIPT), "--flavor", flavor],
+        stdout=sys.stderr,
+    )
+    if result.returncode != 0:
+        print(f"error: build_skill.py failed (exit {result.returncode}); nothing was installed.",
+              file=sys.stderr)
+        sys.exit(1)
     if not (src / "SKILL.md").exists():
         print(f"error: build did not produce {src/'SKILL.md'}", file=sys.stderr)
         sys.exit(1)
     return src
 
 
-def install_claude(src: Path, dest_root: Path, force: bool) -> None:
-    """Install the claude flavor as a Claude Code skill directory."""
+def claude_target(dest_root: Path, force: bool) -> Path:
+    """The folder the claude flavor installs into. Exits when it exists and --force was not
+    given, before anything is built."""
     target = dest_root / ".claude" / "skills" / SKILL_NAME
+    if target.exists() and not force:
+        print(f"error: {target} already exists. Re-run with --force to overwrite.",
+              file=sys.stderr)
+        sys.exit(1)
+    return target
+
+
+def install_claude(src: Path, target: Path) -> None:
+    """Install the claude flavor as a Claude Code skill directory."""
     if target.exists():
-        if not force:
-            print(f"error: {target} already exists. Re-run with --force to overwrite.",
-                  file=sys.stderr)
-            sys.exit(1)
+        print(f"replacing {target}")
         shutil.rmtree(target)
     target.parent.mkdir(parents=True, exist_ok=True)
 
@@ -136,8 +151,6 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    src = ensure_built(args.flavor)
-
     if args.flavor == "claude":
         if args.user and args.dest:
             print("error: --user and --dest are mutually exclusive", file=sys.stderr)
@@ -148,9 +161,13 @@ def main() -> None:
             dest_root = args.dest.expanduser().resolve()
         else:
             dest_root = Path.cwd()
-        install_claude(src, dest_root, args.force)
+        target = claude_target(dest_root, args.force)
+        install_claude(build(args.flavor), target)
     else:
-        install_single_file(src, args.out, args.do_print)
+        if args.out is None and not args.do_print:
+            print("error: specify --out FILE or --print", file=sys.stderr)
+            sys.exit(2)
+        install_single_file(build(args.flavor), args.out, args.do_print)
 
 
 if __name__ == "__main__":

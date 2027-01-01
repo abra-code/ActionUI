@@ -19,6 +19,7 @@ Output:
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
@@ -29,10 +30,61 @@ MASTER_DIR = REPO_ROOT / "Skill" / "master"
 CONTENT_DIR = MASTER_DIR / "content"
 META_FILE = MASTER_DIR / "skill.meta.json"
 VERIFIER_SRC = REPO_ROOT / "Tools" / "verifier"
+# What of Tools/verifier goes into a packaged skill: the two command-line scripts and the Python
+# files of the `verifier` package. Its tests, compiled files and anything else in the folder stay out.
+VERIFIER_SCRIPTS = ["validate_actionui.py", "is_actionui_json.py"]
+VERIFIER_PACKAGE = "verifier"
 # The core element schemas, shared with the Swift verifier; packaged as scripts/schemas/, where the
 # Python verifier looks first.
 VERIFIER_SCHEMAS = REPO_ROOT / "ActionUIVerifier" / "Schemas"
 SKILL_MAIN = REPO_ROOT / "Skill" / "SKILL.md"
+# The kinds of file the packaged docs/ folder takes: the schema documents and the element templates.
+DOC_SUFFIXES = {".md", ".json"}
+
+
+# ── Copying by allow list ─────────────────────────────────────────────────────
+#
+# A packaged skill is text an agent follows and a script it runs, so a copy takes only the kinds of
+# file it expects, and never follows a symbolic link: a link in a source folder would bring the
+# content of a file from anywhere on this machine into the skill.
+
+def _refuse_link(path: Path) -> None:
+    """Stop the build if path, or a folder between it and the repository's root, is a link."""
+    for part in [path, *path.parents]:
+        if part == REPO_ROOT:
+            return
+        if part.is_symlink():
+            print(f"error: {part} is a symbolic link. The skill is built from regular files only; "
+                  f"replace the link with the file or remove it.", file=sys.stderr)
+            sys.exit(1)
+
+
+def _raise(error: OSError) -> None:
+    raise error
+
+
+def _copy_file(src: Path, dst: Path) -> None:
+    """Copy one regular file, creating the folder it goes into."""
+    _refuse_link(src)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+
+
+def _copy_tree(src: Path, dst: Path, suffixes: set[str]) -> None:
+    """Copy the files below src whose suffix is in suffixes, keeping the folders. Files of any
+    other kind and __pycache__ folders are left out; a symbolic link stops the build."""
+    _refuse_link(src)
+    # os.walk skips a missing or unreadable folder silently unless onerror raises.
+    for folder, subfolders, files in os.walk(src, onerror=_raise, followlinks=False):
+        folder_path = Path(folder)
+        for name in subfolders:
+            _refuse_link(folder_path / name)
+        subfolders[:] = sorted(name for name in subfolders if name != "__pycache__")
+        for name in sorted(files):
+            file_path = folder_path / name
+            _refuse_link(file_path)
+            if file_path.suffix in suffixes:
+                _copy_file(file_path, dst / file_path.relative_to(src))
 
 
 # ── YAML front-matter parsing (no external deps) ──────────────────────────────
@@ -70,6 +122,7 @@ def load_content_pieces(meta: dict) -> dict[str, tuple[dict, str]]:
         if not path.exists():
             print(f"[WARN] content file not found: {path}", file=sys.stderr)
             continue
+        _refuse_link(path)
         text = path.read_text(encoding="utf-8")
         fm, body = parse_frontmatter(text)
         pieces[entry["id"]] = (fm, body)
@@ -186,12 +239,12 @@ def _copy_docs(meta: dict, docs_out: Path) -> None:
     for name in ["ActionUI-Elements.md", "ActionUI-JSON-Guide.md", "ActionUI-MenuBar-JSON-Guide.md"]:
         src = docs_src / name
         if src.exists():
-            shutil.copy2(src, docs_out / name)
+            _copy_file(src, docs_out / name)
 
     for subdir in ["Schemas", "Elements"]:
         src = docs_src / subdir
         if src.exists():
-            shutil.copytree(src, docs_out / subdir)
+            _copy_tree(src, docs_out / subdir, DOC_SUFFIXES)
 
     _copy_addon_docs(docs_out)
 
@@ -207,11 +260,13 @@ def _copy_addon_docs(docs_out: Path) -> None:
             src = addon / "Documentation" / subdir
             if not src.is_dir():
                 continue
+            _refuse_link(src)
             dst = docs_out / subdir
             dst.mkdir(parents=True, exist_ok=True)
             for f in sorted(src.iterdir()):
-                if f.is_file():
-                    shutil.copy2(f, dst / f.name)
+                _refuse_link(f)
+                if f.is_file() and f.suffix in DOC_SUFFIXES:
+                    _copy_file(f, dst / f.name)
 
 
 def _copy_addon_schemas(scripts_out: Path) -> None:
@@ -227,10 +282,11 @@ def _copy_addon_schemas(scripts_out: Path) -> None:
         schema_src = addon / "Schemas"
         if not schema_src.is_dir():
             continue
+        _refuse_link(schema_src)
         dest = dest_root / addon.name
         dest.mkdir(parents=True, exist_ok=True)
         for f in sorted(schema_src.glob("*.json")):
-            shutil.copy2(f, dest / f.name)
+            _copy_file(f, dest / f.name)
 
 
 def package_flavor(meta: dict, skill_md: str, flavor: str) -> None:
@@ -238,25 +294,21 @@ def package_flavor(meta: dict, skill_md: str, flavor: str) -> None:
     out_dir = REPO_ROOT / "Skill" / "dist" / flavor
     scripts_out = out_dir / "scripts"
     docs_out = out_dir / "docs"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    scripts_out.mkdir(parents=True, exist_ok=True)
+    # Start from nothing, so a file an earlier build put there (from another branch, or of a kind
+    # no longer copied) cannot stay in the package.
+    _refuse_link(out_dir)
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+    scripts_out.mkdir()
 
     (out_dir / "SKILL.md").write_text(skill_md, encoding="utf-8")
 
-    for item in VERIFIER_SRC.iterdir():
-        src = VERIFIER_SRC / item.name
-        dst = scripts_out / item.name
-        if src.is_dir():
-            if dst.exists():
-                shutil.rmtree(dst)
-            shutil.copytree(src, dst)
-        else:
-            shutil.copy2(src, dst)
+    for name in VERIFIER_SCRIPTS:
+        _copy_file(VERIFIER_SRC / name, scripts_out / name)
+    _copy_tree(VERIFIER_SRC / VERIFIER_PACKAGE, scripts_out / VERIFIER_PACKAGE, {".py"})
 
-    schemas_out = scripts_out / "schemas"
-    if schemas_out.exists():
-        shutil.rmtree(schemas_out)
-    shutil.copytree(VERIFIER_SCHEMAS, schemas_out)
+    _copy_tree(VERIFIER_SCHEMAS, scripts_out / "schemas", {".json"})
     _copy_addon_schemas(scripts_out)
     _copy_docs(meta, docs_out)
 
@@ -277,6 +329,7 @@ def main() -> None:
         print(f"error: {META_FILE} not found", file=sys.stderr)
         sys.exit(1)
 
+    _refuse_link(META_FILE)
     meta = json.loads(META_FILE.read_text(encoding="utf-8"))
     pieces = load_content_pieces(meta)
 
