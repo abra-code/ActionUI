@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Null when the DiffView checkout is not beside ActionUI (settings.gradle.kts). The app is then built without the
+// Null when the build does not name the DiffView checkout (settings.gradle.kts). The app is then built without the
 // Diff element and its screen, src/diff/assets/Diff.json.
 val diffAddOn = findProject(":addon-diff")
 

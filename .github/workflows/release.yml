@@ -345,7 +345,6 @@ jobs:
           path: RichText
           persist-credentials: false
 
-      # Without this checkout the build leaves the Diff and Chat add-ons out of the demo and still succeeds.
       - name: Check out DiffView
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -354,7 +353,6 @@ jobs:
           path: DiffView
           persist-credentials: false
 
-      # Without this checkout the build leaves the Chat add-on out of the demo and still succeeds.
       - name: Check out ChatView
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -372,7 +370,7 @@ jobs:
         working-directory: ActionUI/ActionUIAndroid
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew --no-daemon :demoApp:assembleDebug :addon-testapp:assembleDebug
+          ./gradlew --no-daemon -Pactionui.siblingBuilds=AsyncImageCache,RichText,DiffView,ChatView :demoApp:assembleDebug :addon-testapp:assembleDebug
 
       - name: Pack
         env:

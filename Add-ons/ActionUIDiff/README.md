@@ -51,7 +51,7 @@ a side with neither is an empty side (a new-file or deleted-file diff).
   Files are read in the background, and a note says so until the first ones are read. "~" is not expanded, as an
   Android app has no home folder. The trust policy is asked about the path a file really has, with symbolic links
   followed: for the app's own storage that is `/data/data/...`, where `Context.filesDir` says `/data/user/0/...`, so
-  a host's policy compares canonical paths. The build needs the DiffView checkout beside ActionUI.
+  a host's policy compares canonical paths. The build needs the DiffView checkout beside ActionUI, named by `actionui.siblingBuilds=DiffView` (or `all`) in `ActionUIAndroid/local.properties` or with `-P` on the `gradlew` command line.
 - Web: `ActionUIWeb/add-ons/ActionUIDiff`, an adapter for DiffView's web version (`web/diffview` there), of which
   it has copies made by `Scripts/sync-web-component.sh`. A page turns it on with one import. A file path is read against the page, from the page's
   server only.

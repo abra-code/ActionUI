@@ -293,8 +293,8 @@ export ACTIONUI_HOSTSURFACE_LIB_DIR=/path/to/ActionUIAndroid/addon-hostsurface/b
 cargo build --release -p actionui --example host_surface_android --features host-surface,wgpu --target aarch64-linux-android
 mkdir -p target/android-demo-libs/arm64-v8a
 cp target/aarch64-linux-android/release/examples/libhost_surface_android.so target/android-demo-libs/arm64-v8a/
-# Then the app, with the library in it:
-cd ../ActionUIAndroid && ./gradlew :addon-testapp:assembleDebug -PrustDemoLibs=/path/to/ActionUIRust/target/android-demo-libs
+# Then the app, with the library in it. It needs AsyncImageCache and RichText checked out beside ActionUI:
+cd ../ActionUIAndroid && ./gradlew :addon-testapp:assembleDebug -Pactionui.siblingBuilds=AsyncImageCache,RichText -PrustDemoLibs=/path/to/ActionUIRust/target/android-demo-libs
 ```
 
 Main-thread work the crate defers (freeing a delegate unbound inside a callback, `main_thread::dispatch`) runs on the app's main Looper, which the first `set_delegate` attaches to.

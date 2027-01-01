@@ -238,7 +238,8 @@ them, and registers it by itself.
 
 `ActionUIAndroid/addon-chat` draws the element with ChatView's Compose view. An app links the module, and the element is
 there when the app starts, without a call to register it. The build has the module when ChatView, DiffView, RichText and
-AsyncImageCache are checked out beside ActionUI.
+AsyncImageCache are checked out beside ActionUI and the build names them: `actionui.siblingBuilds=all` in
+`ActionUIAndroid/local.properties`, or `-Pactionui.siblingBuilds=all` on the `gradlew` command line.
 
 The transports `local` and `local-p2p` are built in. `acp-remote` is in `ActionUIAndroid/addon-chat-acp`, which an app
 links as well if it wants it, as it brings OkHttp. `openai-sse` is in `ActionUIAndroid/addon-chat-openai`, which brings no
