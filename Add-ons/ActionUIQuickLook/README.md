@@ -100,18 +100,19 @@ so. A font in `C:\Windows\Fonts` has none.
 A Swift program links `ActionUIQuickLook` and calls `ActionUIQuickLook.register()`, as on Apple. `libActionUI.so`, the viewer
 and the demo have the element there, `ActionUI.dll` and the demo on Windows. The tests on Linux are in `Tests/QuickLookTests`;
 the one with a window needs a graphical session. On Windows `Scripts/ci-windows.py` renders
-`ActionUIWinUI/Apps/Preview/TestFiles/AddOns/QuickLook.json` and tries the "Preview" button with an RTF file.
+`ActionUIWinUI/Apps/Preview/TestFiles/AddOns/QuickLook.json`, tries the "Preview" button with an RTF file, and looks for the
+buttons with a trust policy that refuses links to files and with the header turned off.
 
 On Windows a file that would run when opened (a program, a script, an installer, a shortcut) has no "Open" button. Windows
 has no complete list of such types, so a type that a program installed by the user runs can be missing.
 
 A host that shows files which others name, an agent for example, can leave "Open" out on macOS, Linux and Windows: it sets
-`ActionUIQuickLook.offersOpen = false` before its first window. `actionui-mcp` does. On Apple platforms and Linux it can also
-leave the whole header out, whatever "showsChrome" says, with `ActionUIQuickLook.offersHeader = false`.
+`ActionUIQuickLook.offersOpen = false` before its first window. `actionui-mcp` does. On every platform it can also leave
+the whole header out, whatever "showsChrome" says, with `ActionUIQuickLook.offersHeader = false`.
 
-On macOS and Linux "Open" is a link to the file, and the trust policy is asked about it as about any link (`openLink`). By
-default less-trusted content opens web and mail addresses only, so its QuickLook shows the file without "Open". On Linux the
-app for the file is started as the app for a link is (`LinkOpener` in `ActionUIAdwaita/README.md`).
+"Open" is a link to the file, and the trust policy is asked about it as about any link (`openLink`). By default less-trusted
+content opens web and mail addresses only, so its QuickLook shows the file without "Open". On Linux the app for the file is
+started as the app for a link is (`LinkOpener` in `ActionUIAdwaita/README.md`).
 
 ## FilePreviews: how a file is shown
 

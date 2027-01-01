@@ -7,7 +7,8 @@
 
  As on Apple: the value is the path (or a file: address), else "filePath"; the same source is not loaded again;
  valueChangeActionID fires after each new one; and the trust policy is asked about the file first. "previewStyle" is macOS
- only. "showsChrome" shows a header with the name and "Open".
+ only. "showsChrome" shows a header with the name and "Open". "Open" is there only when the content may open the file's
+ address as a link (the trust policy's openLink).
 
  Built only from ActionUI's interface for add-ons (ActionUIWinUIElement, RenderNode) and the shim's C functions (CWinUI).
 */
@@ -40,7 +41,7 @@ struct QuickLook: ActionUIWinUIElement {
         guard let view = node.state as? QuickLookView else { return }
         let properties = node.properties
         let source = named(node.model.value) ?? named(properties["filePath"])
-        view.showsHeader(properties["showsChrome"] as? Bool ?? false)
+        view.showsHeader(ActionUIQuickLook.offersHeader && properties["showsChrome"] as? Bool ?? false)
         guard source != view.source else { return }
         view.source = source
         show(source.flatMap(path), in: view, node)
@@ -118,8 +119,13 @@ struct QuickLook: ActionUIWinUIElement {
         let size = content == nil ? readable.flatMap(RegularFile.size) : nil
         // Not for a page, which would get the network there.
         let offersPreviewer = size != nil && !isPage && readable.map(DesktopPreviewer.shows) == true
-        view.show(name: name, file: content != nil || size != nil ? readable : nil, hasContent: content != nil, size: size,
-                  offersPreviewer: offersPreviewer)
+        let file = content != nil || size != nil ? readable : nil
+        // Opening is a link to the file, so the content must be allowed that link. The hint keeps the URL from looking at
+        // the file to tell whether it is a folder.
+        let mayOpen = file.map {
+            node.allowsLoggingOnce(.openLink(URL(filePath: $0, directoryHint: .notDirectory)), what: "offering to open a file in its app")
+        } ?? false
+        view.show(name: name, file: file, mayOpen: mayOpen, hasContent: content != nil, size: size, offersPreviewer: offersPreviewer)
     }
 }
 
@@ -182,7 +188,7 @@ final class QuickLookView {
                 Unmanaged.passRetained(ButtonAction(self, action)).toOpaque(),
                 { context in context.map { Unmanaged<ButtonAction>.fromOpaque($0).release() } }) else { return nil }
         }
-        show(name: nil, file: nil, hasContent: false, size: nil, offersPreviewer: false)
+        show(name: nil, file: nil, mayOpen: false, hasContent: false, size: nil, offersPreviewer: false)
     }
 
     private final class ButtonAction {
@@ -239,11 +245,12 @@ final class QuickLookView {
         changed()
     }
 
-    /// `file`: what both buttons open, unless it is a program; nil when there is nothing to open, which cannot be read then. Without content, the
-    /// file's information shows: its icon, name, kind and `size`, with the previewer's button when `offersPreviewer`.
-    func show(name: String?, file: String?, hasContent: Bool, size: Int?, offersPreviewer: Bool) {
+    /// `file`: the file for the buttons; nil when there is none that can be read. "Open" is there when `mayOpen` (the content may
+    /// open it in its app) and it is no program. Without content, the file's information shows: its icon, name, kind and
+    /// `size`, with the previewer's button when `offersPreviewer`.
+    func show(name: String?, file: String?, mayOpen: Bool, hasContent: Bool, size: Int?, offersPreviewer: Bool) {
         self.file = file
-        layout.opens = ActionUIQuickLook.offersOpen && file.map { !actionUIWinUIFileIsProgram($0) } ?? false
+        layout.opens = ActionUIQuickLook.offersOpen && mayOpen && file.map { !actionUIWinUIFileIsProgram($0) } ?? false
         layout.offersPreviewer = offersPreviewer
         layout.showsNote = false
         layout.showsDetail = file != nil
@@ -299,7 +306,8 @@ final class QuickLookLayout {
     var showsNote = false
     /// Whether the button for the previewer is there.
     var offersPreviewer = false
-    /// Whether the buttons are there: not for a program, which nothing in a preview may start, or when the host offers none.
+    /// Whether the buttons that open the file are there: not for a program, which nothing in a preview may start, when the
+    /// content may not open the file, or when the host offers none.
     var opens = false
     /// The side of the icon's square; 0 without one.
     var iconSize = 0.0

@@ -770,6 +770,10 @@ ACTIONUI_WINUI_API bool actionUIWinUIAutomationInvoke(ActionUIWinUIObject *eleme
 // (a Stepper's minus, then plus; the links in a TextBlock's or RichTextBlock's text, for one of those); fails when
 // there is none at that index.
 ACTIONUI_WINUI_API bool actionUIWinUIAutomationInvokePart(ActionUIWinUIObject *element, int32_t index);
+// The name that an accessibility tool reads for the `index`th part that actionUIWinUIAutomationInvokePart counts (a
+// button's title), which is not invoked. NULL when there is none at that index; the caller frees the string with
+// actionUIWinUIFreeString.
+ACTIONUI_WINUI_API char *actionUIWinUIAutomationCopyPartName(ActionUIWinUIObject *element, int32_t index);
 // Selects the `index`th element (from 0) inside `element` that can be selected (UI Automation's
 // SelectionItem pattern: a selector bar's items, a list's rows, in the visual tree's order), as a user's
 // click does: the control's selection event follows. Fails when there is none at that index.
