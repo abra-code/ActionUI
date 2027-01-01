@@ -234,9 +234,18 @@ final class RichTextElementGtkTests: XCTestCase {
             ActionUIModel.shared.trustPolicy = savedPolicy
             ActionUIModel.shared.logger = savedLogger
         }
+        let savedOpen = RichTextView.openLink
+        var opened: [String] = []
+        RichTextView.openLink = { uri, _ in opened.append(uri) }
+        defer { RichTextView.openLink = savedOpen }
         plain.view.openLink(URL(string: "https://example.com/refused")!, plain.view)
         XCTAssertTrue(logger.warnings.contains { $0.hasPrefix("Not opening https://example.com/refused from element 2 ") },
                       "the click asked the policy: \(logger.warnings)")
+        XCTAssertEqual(opened, [])
+        // An allowed link opens ActionUI's way, not RichText's own.
+        ActionUIModel.shared.trustPolicy = savedPolicy
+        plain.view.openLink(URL(string: "https://example.com/allowed")!, plain.view)
+        XCTAssertEqual(opened, ["https://example.com/allowed"])
     }
 
     private static func run(_ steps: ArraySlice<() -> Void>, then finish: @escaping @MainActor () -> Void) {

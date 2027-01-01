@@ -165,11 +165,15 @@ final class QuickLookGtkTests: XCTestCase {
         }
         let webViewNeeds = QuickLook.webViewNeeds
         QuickLook.webViewNeeds = { "needs a package" }
+        let (policy, logger) = (ActionUIModel.shared.trustPolicy, ActionUIModel.shared.logger)
+        let recorder = WarningRecorder()
         defer {
             QuickLookView.open = open
             (DesktopPreviewer.isInstalled, DesktopPreviewer.show) = (isInstalled, showInPreviewer)
             QuickLook.webViewNeeds = webViewNeeds
             ActionUIQuickLook.offersOpen = true
+            ActionUIQuickLook.offersHeader = true
+            (ActionUIModel.shared.trustPolicy, ActionUIModel.shared.logger) = (policy, logger)
         }
         func show(_ value: String) {
             ActionUIModel.shared.setElementValue(windowUUID: windowUUID, viewID: 1, value: value)
@@ -275,6 +279,28 @@ final class QuickLookGtkTests: XCTestCase {
                 XCTAssertEqual(self.text(view?.title), "text.txt")
                 XCTAssertTrue(isVisible(view?.headerButton))
                 XCTAssertEqual(fired, 10)
+                ActionUIModel.shared.trustPolicy = RefusingFileLinks()
+                ActionUIModel.shared.logger = recorder
+                show(binary)
+            },
+            { [self] in
+                XCTAssertEqual(self.text(view?.name), "data.bin", "the file still shows")
+                XCTAssertFalse(isVisible(view?.headerButton) || isVisible(view?.button), "the content may not open a file")
+                XCTAssertEqual(recorder.warnings.filter { $0.hasPrefix("Not offering to open a file in its app for element 1 ") }.count, 1,
+                               "\(recorder.warnings)")
+                show(another)
+            },
+            { [self] in
+                XCTAssertFalse(isVisible(view?.headerButton) || isVisible(view?.button))
+                XCTAssertEqual(recorder.warnings.filter { $0.hasPrefix("Not offering to open a file in its app for element 1 ") }.count, 1,
+                               "a refusal is logged once")
+                ActionUIModel.shared.trustPolicy = policy
+                ActionUIQuickLook.offersHeader = false
+                show(binary)
+            },
+            { [self] in
+                XCTAssertFalse(isVisible(view?.header), "the host shows no header, whatever the JSON says")
+                XCTAssertTrue(isVisible(view?.button), "so the button is with the file's information, and the content may open it again")
             },
         ]
 
@@ -289,6 +315,27 @@ final class QuickLookGtkTests: XCTestCase {
         app.presentWindow(json: Data(document.utf8), windowUUID: windowUUID, title: nil)
         XCTAssertEqual(app.run(), 0)
         XCTAssertEqual(stepsRun, steps.count, "every step ran")
+    }
+
+    /// Refuses a link to a local file and keeps ActionUI's decisions otherwise.
+    private struct RefusingFileLinks: ActionUITrustPolicy {
+        func allows(_ capability: ActionUICapability, for origin: JSONContentOrigin) -> Bool {
+            if case .openLink(let url) = capability, url.isFileURL {
+                return false
+            }
+            return DefaultTrustPolicy.allowsByDefault(capability, for: origin)
+        }
+    }
+
+    /// Keeps the warnings logged, all on the main loop here.
+    private final class WarningRecorder: ActionUILogger, @unchecked Sendable {
+        private(set) var warnings: [String] = []
+
+        func log(_ message: String, _ level: LoggerLevel) {
+            if level == .warning {
+                warnings.append(message)
+            }
+        }
     }
 
     private func run(_ steps: ArraySlice<() -> Void>, then finish: @escaping @MainActor () -> Void) {

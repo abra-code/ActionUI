@@ -106,7 +106,12 @@ On Windows a file that would run when opened (a program, a script, an installer,
 has no complete list of such types, so a type that a program installed by the user runs can be missing.
 
 A host that shows files which others name, an agent for example, can leave "Open" out on macOS, Linux and Windows: it sets
-`ActionUIQuickLook.offersOpen = false` before its first window. `actionui-mcp` does.
+`ActionUIQuickLook.offersOpen = false` before its first window. `actionui-mcp` does. On Apple platforms and Linux it can also
+leave the whole header out, whatever "showsChrome" says, with `ActionUIQuickLook.offersHeader = false`.
+
+On macOS and Linux "Open" is a link to the file, and the trust policy is asked about it as about any link (`openLink`). By
+default less-trusted content opens web and mail addresses only, so its QuickLook shows the file without "Open". On Linux the
+app for the file is started as the app for a link is (`LinkOpener` in `ActionUIAdwaita/README.md`).
 
 ## FilePreviews: how a file is shown
 

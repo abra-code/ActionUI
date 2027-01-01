@@ -38,8 +38,15 @@ struct QLPreviewRepresentable {
 
     /// When true, show preview chrome: iOS wraps the controller in a UINavigationController (title +
     /// share/actions); macOS shows a header bar (file name + share / open) via QuickLookMacView.
-    /// Default false (a chrome-light embedded pane).
-    var showsChrome: Bool { properties["showsChrome"] as? Bool ?? false }
+    /// Default false (a chrome-light embedded pane). A host can turn it off for all (ActionUIQuickLook.offersHeader).
+    var showsChrome: Bool { ActionUIQuickLook.offersHeader && properties["showsChrome"] as? Bool ?? false }
+
+    /// Whether the content may open the file `url` in its app, as a link to it would be judged (the trust policy's
+    /// openLink; a refusal is logged once).
+    static func opensFile(_ url: URL, windowUUID: String, viewID: Int, model: ViewModel) -> Bool {
+        ActionUIModel.shared.allowsLoggingOnce(.openLink(url), what: "offering to open a file in its app",
+                                               windowUUID: windowUUID, viewID: viewID, model: model)
+    }
 
     /// Resolves a path or "file://" string to a file URL; nil when it names no file, or when the
     /// content may not read it (the trust policy, asked for the element `viewID` drawn with
@@ -206,7 +213,7 @@ struct QuickLookMacView: View {
     let windowUUID: String
     let logger: any ActionUILogger
 
-    private var showsChrome: Bool { properties["showsChrome"] as? Bool ?? false }
+    private var showsChrome: Bool { ActionUIQuickLook.offersHeader && properties["showsChrome"] as? Bool ?? false }
 
     private var sourceURL: URL? {
         let path = (model.value as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -248,7 +255,9 @@ struct QuickLookMacView: View {
                     Image(systemName: "square.and.arrow.up").imageScale(.medium)
                 }
                 .help("Share")
-                if ActionUIQuickLook.offersOpen {
+                // Opening is a link to the file, so the content must be allowed that link.
+                if ActionUIQuickLook.offersOpen,
+                   QLPreviewRepresentable.opensFile(url, windowUUID: windowUUID, viewID: element.id, model: model) {
                     Button { NSWorkspace.shared.open(url) } label: {
                         Image(systemName: "arrow.up.forward").imageScale(.medium)
                     }

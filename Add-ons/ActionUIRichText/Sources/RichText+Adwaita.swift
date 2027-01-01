@@ -141,17 +141,22 @@ struct RichTextView: ActionUIAdwaitaElement {
     static var serializeValueToString: ((Any, String?, any ActionUILogger) -> String?)? { nil }
     static var insertableContainers: [String: ContainerShape]? { nil }
 
+    /// Opens a link in the app that the user has for it, as ActionUI opens one (LinkOpener), not as RichText does alone: the
+    /// app does not get the remote server's address and token from the host's environment. Tests replace it.
+    static var openLink: @MainActor (String, UnsafeMutablePointer<GtkWidget>) -> Void = { uri, widget in
+        LinkOpener.open(uri, from: widget)
+    }
+
     static func makeWidget(_ node: RenderNode) -> OpaquePointer {
         let widget = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)!
         let column = UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GtkBox.self)
         let view = RichTextGtkView(markdown: "")
-        // A clicked link opens only what the trust policy allows, as a link in a Text.
-        let openAnyLink = view.openLink
+        // A clicked link opens only what the trust policy allows, and as a link in a Text does.
         view.openLink = { [weak node] url, view in
             guard let node, node.allowsLink(url.absoluteString) else {
                 return
             }
-            openAnyLink(url, view)
+            openLink(url.absoluteString, UnsafeMutablePointer<GtkWidget>(view.widget))
         }
         let text = UnsafeMutablePointer<GtkWidget>(view.widget)
         gtk_widget_add_css_class(text, transparentClass)

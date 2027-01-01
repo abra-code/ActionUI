@@ -35,7 +35,7 @@ struct QuickLook: ActionUIAdwaitaElement {
         guard let view = node.state as? QuickLookView else { return }
         let properties = node.properties
         let source = named(node.model.value) ?? named(properties["filePath"])
-        view.showsHeader(properties["showsChrome"] as? Bool ?? false)
+        view.showsHeader(ActionUIQuickLook.offersHeader && properties["showsChrome"] as? Bool ?? false)
         guard source != view.source else { return }
         view.source = source
         show(source.flatMap(path), in: view, node)
@@ -87,7 +87,10 @@ struct QuickLook: ActionUIAdwaitaElement {
         let name = path.map { URL(fileURLWithPath: $0).lastPathComponent } ?? view.source
         // A source that may not be read looks as one that is not there.
         let information = content == nil ? FileInformation(path: readable) : nil
-        view.showName(name, opens: content != nil || information != nil ? readable : nil)
+        let file = content != nil || information != nil ? readable : nil
+        // Opening is a link to the file, so the content must be allowed that link.
+        let mayOpen = file.map { node.allowsLoggingOnce(.openLink(URL(fileURLWithPath: $0)), what: "offering to open a file in its app") } ?? false
+        view.showName(name, file: file, mayOpen: mayOpen)
         view.showInformation(information, name: content == nil ? name : nil, note: lacks)
         // For a regular file, but not for a page, which would get the network there.
         if let information, let preview, preview != .web, DesktopPreviewer.shows(contentType: information.type) {
@@ -161,17 +164,19 @@ final class QuickLookView {
     var source: String?
     /// The file that the buttons open and show.
     private var file: String?
-    private var opens: Bool { file != nil && ActionUIQuickLook.offersOpen }
+    /// Whether the content may open the file.
+    private var mayOpen = false
+    private var opens: Bool { file != nil && mayOpen && ActionUIQuickLook.offersOpen }
     private var headerIsShown = false
 
-    /// Opens a file in the app that the user has for it. Tests replace it.
+    /// Opens a file in the app that the user has for it, as ActionUI opens a link (LinkOpener): the app does not get the
+    /// remote server's address and token from the host's environment. Tests replace it.
     static var open: (String, Widget) -> Void = { path, widget in
-        let file = g_file_new_for_path(path)
-        let launcher = gtk_file_launcher_new(file)!
-        let window = gtk_widget_get_root(widget).map { UnsafeMutableRawPointer($0).assumingMemoryBound(to: GtkWindow.self) }
-        gtk_file_launcher_launch(launcher, window, nil, nil, nil)
-        g_object_unref(UnsafeMutableRawPointer(launcher))
-        g_object_unref(file.map { UnsafeMutableRawPointer($0) })
+        guard let file = g_file_new_for_path(path) else { return }
+        defer { g_object_unref(UnsafeMutableRawPointer(file)) }
+        guard let uri = g_file_get_uri(file) else { return }
+        defer { g_free(uri) }
+        LinkOpener.open(String(cString: uri), from: widget)
     }
 
     init() {
@@ -282,9 +287,10 @@ final class QuickLookView {
         gtk_widget_set_visible(previewerButton, offers ? 1 : 0)
     }
 
-    /// The header's name, and the file for the buttons.
-    func showName(_ name: String?, opens file: String?) {
+    /// The header's name, and the file for the buttons; `mayOpen`: whether the content may open it in its app.
+    func showName(_ name: String?, file: String?, mayOpen: Bool) {
         self.file = file
+        self.mayOpen = mayOpen
         gtk_label_set_text(OpaquePointer(title), name ?? "No file")
         gtk_widget_set_visible(headerButton, opens ? 1 : 0)
         showButton()
