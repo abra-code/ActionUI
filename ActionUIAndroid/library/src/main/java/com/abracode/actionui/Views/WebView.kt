@@ -30,6 +30,8 @@ import com.abracode.actionui.Common.ActionUILogger
 import com.abracode.actionui.Common.ActionUIModel
 import com.abracode.actionui.Common.ActionUIValueType
 import com.abracode.actionui.Common.ActionUIViewConstruction
+import com.abracode.actionui.Common.ActionUIWebViewDownload
+import com.abracode.actionui.Common.ActionUIWebViewDownloads
 import com.abracode.actionui.Common.LocalActionUILogger
 import com.abracode.actionui.Common.LocalWindowModel
 import com.abracode.actionui.Common.LoggerLevel
@@ -102,6 +104,15 @@ import androidx.compose.foundation.layout.Box
  * ([[android-bounded-height-scroll]]), it needs a bounded height (an explicit
  * `frame`) when hosted in an unbounded scroll column.
  *
+ * **Downloads.** A file the page asks to save (a link with a download attribute, a
+ * reply sent as an attachment or of a type the view cannot show) is not fetched:
+ * the platform `WebView` fetches none, and neither does this element. The host's
+ * [ActionUIModel.webViewDownloadHandler] is told of it, with the address, a safe
+ * file name, the type, the user agent, the window and element, and whether the
+ * content is trusted; the host fetches the file or does nothing. With no handler
+ * there is only a warning in the log. Unlike the other platforms the handler gives no path and hears
+ * nothing of how a download ended.
+ *
  * JavaScript is enabled, matching WebKit's default on the Apple side. Remote
  * URLs need the `INTERNET` permission (already required by `LoadableView`).
  */
@@ -123,7 +134,9 @@ object WebView : ActionUIViewConstruction {
     override fun BuildView(element: ActionUIElement, modifier: Modifier) {
         val props = element.properties
         val logger = LocalActionUILogger.current
-        val viewModel = LocalWindowModel.current?.viewModels?.get(element.id)
+        val windowModel = LocalWindowModel.current
+        val viewModel = windowModel?.viewModels?.get(element.id)
+        val windowUUID = windowModel?.windowUUID.orEmpty()
         val dispatch = rememberActionDispatch()
         val config = remember(props) { resolveWebViewConfig(props, logger) }
 
@@ -178,6 +191,32 @@ object WebView : ActionUIViewConstruction {
                     // history also holds the addresses a page went to by itself. The host sets
                     // the address as the value to show it again.
                     settings.allowContentAccess = false
+
+                    // A file the page asks to save. This WebView fetches none; the host is told
+                    // and fetches it or not (ActionUIWebViewDownloadHandler).
+                    setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
+                        val address = ActionUIWebViewDownloads.reportedAddress(url)
+                        val type = mimeType?.takeIf { it.isNotEmpty() }
+                        // guessFileName makes the extension fit the type. A type that only says
+                        // "some bytes" must not turn "report.pdf" into "report.pdf.bin".
+                        val typeForName = type?.takeUnless { it.equals("application/octet-stream", ignoreCase = true) }
+                        ActionUIWebViewDownloads.report(
+                            ActionUIWebViewDownload(
+                                address = address,
+                                suggestedFilename = ActionUIWebViewDownloads.safeFilename(
+                                    URLUtil.guessFileName(address, contentDisposition, typeForName)
+                                ),
+                                mimeType = type,
+                                // 0 also stands for a length the server did not announce.
+                                expectedLength = contentLength.takeIf { it > 0 },
+                                userAgent = userAgent?.takeIf { it.isNotEmpty() },
+                                windowUUID = windowUUID,
+                                viewID = element.id,
+                                origin = origin,
+                            ),
+                            logger,
+                        )
+                    }
 
                     // Content the trust policy does not let run its user scripts runs none
                     // (asked once per view). Script sources resolve once per view instance

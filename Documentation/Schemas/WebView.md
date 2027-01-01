@@ -45,6 +45,8 @@ JSON schema and usage documentation for `WebView`.
    //   (ActionUIModel.shared.webViewDownloadHandler; actionUISetWebViewDownloadHandler in C) nothing a page
    //   offers is saved. With one, each file is put to it and it answers with a path or cancels.
    //   The native backing only: the .swiftUI backing saves no files.
+   //   Android: the WebView fetches no file. The handler (ActionUIModel.webViewDownloadHandler) is only told of
+   //   each one, with the user agent too, and the host fetches it or does nothing; it gives no path.
    // Baseline View properties (padding, hidden, foregroundStyle, font, background, frame, opacity,
    // cornerRadius, actionID, disabled, onAppearActionID, onDisappearActionID, etc.) are inherited.
  }

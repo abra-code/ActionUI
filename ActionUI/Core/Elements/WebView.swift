@@ -47,6 +47,8 @@
  the address, a safe file name, the type, the window and element, and whether the content is trusted, and
  it answers with a path or cancels (ActionUIWebViewDownloadHandler; actionUISetWebViewDownloadHandler in C).
  The native backing only: the .swiftUI backing saves no files.
+ Android: the WebView fetches no file. The handler (ActionUIModel.webViewDownloadHandler) is only told of
+ each one, with the user agent too, and the host fetches it or does nothing; it gives no path.
 
  Observable state (via getElementValue / getElementState):
    value (String)                     Current page URL.

@@ -294,6 +294,13 @@ object ActionUIModel {
      */
     var trustPolicy: ActionUITrustPolicy = DefaultTrustPolicy
 
+    /**
+     * The host's say over the files WebViews' pages ask to save, for all windows. Android's WebView
+     * fetches no such file, and neither does ActionUI: the handler is told of each one, and the host
+     * fetches it or does nothing. With none set (the default) there is only a warning in the log.
+     */
+    var webViewDownloadHandler: ActionUIWebViewDownloadHandler? = null
+
     /** Whether content of [origin] may do [capability], by [trustPolicy]. */
     fun allows(capability: ActionUICapability, origin: JSONContentOrigin): Boolean = trustPolicy.allows(capability, origin)
 
