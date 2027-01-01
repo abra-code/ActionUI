@@ -101,6 +101,12 @@
 //   --allow-user-scripts     a host trust policy that lets any content's WebViews run their user scripts
 //   --refuse-media           a host trust policy that refuses every VideoPlayer address but a local file
 //                            (of the trust policy options, the last one given wins)
+//   --save-downloads FOLDER WHEN  a host's download handler: each file a WebView's page offers is saved in
+//                            FOLDER under the name suggested for it, WHEN milliseconds after the question (0: before
+//                            the handler returns), or, WHEN "closed", once the window has closed. Each question, answer and
+//                            end is logged ("preview: download ...")
+//   --cancel-downloads       the same, and each file is refused
+//   --after-closing MS       the program goes on for MS milliseconds once its window has closed
 //   --no-launch              a Link the trust policy lets open logs its address and opens nothing (no
 //                            browser or other app starts)
 //   --windowed-popovers      popovers in windows of their own, as in an application (else kept inside the
@@ -204,6 +210,10 @@ final class Preview {
     var maxInstances: [Int: Int] = [:]
     /// False once an element held more template instances than --max-instances allows.
     var instancesWithinLimit = true
+    /// --save-downloads, --cancel-downloads: the host's download handler, which ActionUI keeps too.
+    var downloads: DownloadHandler?
+    /// --after-closing.
+    var millisecondsAfterClosing = 0
     /// ActionUI's logger while it keeps the messages (--expect-log, --forbid-log, --wait-for-log); nil: not kept.
     var recordingLogger: RecordingLogger?
 
@@ -773,7 +783,16 @@ final class Preview {
         tree?.detach()
         tree = nil
         window = nil
-        actionUIWinUIQuit()
+        guard millisecondsAfterClosing > 0 else {
+            actionUIWinUIQuit()
+            return
+        }
+        // The closing reaches the browser in later turns of the main loop.
+        let half = DispatchTimeInterval.milliseconds(millisecondsAfterClosing / 2)
+        DispatchQueue.main.asyncAfter(deadline: .now() + half) {
+            MainActor.assumeIsolated { Preview.shared.downloads?.windowClosed() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + half) { actionUIWinUIQuit() }
+        }
     }
 }
 
@@ -877,6 +896,52 @@ struct RefusingMedia: ActionUITrustPolicy {
     }
 }
 
+/// --save-downloads and --cancel-downloads: the host's download handler.
+@MainActor
+final class DownloadHandler: ActionUIWebViewDownloadHandler {
+    enum Answer { case atOnce, after(Int), onceClosed }
+    /// Where the files go; nil: each one is refused.
+    private let folder: String?
+    private let when: Answer
+    private var waiting: [@MainActor () -> Void] = []
+
+    init(folder: String?, when: Answer) {
+        self.folder = folder
+        self.when = when
+    }
+
+    private func log(_ message: String) {
+        ActionUIModel.shared.logger.log("preview: download \(message)", .info)
+    }
+
+    func webViewDownload(_ download: ActionUIWebViewDownload, decide: @escaping @MainActor (ActionUIWebViewDownloadDecision) -> Void) {
+        log("asked by element \(download.viewID), \(download.isTrusted ? "trusted" : "less trusted"): \(download.suggestedFilename) "
+            + "from \(download.address), type \(download.mimeType ?? "none"), length \(download.expectedLength.map { "\($0)" } ?? "none")")
+        let answer: @MainActor () -> Void = { [folder] in
+            self.log("answered: \(download.suggestedFilename)")
+            decide(folder.map { .save(toPath: $0 + "\\" + download.suggestedFilename) } ?? .cancel)
+        }
+        switch when {
+        case .atOnce:
+            answer()
+        case .after(let milliseconds):
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(milliseconds)) { MainActor.assumeIsolated { answer() } }
+        case .onceClosed:
+            waiting.append(answer)
+        }
+    }
+
+    func webViewDownloadEnded(_ download: ActionUIWebViewDownload, path: String, error: String?) {
+        log("ended: \(download.suggestedFilename), \(error.map { "failed: \($0)" } ?? "complete")")
+    }
+
+    func windowClosed() {
+        let answers = waiting
+        waiting = []
+        for answer in answers { answer() }
+    }
+}
+
 /// A logger that keeps every message (for --expect-log) and passes it on.
 final class RecordingLogger: ActionUILogger {
     private let inner: any ActionUILogger
@@ -905,7 +970,7 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
 
     let arguments = CommandLine.arguments
 
-    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --expect-no-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --hover ID X Y | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --expect-tooltip ID TEXT | --delay MS | --wait-for-state ID KEY VALUE MS | --wait-for-log TEXT MS | --wait-for-action ACTION MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--close-key LETTER] [--fetch-limit BYTES] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
+    let usage = "usage: ActionUIWinUIPreview UI.json PNG_PATH [WIDTH HEIGHT] [--invoke ID | --invoke-row ID ROW | --invoke-part ID N | --expect-no-part ID N | --select-part ID N | --toggle ID | --set-text ID TEXT | --scroll ID X Y | --scroll-row ID ROW | --expect-row-name ID ROW NAME | --drag ID X1 Y1 X2 Y2 | --hover ID X Y | --wheel ID X Y DX DY | --mouse-back ID X Y | --key ID KEY MODIFIERS | --expect-width ID W | --expect-height ID H | --expect-content-frame ID Y H | --invoke-menu-item ID N | --toggle-menu-item ID N | --set-value ID VALUE | --set-property ID NAME VALUE | --set-path ID IDS | --add-row ID TEXT | --add-rows ID N TEXT | --set-state ID KEY VALUE | --expect-state ID KEY VALUE | --expect-brush ID PART COLOR | --expect-automation ID FIELD TEXT | --expect-tooltip ID TEXT | --delay MS | --wait-for-state ID KEY VALUE MS | --wait-for-log TEXT MS | --wait-for-action ACTION MS | --wait]... [--max-instances ID N]... [--expect-action ACTION]... [--expect-log TEXT]... [--forbid-log TEXT]... [--forbid-action ACTION]... [--on-action ACTION ID TEXT]... [--no-launch] [--windowed-popovers] [--close-key LETTER] [--fetch-limit BYTES] [--save-downloads FOLDER WHEN | --cancel-downloads] [--after-closing MS] [--refuse-remote-loads] [--refuse-media] [--allow-user-scripts] [--configuration JSON]"
     guard arguments.count >= 3 else {
         print(usage)
         exit(64)
@@ -1099,6 +1164,19 @@ public func runActionUIWinUIPreview(registeringElements registerElements: () -> 
                 print("preview: the configuration was refused: \(error)")
                 exit(64)
             }
+            index += 2
+        } else if option == "--save-downloads", index + 2 < arguments.count,
+                  arguments[index + 2] == "closed" || Int(arguments[index + 2]).map({ $0 >= 0 }) == true {
+            let when = Int(arguments[index + 2])
+            preview.downloads = DownloadHandler(folder: arguments[index + 1], when: when.map { $0 == 0 ? .atOnce : .after($0) } ?? .onceClosed)
+            ActionUIModel.shared.webViewDownloadHandler = preview.downloads
+            index += 3
+        } else if option == "--cancel-downloads" {
+            preview.downloads = DownloadHandler(folder: nil, when: .atOnce)
+            ActionUIModel.shared.webViewDownloadHandler = preview.downloads
+            index += 1
+        } else if option == "--after-closing", index + 1 < arguments.count, let milliseconds = Int(arguments[index + 1]), milliseconds >= 0 {
+            preview.millisecondsAfterClosing = milliseconds
             index += 2
         } else if option == "--refuse-remote-loads" {
             // A host policy that refuses every LoadableView's remote load (ActionUICapability.load).

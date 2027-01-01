@@ -188,7 +188,7 @@ public enum ActionUIWebViewDownloads {
     /// The place `decision` names, when it may be used; else nil with the reason.
     public static func destination(for decision: ActionUIWebViewDownloadDecision) -> (path: String?, refusal: String?) {
         guard case .save(let path) = decision else { return (nil, nil) }
-        guard path.hasPrefix("/") || isWindowsAbsolute(path) else {
+        guard isAbsolute(path) else {
             return (nil, "the path is not absolute")
         }
         // A folder's name: the check for something already there would look inside it.
@@ -213,8 +213,10 @@ public enum ActionUIWebViewDownloads {
         return (path, nil)
     }
 
-    /// "C:\..." or "C:/...", or a share's "\\server\...".
-    private static func isWindowsAbsolute(_ path: String) -> Bool {
+    /// Whether `path` names one place whatever the current folder: "/..."; on Windows "C:\..." or "C:/...", or a
+    /// share's "\\server\..." ("/..." there is a place on the current drive, and "C:file" one in a drive's own
+    /// current folder).
+    private static func isAbsolute(_ path: String) -> Bool {
         #if os(Windows)
         if path.hasPrefix("\\\\") { return true }
         let scalars = Array(path.unicodeScalars.prefix(3))
@@ -223,7 +225,7 @@ public enum ActionUIWebViewDownloads {
         let isLetter = (0x41...0x5A).contains(letter) || (0x61...0x7A).contains(letter)
         return isLetter && scalars[1] == ":" && (scalars[2] == "\\" || scalars[2] == "/")
         #else
-        return false
+        return path.hasPrefix("/")
         #endif
     }
 

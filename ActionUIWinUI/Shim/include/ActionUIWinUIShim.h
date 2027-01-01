@@ -2161,8 +2161,8 @@ typedef enum ActionUIWinUIWebViewNavigationKind {
     ActionUIWinUIWebViewNavigationExternalScheme,
     // The page opening a new window (window.open, a link with target _blank); refused, no window opens.
     ActionUIWinUIWebViewNavigationNewWindow,
-    // The page saving a file into the user's Downloads (a download link, a response WebView2 cannot
-    // show); refused, nothing is saved.
+    // The page saving a file (a download link, a response WebView2 cannot show); refused, nothing is saved. Let
+    // through, it is put to the web view's download handler (actionUIWinUIWebViewSetDownloadHandler).
     ActionUIWinUIWebViewNavigationDownload,
 } ActionUIWinUIWebViewNavigationKind;
 
@@ -2178,6 +2178,28 @@ typedef bool (*ActionUIWinUIWebViewNavigationDecider)(void *context, const char 
 // WebView2 decides). destroyContext(context) runs once the web view no longer needs it.
 ACTIONUI_WINUI_API bool actionUIWinUIWebViewSetNavigationDecider(ActionUIWinUIObject *webView, ActionUIWinUIWebViewNavigationDecider decide,
                                                                void *context, ActionUIWinUICallback destroyContext);
+
+// Asks where a download that the navigation decider let through is saved, on the UI thread; the download waits until
+// actionUIWinUIWebViewAnswerDownload is called with `downloadID`, inside the call or later. The texts are UTF-8:
+// `url`, where the file comes from, after any redirect; `suggestedName`, the name the browser would give the file (the
+// page's or the server's); `mimeType`, empty when there is none. `totalBytes`: negative when the server gave no size.
+typedef void (*ActionUIWinUIWebViewDownloadAsk)(void *context, uint64_t downloadID, const char *url, const char *suggestedName,
+                                                const char *mimeType, int64_t totalBytes);
+// A download that was given a path ended, on the UI thread, once: `failure` is NULL when the file is complete, else why
+// it is not (UTF-8, valid during the call).
+typedef void (*ActionUIWinUIWebViewDownloadEnded)(void *context, uint64_t downloadID, const char *failure);
+
+// The web view's download handler (one per web view: a new one replaces it). Without one nothing is saved, except by a
+// web view for one file (actionUIWinUIWebViewCreateForFile), which leaves a download that the decider let through to the
+// browser. With one, the browser's own list of downloads never shows. A web view that goes away saves nothing that still
+// waits, and stops the downloads that were given a path (`ended` is called for each). destroyContext(context) runs once neither the web view nor a download it started needs it.
+ACTIONUI_WINUI_API bool actionUIWinUIWebViewSetDownloadHandler(ActionUIWinUIObject *webView, ActionUIWinUIWebViewDownloadAsk ask,
+                                                             ActionUIWinUIWebViewDownloadEnded ended, void *context,
+                                                             ActionUIWinUICallback destroyContext);
+// Answers `ask`: the full path to save the file at (UTF-8), or NULL to save nothing. A file that is at the path is
+// replaced: the caller looks first. False, with the error and nothing saved, when no download waits under `downloadID`
+// or the path cannot be used.
+ACTIONUI_WINUI_API bool actionUIWinUIWebViewAnswerDownload(ActionUIWinUIObject *webView, uint64_t downloadID, const char *path);
 
 // MARK: - Video player (WinUI's MediaPlayerElement)
 

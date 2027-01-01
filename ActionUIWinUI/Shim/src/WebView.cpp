@@ -15,6 +15,7 @@
 #include <new>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <winrt/Microsoft.Web.WebView2.Core.h>
@@ -68,8 +69,55 @@ struct NavigationDecider {
     dispatching::DispatcherQueue queue;
 };
 
+// The app's download handler of a web view (actionUIWinUIWebViewSetDownloadHandler), held by the web view and by each
+// of its downloads; its context is given back on the UI thread when the last of them lets go.
+struct DownloadHandler {
+    DownloadHandler(ActionUIWinUIWebViewDownloadAsk ask, ActionUIWinUIWebViewDownloadEnded ended, void *context,
+                    ActionUIWinUICallback destroyContext, dispatching::DispatcherQueue queue)
+        : ask(ask), ended(ended), context(context), destroyContext(destroyContext), queue(std::move(queue)) {}
+    DownloadHandler(DownloadHandler const &) = delete;
+    DownloadHandler &operator=(DownloadHandler const &) = delete;
+    ~DownloadHandler() {
+        if (destroyContext != nullptr) {
+            callOnUIThread(queue, destroyContext, context);
+        }
+    }
+    ActionUIWinUIWebViewDownloadAsk ask;
+    ActionUIWinUIWebViewDownloadEnded ended;
+    void *context;
+    ActionUIWinUICallback destroyContext;
+    dispatching::DispatcherQueue queue;
+};
+
+// A download that has not ended: while it waits for a path it has the event's arguments and their deferral.
+struct WebViewDownload {
+    std::shared_ptr<DownloadHandler> handler;
+    webcore::CoreWebView2DownloadStartingEventArgs args{nullptr};
+    wf::Deferral deferral{nullptr};
+    webcore::CoreWebView2DownloadOperation operation{nullptr};
+
+    // Lets the browser go on with a waiting download: at the path set on the arguments, or canceled.
+    void proceed(bool cancels) noexcept {
+        try {
+            if (args != nullptr && cancels) {
+                args.Cancel(true);
+            }
+        } catch (...) {
+        }
+        try {
+            if (deferral != nullptr) {
+                deferral.Complete();
+            }
+        } catch (...) {
+        }
+        args = nullptr;
+        deferral = nullptr;
+    }
+};
+
 // A web view's own state, held by the handlers on the view and found by the view's identity.
 struct WebViewData {
+    ~WebViewData();
     winrt::weak_ref<muxc::WebView2> view;
     webcore::CoreWebView2 core{nullptr};
     // True once the steps that waited for the CoreWebView2 have run: later ones run at once.
@@ -82,6 +130,8 @@ struct WebViewData {
     double progress = 0;
     std::shared_ptr<EventHandler> changed;
     std::shared_ptr<NavigationDecider> decider;
+    std::shared_ptr<DownloadHandler> downloads;
+    std::unordered_map<uint64_t, std::shared_ptr<WebViewDownload>> downloading;
     // html shown under a base address: the address whose document request is answered with it, once,
     // and the html (UTF-8) as the answer's body.
     winrt::hstring baseDocumentURI;
@@ -113,6 +163,202 @@ bool decides(std::weak_ptr<WebViewData> const &weak, winrt::hstring const &uri, 
         return decider->decide(decider->context, utf8.c_str(), kind, isUserInitiated);
     } catch (...) {
         return false;
+    }
+}
+
+// Why a download did not end with a complete file.
+char const *interruption(webcore::CoreWebView2DownloadInterruptReason reason) {
+    using Reason = webcore::CoreWebView2DownloadInterruptReason;
+    switch (reason) {
+    case Reason::FileAccessDenied:
+        return "the file may not be written there";
+    case Reason::FileNoSpace:
+        return "the disk is full";
+    case Reason::FileNameTooLong:
+        return "the file's name is too long";
+    case Reason::FileTooLarge:
+        return "the file is too large for the disk";
+    case Reason::FileMalicious:
+    case Reason::FileBlockedByPolicy:
+    case Reason::FileSecurityCheckFailed:
+        return "Windows blocked the file";
+    case Reason::FileFailed:
+    case Reason::FileTransientError:
+    case Reason::FileTooShort:
+    case Reason::FileHashMismatch:
+        return "the file could not be written";
+    case Reason::NetworkFailed:
+    case Reason::NetworkTimeout:
+    case Reason::NetworkDisconnected:
+    case Reason::NetworkServerDown:
+    case Reason::NetworkInvalidRequest:
+        return "the connection to the server failed";
+    case Reason::ServerFailed:
+    case Reason::ServerNoRange:
+    case Reason::ServerBadContent:
+    case Reason::ServerUnauthorized:
+    case Reason::ServerCertificateProblem:
+    case Reason::ServerForbidden:
+    case Reason::ServerUnexpectedResponse:
+    case Reason::ServerContentLengthMismatch:
+    case Reason::ServerCrossOriginRedirect:
+        return "the server did not send the whole file";
+    case Reason::UserCanceled:
+        return "the download was canceled";
+    case Reason::UserShutdown:
+    case Reason::DownloadProcessCrashed:
+        return "the browser ended";
+    default:
+        return "the download was interrupted";
+    }
+}
+
+// Tells the app that the download `downloadID`, which has a path, ended, when it has: once, as it is then let go.
+void reportIfEnded(WebViewData &data, uint64_t downloadID) noexcept {
+    try {
+        auto found = data.downloading.find(downloadID);
+        if (found == data.downloading.end() || found->second->deferral != nullptr) {
+            return;
+        }
+        std::shared_ptr<WebViewDownload> download = found->second;
+        webcore::CoreWebView2DownloadState state = download->operation.State();
+        if (state == webcore::CoreWebView2DownloadState::InProgress) {
+            return;
+        }
+        char const *failure = state == webcore::CoreWebView2DownloadState::Completed ? nullptr : interruption(download->operation.InterruptReason());
+        data.downloading.erase(found);
+        download->handler->ended(download->handler->context, downloadID, failure);
+    } catch (...) {
+    }
+}
+
+// Whether `args` is the browser trying a download again whose server stopped early: it does so a few times, each time as a
+// download of its own, which has the reason from the start. The first one, which has the app's path and never ends by
+// itself, has then failed; the app is not asked again.
+bool endsEarlierDownload(WebViewData &data, webcore::CoreWebView2DownloadStartingEventArgs const &args) {
+    webcore::CoreWebView2DownloadOperation operation = args.DownloadOperation();
+    webcore::CoreWebView2DownloadInterruptReason reason = operation.InterruptReason();
+    if (reason == webcore::CoreWebView2DownloadInterruptReason::None) {
+        return false;
+    }
+    for (auto found = data.downloading.begin(); found != data.downloading.end(); ++found) {
+        std::shared_ptr<WebViewDownload> download = found->second;
+        if (download->deferral == nullptr && download->operation.InterruptReason() != webcore::CoreWebView2DownloadInterruptReason::None &&
+            download->operation.Uri() == operation.Uri()) {
+            args.Handled(true);
+            args.Cancel(true);
+            uint64_t downloadID = found->first;
+            data.downloading.erase(found);
+            download->handler->ended(download->handler->context, downloadID, interruption(reason));
+            return true;
+        }
+    }
+    return false;
+}
+
+// The web view goes away, and its downloads with it: the browser drops them and says nothing about it.
+WebViewData::~WebViewData() {
+    for (auto const &[downloadID, download] : downloading) {
+        if (download->deferral != nullptr) {
+            // Without an answer of ours, the browser would save it its own way.
+            download->proceed(true);
+            continue;
+        }
+        try {
+            download->operation.Cancel();
+        } catch (...) {
+        }
+        try {
+            auto report = [handler = download->handler, downloadID = downloadID]() {
+                handler->ended(handler->context, downloadID, "the WebView closed before the file was complete");
+            };
+            // In a later turn, even on the UI thread: this runs inside the release of the view, where an app's handler that
+            // changes its windows or starts things would run in the middle of the code that let the view go.
+            if (download->handler->queue == nullptr) {
+                report();
+            } else {
+                download->handler->queue.TryEnqueue(report);
+            }
+        } catch (...) {
+        }
+    }
+}
+
+// Has the browser keep the parts of a file that is still coming, or waits for its path, in the browser's own data folder:
+// by itself it keeps them in the user's Downloads folder. A profile setting, so not for each download.
+void keepDownloadsOutOfUserFolder(webcore::CoreWebView2 const &core) noexcept {
+    try {
+        std::wstring folder(core.Environment().UserDataFolder());
+        if (folder.empty()) {
+            return;
+        }
+        folder += L"\\Downloads";
+        if (CreateDirectoryW(folder.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS) {
+            core.Profile().DefaultDownloadFolderPath(folder);
+        }
+    } catch (...) {
+    }
+}
+
+// Turns off the browser's own ways to save a file, which ask the user and not the app: "Save as" and Ctrl+S for a page,
+// which come with no DownloadStarting, and its menu's "Save image as" and the like, which come with one only after the
+// browser has asked the user for the place.
+void turnOffSavingByBrowser(webcore::CoreWebView2 const &core) noexcept {
+    // Each by itself: a WebView2 runtime from before one of the events has the other. SaveAsUIShowing is from 2024.
+    try {
+        core.ContextMenuRequested([](auto &&, webcore::CoreWebView2ContextMenuRequestedEventArgs const &args) {
+            auto items = args.MenuItems();
+            for (uint32_t index = items.Size(); index > 0; index--) {
+                winrt::hstring name = items.GetAt(index - 1).Name();
+                if (name == L"saveAs" || name == L"saveImageAs" || name == L"saveLinkAs" || name == L"saveMediaAs") {
+                    items.RemoveAt(index - 1);
+                }
+            }
+        });
+    } catch (...) {
+    }
+    try {
+        core.SaveAsUIShowing([](auto &&, webcore::CoreWebView2SaveAsUIShowingEventArgs const &args) { args.Cancel(true); });
+    } catch (...) {
+    }
+}
+
+// Puts a download that the decider let through to the web view's download handler, and has the browser wait for the
+// answer. Canceled when there is no handler, or when the question cannot be asked.
+void askWhereToSave(std::weak_ptr<WebViewData> const &weak, webcore::CoreWebView2DownloadStartingEventArgs const &args) {
+    std::shared_ptr<WebViewData> data = weak.lock();
+    std::shared_ptr<DownloadHandler> handler = data != nullptr ? data->downloads : nullptr;
+    if (handler == nullptr) {
+        // A web view for one file has none: the browser saves what its decider let through.
+        if (data == nullptr || !data->offline) {
+            args.Cancel(true);
+        }
+        return;
+    }
+    static uint64_t lastDownloadID = 0;
+    uint64_t downloadID = ++lastDownloadID;
+    auto download = std::make_shared<WebViewDownload>();
+    try {
+        // The browser's own list of downloads does not open.
+        args.Handled(true);
+        webcore::CoreWebView2DownloadOperation operation = args.DownloadOperation();
+        std::string url = winrt::to_string(operation.Uri());
+        std::string mimeType = winrt::to_string(operation.MimeType());
+        int64_t totalBytes = operation.TotalBytesToReceive();
+        // The browser's own choice: a file in its folder for downloads.
+        std::wstring chosen(args.ResultFilePath());
+        size_t slash = chosen.find_last_of(L"\\/");
+        std::string name = winrt::to_string(slash == std::wstring::npos ? chosen : chosen.substr(slash + 1));
+        download->handler = handler;
+        download->args = args;
+        download->operation = operation;
+        download->deferral = args.GetDeferral();
+        data->downloading[downloadID] = download;
+        handler->ask(handler->context, downloadID, url.c_str(), name.c_str(), mimeType.c_str(), totalBytes);
+    } catch (...) {
+        data->downloading.erase(downloadID);
+        download->proceed(true);
+        args.Cancel(true);
     }
 }
 
@@ -691,6 +937,11 @@ ActionUIWinUIObject *createWebView(bool restricted, bool privateData, bool offli
                     return;
                 }
             }
+            // The web view of one file saves in the browser's own way, into the user's Downloads folder.
+            if (!data->offline) {
+                keepDownloadsOutOfUserFolder(core);
+                turnOffSavingByBrowser(core);
+            }
             // The data holds the CoreWebView2, so its handlers hold the data weakly: strongly, they
             // would keep each other alive after the view is gone.
             std::weak_ptr<WebViewData> weak = data;
@@ -737,9 +988,16 @@ ActionUIWinUIObject *createWebView(bool restricted, bool privateData, bool offli
                 }
             });
             core.DownloadStarting([weak](auto &&, webcore::CoreWebView2DownloadStartingEventArgs const &args) {
+                // Before the decider, which may by now refuse downloads: the earlier one still has to end.
+                std::shared_ptr<WebViewData> held = weak.lock();
+                if (held != nullptr && endsEarlierDownload(*held, args)) {
+                    return;
+                }
                 if (!decides(weak, args.DownloadOperation().Uri(), ActionUIWinUIWebViewNavigationDownload, false)) {
                     args.Cancel(true);
+                    return;
                 }
+                askWhereToSave(weak, args);
             });
             // html under a base address (actionUIWinUIWebViewNavigateToString): its document request is
             // answered with the html, once; the base's later loads (a reload, a link back to it) go to
@@ -990,6 +1248,62 @@ bool actionUIWinUIWebViewSetNavigationDecider(ActionUIWinUIObject *webView, Acti
         destroyContext(context);
     }
     return set;
+}
+
+bool actionUIWinUIWebViewSetDownloadHandler(ActionUIWinUIObject *webView, ActionUIWinUIWebViewDownloadAsk ask,
+                                          ActionUIWinUIWebViewDownloadEnded ended, void *context, ActionUIWinUICallback destroyContext) {
+    std::shared_ptr<DownloadHandler> handler;
+    bool set = guarded("web view set download handler", [&]() {
+        if (ask == nullptr || ended == nullptr) {
+            return fail("web view set download handler", "a callback is NULL");
+        }
+        std::shared_ptr<WebViewData> data = dataOf(webView);
+        handler = std::make_shared<DownloadHandler>(ask, ended, context, destroyContext, currentQueue());
+        data->downloads = handler;
+        return true;
+    });
+    // Not made: the context is given back here (once made, the handler gives it back).
+    if (!set && handler == nullptr && destroyContext != nullptr) {
+        destroyContext(context);
+    }
+    return set;
+}
+
+bool actionUIWinUIWebViewAnswerDownload(ActionUIWinUIObject *webView, uint64_t downloadID, const char *path) {
+    return guarded("web view answer download", [&]() {
+        std::shared_ptr<WebViewData> data = dataOf(webView);
+        auto found = data->downloading.find(downloadID);
+        if (found == data->downloading.end() || found->second->deferral == nullptr) {
+            return fail("web view answer download", "no download waits for this answer");
+        }
+        std::shared_ptr<WebViewDownload> download = found->second;
+        if (path == nullptr || path[0] == '\0') {
+            data->downloading.erase(found);
+            download->proceed(true);
+            return true;
+        }
+        try {
+            // The browser takes Windows' separator only.
+            std::wstring windowsPath(toHString(path));
+            for (wchar_t &character : windowsPath) {
+                character = character == L'/' ? L'\\' : character;
+            }
+            download->args.ResultFilePath(windowsPath);
+            download->operation.StateChanged([weak = std::weak_ptr<WebViewData>(data), downloadID](auto &&, auto &&) {
+                if (std::shared_ptr<WebViewData> held = weak.lock()) {
+                    reportIfEnded(*held, downloadID);
+                }
+            });
+        } catch (...) {
+            data->downloading.erase(downloadID);
+            download->proceed(true);
+            throw;
+        }
+        download->proceed(false);
+        // One that ended while it waited (its server stopped, say) changes no more.
+        reportIfEnded(*data, downloadID);
+        return true;
+    });
 }
 
 bool actionUIWinUIWebViewOnChanged(ActionUIWinUIObject *webView, ActionUIWinUICallback handler, void *context,

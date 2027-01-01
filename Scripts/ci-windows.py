@@ -2895,6 +2895,7 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
     elif hosts:
         passed = check_share_reads(preview, None, bin_path, results, summary, env) and passed
     if previews:
+        passed = check_web_downloads(preview, bin_path, results, summary, env) and passed
         passed = check_ambient_identity(preview, bin_path, results, summary, env) and passed
     return passed
 
@@ -3738,6 +3739,156 @@ def check_web_images(add_on_preview, bin_path, results, summary, env):
                                     .splitlines() if line.startswith("preview:")]
             summary["findings"].append(f"{name}: {'passed' if step['status'] == 0 else 'FAILED'}: asked for "
                                        f"{', '.join(sorted(found)) or 'nothing'}")
+            passed = passed and step["status"] == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+    return passed
+
+
+def check_web_downloads(preview, bin_path, results, summary, env):
+    """Where the files go that WebViews' pages offer, from a web server on this computer and from the page itself: with no
+    download handler nowhere, whatever the trust; with one, to the path it gives, at once or later; nowhere when it cancels, or
+    when the window closes first. The user's Downloads folder, the browser's own choice, is watched during each run: no file
+    of a run's name may come there, not even for a moment, nor any other new file. True when every run passed."""
+    word = uuid.uuid4().hex[:12]
+    body = b"actionui " + word.encode("ascii")
+    slow_bytes = 4_000_000
+
+    class Files(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            name = self.path.rsplit("/", 1)[-1]
+            if name == f"moved-{word}":
+                self.send_response(302)
+                self.send_header("Location", f"/served-{word}.bin")
+                self.end_headers()
+                return
+            if name == "page.json":
+                content, content_type, length = page_json, "application/json", None
+            else:
+                content, content_type, length = body, "application/octet-stream", None
+            if name.startswith("slow-"):
+                length = slow_bytes
+            elif name.startswith("short-"):
+                length = 1000
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(length or len(content)))
+            self.end_headers()
+            try:
+                if name.startswith("slow-"):
+                    # About 20 seconds, longer than the run.
+                    for _ in range(200):
+                        self.wfile.write(b"x" * (slow_bytes // 200))
+                        time.sleep(0.1)
+                else:
+                    self.wfile.write(content)
+            except OSError:
+                pass  # the browser gave the download up
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Files)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_port}"
+
+    def page(identifier, script):
+        return {"type": "WebView", "id": identifier, "properties": {
+            "html": f"<title>Page</title><a id='a' download='linked-{word}.txt' href='data:text/plain,{body.decode('ascii')}'>save</a>"
+                    f"<script>setTimeout(() => {{ {script} }}, 0)</script>", "frame": {"height": 100}}}
+
+    linked = page(2, "document.getElementById('a').click()")
+
+    def served(identifier, name):
+        return page(identifier, f"location.href = '{address}/{name}'")
+
+    page_json = json.dumps(linked).encode("utf-8")
+    downloads = Path.home() / "Downloads"
+
+    def listing():
+        return set(os.listdir(downloads)) if downloads.is_dir() else set()
+
+    refused = "a WebView saves no files"
+    asked_linked = f"preview: download asked by element 2, trusted: linked-{word}.txt from data:text/plain, type text/plain"
+    complete = [f"preview: download ended: linked-{word}.txt, complete", f"preview: download ended: served-{word}.bin, complete"]
+    # name, the elements, the options, the messages to wait for, more options, the files that must be there at the end.
+    # "{folder}": the run's own folder.
+    runs = [
+        ("no-handler", [linked, served(3, f"served-{word}.bin")], [],
+         [f"WebView 2 not downloading data:text/plain: {refused}",
+          f"WebView 3 not downloading {address}/served-{word}.bin: {refused}"], ["--delay", "1000"], {}),
+        ("no-handler-less-trusted", [{"type": "LoadableView", "id": 9, "properties": {"url": f"{address}/page.json"}}], [],
+         [f"WebView 2 not downloading data:text/plain: {refused}"], ["--delay", "1000"], {}),
+        ("saved", [linked, served(3, f"moved-{word}")], ["--save-downloads", "{folder}", "0"],
+         [asked_linked, f"preview: download asked by element 3, trusted: served-{word}.bin from {address}/served-{word}.bin, "
+                        f"type application/octet-stream, length {len(body)}"] + complete,
+         [], {f"linked-{word}.txt": body, f"served-{word}.bin": body}),
+        ("saved-later", [linked, served(3, f"served-{word}.bin")], ["--save-downloads", "{folder}", "2000"], complete, [],
+         {f"linked-{word}.txt": body, f"served-{word}.bin": body}),
+        ("canceled-less-trusted", [{"type": "LoadableView", "id": 9, "properties": {"url": f"{address}/page.json"}}],
+         ["--cancel-downloads"],
+         [f"preview: download asked by element 2, less trusted: linked-{word}.txt from data:text/plain"],
+         ["--delay", "1000", "--forbid-log", "preview: download ended"], {}),
+        ("server-stops", [served(3, f"short-{word}.bin")], ["--save-downloads", "{folder}", "0"],
+         [f"preview: download ended: short-{word}.bin, failed: "], [], None),
+        ("server-stops-while-waiting", [served(3, f"short-{word}.bin")], ["--save-downloads", "{folder}", "2000"],
+         [f"preview: download ended: short-{word}.bin, failed: "], ["--delay", "1000"], None),
+        ("closed-while-waiting", [linked, served(3, f"slow-{word}.bin")], ["--save-downloads", "{folder}", "closed"],
+         [asked_linked, f"preview: download asked by element 3, trusted: slow-{word}.bin"],
+         ["--after-closing", "3000", "--expect-log", f"preview: download answered: linked-{word}.txt",
+          "--expect-log", f"preview: download ended: linked-{word}.txt, failed: ",
+          "--expect-log", f"preview: download ended: slow-{word}.bin, failed: ", "--forbid-log", ", complete"], {}),
+        ("closed-while-saving", [served(3, f"slow-{word}.bin")], ["--save-downloads", "{folder}", "0"],
+         [f"preview: download answered: slow-{word}.bin"],
+         ["--delay", "1000", "--after-closing", "3000", "--expect-log", f"preview: download ended: slow-{word}.bin, failed: "], None),
+    ]
+    passed = True
+    try:
+        for name, children, handler, messages, options, expected in runs:
+            name = f"web-downloads-{name}"
+            folder = results / name
+            folder.mkdir(parents=True, exist_ok=True)
+            ui_file = results / f"{name}.json"
+            ui_file.write_text(json.dumps({"type": "VStack", "id": 1, "children": children}), encoding="utf-8")
+            before = listing()
+            appeared = set()
+            ended = threading.Event()
+
+            def watch():
+                while not ended.wait(0.02):
+                    appeared.update(listing() - before)
+
+            watcher = threading.Thread(target=watch, daemon=True)
+            watcher.start()
+            waits = [option for message in messages for option in ["--wait-for-log", message, WEB_WAIT_MS]]
+            step = run_step(name, [preview, ui_file, results / f"{name}.png", "420", "260"]
+                            + [option.replace("{folder}", str(folder)) for option in handler] + waits + options,
+                            results, env, cwd=bin_path, timeout=SMOKE_TIMEOUT_SECONDS)
+            ended.set()
+            watcher.join()
+            appeared.update(listing() - before)
+            found = {path.name: path.read_bytes() for path in folder.iterdir()}
+            problems = []
+            # The browser tries a download that its server broke off again, without the host being asked again.
+            log = (results / step["log"]).read_text(encoding="utf-8", errors="replace")
+            for event in ["asked by element 3", "ended"]:
+                count = log.count(f"[info] preview: download {event}")
+                if "server-stops" in name and count != 1:
+                    problems.append(f"{count} times: {event}")
+            if appeared:
+                problems.append(f"new in Downloads: {sorted(appeared)}")
+            if expected is not None and found != expected:
+                problems.append(f"saved {({key: len(value) for key, value in found.items()})}, not {sorted(expected)}")
+            if problems and step["status"] == 0:
+                step["status"] = 1
+            step["note"] = " ".join([step["note"]] + problems).strip()
+            summary["steps"].append(step)
+            summary["findings"] += [line for line in log.splitlines()
+                                    if "] preview: download" in line or line.startswith("preview: gave up")]
+            summary["findings"].append(f"{name}: {'passed' if step['status'] == 0 else 'FAILED'}: "
+                                       f"{', '.join(f'{key} ({len(value)} bytes)' for key, value in sorted(found.items())) or 'no file'}"
+                                       + (f"; {'; '.join(problems)}" if problems else ""))
             passed = passed and step["status"] == 0
     finally:
         server.shutdown()

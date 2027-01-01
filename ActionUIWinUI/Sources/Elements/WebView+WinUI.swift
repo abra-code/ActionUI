@@ -25,20 +25,27 @@
    (WebViewTrust.navigation, for the element's origin at that moment): web addresses the policy shows
    and the page's own about, data and blob addresses load; another scheme is handed to its app only
    for the page itself and when the link rule allows it (mailto, by default), with
-   WebView2's own prompt; anything else is refused and logged, and the page opens no new window and
-   downloads nothing. (WebView2 alone would hand any scheme to the app registered for it and open
+   WebView2's own prompt; anything else is refused and logged, and the page opens no new
+   window. (WebView2 alone would hand any scheme to the app registered for it and open
    windows of its own.) The page asks for nothing either, as on Apple and Linux: permissions are denied,
    a server's request for a password or a client certificate is canceled, script dialogs are dismissed
    (leaving the page is allowed), there is no fullscreen, printing, saving from its menu, developer
    tools, autofill or saved passwords. The page cannot send messages to the host or reach host objects,
    and a page with an invalid certificate is not shown. A file input can still ask the user to pick a
    file.
+ - A page saves a file, whatever its trust, only where the host's download handler says, as on Apple and
+   Linux (ActionUIWebViewDownloads): with none set each download is canceled and logged. The browser's own
+   choice, the user's Downloads folder, is not used, its list of downloads does not open, and its commands that ask the
+   user for a place ("Save as", "Save image as") are off. A WebView that goes away ends its downloads, also those that
+   have a path: the browser stops them with it (on Apple and Linux those go on).
  - When the trust policy refuses .webViewPersistentData (by default, for less-trusted content), the
    WebView gets a separate, private browser profile (InPrivate), as on Apple and Linux. Its cookies,
    cache and storage are shared with no other WebView and never written to disk.
  - The one file that an add-on's element shows (showContent) can come from anywhere, so its web view reaches no network
    (actionUIWinUIWebViewCreateForFile), and a page is shown at an address of its own that has the files of its folder and no
-   others. It runs its scripts. A web or mail link in it opens in the user's browser or mail app when it is clicked.
+   others. It runs its scripts. A web or mail link in it opens in the user's browser or mail app when it is clicked. It is
+   not the host's download handler that says what it saves: a page saves nothing, and the viewer for PDF lets the user save
+   the document of trusted content.
  - Every other WebView runs in the process's one WebView2 environment, whose data folder is passed to it (the
    host's WEBVIEW2_USER_DATA_FOLDER, else %LOCALAPPDATA%\<program name>\WebView2), never written into
    the process's environment.
@@ -106,6 +113,85 @@ private let releaseNavigation: ActionUIWinUICallback = { context in
     Unmanaged<NavigationBox>.fromOpaque(context).release()
 }
 
+/// The downloads of a WebView, held by the shim (actionUIWinUIWebViewSetDownloadHandler) until the web view and its
+/// downloads have gone.
+@MainActor private final class DownloadBox {
+    private weak var node: RenderNode?
+    private weak var view: WinUIObject?
+    /// The downloads that were given a path and have not ended.
+    private var saving: [UInt64: (download: ActionUIWebViewDownload, path: String)] = [:]
+
+    init(_ node: RenderNode, _ view: WinUIObject) {
+        self.node = node
+        self.view = view
+    }
+
+    /// Puts the download to the host's handler (ActionUIWebViewDownloads.ask), which may answer later.
+    func ask(_ id: UInt64, url: String, suggestedName: String, mimeType: String, totalBytes: Int64) {
+        guard let node, node.isAttached else {
+            answer(id, nil)
+            return
+        }
+        let download = ActionUIWebViewDownload(
+            address: ActionUIWebViewDownloads.reportedAddress(url),
+            suggestedFilename: ActionUIWebViewDownloads.safeFilename(suggestedName),
+            mimeType: mimeType.isEmpty ? nil : mimeType,
+            expectedLength: totalBytes > 0 ? totalBytes : nil,
+            windowUUID: node.windowModel.windowUUID, viewID: node.element.id, origin: LinkTrust.origin(node))
+        ActionUIWebViewDownloads.ask(download, logger: ActionUIModel.shared.logger) { path in
+            guard let path else {
+                self.answer(id, nil)
+                return
+            }
+            // Before the answer: a download that has already ended is reported inside it.
+            self.saving[id] = (download, path)
+            if self.node?.isAttached != true {
+                self.answer(id, nil)
+                self.ended(id, "the WebView closed before the download got its path")
+            } else if !self.answer(id, path) {
+                self.ended(id, "\(WinUIError.last("saving the file"))")
+            }
+        }
+    }
+
+    /// Tells the host how a download that got a path ended (`failure` nil: the file is complete).
+    func ended(_ id: UInt64, _ failure: String?) {
+        guard let (download, path) = saving.removeValue(forKey: id) else { return }
+        ActionUIWebViewDownloads.ended(download, path: path, error: failure, logger: ActionUIModel.shared.logger)
+    }
+
+    /// False when the web view is gone (it canceled its waiting downloads) or refuses the path.
+    @discardableResult
+    private func answer(_ id: UInt64, _ path: String?) -> Bool {
+        guard let view else { return false }
+        return actionUIWinUIWebViewAnswerDownload(view.pointer, id, path)
+    }
+}
+
+/// As navigationBox.
+private func downloadBox(_ context: UnsafeMutableRawPointer?) -> DownloadBox? {
+    context.map { Unmanaged<DownloadBox>.fromOpaque($0).takeUnretainedValue() }
+}
+
+private let askWhereToSave: ActionUIWinUIWebViewDownloadAsk = { context, id, url, suggestedName, mimeType, totalBytes in
+    let box = downloadBox(context)
+    let texts = [url, suggestedName, mimeType].map { $0.map { String(cString: $0) } ?? "" }
+    MainActor.assumeIsolated {
+        box?.ask(id, url: texts[0], suggestedName: texts[1], mimeType: texts[2], totalBytes: totalBytes)
+    }
+}
+
+private let downloadEnded: ActionUIWinUIWebViewDownloadEnded = { context, id, failure in
+    let box = downloadBox(context)
+    let text = failure.map { String(cString: $0) }
+    MainActor.assumeIsolated { box?.ended(id, text) }
+}
+
+private let releaseDownloads: ActionUIWinUICallback = { context in
+    guard let context else { return }
+    Unmanaged<DownloadBox>.fromOpaque(context).release()
+}
+
 /// What a WebView's handler compares with, kept in its node's state.
 @MainActor final class WebViewState {
     /// The URL the value was last set to from the view, so an update showing it again is no command.
@@ -150,6 +236,14 @@ extension WebView: ActionUIWinUIRenderer {
         if !actionUIWinUIWebViewSetNavigationDecider(view.pointer, decideNavigation, decider, releaseNavigation) {
             // Without the decider, a less-trusted page could open any app's scheme: no page at all.
             throw WinUIError.last("deciding a WebView's navigations")
+        }
+        // The web view of an add-on's file has none: decideForFile says what it saves.
+        if node.model.shownFile == nil {
+            let downloads = Unmanaged.passRetained(DownloadBox(node, view)).toOpaque()
+            // On failure the shim has already called releaseDownloads, and the web view saves nothing.
+            if !actionUIWinUIWebViewSetDownloadHandler(view.pointer, askWhereToSave, downloadEnded, downloads, releaseDownloads) {
+                ActionUIModel.shared.logger.log("WebView: \(WinUIError.last("handling a WebView's downloads"))", .error)
+            }
         }
         WinUIEvents.connect(view, actionUIWinUIWebViewOnChanged, "a WebView's page") { [weak node, weak view] in
             // After this turn of the main loop, as the Apple backing's Task.
@@ -234,20 +328,21 @@ extension WebView: ActionUIWinUIRenderer {
     /// content's as WebViewTrust.navigation decides, as on Apple: web addresses the policy shows, the
     /// page's own about, data and blob addresses, a local file only when the policy lets it be shown;
     /// another scheme only for the page itself and when the link rule allows it (mailto, by default),
-    /// then handed on by WebView2 with its own prompt; no new window. Refusals are logged.
+    /// then handed on by WebView2 with its own prompt; no new window. A download of any content goes on to the
+    /// host's download handler (DownloadBox), and nowhere without one. Refusals are logged.
     private static func decide(_ text: String, _ kind: ActionUIWinUIWebViewNavigationKind, _ node: RenderNode?) -> Bool {
         guard let node, node.isAttached else { return false }
+        let logger = ActionUIModel.shared.logger
+        if kind == ActionUIWinUIWebViewNavigationDownload {
+            if ActionUIModel.shared.webViewDownloadHandler != nil { return true }
+            logger.log("WebView \(node.element.id) not downloading \(ActionUIWebViewDownloads.reportedAddress(text)): a WebView saves no files", .warning)
+            return false
+        }
         if LinkTrust.isTrusted(node) {
             return true
         }
-        let logger = ActionUIModel.shared.logger
         if kind == ActionUIWinUIWebViewNavigationNewWindow {
             logger.log("WebView \(node.element.id) not opening a window for \(text): less-trusted content opens none", .warning)
-            return false
-        }
-        // As Apple's WebView, which saves nothing it cannot show.
-        if kind == ActionUIWinUIWebViewNavigationDownload {
-            logger.log("WebView \(node.element.id) not downloading \(text): less-trusted content downloads nothing", .warning)
             return false
         }
         guard let url = URL(string: text) else {

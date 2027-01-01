@@ -12,6 +12,7 @@
 // Automation's Invoke on a button, its Value on the name field, from a thread of its own while the call waits).
 // Measures the size limits of five windows' contents (actionUIGetContentSizeLimits), and the least size one can be
 // resized to.
+// Saves a file that a WebView's page offers where the host says (actionUISetWebViewDownloadHandler).
 // Reads a TextField and a SecureField of the first window as a screen reader does: the TextField gives its
 // text, the SecureField says it is a password and gives none of its text.
 // Usage: ActionUIAppCheck WINDOW.json URL.
@@ -992,6 +993,86 @@ static void checkContentSizeLimits(void) {
     }
 }
 
+// MARK: - A WebView's download
+
+// What the download callbacks of checkWebViewDownload got.
+static int downloadsAsked = 0;
+static uint64_t downloadRequest = 0;
+static char downloadQuestion[512] = "";
+static int downloadsEnded = 0;
+static char downloadedPath[MAX_PATH] = "";
+static bool downloadFailed = false;
+
+static void onWebViewDownload(const char *downloadJSON, uint64_t requestID) {
+    downloadsAsked += 1;
+    downloadRequest = requestID;
+    snprintf(downloadQuestion, sizeof downloadQuestion, "%s", downloadJSON);
+}
+
+static void onWebViewDownloadEnded(const char *downloadJSON, const char *path, const char *error) {
+    (void)downloadJSON;
+    downloadsEnded += 1;
+    snprintf(downloadedPath, sizeof downloadedPath, "%s", path);
+    downloadFailed = error != NULL;
+    if (error != NULL) {
+        printf("c-app: the download failed: %s\n", error);
+    }
+}
+
+// Pumps messages until `*count` is no longer 0, up to `seconds`.
+static void pumpUntil(const int *count, int seconds) {
+    ULONGLONG end = GetTickCount64() + (ULONGLONG)seconds * 1000;
+    while (*count == 0 && GetTickCount64() < end) {
+        MsgWaitForMultipleObjects(0, NULL, FALSE, 50, QS_ALLINPUT);
+        MSG message;
+        while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE) != FALSE) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+}
+
+// A page's download goes to the path the host answers with, after the callback has returned
+// (actionUISetWebViewDownloadHandler, actionUIAnswerWebViewDownload), and an answer is taken once.
+static void checkWebViewDownload(void) {
+    char path[MAX_PATH] = "";
+    DWORD length = GetTempPathA(MAX_PATH, path);
+    if (length == 0 || length + 48 >= MAX_PATH) {
+        check(false, "the temporary folder is known");
+        return;
+    }
+    size_t used = strlen(path);
+    snprintf(path + used, sizeof path - used, "actionui-c-app-%lu.txt", (unsigned long)GetCurrentProcessId());
+    DeleteFileA(path);
+    actionUISetWebViewDownloadHandler(onWebViewDownload, onWebViewDownloadEnded);
+    actionUIAppLoadAndPresentWindowFromJSON(
+        "{\"type\": \"WebView\", \"id\": 5, \"properties\": {\"frame\": {\"width\": 300, \"height\": 200}, \"html\": "
+        "\"<a id='a' download='from-c.txt' href='data:text/plain,abc'>save</a>"
+        "<script>setTimeout(() => document.getElementById('a').click(), 0)</script>\"}}", "download-window", NULL);
+    pumpUntil(&downloadsAsked, 60);
+    printf("c-app: download %d: %s\n", downloadsAsked, downloadQuestion);
+    fflush(stdout);
+    check(downloadsAsked == 1 && strstr(downloadQuestion, "from-c.txt") != NULL && strstr(downloadQuestion, "download-window") != NULL
+              && strstr(downloadQuestion, "\"trusted\"") != NULL,
+          "the host is asked about a page's download");
+    check(!actionUIAnswerWebViewDownload(downloadRequest + 1000, path), "an answer to an unknown request is refused");
+    check(actionUIAnswerWebViewDownload(downloadRequest, path), "the answer is taken");
+    check(!actionUIAnswerWebViewDownload(downloadRequest, NULL), "a second answer is refused");
+    pumpUntil(&downloadsEnded, 30);
+    check(downloadsEnded == 1 && !downloadFailed && strcmp(downloadedPath, path) == 0, "the host is told the download ended");
+    char content[16] = "";
+    FILE *file = NULL;
+    if (fopen_s(&file, path, "rb") == 0 && file != NULL) {
+        size_t count = fread(content, 1, sizeof content - 1, file);
+        content[count] = '\0';
+        fclose(file);
+    }
+    check(strcmp(content, "abc") == 0, "the file is at the host's path");
+    actionUISetWebViewDownloadHandler(NULL, NULL);
+    actionUIAppCloseWindow("download-window");
+    DeleteFileA(path);
+}
+
 // The application's icon (actionUIAppSetIcon) is on the JSON window, small and large, and the process has an
 // AppUserModelID, so the taskbar shows that icon; and a window whose content is larger than the screen opens within
 // its display's work area (the screen less the taskbar), as on macOS.
@@ -1204,6 +1285,7 @@ static void onDidFinishLaunching(void) {
     checkMenuBar();
     checkWindowGroups();
     checkContentSizeLimits();
+    checkWebViewDownload();
     checkIconAndScreenLimit();
     // Over the window just presented (shown once it has loaded); Cancel is the close button.
     checkAlert("{\"title\": \"Save changes?\", \"buttons\": [\"Save\", \"Don't Save\", \"Cancel\"]}",
@@ -1266,9 +1348,10 @@ int main(int argc, char **argv) {
     actionUIAppRun();
     printf("c-app: the run returned\n");
     check(willFinish == 1 && didFinish == 1, "the launch handlers fired once");
-    // And the five windows checkContentSizeLimits measures, and the large one checkIconAndScreenLimit opens.
-    check(presented == 11, "the eleven windows were presented");
-    check(closedCount == 11, "the eleven windows closed");
+    // And the five windows checkContentSizeLimits measures, the large one checkIconAndScreenLimit opens, and the one of
+    // checkWebViewDownload.
+    check(presented == 12, "the twelve windows were presented");
+    check(closedCount == 12, "the twelve windows closed");
     check(strcmp(valueAtClose, "set from C") == 0, "the value was readable as its window closed");
     check(remoteChecked, "the window from a server was shown");
     check(remoteOpenedAtOnce, "the window from a server opened before its ActionUI JSON was there");
