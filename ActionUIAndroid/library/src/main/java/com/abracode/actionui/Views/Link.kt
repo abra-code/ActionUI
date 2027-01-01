@@ -29,8 +29,8 @@ import kotlinx.serialization.json.JsonObject
  *
  * SwiftUI's `Link` opens its destination through the environment's open-URL
  * action (a browser, by default). The Android analog is an
- * `Intent(ACTION_VIEW)`: the link renders as a tappable, tinted, underlined
- * [M3Text] that launches the system handler for the URL.
+ * `Intent(ACTION_VIEW)` with the browsable category ([linkIntent]): the link renders as a
+ * tappable, tinted, underlined [M3Text] that launches the system handler for the URL.
  *
  * **Supported properties.**
  *   * `title` - link text (defaults to `"Link"`, matching Apple).
@@ -74,7 +74,7 @@ object Link : ActionUIViewConstruction {
                     return@clickable
                 }
                 try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(config.url)))
+                    context.startActivity(linkIntent(Uri.parse(config.url)))
                 } catch (e: ActivityNotFoundException) {
                     logger.log("No activity found to open URL '${config.url}'", LoggerLevel.warning)
                 } catch (e: RuntimeException) {
@@ -87,6 +87,14 @@ object Link : ActionUIViewConstruction {
         )
     }
 }
+
+/**
+ * The intent that opens [uri] in another app, for a Link and for a WebView's link that leaves the
+ * view: a view intent with the browsable category, as a browser sends for a link its user follows.
+ * Only an activity that declares it takes links from web pages answers it, not every activity
+ * with a view filter for the address, which an app may have meant for its own use.
+ */
+internal fun linkIntent(uri: Uri): Intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
 
 /** Resolved link title + destination URL; [opens] is false for a URL without a scheme. */
 internal data class LinkConfig(val title: String, val url: String, val opens: Boolean)

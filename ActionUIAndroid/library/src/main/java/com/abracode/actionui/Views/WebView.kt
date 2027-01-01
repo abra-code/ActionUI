@@ -3,7 +3,6 @@ package com.abracode.actionui.Views
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.webkit.URLUtil
 import android.webkit.WebResourceRequest
 import android.webkit.WebChromeClient
@@ -249,7 +248,7 @@ object WebView : ActionUIViewConstruction {
                                 WebViewTrust.Navigation.REFUSE -> true
                                 WebViewTrust.Navigation.OPEN -> {
                                     try {
-                                        view.context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                                        view.context.startActivity(linkIntent(request.url))
                                     } catch (e: ActivityNotFoundException) {
                                         logger.log("No activity found to open URL '$url'", LoggerLevel.warning)
                                     } catch (e: RuntimeException) {

@@ -260,6 +260,12 @@ object ActionUIModel {
      * `.onOpenURL`: there the scene receives the URL, here the host Activity
      * does - call this from `onCreate` / `onNewIntent` when a deep-link intent
      * arrives (`intent.data?.toString()`).
+     *
+     * The URL of such an intent is input from outside the app: any app on the device can send
+     * it, and with a browsable filter any web page the user follows a link on. Pass on only what
+     * the app expects (check the scheme, the host and the path first), and
+     * write each `openURLActionID` handler to take the string as text: never as the address of
+     * JSON or of a page to load, a file name or a command.
      */
     fun onOpenURL(url: String) {
         if (openURLObservers.isEmpty()) {

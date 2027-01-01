@@ -24,12 +24,13 @@
             </intent-filter>
             <!-- The View.actionHooks.json deep-link round trip: a Link opens
                  actionui://... through the system, this filter routes it back,
-                 and onNewIntent forwards it to ActionUIModel.onOpenURL. -->
+                 and onNewIntent forwards it to ActionUIModel.onOpenURL. The filter takes
+                 only the one host the example uses: a web page can send this intent too. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="actionui" />
+                <data android:scheme="actionui" android:host="hooks" />
             </intent-filter>
         </activity>
     </application>

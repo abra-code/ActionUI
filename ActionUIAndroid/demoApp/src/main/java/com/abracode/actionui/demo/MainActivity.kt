@@ -827,7 +827,12 @@ class MainActivity : ComponentActivity() {
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.data?.let { ActionUIModel.onOpenURL(it.toString()) }
+        // The address is input from outside the app (another app, a web page): only the one
+        // the manifest's filter names is passed on, checked here too in case the filter grows.
+        val link = intent.data ?: return
+        if (link.scheme == "actionui" && link.host == "hooks") {
+            ActionUIModel.onOpenURL(link.toString())
+        }
     }
 }
 
