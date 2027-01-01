@@ -2,7 +2,7 @@
 /*
  Link on GTK: a GtkLinkButton showing the title without a button's padding, so it lines up with
  the text around it, as SwiftUI's Link shows only its text. It opens the URL in the user's browser
- (GTK's own handler, through GtkUriLauncher), as SwiftUI's Link opens it with the system.
+ (Runtime/LinkOpener.swift), as SwiftUI's Link opens it with the system.
 
  - The URL is the url property; without one, or with one that is no URL, its box is hidden and
    takes no space or spacing, as SwiftUI shows an EmptyView (logged once). A URL without a scheme
@@ -23,10 +23,16 @@ import CAdwaita
 extension Link: ActionUIAdwaitaRenderer {
     static func makeWidget(_ node: RenderNode) -> WidgetPointer {
         let button = gtk_link_button_new("about:blank")!
-        // The trust policy decides whether the address opens; true tells GTK the click was handled.
+        // The trust policy decides whether the address opens. ActionUI opens it itself (LinkOpener),
+        // not GTK's handler; true tells GTK the click was handled.
         connectBooleanSignal(UnsafeMutableRawPointer(button), "activate-link") { [weak node] in
             guard let node, let uri = swiftString(gtk_link_button_get_uri(OpaquePointer(button))) else { return true }
-            return !LinkTrust.allows(uri, node)
+            if LinkTrust.allows(uri, node) {
+                LinkOpener.open(uri, from: button)
+                // As GTK's handler marks it.
+                gtk_link_button_set_visited(OpaquePointer(button), 1)
+            }
+            return true
         }
         // Just its text, as SwiftUI's Link is: no button padding or minimum size, so it lines up
         // with the text around it.

@@ -160,12 +160,9 @@ extension TextEditor: ActionUIAdwaitaRenderer {
         Gtk.Widget(placeholder).isVisible = !placeholderText.isEmpty && isEmpty
     }
 
-    /// Opens a URL as GTK's own link handlers do (a GtkLabel's link, GtkLinkButton), with the
-    /// widget's window as the parent. Tests replace it.
+    /// Opens a URL in another app (LinkOpener). Tests replace it.
     static var openURI: @MainActor (String, WidgetPointer) -> Void = { uri, widget in
-        let launcher = gtk_uri_launcher_new(uri)!
-        gtk_uri_launcher_launch(launcher, gtk_widget_get_root(widget).map { typed($0) }, nil, nil, nil)
-        g_object_unref(UnsafeMutableRawPointer(launcher))
+        LinkOpener.open(uri, from: widget)
     }
 
     /// In a markdown editor, a click on a link opens it, and the pointer is a hand over a link.

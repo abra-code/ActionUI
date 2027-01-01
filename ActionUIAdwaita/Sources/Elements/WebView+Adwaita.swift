@@ -106,12 +106,9 @@ extension WebView: ActionUIAdwaitaRenderer {
         handleCommand(node.model.value as? String, webKit, widget, node, state)
     }
 
-    /// Opens an address in another app, as GTK's own link handlers do, with the view's window as the
-    /// parent. Tests replace it.
+    /// Opens an address in another app (LinkOpener). Tests replace it.
     static var openURI: @MainActor (String, WidgetPointer) -> Void = { uri, widget in
-        let launcher = gtk_uri_launcher_new(uri)!
-        gtk_uri_launcher_launch(launcher, gtk_widget_get_root(widget).map { typed($0) }, nil, nil, nil)
-        g_object_unref(UnsafeMutableRawPointer(launcher))
+        LinkOpener.open(uri, from: widget)
     }
 
     /// What the pages of less-trusted content (or content of unknown origin) may do, decided at each

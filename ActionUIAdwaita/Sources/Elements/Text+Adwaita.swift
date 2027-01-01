@@ -10,7 +10,7 @@
    and text properties, as on Apple. Markdown is shown as SwiftUI's Text shows it (inline styles and
    links, ActionUIRendererShared/Sources/Markdown/MarkdownText.swift), drawn from Pango markup
    (Markdown/MarkdownText+Pango.swift); its links open in the user's browser
-   through GTK's own handler, as SwiftUI's Text opens them with the system. A label with a link
+   (Runtime/LinkOpener.swift), as SwiftUI's Text opens them with the system. A label with a link
    takes no keyboard focus either, as SwiftUI's Text on macOS.
  - An empty Text keeps one line's height, as on Apple. Apple needs a zero-width space for that; an
    empty GtkLabel has it already (measured), and the space would become its accessible name.
@@ -41,10 +41,14 @@ extension Text: ActionUIAdwaitaRenderer {
         // Tab passes it by: a selectable label or one with a link, kept unfocusable in update,
         // would otherwise stop Tab (GtkLabel's focus handler claims it moved focus when it did not).
         gtk_widget_set_can_focus(label, 0)
-        // A link in its markdown opens only what the trust policy allows; true: handled, not opened.
+        // A link in its markdown opens only what the trust policy allows. ActionUI opens it itself
+        // (LinkOpener), not GTK's handler; true tells GTK the click was handled.
         connectLinkSignal(UnsafeMutableRawPointer(label)) { [weak node] uri in
             guard let node else { return true }
-            return !LinkTrust.allows(uri, node)
+            if LinkTrust.allows(uri, node) {
+                LinkOpener.open(uri, from: label)
+            }
+            return true
         }
         return label
     }
