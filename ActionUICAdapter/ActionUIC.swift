@@ -138,8 +138,25 @@ public func actionUIGetVersion() -> UnsafeMutablePointer<CChar>? {
 // adapter's existing single-threaded-caller assumption (no new locking is introduced).
 private nonisolated(unsafe) var cLoggerCallback: ActionUILoggerCallback? = nil
 
+// The callback always runs on the main thread, as ActionUIC.h promises. ActionUI itself logs there,
+// but the logger object is also handed to code with threads of its own (the remote server logs from
+// its connection queues), and a host's callback may enter a runtime that has one thread only (V8
+// in Node.js). A message logged on another thread is passed to the main queue, so it arrives after
+// the messages the main thread logs in the meantime.
 private final class CLoggerBridge: ActionUILogger {
     func log(_ message: String, _ level: ActionUI.LoggerLevel) {
+        if isMainThread {
+            deliver(message, level)
+        } else {
+            DispatchQueue.main.async {
+                self.deliver(message, level)
+            }
+        }
+    }
+
+    // On the main thread. Reads the callback at the time of the call, so a message that waited in
+    // the main queue does not reach a logger that was replaced or cleared in the meantime.
+    private func deliver(_ message: String, _ level: ActionUI.LoggerLevel) {
         guard let callback = cLoggerCallback else { return }
         
         let cLevel: ActionUILogLevel = switch level {

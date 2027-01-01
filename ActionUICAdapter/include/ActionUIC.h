@@ -51,6 +51,9 @@ typedef enum {
 
 /// Logger callback function type.
 /// Parameters: message (null-terminated UTF-8 C string), level
+/// ActionUI calls it on the main thread only. A message logged on another thread (the remote
+/// server logs from its own) is passed to the main thread first, so it arrives later than
+/// the messages the main thread logs in the meantime. The message is valid during the call.
 typedef void (*ActionUILoggerCallback)(const char* message, ActionUILogLevel level);
 
 // MARK: - Action Handling

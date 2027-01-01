@@ -489,7 +489,7 @@ ActionUI reports what it does, and what it refuses, in a log. By default the mes
 
 | Function | Description |
 |---|---|
-| `set_logger(logger: impl Fn(&str, LogLevel) + Send + Sync + 'static)` | Sends every ActionUI log message to `logger` instead. The logger can be called on any thread. |
+| `set_logger(logger: impl Fn(&str, LogLevel) + Send + Sync + 'static)` | Sends every ActionUI log message to `logger` instead. ActionUI calls the logger on the main thread; a message logged on another thread is passed to the main thread first. |
 | `log(level: LogLevel, message: &str) -> Result<()>` | Writes a message to ActionUI's log, from any thread. |
 
 `LogLevel` is `Error`, `Warning`, `Info`, `Debug` or `Verbose`, in that order.

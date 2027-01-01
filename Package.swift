@@ -264,6 +264,13 @@ Package(
         ),
 
 
+        // MARK: - Unit tests for the C interface
+        .testTarget(
+            name: "ActionUICAdapterTests",
+            dependencies: ["ActionUICAdapter", "ActionUICAdapterHeaders", "ActionUI"],
+            path: "ActionUICAdapterTests"
+        ),
+
         // MARK: - ActionUIObjCAdapter (Swift)
         // Pure Swift target containing the @objc implementation.
         //

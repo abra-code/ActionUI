@@ -49,7 +49,8 @@ unsafe extern "C" fn logger_trampoline(message: *const c_char, level: sys::Actio
 }
 
 /// Sends every ActionUI log message to `logger`, in place of ActionUI's default logger.
-/// The logger can be called on any thread.
+/// ActionUI calls the logger on the main thread; a message logged on another thread is
+/// passed to the main thread first.
 pub fn set_logger(logger: impl Fn(&str, LogLevel) + Send + Sync + 'static) {
     // The old logger is dropped after the lock is released: dropping it runs the
     // destructors of what it captured, and one that logs would wait on this lock.

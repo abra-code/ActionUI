@@ -189,7 +189,15 @@ internal object ActionUIGuestNative {
                 savedLoggers = ActionUIModel.logger to ActionUI.defaultLogger
             }
             val native = object : ActionUILogger {
-                override fun log(message: String, level: LoggerLevel) = nativeLog(message, level.rawValue)
+                // The C logger is called on the main thread only (ActionUIC.h): a message logged on
+                // another thread is posted there.
+                override fun log(message: String, level: LoggerLevel) {
+                    if (isMain()) {
+                        nativeLog(message, level.rawValue)
+                    } else {
+                        mainHandler.post { nativeLog(message, level.rawValue) }
+                    }
+                }
             }
             ActionUIModel.logger = native
             ActionUI.defaultLogger = native

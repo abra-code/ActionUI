@@ -46,6 +46,9 @@ void actionUISetLogger(ActionUILoggerCallback callback);
 void actionUILog(const char* message, ActionUILogLevel level);
 ```
 
+The logger callback runs on the main thread only. A message logged on another thread is passed to
+the main thread first.
+
 ### String memory management
 
 ```c

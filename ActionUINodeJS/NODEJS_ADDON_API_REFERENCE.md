@@ -569,6 +569,7 @@ native.getLastError()
 native.clearError()
 
 // Logging
+// The callback runs on the main thread, also for a message ActionUI logged on another thread.
 native.setLogger((msg, level) => console.log(`[${level}] ${msg}`))
 native.setLogger(null)   // clear
 native.log(message, native.LOG_INFO)
