@@ -255,6 +255,16 @@ final class WindowPresenterTests: XCTestCase {
         XCTAssertTrue(wait { windowModel.windowToast == nil && presenter.toastObject == nil }, "after the second's")
     }
 
+    func testAToastsMessageIsPlainText() throws {
+        let presenter = try present()
+        let message = "Saved <a href=\"https://example.com/\">here</a> & there"
+        ActionUIModel.shared.presentToast(windowUUID: windowUUID, message: message, duration: 30)
+        XCTAssertTrue(wait { presenter.toastObject != nil })
+        let toast = try XCTUnwrap(presenter.toastObject)
+        XCTAssertEqual(adw_toast_get_use_markup(toast), 0, "no markup, so no link")
+        XCTAssertEqual(swiftString(adw_toast_get_title(toast)), message)
+    }
+
     func testAToastsButtonFiresItsActionAndDismissesIt() throws {
         let presenter = try present()
         record("test.undo")

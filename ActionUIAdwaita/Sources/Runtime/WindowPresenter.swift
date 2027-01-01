@@ -280,6 +280,9 @@ package final class WindowPresenter {
         // adw_toast_new's reference goes to the overlay; the presenter keeps one of its own.
         let pointer = adw_toast_new(windowToast.message)!
         let object = OwnedObject(retaining: pointer)
+        // The message is plain text, as on the other platforms. AdwToast takes its title for Pango markup unless told
+        // otherwise: an "&" or a "<" in it would be misread, and an <a> tag would be a link that nothing asked about.
+        adw_toast_set_use_markup(pointer, 0)
         // The presenter times the toast: AdwToast counts whole seconds only.
         adw_toast_set_timeout(pointer, 0)
         let id = windowToast.id
