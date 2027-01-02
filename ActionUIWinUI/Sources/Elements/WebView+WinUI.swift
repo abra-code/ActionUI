@@ -35,17 +35,17 @@
    file.
  - A page saves a file, whatever its trust, only where the host's download handler says, as on Apple and
    Linux (ActionUIWebViewDownloads): with none set each download is canceled and logged. The browser's own
-   choice, the user's Downloads folder, is not used, its list of downloads does not open, and its commands that ask the
-   user for a place ("Save as", "Save image as") are off. A WebView that goes away ends its downloads, also those that
-   have a path: the browser stops them with it (on Apple and Linux those go on).
+   choice, the user's Downloads folder, is not used, its list of downloads does not open, and its own commands to save
+   ("Save as", "Save image as", and "Save" in its viewer for PDF, which would write a filled-in form over a local file) are
+   off. A WebView that goes away ends its downloads, also those that have a path: the browser stops them with it (on Apple
+   and Linux those go on).
  - When the trust policy refuses .webViewPersistentData (by default, for less-trusted content), the
    WebView gets a separate, private browser profile (InPrivate), as on Apple and Linux. Its cookies,
    cache and storage are shared with no other WebView and never written to disk.
  - The one file that an add-on's element shows (showContent) can come from anywhere, so its web view reaches no network
    (actionUIWinUIWebViewCreateForFile), and a page is shown at an address of its own that has the files of its folder and no
-   others. It runs its scripts. A web or mail link in it opens in the user's browser or mail app when it is clicked. It is
-   not the host's download handler that says what it saves: a page saves nothing, and the viewer for PDF lets the user save
-   the document of trusted content.
+   others. It runs its scripts. A web or mail link in it opens in the user's browser or mail app when it is clicked. It
+   saves nothing, whatever the trust, as on Apple and Linux, and the host's download handler is not asked.
  - Every other WebView runs in the process's one WebView2 environment, whose data folder is passed to it (the
    host's WEBVIEW2_USER_DATA_FOLDER, else %LOCALAPPDATA%\<program name>\WebView2), never written into
    the process's environment.
@@ -237,7 +237,7 @@ extension WebView: ActionUIWinUIRenderer {
             // Without the decider, a less-trusted page could open any app's scheme: no page at all.
             throw WinUIError.last("deciding a WebView's navigations")
         }
-        // The web view of an add-on's file has none: decideForFile says what it saves.
+        // The web view of an add-on's file has none: it saves nothing (decideForFile).
         if node.model.shownFile == nil {
             let downloads = Unmanaged.passRetained(DownloadBox(node, view)).toOpaque()
             // On failure the shim has already called releaseDownloads, and the web view saves nothing.
@@ -388,8 +388,6 @@ extension WebView: ActionUIWinUIRenderer {
         let logger = ActionUIModel.shared.logger
         let isPage = WebViewTrust.isPage(file)
         if kind == ActionUIWinUIWebViewNavigationDownload {
-            // The viewer for PDF saves the document so.
-            guard isPage || !LinkTrust.isTrusted(node) else { return true }
             logger.log("WebView \(node.element.id) not downloading \(text) from the file it shows", .warning)
             return false
         }

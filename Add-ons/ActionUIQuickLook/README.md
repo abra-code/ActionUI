@@ -95,6 +95,7 @@ so. A font in `C:\Windows\Fonts` has none.
   the files of its folder and of the folders in it, but no others. So a page that takes its scripts, styles or pictures from the
   web or from the folder above looks different here than in a browser. A PDF reaches no network either.
 - A web or mail link in a page or a PDF opens in the browser or the mail app when the user clicks it.
+- The viewer for PDF has no command to save. What the user types into a PDF's form is not written to the file.
 - As on Apple, the trust policy is asked whether the JSON may read the file.
 
 A Swift program links `ActionUIQuickLook` and calls `ActionUIQuickLook.register()`, as on Apple. `libActionUI.so`, the viewer

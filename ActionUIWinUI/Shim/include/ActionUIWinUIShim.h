@@ -2193,10 +2193,11 @@ typedef void (*ActionUIWinUIWebViewDownloadAsk)(void *context, uint64_t download
 // it is not (UTF-8, valid during the call).
 typedef void (*ActionUIWinUIWebViewDownloadEnded)(void *context, uint64_t downloadID, const char *failure);
 
-// The web view's download handler (one per web view: a new one replaces it). Without one nothing is saved, except by a
-// web view for one file (actionUIWinUIWebViewCreateForFile), which leaves a download that the decider let through to the
-// browser. With one, the browser's own list of downloads never shows. A web view that goes away saves nothing that still
-// waits, and stops the downloads that were given a path (`ended` is called for each). destroyContext(context) runs once neither the web view nor a download it started needs it.
+// The web view's download handler (one per web view: a new one replaces it). Without one nothing is saved. With
+// one, the browser's own list of downloads never shows. A web view that goes away saves nothing that still waits, and
+// stops the downloads that were given a path (`ended` is called for each). The browser's own commands to save ("Save as",
+// and "Save" in its viewer for PDF) are off in every web view. destroyContext(context) runs once neither the web view nor
+// a download it started needs it.
 ACTIONUI_WINUI_API bool actionUIWinUIWebViewSetDownloadHandler(ActionUIWinUIObject *webView, ActionUIWinUIWebViewDownloadAsk ask,
                                                              ActionUIWinUIWebViewDownloadEnded ended, void *context,
                                                              ActionUIWinUICallback destroyContext);

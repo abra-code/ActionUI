@@ -302,17 +302,44 @@ void keepDownloadsOutOfUserFolder(webcore::CoreWebView2 const &core) noexcept {
 
 // Turns off the browser's own ways to save a file, which ask the user and not the app: "Save as" and Ctrl+S for a page,
 // which come with no DownloadStarting, and its menu's "Save image as" and the like, which come with one only after the
-// browser has asked the user for the place.
+// browser has asked the user for the place. In the viewer for PDF also "Save", which writes a form that the user filled in
+// over a local file, with no question and no event.
 void turnOffSavingByBrowser(webcore::CoreWebView2 const &core) noexcept {
-    // Each by itself: a WebView2 runtime from before one of the events has the other. SaveAsUIShowing is from 2024.
+    // Each by itself: a WebView2 runtime from before one of them has the others. SaveAsUIShowing is from 2024.
+    try {
+        using Items = webcore::CoreWebView2PdfToolbarItems;
+        core.Settings().HiddenPdfToolbarItems(Items::Save | Items::SaveAs);
+    } catch (...) {
+    }
     try {
         core.ContextMenuRequested([](auto &&, webcore::CoreWebView2ContextMenuRequestedEventArgs const &args) {
             auto items = args.MenuItems();
+            // The viewer is an extension of the browser, and the document is a frame in its page.
+            bool isPDFViewer = std::wstring_view(args.ContextMenuTarget().PageUri()).starts_with(L"chrome-extension:");
             for (uint32_t index = items.Size(); index > 0; index--) {
-                winrt::hstring name = items.GetAt(index - 1).Name();
-                if (name == L"saveAs" || name == L"saveImageAs" || name == L"saveLinkAs" || name == L"saveMediaAs") {
+                webcore::CoreWebView2ContextMenuItem item = items.GetAt(index - 1);
+                winrt::hstring name = item.Name();
+                // The viewer's "Save" has no name of its own, only a label in the user's language: it goes with the other
+                // commands there that have none ("Rotate", which the viewer's toolbar has too).
+                bool isUnnamed = name == L"other" && item.Kind() == webcore::CoreWebView2ContextMenuItemKind::Command;
+                if (name == L"saveAs" || name == L"saveImageAs" || name == L"saveLinkAs" || name == L"saveMediaAs" ||
+                    (isPDFViewer && isUnnamed)) {
                     items.RemoveAt(index - 1);
                 }
+            }
+            // No separator at an end or after another one.
+            auto isSeparator = [&items](uint32_t index) {
+                return items.GetAt(index).Kind() == webcore::CoreWebView2ContextMenuItemKind::Separator;
+            };
+            for (uint32_t index = 0; index < items.Size();) {
+                if (isSeparator(index) && (index == 0 || isSeparator(index - 1))) {
+                    items.RemoveAt(index);
+                } else {
+                    index++;
+                }
+            }
+            if (items.Size() > 0 && isSeparator(items.Size() - 1)) {
+                items.RemoveAtEnd();
             }
         });
     } catch (...) {
@@ -329,10 +356,7 @@ void askWhereToSave(std::weak_ptr<WebViewData> const &weak, webcore::CoreWebView
     std::shared_ptr<WebViewData> data = weak.lock();
     std::shared_ptr<DownloadHandler> handler = data != nullptr ? data->downloads : nullptr;
     if (handler == nullptr) {
-        // A web view for one file has none: the browser saves what its decider let through.
-        if (data == nullptr || !data->offline) {
-            args.Cancel(true);
-        }
+        args.Cancel(true);
         return;
     }
     static uint64_t lastDownloadID = 0;
@@ -937,11 +961,8 @@ ActionUIWinUIObject *createWebView(bool restricted, bool privateData, bool offli
                     return;
                 }
             }
-            // The web view of one file saves in the browser's own way, into the user's Downloads folder.
-            if (!data->offline) {
-                keepDownloadsOutOfUserFolder(core);
-                turnOffSavingByBrowser(core);
-            }
+            keepDownloadsOutOfUserFolder(core);
+            turnOffSavingByBrowser(core);
             // The data holds the CoreWebView2, so its handlers hold the data weakly: strongly, they
             // would keep each other alive after the view is gone.
             std::weak_ptr<WebViewData> weak = data;
