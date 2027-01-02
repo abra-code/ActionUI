@@ -2163,7 +2163,8 @@ typedef enum ActionUIWinUIWebViewNavigationKind {
     // The page handing an address of another scheme to the app registered for it (mailto:, an app's
     // own scheme); refused, it is not opened.
     ActionUIWinUIWebViewNavigationExternalScheme,
-    // The page opening a new window (window.open, a link with target _blank); refused, no window opens.
+    // The page opening a new window (window.open, a link with target _blank); refused, no window opens. The browser's own
+    // command for it, "Open link in new window", is only in the menu of a web view for one file.
     ActionUIWinUIWebViewNavigationNewWindow,
     // The page saving a file (a download link, a response WebView2 cannot show); refused, nothing is saved. Let
     // through, it is put to the web view's download handler (actionUIWinUIWebViewSetDownloadHandler).

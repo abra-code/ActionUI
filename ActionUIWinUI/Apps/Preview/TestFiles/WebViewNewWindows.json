@@ -1,0 +1,16 @@
+{
+  "type": "VStack",
+  "id": 1,
+  "properties": { "spacing": 8, "alignment": "leading", "padding": 16 },
+  "children": [
+    {
+      "type": "WebView",
+      "id": 2,
+      "properties": {
+        "html": "<p>Opens no window</p><a id=\"link\" target=\"_blank\" href=\"https://example.com/linked\">A link to a new window</a><script>const frame = document.body.appendChild(document.createElement('iframe')); const own = window.open('https://example.com/opened'); const framed = frame.contentWindow.open('https://example.com/from-a-frame'); document.getElementById('link').click(); document.title = `window:${own} frame:${framed}`;</script>",
+        "frame": { "height": 220 }
+      }
+    },
+    { "type": "Text", "id": 3, "properties": { "text": "The page asks for three windows, and none opens", "font": "caption" } }
+  ]
+}

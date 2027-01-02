@@ -478,6 +478,11 @@ PREVIEW_OPTIONS = {
     "LessTrustedWebLimits": ["--wait-for-state", "801", "title", "secure:true confirm:false print:off geo:1", WEB_WAIT_MS],
     # html under an https base: the page has the base's origin and its relative image loads from there.
     "WebViewBase": ["--wait-for-state", "3", "title", "loaded at https://raw.githubusercontent.com", WEB_WAIT_MS],
+    # The app's own page opens no window either: not itself, not from a frame, not by a link.
+    "WebViewNewWindows": ["--wait-for-state", "2", "title", "window:null frame:null", WEB_WAIT_MS,
+                          "--wait-for-log", "WebView 2 not opening a window for https://example.com/opened", "20000",
+                          "--wait-for-log", "WebView 2 not opening a window for https://example.com/from-a-frame", "20000",
+                          "--wait-for-log", "WebView 2 not opening a window for https://example.com/linked", "20000"],
     "WebViews": ["--wait-for-state", "2", "title", "Hello Windows (script ran)", WEB_WAIT_MS,
                  "--wait-for-action", "web.loaded", "20000", "--wait-for-action", "web.url", "20000"],
     # The tiles' report (5 s after the map's first layout) before the drag: the map is laid out and shown, and the

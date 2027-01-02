@@ -25,20 +25,22 @@
    (WebViewTrust.navigation, for the element's origin at that moment): web addresses the policy shows
    and the page's own about, data and blob addresses load; another scheme is handed to its app only
    for the page itself and when the link rule allows it (mailto, by default), with
-   WebView2's own prompt; anything else is refused and logged, and the page opens no new
-   window. (WebView2 alone would hand any scheme to the app registered for it and open
-   windows of its own.) The page asks for nothing either, as on Apple and Linux: permissions are denied,
+   WebView2's own prompt; anything else is refused and logged. (WebView2 alone would hand any scheme
+   to the app registered for it.) The page asks for nothing either, as on Apple and Linux: permissions are denied,
    a server's request for a password or a client certificate is canceled, script dialogs are dismissed
    (leaving the page is allowed), there is no fullscreen, printing, saving from its menu, developer
    tools, autofill or saved passwords. The page cannot send messages to the host or reach host objects,
    and a page with an invalid certificate is not shown. A file input can still ask the user to pick a
    file.
+ - A page opens no new window, whatever its trust, as on Apple and Linux: window.open() gives it null, a link to a new window
+   does nothing, and each is logged. WebView2 alone would open a window of its own, where nothing said here holds. The one
+   file that an add-on's element shows (below) has its own rule for a link that is clicked.
  - A page saves a file, whatever its trust, only where the host's download handler says, as on Apple and
    Linux (ActionUIWebViewDownloads): with none set each download is canceled and logged. The browser's own
    choice, the user's Downloads folder, is not used, its list of downloads does not open, and its own commands to save
    ("Save as", "Save image as", and "Save" in its viewer for PDF, which would write a filled-in form over a local file) are
    off. So are the page's ways past the handler, which WebKit does not have: showSaveFilePicker(), and writing to a file or a
-   folder that the user opened in the page. None of this holds in a window that a trusted page opens, which is WebView2's own.
+   folder that the user opened in the page.
    A WebView that goes away ends its downloads, also those that have a path: the browser stops them with it (on Apple and
    Linux those go on).
  - When the trust policy refuses .webViewPersistentData (by default, for less-trusted content), the
@@ -326,11 +328,12 @@ extension WebView: ActionUIWinUIRenderer {
     }
 
     /// Whether the WebView goes to `text` for `kind` (asked by WebView2 on the UI thread, for the
-    /// element's origin now): trusted content's navigations go as WebView2 takes them; less-trusted
+    /// element's origin now): no content opens a new window, as on Apple and Linux, where there is none to open;
+    /// trusted content's other navigations go as WebView2 takes them; less-trusted
     /// content's as WebViewTrust.navigation decides, as on Apple: web addresses the policy shows, the
     /// page's own about, data and blob addresses, a local file only when the policy lets it be shown;
     /// another scheme only for the page itself and when the link rule allows it (mailto, by default),
-    /// then handed on by WebView2 with its own prompt; no new window. A download of any content goes on to the
+    /// then handed on by WebView2 with its own prompt. A download of any content goes on to the
     /// host's download handler (DownloadBox), and nowhere without one. Refusals are logged.
     private static func decide(_ text: String, _ kind: ActionUIWinUIWebViewNavigationKind, _ node: RenderNode?) -> Bool {
         guard let node, node.isAttached else { return false }
@@ -340,12 +343,12 @@ extension WebView: ActionUIWinUIRenderer {
             logger.log("WebView \(node.element.id) not downloading \(ActionUIWebViewDownloads.reportedAddress(text)): a WebView saves no files", .warning)
             return false
         }
+        if kind == ActionUIWinUIWebViewNavigationNewWindow {
+            logger.log("WebView \(node.element.id) not opening a window for \(ActionUIWebViewDownloads.reportedAddress(text)): a WebView opens none", .warning)
+            return false
+        }
         if LinkTrust.isTrusted(node) {
             return true
-        }
-        if kind == ActionUIWinUIWebViewNavigationNewWindow {
-            logger.log("WebView \(node.element.id) not opening a window for \(text): less-trusted content opens none", .warning)
-            return false
         }
         guard let url = URL(string: text) else {
             logger.log("WebView \(node.element.id) not going to \(text): it is no URL", .warning)

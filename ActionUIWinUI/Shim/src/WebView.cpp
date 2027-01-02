@@ -331,7 +331,9 @@ void turnOffSavingByBrowser(std::shared_ptr<WebViewData> const &data) noexcept {
     } catch (...) {
     }
     try {
-        core.ContextMenuRequested([](auto &&, webcore::CoreWebView2ContextMenuRequestedEventArgs const &args) {
+        // "Open link in new window" goes from the menu too, because no window opens. It stays in a web view for one file,
+        // where the decider has a web or mail link opened in the user's app, and a page of the folder shown in the web view.
+        core.ContextMenuRequested([opensLinks = data->offline](auto &&, webcore::CoreWebView2ContextMenuRequestedEventArgs const &args) {
             auto items = args.MenuItems();
             // The viewer is an extension of the browser, and the document is a frame in its page.
             bool isPDFViewer = std::wstring_view(args.ContextMenuTarget().PageUri()).starts_with(L"chrome-extension:");
@@ -342,7 +344,7 @@ void turnOffSavingByBrowser(std::shared_ptr<WebViewData> const &data) noexcept {
                 // commands there that have none ("Rotate", which the viewer's toolbar has too).
                 bool isUnnamed = name == L"other" && item.Kind() == webcore::CoreWebView2ContextMenuItemKind::Command;
                 if (name == L"saveAs" || name == L"saveImageAs" || name == L"saveLinkAs" || name == L"saveMediaAs" ||
-                    (isPDFViewer && isUnnamed)) {
+                    (name == L"openLinkInNewWindow" && !opensLinks) || (isPDFViewer && isUnnamed)) {
                     items.RemoveAt(index - 1);
                 }
             }
@@ -1021,8 +1023,7 @@ ActionUIWinUIObject *createWebView(bool restricted, bool privateData, bool offli
                 }
             });
             core.NewWindowRequested([weak](auto &&, webcore::CoreWebView2NewWindowRequestedEventArgs const &args) {
-                // Handled with no NewWindow: nothing opens or loads (window.open gets a window object that
-                // stays empty).
+                // Handled with no NewWindow: nothing opens or loads, and window.open() returns null.
                 if (!decides(weak, args.Uri(), ActionUIWinUIWebViewNavigationNewWindow, isClick(weak, args.IsUserInitiated()))) {
                     args.Handled(true);
                 }
