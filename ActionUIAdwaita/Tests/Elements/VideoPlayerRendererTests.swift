@@ -246,6 +246,27 @@ final class VideoPlayerRendererTests: XCTestCase {
         XCTAssertNotEqual(gtk_media_stream_get_muted(third), 0)
     }
 
+    /// GStreamer's thread asks the display which picture formats it takes. The display finds that out
+    /// once, with OpenGL, and the process ends if the thread does it while the main thread uses the
+    /// same OpenGL context. So a player finds it out first, on the main thread.
+    /// Named to run before the tests that load a video (XCTest runs them in name order): once a video
+    /// has loaded, the display has the formats with or without the player's early call.
+    func testAGStreamerThreadFindsThePictureFormatsSetUp() throws {
+        nonisolated(unsafe) let display = try XCTUnwrap(gdk_display_get_default())
+        _ = try render(#""url": "\#(videoURL)""#)
+        // As a running application does; newer GTK leaves the work to the thread that owns this.
+        XCTAssertNotEqual(g_main_context_acquire(nil), 0)
+        defer { g_main_context_release(nil) }
+        nonisolated(unsafe) var found = false
+        let done = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            found = gdk_display_get_dmabuf_formats(display) != nil
+            done.signal()
+        }
+        XCTAssertEqual(done.wait(timeout: .now() + 10), .success)
+        XCTAssertTrue(found)
+    }
+
     func testAVideoThatCannotPlaySetsTheError() throws {
         let missing = URL(fileURLWithPath: NSTemporaryDirectory() + "actionui-video-missing.mp4").absoluteString
         let node = try render(#""url": "\#(missing)""#)

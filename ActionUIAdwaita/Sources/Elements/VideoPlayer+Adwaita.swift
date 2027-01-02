@@ -19,6 +19,7 @@
    is logged (a missing GStreamer plug-in or media module, a file not found, a network error).
  - A file: address that names something other than a regular file (a device, a named pipe) is not
    opened, and that is logged as an error: the JSON names the address.
+ - The display's picture formats are set up before the first player is made (setUpPictureFormats).
 */
 
 #if canImport(FoundationEssentials)
@@ -63,6 +64,7 @@ extension VideoPlayer: ActionUIAdwaitaRenderer {
             gtk_box_append(typed(box), gtk_label_new(invalidURLText))
             return box
         }
+        setUpPictureFormats()
         let container = makeContainer(layoutType: layoutType())
         let video = gtk_video_new()!
         gtk_widget_set_parent(video, container)
@@ -84,6 +86,17 @@ extension VideoPlayer: ActionUIAdwaitaRenderer {
             }
         }
         return container
+    }
+
+    /// Has the display find out which picture formats it takes, here on the main thread; it keeps the
+    /// answer. Otherwise GStreamer's thread asks first when a video loads. GTK 4.20.0 and older then
+    /// sets them up on that thread, and 4.20.1 and later does when nothing owns the main context (a
+    /// loop run by hand, between two steps). That takes OpenGL, and when the main thread is using the
+    /// same OpenGL context, the process ends. With the main context owned, 4.20.1 and later answers
+    /// that first question with no formats.
+    private static func setUpPictureFormats() {
+        guard let display = gdk_display_get_default() else { return }
+        _ = gdk_display_get_dmabuf_formats(display)
     }
 
     static func update(_ widget: WidgetPointer, _ node: RenderNode) {
