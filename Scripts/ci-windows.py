@@ -3798,7 +3798,7 @@ def check_web_images(add_on_preview, bin_path, results, summary, env):
 def check_web_downloads(preview, bin_path, results, summary, env):
     """Where the files go that WebViews' pages offer, from a web server on this computer and from the page itself: with no
     download handler nowhere, whatever the trust; with one, to the path it gives, at once or later; nowhere when it cancels, or
-    when the window closes first. The user's Downloads folder, the browser's own choice, is watched during each run: no file
+    when the window closes first. A page does not find the browser's own way to save a file (showSaveFilePicker). The user's Downloads folder, the browser's own choice, is watched during each run: no file
     of a run's name may come there, not even for a moment, nor any other new file. True when every run passed."""
     word = uuid.uuid4().hex[:12]
     body = b"actionui " + word.encode("ascii")
@@ -3814,6 +3814,8 @@ def check_web_downloads(preview, bin_path, results, summary, env):
                 return
             if name == "page.json":
                 content, content_type, length = page_json, "application/json", None
+            elif name == "picker.html":
+                content, content_type, length = picker_page, "text/html", None
             else:
                 content, content_type, length = body, "application/octet-stream", None
             if name.startswith("slow-"):
@@ -3853,6 +3855,11 @@ def check_web_downloads(preview, bin_path, results, summary, env):
         return page(identifier, f"location.href = '{address}/{name}'")
 
     page_json = json.dumps(linked).encode("utf-8")
+    # The browser's own way for a page to save a file, only in a secure context, which this computer's own address is: the
+    # page looks for it in its window and in a new frame's.
+    picker_page = (b"<title>Page</title><body><script>const frame = document.body.appendChild(document.createElement('iframe'));"
+                   b"document.title = `secure:${isSecureContext} picker:${typeof window.showSaveFilePicker} "
+                   b"frame:${typeof frame.contentWindow.showSaveFilePicker}`</script>")
     downloads = Path.home() / "Downloads"
 
     def listing():
@@ -3869,6 +3876,8 @@ def check_web_downloads(preview, bin_path, results, summary, env):
           f"WebView 3 not downloading {address}/served-{word}.bin: {refused}"], ["--delay", "1000"], {}),
         ("no-handler-less-trusted", [{"type": "LoadableView", "id": 9, "properties": {"url": f"{address}/page.json"}}], [],
          [f"WebView 2 not downloading data:text/plain: {refused}"], ["--delay", "1000"], {}),
+        ("no-file-picker", [{"type": "WebView", "id": 2, "properties": {"url": f"{address}/picker.html"}}], [], [],
+         ["--wait-for-state", "2", "title", "secure:true picker:undefined frame:undefined", WEB_WAIT_MS], {}),
         ("saved", [linked, served(3, f"moved-{word}")], ["--save-downloads", "{folder}", "0"],
          [asked_linked, f"preview: download asked by element 3, trusted: served-{word}.bin from {address}/served-{word}.bin, "
                         f"type application/octet-stream, length {len(body)}"] + complete,

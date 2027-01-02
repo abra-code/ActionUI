@@ -303,12 +303,31 @@ void keepDownloadsOutOfUserFolder(webcore::CoreWebView2 const &core) noexcept {
 // Turns off the browser's own ways to save a file, which ask the user and not the app: "Save as" and Ctrl+S for a page,
 // which come with no DownloadStarting, and its menu's "Save image as" and the like, which come with one only after the
 // browser has asked the user for the place. In the viewer for PDF also "Save", which writes a form that the user filled in
-// over a local file, with no question and no event.
-void turnOffSavingByBrowser(webcore::CoreWebView2 const &core) noexcept {
+// over a local file, with no question and no event. And the page's own ways, which come with no DownloadStarting either:
+// showSaveFilePicker(), and writing to a file or a folder that the user opened in the page. WebKit, on Apple and Linux, has
+// neither. The viewer has no "Print" in a restricted web view.
+void turnOffSavingByBrowser(std::shared_ptr<WebViewData> const &data) noexcept {
+    webcore::CoreWebView2 core = data->core;
     // Each by itself: a WebView2 runtime from before one of them has the others. SaveAsUIShowing is from 2024.
     try {
         using Items = webcore::CoreWebView2PdfToolbarItems;
-        core.Settings().HiddenPdfToolbarItems(Items::Save | Items::SaveAs);
+        Items hidden = Items::Save | Items::SaveAs;
+        core.Settings().HiddenPdfToolbarItems(data->restricted ? hidden | Items::Print : hidden);
+    } catch (...) {
+    }
+    try {
+        // To write to what the user opened. showSaveFilePicker() does not ask for it.
+        core.PermissionRequested([](auto &&, webcore::CoreWebView2PermissionRequestedEventArgs const &args) {
+            if (args.PermissionKind() == webcore::CoreWebView2PermissionKind::FileReadWrite) {
+                args.State(webcore::CoreWebView2PermissionState::Deny);
+                args.SavesInProfile(false);
+            }
+        });
+    } catch (...) {
+    }
+    try {
+        // In every frame. A page that looks for it and finds none can offer a download, which the app's handler gets.
+        data->pending.push_front(WebViewStep{WebViewStep::Kind::script, L"delete window.showSaveFilePicker;"});
     } catch (...) {
     }
     try {
@@ -962,7 +981,7 @@ ActionUIWinUIObject *createWebView(bool restricted, bool privateData, bool offli
                 }
             }
             keepDownloadsOutOfUserFolder(core);
-            turnOffSavingByBrowser(core);
+            turnOffSavingByBrowser(data);
             // The data holds the CoreWebView2, so its handlers hold the data weakly: strongly, they
             // would keep each other alive after the view is gone.
             std::weak_ptr<WebViewData> weak = data;

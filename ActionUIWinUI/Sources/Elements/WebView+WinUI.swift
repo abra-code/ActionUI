@@ -37,8 +37,10 @@
    Linux (ActionUIWebViewDownloads): with none set each download is canceled and logged. The browser's own
    choice, the user's Downloads folder, is not used, its list of downloads does not open, and its own commands to save
    ("Save as", "Save image as", and "Save" in its viewer for PDF, which would write a filled-in form over a local file) are
-   off. A WebView that goes away ends its downloads, also those that have a path: the browser stops them with it (on Apple
-   and Linux those go on).
+   off. So are the page's ways past the handler, which WebKit does not have: showSaveFilePicker(), and writing to a file or a
+   folder that the user opened in the page. None of this holds in a window that a trusted page opens, which is WebView2's own.
+   A WebView that goes away ends its downloads, also those that have a path: the browser stops them with it (on Apple and
+   Linux those go on).
  - When the trust policy refuses .webViewPersistentData (by default, for less-trusted content), the
    WebView gets a separate, private browser profile (InPrivate), as on Apple and Linux. Its cookies,
    cache and storage are shared with no other WebView and never written to disk.
