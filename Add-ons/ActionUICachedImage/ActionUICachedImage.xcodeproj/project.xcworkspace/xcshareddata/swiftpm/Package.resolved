@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/abra-code/AsyncImageCache",
       "state" : {
-        "revision" : "c170df2f8705ffff3d4aa1d4c6edaa56a3a195c3",
-        "version" : "0.2.8"
+        "revision" : "38f1ab17fa392c4c730ef924e7603619773d18cb",
+        "version" : "0.3.0"
       }
     }
   ],
