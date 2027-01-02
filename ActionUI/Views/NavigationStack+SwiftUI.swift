@@ -201,13 +201,16 @@ extension NavigationStack: ActionUISwiftUIRenderer {
         let contentModel: ViewModel
         let clearsSelectionOnPopToRoot: Bool
         @State private var path: [Int] = []
+        @State private var lastModelPath: [Int] = []
         let content: (Binding<[Int]>) -> Content
 
         init(model: ViewModel, contentModel: ViewModel, clearsSelectionOnPopToRoot: Bool = true, @ViewBuilder content: @escaping (Binding<[Int]>) -> Content) {
             self.model = model
             self.contentModel = contentModel
             self.clearsSelectionOnPopToRoot = clearsSelectionOnPopToRoot
-            self._path = State(initialValue: model.states["navigationPath"] as? [Int] ?? [])
+            let modelPath = model.states["navigationPath"] as? [Int] ?? []
+            self._path = State(initialValue: modelPath)
+            self._lastModelPath = State(initialValue: modelPath)
             self.content = content
         }
 
@@ -232,7 +235,13 @@ extension NavigationStack: ActionUISwiftUIRenderer {
                     }
                 }
                 .onReceive(model.statesPublisher.map { $0["navigationPath"] as? [Int] ?? [] }) { modelPath in
-                    // Sync programmatic changes from model to @State
+                    // Sync programmatic changes from model to @State. Each time this view is drawn anew, the
+                    // publisher delivers the current value again. When the user has just gone back, that is still
+                    // the path from before, and taking it would push the screen a second time.
+                    guard modelPath != lastModelPath else {
+                        return
+                    }
+                    lastModelPath = modelPath
                     if modelPath != path {
                         path = modelPath
                     }
