@@ -31,14 +31,14 @@ public enum ActionUIQuickLook {
     /// Whether the element offers to open its file in the user's app for it: its "Open" button, on macOS, Linux and Windows.
     /// A host that shows files which others name (an agent, a server) can turn it off, before its first window: opening a
     /// file can do more than showing it. The previews stay, in the system's previewer too.
-    /// Whatever this says, on macOS and Linux content that may not open the file's address as a link (the trust policy's openLink, which by
+    /// Whatever this says, content that may not open the file's address as a link (the trust policy's openLink, which by
     /// default refuses a local file to less-trusted content) gets no "Open" button.
     @MainActor
     public static var offersOpen = true
 
-    /// Whether "showsChrome" in the JSON shows the header (the navigation bar on iOS), on every platform but Windows for
-    /// now. A host that wants a bare preview whatever the JSON says turns it off, before its first window: the header's
-    /// controls (share, open) hand the file to other apps.
+    /// Whether "showsChrome" in the JSON shows the header (the navigation bar on iOS). A host that wants a bare preview
+    /// whatever the JSON says turns it off, before its first window: the header's controls (share, open) hand the file to
+    /// other apps.
     @MainActor
     public static var offersHeader = true
 }

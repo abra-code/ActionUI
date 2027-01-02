@@ -14,6 +14,9 @@
 #include <winrt/Windows.System.h>          // VirtualKey
 
 #include <cmath>
+#include <cstdlib>  // malloc
+#include <cstring>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -77,6 +80,16 @@ void collectInvokers(mux::DependencyObject const &node, std::vector<automation::
         }
         collectInvokers(child, found);
     }
+}
+
+// The parts of `element` that can be invoked: of a text block, the links in its text; of any other element, those under it.
+std::vector<automation::Provider::IInvokeProvider> invokableParts(ActionUIWinUIObject *element) {
+    std::vector<automation::Provider::IInvokeProvider> found;
+    mux::UIElement root = objectAs<mux::UIElement>(element, L"UIElement");
+    if (!collectTextLinkInvokers(root, found)) {
+        collectInvokers(root, found);
+    }
+    return found;
 }
 
 // The selection item pattern of `element`'s automation peer (an item of a list or a selector bar); null
@@ -745,18 +758,32 @@ bool actionUIWinUIAutomationInvoke(ActionUIWinUIObject *element) {
 
 bool actionUIWinUIAutomationInvokePart(ActionUIWinUIObject *element, int32_t index) {
     return guarded("automation invoke part", [&]() {
-        std::vector<automation::Provider::IInvokeProvider> found;
-        mux::UIElement root = objectAs<mux::UIElement>(element, L"UIElement");
-        // A text block's parts are the links in its text; any other element's, those under it.
-        if (!collectTextLinkInvokers(root, found)) {
-            collectInvokers(root, found);
-        }
+        std::vector<automation::Provider::IInvokeProvider> found = invokableParts(element);
         if (index < 0 || static_cast<size_t>(index) >= found.size()) {
             return fail("automation invoke part", "no such part can be invoked");
         }
         found[static_cast<size_t>(index)].Invoke();
         return true;
     });
+}
+
+char *actionUIWinUIAutomationCopyPartName(ActionUIWinUIObject *element, int32_t index) {
+    char *name = nullptr;
+    guarded("automation copy part name", [&]() {
+        std::vector<automation::Provider::IInvokeProvider> found = invokableParts(element);
+        if (index < 0 || static_cast<size_t>(index) >= found.size()) {
+            return fail("automation copy part name", "no such part can be invoked");
+        }
+        // The providers are the parts' automation peers.
+        std::string text = winrt::to_string(found[static_cast<size_t>(index)].as<automation::Peers::AutomationPeer>().GetName());
+        name = static_cast<char *>(malloc(text.size() + 1));
+        if (name == nullptr) {
+            return fail("automation copy part name", "out of memory");
+        }
+        memcpy(name, text.c_str(), text.size() + 1);
+        return true;
+    });
+    return name;
 }
 
 bool actionUIWinUIAutomationSelectPart(ActionUIWinUIObject *element, int32_t index) {

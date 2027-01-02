@@ -2890,6 +2890,7 @@ def check_swift_smoke(shim_out, bootstrap, results, summary, msvc, host_build, q
         passed = check_diff_files(bin_path / "ActionUIWinUIAddOnPreview.exe", results, summary, env) and passed
         passed = check_web_images(bin_path / "ActionUIWinUIAddOnPreview.exe", bin_path, results, summary, env) and passed
         passed = check_preview_window(bin_path / "ActionUIWinUIAddOnPreview.exe", results, summary, env) and passed
+        passed = check_quicklook_buttons(bin_path / "ActionUIWinUIAddOnPreview.exe", results, summary, env) and passed
         # With the add-on preview, as the shares reach the add-ons' content too.
         passed = check_share_reads(preview, bin_path / "ActionUIWinUIAddOnPreview.exe", bin_path, results, summary, env) and passed
     elif hosts:
@@ -3474,6 +3475,54 @@ def check_preview_window(add_on_preview, results, summary, env):
     return passed
 
 
+def check_quicklook_buttons(add_on_preview, results, summary, env):
+    """Which buttons the QuickLook add-on's element offers: "Open", in the header or else under the file's information;
+    none with a trust policy that refuses links to files, which is logged once for each element, while "Preview" (when
+    this Windows has a handler for RTF) stays and works; and no header when the host turned it off. No "Open" is pressed.
+    True when every run passed."""
+    folder = Path(os.path.abspath(results / "quicklook-buttons"))
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ["data.bin", "other.bin"]:
+        (folder / name).write_bytes(b"\x00\x01\x02\x03")
+    (folder / "note.rtf").write_bytes(rb"{\rtf1\ansi Hello.\par}")
+    (folder / "text.txt").write_text("Some text\n", encoding="utf-8")
+    ui_file = folder / "quicklook-buttons.json"
+    ui_file.write_text(json.dumps({"type": "HStack", "id": 1, "properties": {"spacing": 8, "padding": 12}, "children": [
+        {"type": "QuickLook", "id": identifier, "properties": {"filePath": str(folder / name), "showsChrome": shows_header}}
+        for identifier, name, shows_header in [(2, "data.bin", False), (3, "data.bin", True), (4, "note.rtf", False),
+                                               (5, "text.txt", True)]]}), encoding="utf-8")
+    has_previewer = has_preview_handler(".rtf")
+    previewer = ["--expect-part", "4", "0", "Preview"] if has_previewer else []
+    open_after_previewer = ["--expect-part", "4", "1" if has_previewer else "0", "Open"]
+    refusal = "Not offering to open a file in its app for element"
+    runs = [
+        ("quicklook-buttons", ["--expect-part", "2", "0", "Open", "--expect-part", "3", "0", "Open", "--expect-no-part", "3", "1",
+                               "--expect-part", "5", "0", "Open", "--forbid-log", refusal] + previewer + open_after_previewer),
+        ("quicklook-file-links-refused",
+         ["--refuse-file-links", "--expect-no-part", "2", "0", "--expect-no-part", "3", "0", "--expect-no-part", "5", "0",
+          "--expect-no-part", "4", "1" if has_previewer else "0"] + previewer
+         + (["--invoke-part", "4", "0", "--wait-for-log", f"a preview window shows {folder / 'note.rtf'}", "40000"] if has_previewer else [])
+         + ["--set-value", "2", str(folder / "other.bin"), "--delay", "500", "--expect-no-part", "2", "0"]),
+        # Element 3's "Open" is with the file's information then; the text of element 5 has no place for one.
+        ("quicklook-no-header", ["--no-quicklook-header", "--expect-part", "3", "0", "Open", "--expect-no-part", "5", "0",
+                                 "--forbid-log", refusal]),
+    ]
+    passed = True
+    for name, options in runs:
+        step = run_step(name, [add_on_preview, ui_file, results / f"{name}.png", "1000", "300", "--delay", "1000"] + options,
+                        results, env, cwd=folder, timeout=SMOKE_TIMEOUT_SECONDS)
+        if name == "quicklook-file-links-refused":
+            log = (results / step["log"]).read_text(encoding="utf-8", errors="replace")
+            counts = [log.count(f"{refusal} {identifier} ") for identifier in [2, 3, 4, 5]]
+            if counts != [1, 1, 1, 1]:
+                step["status"] = step["status"] or 1
+                step["note"] = f"refusals logged for elements 2 to 5: {counts}, not one each"
+        summary["steps"].append(step)
+        passed = passed and step["status"] == 0
+        summary["findings"].append(f"{name}: {'passed' if step['status'] == 0 else 'FAILED'} {step['note']}".strip())
+    return passed
+
+
 def check_diff_files(add_on_preview, results, summary, env):
     """Whether the Diff add-on's element reads files on Windows, in the app's own JSON (trusted): a full path with
     backslashes, one with forward slashes, a path relative to the program's current folder and "~\\..." (the
@@ -3749,7 +3798,7 @@ def check_web_images(add_on_preview, bin_path, results, summary, env):
 def check_web_downloads(preview, bin_path, results, summary, env):
     """Where the files go that WebViews' pages offer, from a web server on this computer and from the page itself: with no
     download handler nowhere, whatever the trust; with one, to the path it gives, at once or later; nowhere when it cancels, or
-    when the window closes first. The user's Downloads folder, the browser's own choice, is watched during each run: no file
+    when the window closes first. A page does not find the browser's own way to save a file (showSaveFilePicker). The user's Downloads folder, the browser's own choice, is watched during each run: no file
     of a run's name may come there, not even for a moment, nor any other new file. True when every run passed."""
     word = uuid.uuid4().hex[:12]
     body = b"actionui " + word.encode("ascii")
@@ -3765,6 +3814,8 @@ def check_web_downloads(preview, bin_path, results, summary, env):
                 return
             if name == "page.json":
                 content, content_type, length = page_json, "application/json", None
+            elif name == "picker.html":
+                content, content_type, length = picker_page, "text/html", None
             else:
                 content, content_type, length = body, "application/octet-stream", None
             if name.startswith("slow-"):
@@ -3804,6 +3855,11 @@ def check_web_downloads(preview, bin_path, results, summary, env):
         return page(identifier, f"location.href = '{address}/{name}'")
 
     page_json = json.dumps(linked).encode("utf-8")
+    # The browser's own way for a page to save a file, only in a secure context, which this computer's own address is: the
+    # page looks for it in its window and in a new frame's.
+    picker_page = (b"<title>Page</title><body><script>const frame = document.body.appendChild(document.createElement('iframe'));"
+                   b"document.title = `secure:${isSecureContext} picker:${typeof window.showSaveFilePicker} "
+                   b"frame:${typeof frame.contentWindow.showSaveFilePicker}`</script>")
     downloads = Path.home() / "Downloads"
 
     def listing():
@@ -3820,6 +3876,8 @@ def check_web_downloads(preview, bin_path, results, summary, env):
           f"WebView 3 not downloading {address}/served-{word}.bin: {refused}"], ["--delay", "1000"], {}),
         ("no-handler-less-trusted", [{"type": "LoadableView", "id": 9, "properties": {"url": f"{address}/page.json"}}], [],
          [f"WebView 2 not downloading data:text/plain: {refused}"], ["--delay", "1000"], {}),
+        ("no-file-picker", [{"type": "WebView", "id": 2, "properties": {"url": f"{address}/picker.html"}}], [], [],
+         ["--wait-for-state", "2", "title", "secure:true picker:undefined frame:undefined", WEB_WAIT_MS], {}),
         ("saved", [linked, served(3, f"moved-{word}")], ["--save-downloads", "{folder}", "0"],
          [asked_linked, f"preview: download asked by element 3, trusted: served-{word}.bin from {address}/served-{word}.bin, "
                         f"type application/octet-stream, length {len(body)}"] + complete,

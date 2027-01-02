@@ -74,6 +74,7 @@ let package = Package(
             name: "ActionUIWinUIAddOnPreview",
             dependencies: [
                 "ActionUILinkedAddOns",
+                .product(name: "ActionUIQuickLook", package: "ActionUIQuickLook"),
                 .product(name: "ActionUIWinUIPreviewSupport", package: "ActionUI"),
             ]
         ),
